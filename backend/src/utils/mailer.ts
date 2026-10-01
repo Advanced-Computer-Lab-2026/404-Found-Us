@@ -12,6 +12,10 @@ const transporter = env.SMTP_HOST
 
 export async function sendOtpEmail(to: string, otp: string): Promise<void> {
     if (!transporter) {
+        if (env.NODE_ENV !== "production") {
+            console.log(`[DEV EMAIL] Password reset OTP for ${to}: ${otp}`);
+            return;
+        }
         throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
     }
 

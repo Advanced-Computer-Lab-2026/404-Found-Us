@@ -1,4 +1,4 @@
-import type { UserDocument } from "../models/User.js";
+import type { UserDocument } from "../modules/users/User.js";
 
 declare module "express-session" {
     interface SessionData {

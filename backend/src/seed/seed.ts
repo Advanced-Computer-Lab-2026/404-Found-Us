@@ -1,6 +1,6 @@
 import { connectDB, disconnectDB } from "../config/db.js";
-import { User, type IUser, type UserRole, type UserDocument } from "../models/User.js";
-import { Notification } from "../models/Notification.js";
+import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
+import { Notification } from "../modules/notifications/Notification.js";
 import { hashSecret } from "../utils/hash.js";
 
 const SEED_PASSWORD = "Password123!";
@@ -27,15 +27,21 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
 
 async function seedNotificationsIfNone(
     user: UserDocument,
-    [unreadMessage, readMessage]: [string, string],
+    items: Array<{ type: string; title: string; body: string; isRead: boolean; readAt?: Date }>,
 ) {
-    const existing = await Notification.countDocuments({ user: user._id });
+    const existing = await Notification.countDocuments({ userId: user._id });
     if (existing > 0) return;
 
-    await Notification.create([
-        { user: user._id, message: unreadMessage, isRead: false },
-        { user: user._id, message: readMessage, isRead: true, readAt: new Date() },
-    ]);
+    await Notification.create(
+        items.map((item) => ({
+            userId: user._id,
+            type: item.type,
+            title: item.title,
+            body: item.body,
+            isRead: item.isRead,
+            readAt: item.readAt,
+        })),
+    );
 }
 
 async function main() {
@@ -57,44 +63,85 @@ async function main() {
         email: "advisor1@guc.edu.eg",
         fullName: "Advisor One",
         role: "Advisor",
+        advisor: {
+            inAdvisingSystem: true,
+            membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
+        },
     });
 
     const advising1 = await upsertUser({
         email: "advising1@student.guc.edu.eg",
         fullName: "Advising Student One",
         role: "Advising Student",
-        studentId: "64-00001",
-        major: "CS",
-        currentSemester: 5,
-        assignedAdvisor: advisor1._id,
+        student: {
+            studentId: "64-00001",
+            studentType: "Advising",
+            major: "CS",
+            currentSemester: 5,
+            academicStanding: "Good Academic Standing",
+            assignedAdvisorId: advisor1._id,
+            workflow: { status: "Not Started" },
+        },
     });
 
     const normal1 = await upsertUser({
         email: "normal1@student.guc.edu.eg",
         fullName: "Normal Student One",
         role: "Normal Student",
-        studentId: "64-00002",
-        major: "CS",
-        currentSemester: 3,
+        student: {
+            studentId: "64-00002",
+            studentType: "Normal",
+            major: "CS",
+            currentSemester: 3,
+            academicStanding: "Good Academic Standing",
+            workflow: { status: "Schedule Assigned" },
+        },
     });
 
     const inactive1 = await upsertUser({
         email: "inactive1@student.guc.edu.eg",
         fullName: "Inactive Student One",
         role: "Normal Student",
-        studentId: "64-00003",
-        major: "CS",
-        currentSemester: 1,
+        student: {
+            studentId: "64-00003",
+            studentType: "Normal",
+            major: "CS",
+            currentSemester: 1,
+            academicStanding: "Good Academic Standing",
+            workflow: { status: "Schedule Assigned" },
+        },
         isActive: false,
     });
 
     await seedNotificationsIfNone(advising1, [
-        "Your advisor has created a draft schedule for you.",
-        "Welcome to the University Schedule Management System.",
+        {
+            type: "ADVISING",
+            title: "Draft Schedule Available",
+            body: "Your advisor has created a draft schedule for you.",
+            isRead: false,
+        },
+        {
+            type: "SYSTEM",
+            title: "Welcome",
+            body: "Welcome to the University Schedule Management System.",
+            isRead: true,
+            readAt: new Date(),
+        },
     ]);
     await seedNotificationsIfNone(normal1, [
-        "A whole-schedule swap request is open for your group.",
-        "Welcome to the University Schedule Management System.",
+        {
+            type: "SWAP",
+            title: "Group Swap Opened",
+            body: "A whole-schedule swap request is open for your group.",
+            isRead: false,
+        },
+        {
+            type: "SYSTEM",
+            title: "Welcome",
+            body: "Welcome to the University Schedule Management System.",
+            isRead: true,
+            readAt: new Date(),
+        },
     ]);
 
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);

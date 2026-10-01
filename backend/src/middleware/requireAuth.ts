@@ -1,5 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
-import { User } from "../models/User.js";
+import { User } from "../modules/users/User.js";
 
 export async function requireAuth(req: Request, res: Response, next: NextFunction) {
     if (!req.session.userId) {

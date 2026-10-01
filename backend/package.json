@@ -18,6 +18,7 @@
     "@404-found-us/shared": "*",
     "bcrypt": "^6.0.0",
     "connect-mongo": "^6.0.0",
+    "cors": "^2.8.6",
     "express": "^5.2.0",
     "express-session": "^1.19.0",
     "helmet": "^8.3.0",
@@ -29,6 +30,7 @@
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
     "@types/express": "^5.0.0",
     "@types/express-session": "^1.19.0",
     "@types/morgan": "^1.9.0",
