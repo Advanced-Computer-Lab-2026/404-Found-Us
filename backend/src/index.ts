@@ -9,7 +9,7 @@ const server = app.listen(env.PORT, () => {
     console.log(`Backend listening on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
-async function shutdown(signal) {
+async function shutdown(signal: string) {
     console.log(`${signal} received, shutting down`);
     server.close();
     await disconnectDB();

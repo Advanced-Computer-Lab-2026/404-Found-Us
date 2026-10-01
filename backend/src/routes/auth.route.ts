@@ -1,6 +1,10 @@
 import { randomInt } from "node:crypto";
 import { Router } from "express";
-import { z } from "zod";
+import {
+    loginSchema,
+    forgotPasswordRequestSchema,
+    forgotPasswordVerifySchema,
+} from "@404-found-us/shared";
 import { User } from "../models/User.js";
 import { validate } from "../middleware/validate.js";
 import { requireAuth } from "../middleware/requireAuth.js";
@@ -11,21 +15,18 @@ export const authRouter = Router();
 
 const OTP_TTL_MS = 10 * 60 * 1000;
 
-const loginSchema = z.object({
-    email: z.string().trim().toLowerCase().email(),
-    password: z.string().min(1),
-});
-
 authRouter.post("/login", validate({ body: loginSchema }), async (req, res) => {
     const { email, password } = req.body;
 
     const user = await User.findOne({ email }).select("+password");
     if (!user || !(await verifySecret(password, user.password))) {
-        return res.status(401).json({ error: "Invalid email or password" });
+        res.status(401).json({ error: "Invalid email or password" });
+        return;
     }
 
     if (!user.isActive) {
-        return res.status(403).json({ error: "Account is inactive" });
+        res.status(403).json({ error: "Account is inactive" });
+        return;
     }
 
     req.session.regenerate((err) => {
@@ -46,10 +47,6 @@ authRouter.post("/logout", requireAuth, (req, res) => {
         res.clearCookie("sid");
         res.json({ message: "Logged out" });
     });
-});
-
-const forgotPasswordRequestSchema = z.object({
-    email: z.string().trim().toLowerCase().email(),
 });
 
 authRouter.post(
@@ -73,12 +70,6 @@ authRouter.post(
     },
 );
 
-const forgotPasswordVerifySchema = z.object({
-    email: z.string().trim().toLowerCase().email(),
-    otp: z.string().regex(/^\d{6}$/),
-    newPassword: z.string().min(8),
-});
-
 authRouter.post(
     "/forgot-password/verify",
     validate({ body: forgotPasswordVerifySchema }),
@@ -97,7 +88,8 @@ authRouter.post(
             !(await verifySecret(otp, user.passwordResetOtpHash));
 
         if (invalid) {
-            return res.status(400).json({ error: "Invalid or expired OTP" });
+            res.status(400).json({ error: "Invalid or expired OTP" });
+            return;
         }
 
         user.password = await hashSecret(newPassword);

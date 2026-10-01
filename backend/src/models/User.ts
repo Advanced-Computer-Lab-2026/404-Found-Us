@@ -1,9 +1,12 @@
-import mongoose from "mongoose";
+import mongoose, { type HydratedDocument } from "mongoose";
 
-export const STUDENT_ROLES = ["Normal Student", "Advising Student"];
+export type StudentRole = "Normal Student" | "Advising Student";
+export type UserRole = "Administrator" | "Coordinator" | "Advisor" | StudentRole;
 
-export function isStudentRole(role) {
-    return STUDENT_ROLES.includes(role);
+export const STUDENT_ROLES: readonly StudentRole[] = ["Normal Student", "Advising Student"];
+
+export function isStudentRole(role: UserRole): role is StudentRole {
+    return (STUDENT_ROLES as readonly string[]).includes(role);
 }
 
 const NORMAL_STUDENT_WORKFLOW_STATUSES = [
@@ -12,7 +15,7 @@ const NORMAL_STUDENT_WORKFLOW_STATUSES = [
     "Swap Completed",
     "Swap Withdrawn",
     "Swap Expired",
-];
+] as const;
 
 const ADVISING_STUDENT_WORKFLOW_STATUSES = [
     "Not Started",
@@ -25,34 +28,44 @@ const ADVISING_STUDENT_WORKFLOW_STATUSES = [
     "Ready to Process",
     "Processed",
     "Reopened",
-];
+] as const;
 
-function isStudent() {
+export interface IUser {
+    email: string;
+    password: string;
+    fullName: string;
+    role: UserRole;
+    isActive: boolean;
+    studentId?: string;
+    major?: "CS" | "DMET";
+    currentSemester?: number;
+    academicStanding?: "Good Academic Standing" | "Probation";
+    assignedAdvisor?: mongoose.Types.ObjectId;
+    workflowStatus?: string;
+    passwordResetOtpHash?: string;
+    passwordResetOtpExpiresAt?: Date;
+}
+
+export type UserDocument = HydratedDocument<IUser>;
+
+function isStudent(this: UserDocument) {
     return isStudentRole(this.role);
 }
 
-function isAdvisingStudent() {
+function isAdvisingStudent(this: UserDocument) {
     return this.role === "Advising Student";
 }
 
-// Always the bcrypt hash — never store or compare a plaintext password.
-function validateEmailDomain(email) {
-    const re = isStudentRole(this.role)
-        ? /^[^@]+@student\.guc\.edu\.eg$/i
-        : /^[^@]+@guc\.edu\.eg$/i;
-    return re.test(email);
-}
-
-function defaultWorkflowStatus() {
+function defaultWorkflowStatus(this: UserDocument) {
     if (!isStudentRole(this.role)) return undefined;
     return this.role === "Advising Student" ? "Not Started" : "Schedule Assigned";
 }
 
-function defaultAcademicStanding() {
+function defaultAcademicStanding(this: UserDocument) {
     return isStudentRole(this.role) ? "Good Academic Standing" : undefined;
 }
 
-const userSchema = new mongoose.Schema(
+const userSchema = new mongoose.Schema<IUser>(
     {
         email: {
             type: String,
@@ -61,10 +74,23 @@ const userSchema = new mongoose.Schema(
             lowercase: true,
             trim: true,
             validate: {
-                validator: validateEmailDomain,
+                // `this: any` here (not UserDocument like the other validators below) is a
+                // deliberate, narrow escape hatch: combined with required/unique/lowercase/trim
+                // on the same field, Mongoose's inferred validator `this` type for `email`
+                // includes an internal Query union member that UserDocument doesn't structurally
+                // satisfy — a known Mongoose+TS generics friction point. Logic is unaffected;
+                // `this.role` still resolves correctly at runtime.
+                // eslint-disable-next-line @typescript-eslint/no-explicit-any
+                validator: function (this: any, email: string) {
+                    const re = isStudentRole(this.role)
+                        ? /^[^@]+@student\.guc\.edu\.eg$/i
+                        : /^[^@]+@guc\.edu\.eg$/i;
+                    return re.test(email);
+                },
                 message: "Email domain does not match the account's role",
             },
         },
+        // Always the bcrypt hash — never store or compare a plaintext password.
         password: {
             type: String,
             required: true,
@@ -113,7 +139,7 @@ const userSchema = new mongoose.Schema(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
             validate: {
-                validator: function (value) {
+                validator: function (this: UserDocument, value: mongoose.Types.ObjectId | undefined) {
                     return !value || isAdvisingStudent.call(this);
                 },
                 message: "Only Advising Students can have an assigned advisor",
@@ -124,13 +150,13 @@ const userSchema = new mongoose.Schema(
             required: [isStudent, "workflowStatus is required for student roles"],
             default: defaultWorkflowStatus,
             validate: {
-                validator: function (value) {
+                validator: function (this: UserDocument, value: string | undefined) {
                     if (!isStudentRole(this.role)) return !value;
-                    const allowed =
+                    const allowed: readonly string[] =
                         this.role === "Advising Student"
                             ? ADVISING_STUDENT_WORKFLOW_STATUSES
                             : NORMAL_STUDENT_WORKFLOW_STATUSES;
-                    return allowed.includes(value);
+                    return !!value && allowed.includes(value);
                 },
                 message: "workflowStatus is not a valid status for this role",
             },
@@ -147,4 +173,4 @@ const userSchema = new mongoose.Schema(
     { timestamps: true },
 );
 
-export const User = mongoose.model("User", userSchema);
+export const User = mongoose.model<IUser>("User", userSchema);

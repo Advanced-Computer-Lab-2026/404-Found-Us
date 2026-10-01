@@ -9,7 +9,8 @@ export const notificationRouter = Router();
 notificationRouter.use(requireAuth);
 
 notificationRouter.get("/", async (req, res) => {
-    const notifications = await Notification.find({ user: req.user._id }).sort({ createdAt: -1 });
+    // requireAuth guarantees req.user is set before any handler below runs.
+    const notifications = await Notification.find({ user: req.user!._id }).sort({ createdAt: -1 });
 
     res.json({
         notifications: notifications.map((n) => ({
@@ -27,13 +28,14 @@ const idParamSchema = z.object({
 
 notificationRouter.patch("/:id/read", validate({ params: idParamSchema }), async (req, res) => {
     const notification = await Notification.findOneAndUpdate(
-        { _id: req.params.id, user: req.user._id },
+        { _id: req.params.id, user: req.user!._id },
         { isRead: true, readAt: new Date() },
-        { new: true },
+        { returnDocument: "after" },
     );
 
     if (!notification) {
-        return res.status(404).json({ error: "Notification not found" });
+        res.status(404).json({ error: "Notification not found" });
+        return;
     }
 
     res.json({

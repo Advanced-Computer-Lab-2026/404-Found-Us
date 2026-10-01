@@ -25,4 +25,6 @@ function loadEnv() {
     return result.data;
 }
 
-export const env = loadEnv();
+export type Env = z.infer<typeof schema>;
+
+export const env: Env = loadEnv();

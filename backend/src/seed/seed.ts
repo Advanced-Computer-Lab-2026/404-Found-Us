@@ -1,11 +1,17 @@
 import { connectDB, disconnectDB } from "../config/db.js";
-import { User } from "../models/User.js";
+import { User, type IUser, type UserRole, type UserDocument } from "../models/User.js";
 import { Notification } from "../models/Notification.js";
 import { hashSecret } from "../utils/hash.js";
 
 const SEED_PASSWORD = "Password123!";
 
-async function upsertUser(data) {
+type SeedUserInput = Partial<Omit<IUser, "password">> & {
+    email: string;
+    fullName: string;
+    role: UserRole;
+};
+
+async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
     const password = await hashSecret(SEED_PASSWORD);
     let user = await User.findOne({ email: data.email });
 
@@ -19,7 +25,10 @@ async function upsertUser(data) {
     return user;
 }
 
-async function seedNotificationsIfNone(user, [unreadMessage, readMessage]) {
+async function seedNotificationsIfNone(
+    user: UserDocument,
+    [unreadMessage, readMessage]: [string, string],
+) {
     const existing = await Notification.countDocuments({ user: user._id });
     if (existing > 0) return;
 

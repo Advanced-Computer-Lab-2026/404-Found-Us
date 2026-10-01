@@ -7,6 +7,8 @@ Backend for the University Schedule Management System (CSEN704/DMET706 Advanced 
 | Package | Version | Purpose |
 | --- | --- | --- |
 | [Node.js](https://nodejs.org/) | 26.x | Runtime |
+| [TypeScript](https://www.typescriptlang.org/) | 6.0.x | Language |
+| [tsx](https://tsx.is/) | 4.23 | Runs the TS server directly (dev + start), no separate build step |
 | [Express](https://expressjs.com/) | 5.2.1 | HTTP server / routing |
 | [Mongoose](https://mongoosejs.com/) | 9.10.3 | MongoDB ODM; connects to an Atlas replica set for transaction support |
 | [express-session](https://www.npmjs.com/package/express-session) | 1.19.0 | Session middleware |
@@ -16,17 +18,29 @@ Backend for the University Schedule Management System (CSEN704/DMET706 Advanced 
 | [nodemailer](https://nodemailer.com/) | 10.0.13 | OTP emails |
 | [helmet](https://helmetjs.github.io/) | 8.3.0 | Security headers |
 | [morgan](https://www.npmjs.com/package/morgan) | 1.12.1 | Request logging |
+| [vitest](https://vitest.dev/) + [supertest](https://www.npmjs.com/package/supertest) + [mongodb-memory-server](https://www.npmjs.com/package/mongodb-memory-server) | 5.0 / 7.3 / 11.3 | Tests, against an ephemeral in-memory Mongo replica set |
+| [eslint](https://eslint.org/) + [typescript-eslint](https://typescript-eslint.io/) + [prettier](https://prettier.io/) | 10.11 / 8.71 / 3.9 | Linting / formatting |
 
-Package manager: npm 12.x. Module system: ESM (`"type": "module"`).
+Package manager: npm 12.x (workspaces — see the repo-root `package.json`). Module system: ESM (`"type": "module"`).
 
 ## Installation
 
+Run from the repo root (npm workspaces install `backend`, `frontend` and `shared` together):
+
 ```bash
 npm install
-cp .env.example .env   # fill in MONGODB_URI (MongoDB Atlas) and SESSION_SECRET
-npm run dev
+cp backend/.env.example backend/.env   # fill in MONGODB_URI (MongoDB Atlas) and SESSION_SECRET
+npm run dev -w backend
 ```
 
 ## Environment Variables
 
-See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`.
+See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`. Optional: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (password-reset OTP emails).
+
+## Tests
+
+```bash
+npm run test -w backend
+```
+
+Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas connection needed.

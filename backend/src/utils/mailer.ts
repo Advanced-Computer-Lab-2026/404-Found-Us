@@ -10,7 +10,7 @@ const transporter = env.SMTP_HOST
       })
     : null;
 
-export async function sendOtpEmail(to, otp) {
+export async function sendOtpEmail(to: string, otp: string): Promise<void> {
     if (!transporter) {
         throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
     }
