@@ -15,7 +15,6 @@ Backend for the University Schedule Management System (CSEN704/DMET706 Advanced 
 | [zod](https://zod.dev/) | 4.6.5 | Request validation |
 | [nodemailer](https://nodemailer.com/) | 10.0.13 | OTP emails |
 | [helmet](https://helmetjs.github.io/) | 8.3.0 | Security headers |
-| [express-rate-limit](https://www.npmjs.com/package/express-rate-limit) | 8.7.0 | Rate limiting on sensitive endpoints |
 | [morgan](https://www.npmjs.com/package/morgan) | 1.12.1 | Request logging |
 
 Package manager: npm 12.x. Module system: ESM (`"type": "module"`).
@@ -30,4 +29,4 @@ npm run dev
 
 ## Environment Variables
 
-eee `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`.
+See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`.
