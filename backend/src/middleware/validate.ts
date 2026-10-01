@@ -1,23 +1,37 @@
+import type { Request, Response, NextFunction } from "express";
+import type { ZodType } from "zod";
+
+type ValidatedPart = "body" | "params" | "query";
+
+interface ValidationSchemas {
+    body?: ZodType;
+    params?: ZodType;
+    query?: ZodType;
+}
+
 /**
  * validate({ body, params, query }) - middleware factory that parses the given
  * request parts against zod schemas, replacing them with the parsed (and
  * coerced/defaulted) values. Responds 400 with formatted zod issues on failure.
  */
-export function validate(schemas) {
-    return (req, res, next) => {
-        for (const part of ["body", "params", "query"]) {
+export function validate(schemas: ValidationSchemas) {
+    return (req: Request, res: Response, next: NextFunction) => {
+        const parts: ValidatedPart[] = ["body", "params", "query"];
+
+        for (const part of parts) {
             const schema = schemas[part];
             if (!schema) continue;
 
             const result = schema.safeParse(req[part]);
             if (!result.success) {
-                return res.status(400).json({
+                res.status(400).json({
                     error: "Validation failed",
                     issues: result.error.issues.map((issue) => ({
                         path: issue.path.join("."),
                         message: issue.message,
                     })),
                 });
+                return;
             }
 
             if (part === "query") {

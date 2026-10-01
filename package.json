@@ -1,0 +1,19 @@
+{
+    "name": "404-found-us",
+    "private": true,
+    "workspaces": [
+        "backend",
+        "shared"
+    ],
+    "devDependencies": {
+        "concurrently": "^10.0.0"
+    },
+    "scripts": {
+        "dev": "npm run dev -w backend"
+    },
+    "allowScripts": {
+        "mongodb-memory-server@11.3.0": true,
+        "esbuild@0.28.2": true,
+        "bcrypt": true
+    }
+}

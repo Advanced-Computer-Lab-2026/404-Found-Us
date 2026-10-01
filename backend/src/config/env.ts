@@ -5,6 +5,11 @@ const schema = z.object({
     PORT: z.coerce.number().int().positive().default(5000),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     SESSION_SECRET: z.string().min(1, "SESSION_SECRET is required"),
+    SMTP_HOST: z.string().min(1).optional(),
+    SMTP_PORT: z.coerce.number().int().positive().optional(),
+    SMTP_USER: z.string().min(1).optional(),
+    SMTP_PASS: z.string().min(1).optional(),
+    SMTP_FROM: z.string().min(1).optional(),
 });
 
 function loadEnv() {
@@ -20,4 +25,6 @@ function loadEnv() {
     return result.data;
 }
 
-export const env = loadEnv();
+export type Env = z.infer<typeof schema>;
+
+export const env: Env = loadEnv();
