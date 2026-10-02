@@ -3,13 +3,14 @@
     "private": true,
     "workspaces": [
         "backend",
+        "frontend",
         "shared"
     ],
     "devDependencies": {
         "concurrently": "^10.0.0"
     },
     "scripts": {
-        "dev": "npm run dev -w backend"
+        "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\""
     },
     "allowScripts": {
         "mongodb-memory-server@11.3.0": true,

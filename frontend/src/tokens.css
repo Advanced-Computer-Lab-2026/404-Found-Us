@@ -1,0 +1,8 @@
+/*
+ * App-level tokens from the Figma Foundations page that aren't native Mantine
+ * CSS variables (colors, radius, and most semantic tokens map directly onto
+ * the Mantine theme in theme.ts and need no separate declaration here).
+ */
+:root {
+    --app-canvas: #eef1f6;
+}
