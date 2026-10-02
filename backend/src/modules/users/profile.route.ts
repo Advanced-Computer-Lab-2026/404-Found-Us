@@ -10,12 +10,14 @@ export interface ProfileResponse {
     fullName: string;
     email: string;
     role: UserRole;
+    isActive: boolean;
     studentId?: string;
     studentType?: "Normal" | "Advising";
     major?: "CS" | "DMET";
     currentSemester?: number;
     academicStanding?: "Good Academic Standing" | "Probation";
     scheduleStatus?: string;
+    advisingReasons?: string[];
     assignedAdvisor?: { id: Types.ObjectId; fullName: string; email: string } | null;
 }
 
@@ -27,6 +29,7 @@ profileRouter.get("/me", requireAuth, async (req, res) => {
         fullName: user.fullName,
         email: user.email,
         role: user.role,
+        isActive: user.isActive,
     };
 
     if (isStudentRole(user.role) && user.student) {
@@ -36,6 +39,7 @@ profileRouter.get("/me", requireAuth, async (req, res) => {
         profile.currentSemester = user.student.currentSemester;
         profile.academicStanding = user.student.academicStanding;
         profile.scheduleStatus = user.student.workflow.status;
+        profile.advisingReasons = user.student.advisingReasons;
 
         if (user.student.studentType === "Advising" && user.student.assignedAdvisorId) {
             const advisor = await User.findById(user.student.assignedAdvisorId).select("fullName email");

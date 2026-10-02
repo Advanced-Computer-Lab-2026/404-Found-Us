@@ -1,5 +1,15 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
+// Coarse categories covering the notification-triggering events in Req 117-121
+// (schedule/swap activity, pending requests, extra-hours/wallet payments) plus a
+// catch-all for generic messages. Deliberately coarse rather than one value per
+// triggering event — almost none of those event sources are built yet, so a finer
+// taxonomy would be speculative. Drives both the UI icon and the Schedule/
+// Requests/Payments filter chips in the Figma design (SYSTEM has no chip, only
+// shows under "All").
+export const NOTIFICATION_TYPES = ["SCHEDULE", "REQUEST", "PAYMENT", "SYSTEM"] as const;
+export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
 export interface INotificationLink {
     kind: string;
     id: string;
@@ -7,7 +17,7 @@ export interface INotificationLink {
 
 export interface INotification {
     userId: mongoose.Types.ObjectId;
-    type: string;
+    type: NotificationType;
     title: string;
     body: string;
     link?: INotificationLink;
@@ -38,7 +48,8 @@ const notificationSchema = new mongoose.Schema<INotification>(
         },
         type: {
             type: String,
-            default: "GENERAL",
+            enum: NOTIFICATION_TYPES,
+            default: "SYSTEM",
             required: true,
         },
         title: {
