@@ -1,6 +1,6 @@
 import { connectDB, disconnectDB } from "../config/db.js";
 import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
-import { Notification } from "../modules/notifications/Notification.js";
+import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
 import { hashSecret } from "../utils/hash.js";
 
 const SEED_PASSWORD = "Password123!";
@@ -27,7 +27,7 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
 
 async function seedNotificationsIfNone(
     user: UserDocument,
-    items: Array<{ type: string; title: string; body: string; isRead: boolean; readAt?: Date }>,
+    items: Array<{ type: NotificationType; title: string; body: string; isRead: boolean; readAt?: Date }>,
 ) {
     const existing = await Notification.countDocuments({ userId: user._id });
     if (existing > 0) return;
@@ -81,6 +81,7 @@ async function main() {
             academicStanding: "Good Academic Standing",
             assignedAdvisorId: advisor1._id,
             workflow: { status: "Not Started" },
+            advisingReasons: ["Unattended courses"],
         },
     });
 
@@ -115,10 +116,23 @@ async function main() {
 
     await seedNotificationsIfNone(advising1, [
         {
-            type: "ADVISING",
+            type: "SCHEDULE",
             title: "Draft Schedule Available",
             body: "Your advisor has created a draft schedule for you.",
             isRead: false,
+        },
+        {
+            type: "REQUEST",
+            title: "Slot-Change Request Pending",
+            body: "Your request to change a tutorial slot is awaiting your advisor's decision.",
+            isRead: false,
+        },
+        {
+            type: "PAYMENT",
+            title: "Extra-Hours Request Approved",
+            body: "The coordinator approved your extra-hours request. Choose how to settle it.",
+            isRead: true,
+            readAt: new Date(),
         },
         {
             type: "SYSTEM",
@@ -130,7 +144,7 @@ async function main() {
     ]);
     await seedNotificationsIfNone(normal1, [
         {
-            type: "SWAP",
+            type: "SCHEDULE",
             title: "Group Swap Opened",
             body: "A whole-schedule swap request is open for your group.",
             isRead: false,
