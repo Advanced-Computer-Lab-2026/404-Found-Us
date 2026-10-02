@@ -1,0 +1,12 @@
+import { Router } from "express";
+import { authRouter } from "./auth/auth.route.js";
+import { profileRouter } from "./users/profile.route.js";
+import { notificationRouter } from "./notifications/notification.route.js";
+import { healthRouter } from "./system/health.route.js";
+
+export const apiRouter = Router();
+
+apiRouter.use(healthRouter);
+apiRouter.use("/auth", authRouter);
+apiRouter.use("/profile", profileRouter);
+apiRouter.use("/notifications", notificationRouter);

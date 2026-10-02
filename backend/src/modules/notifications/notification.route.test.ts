@@ -2,10 +2,10 @@ import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import type { MongoMemoryReplSet } from "mongodb-memory-server";
-import { startTestServer, stopTestServer } from "../test/testServer.js";
-import { User } from "../models/User.js";
-import { Notification } from "../models/Notification.js";
-import { hashSecret } from "../utils/hash.js";
+import { startTestServer, stopTestServer } from "../../test/testServer.js";
+import { User } from "../users/User.js";
+import { Notification } from "./Notification.js";
+import { hashSecret } from "../../utils/hash.js";
 
 const PASSWORD = "Password123!";
 
@@ -23,23 +23,35 @@ describe("Notifications", () => {
             password,
             fullName: "Owner Student",
             role: "Normal Student",
-            studentId: "64-00097",
-            major: "CS",
-            currentSemester: 1,
+            student: {
+                studentId: "64-00097",
+                studentType: "Normal",
+                major: "CS",
+                currentSemester: 1,
+                academicStanding: "Good Academic Standing",
+                workflow: { status: "Schedule Assigned" },
+            },
         });
         await User.create({
             email: "other@student.guc.edu.eg",
             password,
             fullName: "Other Student",
             role: "Normal Student",
-            studentId: "64-00096",
-            major: "CS",
-            currentSemester: 1,
+            student: {
+                studentId: "64-00096",
+                studentType: "Normal",
+                major: "CS",
+                currentSemester: 1,
+                academicStanding: "Good Academic Standing",
+                workflow: { status: "Schedule Assigned" },
+            },
         });
 
         const notification = await Notification.create({
-            user: owner._id,
-            message: "Test notification",
+            userId: owner._id,
+            type: "SYSTEM",
+            title: "Test Notification Title",
+            body: "Test notification body",
         });
         notificationId = notification._id.toString();
     });
@@ -58,6 +70,8 @@ describe("Notifications", () => {
         expect(res.status).toBe(200);
         expect(res.body.notifications).toHaveLength(1);
         expect(res.body.notifications[0].isRead).toBe(false);
+        expect(res.body.notifications[0].title).toBe("Test Notification Title");
+        expect(res.body.notifications[0].message).toContain("Test Notification Title");
     });
 
     it("marks a notification as read", async () => {
