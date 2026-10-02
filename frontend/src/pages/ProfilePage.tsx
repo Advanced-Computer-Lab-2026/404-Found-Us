@@ -108,10 +108,10 @@ export function ProfilePage() {
                     <Avatar
                         size={96}
                         radius={48}
-                        color="brand"
+                        bg="white"
                         style={{ border: "4px solid rgba(255,255,255,0.75)" }}
                     >
-                        <Text fz={32} fw={600}>
+                        <Text fz={32} fw={600} c="brand.7">
                             {initials(profile.fullName)}
                         </Text>
                     </Avatar>
@@ -120,7 +120,7 @@ export function ProfilePage() {
                             <Text fz={28} fw={600} lh={1.2}>
                                 {profile.fullName}
                             </Text>
-                            <Badge variant="light" color="brand" radius="xl">
+                            <Badge variant="white" color="brand" radius="xl">
                                 {profile.role}
                             </Badge>
                         </Flex>
