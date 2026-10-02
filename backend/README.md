@@ -44,3 +44,15 @@ npm run test -w backend
 ```
 
 Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas connection needed.
+
+## Adding a New Module
+
+Each feature lives in its own folder under `src/modules/<feature>/`, bundling its model(s), route, and test together — see `src/modules/notifications/` for a complete example. To add one:
+
+1. **Create the folder**: `src/modules/<feature>/`.
+2. **Add the model** (`<Model>.ts`), following the existing pattern (e.g. `src/modules/users/User.ts`): an `I<Model>` interface, a `<Model>Document` type via `HydratedDocument<I<Model>>`, the `mongoose.Schema<I<Model>>`, and the exported `mongoose.model<I<Model>>(...)`. A model that only supports another module (like `modules/auth/OtpCode.ts` supports auth) doesn't need its own route — just place it in the owning module's folder.
+3. **Add the route** (`<feature>.route.ts`): export a named `Router` (e.g. `courseRouter`). Protect it with `requireAuth` (`src/middleware/requireAuth.js`) unless it's genuinely public. Validate input with the `validate()` middleware (`src/middleware/validate.js`) and zod schemas — put a schema in `shared/src/schemas/` instead of defining it locally if the frontend needs the same validation (see `shared/src/schemas/auth.ts`).
+4. **Add a test** (`<feature>.route.test.ts`): use `startTestServer`/`stopTestServer` from `src/test/testServer.ts`, which spins up an ephemeral `mongodb-memory-server` replica set and a real `createApp()` instance, then drive it with `supertest`. See `src/modules/notifications/notification.route.test.ts` for the pattern.
+5. **Register the router** in `src/modules/index.ts`: `apiRouter.use("/<path>", <feature>Router)`.
+6. **Seed data if needed**: add to `src/seed/seed.ts` so the feature is manually testable (`npm run seed -w backend`).
+7. **Verify before committing**: `npx tsc --noEmit`, `npx eslint .`, `npx vitest run` (all from `backend/`).

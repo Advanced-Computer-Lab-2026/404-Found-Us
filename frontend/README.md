@@ -41,3 +41,12 @@ See `.env.example`. `VITE_API_URL` — base URL of the backend API.
 - `components/` — `AuthLayout` (login/forgot-password shell) and `AppLayout`/`Sidebar`/`AppHeader` (authenticated app shell with navbar), plus `ProtectedRoute`.
 - `pages/` — one page per route, currently covering what the backend (Req 1-5) supports: `LoginPage`, `ProfilePage`, `NotificationsPage`. Sidebar nav items without a built backend feature yet (Dashboard, My schedule, Courses, Requests, Academic record, Wallet & payments) render disabled rather than being hidden.
 - `theme.ts` / `tokens.css` — Mantine theme (color scales, radius, typography) copied from the Figma file's "Foundations" page, not guessed.
+
+## Adding a New Page
+
+1. **Pull the Figma design context first** if one exists, rather than guessing styles — see `theme.ts`/`tokens.css` for the color/typography/radius tokens already extracted from the Figma file's "Foundations" page; reuse them instead of hardcoding new values.
+2. **Add API calls it needs** under `api/<resource>.ts`, following `api/profile.ts` or `api/notifications.ts`: typed response interfaces matching the backend's actual response shape, thin functions built on `apiRequest()` from `api/client.ts`. If the backend route takes a body the frontend also needs to validate, import the zod schema from `@404-found-us/shared` instead of redefining it.
+3. **Create the page** under `pages/<Name>Page.tsx`. If it's one of a shared shell (authenticated app pages use `AppHeader` for the title/subtitle; login/forgot-password use `AuthLayout`), reuse that rather than rebuilding the chrome.
+4. **Wire the route** in `App.tsx`. Authenticated pages go inside the existing `<ProtectedRoute><AppLayout /></ProtectedRoute>` route's children so they get the sidebar/header automatically; public pages (like `/login`) go as siblings outside it.
+5. **If the page corresponds to a disabled sidebar item** (Dashboard, My schedule, Courses, Requests, Academic record, Wallet & payments — see `components/Sidebar.tsx`'s `MENU_ITEMS`), give that item a `to` path now that the page exists, so it switches from disabled to a real link.
+6. **Verify before committing**: `npx tsc -b`, `npx eslint .` (both from `frontend/`), and check it visually in a real browser against the Figma design if one exists — type-checking doesn't catch visual regressions.
