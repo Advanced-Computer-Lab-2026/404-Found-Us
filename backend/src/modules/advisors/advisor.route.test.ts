@@ -9,7 +9,7 @@ import { hashSecret } from "../../utils/hash.js";
 
 const PASSWORD = "Password123!";
 
-describe("Advisor Route (Req 50)", () => {
+describe("Advisor Route (Req 50 & 51)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -107,6 +107,10 @@ describe("Advisor Route (Req 50)", () => {
         await stopTestServer(replSet);
     });
 
+    // =========================
+    // Req 50
+    // =========================
+
     it("returns all advising students for an advisor", async () => {
         const agent = request.agent(app);
 
@@ -189,5 +193,94 @@ describe("Advisor Route (Req 50)", () => {
 
         expect(res.status).toBe(403);
         expect(res.body.error).toBe("Forbidden");
+    });
+
+    // =========================
+    // Req 51
+    // =========================
+
+    it("searches advising students by student ID", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students?search=64-11111",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+
+        expect(res.body[0].studentId).toBe("64-11111");
+        expect(res.body[0].fullName).toBe("Student One");
+    });
+
+    it("searches advising students by full name", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students?search=Student%20Two",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+
+        expect(res.body[0].studentId).toBe("64-22222");
+        expect(res.body[0].fullName).toBe("Student Two");
+    });
+
+    it("searches advising students by email", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students?search=student.two@student.guc.edu.eg",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+
+        expect(res.body[0].studentId).toBe("64-22222");
+        expect(res.body[0].email).toBe(
+            "student.two@student.guc.edu.eg",
+        );
+    });
+
+    it("searches case-insensitively", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students?search=student%20two",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(1);
+
+        expect(res.body[0].studentId).toBe("64-22222");
     });
 });
