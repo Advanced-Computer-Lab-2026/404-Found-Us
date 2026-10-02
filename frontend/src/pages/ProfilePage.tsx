@@ -5,8 +5,10 @@ import {
     Badge,
     Box,
     Button,
+    Center,
     Divider,
     Flex,
+    Loader,
     Paper,
     Stack,
     Text,
@@ -83,7 +85,14 @@ export function ProfilePage() {
         return <Alert color="red">{error}</Alert>;
     }
     if (!profile) {
-        return null;
+        return (
+            <Stack gap={24} style={{ flex: 1 }}>
+                <AppHeader title="My profile" subtitle="Your account and academic information" />
+                <Center style={{ flex: 1 }}>
+                    <Loader color="brand" />
+                </Center>
+            </Stack>
+        );
     }
 
     const isStudent = profile.studentId != null;
