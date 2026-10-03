@@ -12,6 +12,7 @@ import {
     IconBell,
     IconUser,
     IconLogout,
+    IconUsers,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -21,7 +22,7 @@ interface NavItem {
     icon: ComponentType<{ size?: number }>;
 }
 
-const MENU_ITEMS: NavItem[] = [
+const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     { label: "My schedule", icon: IconCalendar },
     { label: "Courses", icon: IconBook },
@@ -31,10 +32,28 @@ const MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
+const ADVISOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Advising students",
+        to: "/advising-students",
+        icon: IconUsers,
+    },
+    { label: "Advising requests", icon: IconArrowsLeftRight },
+    { label: "Schedules", icon: IconCalendar },
+    { label: "Academic records", icon: IconCertificate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
 export function Sidebar() {
     const location = useLocation();
     const navigate = useNavigate();
-    const { logout } = useAuth();
+    const { user, logout } = useAuth();
+
+    const menuItems =
+        user?.role === "Advisor"
+            ? ADVISOR_MENU_ITEMS
+            : STUDENT_MENU_ITEMS;
 
     async function handleLogout() {
         await logout();
@@ -42,29 +61,52 @@ export function Sidebar() {
     }
 
     return (
-        <Flex direction="column" bg="white" w={248} px={16} py={20} style={{ borderRadius: 24 }}>
+        <Flex
+            direction="column"
+            bg="white"
+            w={248}
+            px={16}
+            py={20}
+            style={{ borderRadius: 24 }}
+        >
             <Flex align="center" gap={12} pb={20} pl={8}>
                 <ThemeIcon size={40} radius="md" color="brand">
                     <IconSchool size={20} />
                 </ThemeIcon>
+
                 <Box>
                     <Text fz={16} fw={600} lh={1.3}>
                         GUC Schedule
                     </Text>
+
                     <Text fz={12} c="dimmed" lh={1.35}>
-                        Student portal
+                        {user?.role === "Advisor"
+                            ? "Advisor portal"
+                            : "Student portal"}
                     </Text>
                 </Box>
             </Flex>
 
-            <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5} pl={12} pb={4}>
+            <Text
+                fz={11}
+                fw={600}
+                c="dimmed"
+                tt="uppercase"
+                lts={0.5}
+                pl={12}
+                pb={4}
+            >
                 Menu
             </Text>
 
             <Stack gap={4}>
-                {MENU_ITEMS.map((item) => {
+                {menuItems.map((item) => {
                     const Icon = item.icon;
-                    const isActive = item.to != null && location.pathname === item.to;
+
+                    const isActive =
+                        item.to != null &&
+                        location.pathname === item.to;
+
                     const sharedProps = {
                         label: item.label,
                         leftSection: <Icon size={20} />,
@@ -74,6 +116,7 @@ export function Sidebar() {
                         px: 12,
                         style: { borderRadius: 12 },
                     };
+
                     return item.to ? (
                         <NavLink
                             key={item.label}
@@ -82,7 +125,11 @@ export function Sidebar() {
                             {...sharedProps}
                         />
                     ) : (
-                        <NavLink key={item.label} disabled {...sharedProps} />
+                        <NavLink
+                            key={item.label}
+                            disabled
+                            {...sharedProps}
+                        />
                     );
                 })}
             </Stack>
@@ -101,6 +148,7 @@ export function Sidebar() {
                     px={12}
                     style={{ borderRadius: 12 }}
                 />
+
                 <NavLink
                     label="Log out"
                     leftSection={<IconLogout size={20} />}
