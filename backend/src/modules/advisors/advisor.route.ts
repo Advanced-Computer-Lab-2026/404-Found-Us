@@ -70,3 +70,49 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         next(error);
     }
 });
+// Req 53: Open an advising student's details
+advisorRouter.get(
+    "/advising-students/:studentId",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            if (req.user?.role !== "Advisor") {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { studentId } = req.params;
+
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            }).populate(
+                "student.assignedAdvisorId",
+                "fullName email",
+            );
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            res.json({
+                studentId: student.student?.studentId,
+                fullName: student.fullName,
+                email: student.email,
+                major: student.student?.major,
+                currentSemester: student.student?.currentSemester,
+                academicStanding: student.student?.academicStanding,
+                assignedAdvisor: student.student?.assignedAdvisorId,
+                advisingReasons: student.student?.advisingReasons,
+                workflowStatus: student.student?.workflow.status,
+                blockingStep: student.student?.workflow.blockingStep,
+                lastUpdated: student.student?.workflow.updatedAt,
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+);

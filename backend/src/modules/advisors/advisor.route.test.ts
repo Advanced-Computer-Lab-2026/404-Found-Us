@@ -10,7 +10,7 @@ import { hashSecret } from "../../utils/hash.js";
 
 const PASSWORD = "Password123!";
 
-describe("Advisor Route (Req 50, 51 & 52)", () => {
+describe("Advisor Route (Req 50, 51, 52 & 53)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -612,5 +612,138 @@ describe("Advisor Route (Req 50, 51 & 52)", () => {
 
         expect(studentIds).toContain("64-11111");
         expect(studentIds).toContain("64-22222");
+    });
+        // =========================
+    // Req 53
+    // =========================
+
+    it("allows an advisor to open an advising student's details", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111",
+        );
+
+        expect(res.status).toBe(200);
+
+        expect(res.body.studentId).toBe("64-11111");
+        expect(res.body.fullName).toBe("Student One");
+        expect(res.body.email).toBe(
+            "student.one@student.guc.edu.eg",
+        );
+        expect(res.body.major).toBe("CS");
+        expect(res.body.currentSemester).toBe(5);
+        expect(res.body.academicStanding).toBe(
+            "Good Academic Standing",
+        );
+
+        expect(res.body.assignedAdvisor).toBeDefined();
+        expect(res.body.assignedAdvisor.fullName).toBe(
+            "Advisor One",
+        );
+
+        expect(res.body.advisingReasons).toContain(
+            "Unattended courses",
+        );
+
+        expect(res.body.workflowStatus).toBe("Not Started");
+        expect(res.body.blockingStep).toBe("Awaiting Advising");
+        expect(res.body.lastUpdated).toBeDefined();
+    });
+
+    it("allows an advisor to open a student assigned to another advisor", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222",
+        );
+
+        expect(res.status).toBe(200);
+
+        expect(res.body.studentId).toBe("64-22222");
+        expect(res.body.fullName).toBe("Student Two");
+        expect(res.body.assignedAdvisor.fullName).toBe(
+            "Advisor Two",
+        );
+    });
+
+    it("returns 404 when the selected student does not exist", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-99999",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe(
+            "Advising student not found",
+        );
+    });
+
+    it("does not allow an advisor to open a normal student's details", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-33333",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe(
+            "Advising student not found",
+        );
+    });
+
+    it("denies an unauthenticated user from opening student details", async () => {
+        const res = await request(app).get(
+            "/api/advisors/advising-students/64-11111",
+        );
+
+        expect(res.status).toBe(401);
+    });
+
+    it("denies a non-advisor from opening student details", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "normal.student@student.guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
     });
 });
