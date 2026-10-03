@@ -75,3 +75,12 @@ export function getAdvisingStudent(
         `/advisors/advising-students/${encodeURIComponent(studentId)}`,
     );
 }
+export interface Advisor {
+    id: string;
+    fullName: string;
+    email: string;
+}
+
+export function getAdvisors(): Promise<Advisor[]> {
+    return apiRequest("/advisors");
+}

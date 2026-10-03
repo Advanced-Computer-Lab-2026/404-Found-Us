@@ -77,6 +77,15 @@ async function main() {
         membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
     },
 });
+    const advisor3 = await upsertUser({
+        email: "advisor3@guc.edu.eg",
+        fullName: "Advisor Three",
+        role: "Advisor",
+        advisor: {
+            inAdvisingSystem: true,
+            membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
+        },
+    });
     const advising1 = await upsertUser({
         email: "advising1@student.guc.edu.eg",
         fullName: "Advising Student One",
@@ -181,7 +190,7 @@ async function main() {
     ]);
 
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
-    for (const u of [admin, coordinator, advisor1,advisor2, advising1,advising2, normal1, inactive1]) {
+    for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
     }
 

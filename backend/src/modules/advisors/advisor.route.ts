@@ -70,6 +70,29 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         next(error);
     }
 });
+advisorRouter.get("/", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor") {
+            res.status(403).json({ error: "Forbidden" });
+            return;
+        }
+
+        const advisors = await User.find(
+            { role: "Advisor" },
+            "fullName email",
+        );
+
+        res.json(
+            advisors.map((advisor) => ({
+                id: advisor._id,
+                fullName: advisor.fullName,
+                email: advisor.email,
+            })),
+        );
+    } catch (error) {
+        next(error);
+    }
+});
 // Req 53: Open an advising student's details
 advisorRouter.get(
     "/advising-students/:studentId",
