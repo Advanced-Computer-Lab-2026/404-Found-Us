@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { Link, useNavigate } from "react-router";
 import {
     Alert,
@@ -8,15 +8,21 @@ import {
     Group,
     Paper,
     PasswordInput,
+    PinInput,
     Stack,
     Text,
     TextInput,
-    ThemeIcon,
 } from "@mantine/core";
-import { IconKey, IconLock, IconMail } from "@tabler/icons-react";
+import { IconChevronLeft, IconLock, IconMail } from "@tabler/icons-react";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { requestPasswordReset, verifyPasswordReset } from "../api/auth.ts";
 import { ApiError } from "../api/client.ts";
+
+const RESEND_SECONDS = 60;
+
+function formatCountdown(seconds: number): string {
+    return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
 
 export function ForgotPasswordPage() {
     const navigate = useNavigate();
@@ -24,18 +30,40 @@ export function ForgotPasswordPage() {
     const [email, setEmail] = useState("");
     const [otp, setOtp] = useState("");
     const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [resendIn, setResendIn] = useState(RESEND_SECONDS);
     const [error, setError] = useState<string | null>(null);
-    const [info, setInfo] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+
+    useEffect(() => {
+        if (step !== "verify" || resendIn <= 0) return;
+        const timer = setTimeout(() => setResendIn((s) => s - 1), 1000);
+        return () => clearTimeout(timer);
+    }, [step, resendIn]);
+
+    async function sendCode() {
+        setError(null);
+        await requestPasswordReset({ email });
+        setResendIn(RESEND_SECONDS);
+    }
 
     async function handleRequest(e: FormEvent) {
         e.preventDefault();
-        setError(null);
         setIsSubmitting(true);
         try {
-            const res = await requestPasswordReset({ email });
-            setInfo(res.message);
+            await sendCode();
             setStep("verify");
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Something went wrong");
+        } finally {
+            setIsSubmitting(false);
+        }
+    }
+
+    async function handleResend() {
+        setIsSubmitting(true);
+        try {
+            await sendCode();
         } catch (err) {
             setError(err instanceof ApiError ? err.message : "Something went wrong");
         } finally {
@@ -57,6 +85,9 @@ export function ForgotPasswordPage() {
         }
     }
 
+    const passwordsMismatch = confirmPassword.length > 0 && confirmPassword !== newPassword;
+    const verifyDisabled = otp.length !== 6 || newPassword.length < 8 || passwordsMismatch;
+
     return (
         <AuthLayout>
             <Paper
@@ -72,21 +103,26 @@ export function ForgotPasswordPage() {
                     component="form"
                     onSubmit={step === "request" ? handleRequest : handleVerify}
                 >
-                    <Stack gap={24}>
-                        <Stack gap={16}>
-                            <ThemeIcon size={52} radius="lg" color="brand" variant="light">
-                                <IconKey size={24} />
-                            </ThemeIcon>
-                            <Stack gap={6}>
-                                <Text fz={28} fw={600} lh={1.2}>
-                                    Reset password
-                                </Text>
-                                <Text fz={13} c="dimmed" lh={1.45}>
-                                    {step === "request"
-                                        ? "Enter your GUC email and we'll send you a 6-digit code."
-                                        : `Enter the code sent to ${email} and choose a new password.`}
-                                </Text>
-                            </Stack>
+                    <Stack gap={20}>
+                        <Anchor component={Link} to="/login" fz={13} fw={500}>
+                            <Group gap={6} wrap="nowrap">
+                                <IconChevronLeft size={16} />
+                                Back to sign in
+                            </Group>
+                        </Anchor>
+
+                        <Stack gap={6}>
+                            <Text fz={11} fw={600} c="brand.7" tt="uppercase" lts={0.66}>
+                                {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
+                            </Text>
+                            <Text fz={28} fw={600} lh={1.2}>
+                                {step === "request" ? "Forgot your password?" : "Reset your password"}
+                            </Text>
+                            <Text fz={13} c="dimmed" lh={1.45}>
+                                {step === "request"
+                                    ? "Enter your GUC email and we'll send you a 6-digit code."
+                                    : `We sent a 6-digit code to ${email}. It expires in 10 minutes.`}
+                            </Text>
                         </Stack>
 
                         {error && (
@@ -94,41 +130,65 @@ export function ForgotPasswordPage() {
                                 {error}
                             </Alert>
                         )}
-                        {info && step === "verify" && !error && (
-                            <Alert color="brand" radius="md">
-                                {info}
-                            </Alert>
-                        )}
 
                         {step === "request" ? (
-                            <TextInput
-                                label="GUC email"
-                                type="email"
-                                placeholder="you@student.guc.edu.eg"
-                                value={email}
-                                onChange={(e) => setEmail(e.currentTarget.value)}
-                                leftSection={<IconMail size={18} />}
-                                size="md"
-                                required
-                                withAsterisk={false}
-                            />
-                        ) : (
-                            <Stack gap={16}>
+                            <>
                                 <TextInput
-                                    label="6-digit code"
-                                    inputMode="numeric"
-                                    maxLength={6}
-                                    placeholder="123456"
-                                    value={otp}
-                                    onChange={(e) => setOtp(e.currentTarget.value)}
-                                    leftSection={<IconKey size={18} />}
+                                    label="GUC email"
+                                    type="email"
+                                    placeholder="you@student.guc.edu.eg"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.currentTarget.value)}
+                                    leftSection={<IconMail size={18} />}
                                     size="md"
                                     required
                                     withAsterisk={false}
                                 />
+                                <Button type="submit" fullWidth h={40} loading={isSubmitting}>
+                                    Send code
+                                </Button>
+                            </>
+                        ) : (
+                            <>
+                                <Stack gap={8}>
+                                    <Text fz={13} fw={500}>
+                                        One-time code
+                                    </Text>
+                                    <PinInput
+                                        length={6}
+                                        type="number"
+                                        oneTimeCode
+                                        autoFocus
+                                        value={otp}
+                                        onChange={setOtp}
+                                        gap={8}
+                                        styles={{
+                                            input: {
+                                                height: 52,
+                                                fontSize: 20,
+                                                fontWeight: 600,
+                                                borderRadius: "var(--mantine-radius-md)",
+                                            },
+                                        }}
+                                    />
+                                    <Text fz={12} lh={1.35}>
+                                        <Text component="span" c="dimmed" inherit>
+                                            Didn&rsquo;t get it?{" "}
+                                        </Text>
+                                        {resendIn > 0 ? (
+                                            <Text component="span" c="brand.7" inherit>
+                                                Resend in {formatCountdown(resendIn)}
+                                            </Text>
+                                        ) : (
+                                            <Anchor component="button" type="button" fz={12} onClick={handleResend}>
+                                                Resend code
+                                            </Anchor>
+                                        )}
+                                    </Text>
+                                </Stack>
+
                                 <PasswordInput
                                     label="New password"
-                                    description="At least 8 characters."
                                     placeholder="New password"
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.currentTarget.value)}
@@ -137,18 +197,29 @@ export function ForgotPasswordPage() {
                                     required
                                     withAsterisk={false}
                                 />
-                            </Stack>
+                                <PasswordInput
+                                    label="Confirm new password"
+                                    placeholder="Confirm new password"
+                                    value={confirmPassword}
+                                    onChange={(e) => setConfirmPassword(e.currentTarget.value)}
+                                    leftSection={<IconLock size={18} />}
+                                    error={passwordsMismatch ? "Passwords do not match" : undefined}
+                                    size="md"
+                                    required
+                                    withAsterisk={false}
+                                />
+
+                                <Button
+                                    type="submit"
+                                    fullWidth
+                                    h={40}
+                                    loading={isSubmitting}
+                                    disabled={verifyDisabled}
+                                >
+                                    Reset password
+                                </Button>
+                            </>
                         )}
-
-                        <Button type="submit" fullWidth h={40} loading={isSubmitting}>
-                            {step === "request" ? "Send code" : "Reset password"}
-                        </Button>
-
-                        <Group justify="center">
-                            <Anchor component={Link} to="/login" fz={13} fw={500}>
-                                Back to sign in
-                            </Anchor>
-                        </Group>
                     </Stack>
                 </Box>
             </Paper>
