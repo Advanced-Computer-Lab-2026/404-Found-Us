@@ -88,7 +88,7 @@ async function main() {
             currentSemester: 5,
             academicStanding: "Good Academic Standing",
             assignedAdvisorId: advisor1._id,
-            workflow: { status: "Not Started" },
+            workflow: { status: "Ready for Student Review" },
             advisingReasons: ["Unattended courses"],
         },
     });
