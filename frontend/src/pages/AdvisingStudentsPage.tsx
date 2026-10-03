@@ -98,6 +98,7 @@ function isInProgress(student: StudentRowData): boolean {
 export function AdvisingStudentsPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
+    const myId = user?.id;
 
     const [students, setStudents] = useState<StudentRowData[]>([]);
     const [loading, setLoading] = useState(true);
@@ -128,8 +129,23 @@ export function AdvisingStudentsPage() {
 
     // New: quick-filter pills + pagination (client side)
     const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
-    const [page, setPage] = useState(1);
     const [rowsPerPage, setRowsPerPage] = useState("8");
+
+    // Page resets to 1 automatically whenever any filter changes: the
+    // stored page only counts while the filters are the same as when it
+    // was chosen.
+    const filterKey = JSON.stringify([
+        search,
+        advisor,
+        major,
+        advisingReason,
+        scheduleStatus,
+        pendingRequestType,
+        quickFilter,
+        rowsPerPage,
+    ]);
+    const [pageState, setPageState] = useState({ key: "", page: 1 });
+    const page = pageState.key === filterKey ? pageState.page : 1;
 
     const loadStudents = useCallback(async () => {
         try {
@@ -212,13 +228,11 @@ export function AdvisingStudentsPage() {
      * My Students count is independent of the table filters.
      */
     useEffect(() => {
-        if (!user?.id) {
-            setMyStudentsCount(0);
-            setMyStudentsLoading(false);
+        if (!myId) {
             return;
         }
 
-        const advisorId = user.id;
+        const advisorId = myId;
 
         let cancelled = false;
 
@@ -249,7 +263,14 @@ export function AdvisingStudentsPage() {
         return () => {
             cancelled = true;
         };
-    }, [user?.id]);
+    }, [myId]);
+
+    // No logged-in advisor id => nothing to load, show 0
+    const myStudentsValue = !myId
+        ? 0
+        : myStudentsLoading
+          ? null
+          : myStudentsCount;
 
     const needsActionCount = useMemo(
         () => students.filter(isNeedsAction).length,
@@ -263,20 +284,20 @@ export function AdvisingStudentsPage() {
 
     const advisorOptions = useMemo(() => {
         const options = Array.from(knownAdvisors.entries())
-            .filter(([id]) => id !== user?.id)
+            .filter(([id]) => id !== myId)
             .map(([value, label]) => ({ value, label }));
 
-        if (user?.id) {
-            const myName = knownAdvisors.get(user.id);
+        if (myId) {
+            const myName = knownAdvisors.get(myId);
 
             options.unshift({
-                value: user.id,
+                value: myId,
                 label: myName ? `Me (${myName})` : "Me",
             });
         }
 
         return options;
-    }, [knownAdvisors, user?.id]);
+    }, [knownAdvisors, myId]);
 
     /* Quick filter pills + pagination */
     const quickFilteredStudents = useMemo(() => {
@@ -307,20 +328,6 @@ export function AdvisingStudentsPage() {
     const showingFrom =
         totalRows === 0 ? 0 : (currentPage - 1) * perPage + 1;
     const showingTo = Math.min(currentPage * perPage, totalRows);
-
-    // Go back to page 1 whenever the result set changes shape
-    useEffect(() => {
-        setPage(1);
-    }, [
-        search,
-        advisor,
-        major,
-        advisingReason,
-        scheduleStatus,
-        pendingRequestType,
-        quickFilter,
-        rowsPerPage,
-    ]);
 
     function clearFilters() {
         setSearch("");
@@ -358,11 +365,7 @@ export function AdvisingStudentsPage() {
                     color="blue"
                     label="My Students"
                     description="currently assigned to me"
-                    value={
-                        myStudentsLoading
-                            ? null
-                            : myStudentsCount
-                    }
+                    value={myStudentsValue}
                 />
 
                 <SummaryCard
@@ -674,7 +677,12 @@ export function AdvisingStudentsPage() {
 
                         <Pagination
                             value={currentPage}
-                            onChange={setPage}
+                            onChange={(value) =>
+                                setPageState({
+                                    key: filterKey,
+                                    page: value,
+                                })
+                            }
                             total={totalPages}
                             siblings={1}
                             boundaries={1}
