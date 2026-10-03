@@ -39,8 +39,22 @@ See `.env.example`. `VITE_API_URL` — base URL of the backend API.
 - `api/` — typed fetch client (`client.ts`) plus one file per backend resource (`auth.ts`, `profile.ts`, `notifications.ts`), sharing validation schemas with the backend via the `@404-found-us/shared` workspace package.
 - `context/AuthContext.tsx` — current-user state, backed by the session cookie; no client-side caching, just an explicit refetch after login/logout.
 - `components/` — `AuthLayout` (login/forgot-password shell) and `AppLayout`/`Sidebar`/`AppHeader` (authenticated app shell with navbar), plus `ProtectedRoute`.
-- `pages/` — one page per route, currently covering what the backend (Req 1-5) supports: `LoginPage`, `ProfilePage`, `NotificationsPage`. Sidebar nav items without a built backend feature yet (Dashboard, My schedule, Courses, Requests, Academic record, Wallet & payments) render disabled rather than being hidden.
+- `pages/` — one page per route: `LoginPage`, `ForgotPasswordPage` (`/forgot-password`), `ProfilePage`, `NotificationsPage`, `AdvisingStudentsPage`. Sidebar nav items without a built backend feature yet (Dashboard, My schedule, Courses, Requests, Academic record, Wallet & payments) render disabled rather than being hidden.
 - `theme.ts` / `tokens.css` — Mantine theme (color scales, radius, typography) copied from the Figma file's "Foundations" page, not guessed.
+
+## Dev-Only Helpers
+
+### Forgot password
+
+`ForgotPasswordPage` runs in two steps: enter a GUC email to request a code (`requestPasswordReset`), then enter the 6-digit code with a new password and confirmation (`verifyPasswordReset`). On success it returns to `/login`. The request step responds the same way whether or not the email exists, so the UI always moves to step 2.
+
+Email delivery and the test-inbox redirect are covered in the backend README (*Password Reset Emails*).
+
+### Test account picker
+
+On the login page, double-clicking the lock badge opens a list of the seeded accounts. Clicking one fills in the email and the seed password (`Password123!`). It only renders when `import.meta.env.DEV` is true, so production builds don't include it.
+
+The account list is hardcoded in `LoginPage.tsx` (`DEV_TEST_ACCOUNTS`). When you change the seed users in `backend/src/seed/seed.ts`, update that list to match.
 
 ## Adding a New Page
 
