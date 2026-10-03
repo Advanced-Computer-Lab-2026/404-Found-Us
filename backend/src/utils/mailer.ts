@@ -17,6 +17,42 @@ function redirectToTestInbox(to: string): string {
     return `${local}+${domain.replaceAll(".", "-")}@${env.MAIL_TEST_DOMAIN}`;
 }
 
+function otpEmailHtml(otp: string): string {
+    const digits = otp
+        .split("")
+        .map(
+            (d) =>
+                `<td style="width:48px;height:52px;border:1px solid #e1e4ea;border-radius:12px;text-align:center;font-size:20px;font-weight:600;color:#151515;background:#ffffff;">${d}</td>`,
+        )
+        .join('<td style="width:8px;"></td>');
+
+    return `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Urbanist,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="496" cellspacing="0" cellpadding="0" style="max-width:496px;width:100%;background:#ffffff;border-radius:24px;padding:48px;box-shadow:0 4px 12px rgba(13,36,87,0.12);">
+          <tr>
+            <td>
+              <p style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:0.66px;text-transform:uppercase;color:#3a76d6;">Step 2 of 2</p>
+              <p style="margin:0 0 6px;font-size:28px;font-weight:600;line-height:1.2;color:#151515;">Reset your password</p>
+              <p style="margin:0 0 24px;font-size:13px;line-height:1.45;color:#80858e;">Use the code below to reset your password. It expires in 10 minutes.</p>
+              <table role="presentation" cellspacing="0" cellpadding="0" style="margin:0 0 24px;">
+                <tr>${digits}</tr>
+              </table>
+              <p style="margin:0;font-size:12px;line-height:1.35;color:#80858e;">If you did not request this, you can safely ignore this email.</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:24px 0 0;font-size:12px;color:#80858e;">German University in Cairo</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
 export async function sendOtpEmail(to: string, otp: string): Promise<void> {
     if (!transporter) {
         if (env.NODE_ENV !== "production") {
@@ -31,5 +67,6 @@ export async function sendOtpEmail(to: string, otp: string): Promise<void> {
         to: redirectToTestInbox(to),
         subject: "Your password reset code",
         text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+        html: otpEmailHtml(otp),
     });
 }
