@@ -24,7 +24,7 @@ interface NavItem {
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
-    { label: "My schedule", icon: IconCalendar },
+    { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Courses", icon: IconBook },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
@@ -40,8 +40,18 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         icon: IconUsers,
     },
     { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", icon: IconCalendar },
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Academic records", icon: IconCertificate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
@@ -53,7 +63,20 @@ export function Sidebar() {
     const menuItems =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
-            : STUDENT_MENU_ITEMS;
+            : user?.role === "Coordinator"
+              ? COORDINATOR_MENU_ITEMS
+              : user?.role === "Administrator"
+                ? ADMIN_MENU_ITEMS
+                : STUDENT_MENU_ITEMS;
+
+    const portalLabel =
+        user?.role === "Advisor"
+            ? "Advisor portal"
+            : user?.role === "Coordinator"
+              ? "Coordinator portal"
+              : user?.role === "Administrator"
+                ? "Administrator portal"
+                : "Student portal";
 
     async function handleLogout() {
         await logout();
@@ -61,14 +84,7 @@ export function Sidebar() {
     }
 
     return (
-        <Flex
-            direction="column"
-            bg="white"
-            w={248}
-            px={16}
-            py={20}
-            style={{ borderRadius: 24 }}
-        >
+        <Flex direction="column" bg="white" w={248} px={16} py={20} style={{ borderRadius: 24 }}>
             <Flex align="center" gap={12} pb={20} pl={8}>
                 <ThemeIcon size={40} radius="md" color="brand">
                     <IconSchool size={20} />
@@ -80,22 +96,12 @@ export function Sidebar() {
                     </Text>
 
                     <Text fz={12} c="dimmed" lh={1.35}>
-                        {user?.role === "Advisor"
-                            ? "Advisor portal"
-                            : "Student portal"}
+                        {portalLabel}
                     </Text>
                 </Box>
             </Flex>
 
-            <Text
-                fz={11}
-                fw={600}
-                c="dimmed"
-                tt="uppercase"
-                lts={0.5}
-                pl={12}
-                pb={4}
-            >
+            <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5} pl={12} pb={4}>
                 Menu
             </Text>
 
@@ -103,9 +109,7 @@ export function Sidebar() {
                 {menuItems.map((item) => {
                     const Icon = item.icon;
 
-                    const isActive =
-                        item.to != null &&
-                        location.pathname === item.to;
+                    const isActive = item.to != null && location.pathname === item.to;
 
                     const sharedProps = {
                         label: item.label,
@@ -125,11 +129,7 @@ export function Sidebar() {
                             {...sharedProps}
                         />
                     ) : (
-                        <NavLink
-                            key={item.label}
-                            disabled
-                            {...sharedProps}
-                        />
+                        <NavLink key={item.label} disabled {...sharedProps} />
                     );
                 })}
             </Stack>

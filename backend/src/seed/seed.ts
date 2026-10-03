@@ -2,6 +2,7 @@ import { connectDB, disconnectDB } from "../config/db.js";
 import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
 import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
 import { hashSecret } from "../utils/hash.js";
+import { seedCurrentTerm, seedStudentSchedules } from "./schedule.seed.js";
 
 const SEED_PASSWORD = "Password123!";
 
@@ -27,7 +28,13 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
 
 async function seedNotificationsIfNone(
     user: UserDocument,
-    items: Array<{ type: NotificationType; title: string; body: string; isRead: boolean; readAt?: Date }>,
+    items: Array<{
+        type: NotificationType;
+        title: string;
+        body: string;
+        isRead: boolean;
+        readAt?: Date;
+    }>,
 ) {
     const existing = await Notification.countDocuments({ userId: user._id });
     if (existing > 0) return;
@@ -69,14 +76,14 @@ async function main() {
         },
     });
     const advisor2 = await upsertUser({
-    email: "advisor2@guc.edu.eg",
-    fullName: "Advisor Two",
-    role: "Advisor",
-    advisor: {
-        inAdvisingSystem: true,
-        membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
-    },
-});
+        email: "advisor2@guc.edu.eg",
+        fullName: "Advisor Two",
+        role: "Advisor",
+        advisor: {
+            inAdvisingSystem: true,
+            membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
+        },
+    });
     const advising1 = await upsertUser({
         email: "advising1@student.guc.edu.eg",
         fullName: "Advising Student One",
@@ -93,20 +100,20 @@ async function main() {
         },
     });
     const advising2 = await upsertUser({
-    email: "advising2@student.guc.edu.eg",
-    fullName: "Advising Student Two",
-    role: "Advising Student",
-    student: {
-        studentId: "64-00004",
-        studentType: "Advising",
-        major: "DMET",
-        currentSemester: 6,
-        academicStanding: "Good Academic Standing",
-        assignedAdvisorId: advisor2._id,
-        workflow: { status: "Not Started" },
-        advisingReasons: ["Failed courses"],
-    },
-});
+        email: "advising2@student.guc.edu.eg",
+        fullName: "Advising Student Two",
+        role: "Advising Student",
+        student: {
+            studentId: "64-00004",
+            studentType: "Advising",
+            major: "DMET",
+            currentSemester: 6,
+            academicStanding: "Good Academic Standing",
+            assignedAdvisorId: advisor2._id,
+            workflow: { status: "Draft" },
+            advisingReasons: ["Failed courses"],
+        },
+    });
     const normal1 = await upsertUser({
         email: "normal1@student.guc.edu.eg",
         fullName: "Normal Student One",
@@ -180,8 +187,29 @@ async function main() {
         },
     ]);
 
+    const termId = await seedCurrentTerm();
+    await User.updateMany(
+        { _id: { $in: [advising1._id, advising2._id, normal1._id, inactive1._id] } },
+        { $set: { "student.workflow.termId": termId } },
+    );
+    await seedStudentSchedules({
+        termId,
+        normalStudentId: normal1._id,
+        advisingReadyId: advising1._id,
+        advisingDraftId: advising2._id,
+    });
+
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
-    for (const u of [admin, coordinator, advisor1,advisor2, advising1,advising2, normal1, inactive1]) {
+    for (const u of [
+        admin,
+        coordinator,
+        advisor1,
+        advisor2,
+        advising1,
+        advising2,
+        normal1,
+        inactive1,
+    ]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
     }
 
