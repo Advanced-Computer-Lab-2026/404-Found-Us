@@ -3,6 +3,7 @@ import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
@@ -11,6 +12,7 @@ export function App() {
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
                 <Route
                     element={
