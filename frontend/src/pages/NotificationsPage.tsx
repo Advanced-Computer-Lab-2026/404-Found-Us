@@ -1,5 +1,17 @@
 import { useEffect, useState } from "react";
-import { Alert, Box, Button, Chip, Flex, Group, Pagination, Stack, Text } from "@mantine/core";
+import {
+    Alert,
+    Box,
+    Button,
+    Center,
+    Chip,
+    Flex,
+    Group,
+    Loader,
+    Pagination,
+    Stack,
+    Text,
+} from "@mantine/core";
 import {
     IconCalendar,
     IconArrowsLeftRight,
@@ -77,7 +89,23 @@ export function NotificationsPage() {
         return <Alert color="red">{error}</Alert>;
     }
     if (!notifications) {
-        return null;
+        return (
+            <Stack gap={24} style={{ flex: 1 }}>
+                <AppHeader
+                    title="Notifications"
+                    subtitle="Updates about your schedule, requests and payments"
+                />
+                <Box
+                    bg="white"
+                    p={24}
+                    style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                >
+                    <Center style={{ flex: 1 }}>
+                        <Loader color="brand" />
+                    </Center>
+                </Box>
+            </Stack>
+        );
     }
 
     const unreadCount = notifications.filter((n) => !n.isRead).length;
