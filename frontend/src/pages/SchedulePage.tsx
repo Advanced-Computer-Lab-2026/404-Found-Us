@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
     Alert,
     Badge,
@@ -13,7 +13,7 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconArrowLeft, IconCalendarOff, IconSearch } from "@tabler/icons-react";
+import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -22,6 +22,7 @@ import {
     getMySchedule,
     getStudentSchedule,
     listScheduleStudents,
+    markScheduleReadyForReview,
     type ScheduleStudent,
     type WeeklySchedule,
 } from "../api/schedules.ts";
@@ -32,6 +33,80 @@ function isStaffRole(role: string | undefined): boolean {
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
+}
+
+function ReadyForReviewAction({
+    studentId,
+    schedule,
+    onUpdated,
+}: {
+    studentId: string;
+    schedule: WeeklySchedule;
+    onUpdated: (schedule: WeeklySchedule) => void;
+}) {
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+
+    if (schedule.status !== "draft" || schedule.canMarkReadyForReview === undefined) {
+        return null;
+    }
+
+    const blockers = [
+        ...(schedule.blockingIssues ?? []),
+        ...(schedule.missingSessions ?? []).map(
+            (slot) =>
+                `${slot.courseCode} ${slot.sessionType}: ${slot.assigned} of ${slot.required} assigned`,
+        ),
+    ];
+
+    async function handleClick() {
+        setSubmitting(true);
+        setError(null);
+        try {
+            onUpdated(await markScheduleReadyForReview(studentId));
+        } catch (err) {
+            setError(errorMessage(err));
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    return (
+        <Paper radius="xl" p={24}>
+            <Stack gap={12}>
+                <Box>
+                    <Text fw={600}>Release this draft to the student</Text>
+                    <Text fz={13} c="dimmed">
+                        A draft stays hidden until you mark it Ready for Student Review.
+                    </Text>
+                </Box>
+
+                {error && <Alert color="red">{error}</Alert>}
+
+                {!schedule.canMarkReadyForReview && blockers.length > 0 && (
+                    <Alert color="orange" title="Resolve these first">
+                        <Stack gap={2}>
+                            {blockers.map((item) => (
+                                <Text key={item} fz={13}>
+                                    {item}
+                                </Text>
+                            ))}
+                        </Stack>
+                    </Alert>
+                )}
+
+                <Button
+                    leftSection={<IconSend size={16} />}
+                    w="fit-content"
+                    disabled={!schedule.canMarkReadyForReview}
+                    loading={submitting}
+                    onClick={() => void handleClick()}
+                >
+                    Mark Ready for Student Review
+                </Button>
+            </Stack>
+        </Paper>
+    );
 }
 
 function ScheduleResult({ studentId }: { studentId?: string }) {
@@ -86,10 +161,36 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     }
 
     return (
-        <Paper radius="xl" p={24}>
-            <WeeklyScheduleCalendar schedule={schedule} />
-        </Paper>
+        <Stack gap={24}>
+            <Paper radius="xl" p={24}>
+                <WeeklyScheduleCalendar schedule={schedule} />
+            </Paper>
+
+            {studentId && (
+                <ReadyForReviewAction
+                    studentId={studentId}
+                    schedule={schedule}
+                    onUpdated={setSchedule}
+                />
+            )}
+        </Stack>
     );
+}
+
+function scheduleBadge(student: ScheduleStudent): { color: string; label: string } {
+    if (!student.schedulePhase) {
+        return { color: "gray", label: "No schedule" };
+    }
+    if (student.schedulePhase === "processed" || student.visibleToStudent) {
+        return {
+            color: student.schedulePhase === "processed" ? "green" : "brand",
+            label: student.scheduleStatus ?? "Schedule",
+        };
+    }
+    return {
+        color: "orange",
+        label: `${student.scheduleStatus ?? "Draft"} · hidden from student`,
+    };
 }
 
 function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
@@ -138,39 +239,42 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                     </Text>
                 )}
                 <Stack gap={8}>
-                    {students?.map((student) => (
-                        <Box
-                            key={student.studentId ?? student.email}
-                            component="button"
-                            type="button"
-                            onClick={() => {
-                                if (student.studentId) onSelect(student.studentId);
-                            }}
-                            style={{
-                                textAlign: "left",
-                                background: "white",
-                                border: "1px solid var(--mantine-color-gray-2)",
-                                borderRadius: 16,
-                                padding: 16,
-                                cursor: "pointer",
-                            }}
-                        >
-                            <Group justify="space-between" wrap="nowrap">
-                                <Box>
-                                    <Text fz={15} fw={600}>
-                                        {student.fullName}
-                                    </Text>
-                                    <Text fz={13} c="dimmed">
-                                        {student.studentId} · {student.major} · Semester{" "}
-                                        {student.currentSemester}
-                                    </Text>
-                                </Box>
-                                <Badge variant="light" color="gray">
-                                    {student.scheduleStatus}
-                                </Badge>
-                            </Group>
-                        </Box>
-                    ))}
+                    {students?.map((student) => {
+                        const badge = scheduleBadge(student);
+                        return (
+                            <Box
+                                key={student.studentId ?? student.email}
+                                component="button"
+                                type="button"
+                                onClick={() => {
+                                    if (student.studentId) onSelect(student.studentId);
+                                }}
+                                style={{
+                                    textAlign: "left",
+                                    background: "white",
+                                    border: "1px solid var(--mantine-color-gray-2)",
+                                    borderRadius: 16,
+                                    padding: 16,
+                                    cursor: "pointer",
+                                }}
+                            >
+                                <Group justify="space-between" wrap="nowrap">
+                                    <Box>
+                                        <Text fz={15} fw={600}>
+                                            {student.fullName}
+                                        </Text>
+                                        <Text fz={13} c="dimmed">
+                                            {student.studentId} · {student.major} · Semester{" "}
+                                            {student.currentSemester}
+                                        </Text>
+                                    </Box>
+                                    <Badge variant="light" color={badge.color}>
+                                        {badge.label}
+                                    </Badge>
+                                </Group>
+                            </Box>
+                        );
+                    })}
                 </Stack>
             </Stack>
         </Paper>
@@ -179,8 +283,10 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
 
 export function SchedulePage() {
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const { studentId: routeStudentId } = useParams();
     const [params, setParams] = useSearchParams();
-    const selectedId = params.get("student");
+    const selectedId = routeStudentId ?? params.get("student");
     const staff = isStaffRole(user?.role);
 
     const title = staff ? "Schedules" : "My schedule";
@@ -200,7 +306,10 @@ export function SchedulePage() {
                     color="gray"
                     leftSection={<IconArrowLeft size={16} />}
                     w="fit-content"
-                    onClick={() => setParams({})}
+                    onClick={() => {
+                        if (routeStudentId) navigate("/advising-students");
+                        else setParams({});
+                    }}
                 >
                     Back to students
                 </Button>

@@ -23,6 +23,7 @@ export function App() {
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
+                    <Route path="/advising-students/:studentId" element={<SchedulePage />} />
                     <Route path="/schedule" element={<SchedulePage />} />
                 </Route>
 

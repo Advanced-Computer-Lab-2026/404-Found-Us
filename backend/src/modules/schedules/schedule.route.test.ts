@@ -111,6 +111,15 @@ describe("Weekly schedule (Req 31)", () => {
             studentType: "Advising",
             workflowStatus: "Processed",
         });
+        const advisingComplete = await createUser({
+            email: "advising.complete@student.guc.edu.eg",
+            fullName: "Advising Complete Draft",
+            role: "Advising Student",
+            password,
+            studentId: "64-10005",
+            studentType: "Advising",
+            workflowStatus: "Draft",
+        });
 
         await createUser({
             email: "advisor.schedule@guc.edu.eg",
@@ -237,6 +246,31 @@ describe("Weekly schedule (Req 31)", () => {
         });
 
         await StudentSchedule.create({
+            studentId: advisingComplete._id,
+            termId,
+            kind: "advising",
+            status: "draft",
+            blockingIssues: [],
+            requiredSessions: [
+                {
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture",
+                    slotCount: 1,
+                },
+            ],
+            meetings: [
+                meeting({
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture",
+                    day: "Monday",
+                    location: "H4",
+                }),
+            ],
+        });
+
+        await StudentSchedule.create({
             studentId: advisingFinal._id,
             termId,
             kind: "advising",
@@ -356,6 +390,74 @@ describe("Weekly schedule (Req 31)", () => {
 
         const own = await admin.get("/api/schedules/me");
         expect(own.status).toBe(403);
+    });
+
+    it("lists hidden advising drafts for staff and processed normal schedules for administrators", async () => {
+        const coordinator = await login("coordinator.schedule@guc.edu.eg");
+        const coordinatorList = await coordinator.get("/api/schedules/students");
+        expect(coordinatorList.status).toBe(200);
+        const coordinatorIds = coordinatorList.body.students.map(
+            (student: { studentId: string }) => student.studentId,
+        );
+        expect(coordinatorIds).toContain("64-10003");
+        expect(coordinatorIds).not.toContain("64-10001");
+        expect(
+            coordinatorList.body.students.find(
+                (student: { studentId: string }) => student.studentId === "64-10003",
+            ),
+        ).toMatchObject({ schedulePhase: "draft", visibleToStudent: false });
+
+        const admin = await login("admin.schedule@guc.edu.eg");
+        const adminList = await admin.get("/api/schedules/students");
+        expect(adminList.status).toBe(200);
+        const adminIds = adminList.body.students.map(
+            (student: { studentId: string }) => student.studentId,
+        );
+        expect(adminIds).toEqual(expect.arrayContaining(["64-10001", "64-10002", "64-10003"]));
+    });
+
+    it("lets an advisor release a completed draft and then the student can see it", async () => {
+        const student = await login("advising.complete@student.guc.edu.eg");
+        const beforeRelease = await student.get("/api/schedules/me");
+        expect(beforeRelease.status).toBe(404);
+
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        const draft = await advisor.get("/api/schedules/students/64-10005");
+        expect(draft.body.canMarkReadyForReview).toBe(true);
+
+        const released = await advisor.patch("/api/schedules/students/64-10005/ready-for-review");
+        expect(released.status).toBe(200);
+        expect(released.body.status).toBe("ready_for_review");
+        expect(released.body.canMarkReadyForReview).toBe(false);
+
+        const afterRelease = await student.get("/api/schedules/me");
+        expect(afterRelease.status).toBe(200);
+        expect(afterRelease.body.statusLabel).toBe("Ready for Student Review");
+
+        const again = await advisor.patch("/api/schedules/students/64-10005/ready-for-review");
+        expect(again.status).toBe(409);
+    });
+
+    it("refuses to release an incomplete draft and blocks students and administrators", async () => {
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        const incomplete = await advisor.patch("/api/schedules/students/64-10003/ready-for-review");
+        expect(incomplete.status).toBe(409);
+        expect(incomplete.body.error).toBe(
+            "Resolve every blocking issue and assign all required slots first",
+        );
+
+        const stillHidden = await login("advising.draft@student.guc.edu.eg");
+        expect((await stillHidden.get("/api/schedules/me")).status).toBe(404);
+
+        const admin = await login("admin.schedule@guc.edu.eg");
+        expect(
+            (await admin.patch("/api/schedules/students/64-10003/ready-for-review")).status,
+        ).toBe(403);
+
+        const student = await login("normal.schedule@student.guc.edu.eg");
+        expect(
+            (await student.patch("/api/schedules/students/64-10003/ready-for-review")).status,
+        ).toBe(403);
     });
 
     it("rejects unauthenticated and student access to another student's schedule", async () => {

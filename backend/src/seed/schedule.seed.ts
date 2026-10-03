@@ -220,6 +220,7 @@ export async function seedStudentSchedules(input: {
     normalStudentId: Types.ObjectId;
     advisingReadyId: Types.ObjectId;
     advisingDraftId: Types.ObjectId;
+    advisingCompleteDraftId: Types.ObjectId;
 }): Promise<void> {
     await StudentSchedule.findOneAndUpdate(
         { studentId: input.normalStudentId, termId: input.termId },
@@ -264,6 +265,21 @@ export async function seedStudentSchedules(input: {
             meetings: advisingCompleteMeetings.filter(
                 (item) => !(item.courseCode === "CSEN 501" && item.sessionType === "lab"),
             ),
+        },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+    );
+
+    // A finished draft the advisor can still release to the student.
+    await StudentSchedule.findOneAndUpdate(
+        { studentId: input.advisingCompleteDraftId, termId: input.termId },
+        {
+            studentId: input.advisingCompleteDraftId,
+            termId: input.termId,
+            kind: "advising",
+            status: "draft",
+            blockingIssues: [],
+            requiredSessions: advisingRequired,
+            meetings: advisingCompleteMeetings,
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );

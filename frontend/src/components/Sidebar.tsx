@@ -109,7 +109,10 @@ export function Sidebar() {
                 {menuItems.map((item) => {
                     const Icon = item.icon;
 
-                    const isActive = item.to != null && location.pathname === item.to;
+                    const isActive =
+                        item.to != null &&
+                        (location.pathname === item.to ||
+                            location.pathname.startsWith(`${item.to}/`));
 
                     const sharedProps = {
                         label: item.label,

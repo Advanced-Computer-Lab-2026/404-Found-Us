@@ -98,6 +98,12 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
                 </Group>
             </Flex>
 
+            {schedule.readOnly && (
+                <Text fz={13} c="dimmed">
+                    Administrators can view this schedule and cannot change it.
+                </Text>
+            )}
+
             <Group gap={16}>
                 {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
                     <Group key={type} gap={6}>

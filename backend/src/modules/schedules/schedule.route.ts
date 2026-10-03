@@ -27,6 +27,8 @@ function presentSchedule(
     const week = buildScheduleWeek(schedule.meetings);
     const isStaff =
         viewerRole === "Advisor" || viewerRole === "Coordinator" || viewerRole === "Administrator";
+    const missingSessions = missingRequiredSessions(schedule);
+    const canReview = viewerRole === "Advisor" || viewerRole === "Coordinator";
 
     return {
         student: {
@@ -62,7 +64,13 @@ function presentSchedule(
         ...(isStaff
             ? {
                   blockingIssues: schedule.blockingIssues,
-                  missingSessions: missingRequiredSessions(schedule),
+                  missingSessions,
+                  canMarkReadyForReview:
+                      canReview &&
+                      schedule.kind === "advising" &&
+                      schedule.status === "draft" &&
+                      schedule.blockingIssues.length === 0 &&
+                      missingSessions.length === 0,
               }
             : {}),
     };
@@ -129,17 +137,34 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
         }
 
         const students = await User.find(filter).sort({ fullName: 1 }).limit(50);
+        const term = await AcademicTerm.findOne({ isCurrent: true });
+        const schedules = term
+            ? await StudentSchedule.find({
+                  termId: term._id,
+                  studentId: { $in: students.map((student) => student._id) },
+              })
+            : [];
+        const scheduleByStudent = new Map(
+            schedules.map((schedule) => [String(schedule.studentId), schedule]),
+        );
 
         res.json({
-            students: students.map((student) => ({
-                studentId: student.student?.studentId,
-                fullName: student.fullName,
-                email: student.email,
-                role: student.role,
-                major: student.student?.major,
-                currentSemester: student.student?.currentSemester,
-                scheduleStatus: student.student?.workflow.status,
-            })),
+            students: students.map((student) => {
+                const schedule = scheduleByStudent.get(String(student._id));
+                return {
+                    studentId: student.student?.studentId,
+                    fullName: student.fullName,
+                    email: student.email,
+                    role: student.role,
+                    major: student.student?.major,
+                    currentSemester: student.student?.currentSemester,
+                    scheduleStatus: schedule ? scheduleStatusLabel(schedule.status) : "No schedule",
+                    schedulePhase: schedule?.status ?? null,
+                    visibleToStudent: schedule
+                        ? studentCanViewSchedule(student.role, schedule)
+                        : false,
+                };
+            }),
         });
     } catch (error) {
         next(error);
@@ -201,3 +226,90 @@ scheduleRouter.get("/students/:studentId", requireAuth, async (req, res, next) =
         next(error);
     }
 });
+
+// Req 31: only an Advisor or Coordinator releases a completed draft to the student.
+scheduleRouter.patch(
+    "/students/:studentId/ready-for-review",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can mark a schedule ready for student review",
+                });
+                return;
+            }
+
+            const student = await User.findOne({
+                "student.studentId": req.params.studentId,
+                isActive: true,
+            });
+
+            if (!student || student.role !== "Advising Student" || !student.student) {
+                res.status(404).json({ error: "Advising student not found" });
+                return;
+            }
+
+            const term = await AcademicTerm.findOne({ isCurrent: true });
+            if (!term) {
+                res.status(404).json({ error: "No current academic term is configured" });
+                return;
+            }
+
+            const schedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+                kind: "advising",
+            });
+
+            if (!schedule) {
+                res.status(404).json({ error: "No schedule is available for this student" });
+                return;
+            }
+
+            if (schedule.status === "ready_for_review") {
+                res.status(409).json({
+                    error: "This schedule is already ready for student review",
+                });
+                return;
+            }
+
+            if (schedule.status !== "draft") {
+                res.status(409).json({
+                    error: "Only a draft schedule can be marked ready for review",
+                });
+                return;
+            }
+
+            const missingSessions = missingRequiredSessions(schedule);
+            if (schedule.blockingIssues.length > 0 || missingSessions.length > 0) {
+                res.status(409).json({
+                    error: "Resolve every blocking issue and assign all required slots first",
+                    issues: [
+                        ...schedule.blockingIssues.map((issue) => ({
+                            path: "blockingIssues",
+                            message: issue,
+                        })),
+                        ...missingSessions.map((slot) => ({
+                            path: "missingSessions",
+                            message: `${slot.courseCode} ${slot.sessionType}: ${slot.assigned} of ${slot.required} assigned`,
+                        })),
+                    ],
+                });
+                return;
+            }
+
+            schedule.status = "ready_for_review";
+            await schedule.save();
+
+            student.student.workflow.status = "Ready for Student Review";
+            student.student.workflow.updatedAt = new Date();
+            await student.save();
+
+            res.json(presentSchedule(schedule, student, term, viewer.role));
+        } catch (error) {
+            next(error);
+        }
+    },
+);

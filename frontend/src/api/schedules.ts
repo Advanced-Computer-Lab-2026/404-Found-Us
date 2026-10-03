@@ -50,6 +50,7 @@ export interface WeeklySchedule {
     meetings: ScheduleMeeting[];
     blockingIssues?: string[];
     missingSessions?: MissingSession[];
+    canMarkReadyForReview?: boolean;
 }
 
 export interface ScheduleStudent {
@@ -60,6 +61,8 @@ export interface ScheduleStudent {
     major?: string;
     currentSemester?: number;
     scheduleStatus?: string;
+    schedulePhase?: "draft" | "ready_for_review" | "processed" | null;
+    visibleToStudent?: boolean;
 }
 
 export function getMySchedule(): Promise<WeeklySchedule> {
@@ -73,4 +76,10 @@ export function listScheduleStudents(search: string): Promise<{ students: Schedu
 
 export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
+}
+
+export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/ready-for-review`, {
+        method: "PATCH",
+    });
 }

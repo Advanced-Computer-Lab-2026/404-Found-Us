@@ -114,6 +114,21 @@ async function main() {
             advisingReasons: ["Failed courses"],
         },
     });
+    const advising3 = await upsertUser({
+        email: "advising3@student.guc.edu.eg",
+        fullName: "Advising Student Three",
+        role: "Advising Student",
+        student: {
+            studentId: "64-00005",
+            studentType: "Advising",
+            major: "CS",
+            currentSemester: 5,
+            academicStanding: "Good Academic Standing",
+            assignedAdvisorId: advisor1._id,
+            workflow: { status: "Draft" },
+            advisingReasons: ["Unattended courses"],
+        },
+    });
     const normal1 = await upsertUser({
         email: "normal1@student.guc.edu.eg",
         fullName: "Normal Student One",
@@ -189,7 +204,11 @@ async function main() {
 
     const termId = await seedCurrentTerm();
     await User.updateMany(
-        { _id: { $in: [advising1._id, advising2._id, normal1._id, inactive1._id] } },
+        {
+            _id: {
+                $in: [advising1._id, advising2._id, advising3._id, normal1._id, inactive1._id],
+            },
+        },
         { $set: { "student.workflow.termId": termId } },
     );
     await seedStudentSchedules({
@@ -197,6 +216,7 @@ async function main() {
         normalStudentId: normal1._id,
         advisingReadyId: advising1._id,
         advisingDraftId: advising2._id,
+        advisingCompleteDraftId: advising3._id,
     });
 
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
@@ -207,6 +227,7 @@ async function main() {
         advisor2,
         advising1,
         advising2,
+        advising3,
         normal1,
         inactive1,
     ]) {
