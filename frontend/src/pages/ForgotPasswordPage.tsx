@@ -163,7 +163,10 @@ export function ForgotPasswordPage() {
                                         onChange={setOtp}
                                         gap={8}
                                         styles={{
+                                            root: { width: "100%" },
+                                            pinInput: { flex: 1, minWidth: 0, height: 52 },
                                             input: {
+                                                width: "100%",
                                                 height: 52,
                                                 fontSize: 20,
                                                 fontWeight: 600,
