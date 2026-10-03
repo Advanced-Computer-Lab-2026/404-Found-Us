@@ -10,6 +10,13 @@ const transporter = env.SMTP_HOST
       })
     : null;
 
+// e.g. advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN>
+function redirectToTestInbox(to: string): string {
+    if (!env.MAIL_TEST_DOMAIN || env.NODE_ENV === "production") return to;
+    const [local = "", domain = ""] = to.split("@");
+    return `${local}+${domain.replaceAll(".", "-")}@${env.MAIL_TEST_DOMAIN}`;
+}
+
 export async function sendOtpEmail(to: string, otp: string): Promise<void> {
     if (!transporter) {
         if (env.NODE_ENV !== "production") {
@@ -21,7 +28,7 @@ export async function sendOtpEmail(to: string, otp: string): Promise<void> {
 
     await transporter.sendMail({
         from: env.SMTP_FROM,
-        to,
+        to: redirectToTestInbox(to),
         subject: "Your password reset code",
         text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
     });
