@@ -1,16 +1,29 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import {
     buildScheduleWeek,
+    computeBlockingIssues,
     hiddenScheduleMessage,
     missingRequiredSessions,
     scheduleStatusLabel,
+    staffCanEditDraft,
     staffCanViewSchedule,
     studentCanViewSchedule,
 } from "./scheduleAccess.js";
-import { StudentSchedule, type StudentScheduleDocument } from "./StudentSchedule.js";
+import {
+    addMeetingBodySchema,
+    meetingParamsSchema,
+    studentIdParamsSchema,
+    updateMeetingBodySchema,
+} from "./schedule.schema.js";
+import {
+    StudentSchedule,
+    type IScheduleMeeting,
+    type StudentScheduleDocument,
+} from "./StudentSchedule.js";
 
 export const scheduleRouter = Router();
 
@@ -27,8 +40,10 @@ function presentSchedule(
     const week = buildScheduleWeek(schedule.meetings);
     const isStaff =
         viewerRole === "Advisor" || viewerRole === "Coordinator" || viewerRole === "Administrator";
+    const blockingIssues = computeBlockingIssues(schedule);
     const missingSessions = missingRequiredSessions(schedule);
     const canReview = viewerRole === "Advisor" || viewerRole === "Coordinator";
+    const canEdit = staffCanEditDraft(viewerRole, student.role, schedule);
 
     return {
         student: {
@@ -49,6 +64,7 @@ function presentSchedule(
         status: schedule.status,
         statusLabel: scheduleStatusLabel(schedule.status),
         readOnly: viewerRole === "Administrator",
+        canEdit,
         week,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
         meetings: schedule.meetings.map((meeting) => ({
@@ -63,17 +79,85 @@ function presentSchedule(
         })),
         ...(isStaff
             ? {
-                  blockingIssues: schedule.blockingIssues,
+                  blockingIssues,
                   missingSessions,
+                  requiredSessions: schedule.requiredSessions.map((session) => ({
+                      courseCode: session.courseCode,
+                      courseName: session.courseName,
+                      sessionType: session.sessionType,
+                      slotCount: session.slotCount,
+                  })),
                   canMarkReadyForReview:
                       canReview &&
                       schedule.kind === "advising" &&
                       schedule.status === "draft" &&
-                      schedule.blockingIssues.length === 0 &&
+                      blockingIssues.length === 0 &&
                       missingSessions.length === 0,
               }
             : {}),
     };
+}
+
+async function loadStaffStudentSchedule(
+    viewer: UserDocument,
+    studentId: string,
+): Promise<
+    | {
+          ok: true;
+          student: UserDocument;
+          term: InstanceType<typeof AcademicTerm>;
+          schedule: StudentScheduleDocument;
+      }
+    | { ok: false; status: number; error: string }
+> {
+    if (
+        viewer.role !== "Advisor" &&
+        viewer.role !== "Coordinator" &&
+        viewer.role !== "Administrator"
+    ) {
+        return { ok: false, status: 403, error: "Forbidden" };
+    }
+
+    const student = await User.findOne({
+        "student.studentId": studentId,
+        isActive: true,
+    });
+
+    if (!student || !isStudentRole(student.role)) {
+        return { ok: false, status: 404, error: "Student not found" };
+    }
+
+    if (
+        (viewer.role === "Advisor" || viewer.role === "Coordinator") &&
+        student.role !== "Advising Student"
+    ) {
+        return { ok: false, status: 403, error: "You can only view advising student schedules" };
+    }
+
+    const term = await AcademicTerm.findOne({ isCurrent: true });
+    if (!term) {
+        return { ok: false, status: 404, error: "No current academic term is configured" };
+    }
+
+    const schedule = await StudentSchedule.findOne({
+        studentId: student._id,
+        termId: term._id,
+    });
+
+    if (!schedule || !staffCanViewSchedule(viewer.role, student.role, schedule)) {
+        const message =
+            student.role === "Normal Student"
+                ? "No processed schedule is available for this student"
+                : "No schedule is available for this student";
+        return { ok: false, status: 404, error: message };
+    }
+
+    return { ok: true, student, term, schedule };
+}
+
+function persistValidation(schedule: StudentScheduleDocument): string[] {
+    schedule.blockingIssues = computeBlockingIssues(schedule);
+    return schedule.blockingIssues;
 }
 
 scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
@@ -171,66 +255,30 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
     }
 });
 
-scheduleRouter.get("/students/:studentId", requireAuth, async (req, res, next) => {
-    try {
-        const viewer = req.user!;
-        if (
-            viewer.role !== "Advisor" &&
-            viewer.role !== "Coordinator" &&
-            viewer.role !== "Administrator"
-        ) {
-            res.status(403).json({ error: "Forbidden" });
-            return;
+scheduleRouter.get(
+    "/students/:studentId",
+    requireAuth,
+    validate({ params: studentIdParamsSchema }),
+    async (req, res, next) => {
+        try {
+            const loaded = await loadStaffStudentSchedule(req.user!, req.params.studentId);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            res.json(presentSchedule(loaded.schedule, loaded.student, loaded.term, req.user!.role));
+        } catch (error) {
+            next(error);
         }
-
-        const student = await User.findOne({
-            "student.studentId": req.params.studentId,
-            isActive: true,
-        });
-
-        if (!student || !isStudentRole(student.role)) {
-            res.status(404).json({ error: "Student not found" });
-            return;
-        }
-
-        if (
-            (viewer.role === "Advisor" || viewer.role === "Coordinator") &&
-            student.role !== "Advising Student"
-        ) {
-            res.status(403).json({ error: "You can only view advising student schedules" });
-            return;
-        }
-
-        const term = await AcademicTerm.findOne({ isCurrent: true });
-        if (!term) {
-            res.status(404).json({ error: "No current academic term is configured" });
-            return;
-        }
-
-        const schedule = await StudentSchedule.findOne({
-            studentId: student._id,
-            termId: term._id,
-        });
-
-        if (!schedule || !staffCanViewSchedule(viewer.role, student.role, schedule)) {
-            const message =
-                student.role === "Normal Student"
-                    ? "No processed schedule is available for this student"
-                    : "No schedule is available for this student";
-            res.status(404).json({ error: message });
-            return;
-        }
-
-        res.json(presentSchedule(schedule, student, term, viewer.role));
-    } catch (error) {
-        next(error);
-    }
-});
+    },
+);
 
 // Req 31: only an Advisor or Coordinator releases a completed draft to the student.
 scheduleRouter.patch(
     "/students/:studentId/ready-for-review",
     requireAuth,
+    validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
             const viewer = req.user!;
@@ -241,30 +289,20 @@ scheduleRouter.patch(
                 return;
             }
 
-            const student = await User.findOne({
-                "student.studentId": req.params.studentId,
-                isActive: true,
-            });
+            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
 
-            if (!student || student.role !== "Advising Student" || !student.student) {
+            const { student, term, schedule } = loaded;
+
+            if (
+                schedule.kind !== "advising" ||
+                student.role !== "Advising Student" ||
+                !student.student
+            ) {
                 res.status(404).json({ error: "Advising student not found" });
-                return;
-            }
-
-            const term = await AcademicTerm.findOne({ isCurrent: true });
-            if (!term) {
-                res.status(404).json({ error: "No current academic term is configured" });
-                return;
-            }
-
-            const schedule = await StudentSchedule.findOne({
-                studentId: student._id,
-                termId: term._id,
-                kind: "advising",
-            });
-
-            if (!schedule) {
-                res.status(404).json({ error: "No schedule is available for this student" });
                 return;
             }
 
@@ -282,12 +320,13 @@ scheduleRouter.patch(
                 return;
             }
 
+            const blockingIssues = persistValidation(schedule);
             const missingSessions = missingRequiredSessions(schedule);
-            if (schedule.blockingIssues.length > 0 || missingSessions.length > 0) {
+            if (blockingIssues.length > 0 || missingSessions.length > 0) {
                 res.status(409).json({
                     error: "Resolve every blocking issue and assign all required slots first",
                     issues: [
-                        ...schedule.blockingIssues.map((issue) => ({
+                        ...blockingIssues.map((issue) => ({
                             path: "blockingIssues",
                             message: issue,
                         })),
@@ -306,6 +345,118 @@ scheduleRouter.patch(
             student.student.workflow.status = "Ready for Student Review";
             student.student.workflow.updatedAt = new Date();
             await student.save();
+
+            res.json(presentSchedule(schedule, student, term, viewer.role));
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+scheduleRouter.patch(
+    "/students/:studentId/meetings/:meetingIndex",
+    requireAuth,
+    validate({ params: meetingParamsSchema, body: updateMeetingBodySchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            const { student, term, schedule } = loaded;
+            if (!staffCanEditDraft(viewer.role, student.role, schedule)) {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can edit an advising draft",
+                });
+                return;
+            }
+
+            const meetingIndex = Number(req.params.meetingIndex);
+            const meeting = schedule.meetings[meetingIndex];
+            if (!meeting) {
+                res.status(404).json({ error: "That timeslot is not on this draft" });
+                return;
+            }
+
+            const body = req.body as Pick<
+                IScheduleMeeting,
+                "day" | "startTime" | "endTime" | "location"
+            >;
+            meeting.day = body.day;
+            meeting.startTime = body.startTime;
+            meeting.endTime = body.endTime;
+            meeting.location = body.location;
+            persistValidation(schedule);
+            await schedule.save();
+
+            res.json(presentSchedule(schedule, student, term, viewer.role));
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+scheduleRouter.post(
+    "/students/:studentId/meetings",
+    requireAuth,
+    validate({ params: studentIdParamsSchema, body: addMeetingBodySchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            const { student, term, schedule } = loaded;
+            if (!staffCanEditDraft(viewer.role, student.role, schedule)) {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can edit an advising draft",
+                });
+                return;
+            }
+
+            const body = req.body as {
+                courseCode: string;
+                sessionType: IScheduleMeeting["sessionType"];
+                groupNumber?: number;
+                day: IScheduleMeeting["day"];
+                startTime: string;
+                endTime: string;
+                location: string;
+            };
+
+            const required = schedule.requiredSessions.find(
+                (session) =>
+                    session.courseCode === body.courseCode &&
+                    session.sessionType === body.sessionType,
+            );
+            if (!required) {
+                res.status(400).json({
+                    error: "That session is not required on this draft",
+                    issues: [
+                        { path: "courseCode", message: "Session is not in the required list" },
+                    ],
+                });
+                return;
+            }
+
+            schedule.meetings.push({
+                courseCode: required.courseCode,
+                courseName: required.courseName,
+                sessionType: required.sessionType,
+                groupNumber: body.groupNumber ?? 1,
+                day: body.day,
+                startTime: body.startTime,
+                endTime: body.endTime,
+                location: body.location,
+            });
+            persistValidation(schedule);
+            await schedule.save();
 
             res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {

@@ -31,6 +31,12 @@ export function scheduleStatusLabel(status: ScheduleStatus): string {
     return STATUS_LABELS[status];
 }
 
+function meetingsOverlap(left: IScheduleMeeting, right: IScheduleMeeting): boolean {
+    return (
+        left.day === right.day && left.startTime < right.endTime && right.startTime < left.endTime
+    );
+}
+
 export function missingRequiredSessions(
     schedule: Pick<IStudentSchedule, "requiredSessions" | "meetings">,
 ): MissingSession[] {
@@ -55,13 +61,54 @@ export function missingRequiredSessions(
     });
 }
 
+export function computeBlockingIssues(
+    schedule: Pick<IStudentSchedule, "requiredSessions" | "meetings">,
+): string[] {
+    const clashes: string[] = [];
+
+    for (let i = 0; i < schedule.meetings.length; i += 1) {
+        for (let j = i + 1; j < schedule.meetings.length; j += 1) {
+            const left = schedule.meetings[i];
+            const right = schedule.meetings[j];
+            if (!meetingsOverlap(left, right)) continue;
+
+            const [first, second] = [left, right].sort(
+                (a, b) =>
+                    a.courseCode.localeCompare(b.courseCode) ||
+                    a.sessionType.localeCompare(b.sessionType),
+            );
+            const message = `${first.courseCode} ${first.sessionType} clashes with ${second.courseCode} ${second.sessionType}`;
+            if (!clashes.includes(message)) clashes.push(message);
+        }
+    }
+
+    const missing = missingRequiredSessions(schedule)
+        .filter((slot) => slot.assigned === 0)
+        .map((slot) => `${slot.courseCode} ${slot.sessionType} is not assigned`);
+
+    return [...clashes, ...missing];
+}
+
+export function staffCanEditDraft(
+    role: UserRole,
+    targetRole: UserRole,
+    schedule: Pick<IStudentSchedule, "kind" | "status">,
+): boolean {
+    return (
+        (role === "Advisor" || role === "Coordinator") &&
+        targetRole === "Advising Student" &&
+        schedule.kind === "advising" &&
+        schedule.status === "draft"
+    );
+}
+
 // A completed draft has every required slot, no blocking issue, and is not final.
 export function isCompletedDraft(
     schedule: Pick<IStudentSchedule, "status" | "blockingIssues" | "requiredSessions" | "meetings">,
 ): boolean {
     return (
         schedule.status === "ready_for_review" &&
-        schedule.blockingIssues.length === 0 &&
+        computeBlockingIssues(schedule).length === 0 &&
         missingRequiredSessions(schedule).length === 0
     );
 }

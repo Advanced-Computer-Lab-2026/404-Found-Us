@@ -258,13 +258,17 @@ export async function seedStudentSchedules(input: {
             kind: "advising",
             status: "draft",
             blockingIssues: [
-                "CSEN 501 lab is not assigned",
                 "CSEN 503 lecture clashes with MATH 501 lecture",
+                "CSEN 501 lab is not assigned",
             ],
             requiredSessions: advisingRequired,
-            meetings: advisingCompleteMeetings.filter(
-                (item) => !(item.courseCode === "CSEN 501" && item.sessionType === "lab"),
-            ),
+            meetings: advisingCompleteMeetings
+                .filter((item) => !(item.courseCode === "CSEN 501" && item.sessionType === "lab"))
+                .map((item) =>
+                    item.courseCode === "CSEN 503" && item.sessionType === "lecture"
+                        ? { ...item, day: "Sunday" as const, startTime: "10:00", endTime: "11:30" }
+                        : item,
+                ),
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );

@@ -1,5 +1,11 @@
-import { Badge, Box, Flex, Group, Paper, Stack, Text } from "@mantine/core";
-import type { ScheduleMeeting, SessionType, WeeklySchedule } from "../api/schedules.ts";
+import { ActionIcon, Badge, Box, Button, Flex, Group, Paper, Stack, Text } from "@mantine/core";
+import { IconPencil, IconPlus } from "@tabler/icons-react";
+import type {
+    MissingSession,
+    ScheduleMeeting,
+    SessionType,
+    WeeklySchedule,
+} from "../api/schedules.ts";
 
 const PX_PER_HOUR = 84;
 
@@ -62,7 +68,15 @@ function bounds(meetings: ScheduleMeeting[]) {
     return { start, end };
 }
 
-export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule }) {
+export function WeeklyScheduleCalendar({
+    schedule,
+    onEditMeeting,
+    onAssignSession,
+}: {
+    schedule: WeeklySchedule;
+    onEditMeeting?: (index: number, meeting: ScheduleMeeting) => void;
+    onAssignSession?: (session: MissingSession) => void;
+}) {
     const { start, end } = bounds(schedule.meetings);
     const height = (end - start) * PX_PER_HOUR;
     const hours = Array.from({ length: end - start }, (_, index) => start + index);
@@ -122,6 +136,13 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
                 ))}
             </Group>
 
+            {schedule.canEdit && (
+                <Text fz={13} c="dimmed">
+                    Move a timeslot or assign a missing session to clear conflicts, then mark the
+                    draft ready for student review.
+                </Text>
+            )}
+
             {schedule.blockingIssues && schedule.blockingIssues.length > 0 && (
                 <Paper radius="md" p={12} bg="orange.0">
                     <Text fz={13} fw={600} mb={4}>
@@ -137,15 +158,33 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
 
             {schedule.missingSessions && schedule.missingSessions.length > 0 && (
                 <Paper radius="md" p={12} bg="red.0">
-                    <Text fz={13} fw={600} mb={4}>
-                        Missing slots
-                    </Text>
-                    {schedule.missingSessions.map((slot) => (
-                        <Text key={`${slot.courseCode}-${slot.sessionType}`} fz={13}>
-                            {slot.courseCode} {slot.sessionType}: {slot.assigned} of {slot.required}{" "}
-                            assigned
+                    <Stack gap={8}>
+                        <Text fz={13} fw={600}>
+                            Missing slots
                         </Text>
-                    ))}
+                        {schedule.missingSessions.map((slot) => (
+                            <Group
+                                key={`${slot.courseCode}-${slot.sessionType}`}
+                                justify="space-between"
+                                wrap="nowrap"
+                            >
+                                <Text fz={13}>
+                                    {slot.courseCode} {slot.sessionType}: {slot.assigned} of{" "}
+                                    {slot.required} assigned
+                                </Text>
+                                {schedule.canEdit && onAssignSession && (
+                                    <Button
+                                        size="xs"
+                                        variant="light"
+                                        leftSection={<IconPlus size={14} />}
+                                        onClick={() => onAssignSession(slot)}
+                                    >
+                                        Assign
+                                    </Button>
+                                )}
+                            </Group>
+                        ))}
+                    </Stack>
                 </Paper>
             )}
 
@@ -228,6 +267,7 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
 
                                 {placed.map(({ meeting, column, columnCount }) => {
                                     const style = SESSION_STYLE[meeting.sessionType];
+                                    const meetingIndex = schedule.meetings.indexOf(meeting);
                                     const top =
                                         ((minutes(meeting.startTime) - start * 60) / 60) *
                                         PX_PER_HOUR;
@@ -243,7 +283,7 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
 
                                     return (
                                         <Box
-                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.startTime}`}
+                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.day}-${meeting.startTime}`}
                                             pos="absolute"
                                             top={top + 2}
                                             h={blockHeight}
@@ -257,9 +297,24 @@ export function WeeklyScheduleCalendar({ schedule }: { schedule: WeeklySchedule 
                                                 overflow: "hidden",
                                             }}
                                         >
-                                            <Text fz={12} fw={600} lh={1.25}>
-                                                {meeting.courseCode}
-                                            </Text>
+                                            <Group justify="space-between" wrap="nowrap" gap={4}>
+                                                <Text fz={12} fw={600} lh={1.25}>
+                                                    {meeting.courseCode}
+                                                </Text>
+                                                {schedule.canEdit && onEditMeeting && (
+                                                    <ActionIcon
+                                                        size="xs"
+                                                        variant="subtle"
+                                                        color="gray"
+                                                        aria-label={`Edit ${meeting.courseCode} ${meeting.sessionType}`}
+                                                        onClick={() =>
+                                                            onEditMeeting(meetingIndex, meeting)
+                                                        }
+                                                    >
+                                                        <IconPencil size={12} />
+                                                    </ActionIcon>
+                                                )}
+                                            </Group>
                                             <Text fz={11} lh={1.3} lineClamp={2}>
                                                 {meeting.courseName}
                                             </Text>

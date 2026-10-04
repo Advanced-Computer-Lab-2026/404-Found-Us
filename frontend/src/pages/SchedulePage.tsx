@@ -15,6 +15,7 @@ import {
 } from "@mantine/core";
 import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
@@ -47,7 +48,7 @@ function ReadyForReviewAction({
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    if (schedule.status !== "draft" || schedule.canMarkReadyForReview === undefined) {
+    if (schedule.status !== "draft" || !schedule.canEdit) {
         return null;
     }
 
@@ -113,6 +114,7 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState<string | null>(null);
+    const [editor, setEditor] = useState<DraftMeetingDraft | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -163,7 +165,19 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     return (
         <Stack gap={24}>
             <Paper radius="xl" p={24}>
-                <WeeklyScheduleCalendar schedule={schedule} />
+                <WeeklyScheduleCalendar
+                    schedule={schedule}
+                    onEditMeeting={
+                        schedule.canEdit
+                            ? (index, meeting) => setEditor({ mode: "edit", index, meeting })
+                            : undefined
+                    }
+                    onAssignSession={
+                        schedule.canEdit
+                            ? (session) => setEditor({ mode: "add", session })
+                            : undefined
+                    }
+                />
             </Paper>
 
             {studentId && (
@@ -171,6 +185,20 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
                     studentId={studentId}
                     schedule={schedule}
                     onUpdated={setSchedule}
+                />
+            )}
+
+            {studentId && editor && (
+                <DraftMeetingModal
+                    key={
+                        editor.mode === "edit"
+                            ? `edit-${editor.index}-${editor.meeting.day}-${editor.meeting.startTime}`
+                            : `add-${editor.session.courseCode}-${editor.session.sessionType}`
+                    }
+                    studentId={studentId}
+                    draft={editor}
+                    onClose={() => setEditor(null)}
+                    onSaved={setSchedule}
                 />
             )}
         </Stack>

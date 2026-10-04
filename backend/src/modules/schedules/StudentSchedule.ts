@@ -26,7 +26,7 @@ export type WeekDay = (typeof WEEK_DAYS)[number];
 // GUC teaching week. Empty days in this list are shown as days off.
 export const TEACHING_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
 
-const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
+export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 export interface IRequiredSession {
     courseCode: string;

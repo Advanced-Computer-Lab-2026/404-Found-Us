@@ -26,6 +26,20 @@ export interface MissingSession {
     required: number;
 }
 
+export interface RequiredSession {
+    courseCode: string;
+    courseName: string;
+    sessionType: SessionType;
+    slotCount: number;
+}
+
+export interface MeetingSlot {
+    day: string;
+    startTime: string;
+    endTime: string;
+    location: string;
+}
+
 export interface WeeklySchedule {
     student: {
         studentId?: string;
@@ -45,11 +59,13 @@ export interface WeeklySchedule {
     status: "draft" | "ready_for_review" | "processed";
     statusLabel: string;
     readOnly: boolean;
+    canEdit?: boolean;
     week: ScheduleWeekDay[];
     daysOff: string[];
     meetings: ScheduleMeeting[];
     blockingIssues?: string[];
     missingSessions?: MissingSession[];
+    requiredSessions?: RequiredSession[];
     canMarkReadyForReview?: boolean;
 }
 
@@ -81,5 +97,26 @@ export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
 export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/ready-for-review`, {
         method: "PATCH",
+    });
+}
+
+export function updateScheduleMeeting(
+    studentId: string,
+    meetingIndex: number,
+    slot: MeetingSlot,
+): Promise<WeeklySchedule> {
+    return apiRequest(
+        `/schedules/students/${encodeURIComponent(studentId)}/meetings/${meetingIndex}`,
+        { method: "PATCH", body: slot },
+    );
+}
+
+export function addScheduleMeeting(
+    studentId: string,
+    meeting: MeetingSlot & { courseCode: string; sessionType: SessionType; groupNumber?: number },
+): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/meetings`, {
+        method: "POST",
+        body: meeting,
     });
 }

@@ -120,6 +120,15 @@ describe("Weekly schedule (Req 31)", () => {
             studentType: "Advising",
             workflowStatus: "Draft",
         });
+        const advisingEditable = await createUser({
+            email: "advising.editable@student.guc.edu.eg",
+            fullName: "Advising Editable Draft",
+            role: "Advising Student",
+            password,
+            studentId: "64-10006",
+            studentType: "Advising",
+            workflowStatus: "Draft",
+        });
 
         await createUser({
             email: "advisor.schedule@guc.edu.eg",
@@ -233,6 +242,12 @@ describe("Weekly schedule (Req 31)", () => {
                     sessionType: "lab",
                     slotCount: 1,
                 },
+                {
+                    courseCode: "MATH 501",
+                    courseName: "Mathematics V (Discrete Math)",
+                    sessionType: "lecture",
+                    slotCount: 1,
+                },
             ],
             meetings: [
                 meeting({
@@ -240,7 +255,66 @@ describe("Weekly schedule (Req 31)", () => {
                     courseName: "Database I",
                     sessionType: "lecture",
                     day: "Sunday",
+                    startTime: "10:00",
+                    endTime: "11:30",
                     location: "H4",
+                }),
+                meeting({
+                    courseCode: "MATH 501",
+                    courseName: "Mathematics V (Discrete Math)",
+                    sessionType: "lecture",
+                    day: "Sunday",
+                    startTime: "10:00",
+                    endTime: "11:30",
+                    location: "H5",
+                }),
+            ],
+        });
+
+        await StudentSchedule.create({
+            studentId: advisingEditable._id,
+            termId,
+            kind: "advising",
+            status: "draft",
+            blockingIssues: [],
+            requiredSessions: [
+                {
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture",
+                    slotCount: 1,
+                },
+                {
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lab",
+                    slotCount: 1,
+                },
+                {
+                    courseCode: "MATH 501",
+                    courseName: "Mathematics V (Discrete Math)",
+                    sessionType: "lecture",
+                    slotCount: 1,
+                },
+            ],
+            meetings: [
+                meeting({
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture",
+                    day: "Sunday",
+                    startTime: "10:00",
+                    endTime: "11:30",
+                    location: "H4",
+                }),
+                meeting({
+                    courseCode: "MATH 501",
+                    courseName: "Mathematics V (Discrete Math)",
+                    sessionType: "lecture",
+                    day: "Sunday",
+                    startTime: "10:00",
+                    endTime: "11:30",
+                    location: "H5",
                 }),
             ],
         });
@@ -355,7 +429,11 @@ describe("Weekly schedule (Req 31)", () => {
         expect(draft.status).toBe(200);
         expect(draft.body.status).toBe("draft");
         expect(draft.body.readOnly).toBe(false);
+        expect(draft.body.canEdit).toBe(true);
         expect(draft.body.blockingIssues).toContain("CSEN 501 lab is not assigned");
+        expect(draft.body.blockingIssues).toContain(
+            "CSEN 501 lecture clashes with MATH 501 lecture",
+        );
         expect(draft.body.missingSessions).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
@@ -457,6 +535,91 @@ describe("Weekly schedule (Req 31)", () => {
         const student = await login("normal.schedule@student.guc.edu.eg");
         expect(
             (await student.patch("/api/schedules/students/64-10003/ready-for-review")).status,
+        ).toBe(403);
+    });
+
+    it("lets an advisor move a clash and assign a missing lab, then release the draft", async () => {
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        const before = await advisor.get("/api/schedules/students/64-10006");
+        expect(before.body.canMarkReadyForReview).toBe(false);
+        expect(before.body.canEdit).toBe(true);
+
+        const moved = await advisor.patch("/api/schedules/students/64-10006/meetings/1").send({
+            day: "Monday",
+            startTime: "10:00",
+            endTime: "11:30",
+            location: "H5",
+        });
+        expect(moved.status).toBe(200);
+        expect(moved.body.meetings[1]).toMatchObject({
+            courseCode: "MATH 501",
+            day: "Monday",
+            startTime: "10:00",
+        });
+        expect(moved.body.blockingIssues).not.toEqual(
+            expect.arrayContaining(["CSEN 501 lecture clashes with MATH 501 lecture"]),
+        );
+        expect(moved.body.canMarkReadyForReview).toBe(false);
+
+        const assigned = await advisor.post("/api/schedules/students/64-10006/meetings").send({
+            courseCode: "CSEN 501",
+            sessionType: "lab",
+            day: "Wednesday",
+            startTime: "08:15",
+            endTime: "10:15",
+            location: "B3.104",
+        });
+        expect(assigned.status).toBe(200);
+        expect(assigned.body.missingSessions).toEqual([]);
+        expect(assigned.body.blockingIssues).toEqual([]);
+        expect(assigned.body.canMarkReadyForReview).toBe(true);
+
+        const released = await advisor.patch("/api/schedules/students/64-10006/ready-for-review");
+        expect(released.status).toBe(200);
+        expect(released.body.status).toBe("ready_for_review");
+        expect(released.body.canEdit).toBe(false);
+        expect(released.body.canMarkReadyForReview).toBe(false);
+
+        const student = await login("advising.editable@student.guc.edu.eg");
+        const visible = await student.get("/api/schedules/me");
+        expect(visible.status).toBe(200);
+        expect(visible.body.status).toBe("ready_for_review");
+    });
+
+    it("blocks students and administrators from editing a draft", async () => {
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        const ready = await advisor.patch("/api/schedules/students/64-10002/meetings/0").send({
+            day: "Tuesday",
+            startTime: "08:15",
+            endTime: "09:45",
+            location: "H4",
+        });
+        expect(ready.status).toBe(403);
+
+        const admin = await login("admin.schedule@guc.edu.eg");
+        expect(
+            (
+                await admin.patch("/api/schedules/students/64-10003/meetings/0").send({
+                    day: "Tuesday",
+                    startTime: "08:15",
+                    endTime: "09:45",
+                    location: "H4",
+                })
+            ).status,
+        ).toBe(403);
+
+        const student = await login("normal.schedule@student.guc.edu.eg");
+        expect(
+            (
+                await student.post("/api/schedules/students/64-10003/meetings").send({
+                    courseCode: "CSEN 501",
+                    sessionType: "lab",
+                    day: "Wednesday",
+                    startTime: "08:15",
+                    endTime: "10:15",
+                    location: "B3.104",
+                })
+            ).status,
         ).toBe(403);
     });
 
