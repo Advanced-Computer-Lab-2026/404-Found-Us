@@ -9,9 +9,11 @@ import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
+import { Course } from "../courses/Course.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
 const PASSWORD = "Password123!";
 
-describe("Advisor Route (Req 50, 51, 52, 53 & 58)", () => {
+describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -117,7 +119,12 @@ describe("Advisor Route (Req 50, 51, 52, 53 & 58)", () => {
                 },
             },
         });
-
+                await User.create({
+            email: "coordinator@guc.edu.eg",
+            password,
+            fullName: "Coordinator One",
+            role: "Coordinator",
+        });
         // =========================
         // Terms + scheduling preferences (Req 58)
         // =========================
@@ -164,6 +171,74 @@ describe("Advisor Route (Req 50, 51, 52, 53 & 58)", () => {
             priorityOrder: ["desiredDaysOff", "preferredTimeRanges"],
             notes: "Avoid 8:30 labs if possible.",
         });
+
+        // =========================
+        // Courses + academic records (Req 61)
+        // =========================
+
+        const makeCourse = (courseCode: string, courseName: string) =>
+            Course.create({
+                courseCode,
+                courseName,
+                creditHours: 6,
+                courseType: "core",
+                faculty: "MET",
+                recommendedSemester: 5,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            });
+
+        const databaseCourse = await makeCourse("CSEN 501", "Database I");
+        const mathCourse = await makeCourse("MATH 501", "Mathematics V");
+        const networksCourse = await makeCourse(
+            "CSEN 503",
+            "Introduction to Communication Networks",
+        );
+        const architectureCourse = await makeCourse(
+            "CSEN 601",
+            "Computer System Architecture",
+        );
+
+        await AcademicRecord.create([
+            // Failed and never retaken: candidate
+            {
+                student: studentOne._id,
+                course: databaseCourse._id,
+                term: oldTerm._id,
+                grade: "F",
+                status: "failed",
+            },
+            // Unattended: candidate
+            {
+                student: studentOne._id,
+                course: mathCourse._id,
+                term: oldTerm._id,
+                status: "unattended",
+            },
+            // Failed, then passed in a later term: NOT a candidate
+            {
+                student: studentOne._id,
+                course: networksCourse._id,
+                term: oldTerm._id,
+                grade: "F",
+                status: "failed",
+            },
+            {
+                student: studentOne._id,
+                course: networksCourse._id,
+                term: currentTerm._id,
+                grade: "B",
+                status: "completed",
+            },
+            // In progress: NOT a candidate
+            {
+                student: studentOne._id,
+                course: architectureCourse._id,
+                term: currentTerm._id,
+                grade: "IP",
+                status: "current",
+            },
+        ]);
 
         // Student Two intentionally has NO preferences
         // (covers the "no preferences submitted" case).
@@ -941,4 +1016,209 @@ describe("Advisor Route (Req 50, 51, 52, 53 & 58)", () => {
 
         expect(res.status).toBe(401);
     });
+
+    // =========================
+    // Req 61
+    // =========================
+
+    it("returns failed and unattended courses as mandatory candidates", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/mandatory-courses",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(2);
+
+        // Sorted by course code
+        expect(res.body[0]).toEqual({
+            courseCode: "CSEN 501",
+            courseName: "Database I",
+            creditHours: 6,
+            status: "failed",
+        });
+        expect(res.body[1]).toEqual({
+            courseCode: "MATH 501",
+            courseName: "Mathematics V",
+            creditHours: 6,
+            status: "unattended",
+        });
+    });
+
+    it("excludes courses that were passed later or are in progress", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/mandatory-courses",
+        );
+
+        const codes = res.body.map(
+            (course: { courseCode: string }) => course.courseCode,
+        );
+
+        // CSEN 503: failed, then completed later
+        expect(codes).not.toContain("CSEN 503");
+        // CSEN 601: currently in progress
+        expect(codes).not.toContain("CSEN 601");
+    });
+
+    it("returns an empty list when the student has no failed or unattended courses", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/mandatory-courses",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual([]);
+    });
+
+    it("allows an advisor to view mandatory courses of another advisor's student", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.two@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/mandatory-courses",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body).toHaveLength(2);
+    });
+
+    it("returns 404 for an unknown student's mandatory courses", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-99999/mandatory-courses",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe("Advising student not found");
+    });
+
+    it("does not return mandatory courses for a normal student", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-33333/mandatory-courses",
+        );
+
+        expect(res.status).toBe(404);
+    });
+
+    it("denies a non-advisor from viewing mandatory courses", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "normal.student@student.guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/mandatory-courses",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("denies an unauthenticated user from viewing mandatory courses", async () => {
+        const res = await request(app).get(
+            "/api/advisors/advising-students/64-11111/mandatory-courses",
+        );
+
+        expect(res.status).toBe(401);
+    });
+
+    it("allows a coordinator to view preferences (Req 58)", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email: "coordinator@guc.edu.eg", password: PASSWORD });
+
+    const res = await agent.get("/api/advisors/advising-students/64-11111/preferences");
+
+    expect(res.status).toBe(200);
+});
+
+it("allows a coordinator to view mandatory courses (Req 61)", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email: "coordinator@guc.edu.eg", password: PASSWORD });
+
+    const res = await agent.get("/api/advisors/advising-students/64-11111/mandatory-courses");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toHaveLength(2);
+});
+
+it("still denies a coordinator the advising students list", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email: "coordinator@guc.edu.eg", password: PASSWORD });
+
+    const res = await agent.get("/api/advisors/advising-students");
+
+    expect(res.status).toBe(403);
+});
+
+it("does not crash when the search contains regex characters", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email: "advisor.one@guc.edu.eg", password: PASSWORD });
+
+    const res = await agent.get("/api/advisors/advising-students?search=(");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+});
+
+it("returns an empty list for an invalid advisor id", async () => {
+    const agent = request.agent(app);
+    await agent.post("/api/auth/login").send({ email: "advisor.one@guc.edu.eg", password: PASSWORD });
+
+    const res = await agent.get("/api/advisors/advising-students?advisor=abc");
+
+    expect(res.status).toBe(200);
+    expect(res.body).toEqual([]);
+});
 });

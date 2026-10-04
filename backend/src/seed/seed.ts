@@ -4,6 +4,8 @@ import { Notification, type NotificationType } from "../modules/notifications/No
 import { hashSecret } from "../utils/hash.js";
 import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
+import { Course, type ICourse } from "../modules/courses/Course.js";
+import { AcademicRecord } from "../modules/records/AcademicRecord.js";
 const SEED_PASSWORD = "Password123!";
 
 type SeedUserInput = Partial<Omit<IUser, "password">> & {
@@ -24,6 +26,15 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
 
     await user.save();
     return user;
+}
+async function upsertCourse(data: ICourse) {
+    const course = await Course.findOneAndUpdate(
+        { courseCode: data.courseCode },
+        data,
+        { upsert: true, new: true, setDefaultsOnInsert: true },
+    );
+    if (!course) throw new Error(`Could not seed course ${data.courseCode}`);
+    return course;
 }
 
 async function seedNotificationsIfNone(
@@ -209,6 +220,7 @@ async function main() {
             preferredDays: ["Sunday", "Monday", "Tuesday"],
             avoidedDays: ["Wednesday"],
             avoidedTimeRanges: ["Early Morning"],
+            preferredTimeRanges: ["Afternoon"],
             preferredGroups: ["G2"],
             desiredDaysOff: ["Thursday", "Saturday"],
             priorityOrder: ["desiredDaysOff", "preferredTimeRanges", "avoidedDays"],
@@ -216,6 +228,30 @@ async function main() {
         },
         { upsert: true },
     );
+        const base = {
+        creditHours: 6,
+        courseType: "core" as const,
+        faculty: "MET",
+        recommendedSemester: 5,
+        offeringSeason: "Winter" as const,
+        prerequisites: [],
+    };
+    const database = await upsertCourse({ ...base, courseCode: "CSEN 501", courseName: "Database I" });
+    const math = await upsertCourse({ ...base, courseCode: "MATH 501", courseName: "Mathematics V" });
+    const networks = await upsertCourse({ ...base, courseCode: "CSEN 503", courseName: "Introduction to Communication Networks" });
+
+    // Advising Student One: one failed, one unattended, one passed
+    for (const [course, status, grade] of [
+        [database, "failed", "F"],
+        [math, "unattended", undefined],
+        [networks, "completed", "A"],
+    ] as const) {
+        await AcademicRecord.findOneAndUpdate(
+            { student: advising1._id, course: course._id, term: term._id },
+            { status, grade },
+            { upsert: true },
+        );
+    }
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
     for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
