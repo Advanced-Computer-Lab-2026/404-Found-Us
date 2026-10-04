@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 
 import { useNavigate, useParams } from "react-router";
-
+import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 import {
     Alert,
     Badge,
@@ -128,7 +128,27 @@ export function AdvisingStudentDetailsPage() {
                             )
                         }
                     />
+                    <Box
+    style={{
+        display: "grid",
+        gridTemplateColumns: "repeat(12, 1fr)",
+        gap: 24,
+    }}
+>
+    <Box
+        style={{
+            gridColumn: "9 / 13",
+        }}
+    >
+        <MandatoryCoursesCard studentId={student.studentId} />
+    </Box>
+</Box>
 
+{/*
+ * Later requirements add their cards here:
+ * academic history (54), transcript (55, 56),
+
+ */}
                     {/*
                      * Later requirements add their cards here:
                      * academic history (54), transcript (55, 56),

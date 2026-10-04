@@ -105,3 +105,19 @@ export function getAdvisingStudentPreferences(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
     );
 }
+export interface MandatoryCourseCandidate {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    status: "failed" | "unattended";
+}
+ 
+// Req 61: failed and unattended courses as mandatory-course candidates
+export function getMandatoryCourseCandidates(
+    studentId: string,
+): Promise<MandatoryCourseCandidate[]> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses`,
+    );
+}
+ 

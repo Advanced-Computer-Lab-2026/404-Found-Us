@@ -239,12 +239,13 @@ async function main() {
     const database = await upsertCourse({ ...base, courseCode: "CSEN 501", courseName: "Database I" });
     const math = await upsertCourse({ ...base, courseCode: "MATH 501", courseName: "Mathematics V" });
     const networks = await upsertCourse({ ...base, courseCode: "CSEN 503", courseName: "Introduction to Communication Networks" });
-
+    const math401 = await upsertCourse({ ...base, courseCode: "MATH 401", courseName: "Mathematics IV" });
     // Advising Student One: one failed, one unattended, one passed
     for (const [course, status, grade] of [
         [database, "failed", "F"],
         [math, "unattended", undefined],
         [networks, "completed", "A"],
+        [math401, "failed", "F"],
     ] as const) {
         await AcademicRecord.findOneAndUpdate(
             { student: advising1._id, course: course._id, term: term._id },
