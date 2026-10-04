@@ -208,7 +208,8 @@ async function main() {
         {
             preferredDays: ["Sunday", "Monday", "Tuesday"],
             avoidedDays: ["Wednesday"],
-            preferredTimeRanges: ["Afternoon"],
+            avoidedTimeRanges: ["Early Morning"],
+            preferredGroups: ["G2"],
             desiredDaysOff: ["Thursday", "Saturday"],
             priorityOrder: ["desiredDaysOff", "preferredTimeRanges", "avoidedDays"],
             notes: "I commute from New Cairo and would like to avoid 8:30 labs.",

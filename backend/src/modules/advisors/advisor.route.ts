@@ -182,6 +182,8 @@ advisorRouter.get(
                 preferredDays: preferences.preferredDays,
                 avoidedDays: preferences.avoidedDays,
                 preferredTimeRanges: preferences.preferredTimeRanges,
+                avoidedTimeRanges: preferences.avoidedTimeRanges,
+                preferredGroups: preferences.preferredGroups,
                 desiredDaysOff: preferences.desiredDaysOff,
                 priorityOrder: preferences.priorityOrder,
                 notes: preferences.notes,

@@ -6,6 +6,8 @@ export interface ISchedulingPreference {
     preferredDays: string[];
     avoidedDays: string[];
     preferredTimeRanges: string[];
+    avoidedTimeRanges: string[];
+    preferredGroups: string[];
     desiredDaysOff: string[];
     priorityOrder: string[];
     notes?: string;
@@ -29,6 +31,8 @@ const schedulingPreferenceSchema = new mongoose.Schema<ISchedulingPreference>(
         preferredDays: { type: [String], default: [] },
         avoidedDays: { type: [String], default: [] },
         preferredTimeRanges: { type: [String], default: [] },
+        avoidedTimeRanges: { type: [String], default: [] },
+        preferredGroups: { type: [String], default: [] },
         desiredDaysOff: { type: [String], default: [] },
         priorityOrder: { type: [String], default: [] },
         notes: { type: String, default: "" },

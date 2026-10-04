@@ -84,3 +84,24 @@ export interface Advisor {
 export function getAdvisors(): Promise<Advisor[]> {
     return apiRequest("/advisors");
 }
+
+export interface SchedulingPreferences {
+    preferredDays: string[];
+    avoidedDays: string[];
+    preferredTimeRanges: string[];
+    avoidedTimeRanges: string[];
+    preferredGroups: string[];
+    desiredDaysOff: string[];
+    priorityOrder: string[];
+    notes: string;
+    updatedAt: string;
+}
+
+// Req 58: latest submitted preferences, or null if none were submitted
+export function getAdvisingStudentPreferences(
+    studentId: string,
+): Promise<SchedulingPreferences | null> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
+    );
+}
