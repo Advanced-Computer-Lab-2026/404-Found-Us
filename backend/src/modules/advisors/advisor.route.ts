@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
+import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 
 export const advisorRouter = Router();
 
@@ -133,6 +134,58 @@ advisorRouter.get(
                 workflowStatus: student.student?.workflow.status,
                 blockingStep: student.student?.workflow.blockingStep,
                 lastUpdated: student.student?.workflow.updatedAt,
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+    
+);
+
+
+// Req 58: latest submitted scheduling preferences for an advising student
+advisorRouter.get(
+    "/advising-students/:studentId/preferences",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            if (req.user?.role !== "Advisor") {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { studentId } = req.params;
+
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            }).select("_id");
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            const preferences = await SchedulingPreference.findOne({
+                student: student._id,
+            }).sort({ updatedAt: -1 });
+
+            // A student with no preferences is a normal case, not an error
+            if (!preferences) {
+                res.json(null);
+                return;
+            }
+
+            res.json({
+                preferredDays: preferences.preferredDays,
+                avoidedDays: preferences.avoidedDays,
+                preferredTimeRanges: preferences.preferredTimeRanges,
+                desiredDaysOff: preferences.desiredDaysOff,
+                priorityOrder: preferences.priorityOrder,
+                notes: preferences.notes,
+                updatedAt: preferences.updatedAt,
             });
         } catch (error) {
             next(error);

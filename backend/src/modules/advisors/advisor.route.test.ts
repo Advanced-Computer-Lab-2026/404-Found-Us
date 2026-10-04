@@ -7,10 +7,11 @@ import type { MongoMemoryReplSet } from "mongodb-memory-server";
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
 import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
-
+import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 const PASSWORD = "Password123!";
 
-describe("Advisor Route (Req 50, 51, 52 & 53)", () => {
+describe("Advisor Route (Req 50, 51, 52, 53 & 58)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -52,7 +53,7 @@ describe("Advisor Route (Req 50, 51, 52 & 53)", () => {
         // =========================
 
         // Advising student assigned to Advisor One
-        await User.create({
+        const studentOne = await User.create({
             email: "student.one@student.guc.edu.eg",
             password,
             fullName: "Student One",
@@ -116,6 +117,56 @@ describe("Advisor Route (Req 50, 51, 52 & 53)", () => {
                 },
             },
         });
+
+        // =========================
+        // Terms + scheduling preferences (Req 58)
+        // =========================
+
+        const oldTerm = await AcademicTerm.create({
+            name: "Winter 2025",
+            academicYear: "2025/2026",
+            season: "Winter",
+            isCurrent: false,
+        });
+
+        const currentTerm = await AcademicTerm.create({
+            name: "Winter 2026",
+            academicYear: "2026/2027",
+            season: "Winter",
+            isCurrent: true,
+        });
+
+        // Older preferences: should NOT be returned
+        const oldPreferences = await SchedulingPreference.create({
+            student: studentOne._id,
+            term: oldTerm._id,
+            preferredDays: ["Saturday"],
+            desiredDaysOff: ["Sunday"],
+            priorityOrder: ["preferredDays"],
+            notes: "Old preferences",
+        });
+
+        // Force a clearly older updatedAt so "latest" is deterministic
+        await SchedulingPreference.updateOne(
+            { _id: oldPreferences._id },
+            { $set: { updatedAt: new Date("2025-01-01") } },
+            { timestamps: false },
+        );
+
+        // Latest preferences: this is what the endpoint should return
+        await SchedulingPreference.create({
+            student: studentOne._id,
+            term: currentTerm._id,
+            preferredDays: ["Sunday", "Monday"],
+            avoidedDays: ["Wednesday"],
+            preferredTimeRanges: ["Afternoon"],
+            desiredDaysOff: ["Thursday", "Saturday"],
+            priorityOrder: ["desiredDaysOff", "preferredTimeRanges"],
+            notes: "Avoid 8:30 labs if possible.",
+        });
+
+        // Student Two intentionally has NO preferences
+        // (covers the "no preferences submitted" case).
     });
 
     afterAll(async () => {
@@ -745,5 +796,149 @@ describe("Advisor Route (Req 50, 51, 52 & 53)", () => {
 
         expect(res.status).toBe(403);
         expect(res.body.error).toBe("Forbidden");
+    });
+
+    // =========================
+    // Req 58
+    // =========================
+
+    it("returns the latest submitted preferences with priority order and update time", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/preferences",
+        );
+
+        expect(res.status).toBe(200);
+
+        // Latest document wins, not the older term's one
+        expect(res.body.notes).toBe("Avoid 8:30 labs if possible.");
+        expect(res.body.desiredDaysOff).toEqual(["Thursday", "Saturday"]);
+        expect(res.body.preferredDays).toEqual(["Sunday", "Monday"]);
+        expect(res.body.avoidedDays).toEqual(["Wednesday"]);
+        expect(res.body.preferredTimeRanges).toEqual(["Afternoon"]);
+
+        // Priority order is kept in the order it was submitted
+        expect(res.body.priorityOrder).toEqual([
+            "desiredDaysOff",
+            "preferredTimeRanges",
+        ]);
+
+        // Last update time is present and newer than the old document
+        expect(res.body.updatedAt).toBeDefined();
+        expect(new Date(res.body.updatedAt).getTime()).toBeGreaterThan(
+            new Date("2025-01-02").getTime(),
+        );
+
+        // Internal fields are not exposed
+        expect(res.body.student).toBeUndefined();
+        expect(res.body.term).toBeUndefined();
+    });
+
+    it("allows an advisor to view preferences of a student assigned to another advisor", async () => {
+        const agent = request.agent(app);
+
+        // Student One belongs to Advisor One, so log in as Advisor Two
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.two@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/preferences",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.notes).toBe("Avoid 8:30 labs if possible.");
+    });
+
+    it("returns null when the student submitted no preferences", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/preferences",
+        );
+
+        // A student without preferences is a normal case, not an error
+        expect(res.status).toBe(200);
+        expect(res.body).toBeNull();
+    });
+
+    it("returns 404 when the student does not exist", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-99999/preferences",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe("Advising student not found");
+    });
+
+    it("does not return preferences for a normal student", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-33333/preferences",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe("Advising student not found");
+    });
+
+    it("denies a non-advisor from viewing preferences", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "normal.student@student.guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/preferences",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("denies an unauthenticated user from viewing preferences", async () => {
+        const res = await request(app).get(
+            "/api/advisors/advising-students/64-11111/preferences",
+        );
+
+        expect(res.status).toBe(401);
     });
 });

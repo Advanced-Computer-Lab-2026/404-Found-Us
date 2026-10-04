@@ -2,7 +2,8 @@ import { connectDB, disconnectDB } from "../config/db.js";
 import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
 import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
 import { hashSecret } from "../utils/hash.js";
-
+import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
+import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 const SEED_PASSWORD = "Password123!";
 
 type SeedUserInput = Partial<Omit<IUser, "password">> & {
@@ -101,6 +102,8 @@ async function main() {
             advisingReasons: ["Unattended courses"],
         },
     });
+    
+    
     const advising2 = await upsertUser({
     email: "advising2@student.guc.edu.eg",
     fullName: "Advising Student Two",
@@ -188,7 +191,30 @@ async function main() {
             readAt: new Date(),
         },
     ]);
+    // Use the current term, creating one for local dev if none exists
+    const term =
+        (await AcademicTerm.findOne({ isCurrent: true })) ??
+        (await AcademicTerm.findOneAndUpdate(
+            { academicYear: "2026/2027", season: "Winter" },
+            { name: "Winter 2026", isCurrent: true },
+            { upsert: true, new: true, setDefaultsOnInsert: true },
+        ));
 
+    if (!term) {
+        throw new Error("Could not find or create a current term");
+    }
+     await SchedulingPreference.findOneAndUpdate(
+        { student: advising1._id, term: term._id },
+        {
+            preferredDays: ["Sunday", "Monday", "Tuesday"],
+            avoidedDays: ["Wednesday"],
+            preferredTimeRanges: ["Afternoon"],
+            desiredDaysOff: ["Thursday", "Saturday"],
+            priorityOrder: ["desiredDaysOff", "preferredTimeRanges", "avoidedDays"],
+            notes: "I commute from New Cairo and would like to avoid 8:30 labs.",
+        },
+        { upsert: true },
+    );
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
     for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
