@@ -3,6 +3,7 @@ import { User, type IUser, type UserRole, type UserDocument } from "../modules/u
 import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
 import { hashSecret } from "../utils/hash.js";
 import { seedCurrentTerm, seedStudentSchedules } from "./schedule.seed.js";
+import { seedWallets } from "./wallet.seed.js";
 
 const SEED_PASSWORD = "Password123!";
 
@@ -217,6 +218,10 @@ async function main() {
         advisingReadyId: advising1._id,
         advisingDraftId: advising2._id,
         advisingCompleteDraftId: advising3._id,
+    });
+    await seedWallets({
+        advisingStudentId: advising1._id,
+        extraUserIds: [normal1._id, advising2._id, advising3._id],
     });
 
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);

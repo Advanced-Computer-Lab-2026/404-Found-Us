@@ -28,7 +28,16 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Courses", icon: IconBook },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
-    { label: "Wallet & payments", icon: IconWallet },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    { label: "My schedule", to: "/schedule", icon: IconCalendar },
+    { label: "Courses", icon: IconBook },
+    { label: "Requests", icon: IconArrowsLeftRight },
+    { label: "Academic record", icon: IconCertificate },
+    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
@@ -67,7 +76,9 @@ export function Sidebar() {
               ? COORDINATOR_MENU_ITEMS
               : user?.role === "Administrator"
                 ? ADMIN_MENU_ITEMS
-                : STUDENT_MENU_ITEMS;
+                : user?.role === "Advising Student"
+                  ? ADVISING_STUDENT_MENU_ITEMS
+                  : STUDENT_MENU_ITEMS;
 
     const portalLabel =
         user?.role === "Advisor"
