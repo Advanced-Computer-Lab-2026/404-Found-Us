@@ -13,6 +13,8 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconUserCog,
+    IconTemplate,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -45,15 +47,36 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
+const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    { label: "Students", icon: IconUsers },
+    { label: "Advisors", icon: IconUserCog },
+    { label: "Schedule templates", icon: IconTemplate },
+    { label: "Schedules", icon: IconCalendar },
+    { label: "Requests", icon: IconArrowsLeftRight },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const MENUS: Record<string, NavItem[]> = {
+    Advisor: ADVISOR_MENU_ITEMS,
+    Coordinator: COORDINATOR_MENU_ITEMS,
+};
+
 export function Sidebar() {
     const location = useLocation();
     const navigate = useNavigate();
     const { user, logout } = useAuth();
 
-    const menuItems =
+    const menuItems = MENUS[user?.role ?? ""] ?? STUDENT_MENU_ITEMS;
+
+    const portalLabel =
         user?.role === "Advisor"
-            ? ADVISOR_MENU_ITEMS
-            : STUDENT_MENU_ITEMS;
+            ? "Advisor portal"
+            : user?.role === "Coordinator"
+              ? "Coordinator portal"
+              : user?.role === "Administrator"
+                ? "Admin portal"
+                : "Student portal";
 
     async function handleLogout() {
         await logout();
@@ -80,9 +103,7 @@ export function Sidebar() {
                     </Text>
 
                     <Text fz={12} c="dimmed" lh={1.35}>
-                        {user?.role === "Advisor"
-                            ? "Advisor portal"
-                            : "Student portal"}
+                        {portalLabel}
                     </Text>
                 </Box>
             </Flex>

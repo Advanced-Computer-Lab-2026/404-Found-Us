@@ -5,6 +5,7 @@ import { notificationRouter } from "./notifications/notification.route.js";
 import { healthRouter } from "./system/health.route.js";
 import { advisorRouter } from "./advisors/advisor.route.js";
 import courseOfferingRouter from "./offerings/courseOffering.route.js";
+import { scheduleTemplateRouter } from "./scheduleTemplates/scheduleTemplate.route.js";
 
 export const apiRouter = Router();
 
@@ -14,3 +15,4 @@ apiRouter.use("/profile", profileRouter);
 apiRouter.use("/notifications", notificationRouter);
 apiRouter.use("/advisors", advisorRouter);
 apiRouter.use("/course-offerings", courseOfferingRouter);
+apiRouter.use("/schedule-templates", scheduleTemplateRouter);
