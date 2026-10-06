@@ -23,7 +23,6 @@ export function createApp(mongooseConnection: Connection) {
     app.use(buildSessionMiddleware(mongooseConnection));
 
     app.use("/api", apiRouter);
-
     app.use(notFound);
     app.use(errorHandler);
 

@@ -32,6 +32,24 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
+const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Term Management",
+        to: "/academicterm",
+        icon: IconCalendar,
+    },
+    {
+        label: "Advising students",
+        to: "/advising-students",
+        icon: IconUsers,
+    },
+    { label: "Advising requests", icon: IconArrowsLeftRight },
+    { label: "Schedules", icon: IconCalendar },
+    { label: "Academic records", icon: IconCertificate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     {
@@ -51,9 +69,11 @@ export function Sidebar() {
     const { user, logout } = useAuth();
 
     const menuItems =
-        user?.role === "Advisor"
-            ? ADVISOR_MENU_ITEMS
-            : STUDENT_MENU_ITEMS;
+        user?.role === "Administrator"
+            ? ADMIN_MENU_ITEMS
+            : user?.role === "Advisor"
+                ? ADVISOR_MENU_ITEMS
+                : STUDENT_MENU_ITEMS;
 
     async function handleLogout() {
         await logout();
@@ -80,9 +100,11 @@ export function Sidebar() {
                     </Text>
 
                     <Text fz={12} c="dimmed" lh={1.35}>
-                        {user?.role === "Advisor"
-                            ? "Advisor portal"
-                            : "Student portal"}
+                        {user?.role === "Administrator"
+                            ? "Administrator portal"
+                            : user?.role === "Advisor"
+                                ? "Advisor portal"
+                                : "Student portal"}
                     </Text>
                 </Box>
             </Flex>
