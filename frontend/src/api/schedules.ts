@@ -11,6 +11,7 @@ export interface ScheduleMeeting {
     startTime: string;
     endTime: string;
     location: string;
+    instructor?: string | null;
 }
 
 export interface ScheduleWeekDay {

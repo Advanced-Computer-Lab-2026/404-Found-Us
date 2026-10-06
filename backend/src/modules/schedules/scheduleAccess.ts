@@ -66,18 +66,19 @@ export function computeBlockingIssues(
 ): string[] {
     const clashes: string[] = [];
 
-    for (let i = 0; i < schedule.meetings.length; i += 1) {
-        for (let j = i + 1; j < schedule.meetings.length; j += 1) {
-            const left = schedule.meetings[i];
-            const right = schedule.meetings[j];
-            if (!meetingsOverlap(left, right)) continue;
+    const meetings = schedule.meetings;
 
-            const [first, second] = [left, right].sort(
-                (a, b) =>
-                    a.courseCode.localeCompare(b.courseCode) ||
-                    a.sessionType.localeCompare(b.sessionType),
-            );
-            const message = `${first.courseCode} ${first.sessionType} clashes with ${second.courseCode} ${second.sessionType}`;
+    for (let i = 0; i < meetings.length; i += 1) {
+        for (let j = i + 1; j < meetings.length; j += 1) {
+            const left = meetings[i];
+            const right = meetings[j];
+            if (!left || !right || !meetingsOverlap(left, right)) continue;
+
+            const leftLabel = `${left.courseCode} ${left.sessionType}`;
+            const rightLabel = `${right.courseCode} ${right.sessionType}`;
+            const [first, second] =
+                leftLabel <= rightLabel ? [leftLabel, rightLabel] : [rightLabel, leftLabel];
+            const message = `${first} clashes with ${second}`;
             if (!clashes.includes(message)) clashes.push(message);
         }
     }

@@ -95,7 +95,15 @@ export function Sidebar() {
     }
 
     return (
-        <Flex direction="column" bg="white" w={248} px={16} py={20} style={{ borderRadius: 24 }}>
+        <Flex
+            className="print-hidden"
+            direction="column"
+            bg="white"
+            w={248}
+            px={16}
+            py={20}
+            style={{ borderRadius: 24 }}
+        >
             <Flex align="center" gap={12} pb={20} pl={8}>
                 <ThemeIcon size={40} radius="md" color="brand">
                     <IconSchool size={20} />

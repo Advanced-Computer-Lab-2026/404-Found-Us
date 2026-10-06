@@ -16,9 +16,15 @@ import {
 import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
+import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
+import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
+import {
+    getRegisteredCourses,
+    type RegisteredCourses as RegisteredCoursesPayload,
+} from "../api/courses.ts";
 import {
     getMySchedule,
     getStudentSchedule,
@@ -115,6 +121,29 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     const [error, setError] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState<string | null>(null);
     const [editor, setEditor] = useState<DraftMeetingDraft | null>(null);
+    const [courses, setCourses] = useState<RegisteredCoursesPayload | null>(null);
+    const [coursesError, setCoursesError] = useState<string | null>(null);
+
+    // Registered courses and credit hours are only exposed for the signed-in
+    // student's own schedule, so staff viewing a student skip this call.
+    useEffect(() => {
+        if (studentId) return;
+        let cancelled = false;
+
+        getRegisteredCourses()
+            .then((result) => {
+                if (!cancelled) setCourses(result);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled && !(err instanceof ApiError && err.status === 404)) {
+                    setCoursesError(errorMessage(err));
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [studentId]);
 
     useEffect(() => {
         let cancelled = false;
@@ -164,21 +193,44 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
 
     return (
         <Stack gap={24}>
-            <Paper radius="xl" p={24}>
-                <WeeklyScheduleCalendar
+            <Box id="printable-schedule">
+                <Stack gap={24}>
+                    <Paper radius="xl" p={24}>
+                        <WeeklyScheduleCalendar
+                            schedule={schedule}
+                            onEditMeeting={
+                                schedule.canEdit
+                                    ? (index, meeting) =>
+                                          setEditor({ mode: "edit", index, meeting })
+                                    : undefined
+                            }
+                            onAssignSession={
+                                schedule.canEdit
+                                    ? (session) => setEditor({ mode: "add", session })
+                                    : undefined
+                            }
+                        />
+                    </Paper>
+
+                    {coursesError && <Alert color="red">{coursesError}</Alert>}
+
+                    {courses && (
+                        <RegisteredCourses
+                            courses={courses.courses}
+                            totalCreditHours={courses.totalRegisteredCreditHours}
+                            creditHoursComplete={courses.creditHoursComplete}
+                        />
+                    )}
+                </Stack>
+            </Box>
+
+            {courses && (
+                <ScheduleExportActions
                     schedule={schedule}
-                    onEditMeeting={
-                        schedule.canEdit
-                            ? (index, meeting) => setEditor({ mode: "edit", index, meeting })
-                            : undefined
-                    }
-                    onAssignSession={
-                        schedule.canEdit
-                            ? (session) => setEditor({ mode: "add", session })
-                            : undefined
-                    }
+                    courses={courses.courses}
+                    totalCreditHours={courses.totalRegisteredCreditHours}
                 />
-            </Paper>
+            )}
 
             {studentId && (
                 <ReadyForReviewAction

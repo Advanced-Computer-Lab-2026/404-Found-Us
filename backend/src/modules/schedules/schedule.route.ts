@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { validate } from "../../middleware/validate.js";
+import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import {
@@ -76,6 +76,7 @@ function presentSchedule(
             startTime: meeting.startTime,
             endTime: meeting.endTime,
             location: meeting.location,
+            instructor: meeting.instructor ?? null,
         })),
         ...(isStaff
             ? {
@@ -261,7 +262,10 @@ scheduleRouter.get(
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
-            const loaded = await loadStaffStudentSchedule(req.user!, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(
+                req.user!,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -289,7 +293,10 @@ scheduleRouter.patch(
                 return;
             }
 
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -360,7 +367,10 @@ scheduleRouter.patch(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -374,7 +384,7 @@ scheduleRouter.patch(
                 return;
             }
 
-            const meetingIndex = Number(req.params.meetingIndex);
+            const meetingIndex = Number(pathParam(req.params, "meetingIndex"));
             const meeting = schedule.meetings[meetingIndex];
             if (!meeting) {
                 res.status(404).json({ error: "That timeslot is not on this draft" });
@@ -406,7 +416,10 @@ scheduleRouter.post(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
