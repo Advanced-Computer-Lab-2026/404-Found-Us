@@ -14,12 +14,13 @@ import {
 } from "@mantine/core";
 import { IconReceiptOff, IconWallet } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
 import { getWallet, type WalletPage, type WalletTransaction } from "../api/wallet.ts";
 
 const PAGE_SIZE = 8;
-const COLUMNS = "minmax(140px, 1.1fr) minmax(120px, 0.8fr) minmax(180px, 1.4fr) 120px 140px";
+const COLUMNS = "minmax(140px, 1fr) minmax(150px, 1fr) 140px minmax(180px, 1.4fr) 150px";
 
 function formatMoney(amount: number, currency = "EGP"): string {
     return `${currency} ${amount.toFixed(2)}`;
@@ -68,20 +69,20 @@ function TransactionRow({
                 {formatDate(entry.date)}
             </Text>
             <Badge color={credit ? "green" : "orange"} variant="light" w="fit-content">
-                {credit ? "Refund credit" : "Payment debit"}
+                {credit ? "Refund Credit" : "Payment Debit"}
             </Badge>
+            <Text fz={14} fw={600} c={credit ? "green.8" : "orange.8"}>
+                {credit ? "+" : "−"}
+                {formatMoney(entry.amount, currency)}
+            </Text>
             <Box>
                 <Text fz={14} fw={500}>
                     {entry.reference}
                 </Text>
                 <Text fz={12} c="dimmed">
-                    {entry.referenceKind === "request" ? "Related request" : "Payment reference"}
+                    {entry.referenceKind === "request" ? "Related request" : "Related payment"}
                 </Text>
             </Box>
-            <Text fz={14} fw={600} c={credit ? "green.8" : "orange.8"}>
-                {credit ? "+" : "−"}
-                {formatMoney(entry.amount, currency)}
-            </Text>
             <Text fz={14} fw={500}>
                 {formatMoney(entry.balanceAfter, currency)}
             </Text>
@@ -124,6 +125,8 @@ export function WalletPage() {
             />
 
             {error && <Alert color="red">{error}</Alert>}
+
+            {allowed && <ExtraHoursWalletBanner />}
 
             {!allowed && (
                 <Paper radius="xl" p={32}>
@@ -213,10 +216,10 @@ export function WalletPage() {
                                             }}
                                         >
                                             <HeaderCell label="Date" />
-                                            <HeaderCell label="Type" />
-                                            <HeaderCell label="Reference" />
+                                            <HeaderCell label="Transaction type" />
                                             <HeaderCell label="Amount" />
-                                            <HeaderCell label="Balance after" />
+                                            <HeaderCell label="Related reference" />
+                                            <HeaderCell label="Resulting balance" />
                                         </Box>
                                         {wallet.transactions.map((entry, index) => (
                                             <TransactionRow
