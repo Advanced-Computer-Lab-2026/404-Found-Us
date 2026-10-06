@@ -14,6 +14,7 @@ import {
     Badge,
     Box,
     Button,
+    CloseButton,
     Flex,
     Group,
     Loader,
@@ -45,6 +46,8 @@ import { useAuth } from "../context/AuthContext.tsx";
 import {
     getAdvisingStudent,
     getAdvisingStudents,
+    getAdvisors,
+    type Advisor,
     type AdvisingStudent,
     type AdvisingStudentDetails,
 } from "../api/advisors.ts";
@@ -121,11 +124,9 @@ export function AdvisingStudentsPage() {
         string | null
     >(null);
 
-    // Every advisor seen so far, so the Advisor dropdown stays stable
+    // Every advisor from the backend, so the Advisor dropdown stays stable
     // even after the list is filtered down.
-    const [knownAdvisors, setKnownAdvisors] = useState<
-        Map<string, string>
-    >(new Map());
+    const [advisors, setAdvisors] = useState<Advisor[]>([]);
 
     // New: quick-filter pills + pagination (client side)
     const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
@@ -146,6 +147,19 @@ export function AdvisingStudentsPage() {
     ]);
     const [pageState, setPageState] = useState({ key: "", page: 1 });
     const page = pageState.key === filterKey ? pageState.page : 1;
+
+    useEffect(() => {
+        async function loadAdvisors() {
+            try {
+                const data = await getAdvisors();
+                setAdvisors(data);
+            } catch {
+                setAdvisors([]);
+            }
+        }
+
+        void loadAdvisors();
+    }, []);
 
     const loadStudents = useCallback(async () => {
         try {
@@ -184,20 +198,6 @@ export function AdvisingStudentsPage() {
             );
 
             setStudents(enrichedStudents);
-
-            setKnownAdvisors((prev) => {
-                const next = new Map(prev);
-
-                enrichedStudents.forEach((student) => {
-                    const assigned = student.assignedAdvisor;
-
-                    if (assigned?.id && assigned.fullName) {
-                        next.set(assigned.id, assigned.fullName);
-                    }
-                });
-
-                return next;
-            });
         } catch (err) {
             setError(
                 err instanceof Error
@@ -283,21 +283,14 @@ export function AdvisingStudentsPage() {
     );
 
     const advisorOptions = useMemo(() => {
-        const options = Array.from(knownAdvisors.entries())
-            .filter(([id]) => id !== myId)
-            .map(([value, label]) => ({ value, label }));
-
-        if (myId) {
-            const myName = knownAdvisors.get(myId);
-
-            options.unshift({
-                value: myId,
-                label: myName ? `Me (${myName})` : "Me",
-            });
-        }
-
-        return options;
-    }, [knownAdvisors, myId]);
+        return advisors.map((advisor) => ({
+            value: advisor.id,
+            label:
+                advisor.id === myId
+                    ? `Me (${advisor.fullName})`
+                    : advisor.fullName,
+        }));
+    }, [advisors, myId]);
 
     /* Quick filter pills + pagination */
     const quickFilteredStudents = useMemo(() => {
@@ -471,7 +464,6 @@ export function AdvisingStudentsPage() {
                             ]}
                             value={advisingReason}
                             onChange={setAdvisingReason}
-                            searchable
                         />
 
                         <FilterSelect
@@ -809,8 +801,22 @@ function FilterSelect({
                 onChange={onChange}
                 searchable={searchable}
                 allowDeselect
-                rightSection={<IconChevronDown size={16} />}
-                rightSectionPointerEvents="none"
+                rightSection={
+                    value ? (
+                        <CloseButton
+                            size="sm"
+                            variant="transparent"
+                            aria-label={`Clear ${label}`}
+                            onMouseDown={(event) =>
+                                event.preventDefault()
+                            }
+                            onClick={() => onChange(null)}
+                        />
+                    ) : (
+                        <IconChevronDown size={16} />
+                    )
+                }
+                rightSectionPointerEvents={value ? "all" : "none"}
                 style={
                     {
                         "--input-placeholder-color":
