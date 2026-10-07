@@ -8,3 +8,40 @@ body {
     margin: 0;
     background: var(--app-canvas);
 }
+
+/*
+ * Print Schedule isolates the processed schedule container: everything else is
+ * hidden, and the container is pulled to the top-left of the sheet so the
+ * sidebar and page chrome don't reserve space.
+ */
+@media print {
+    @page {
+        size: A4 landscape;
+        margin: 10mm;
+    }
+
+    body {
+        background: #fff;
+    }
+
+    .print-hidden {
+        display: none !important;
+    }
+
+    body.printing-schedule * {
+        visibility: hidden;
+        box-shadow: none !important;
+    }
+
+    body.printing-schedule #printable-schedule,
+    body.printing-schedule #printable-schedule * {
+        visibility: visible;
+    }
+
+    body.printing-schedule #printable-schedule {
+        position: absolute;
+        top: 0;
+        left: 0;
+        width: 100%;
+    }
+}
