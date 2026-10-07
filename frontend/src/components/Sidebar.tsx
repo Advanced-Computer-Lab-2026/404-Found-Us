@@ -25,7 +25,7 @@ interface NavItem {
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     { label: "My schedule", icon: IconCalendar },
-    { label: "Courses", icon: IconBook },
+    { label: "Courses", to: "/courses", icon: IconBook },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", icon: IconWallet },
@@ -38,6 +38,11 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         label: "Term Management",
         to: "/academicterm",
         icon: IconCalendar,
+    },
+    {
+        label: "Course Catalogue",
+        to: "/courses",
+        icon: IconBook,
     },
     {
         label: "Advising students",

@@ -1,6 +1,7 @@
 import { connectDB, disconnectDB } from "../config/db.js";
 import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
 import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
+import { Course } from "../modules/courses/Course.js";
 import { hashSecret } from "../utils/hash.js";
 
 const SEED_PASSWORD = "Password123!";
@@ -183,6 +184,63 @@ async function main() {
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
     for (const u of [admin, coordinator, advisor1,advisor2, advising1,advising2, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
+    }
+
+    const courseCount = await Course.countDocuments();
+    if (courseCount === 0) {
+        await Course.create([
+            {
+                courseCode: "CSEN 704",
+                courseName: "Advanced Computer Lab",
+                creditHours: 4,
+                courseType: "core",
+                faculty: "MET",
+                recommendedSemester: 7,
+                offeringSeason: "Winter",
+                prerequisites: ["CSEN 601", "CSEN 602"],
+            },
+            {
+                courseCode: "DMET 706",
+                courseName: "Digital Media Engineering",
+                creditHours: 4,
+                courseType: "core",
+                faculty: "MET",
+                recommendedSemester: 7,
+                offeringSeason: "Winter",
+                prerequisites: ["DMET 502"],
+            },
+            {
+                courseCode: "CSEN 901",
+                courseName: "Machine Learning",
+                creditHours: 3,
+                courseType: "elective",
+                faculty: "MET",
+                recommendedSemester: 9,
+                offeringSeason: "Winter",
+                prerequisites: ["CSEN 704"],
+            },
+            {
+                courseCode: "HUMA 101",
+                courseName: "Introduction to Humanities",
+                creditHours: 2,
+                courseType: "huma",
+                faculty: "General",
+                recommendedSemester: 1,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            },
+            {
+                courseCode: "CSEN 1001",
+                courseName: "Bachelor Project",
+                creditHours: 6,
+                courseType: "project",
+                faculty: "MET",
+                recommendedSemester: 10,
+                offeringSeason: "Spring",
+                prerequisites: [],
+            },
+        ]);
+        console.log("Seeded baseline courses (CSEN 704, DMET 706, CSEN 901, HUMA 101, CSEN 1001).");
     }
 
     await disconnectDB();

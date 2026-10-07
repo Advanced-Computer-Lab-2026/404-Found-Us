@@ -8,6 +8,8 @@ import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
+import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
+
 export function App() {
     return (
         <AuthProvider>
@@ -26,8 +28,8 @@ export function App() {
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
+                    <Route path="/courses" element={<CourseCataloguePage />} />
                 </Route>
-                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
