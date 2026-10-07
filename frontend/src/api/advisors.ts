@@ -75,3 +75,49 @@ export function getAdvisingStudent(
         `/advisors/advising-students/${encodeURIComponent(studentId)}`,
     );
 }
+export interface Advisor {
+    id: string;
+    fullName: string;
+    email: string;
+}
+
+export function getAdvisors(): Promise<Advisor[]> {
+    return apiRequest("/advisors");
+}
+
+export interface SchedulingPreferences {
+    preferredDays: string[];
+    avoidedDays: string[];
+    preferredTimeRanges: string[];
+    avoidedTimeRanges: string[];
+    preferredGroups: string[];
+    desiredDaysOff: string[];
+    priorityOrder: string[];
+    notes: string;
+    updatedAt: string;
+}
+
+// Req 58: latest submitted preferences, or null if none were submitted
+export function getAdvisingStudentPreferences(
+    studentId: string,
+): Promise<SchedulingPreferences | null> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
+    );
+}
+export interface MandatoryCourseCandidate {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    status: "failed" | "unattended";
+}
+ 
+// Req 61: failed and unattended courses as mandatory-course candidates
+export function getMandatoryCourseCandidates(
+    studentId: string,
+): Promise<MandatoryCourseCandidate[]> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses`,
+    );
+}
+ 

@@ -1,0 +1,77 @@
+import mongoose, { type HydratedDocument } from "mongoose";
+
+export interface IAllocatedSlot {
+    offeringId: mongoose.Types.ObjectId;
+    slotId: mongoose.Types.ObjectId;
+}
+
+export interface IStandardSchedule {
+    term: mongoose.Types.ObjectId;
+    major: string;
+    semester: number;
+    studyGroup: string;
+    allocatedSlots: IAllocatedSlot[];
+}
+
+export type StandardScheduleDocument = HydratedDocument<IStandardSchedule>;
+
+const allocatedSlotSchema = new mongoose.Schema<IAllocatedSlot>(
+    {
+        offeringId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "CourseOffering",
+            required: true,
+        },
+        slotId: {
+            type: mongoose.Schema.Types.ObjectId,
+            required: true,
+        },
+    },
+    { _id: false },
+);
+
+const standardScheduleSchema = new mongoose.Schema<IStandardSchedule>(
+    {
+        term: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "AcademicTerm",
+            required: true,
+        },
+        major: {
+            type: String,
+            enum: ["CS", "DMET"],
+            required: true,
+        },
+        semester: {
+            type: Number,
+            required: true,
+            min: 1,
+            max: 10,
+        },
+        studyGroup: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        allocatedSlots: {
+            type: [allocatedSlotSchema],
+            default: [],
+        },
+    },
+    {
+        timestamps: true,
+        toJSON: { virtuals: true },
+        toObject: { virtuals: true },
+    },
+);
+
+// Ensure studyGroup is unique per term + major + semester combination
+standardScheduleSchema.index(
+    { term: 1, major: 1, semester: 1, studyGroup: 1 },
+    { unique: true },
+);
+
+export const StandardSchedule = mongoose.model<IStandardSchedule>(
+    "StandardSchedule",
+    standardScheduleSchema,
+);

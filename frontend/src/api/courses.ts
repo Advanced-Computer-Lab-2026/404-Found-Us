@@ -1,62 +1,55 @@
 import { apiRequest } from "./client.ts";
+import type { SessionType } from "./schedules.ts";
 
-export type CourseType = "core" | "elective" | "huma" | "project";
-export type OfferingSeason = "Winter" | "Spring" | "Summer";
+export interface ScheduleTerm {
+    id: string;
+    name: string;
+    academicYear: string;
+    season: string;
+}
 
-export interface Course {
-    _id: string;
+export interface RegisteredCourse {
     courseCode: string;
     courseName: string;
-    creditHours: number;
-    courseType: CourseType;
-    faculty: string;
-    recommendedSemester: number;
-    offeringSeason: OfferingSeason;
-    prerequisites: string[];
-    createdAt: string;
-    updatedAt: string;
+    creditHours: number | null;
+    sessionCounts: Record<SessionType, number>;
 }
 
-export type CourseInput = Omit<Course, "_id" | "createdAt" | "updatedAt">;
-
-export interface CourseFilterParams {
-    search?: string;
-    faculty?: string;
-    courseType?: string;
-    offeringSeason?: string;
-    recommendedSemester?: number | string;
+export interface RegisteredCourses {
+    term: ScheduleTerm;
+    kind: "standard" | "advising";
+    status: "draft" | "ready_for_review" | "processed";
+    courses: RegisteredCourse[];
+    totalCourses: number;
+    totalRegisteredCreditHours: number;
+    creditHoursComplete: boolean;
 }
 
-// GET /courses - list all courses with optional filters
-export function listCourses(filters?: CourseFilterParams): Promise<Course[]> {
-    const params = new URLSearchParams();
-    if (filters?.search) params.set("search", filters.search);
-    if (filters?.faculty) params.set("faculty", filters.faculty);
-    if (filters?.courseType) params.set("courseType", filters.courseType);
-    if (filters?.offeringSeason) params.set("offeringSeason", filters.offeringSeason);
-    if (filters?.recommendedSemester) params.set("recommendedSemester", String(filters.recommendedSemester));
-
-    const qs = params.toString();
-    return apiRequest(qs ? `/courses?${qs}` : "/courses");
+export interface CourseSession {
+    sessionType: SessionType;
+    groupNumber: number;
+    day: string;
+    startTime: string;
+    endTime: string;
+    location: string;
+    instructor: string | null;
 }
 
-// GET /courses/:id - get course by ID or courseCode
-export function getCourse(id: string): Promise<Course> {
-    return apiRequest(`/courses/${encodeURIComponent(id)}`);
+export interface CourseSessions {
+    term: ScheduleTerm;
+    course: {
+        courseCode: string;
+        courseName: string;
+        creditHours: number | null;
+    };
+    sessions: Record<SessionType, CourseSession[]>;
+    totalSessions: number;
 }
 
-// POST /courses - create a course (Administrator only)
-export function createCourse(data: CourseInput): Promise<Course> {
-    return apiRequest("/courses", { method: "POST", body: data });
+export function getRegisteredCourses(): Promise<RegisteredCourses> {
+    return apiRequest("/courses/registered");
 }
 
-// PUT /courses/:id - update a course (Administrator only)
-export function updateCourse(id: string, data: Partial<CourseInput>): Promise<Course> {
-    return apiRequest(`/courses/${encodeURIComponent(id)}`, { method: "PUT", body: data });
+export function getCourseSessions(courseId: string): Promise<CourseSessions> {
+    return apiRequest(`/courses/registered/${encodeURIComponent(courseId)}/sessions`);
 }
-
-// DELETE /courses/:id - delete a course (Administrator only)
-export function deleteCourse(id: string): Promise<{ message: string; course: Course }> {
-    return apiRequest(`/courses/${encodeURIComponent(id)}`, { method: "DELETE" });
-}
-
