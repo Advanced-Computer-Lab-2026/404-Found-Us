@@ -6,6 +6,7 @@ import {
     Box,
     Button,
     Group,
+    Modal,
     Paper,
     PasswordInput,
     Stack,
@@ -18,6 +19,17 @@ import { AuthLayout } from "../components/AuthLayout.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
 
+const DEV_TEST_PASSWORD = "Password123!";
+
+const DEV_TEST_ACCOUNTS = [
+    { email: "admin@guc.edu.eg", role: "Administrator" },
+    { email: "coordinator@guc.edu.eg", role: "Coordinator" },
+    { email: "advisor1@guc.edu.eg", role: "Advisor" },
+    { email: "advising1@student.guc.edu.eg", role: "Advising Student" },
+    { email: "normal1@student.guc.edu.eg", role: "Normal Student" },
+    { email: "inactive1@student.guc.edu.eg", role: "Normal Student (inactive)" },
+];
+
 export function LoginPage() {
     const { login } = useAuth();
     const navigate = useNavigate();
@@ -25,6 +37,13 @@ export function LoginPage() {
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
+    const [showTestAccounts, setShowTestAccounts] = useState(false);
+
+    function fillTestAccount(accountEmail: string) {
+        setEmail(accountEmail);
+        setPassword(DEV_TEST_PASSWORD);
+        setShowTestAccounts(false);
+    }
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
@@ -54,7 +73,13 @@ export function LoginPage() {
                 <Box component="form" onSubmit={handleSubmit}>
                     <Stack gap={24}>
                         <Stack gap={16}>
-                            <ThemeIcon size={52} radius="lg" color="brand" variant="light">
+                            <ThemeIcon
+                                size={52}
+                                radius="lg"
+                                color="brand"
+                                variant="light"
+                                onDoubleClick={() => import.meta.env.DEV && setShowTestAccounts(true)}
+                            >
                                 <IconLock size={24} />
                             </ThemeIcon>
                             <Stack gap={6}>
@@ -123,6 +148,36 @@ export function LoginPage() {
                     </Stack>
                 </Box>
             </Paper>
+            <Modal
+                opened={showTestAccounts}
+                onClose={() => setShowTestAccounts(false)}
+                title="Test accounts"
+                centered
+                radius="lg"
+            >
+                <Stack gap={8}>
+                    {DEV_TEST_ACCOUNTS.map((account) => (
+                        <Button
+                            key={account.email}
+                            variant="default"
+                            fullWidth
+                            h="auto"
+                            py={10}
+                            justify="flex-start"
+                            onClick={() => fillTestAccount(account.email)}
+                        >
+                            <Stack gap={2} align="flex-start">
+                                <Text fz={14} fw={500}>
+                                    {account.email}
+                                </Text>
+                                <Text fz={12} c="dimmed">
+                                    {account.role}
+                                </Text>
+                            </Stack>
+                        </Button>
+                    ))}
+                </Stack>
+            </Modal>
         </AuthLayout>
     );
 }

@@ -35,7 +35,29 @@ npm run dev -w backend
 
 ## Environment Variables
 
-See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`. Optional: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (password-reset OTP emails).
+See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`. Optional: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (password-reset OTP emails) and `MAIL_TEST_DOMAIN` (development-only mail redirect, see below).
+
+## Password Reset Emails
+
+The reset flow is `POST /api/auth/forgot-password/request` (creates a 6-digit OTP and emails it) followed by `POST /api/auth/forgot-password/verify` (checks the OTP and sets the new password). The OTP is stored bcrypt-hashed in the `OtpCode` collection and expires after 10 minutes; the endpoints never reveal whether an email exists.
+
+Sending is handled by `src/utils/mailer.ts` with Nodemailer:
+
+- **Gmail setup:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` (Nodemailer uses STARTTLS on 587 automatically), `SMTP_USER` set to the Gmail account, and `SMTP_PASS` set to a Gmail **app password** (requires 2-Step Verification). Your normal login password won't work.
+- **Without SMTP configured:** in development the OTP is only logged as `[DEV EMAIL] ...` to the console; in production sending throws an error.
+- **Email body:** HTML built with inline styles and tables (email clients ignore most CSS), matching the reset-password page. A plain-text version is sent alongside it for clients that don't render HTML.
+
+### Test inbox redirect (development only)
+
+Test accounts use real GUC-format addresses (`@student.guc.edu.eg`, `@guc.edu.eg`), so an OTP sent to them would email real people during testing. Setting `MAIL_TEST_DOMAIN` redirects every OTP to a plus-addressed inbox on a domain you control:
+
+```
+advising1@student.guc.edu.eg  ->  advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN>
+```
+
+The domain part becomes the tag with `.` replaced by `-`. The redirect is ignored when `NODE_ENV=production`.
+
+For the redirected mail to arrive, the test domain must accept plus-addressed mail. With Cloudflare Email Routing, add a **catch-all address** under *Email → Email Routing → Routing rules* that forwards to your real inbox, and make sure that destination is verified. Without the catch-all, Cloudflare accepts the message and silently discards it, which looks like the email was sent but never arrived. Check the Email Routing logs if a test OTP doesn't show up.
 
 ## Tests
 

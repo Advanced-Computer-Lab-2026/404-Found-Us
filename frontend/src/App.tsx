@@ -3,16 +3,20 @@ import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
+import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
+
 export function App() {
     return (
         <AuthProvider>
             <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
                 <Route
                     element={
@@ -24,7 +28,14 @@ export function App() {
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
-                    <Route path="/advising-students/:studentId" element={<SchedulePage />} />
+                    <Route
+                        path="/advising-students/:studentId"
+                        element={<AdvisingStudentDetailsPage />}
+                    />
+                    <Route
+                        path="/advising-students/:studentId/schedule"
+                        element={<SchedulePage />}
+                    />
                     <Route path="/schedule" element={<SchedulePage />} />
                     <Route path="/wallet" element={<WalletPage />} />
                 </Route>
