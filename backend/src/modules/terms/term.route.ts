@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { TermSchema } from "../../../../shared/src/schemas/term.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
-import { Term } from "./Term.js";
+import { Term } from "./AcademicTerm.js";
 
 export const termRouter = Router();
 

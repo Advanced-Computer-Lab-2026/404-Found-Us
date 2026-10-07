@@ -1,5 +1,5 @@
 import mongoose, { Schema, type HydratedDocument } from "mongoose";
-import type { Term as TermData } from "../../../../shared/src/schemas/term.js";
+import type { Term as TermData } from "@404-found-us/shared/src/schemas/term.js";
 
 export interface ITerm extends TermData {
     createdAt: Date;

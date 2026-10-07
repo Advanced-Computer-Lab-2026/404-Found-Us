@@ -1,4 +1,4 @@
-import { Term } from "./Term.js";
+import { Term } from "./AcademicTerm.js";
 import { isStudentRole, type UserDocument } from "../users/User.js";
 
 export class DeadlineExceededError extends Error {}
