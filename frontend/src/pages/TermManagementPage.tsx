@@ -9,6 +9,7 @@ import {
     Group,
     Loader,
     Modal,
+    Select,
     Stack,
     Switch,
     Table,
@@ -17,7 +18,7 @@ import {
 } from "@mantine/core";
 import { IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { createTerm, listTerms, updateTerm, type Term, type TermInput } from "../api/terms.ts";
+import { createTerm, listTerms, updateTerm, type Term, type TermInput, TERM_SEASONS } from "../api/terms.ts";
 import { ApiError } from "../api/client.ts";
 
 type DateField =
@@ -47,6 +48,8 @@ function emptyForm(): TermInput {
     const now = new Date();
     return {
         name: "",
+        academicYear: "",
+        season: "" as any,
         termStart: now,
         termEnd: now,
         teachingStart: now,
@@ -57,8 +60,6 @@ function emptyForm(): TermInput {
     };
 }
 
-// Date -> "YYYY-MM-DD" so the native date input can display it.
-// Built from local parts (not toISOString) so the day never shifts with the timezone.
 function toInputValue(value: string | Date): string {
     const date = new Date(value);
     const y = date.getFullYear();
@@ -67,7 +68,6 @@ function toInputValue(value: string | Date): string {
     return `${y}-${m}-${d}`;
 }
 
-// "YYYY-MM-DD" from the date input -> Date (local midnight) to store in state.
 function fromInputValue(value: string): Date {
     const [y, m, d] = value.split("-").map(Number);
     return new Date(y, m - 1, d);
@@ -111,6 +111,8 @@ export function TermManagementPage() {
             setEditingTerm(term);
             setFormData({
                 name: term.name,
+                academicYear: term.academicYear,
+                season: term.season,
                 termStart: new Date(term.termStart),
                 termEnd: new Date(term.termEnd),
                 teachingStart: new Date(term.teachingStart),
@@ -222,6 +224,9 @@ export function TermManagementPage() {
                                                 <Text fz={14} fw={500}>
                                                     {term.name}
                                                 </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    {term.season} {term.academicYear}
+                                                </Text>
                                             </Table.Td>
                                             <Table.Td>
                                                 <Text fz={13}>
@@ -271,10 +276,26 @@ export function TermManagementPage() {
                 <Stack gap={12}>
                     <TextInput
                         label="Term name"
-                        placeholder="e.g. Fall 2026"
+                        placeholder="e.g. Winter 2026"
                         value={formData.name}
                         onChange={(e) => setFormData({ ...formData, name: e.currentTarget.value })}
                     />
+
+                    <Group grow>
+                        <TextInput
+                            label="Academic Year"
+                            placeholder="e.g. 2025/2026"
+                            value={formData.academicYear}
+                            onChange={(e) => setFormData({ ...formData, academicYear: e.currentTarget.value })}
+                        />
+                        <Select
+                            label="Season"
+                            placeholder="Pick one"
+                            data={TERM_SEASONS}
+                            value={formData.season}
+                            onChange={(val) => setFormData({ ...formData, season: val as any })}
+                        />
+                    </Group>
 
                     {DATE_ROWS.map((row, i) => (
                         <Group key={i} grow>

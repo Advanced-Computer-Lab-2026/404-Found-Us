@@ -1,10 +1,15 @@
 // frontend/src/api/terms.ts
 import { apiRequest } from "./client.ts";
 
+export const TERM_SEASONS = ["Winter", "Spring", "Summer"] as const;
+export type TermSeason = (typeof TERM_SEASONS)[number];
+
 // What the API returns: JSON has no Date type, so dates arrive as ISO strings
 export interface Term {
     _id: string;
     name: string;
+    academicYear: string;
+    season: TermSeason;
     termStart: string;
     termEnd: string;
     teachingStart: string;

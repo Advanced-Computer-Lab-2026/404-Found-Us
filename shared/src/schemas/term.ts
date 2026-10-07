@@ -1,9 +1,16 @@
 import { z } from 'zod';
 
+export const TERM_SEASONS = ["Winter", "Spring", "Summer"] as const;
+export type TermSeason = (typeof TERM_SEASONS)[number];
+
 export const TermSchema = z.object({
-  name: z.string().trim().min(1, 'Term name is required.').regex(/^(Winter|Spring|Summer|Fall) 20\d{2}$/,
-    'The term name must be a season followed by a year, for example Fall 2026.'
+  name: z.string().trim().min(1, 'Term name is required.').regex(/^(Winter|Spring|Summer) 20\d{2}$/,
+    'The term name must be a season followed by a year, for example Winter 2026.'
   ),
+  academicYear: z.string().trim().regex(/^\d{4}\/\d{4}$/, 'Academic year must be in the format YYYY/YYYY (e.g., 2025/2026)'),
+  season: z.enum(TERM_SEASONS, {
+    message: `Season must be one of: ${TERM_SEASONS.join(', ')}`,
+  }),
   termStart: z.coerce.date(),
   termEnd: z.coerce.date(),
   teachingStart: z.coerce.date(),
