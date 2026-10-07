@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
+import { beforeAll, afterAll, beforeEach, describe, it, expect, vi } from "vitest";
 import request from "supertest";
 
 import type { Express } from "express";
@@ -7,8 +7,9 @@ import type { MongoMemoryReplSet } from "mongodb-memory-server";
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
 import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
+import { sendAdvisorStatusEmail } from "../../utils/mailer.js";
 
-// Never send real emails from tests
+// Keep the real mailer (the auth routes need sendOtpEmail) but spy on ours
 vi.mock("../../utils/mailer.js", async (importOriginal) => {
     const actual = await importOriginal<typeof import("../../utils/mailer.js")>();
     return {
@@ -19,7 +20,7 @@ vi.mock("../../utils/mailer.js", async (importOriginal) => {
 
 const PASSWORD = "Password123!";
 
-describe("Advisor removal (Req 12)", () => {
+describe("Advisor emails (Req 13)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -41,153 +42,99 @@ describe("Advisor removal (Req 12)", () => {
             role: "Coordinator",
         });
 
-        // Advisor currently in the system, with no students
         await User.create({
-            email: "advisor.plain@guc.edu.eg",
+            email: "advisor.add@guc.edu.eg",
             password,
-            fullName: "Advisor Plain",
-            role: "Advisor",
-            advisor: {
-                inAdvisingSystem: true,
-                membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
-            },
-        });
-
-        // Advisor in the system who has an assigned student
-        const advisorWithStudent = await User.create({
-            email: "advisor.busy@guc.edu.eg",
-            password,
-            fullName: "Advisor Busy",
-            role: "Advisor",
-            advisor: {
-                inAdvisingSystem: true,
-                membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
-            },
-        });
-
-        await User.create({
-            email: "student.assigned@student.guc.edu.eg",
-            password,
-            fullName: "Student Assigned",
-            role: "Advising Student",
-            student: {
-                studentId: "64-44444",
-                studentType: "Advising",
-                major: "CS",
-                currentSemester: 5,
-                academicStanding: "Good Academic Standing",
-                assignedAdvisorId: advisorWithStudent._id,
-                advisorHistory: [
-                    {
-                        advisorId: advisorWithStudent._id,
-                        assignedBy: coordinator._id,
-                        assignedAt: new Date(),
-                    },
-                ],
-                workflow: { status: "Draft", updatedAt: new Date() },
-            },
-        });
-
-        // Advisor who is not in the system
-        await User.create({
-            email: "advisor.out@guc.edu.eg",
-            password,
-            fullName: "Advisor Out",
+            fullName: "Advisor Add",
             role: "Advisor",
             advisor: { inAdvisingSystem: false, membership: [] },
         });
+
+        await User.create({
+            email: "advisor.remove@guc.edu.eg",
+            password,
+            fullName: "Advisor Remove",
+            role: "Advisor",
+            advisor: {
+                inAdvisingSystem: true,
+                membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
+            },
+        });
+
+        await User.create({
+            email: "advisor.fail@guc.edu.eg",
+            password,
+            fullName: "Advisor Fail",
+            role: "Advisor",
+            advisor: { inAdvisingSystem: false, membership: [] },
+        });
+    });
+
+    beforeEach(() => {
+        vi.mocked(sendAdvisorStatusEmail).mockClear();
     });
 
     afterAll(async () => {
         await stopTestServer(replSet);
     });
 
-    it("removes an advisor without deleting the account", async () => {
+    it("emails the advisor when they are added", async () => {
         const agent = await loginAs("coordinator@guc.edu.eg");
 
         const res = await agent
-            .post("/api/advisors/remove")
-            .send({ email: "advisor.plain@guc.edu.eg" });
+            .post("/api/advisors")
+            .send({ email: "advisor.add@guc.edu.eg" });
 
-        expect(res.status).toBe(200);
-        expect(res.body.inAdvisingSystem).toBe(false);
-
-        const saved = await User.findOne({ email: "advisor.plain@guc.edu.eg" });
-
-        // The user still exists, only the flag changed
-        expect(saved).not.toBeNull();
-        expect(saved?.advisor?.inAdvisingSystem).toBe(false);
-
-        // The membership period is closed, not deleted
-        expect(saved?.advisor?.membership).toHaveLength(1);
-        expect(saved?.advisor?.membership[0]?.removedAt).toBeDefined();
-        expect(saved?.advisor?.membership[0]?.removedBy).toBeDefined();
+        expect(res.status).toBe(201);
+        expect(sendAdvisorStatusEmail).toHaveBeenCalledTimes(1);
+        expect(sendAdvisorStatusEmail).toHaveBeenCalledWith(
+            "advisor.add@guc.edu.eg",
+            "Advisor Add",
+            "added",
+        );
     });
 
-    it("unassigns the advisor's students and keeps the history", async () => {
+    it("emails the advisor when they are removed", async () => {
         const agent = await loginAs("coordinator@guc.edu.eg");
 
         const res = await agent
             .post("/api/advisors/remove")
-            .send({ email: "advisor.busy@guc.edu.eg" });
+            .send({ email: "advisor.remove@guc.edu.eg" });
 
         expect(res.status).toBe(200);
-        expect(res.body.unassignedStudents).toBe(1);
-
-        const student = await User.findOne({ "student.studentId": "64-44444" });
-
-        expect(student?.student?.assignedAdvisorId).toBeUndefined();
-        expect(student?.student?.advisorHistory).toHaveLength(1);
-        expect(student?.student?.advisorHistory?.[0]?.unassignedAt).toBeDefined();
-        // Nothing else about the student changed
-        expect(student?.student?.workflow.status).toBe("Draft");
+        expect(sendAdvisorStatusEmail).toHaveBeenCalledTimes(1);
+        expect(sendAdvisorStatusEmail).toHaveBeenCalledWith(
+            "advisor.remove@guc.edu.eg",
+            "Advisor Remove",
+            "removed",
+        );
     });
 
-    it("returns 409 when the advisor is not in the system", async () => {
+    it("does not send an email when the add is rejected", async () => {
         const agent = await loginAs("coordinator@guc.edu.eg");
 
         const res = await agent
-            .post("/api/advisors/remove")
-            .send({ email: "advisor.out@guc.edu.eg" });
+            .post("/api/advisors")
+            .send({ email: "advisor.add@guc.edu.eg" }); // already added above
 
         expect(res.status).toBe(409);
+        expect(sendAdvisorStatusEmail).not.toHaveBeenCalled();
     });
 
-    it("returns 404 for an unknown advisor", async () => {
+    it("still adds the advisor when the email fails to send", async () => {
+        vi.mocked(sendAdvisorStatusEmail).mockRejectedValueOnce(
+            new Error("SMTP down"),
+        );
+
         const agent = await loginAs("coordinator@guc.edu.eg");
 
         const res = await agent
-            .post("/api/advisors/remove")
-            .send({ email: "nobody@guc.edu.eg" });
+            .post("/api/advisors")
+            .send({ email: "advisor.fail@guc.edu.eg" });
 
-        expect(res.status).toBe(404);
-    });
+        expect(res.status).toBe(201);
 
-    it("returns 400 for an invalid email", async () => {
-        const agent = await loginAs("coordinator@guc.edu.eg");
-
-        const res = await agent
-            .post("/api/advisors/remove")
-            .send({ email: "someone@student.guc.edu.eg" });
-
-        expect(res.status).toBe(400);
-    });
-
-    it("denies a non-coordinator", async () => {
-        const agent = await loginAs("advisor.out@guc.edu.eg");
-
-        const res = await agent
-            .post("/api/advisors/remove")
-            .send({ email: "advisor.plain@guc.edu.eg" });
-
-        expect(res.status).toBe(403);
-    });
-
-    it("denies an unauthenticated user", async () => {
-        const res = await request(app)
-            .post("/api/advisors/remove")
-            .send({ email: "advisor.plain@guc.edu.eg" });
-
-        expect(res.status).toBe(401);
+        const saved = await User.findOne({ email: "advisor.fail@guc.edu.eg" });
+        expect(saved?.advisor?.inAdvisingSystem).toBe(true);
     });
 });
