@@ -61,6 +61,9 @@ export interface IStudentSchedule {
     termId: mongoose.Types.ObjectId;
     kind: ScheduleKind;
     status: ScheduleStatus;
+    // The StandardSchedule.studyGroup this student sits with. Advising schedules
+    // are built per student, so they have no study group.
+    studyGroup?: string;
     blockingIssues: string[];
     registeredCourses: IRegisteredCourse[];
     requiredSessions: IRequiredSession[];
@@ -131,6 +134,7 @@ const studentScheduleSchema = new mongoose.Schema<IStudentSchedule>(
         },
         kind: { type: String, required: true, enum: SCHEDULE_KINDS },
         status: { type: String, required: true, enum: SCHEDULE_STATUSES },
+        studyGroup: { type: String, trim: true },
         blockingIssues: { type: [String], default: [] },
         registeredCourses: { type: [registeredCourseSchema], default: [] },
         requiredSessions: { type: [requiredSessionSchema], default: [] },

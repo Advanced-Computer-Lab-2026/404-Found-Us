@@ -9,6 +9,7 @@ import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
 import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
+import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 
 export function App() {
@@ -37,6 +38,7 @@ export function App() {
                         element={<SchedulePage />}
                     />
                     <Route path="/schedule" element={<SchedulePage />} />
+                    <Route path="/swap-schedule" element={<SwapSchedulePage />} />
                     <Route path="/wallet" element={<WalletPage />} />
                 </Route>
 

@@ -22,7 +22,7 @@ interface CatalogueEntry {
     assistant: string;
 }
 
-const catalogue: Record<string, CatalogueEntry> = {
+export const catalogue: Record<string, CatalogueEntry> = {
     "CSEN 301": {
         courseName: csen301,
         creditHours: 3,
@@ -59,10 +59,17 @@ const catalogue: Record<string, CatalogueEntry> = {
         lecturer: "Dr. Tallal Rashad",
         assistant: "Eng. Karim Mostafa",
     },
+    // Only used by the swap seed, to build a group with one subject too many.
+    "CSEN 401": {
+        courseName: "Computer Programming Lab",
+        creditHours: 3,
+        lecturer: "Dr. Sherif Aly",
+        assistant: "Eng. Hana Gamal",
+    },
 };
 
 /** Lectures are taught by the course lecturer, tutorials and labs by the TA. */
-function instructorFor(courseCode: string, sessionType: SessionType): string | undefined {
+export function instructorFor(courseCode: string, sessionType: SessionType): string | undefined {
     const entry = catalogue[courseCode];
     if (!entry) return undefined;
     return sessionType === "lecture" ? entry.lecturer : entry.assistant;
@@ -294,6 +301,7 @@ export async function seedStudentSchedules(input: {
             termId: input.termId,
             kind: "standard",
             status: "processed",
+            studyGroup: "G1",
             blockingIssues: [],
             registeredCourses: registeredCoursesFor(normalRequired),
             requiredSessions: normalRequired,

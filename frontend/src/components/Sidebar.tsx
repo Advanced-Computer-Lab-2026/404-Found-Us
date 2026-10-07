@@ -26,6 +26,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Courses", icon: IconBook },
+    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },

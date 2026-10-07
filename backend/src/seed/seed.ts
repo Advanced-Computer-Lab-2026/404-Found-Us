@@ -7,6 +7,7 @@ import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 import { Course, type ICourse } from "../modules/courses/Course.js";
 import { AcademicRecord } from "../modules/records/AcademicRecord.js";
 import { seedCurrentTerm, seedStudentSchedules } from "./schedule.seed.js";
+import { seedStandardSchedules } from "./standardSchedule.seed.js";
 import { seedWallets } from "./wallet.seed.js";
 
 const SEED_PASSWORD = "Password123!";
@@ -261,6 +262,7 @@ async function main() {
         advisingStudentId: advising1._id,
         extraUserIds: [normal1._id, advising2._id, advising3._id],
     });
+    await seedStandardSchedules(termId);
 
     await SchedulingPreference.findOneAndUpdate(
         { student: advising1._id, term: term._id },
