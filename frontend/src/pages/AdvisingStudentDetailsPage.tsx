@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-
 import type { ReactNode } from "react";
-
 import { useNavigate, useParams } from "react-router";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
+
 import {
     Alert,
     Badge,
@@ -21,6 +20,7 @@ import {
     IconAlertCircle,
     IconCalendarPlus,
     IconChevronLeft,
+    IconHistory,
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -45,7 +45,6 @@ export function AdvisingStudentDetailsPage() {
         }
 
         const id = studentId;
-
         let cancelled = false;
 
         async function loadStudent() {
@@ -82,6 +81,7 @@ export function AdvisingStudentDetailsPage() {
 
     return (
         <Stack gap={24}>
+            {/* Top navigation */}
             <Stack gap={8} align="flex-start">
                 <Button
                     variant="subtle"
@@ -94,18 +94,55 @@ export function AdvisingStudentDetailsPage() {
                     Advising Students
                 </Button>
 
+                {/* Academic History + Transcript */}
+                {student && (
+                    <Flex gap="sm" wrap="wrap">
+                        <Button
+                            variant="light"
+                            color="brand"
+                            leftSection={<IconHistory size={18} />}
+                            onClick={() =>
+                                navigate(
+                                    `/advising-students/${encodeURIComponent(
+                                        student.studentId,
+                                    )}/academic-history`,
+                                )
+                            }
+                        >
+                            Academic History
+                        </Button>
+
+                        <Button
+                            variant="light"
+                            color="brand"
+                            leftSection={<IconHistory size={18} />}
+                            onClick={() =>
+                                navigate(
+                                    `/advising-students/${encodeURIComponent(
+                                        student.studentId,
+                                    )}/transcript`,
+                                )
+                            }
+                        >
+                            Transcript
+                        </Button>
+                    </Flex>
+                )}
+
                 <AppHeader
                     title="Student Details"
                     subtitle="Academic and advising information for this student"
                 />
             </Stack>
 
+            {/* Loading */}
             {loading && (
                 <Flex justify="center" py={60}>
                     <Loader color="brand" />
                 </Flex>
             )}
 
+            {/* Error */}
             {error && !loading && (
                 <Alert
                     icon={<IconAlertCircle size={18} />}
@@ -116,6 +153,7 @@ export function AdvisingStudentDetailsPage() {
                 </Alert>
             )}
 
+            {/* Student details */}
             {!loading && !error && student && (
                 <>
                     <ProfileCard
@@ -127,32 +165,36 @@ export function AdvisingStudentDetailsPage() {
                                 )}/schedule`,
                             )
                         }
+                        onViewAcademicHistory={() =>
+                            navigate(
+                                `/advising-students/${encodeURIComponent(
+                                    student.studentId,
+                                )}/academic-history`,
+                            )
+                        }
                     />
+
                     <Box
-    style={{
-        display: "grid",
-        gridTemplateColumns: "repeat(12, 1fr)",
-        gap: 24,
-    }}
->
-    <Box
-        style={{
-            gridColumn: "9 / 13",
-        }}
-    >
-        <MandatoryCoursesCard studentId={student.studentId} />
-    </Box>
-</Box>
+                        style={{
+                            display: "grid",
+                            gridTemplateColumns: "repeat(12, 1fr)",
+                            gap: 24,
+                        }}
+                    >
+                        <Box
+                            style={{
+                                gridColumn: "9 / 13",
+                            }}
+                        >
+                            <MandatoryCoursesCard
+                                studentId={student.studentId}
+                            />
+                        </Box>
+                    </Box>
 
-{/*
- * Later requirements add their cards here:
- * academic history (54), transcript (55, 56),
-
- */}
                     {/*
                      * Later requirements add their cards here:
-                     * academic history (54), transcript (55, 56),
-                     * failed & unattended courses (61).
+                     * transcript (55, 56).
                      */}
                 </>
             )}
@@ -167,9 +209,11 @@ export function AdvisingStudentDetailsPage() {
 function ProfileCard({
     student,
     onCreateSchedule,
+    onViewAcademicHistory,
 }: {
     student: AdvisingStudentDetails;
     onCreateSchedule: () => void;
+    onViewAcademicHistory: () => void;
 }) {
     const initials = student.fullName
         .trim()
@@ -220,6 +264,18 @@ function ProfileCard({
                     </div>
 
                     <Stack gap={8} align="flex-end" ml="auto">
+                        {/* Req 54 */}
+                        <Button
+                            variant="light"
+                            color="brand"
+                            radius="md"
+                            size="md"
+                            leftSection={<IconHistory size={18} />}
+                            onClick={onViewAcademicHistory}
+                        >
+                            View academic history
+                        </Button>
+
                         {/*
                          * TODO (Req 58/62): remove `disabled` and the
                          * Tooltip once the draft schedule page exists.
@@ -428,7 +484,6 @@ function formatRelativeTime(dateString: string): string {
     }
 
     const diffMs = Date.now() - date.getTime();
-
     const diffMinutes = Math.floor(diffMs / 60000);
 
     if (diffMinutes < 1) {

@@ -1,5 +1,5 @@
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
-import request from "supertest";
+import request, { type Response } from "supertest";
 
 import type { Express } from "express";
 import type { MongoMemoryReplSet } from "mongodb-memory-server";
@@ -13,7 +13,7 @@ import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 const PASSWORD = "Password123!";
 
-describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
+describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -77,7 +77,7 @@ describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
         });
 
         // Advising student assigned to Advisor Two
-        await User.create({
+        const studentTwo = await User.create({
             email: "student.two@student.guc.edu.eg",
             password,
             fullName: "Student Two",
@@ -176,16 +176,24 @@ describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
         // Courses + academic records (Req 61)
         // =========================
 
-        const makeCourse = (courseCode: string, courseName: string) =>
+        const makeCourse = (
+            courseCode: string,
+            courseName: string,
+            options: {
+                faculty?: string;
+                prerequisites?: string[];
+                offeringSeason?: "Winter" | "Spring" | "Summer";
+            } = {},
+        ) =>
             Course.create({
                 courseCode,
                 courseName,
                 creditHours: 6,
                 courseType: "core",
-                faculty: "MET",
+                faculty: options.faculty ?? "CS",
                 recommendedSemester: 5,
-                offeringSeason: "Winter",
-                prerequisites: [],
+                offeringSeason: options.offeringSeason ?? "Winter",
+                prerequisites: options.prerequisites ?? [],
             });
 
         const databaseCourse = await makeCourse("CSEN 501", "Database I");
@@ -198,6 +206,17 @@ describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
             "CSEN 601",
             "Computer System Architecture",
         );
+
+        await User.updateOne(
+            { _id: studentOne._id },
+            { $set: { "student.gpa": 3.2, "student.completedHours": 84 } },
+        );
+
+        // Req 54: catalogue course with no record yet — should appear in remaining
+        await makeCourse("CSEN 701", "Software Engineering", {
+            prerequisites: ["CSEN 601"],
+            offeringSeason: "Spring",
+        });
 
         await AcademicRecord.create([
             // Failed and never retaken: candidate
@@ -242,6 +261,91 @@ describe("Advisor Route (Req 50, 51, 52, 53, 58 & 61)", () => {
 
         // Student Two intentionally has NO preferences
         // (covers the "no preferences submitted" case).
+
+        // =========================
+        // Transcript year with makeup results (Req 55)
+        // =========================
+
+        const makeTerm = (
+            name: string,
+            season:
+                | "Winter"
+                | "Spring"
+                | "Summer"
+                | "First Makeup"
+                | "Second Makeup",
+        ) =>
+            AcademicTerm.create({
+                name,
+                academicYear: "2024/2025",
+                season,
+                isCurrent: false,
+            });
+
+        // Created out of order so the response order is checked
+        const secondMakeupTerm = await makeTerm(
+            "Second Makeup 2025",
+            "Second Makeup",
+        );
+        const springTerm = await makeTerm("Spring 2025", "Spring");
+        const firstMakeupTerm = await makeTerm(
+            "First Makeup 2025",
+            "First Makeup",
+        );
+        const winterTerm = await makeTerm("Winter 2024", "Winter");
+        const summerTerm = await makeTerm("Summer 2025", "Summer");
+
+        const mediaCourse = await makeCourse("DMET 501", "Media Engineering", {
+            faculty: "DMET",
+        });
+        const graphicsCourse = await makeCourse("DMET 502", "Computer Graphics", {
+            faculty: "DMET",
+            offeringSeason: "Spring",
+        });
+        const audioCourse = await makeCourse("DMET 503", "Audio Processing", {
+            faculty: "DMET",
+            offeringSeason: "Summer",
+        });
+
+        // Every failed course is passed later, so Student Two still has
+        // no mandatory courses (Req 61).
+        await AcademicRecord.create([
+            {
+                student: studentTwo._id,
+                course: mediaCourse._id,
+                term: winterTerm._id,
+                grade: "F",
+                status: "failed",
+            },
+            {
+                student: studentTwo._id,
+                course: mediaCourse._id,
+                term: firstMakeupTerm._id,
+                grade: "C+",
+                status: "completed",
+            },
+            {
+                student: studentTwo._id,
+                course: graphicsCourse._id,
+                term: springTerm._id,
+                grade: "B",
+                status: "completed",
+            },
+            {
+                student: studentTwo._id,
+                course: audioCourse._id,
+                term: summerTerm._id,
+                grade: "F",
+                status: "failed",
+            },
+            {
+                student: studentTwo._id,
+                course: audioCourse._id,
+                term: secondMakeupTerm._id,
+                grade: "D",
+                status: "completed",
+            },
+        ]);
     });
 
     afterAll(async () => {
@@ -1221,4 +1325,441 @@ it("returns an empty list for an invalid advisor id", async () => {
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
 });
+
+    // =========================
+    // Req 54
+    // =========================
+
+    it("returns academic history for an advisor", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/academic-history",
+        );
+
+        expect(res.status).toBe(200);
+
+        expect(res.body.studentId).toBe("64-11111");
+        expect(res.body.major).toBe("CS");
+        expect(res.body.currentSemester).toBe(5);
+        expect(res.body.gpa).toBe(3.2);
+        expect(res.body.completedHours).toBe(84);
+        expect(res.body.assignedAdvisor.fullName).toBe("Advisor One");
+
+        expect(res.body.completedCourses).toEqual([
+            {
+                courseCode: "CSEN 503",
+                courseName: "Introduction to Communication Networks",
+                creditHours: 6,
+                termName: "Winter 2026",
+            },
+        ]);
+
+        expect(res.body.currentCourses).toEqual([
+            {
+                courseCode: "CSEN 601",
+                courseName: "Computer System Architecture",
+                creditHours: 6,
+            },
+        ]);
+
+        const remainingCodes = res.body.remainingCourses.map(
+            (course: { courseCode: string }) => course.courseCode,
+        );
+
+        expect(remainingCodes).toContain("CSEN 501");
+        expect(remainingCodes).toContain("MATH 501");
+        expect(remainingCodes).toContain("CSEN 701");
+
+        expect(remainingCodes).not.toContain("CSEN 503");
+        expect(remainingCodes).not.toContain("CSEN 601");
+
+        const remaining701 = res.body.remainingCourses.find(
+            (course: { courseCode: string }) => course.courseCode === "CSEN 701",
+        );
+
+        expect(remaining701).toEqual({
+            courseCode: "CSEN 701",
+            courseName: "Software Engineering",
+            creditHours: 6,
+            prerequisites: ["CSEN 601"],
+            offeringSeason: "Spring",
+        });
+    });
+
+    it("allows an advising student to view their own academic history", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/academic-history",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.studentId).toBe("64-11111");
+        expect(res.body.completedCourses).toHaveLength(1);
+    });
+
+    it("denies an advising student from viewing another student's academic history", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/academic-history",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("allows a coordinator to view academic history", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "coordinator@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/academic-history",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.studentId).toBe("64-11111");
+    });
+
+    it("returns 404 when the advising student does not exist", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-99999/academic-history",
+        );
+
+        expect(res.status).toBe(404);
+        expect(res.body.error).toBe("Advising student not found");
+    });
+
+    it("denies a normal student from viewing academic history", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "normal.student@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/academic-history",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("denies an unauthenticated user from viewing academic history", async () => {
+        const res = await request(app).get(
+            "/api/advisors/advising-students/64-11111/academic-history",
+        );
+
+        expect(res.status).toBe(401);
+    });
+
+    // =========================
+    // Req 55
+    // =========================
+
+    it("returns only the attended academic years when no year is selected", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.studentId).toBe("64-22222");
+        expect(res.body.academicYears).toEqual(["2024/2025"]);
+        expect(res.body.selectedAcademicYear).toBeNull();
+        expect(res.body.terms).toEqual([]);
+    });
+
+    it("returns Winter, Spring, Summer and makeup results for the selected year", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript?academicYear=2024%2F2025",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.selectedAcademicYear).toBe("2024/2025");
+
+        expect(
+            res.body.terms.map((term: { season: string }) => term.season),
+        ).toEqual([
+            "Winter",
+            "Spring",
+            "Summer",
+            "First Makeup",
+            "Second Makeup",
+        ]);
+
+        const firstMakeup = res.body.terms.find(
+            (term: { season: string }) => term.season === "First Makeup",
+        );
+
+        expect(firstMakeup).toEqual({
+            season: "First Makeup",
+            termName: "First Makeup 2025",
+            courses: [
+                {
+                    courseCode: "DMET 501",
+                    courseName: "Media Engineering",
+                    creditHours: 6,
+                    grade: "C+",
+                    status: "completed",
+                },
+            ],
+        });
+    });
+
+    it("leaves out seasons the student did not attend", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/transcript?academicYear=2026%2F2027",
+        );
+
+        expect(res.status).toBe(200);
+        expect(
+            res.body.terms.map((term: { season: string }) => term.season),
+        ).toEqual(["Winter"]);
+    });
+
+    it("allows a coordinator to view a transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "coordinator@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript?academicYear=2024%2F2025",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.terms).toHaveLength(5);
+    });
+
+    it("allows an advising student to view their own transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/transcript",
+        );
+
+        expect(res.status).toBe(200);
+        expect(res.body.academicYears).toEqual(["2026/2027", "2025/2026"]);
+    });
+
+    it("denies an advising student from viewing another student's transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript",
+        );
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("rejects an academic year the student did not attend", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-11111/transcript?academicYear=2024%2F2025",
+        );
+
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe(
+            "The selected academic year was not attended by this student.",
+        );
+    });
+
+    // =========================
+    // Req 56
+    // =========================
+
+    // Collects the raw PDF bytes instead of parsing the body as text
+    function binaryParser(
+        res: Response,
+        callback: (error: Error | null, body: Buffer) => void,
+    ) {
+        // In Node, superagent passes the underlying response stream
+        const stream = res as unknown as NodeJS.ReadableStream;
+        const chunks: Buffer[] = [];
+        stream.on("data", (chunk: Buffer) => chunks.push(chunk));
+        stream.on("end", () => callback(null, Buffer.concat(chunks)));
+    }
+
+    const TRANSCRIPT_PDF_URL =
+        "/api/advisors/advising-students/64-22222/transcript/pdf?academicYear=2024%2F2025";
+
+    it("lets an advisor download a transcript as a PDF", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent
+            .get(TRANSCRIPT_PDF_URL)
+            .buffer(true)
+            .parse(binaryParser);
+
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toBe("application/pdf");
+        expect(res.headers["content-disposition"]).toBe(
+            'attachment; filename="transcript-64-22222-2024-2025.pdf"',
+        );
+        expect((res.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+    });
+
+    it("lets a coordinator download a transcript as a PDF", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "coordinator@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent
+            .get(TRANSCRIPT_PDF_URL)
+            .buffer(true)
+            .parse(binaryParser);
+
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toBe("application/pdf");
+    });
+
+    it("lets an advising student download their own transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent
+            .get(
+                "/api/advisors/advising-students/64-11111/transcript/pdf?academicYear=2026%2F2027",
+            )
+            .buffer(true)
+            .parse(binaryParser);
+
+        expect(res.status).toBe(200);
+        expect(res.headers["content-type"]).toBe("application/pdf");
+    });
+
+    it("denies an advising student from downloading another student's transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "student.one@student.guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(TRANSCRIPT_PDF_URL);
+
+        expect(res.status).toBe(403);
+        expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("requires an academic year to download a transcript", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript/pdf",
+        );
+
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe("Select an academic year to download.");
+    });
+
+    it("rejects downloading a year the student did not attend", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        const res = await agent.get(
+            "/api/advisors/advising-students/64-22222/transcript/pdf?academicYear=2026%2F2027",
+        );
+
+        expect(res.status).toBe(400);
+        expect(res.body.error).toBe(
+            "The selected academic year was not attended by this student.",
+        );
+    });
+
+    it("denies an unauthenticated user from downloading a transcript", async () => {
+        const res = await request(app).get(TRANSCRIPT_PDF_URL);
+
+        expect(res.status).toBe(401);
+    });
 });
+

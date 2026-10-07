@@ -1,4 +1,4 @@
-import { apiRequest } from "./client.ts";
+import { API_BASE_URL, ApiError, apiRequest } from "./client.ts";
 
 export interface AssignedAdvisor {
     id: string;
@@ -120,4 +120,147 @@ export function getMandatoryCourseCandidates(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses`,
     );
 }
- 
+
+export interface AcademicHistoryCompletedCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    termName: string | null;
+}
+
+export interface AcademicHistoryCurrentCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+}
+
+export interface AcademicHistoryRemainingCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    prerequisites: string[];
+    offeringSeason: "Winter" | "Spring" | "Summer";
+}
+
+export interface AdvisingStudentAcademicHistory {
+    studentId: string;
+    fullName: string;
+    major: "CS" | "DMET";
+    currentSemester: number;
+    gpa: number | null;
+    completedHours: number | null;
+    assignedAdvisor: AssignedAdvisor | null;
+    completedCourses: AcademicHistoryCompletedCourse[];
+    currentCourses: AcademicHistoryCurrentCourse[];
+    remainingCourses: AcademicHistoryRemainingCourse[];
+}
+
+
+// Req 54: completed, current, and remaining courses for an advising student
+export function getAdvisingStudentAcademicHistory(
+    studentId: string,
+): Promise<AdvisingStudentAcademicHistory> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/academic-history`,
+    );
+}
+
+
+export interface AdvisingStudentHistoryListItem {
+    studentId: string;
+    fullName: string;
+    major: string;
+    currentSemester: number;
+    gpa: number | null;
+    completedHours: number | null;
+}
+
+export function getAdvisingStudentsForHistory(): Promise<
+    AdvisingStudentHistoryListItem[]
+> {
+    return apiRequest("/advisors/advising-history");
+}
+
+export interface TranscriptCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    grade: string | null;
+    status: string;
+}
+
+export interface TranscriptTerm {
+    season: "Winter" | "Spring" | "Summer" | "First Makeup" | "Second Makeup";
+    termName: string;
+    courses: TranscriptCourse[];
+}
+
+export interface AdvisingStudentTranscript {
+    studentId: string;
+    fullName: string;
+    major: string;
+    currentSemester: number;
+    gpa: number | null;
+    completedHours: number | null;
+
+    assignedAdvisor: {
+        _id: string;
+        fullName: string;
+        email: string;
+    } | null;
+
+    academicYears: string[];
+    selectedAcademicYear: string | null;
+    terms: TranscriptTerm[];
+}
+
+export function getAdvisingStudentTranscript(
+    studentId: string,
+    academicYear?: string,
+): Promise<AdvisingStudentTranscript> {
+    const query = academicYear
+        ? `?academicYear=${encodeURIComponent(academicYear)}`
+        : "";
+
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(
+            studentId,
+        )}/transcript${query}`,
+    );
+}
+
+// Req 56: download one academic year of the transcript as a PDF
+export async function downloadAdvisingStudentTranscriptPdf(
+    studentId: string,
+    academicYear: string,
+): Promise<void> {
+    const res = await fetch(
+        `${API_BASE_URL}/advisors/advising-students/${encodeURIComponent(
+            studentId,
+        )}/transcript/pdf?academicYear=${encodeURIComponent(academicYear)}`,
+        { credentials: "include" },
+    );
+
+    if (!res.ok) {
+        const data: unknown = await res.json().catch(() => null);
+        const message =
+            typeof data === "object" &&
+            data !== null &&
+            "error" in data &&
+            typeof data.error === "string"
+                ? data.error
+                : `Request failed with status ${res.status}`;
+        throw new ApiError(res.status, message);
+    }
+
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    link.href = url;
+    link.download = `transcript-${studentId}-${academicYear.replace("/", "-")}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
