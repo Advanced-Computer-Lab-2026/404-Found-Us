@@ -13,7 +13,9 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconList,
 } from "@tabler/icons-react";
+
 import { useAuth } from "../context/AuthContext.tsx";
 
 interface NavItem {
@@ -51,9 +53,12 @@ export function Sidebar() {
     const { user, logout } = useAuth();
 
     const menuItems =
-        user?.role === "Advisor"
-            ? ADVISOR_MENU_ITEMS
-            : STUDENT_MENU_ITEMS;
+          user?.role === "Advisor"
+              ? ADVISOR_MENU_ITEMS
+              : user?.role === "Coordinator" || user?.role === "Administrator"
+                  ? [ ...ADVISOR_MENU_ITEMS, { label: "Student Directory", to: "/students",
+  icon: IconList } ]
+                  : STUDENT_MENU_ITEMS;
 
     async function handleLogout() {
         await logout();
@@ -81,8 +86,10 @@ export function Sidebar() {
 
                     <Text fz={12} c="dimmed" lh={1.35}>
                         {user?.role === "Advisor"
-                            ? "Advisor portal"
-                            : "Student portal"}
+      ? "Advisor portal"
+      : (user?.role === "Coordinator" || user?.role === "Administrator")
+          ? "Coordinator portal"
+          : "Student portal"}
                     </Text>
                 </Box>
             </Flex>

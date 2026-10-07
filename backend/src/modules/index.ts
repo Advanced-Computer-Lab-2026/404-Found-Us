@@ -4,7 +4,7 @@ import { profileRouter } from "./users/profile.route.js";
 import { notificationRouter } from "./notifications/notification.route.js";
 import { healthRouter } from "./system/health.route.js";
 import { advisorRouter } from "./advisors/advisor.route.js";
-
+import { studentDirectoryRouter } from "./users/student.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -12,3 +12,4 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/profile", profileRouter);
 apiRouter.use("/notifications", notificationRouter);
 apiRouter.use("/advisors", advisorRouter);
+apiRouter.use("/users", studentDirectoryRouter);
