@@ -70,3 +70,72 @@ export async function sendOtpEmail(to: string, otp: string): Promise<void> {
         html: otpEmailHtml(otp),
     });
 }
+function escapeHtml(value: string): string {
+    return value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+}
+
+function advisorStatusEmailHtml(fullName: string, added: boolean): string {
+    const title = added
+        ? "You were added to the advising system"
+        : "You were removed from the advising system";
+    const message = added
+        ? "A Coordinator has added you as an advisor in the University Schedule Management System. You can now view and support advising students."
+        : "A Coordinator has removed you from the advising system. Your previous actions remain in the schedule activity history.";
+
+    return `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Urbanist,Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="496" cellspacing="0" cellpadding="0" style="max-width:496px;width:100%;background:#ffffff;border-radius:24px;padding:48px;box-shadow:0 4px 12px rgba(13,36,87,0.12);">
+          <tr>
+            <td>
+              <p style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:0.66px;text-transform:uppercase;color:#3a76d6;">Advising system</p>
+              <p style="margin:0 0 12px;font-size:24px;font-weight:600;line-height:1.2;color:#151515;">${title}</p>
+              <p style="margin:0 0 12px;font-size:14px;line-height:1.45;color:#151515;">Dear ${escapeHtml(fullName)},</p>
+              <p style="margin:0;font-size:13px;line-height:1.45;color:#80858e;">${message}</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:24px 0 0;font-size:12px;color:#80858e;">German University in Cairo</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+// Req 13: tell an advisor they were added to / removed from the advising system
+export async function sendAdvisorStatusEmail(
+    to: string,
+    fullName: string,
+    status: "added" | "removed",
+): Promise<void> {
+    const added = status === "added";
+    const subject = added
+        ? "You have been added to the advising system"
+        : "You have been removed from the advising system";
+    const text = added
+        ? `Dear ${fullName}, a Coordinator has added you to the advising system.`
+        : `Dear ${fullName}, a Coordinator has removed you from the advising system.`;
+
+    if (!transporter) {
+        if (env.NODE_ENV !== "production") {
+            console.log(`[DEV EMAIL] Advisor ${status} email for ${to}`);
+            return;
+        }
+        throw new Error("SMTP is not configured - set SMTP_HOST/PORT/USER/PASS/FROM in .env");
+    }
+
+    await transporter.sendMail({
+        from: env.SMTP_FROM,
+        to: redirectToTestInbox(to),
+        subject,
+        text,
+        html: advisorStatusEmailHtml(fullName, added),
+    });
+}

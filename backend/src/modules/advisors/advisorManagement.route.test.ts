@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import request from "supertest";
 
 import type { Express } from "express";
@@ -7,6 +7,15 @@ import type { MongoMemoryReplSet } from "mongodb-memory-server";
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
 import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
+
+// Never send real emails from tests
+vi.mock("../../utils/mailer.js", async (importOriginal) => {
+    const actual = await importOriginal<typeof import("../../utils/mailer.js")>();
+    return {
+        ...actual,
+        sendAdvisorStatusEmail: vi.fn().mockResolvedValue(undefined),
+    };
+});
 
 const PASSWORD = "Password123!";
 
