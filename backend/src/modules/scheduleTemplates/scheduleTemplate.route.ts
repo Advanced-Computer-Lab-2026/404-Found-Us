@@ -25,7 +25,13 @@ async function validateTemplateConflicts(slotsData: { offeringId: string; slotId
     const slotDetails: any[] = [];
 
     for (const item of slotsData) {
-        const offering = await CourseOffering.findById(item.offeringId);
+        console.log("DATABASE:", mongoose.connection.name);
+console.log("COLLECTION:", CourseOffering.collection.name);
+console.log("OFFERING ID:", item.offeringId);
+
+const offering = await CourseOffering.findById(item.offeringId);
+
+console.log("FOUND OFFERING:", offering);
         if (!offering) throw new Error(`Offering ${item.offeringId} not found`);
 
         if (termId && offering.term.toString() !== termId) {
@@ -80,21 +86,38 @@ router.post("/", validate({ body: StandardScheduleSchema }), async (req, res, ne
 });
 
 // Req 29: Update standard schedule template
-router.put("/:id", validate({ body: UpdateStandardScheduleSchema }), async (req, res, next) => {
+// Req 29: Update standard schedule template
+router.put("/", validate({ body: UpdateStandardScheduleSchema }), async (req, res, next) => {
     try {
-        const template = await StandardSchedule.findById(req.params.id);
-        if (!template) return res.status(404).json({ error: "Template not found" });
+        const { term, major, semester, studyGroup } = req.body;
+
+        const template = await StandardSchedule.findOne({
+            term,
+            major,
+            semester,
+            studyGroup
+        });
+
+        if (!template) {
+            return res.status(404).json({ error: "Schedule template not found" });
+        }
 
         const updatedSlots = req.body.allocatedSlots || template.allocatedSlots;
-        const termId = req.body.term || template.term.toString();
+        const termId = term || template.term.toString();
 
         await validateTemplateConflicts(updatedSlots, termId);
 
-        const updatedTemplate = await StandardSchedule.findByIdAndUpdate(
-            req.params.id,
+        const updatedTemplate = await StandardSchedule.findOneAndUpdate(
+            {
+                term,
+                major,
+                semester,
+                studyGroup
+            },
             { $set: req.body },
             { new: true }
         );
+
         res.json(updatedTemplate);
     } catch (error: any) {
         res.status(400).json({ error: error.message });
@@ -102,18 +125,35 @@ router.put("/:id", validate({ body: UpdateStandardScheduleSchema }), async (req,
 });
 
 // Req 30: Assign or reassign normal students to a standard schedule group
+// Req 30: Assign or reassign normal students to a standard schedule group
 router.patch("/assign", validate({ body: AssignStudentToGroupSchema }), async (req, res, next) => {
     try {
         const { studentId, scheduleId } = req.body;
 
         const template = await StandardSchedule.findById(scheduleId);
-        if (!template) return res.status(404).json({ error: "Schedule template not found" });
+        if (!template) {
+            return res.status(404).json({ error: "Schedule template not found" });
+        }
 
         const user = await User.findById(studentId);
-        if (!user) return res.status(404).json({ error: "User not found" });
+        if (!user) {
+            return res.status(404).json({ error: "User not found" });
+        }
 
         if (user.role !== "Normal Student") {
-            return res.status(400).json({ error: "Only Normal Students can be assigned to standard schedule templates" });
+            return res.status(400).json({
+                error: "Only Normal Students can be assigned to standard schedule templates"
+            });
+        }
+
+        // Make sure the student's major and semester match the schedule template
+        if (
+            user.student?.major !== template.major ||
+            user.student?.currentSemester !== template.semester
+        ) {
+            return res.status(400).json({
+                error: "Student major and semester do not match the schedule template"
+            });
         }
 
         await User.findByIdAndUpdate(studentId, {
@@ -124,7 +164,9 @@ router.patch("/assign", validate({ body: AssignStudentToGroupSchema }), async (r
             }
         });
 
-        res.json({ message: "Normal Student successfully assigned to schedule group" });
+        res.json({
+            message: "Normal Student successfully assigned to schedule group"
+        });
     } catch (error: any) {
         next(error);
     }

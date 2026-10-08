@@ -5,7 +5,7 @@ import { notificationRouter } from "./notifications/notification.route.js";
 import { healthRouter } from "./system/health.route.js";
 import { advisorRouter } from "./advisors/advisor.route.js";
 import courseOfferingRouter from "./offerings/courseOffering.route.js";
-import { scheduleTemplateRouter } from "./scheduleTemplates/scheduleTemplate.route.js";
+import scheduleTemplateRouter from "./scheduleTemplates/scheduleTemplate.route.js";
 import { termRouter } from "./terms/term.route.js";
 import { courseRouter } from "./courses/course.route.js";
 import { courseScheduleRouter } from "./schedules/course.route.js";
