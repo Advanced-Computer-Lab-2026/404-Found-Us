@@ -30,7 +30,6 @@ import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMe
 import {
     MyPreferencesForm,
     PreferenceConflictsAlert,
-    CreatePreference,
     UnmetPreferencesAlert,
 } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
@@ -429,7 +428,7 @@ function ScheduleResult({
             {studentId && schedule.preferenceConflicts && (
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
-                    <CreatePreference studentId={studentId} />
+                    
                 </>
             )}
 

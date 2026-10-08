@@ -50,19 +50,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
 ];
 
-const ADVISOR_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
-    {
-        label: "Advising students",
-        to: "/advising-students",
-        icon: IconUsers,
-    },
-    { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
+
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
@@ -89,6 +77,8 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
+
+
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     {
@@ -100,12 +90,9 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-const COORDINATOR_MENU_ITEMS: NavItem[] = [
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
