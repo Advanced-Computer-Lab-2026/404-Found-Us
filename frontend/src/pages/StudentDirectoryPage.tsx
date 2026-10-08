@@ -155,8 +155,12 @@ function HeaderCell({ label }: { label: string }) {
 
             {/* Last Updated */}
             <Text fz={13} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                {student.lastUpdated ? new Date(student.lastUpdated).toLocaleDateString() : "-"}
-            </Text>
+                {student.lastUpdated
+    ? new Date(student.lastUpdated).toLocaleString([], {
+          dateStyle: "short",
+          timeStyle: "short",
+      })
+    : "-"}</Text>
 
             <Flex justify="flex-end">
                 <IconChevronRight size={18} color="var(--mantine-color-dark-5)" />
@@ -299,8 +303,23 @@ function HeaderCell({ label }: { label: string }) {
                           <Select
                               label="Workflow Status"
                               placeholder="All Statuses"
-                              data={["Not Started", "Draft", "Ready for Student Review",
-  "Change Request Pending", "Pending Approval", "Awaiting Payment Choice", "Deferred to Next Installment", "Ready to Process", "Processed", "Reopened"]}
+                             data={[
+                                "Schedule Assigned",
+                                "Swap Request Open",
+                                "Swap Completed",
+                                "Swap Withdrawn",
+                                "Swap Expired",
+                                "Not Started",
+                                "Draft",
+                                "Ready for Student Review",
+                                "Change Request Pending",
+                                "Pending Approval",
+                                "Awaiting Payment Choice",
+                                "Deferred to Next Installment",
+                                "Ready to Process",
+                                "Processed",
+                                "Reopened",
+                            ]}
                               value={filters.workflowStatus}
                               onChange={(val) => setFilters(f => ({ ...f, workflowStatus:
   val || ""}))}
