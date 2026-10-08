@@ -173,7 +173,12 @@ async function main(): Promise<void> {
                     academicStanding: "Good Academic Standing",
                     gpa: 2.45,
                     ...assignedTo(advisor1),
-                    workflow: { status: "Ready for Student Review" },
+                    // Schedule released for review; asked to move a tutorial.
+                    workflow: {
+                        status: "Change Request Pending",
+                        blockingStep: "Advisor decision: slot change (CSEN 501 tutorial)",
+                        pendingRequestTypes: ["Slot Change"],
+                    },
                     advisingReasons: ["Unattended courses"],
                 },
             },
@@ -265,11 +270,12 @@ async function main(): Promise<void> {
                     academicStanding: "Good Academic Standing",
                     gpa: 1.4,
                     ...assignedTo(advisor5),
-                    // Processed schedule; asked to add DE 202 as extra hours.
+                    // Processed schedule; asked to add DE 202 as extra hours
+                    // and to move a tutorial.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Coordinator approval: extra hours (DE 202, 4 credit hours)",
-                        pendingRequestTypes: ["Extra Hours"],
+                        blockingStep: "Coordinator approval: extra hours (DE 202, 4 credit hours); advisor decision: slot change (MATH 203 tutorial)",
+                        pendingRequestTypes: ["Extra Hours", "Slot Change"],
                     },
                     advisingReasons: ["Transfer"],
                 },

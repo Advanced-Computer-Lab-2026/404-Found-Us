@@ -174,6 +174,8 @@ advisorRouter.get(
                 academicStanding: student.student?.academicStanding,
                 assignedAdvisor: student.student?.assignedAdvisorId,
                 advisingReasons: student.student?.advisingReasons,
+                pendingRequestTypes:
+                    student.student?.workflow.pendingRequestTypes ?? [],
                 workflowStatus: student.student?.workflow.status,
                 blockingStep: student.student?.workflow.blockingStep,
                 lastUpdated: student.student?.workflow.updatedAt,
@@ -438,6 +440,7 @@ advisorRouter.get<{ studentId: string }>(
                     courseName: record.course.courseName,
                     creditHours: record.course.creditHours,
                     termName: record.term?.name ?? null,
+                    grade: record.grade ?? null,
                 }))
                 .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
