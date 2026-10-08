@@ -1,7 +1,6 @@
-import type { Types } from "mongoose";
+import { Types } from "mongoose";
 
 import { connectDB, disconnectDB } from "../config/db.js";
-
 
 import {
     AcademicTerm,
@@ -9,22 +8,39 @@ import {
     type TermSeason,
 } from "../modules/terms/AcademicTerm.js";
 
+import {
+    Course,
+    type CourseDocument,
+    type OfferingSeason,
+} from "../modules/courses/Course.js";
 
 import {
     AcademicRecord,
     type RecordStatus,
 } from "../modules/records/AcademicRecord.js";
 
+import {
+    User,
+    type IUser,
+    type UserRole,
+    type UserDocument,
+} from "../modules/users/User.js";
+
+import {
+    Notification,
+    type NotificationType,
+} from "../modules/notifications/Notification.js";
+
+import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
 import { hashSecret } from "../utils/hash.js";
 
-import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
-import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
-import { Course, type CourseData, type CourseDocument,type OfferingSeason } from "../modules/courses/Course.js";
-import { hashSecret } from "../utils/hash.js";
-import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
-import { seedCurrentTerm, seedStudentSchedules } from "./schedule.seed.js";
+import {
+    seedCurrentTerm,
+    seedStudentSchedules,
+} from "./schedule.seed.js";
 import { seedStandardSchedules } from "./standardSchedule.seed.js";
 import { seedWallets } from "./wallet.seed.js";
+
 const SEED_PASSWORD = "Password123!";
 
 type SeedUserInput = Partial<Omit<IUser, "password">> & {
@@ -33,66 +49,53 @@ type SeedUserInput = Partial<Omit<IUser, "password">> & {
     role: UserRole;
 };
 
-interface SeedNotificationInput {
+type SeedNotificationInput = {
     type: NotificationType;
     title: string;
     body: string;
     isRead: boolean;
     readAt?: Date;
-}
+};
 
-interface SeedCourseInput {
+type SeedCourseInput = {
     courseCode: string;
     courseName: string;
+    creditHours?: number;
+    courseType?: "core" | "elective" | "huma" | "project";
+    faculty?: string;
     recommendedSemester: number;
     offeringSeason: OfferingSeason;
-    prerequisites: string[];
-}
+    prerequisites?: string[];
+};
 
 async function upsertUser(
     data: SeedUserInput,
 ): Promise<UserDocument> {
     const password = await hashSecret(SEED_PASSWORD);
-
-    let user = await User.findOne({
-        email: data.email,
-    });
+    let user = await User.findOne({ email: data.email });
 
     if (user) {
         Object.assign(user, data, { password });
     } else {
-        user = new User({
-            ...data,
-            password,
-        });
+        user = new User({ ...data, password });
     }
 
     await user.save();
 
     return user;
 }
-async function upsertCourse(data: CourseData): Promise<CourseDocument> {
-    const course = await Course.findOneAndUpdate({ courseCode: data.courseCode }, data, {
-        upsert: true,
-        new: true,
-        setDefaultsOnInsert: true,
-    });
-    if (!course) throw new Error(`Could not seed course ${data.courseCode}`);
-    return course;
-}
 
 async function seedNotificationsIfNone(
     user: UserDocument,
-    items: Array<{
-        type: NotificationType;
-        title: string;
-        body: string;
-        isRead: boolean;
-        readAt?: Date;
-    }>,
-) {
-    const existing = await Notification.countDocuments({ userId: user._id });
-    if (existing > 0) return;
+    items: SeedNotificationInput[],
+): Promise<void> {
+    const existingCount = await Notification.countDocuments({
+        userId: user._id,
+    });
+
+    if (existingCount > 0) {
+        return;
+    }
 
     await Notification.create(
         items.map((item) => ({
@@ -107,34 +110,33 @@ async function seedNotificationsIfNone(
 }
 
 async function upsertDemoCourse(
-    definition: SeedCourseInput,
+    data: SeedCourseInput,
 ): Promise<CourseDocument> {
-    let course = await Course.findOne({
-        courseCode: definition.courseCode,
-    });
+    const course = await Course.findOneAndUpdate(
+        { courseCode: data.courseCode },
+        {
+            $set: {
+                courseName: data.courseName,
+                creditHours: data.creditHours ?? 3,
+                courseType: data.courseType ?? "core",
+                faculty: data.faculty ?? "MET",
+                recommendedSemester: data.recommendedSemester,
+                offeringSeason: data.offeringSeason,
+                prerequisites: data.prerequisites ?? [],
+            },
+        },
+        {
+            upsert: true,
+            new: true,
+            setDefaultsOnInsert: true,
+        },
+    );
 
     if (!course) {
-        course = new Course({
-            courseCode: definition.courseCode,
-            courseName: definition.courseName,
-            creditHours: 6,
-            courseType: "core",
-            faculty: "DMET",
-            recommendedSemester: definition.recommendedSemester,
-            offeringSeason: definition.offeringSeason,
-            prerequisites: definition.prerequisites,
-        });
-    } else {
-        course.courseName = definition.courseName;
-        course.creditHours = 6;
-        course.courseType = "core";
-        course.faculty = "DMET";
-        course.recommendedSemester = definition.recommendedSemester;
-        course.offeringSeason = definition.offeringSeason;
-        course.prerequisites = definition.prerequisites;
+        throw new Error(
+            `Could not seed demo course: ${data.courseCode}`,
+        );
     }
-
-    await course.save();
 
     return course;
 }
@@ -248,7 +250,7 @@ async function seedStudentTwoAcademicData(
             courseCode: "DMET 702",
             courseName: "Advanced Computer Graphics",
             recommendedSemester: 7,
-            offeringSeason: "Winter
+            offeringSeason: "Winter",
             prerequisites: ["DMET 602"],
         },
         {
@@ -259,19 +261,6 @@ async function seedStudentTwoAcademicData(
             prerequisites: ["DMET 701", "DMET 702"],
         },
     ];
-    ]);
-    // Only one term may be isCurrent, so Req 31 establishes it first and
-    // everything below reads that same term.
-    const termId = await seedCurrentTerm();
-
-    // Use the current term, creating one for local dev if none exists
-    const term =
-        (await AcademicTerm.findOne({ isActive: true })) ??
-        (await AcademicTerm.findOneAndUpdate(
-            { academicYear: "2025/2026", season: "Winter" },
-            { name: "Winter 2025", isActive: true },
-            { upsert: true, new: true, setDefaultsOnInsert: true },
-        ));
 
     const courses = new Map<string, CourseDocument>();
 
@@ -406,7 +395,7 @@ async function seedStudentTwoAcademicData(
     const completedCourseIds = Array.from(
         new Set(
             completedRecords.map(
-                (record) => record.course.toString(),
+                (record: { course: Types.ObjectId }) => record.course.toString(),
             ),
         ),
     );
@@ -423,30 +412,6 @@ async function seedStudentTwoAcademicData(
     );
 
     await User.updateOne(
-    await User.updateMany(
-        {
-            _id: {
-                $in: [advising1._id, advising2._id, advising3._id, normal1._id, inactive1._id],
-            },
-        },
-        { $set: { "student.workflow.termId": termId } },
-    );
-    await seedStudentSchedules({
-        termId,
-        normalStudentId: normal1._id,
-        advisingReadyId: advising1._id,
-        advisingDraftId: advising2._id,
-        advisingCompleteDraftId: advising3._id,
-    });
-    await seedWallets({
-        advisingStudentId: advising1._id,
-        extraUserIds: [normal1._id, advising2._id, advising3._id],
-    });
-    await seedStandardSchedules(termId);
-
-    await SchedulingPreference.findOneAndUpdate(
-       
-      { student: advising1._id, term: term._id },
         {
             _id: student._id,
         },
@@ -677,6 +642,28 @@ async function main(): Promise<void> {
             advisingCompleteDraftId: advising3._id,
         });
 
+        await seedWallets({
+            advisingStudentId: advising1._id,
+            extraUserIds: [normal1._id, advising2._id, advising3._id],
+        });
+
+        await seedStandardSchedules(termId);
+
+        await SchedulingPreference.findOneAndUpdate(
+            { student: advising1._id, term: termId },
+            {
+                preferredDays: ["Sunday", "Monday", "Tuesday"],
+                avoidedDays: ["Wednesday"],
+                avoidedTimeRanges: ["Early Morning"],
+                preferredTimeRanges: ["Afternoon"],
+                preferredGroups: ["G2"],
+                desiredDaysOff: ["Thursday", "Saturday"],
+                priorityOrder: ["desiredDaysOff", "preferredTimeRanges", "avoidedDays"],
+                notes: "I commute from New Cairo and would like to avoid 8:30 labs.",
+            },
+            { upsert: true },
+        );
+
         console.log(
             `Seeded users (password for all: ${SEED_PASSWORD}):`,
         );
@@ -702,125 +689,66 @@ async function main(): Promise<void> {
                 `  ${user.role.padEnd(17)} ${user.email}${inactiveLabel}`,
             );
         }
+
+        const courseCount = await Course.countDocuments();
+        if (courseCount === 0) {
+            await Course.create([
+                {
+                    courseCode: "CSEN 704",
+                    courseName: "Advanced Computer Lab",
+                    creditHours: 4,
+                    courseType: "core",
+                    faculty: "MET",
+                    recommendedSemester: 7,
+                    offeringSeason: "Winter",
+                    prerequisites: ["CSEN 601", "CSEN 602"],
+                },
+                {
+                    courseCode: "DMET 706",
+                    courseName: "Digital Media Engineering",
+                    creditHours: 4,
+                    courseType: "core",
+                    faculty: "MET",
+                    recommendedSemester: 7,
+                    offeringSeason: "Winter",
+                    prerequisites: ["DMET 502"],
+                },
+                {
+                    courseCode: "CSEN 901",
+                    courseName: "Machine Learning",
+                    creditHours: 3,
+                    courseType: "elective",
+                    faculty: "MET",
+                    recommendedSemester: 9,
+                    offeringSeason: "Winter",
+                    prerequisites: ["CSEN 704"],
+                },
+                {
+                    courseCode: "HUMA 101",
+                    courseName: "Introduction to Humanities",
+                    creditHours: 2,
+                    courseType: "huma",
+                    faculty: "General",
+                    recommendedSemester: 1,
+                    offeringSeason: "Winter",
+                    prerequisites: [],
+                },
+                {
+                    courseCode: "CSEN 1001",
+                    courseName: "Bachelor Project",
+                    creditHours: 6,
+                    courseType: "project",
+                    faculty: "MET",
+                    recommendedSemester: 10,
+                    offeringSeason: "Spring",
+                    prerequisites: [],
+                },
+            ]);
+            console.log("Seeded baseline courses.");
+        }
     } finally {
         await disconnectDB();
     }
-    const base = {
-        creditHours: 6,
-        courseType: "core" as const,
-        faculty: "MET",
-        recommendedSemester: 5,
-        offeringSeason: "Winter" as const,
-        prerequisites: [],
-    };
-    const database = await upsertCourse({
-        ...base,
-        courseCode: "CSEN 501",
-        courseName: "Database I",
-    });
-    const math = await upsertCourse({
-        ...base,
-        courseCode: "MATH 501",
-        courseName: "Mathematics V",
-    });
-    const networks = await upsertCourse({
-        ...base,
-        courseCode: "CSEN 503",
-        courseName: "Introduction to Communication Networks",
-    });
-    const math401 = await upsertCourse({
-        ...base,
-        courseCode: "MATH 401",
-        courseName: "Mathematics IV",
-    });
-    // Advising Student One: one failed, one unattended, one passed
-    for (const [course, status, grade] of [
-        [database, "failed", "F"],
-        [math, "unattended", undefined],
-        [networks, "completed", "A"],
-        [math401, "failed", "F"],
-    ] as const) {
-        await AcademicRecord.findOneAndUpdate(
-            { student: advising1._id, course: course._id, term: term._id },
-            { status, grade },
-            { upsert: true },
-        );
-    }
-    console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
-    for (const u of [
-        admin,
-        coordinator,
-        advisor1,
-        advisor2,
-        advisor3,
-        advising1,
-        advising2,
-        advising3,
-        normal1,
-        inactive1,
-    ]) {
-        console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
-    }
-
-    const courseCount = await Course.countDocuments();
-    if (courseCount === 0) {
-        await Course.create([
-            {
-                courseCode: "CSEN 704",
-                courseName: "Advanced Computer Lab",
-                creditHours: 4,
-                courseType: "core",
-                faculty: "MET",
-                recommendedSemester: 7,
-                offeringSeason: "Winter",
-                prerequisites: ["CSEN 601", "CSEN 602"],
-            },
-            {
-                courseCode: "DMET 706",
-                courseName: "Digital Media Engineering",
-                creditHours: 4,
-                courseType: "core",
-                faculty: "MET",
-                recommendedSemester: 7,
-                offeringSeason: "Winter",
-                prerequisites: ["DMET 502"],
-            },
-            {
-                courseCode: "CSEN 901",
-                courseName: "Machine Learning",
-                creditHours: 3,
-                courseType: "elective",
-                faculty: "MET",
-                recommendedSemester: 9,
-                offeringSeason: "Winter",
-                prerequisites: ["CSEN 704"],
-            },
-            {
-                courseCode: "HUMA 101",
-                courseName: "Introduction to Humanities",
-                creditHours: 2,
-                courseType: "huma",
-                faculty: "General",
-                recommendedSemester: 1,
-                offeringSeason: "Winter",
-                prerequisites: [],
-            },
-            {
-                courseCode: "CSEN 1001",
-                courseName: "Bachelor Project",
-                creditHours: 6,
-                courseType: "project",
-                faculty: "MET",
-                recommendedSemester: 10,
-                offeringSeason: "Spring",
-                prerequisites: [],
-            },
-        ]);
-        console.log("Seeded baseline courses (CSEN 704, DMET 706, CSEN 901, HUMA 101, CSEN 1001).");
-    }
-
-    await disconnectDB();
-    process.exit(0);
 }
 
 main().catch((error: unknown) => {

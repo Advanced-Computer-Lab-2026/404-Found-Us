@@ -28,35 +28,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
-    { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "Courses", icon: IconBook },
-    { label: "Requests", icon: IconArrowsLeftRight },
-    { label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const ADMIN_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
-    {
-        label: "Term Management",
-        to: "/academicterm",
-        icon: IconCalendar,
-    },
-    {
-        label: "Course Catalogue",
-        to: "/courses",
-        icon: IconBook,
-    },
-    
-    { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
@@ -81,7 +53,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
@@ -89,15 +60,20 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Term Management",
+        to: "/academicterm",
+        icon: IconCalendar,
+    },
+    {
+        label: "Course Catalogue",
+        to: "/courses",
+        icon: IconBook,
+    },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
-
-const COORDINATOR_MENU_ITEMS: NavItem[] = [
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
 
 export function Sidebar() {
     const location = useLocation();

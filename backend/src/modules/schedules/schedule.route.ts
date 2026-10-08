@@ -530,13 +530,20 @@ scheduleRouter.get(
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
-            const loaded = await loadStaffStudentSchedule(req.user!, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(req.user!, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
             }
 
-            res.json(presentSchedule(loaded.schedule, loaded.student, loaded.term, req.user!.role));
+            res.json(
+                await presentStaffSchedule(
+                    loaded.schedule,
+                    loaded.student,
+                    loaded.term,
+                    req.user!.role,
+                ),
+            );
         } catch (error) {
             next(error);
         }
@@ -558,7 +565,7 @@ scheduleRouter.patch(
                 return;
             }
 
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -616,7 +623,6 @@ scheduleRouter.patch(
             await student.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
-            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -630,7 +636,7 @@ scheduleRouter.patch(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -663,7 +669,6 @@ scheduleRouter.patch(
             await schedule.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
-            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -677,7 +682,7 @@ scheduleRouter.post(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, req.params.studentId);
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -730,7 +735,6 @@ scheduleRouter.post(
             await schedule.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
-            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }

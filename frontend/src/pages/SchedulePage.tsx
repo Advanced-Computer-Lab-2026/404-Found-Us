@@ -200,28 +200,6 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
 
     return (
         <Stack gap={24}>
-            <Paper radius="xl" p={24}>
-                <WeeklyScheduleCalendar
-                    schedule={schedule}
-                    onEditMeeting={
-                        schedule.canEdit
-                            ? (index, meeting) => setEditor({ mode: "edit", index, meeting })
-                            : undefined
-                    }
-                    onAssignSession={
-                        schedule.canEdit
-                            ? (session) => setEditor({ mode: "add", session })
-                            : undefined
-                    }
-                />
-            </Paper>
-
-            {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
-            {studentId && schedule.preferenceConflicts && (
-                <>
-                    <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
-                    <StudentPreferencesPanel studentId={studentId} />
-                </>
             <Box id="printable-schedule">
                 <Stack gap={24}>
                     <Paper radius="xl" p={24}>
@@ -252,6 +230,14 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
                     )}
                 </Stack>
             </Box>
+
+            {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
+            {studentId && schedule.preferenceConflicts && (
+                <>
+                    <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
+                    <StudentPreferencesPanel studentId={studentId} />
+                </>
+            )}
 
             {courses && (
                 <ScheduleExportActions

@@ -1,7 +1,10 @@
 import mongoose, { Schema, type HydratedDocument } from "mongoose";
-import { Term as TermData, TERM_SEASONS, TermSeason } from "@404-found-us/shared/src/schemas/term.js";
+import { Term as TermData, TERM_SEASONS, type TermSeason } from "@404-found-us/shared/src/schemas/term.js";
+
+export { TERM_SEASONS, type TermSeason };
 
 export interface ITerm extends TermData {
+    isCurrent?: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -10,25 +13,29 @@ const TermSchema = new Schema<ITerm>({
     name: { type: String, required: true, trim: true },
     academicYear: {
         type: String,
-        required: true,
         trim: true,
         match: /^\d{4}\/\d{4}$/,
     },
-    season: { type: String, required: true, enum: TERM_SEASONS },
-    termStart: { type: Date, required: true },
-    termEnd: { type: Date, required: true },
-    teachingStart: { type: Date, required: true },
-    teachingEnd: { type: Date, required: true },
-    advisingDeadline: { type: Date, required: true },
-    swapDeadline: { type: Date, required: true },
+    season: { type: String, enum: TERM_SEASONS },
+    termStart: { type: Date },
+    termEnd: { type: Date },
+    teachingStart: { type: Date },
+    teachingEnd: { type: Date },
+    advisingDeadline: { type: Date },
+    swapDeadline: { type: Date },
     isActive: { type: Boolean, default: false },
+    isCurrent: { type: Boolean, default: false },
 }, { timestamps: true });
 
 TermSchema.index(
     { isActive: 1 },
     { unique: true, partialFilterExpression: { isActive: true } }
 );
-TermSchema.index({ academicYear: 1, season: 1 }, { unique: true });
+TermSchema.index(
+    { isCurrent: 1 },
+    { unique: true, partialFilterExpression: { isCurrent: true } }
+);
+TermSchema.index({ academicYear: 1, season: 1 }, { unique: true, sparse: true });
 
 TermSchema.pre("validate", function (this: HydratedDocument<ITerm>) {
     const { termStart, termEnd, teachingStart, teachingEnd, advisingDeadline, swapDeadline } = this;
@@ -47,10 +54,12 @@ TermSchema.pre("validate", function (this: HydratedDocument<ITerm>) {
 });
 
 TermSchema.pre("save", async function (this: HydratedDocument<ITerm>) {
-    if (this.isActive) {
+    if (this.isActive || this.isCurrent) {
+        this.isActive = true;
+        this.isCurrent = true;
         await mongoose.model<ITerm>("AcademicTerm").updateMany(
-            { _id: { $ne: this._id }, isActive: true },
-            { $set: { isActive: false } }
+            { _id: { $ne: this._id }, $or: [{ isActive: true }, { isCurrent: true }] },
+            { $set: { isActive: false, isCurrent: false } }
         );
     }
 });
