@@ -19,9 +19,9 @@ import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMe
 import {
     MyPreferencesForm,
     PreferenceConflictsAlert,
-    StudentPreferencesPanel,
+    CreatePreference,
     UnmetPreferencesAlert,
-} from "../components/StudentPreferencesPanel.tsx";
+} from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
@@ -235,7 +235,7 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
             {studentId && schedule.preferenceConflicts && (
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
-                    <StudentPreferencesPanel studentId={studentId} />
+                    <CreatePreference studentId={studentId} />
                 </>
             )}
 
