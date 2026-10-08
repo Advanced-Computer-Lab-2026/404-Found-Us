@@ -1,11 +1,15 @@
 import { useEffect, useState } from "react";
+
 import { useNavigate, useParams, useSearchParams } from "react-router";
+
 import {
     Alert,
     Badge,
     Box,
     Button,
     Center,
+    Grid,
+    Progress,
     Group,
     Loader,
     Paper,
@@ -13,7 +17,14 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
+
+import {
+    IconArrowLeft,
+    IconCalendarOff,
+    IconSearch,
+    IconSend,
+} from "@tabler/icons-react";
+
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import {
@@ -22,14 +33,20 @@ import {
     UnmetPreferencesAlert,
 } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
+
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
+
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
+
 import { useAuth } from "../context/AuthContext.tsx";
+
 import { ApiError } from "../api/client.ts";
+
 import {
     getRegisteredCourses,
     type RegisteredCourses as RegisteredCoursesPayload,
 } from "../api/scheduleCourses.ts";
+
 import {
     getMySchedule,
     getStudentSchedule,
@@ -40,8 +57,16 @@ import {
     type WeeklySchedule,
 } from "../api/schedules.ts";
 
+import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
+
+import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
+
 function isStaffRole(role: string | undefined): boolean {
-    return role === "Advisor" || role === "Coordinator" || role === "Administrator";
+    return (
+        role === "Advisor" ||
+        role === "Coordinator" ||
+        role === "Administrator"
+    );
 }
 
 function errorMessage(err: unknown): string {
@@ -75,6 +100,7 @@ function ReadyForReviewAction({
     async function handleClick() {
         setSubmitting(true);
         setError(null);
+
         try {
             onUpdated(await markScheduleReadyForReview(studentId));
         } catch (err) {
@@ -89,8 +115,10 @@ function ReadyForReviewAction({
             <Stack gap={12}>
                 <Box>
                     <Text fw={600}>Release this draft to the student</Text>
+
                     <Text fz={13} c="dimmed">
-                        A draft stays hidden until you mark it Ready for Student Review.
+                        A draft stays hidden until you mark it Ready for
+                        Student Review.
                     </Text>
                 </Box>
 
@@ -122,18 +150,84 @@ function ReadyForReviewAction({
     );
 }
 
-function ScheduleResult({ studentId }: { studentId?: string }) {
+/*
+ * Visual-only credit hours card for the schedule page.
+ * This is currently a UI placeholder and does not use backend credit-hour data.
+ * Replace these constants with real data when the backend exposes it.
+ */
+const PLACEHOLDER_USED_HOURS = 12;
+const PLACEHOLDER_ALLOWED_HOURS = 15;
+
+function CreditHoursCard() {
+    const percent = Math.min(
+        100,
+        (PLACEHOLDER_USED_HOURS / PLACEHOLDER_ALLOWED_HOURS) * 100,
+    );
+
+    return (
+        <Paper
+            bg="white"
+            radius={24}
+            p={24}
+            h="100%"
+            withBorder
+            style={{ borderColor: "var(--mantine-color-gray-1)" }}
+        >
+            <Group justify="space-between" align="center" wrap="nowrap">
+                <Text fz={18} fw={600}>
+                    Credit Hours
+                </Text>
+
+                <Text fz={13} c="dark">
+                    <Text component="span" fw={700} inherit>
+                        {PLACEHOLDER_USED_HOURS}
+                    </Text>{" "}
+                    <Text component="span" c="dimmed" fw={400} inherit>
+                        of {PLACEHOLDER_ALLOWED_HOURS} allowed
+                    </Text>
+                </Text>
+            </Group>
+
+            <Progress
+                value={percent}
+                size={8}
+                radius="xl"
+                mt={16}
+                color="brand"
+            />
+
+        
+        </Paper>
+    );
+}
+
+function ScheduleResult({
+    studentId,
+    showPreferences = false,
+    showMandatoryCourses = false,
+}: {
+    studentId?: string;
+    showPreferences?: boolean;
+    showMandatoryCourses?: boolean;
+})  {
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
+
     const [error, setError] = useState<string | null>(null);
+
     const [unavailable, setUnavailable] = useState<string | null>(null);
+
     const [editor, setEditor] = useState<DraftMeetingDraft | null>(null);
-    const [courses, setCourses] = useState<RegisteredCoursesPayload | null>(null);
+
+    const [courses, setCourses] =
+        useState<RegisteredCoursesPayload | null>(null);
+
     const [coursesError, setCoursesError] = useState<string | null>(null);
 
     // Registered courses and credit hours are only exposed for the signed-in
     // student's own schedule, so staff viewing a student skip this call.
     useEffect(() => {
         if (studentId) return;
+
         let cancelled = false;
 
         getRegisteredCourses()
@@ -141,7 +235,10 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
                 if (!cancelled) setCourses(result);
             })
             .catch((err: unknown) => {
-                if (!cancelled && !(err instanceof ApiError && err.status === 404)) {
+                if (
+                    !cancelled &&
+                    !(err instanceof ApiError && err.status === 404)
+                ) {
                     setCoursesError(errorMessage(err));
                 }
             });
@@ -154,13 +251,17 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     useEffect(() => {
         let cancelled = false;
 
-        const request = studentId ? getStudentSchedule(studentId) : getMySchedule();
+        const request = studentId
+            ? getStudentSchedule(studentId)
+            : getMySchedule();
+
         request
             .then((result) => {
                 if (!cancelled) setSchedule(result);
             })
             .catch((err: unknown) => {
                 if (cancelled) return;
+
                 if (err instanceof ApiError && err.status === 404) {
                     setUnavailable(err.message);
                 } else {
@@ -179,8 +280,13 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
         return (
             <Paper radius="xl" p={32}>
                 <Stack align="center" gap={8}>
-                    <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
+                    <IconCalendarOff
+                        size={28}
+                        color="var(--mantine-color-gray-5)"
+                    />
+
                     <Text fw={600}>Schedule unavailable</Text>
+
                     <Text fz={14} c="dimmed" ta="center">
                         {unavailable}
                     </Text>
@@ -197,44 +303,133 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
         );
     }
 
+    /*
+     * Preferences are only relevant while an Advisor/Coordinator is
+     * creating or updating a draft schedule.
+     */
+    const showPreferencesPanel = Boolean(
+        showPreferences &&
+            studentId &&
+            schedule.status === "draft",
+    );
+
+    const calendarCard = (
+        <Paper radius="xl" p={24}>
+            <WeeklyScheduleCalendar
+                schedule={schedule}
+                onEditMeeting={
+                    schedule.canEdit
+                        ? (index, meeting) =>
+                              setEditor({
+                                  mode: "edit",
+                                  index,
+                                  meeting,
+                              })
+                        : undefined
+                }
+                onAssignSession={
+                    schedule.canEdit
+                        ? (session) =>
+                              setEditor({
+                                  mode: "add",
+                                  session,
+                              })
+                        : undefined
+                }
+            />
+        </Paper>
+    );
+
+    const coursesBlock = (
+        <>
+            {coursesError && <Alert color="red">{coursesError}</Alert>}
+
+            {courses && (
+                <RegisteredCourses
+                    courses={courses.courses}
+                    totalCreditHours={courses.totalRegisteredCreditHours}
+                    creditHoursComplete={courses.creditHoursComplete}
+                />
+            )}
+        </>
+    );
+
     return (
         <Stack gap={24}>
-            <Box id="printable-schedule">
-                <Stack gap={24}>
-                    <Paper radius="xl" p={24}>
-                        <WeeklyScheduleCalendar
-                            schedule={schedule}
-                            onEditMeeting={
-                                schedule.canEdit
-                                    ? (index, meeting) =>
-                                          setEditor({ mode: "edit", index, meeting })
-                                    : undefined
-                            }
-                            onAssignSession={
-                                schedule.canEdit
-                                    ? (session) => setEditor({ mode: "add", session })
-                                    : undefined
-                            }
-                        />
-                    </Paper>
+            {showPreferencesPanel && studentId ? (
+                /*
+                 * Draft + advisor/coordinator: 9/3 layout. The right column
+                 * holds Credit Hours and the sticky Student Preferences panel
+                 * next to the schedule.
+                 */
+                <Grid align="start">
+                    <Grid.Col span={{ base: 12, lg: 9 }}>
+                        <Box id="printable-schedule">
+                            <Stack gap={24}>
+                                {showMandatoryCourses && studentId && (
+    <MandatoryCoursesCard
+        studentId={studentId}
+        compact
+    />
+)}
 
-                    {coursesError && <Alert color="red">{coursesError}</Alert>}
+                                {calendarCard}
 
-                    {courses && (
-                        <RegisteredCourses
-                            courses={courses.courses}
-                            totalCreditHours={courses.totalRegisteredCreditHours}
-                            creditHoursComplete={courses.creditHoursComplete}
-                        />
-                    )}
-                </Stack>
-            </Box>
+                                {coursesBlock}
+                            </Stack>
+                        </Box>
+                    </Grid.Col>
+
+                    <Grid.Col span={{ base: 12, lg: 3 }}>
+                        <Stack gap={24}>
+                            {showMandatoryCourses && <CreditHoursCard />}
+
+                            <StudentPreferencesPanel
+                                studentId={studentId}
+                            />
+                        </Stack>
+                    </Grid.Col>
+                </Grid>
+            ) : (
+                /*
+                 * No preferences panel (not a draft, or read-only role):
+                 * Mandatory Courses and Credit Hours share a top row, and the
+                 * schedule fills the full page width below them.
+                 */
+                <Box id="printable-schedule">
+                    <Stack gap={24}>
+                        {studentId && (
+                            <Grid align="stretch">
+                                <Grid.Col span={{ base: 12, lg: 9 }}>
+                                   {showMandatoryCourses && studentId && (
+    <MandatoryCoursesCard
+        studentId={studentId}
+        compact
+    />
+)}
+                                </Grid.Col>
+
+                                {showMandatoryCourses && (
+        <Grid.Col span={{ base: 12, lg: 3 }}>
+            <CreditHoursCard />
+        </Grid.Col>
+    )}
+                            </Grid>
+                        )}
+
+                        {calendarCard}
+
+                        {coursesBlock}
+                    </Stack>
+                </Box>
+            )}
 
             {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
             {studentId && schedule.preferenceConflicts && (
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
                    
+                    
                 </>
             )}
 
@@ -271,25 +466,42 @@ function ScheduleResult({ studentId }: { studentId?: string }) {
     );
 }
 
-function scheduleBadge(student: ScheduleStudent): { color: string; label: string } {
+function scheduleBadge(
+    student: ScheduleStudent,
+): { color: string; label: string } {
     if (!student.schedulePhase) {
         return { color: "gray", label: "No schedule" };
     }
-    if (student.schedulePhase === "processed" || student.visibleToStudent) {
+
+    if (
+        student.schedulePhase === "processed" ||
+        student.visibleToStudent
+    ) {
         return {
-            color: student.schedulePhase === "processed" ? "green" : "brand",
+            color:
+                student.schedulePhase === "processed"
+                    ? "green"
+                    : "brand",
             label: student.scheduleStatus ?? "Schedule",
         };
     }
+
     return {
         color: "orange",
         label: `${student.scheduleStatus ?? "Draft"} · hidden from student`,
     };
 }
 
-function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
+function StudentDirectory({
+    onSelect,
+}: {
+    onSelect: (studentId: string) => void;
+}) {
     const [search, setSearch] = useState("");
-    const [students, setStudents] = useState<ScheduleStudent[] | null>(null);
+
+    const [students, setStudents] =
+        useState<ScheduleStudent[] | null>(null);
+
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
@@ -321,27 +533,37 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                         setSearch(event.currentTarget.value);
                     }}
                 />
+
                 {error && <Alert color="red">{error}</Alert>}
+
                 {!students && !error && (
                     <Center py={24}>
                         <Loader color="brand" size="sm" />
                     </Center>
                 )}
+
                 {students && students.length === 0 && (
                     <Text fz={14} c="dimmed">
                         No students match this search.
                     </Text>
                 )}
+
                 <Stack gap={8}>
                     {students?.map((student) => {
                         const badge = scheduleBadge(student);
+
                         return (
                             <Box
-                                key={student.studentId ?? student.email}
+                                key={
+                                    student.studentId ??
+                                    student.email
+                                }
                                 component="button"
                                 type="button"
                                 onClick={() => {
-                                    if (student.studentId) onSelect(student.studentId);
+                                    if (student.studentId) {
+                                        onSelect(student.studentId);
+                                    }
                                 }}
                                 style={{
                                     textAlign: "left",
@@ -352,17 +574,26 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                                     cursor: "pointer",
                                 }}
                             >
-                                <Group justify="space-between" wrap="nowrap">
+                                <Group
+                                    justify="space-between"
+                                    wrap="nowrap"
+                                >
                                     <Box>
                                         <Text fz={15} fw={600}>
                                             {student.fullName}
                                         </Text>
+
                                         <Text fz={13} c="dimmed">
-                                            {student.studentId} · {student.major} · Semester{" "}
+                                            {student.studentId} ·{" "}
+                                            {student.major} · Semester{" "}
                                             {student.currentSemester}
                                         </Text>
                                     </Box>
-                                    <Badge variant="light" color={badge.color}>
+
+                                    <Badge
+                                        variant="light"
+                                        color={badge.color}
+                                    >
                                         {badge.label}
                                     </Badge>
                                 </Group>
@@ -392,13 +623,28 @@ function AdvisingStudentSchedule() {
 
 export function SchedulePage() {
     const { user } = useAuth();
+
     const navigate = useNavigate();
+
     const { studentId: routeStudentId } = useParams();
+
     const [params, setParams] = useSearchParams();
-    const selectedId = routeStudentId ?? params.get("student");
+
+    const selectedId =
+        routeStudentId ?? params.get("student");
+
     const staff = isStaffRole(user?.role);
 
+    const canViewPreferences =
+        user?.role === "Advisor" ||
+        user?.role === "Coordinator";
+
+    const canViewMandatoryCourses =
+    user?.role === "Advisor" ||
+    user?.role === "Coordinator";
+
     const title = staff ? "Schedules" : "My schedule";
+
     const subtitle = staff
         ? user?.role === "Administrator"
             ? "Read-only weekly schedules for students"
@@ -407,7 +653,10 @@ export function SchedulePage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader title={title} subtitle={subtitle} />
+            <AppHeader
+                title={title}
+                subtitle={subtitle}
+            />
 
             {staff && selectedId && (
                 <Button
@@ -416,12 +665,15 @@ export function SchedulePage() {
                     leftSection={<IconArrowLeft size={16} />}
                     w="fit-content"
                     onClick={() => {
-                        if (routeStudentId) navigate("/advising-students");
-                        else setParams({});
+                        if (routeStudentId) {
+                            navigate(`/advising-students/${encodeURIComponent(routeStudentId)}`);
+                        } else {
+                            setParams({});
+                        }
                     }}
                 >
-                    Back to students
-                </Button>
+                    {routeStudentId ? "Back to student" : "Back to students"}
+</Button>
             )}
 
             {user?.role === "Advising Student" ? (
@@ -430,10 +682,21 @@ export function SchedulePage() {
                 !staff && <ScheduleResult />
             )}
 
-            {staff && selectedId && <ScheduleResult key={selectedId} studentId={selectedId} />}
+           {staff && selectedId && (
+    <ScheduleResult
+        key={selectedId}
+        studentId={selectedId}
+        showPreferences={canViewPreferences}
+        showMandatoryCourses={canViewMandatoryCourses}
+    />
+)}
 
             {staff && !selectedId && (
-                <StudentDirectory onSelect={(studentId) => setParams({ student: studentId })} />
+                <StudentDirectory
+                    onSelect={(studentId) =>
+                        setParams({ student: studentId })
+                    }
+                />
             )}
         </Stack>
     );
