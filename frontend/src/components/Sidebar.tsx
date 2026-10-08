@@ -13,6 +13,7 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconList,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -48,12 +49,13 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/academicterm",
         icon: IconCalendar,
     },
-    {
+    
+        {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
     },
-    
+    { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Academic records", icon: IconCertificate },
@@ -74,6 +76,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 ];
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
