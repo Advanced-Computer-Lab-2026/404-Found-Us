@@ -15,6 +15,7 @@ import {
 } from "@mantine/core";
 import { IconCalendar, IconInfoCircle, IconLock } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx";
 import { getProfile, type Profile } from "../api/profile.ts";
 import { ApiError } from "../api/client.ts";
 import heroArcs from "../assets/hero-arcs-light.svg";
@@ -100,6 +101,8 @@ export function ProfilePage() {
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader title="My profile" subtitle="Your account and academic information" />
+
+            {profile.role === "Advising Student" && <ExtraHoursWalletBanner showWalletLink />}
 
             <Paper radius="xl" p={40} h={240} pos="relative" style={{ overflow: "hidden" }}>
                 <img

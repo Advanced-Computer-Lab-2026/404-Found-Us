@@ -3,6 +3,13 @@ import type { ZodType } from "zod";
 
 type ValidatedPart = "body" | "params" | "query";
 
+/** Reads a path parameter that a params schema has already validated as a string. */
+export function pathParam(params: Request["params"], name: string): string {
+    const value = params[name];
+    if (Array.isArray(value)) return value[0] ?? "";
+    return value ?? "";
+}
+
 interface ValidationSchemas {
     body?: ZodType;
     params?: ZodType;

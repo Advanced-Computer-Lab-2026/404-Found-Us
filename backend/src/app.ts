@@ -1,6 +1,7 @@
 import express from "express";
 import cors from "cors";
 import type { Connection } from "mongoose";
+import { env } from "./config/env.js";
 import { security } from "./middleware/security.js";
 import { buildSessionMiddleware } from "./config/session.js";
 import { requestLogger } from "./utils/logger.js";
@@ -15,7 +16,12 @@ export function createApp(mongooseConnection: Connection) {
     app.use(security);
     app.use(
         cors({
-            origin: process.env.CLIENT_URL ?? "http://localhost:5173",
+            // Vite moves to 5174 when 5173 is already taken. Allow any local
+            // port in development so login is not blocked by the browser.
+            origin:
+                env.NODE_ENV === "development"
+                    ? [/^http:\/\/localhost:\d+$/, /^http:\/\/127\.0\.0\.1:\d+$/]
+                    : (process.env.CLIENT_URL ?? "http://localhost:5173"),
             credentials: true,
         }),
     );
@@ -23,7 +29,6 @@ export function createApp(mongooseConnection: Connection) {
     app.use(buildSessionMiddleware(mongooseConnection));
 
     app.use("/api", apiRouter);
-
     app.use(notFound);
     app.use(errorHandler);
 
