@@ -4,6 +4,7 @@ import { offeringService } from "./OfferingService.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validate } from "../../middleware/validate.js";
 import { CourseOfferingSchema, UpdateCourseOfferingSchema } from "./offering.schema.js";
+import { requireRole } from "../../middleware/requireRole.js";
 
 const router = Router();
 
@@ -28,7 +29,7 @@ router.get("/", async (req, res, next) => {
     }
 });
 
-router.get("/:id", async (req, res, next) => {
+router.get("/:id",requireRole("Administrator"), async (req, res, next) => {
     try {
         const offering = await CourseOffering.findById(req.params.id);
         if (!offering) {
@@ -41,7 +42,7 @@ router.get("/:id", async (req, res, next) => {
     }
 });
 
-router.post("/", validate({ body: CourseOfferingSchema }), async (req, res, next) => {
+router.post("/",requireRole("Administrator"), validate({ body: CourseOfferingSchema }), async (req, res, next) => {
     try {
         // Validate conflicts and capacity for all proposed slots
         for (const slot of req.body.slots) {
@@ -78,7 +79,7 @@ router.post("/", validate({ body: CourseOfferingSchema }), async (req, res, next
     }
 });
 
-router.put("/:id", validate({ body: UpdateCourseOfferingSchema }), async (req, res, next) => {
+router.put("/:id",requireRole("Administrator"), validate({ body: UpdateCourseOfferingSchema }), async (req, res, next) => {
     try {
         const offering = await CourseOffering.findById(req.params.id);
         if (!offering) {
@@ -130,16 +131,17 @@ router.put("/:id", validate({ body: UpdateCourseOfferingSchema }), async (req, r
     }
 });
 
-router.patch("/:id/publish", async (req, res, next) => {
+router.patch("/:id/publish",requireRole("Administrator"), async (req, res, next) => {
     try {
         const { isPublished } = req.body;
         if (isPublished === false) {
-            const result = await offeringService.canUnpublish(req.params.id);
+            const result = await offeringService.canUnpublish(String(req.params.id));
             if (!result.canUnpublish) {
                 res.status(400).json({ error: result.reason });
                 return;
             }
         }
+        
 
         const offering = await CourseOffering.findByIdAndUpdate(
             req.params.id,
@@ -152,9 +154,9 @@ router.patch("/:id/publish", async (req, res, next) => {
     }
 });
 
-router.delete("/:id", async (req, res, next) => {
+router.delete("/:id",requireRole("Administrator"), async (req, res, next) => {
     try {
-        const result = await offeringService.canDelete(req.params.id);
+        const result = await offeringService.canDelete(String(req.params.id));
         if (!result.canDelete) {
             res.status(400).json({ error: result.reason });
             return;

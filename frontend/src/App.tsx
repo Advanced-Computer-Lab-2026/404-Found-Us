@@ -8,6 +8,7 @@ import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
+import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
 import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
@@ -22,7 +23,6 @@ export function App() {
             <Routes>
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                <Route path="/course-offerings" element={<CourseOfferingsPage />} />
 
                 <Route
                     element={
@@ -35,6 +35,7 @@ export function App() {
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
                     <Route path="/course-offerings" element={<CourseOfferingsPage />} />
+                    <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
                     <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
                     <Route path="/courses" element={<CourseCataloguePage />} />
