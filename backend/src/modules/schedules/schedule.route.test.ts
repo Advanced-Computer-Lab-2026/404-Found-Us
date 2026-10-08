@@ -72,11 +72,10 @@ describe("Weekly schedule (Req 31)", () => {
         password = await hashSecret(PASSWORD);
 
         const term = await AcademicTerm.create({
-            name: "Winter 2025/2026",
+            name: "Winter 2025",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: true,
-            advisingDeadline: OPEN_DEADLINE,
+            isActive: true,
         });
         termId = term._id;
 

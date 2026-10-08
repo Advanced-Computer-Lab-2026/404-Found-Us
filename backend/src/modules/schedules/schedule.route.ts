@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { validate } from "../../middleware/validate.js";
+import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import {
@@ -82,6 +82,7 @@ function presentSchedule(
             startTime: meeting.startTime,
             endTime: meeting.endTime,
             location: meeting.location,
+            instructor: meeting.instructor ?? null,
         })),
         ...(isStaff
             ? {
@@ -140,7 +141,7 @@ async function loadStaffStudentSchedule(
         return { ok: false, status: 403, error: "You can only view advising student schedules" };
     }
 
-    const term = await AcademicTerm.findOne({ isCurrent: true });
+    const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }
@@ -174,7 +175,7 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
             return;
         }
 
-        const term = await AcademicTerm.findOne({ isCurrent: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
         if (!term) {
             res.status(404).json({ error: "No current academic term is configured" });
             return;
@@ -489,7 +490,7 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
         }
 
         const students = await User.find(filter).sort({ fullName: 1 }).limit(50);
-        const term = await AcademicTerm.findOne({ isCurrent: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
         const schedules = term
             ? await StudentSchedule.find({
                   termId: term._id,
@@ -535,14 +536,7 @@ scheduleRouter.get(
                 return;
             }
 
-            res.json(
-                await presentStaffSchedule(
-                    loaded.schedule,
-                    loaded.student,
-                    loaded.term,
-                    req.user!.role,
-                ),
-            );
+            res.json(presentSchedule(loaded.schedule, loaded.student, loaded.term, req.user!.role));
         } catch (error) {
             next(error);
         }
@@ -622,6 +616,7 @@ scheduleRouter.patch(
             await student.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
+            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -668,6 +663,7 @@ scheduleRouter.patch(
             await schedule.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
+            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -734,6 +730,7 @@ scheduleRouter.post(
             await schedule.save();
 
             res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
+            res.json(presentSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }

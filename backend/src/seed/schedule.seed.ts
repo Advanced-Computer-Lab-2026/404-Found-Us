@@ -2,9 +2,87 @@ import type { Types } from "mongoose";
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 import {
     StudentSchedule,
+    type IRegisteredCourse,
     type IRequiredSession,
     type IScheduleMeeting,
+    type SessionType,
 } from "../modules/schedules/StudentSchedule.js";
+
+const csen301 = "Data Structures and Algorithms";
+const math301 = "Mathematics III";
+const elct301 = "Electric Circuits I";
+const csen501 = "Database I";
+const math501 = "Mathematics V (Discrete Math)";
+const csen503 = "Introduction to Communication Networks";
+
+interface CatalogueEntry {
+    courseName: string;
+    creditHours: number;
+    lecturer: string;
+    assistant: string;
+}
+
+export const catalogue: Record<string, CatalogueEntry> = {
+    "CSEN 301": {
+        courseName: csen301,
+        creditHours: 3,
+        lecturer: "Dr. Nada Sharaf",
+        assistant: "Eng. Omar Fathy",
+    },
+    "MATH 301": {
+        courseName: math301,
+        creditHours: 4,
+        lecturer: "Dr. Hassan Zidan",
+        assistant: "Eng. Mariam Saleh",
+    },
+    "ELCT 301": {
+        courseName: elct301,
+        creditHours: 3,
+        lecturer: "Dr. Ayman Bahaa",
+        assistant: "Eng. Youssef Kamal",
+    },
+    "CSEN 501": {
+        courseName: csen501,
+        creditHours: 3,
+        lecturer: "Dr. Wael Fouad",
+        assistant: "Eng. Salma Hany",
+    },
+    "MATH 501": {
+        courseName: math501,
+        creditHours: 3,
+        lecturer: "Dr. Amr Elhelw",
+        assistant: "Eng. Nourhan Adel",
+    },
+    "CSEN 503": {
+        courseName: csen503,
+        creditHours: 3,
+        lecturer: "Dr. Tallal Rashad",
+        assistant: "Eng. Karim Mostafa",
+    },
+    // Only used by the swap seed, to build a group with one subject too many.
+    "CSEN 401": {
+        courseName: "Computer Programming Lab",
+        creditHours: 3,
+        lecturer: "Dr. Sherif Aly",
+        assistant: "Eng. Hana Gamal",
+    },
+};
+
+/** Lectures are taught by the course lecturer, tutorials and labs by the TA. */
+export function instructorFor(courseCode: string, sessionType: SessionType): string | undefined {
+    const entry = catalogue[courseCode];
+    if (!entry) return undefined;
+    return sessionType === "lecture" ? entry.lecturer : entry.assistant;
+}
+
+function registeredCoursesFor(required: IRequiredSession[]): IRegisteredCourse[] {
+    const codes = [...new Set(required.map((session) => session.courseCode))];
+    return codes.flatMap((courseCode) => {
+        const entry = catalogue[courseCode];
+        if (!entry) return [];
+        return [{ courseCode, courseName: entry.courseName, creditHours: entry.creditHours }];
+    });
+}
 
 function meeting(
     overrides: Partial<IScheduleMeeting> &
@@ -14,16 +92,10 @@ function meeting(
         groupNumber: 1,
         startTime: "08:15",
         endTime: "09:45",
+        instructor: instructorFor(overrides.courseCode, overrides.sessionType),
         ...overrides,
     };
 }
-
-const csen301 = "Data Structures and Algorithms";
-const math301 = "Mathematics III";
-const elct301 = "Electric Circuits I";
-const csen501 = "Database I";
-const math501 = "Mathematics V (Discrete Math)";
-const csen503 = "Introduction to Communication Networks";
 
 const normalRequired: IRequiredSession[] = [
     { courseCode: "CSEN 301", courseName: csen301, sessionType: "lecture", slotCount: 1 },
@@ -202,31 +274,23 @@ const advisingCompleteMeetings: IScheduleMeeting[] = [
 export async function seedCurrentTerm(): Promise<Types.ObjectId> {
     // Clear the existing current term first.
     await AcademicTerm.updateMany(
-        { isCurrent: true },
-        { $set: { isCurrent: false } },
+        { isActive: true },
+        { $set: { isActive: false } },
     );
 
-    // Req 57: preferences open when the seed runs and close one week later.
-    const advisingDeadline = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
-
+   
     const term = await AcademicTerm.findOneAndUpdate(
         { academicYear: "2025/2026", season: "Winter" },
         {
-            $set: {
-                name: "Winter 2025/2026",
-                academicYear: "2025/2026",
-                season: "Winter",
-                isCurrent: true,
-                advisingDeadline,
-            },
+            name: "Winter 2025",
+            academicYear: "2025/2026",
+            season: "Winter",
+            isActive: true,
         },
-        {
-            upsert: true,
-            returnDocument: "after",
-            setDefaultsOnInsert: true,
-        },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
 
+    await AcademicTerm.updateMany({ _id: { $ne: term._id } }, { isActive: false });
     return term._id;
 }
 
@@ -244,7 +308,9 @@ export async function seedStudentSchedules(input: {
             termId: input.termId,
             kind: "standard",
             status: "processed",
+            studyGroup: "G1",
             blockingIssues: [],
+            registeredCourses: registeredCoursesFor(normalRequired),
             requiredSessions: normalRequired,
             meetings: normalMeetings,
         },
@@ -259,6 +325,7 @@ export async function seedStudentSchedules(input: {
             kind: "advising",
             status: "ready_for_review",
             blockingIssues: [],
+            registeredCourses: registeredCoursesFor(advisingRequired),
             requiredSessions: advisingRequired,
             meetings: advisingCompleteMeetings,
         },
@@ -276,6 +343,7 @@ export async function seedStudentSchedules(input: {
                 "CSEN 503 lecture clashes with MATH 501 lecture",
                 "CSEN 501 lab is not assigned",
             ],
+            registeredCourses: registeredCoursesFor(advisingRequired),
             requiredSessions: advisingRequired,
             meetings: advisingCompleteMeetings
                 .filter((item) => !(item.courseCode === "CSEN 501" && item.sessionType === "lab"))
@@ -297,6 +365,7 @@ export async function seedStudentSchedules(input: {
             kind: "advising",
             status: "draft",
             blockingIssues: [],
+            registeredCourses: registeredCoursesFor(advisingRequired),
             requiredSessions: advisingRequired,
             meetings: advisingCompleteMeetings,
         },

@@ -35,6 +35,15 @@ export interface IRequiredSession {
     slotCount: number;
 }
 
+// Req 22: the courses the student is registered for this term, with the credit
+// hours that feed "Total Registered Credit Hours". The course catalogue itself
+// (prerequisites, offering season) is a separate requirement and lives elsewhere.
+export interface IRegisteredCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+}
+
 export interface IScheduleMeeting {
     courseCode: string;
     courseName: string;
@@ -44,6 +53,7 @@ export interface IScheduleMeeting {
     startTime: string;
     endTime: string;
     location: string;
+    instructor?: string;
 }
 
 export interface IStudentSchedule {
@@ -51,7 +61,11 @@ export interface IStudentSchedule {
     termId: mongoose.Types.ObjectId;
     kind: ScheduleKind;
     status: ScheduleStatus;
+    // The StandardSchedule.studyGroup this student sits with. Advising schedules
+    // are built per student, so they have no study group.
+    studyGroup?: string;
     blockingIssues: string[];
+    registeredCourses: IRegisteredCourse[];
     requiredSessions: IRequiredSession[];
     meetings: IScheduleMeeting[];
 }
@@ -64,6 +78,15 @@ const requiredSessionSchema = new mongoose.Schema<IRequiredSession>(
         courseName: { type: String, required: true, trim: true },
         sessionType: { type: String, required: true, enum: SESSION_TYPES },
         slotCount: { type: Number, required: true, min: 1 },
+    },
+    { _id: false },
+);
+
+const registeredCourseSchema = new mongoose.Schema<IRegisteredCourse>(
+    {
+        courseCode: { type: String, required: true, trim: true },
+        courseName: { type: String, required: true, trim: true },
+        creditHours: { type: Number, required: true, min: 0, max: 12 },
     },
     { _id: false },
 );
@@ -92,6 +115,7 @@ const meetingSchema = new mongoose.Schema<IScheduleMeeting>(
             },
         },
         location: { type: String, required: true, trim: true },
+        instructor: { type: String, trim: true },
     },
     { _id: false },
 );
@@ -110,7 +134,9 @@ const studentScheduleSchema = new mongoose.Schema<IStudentSchedule>(
         },
         kind: { type: String, required: true, enum: SCHEDULE_KINDS },
         status: { type: String, required: true, enum: SCHEDULE_STATUSES },
+        studyGroup: { type: String, trim: true },
         blockingIssues: { type: [String], default: [] },
+        registeredCourses: { type: [registeredCourseSchema], default: [] },
         requiredSessions: { type: [requiredSessionSchema], default: [] },
         meetings: { type: [meetingSchema], default: [] },
     },
