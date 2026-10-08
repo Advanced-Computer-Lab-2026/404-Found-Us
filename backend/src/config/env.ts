@@ -11,6 +11,7 @@ const schema = z.object({
     SMTP_PASS: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
     MAIL_TEST_DOMAIN: z.string().min(1).optional(),
+    MAIL_TEST_TO: z.email().optional(),
 });
 
 function loadEnv() {
