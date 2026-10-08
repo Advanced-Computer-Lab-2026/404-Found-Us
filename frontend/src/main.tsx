@@ -16,9 +16,9 @@ import { App } from "./App.tsx";
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <MantineProvider theme={theme}>
-            <BrowserRouter>
-                <App />
-            </BrowserRouter>
-        </MantineProvider>
+    <BrowserRouter>
+        <App />
+    </BrowserRouter>
+</MantineProvider>
     </StrictMode>,
 );

@@ -118,7 +118,11 @@ async function main() {
             currentSemester: 5,
             academicStanding: "Good Academic Standing",
             assignedAdvisorId: advisor1._id,
-            workflow: { status: "Ready for Student Review" },
+            workflow: {
+    status: "Ready for Student Review",
+    blockingStep: "Unpaid Financial Penalty",
+    updatedAt: new Date("2026-10-07T22:17:38"),
+},
             advisingReasons: ["Unattended courses"],
         },
     });
@@ -132,9 +136,13 @@ async function main() {
             studentType: "Advising",
             major: "DMET",
             currentSemester: 6,
-            academicStanding: "Good Academic Standing",
             assignedAdvisorId: advisor2._id,
-            workflow: { status: "Draft" },
+            academicStanding: "Probation",          // was "Good Academic Standing"
+workflow: {
+    status: "Draft",
+    blockingStep: "Failed courses",
+    updatedAt: new Date("2026-10-06T12:05:00"),
+},
             advisingReasons: ["Failed courses"],
         },
     });
@@ -148,8 +156,12 @@ async function main() {
             major: "CS",
             currentSemester: 5,
             academicStanding: "Good Academic Standing",
-            assignedAdvisorId: advisor1._id,
-            workflow: { status: "Draft" },
+            assignedAdvisorId: advisor3._id,        // was advisor1._id
+workflow: {
+    status: "Draft",
+    blockingStep: "Unsubmitted schedule",
+    updatedAt: new Date("2026-10-04T17:30:00"),
+},
             advisingReasons: ["Unattended courses"],
         },
     });
@@ -163,7 +175,10 @@ async function main() {
             major: "CS",
             currentSemester: 3,
             academicStanding: "Good Academic Standing",
-            workflow: { status: "Schedule Assigned" },
+            workflow: {
+    status: "Schedule Assigned",
+    updatedAt: new Date("2026-10-02T10:20:00"),
+},
         },
     });
 
@@ -174,10 +189,14 @@ async function main() {
         student: {
             studentId: "64-00003",
             studentType: "Normal",
-            major: "CS",
             currentSemester: 1,
             academicStanding: "Good Academic Standing",
-            workflow: { status: "Schedule Assigned" },
+            major: "DMET",                          // was "CS"
+workflow: {
+    status: "Swap Expired",             // was "Schedule Assigned"
+    blockingStep: "Undeclared Major",
+    updatedAt: new Date("2026-09-25T09:00:00"),
+},
         },
         isActive: false,
     });

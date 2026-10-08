@@ -18,7 +18,9 @@ import {
     Text,
     Title,
     Badge,
-} from "@mantine/core";
+    Modal,
+    Group,
+    } from "@mantine/core";
 import {
     IconArrowLeft,
     IconUser,
@@ -55,7 +57,9 @@ export function StudentDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
-
+    const [confirmOpened, setConfirmOpened] = useState(false);
+    const [successOpened, setSuccessOpened] = useState(false);
+    
     useEffect(() => {
         async function loadStudent() {
             try {
@@ -71,26 +75,39 @@ export function StudentDetailsPage() {
         loadStudent();
     }, [studentId]);
 
-    async function handleToggleStatus() {
+     async function handleToggleStatus() {
         if (!student) return;
-
         const nextStatus = !student.isActive;
 
-        if (nextStatus === false && !window.confirm("Are you sure you want to deactivate this account? The user will no longer be able to log in.")) {
+        if (nextStatus === false) {
+            setConfirmOpened(true);
             return;
         }
 
+        await performStatusUpdate(nextStatus);
+    }
+
+    async function confirmDeactivation() {
+        setConfirmOpened(false);
+        await performStatusUpdate(false);
+    }
+
+     async function performStatusUpdate(nextStatus: boolean) {
+        if (!student) return; // This also fixes your 'possibly null' error
         try {
             setUpdating(true);
             await updateAccountStatus(student.id, nextStatus);
             setStudent(prev => prev ? { ...prev, isActive: nextStatus } : null);
-            alert(`Account has been ${nextStatus ? "activated" : "deactivated"} successfully.`);
+
+            // Replace alert with this:
+            setSuccessOpened(true);
         } catch (err) {
             alert(err instanceof Error ? err.message : "Failed to update account status.");
         } finally {
             setUpdating(false);
         }
     }
+
 
     if (loading) {
         return (
@@ -288,9 +305,43 @@ export function StudentDetailsPage() {
                                 </Flex>
                             </Paper>
                         )}
+                        <Modal
+                opened={confirmOpened}
+                onClose={() => setConfirmOpened(false)}
+                title="Confirm Account Deactivation"
+                centered
+                radius={24}
+            >
+                <Stack gap="md">
+                    <Text>
+                        Are you sure you want to deactivate this account? The user will no longer be able to log in.
+                    </Text>
+                    <Group justify="flex-end" mt="xl">
+                        <Button variant="subtle" onClick={() => setConfirmOpened(false)}>
+                            Cancel
+                        </Button>
+                        <Button color="red" onClick={confirmDeactivation}>
+                            Deactivate Account
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
                     </Stack>
                 </Grid.Col>
             </Grid>
+            <Modal
+                opened={successOpened}
+                onClose={() => setSuccessOpened(false)}
+                title="Success!"
+                centered
+                radius={24}
+            >
+                <Stack gap="md">
+                    <Text>
+                        The account status has been updated successfully.
+                    </Text>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }

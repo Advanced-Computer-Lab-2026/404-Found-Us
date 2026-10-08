@@ -162,7 +162,7 @@ function HeaderCell({ label }: { label: string }) {
       })
     : "-"}</Text>
 
-            <Flex justify="flex-end">
+                        <Flex justify="flex-end" pr={12}>
                 <IconChevronRight size={18} color="var(--mantine-color-dark-5)" />
             </Flex>
         </Box>
