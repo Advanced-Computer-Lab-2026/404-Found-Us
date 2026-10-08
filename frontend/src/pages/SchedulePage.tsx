@@ -629,14 +629,14 @@ export function SchedulePage() {
                     w="fit-content"
                     onClick={() => {
                         if (routeStudentId) {
-                            navigate("/advising-students");
+                            navigate(`/advising-students/${encodeURIComponent(routeStudentId)}`);
                         } else {
                             setParams({});
                         }
                     }}
                 >
-                    Back to students
-                </Button>
+                    {routeStudentId ? "Back to student" : "Back to students"}
+</Button>
             )}
 
             {!staff && <ScheduleResult />}
