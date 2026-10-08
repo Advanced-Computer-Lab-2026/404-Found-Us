@@ -69,21 +69,19 @@ export interface MailOptions {
 }
 
 export async function sendMail({ to, subject, text, html }: MailOptions): Promise<void> {
+    const recipient = redirectToTestInbox(to);
+
+    if (env.NODE_ENV !== "production") {
+        const redirected = recipient === to ? "" : ` (redirected to ${recipient})`;
+        console.log(`[DEV EMAIL] To: ${to}${redirected} | Subject: ${subject}\n${text}`);
+    }
+
     if (!transporter) {
-        if (env.NODE_ENV !== "production") {
-            console.log(`[DEV EMAIL] To: ${to} | Subject: ${subject}\n${text}`);
-            return;
-        }
+        if (env.NODE_ENV !== "production") return;
         throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
     }
 
-    await transporter.sendMail({
-        from: env.SMTP_FROM,
-        to: redirectToTestInbox(to),
-        subject,
-        text,
-        html,
-    });
+    await transporter.sendMail({ from: env.SMTP_FROM, to: recipient, subject, text, html });
 }
 
 export async function sendOtpEmail(to: string, otp: string): Promise<void> {

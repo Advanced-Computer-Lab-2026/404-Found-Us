@@ -44,7 +44,8 @@ The reset flow is `POST /api/auth/forgot-password/request` (creates a 6-digit OT
 Sending is handled by `src/utils/mailer.ts` with Nodemailer:
 
 - **Gmail setup:** `SMTP_HOST=smtp.gmail.com`, `SMTP_PORT=587` (Nodemailer uses STARTTLS on 587 automatically), `SMTP_USER` set to the Gmail account, and `SMTP_PASS` set to a Gmail **app password** (requires 2-Step Verification). Your normal login password won't work.
-- **Without SMTP configured:** in development the OTP is only logged as `[DEV EMAIL] ...` to the console; in production sending throws an error.
+- **Dev logging:** outside production, every email (recipient, redirect target, subject, plain-text body) is logged as `[DEV EMAIL] ...` to the console, whether or not SMTP is configured.
+- **Without SMTP configured:** in development the email is only logged; in production sending throws an error.
 - **Email body:** HTML built with inline styles and tables (email clients ignore most CSS), matching the reset-password page. A plain-text version is sent alongside it for clients that don't render HTML.
 
 ### Test inbox redirect (development only)
