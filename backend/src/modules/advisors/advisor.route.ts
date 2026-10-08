@@ -1,11 +1,15 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { User } from "../users/User.js";
+import { User, type UserDocument } from "../users/User.js";
 import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
-import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";import { TERM_SEASONS, type TermSeason } from "../terms/AcademicTerm.js";
+import {
+    renderTranscriptPdf,
+    type TranscriptData,
+} from "./transcriptPdf.js";
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -17,6 +21,19 @@ function escapeRegex(value: string): string {
 // every other advisor route is Advisor-only.
 function isAdvisorOrCoordinator(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator";
+}
+
+// Req 54: Advisor, Coordinator, or the advising student themself
+function canViewAdvisingStudentAcademicHistory(
+    role: string | undefined,
+    viewerStudentId: string | undefined,
+    targetStudentId: string,
+): boolean {
+    if (isAdvisorOrCoordinator(role)) {
+        return true;
+    }
+
+    return role === "Advising Student" && viewerStudentId === targetStudentId;
 }
 
 advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
@@ -306,6 +323,372 @@ advisorRouter.get(
                     status: candidates.get(course._id.toString()),
                 })),
             );
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+// Req 54: academic history — completed, current, and remaining courses
+
+advisorRouter.get(
+    "/advising-history",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            if (!isAdvisorOrCoordinator(req.user?.role)) {
+                res.status(403).json({
+                    error: "Forbidden",
+                });
+                return;
+            }
+
+            const students = await User.find({
+                role: "Advising Student",
+            })
+                .select(
+                    "fullName student.studentId student.major student.currentSemester student.gpa student.completedHours",
+                )
+                .sort({
+                    "student.studentId": 1,
+                });
+
+            const result = students
+                .filter((student) => student.student)
+                .map((student) => ({
+                    studentId: student.student!.studentId,
+                    fullName: student.fullName,
+                    major: student.student!.major,
+                    currentSemester:
+                        student.student!.currentSemester,
+                    gpa: student.student!.gpa ?? null,
+                    completedHours:
+                        student.student!.completedHours ?? null,
+                }));
+
+            res.json(result);
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+advisorRouter.get<{ studentId: string }>(
+    "/advising-students/:studentId/academic-history",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const { studentId } = req.params;
+
+            if (
+                !canViewAdvisingStudentAcademicHistory(
+                    req.user?.role,
+                    req.user?.student?.studentId,
+                    studentId,
+                )
+            ) {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            }).populate("student.assignedAdvisorId", "fullName email");
+           
+            if (!student || !student.student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            const records = await AcademicRecord.find({
+                student: student._id,
+            })
+                .populate("course")
+                .populate("term");
+
+            type PopulatedRecord = (typeof records)[number] & {
+                course: {
+                    _id: { toString(): string };
+                    courseCode: string;
+                    courseName: string;
+                    creditHours: number;
+                };
+                term?: { name: string } | null;
+            };
+
+            const populatedRecords = records as PopulatedRecord[];
+
+            const resolvedCourseIds = new Set(
+                populatedRecords
+                    .filter(
+                        (record) =>
+                            record.status === "completed" ||
+                            record.status === "current",
+                    )
+                    .map((record) => record.course._id.toString()),
+            );
+
+            const completedCourses = populatedRecords
+                .filter((record) => record.status === "completed")
+                .map((record) => ({
+                    courseCode: record.course.courseCode,
+                    courseName: record.course.courseName,
+                    creditHours: record.course.creditHours,
+                    termName: record.term?.name ?? null,
+                }))
+                .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+
+            const currentCourses = populatedRecords
+                .filter((record) => record.status === "current")
+                .map((record) => ({
+                    courseCode: record.course.courseCode,
+                    courseName: record.course.courseName,
+                    creditHours: record.course.creditHours,
+                }))
+                .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+
+            // Catalogue courses for this major (Course.faculty stores major per requirements)
+            const catalogueCourses = await Course.find({
+                faculty: student.student.major,
+            }).sort({ courseCode: 1 });
+
+           
+
+            const remainingCourses = catalogueCourses
+                .filter(
+                    (course) => !resolvedCourseIds.has(course._id.toString()),
+                )
+                .map((course) => ({
+                    courseCode: course.courseCode,
+                    courseName: course.courseName,
+                    creditHours: course.creditHours,
+                    prerequisites: course.prerequisites,
+                    offeringSeason: course.offeringSeason,
+                }));
+
+            res.json({
+                studentId: student.student.studentId,
+                fullName: student.fullName,
+                major: student.student.major,
+                currentSemester: student.student.currentSemester,
+                gpa: student.student.gpa ?? null,
+                completedHours: student.student.completedHours ?? null,
+                assignedAdvisor: student.student.assignedAdvisorId,
+                completedCourses,
+                currentCourses,
+                remainingCourses,
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+type TranscriptResult =
+    | { ok: false; status: 403 | 404 | 400; error: string }
+    | { ok: true; transcript: TranscriptData };
+
+// Req 55 and 56: the JSON transcript and its PDF share this data.
+// Without an academic year only the attended years are returned.
+async function loadTranscript(
+    viewer: UserDocument | undefined,
+    studentId: string,
+    academicYear: string | undefined,
+): Promise<TranscriptResult> {
+    // Advising Student can only view their own transcript.
+    // Advisor and Coordinator can view advising students.
+    if (
+        !canViewAdvisingStudentAcademicHistory(
+            viewer?.role,
+            viewer?.student?.studentId,
+            studentId,
+        )
+    ) {
+        return { ok: false, status: 403, error: "Forbidden" };
+    }
+
+    const student = await User.findOne({
+        role: "Advising Student",
+        "student.studentId": studentId,
+    }).populate("student.assignedAdvisorId", "fullName email");
+
+    if (!student || !student.student) {
+        return {
+            ok: false,
+            status: 404,
+            error: "Advising student not found",
+        };
+    }
+
+    const records = await AcademicRecord.find({
+        student: student._id,
+    })
+        .populate("course")
+        .populate("term");
+
+    type PopulatedRecord = (typeof records)[number] & {
+        course: {
+            courseCode: string;
+            courseName: string;
+            creditHours: number;
+        };
+        term: {
+            name: string;
+            academicYear: string;
+            season: TermSeason;
+        };
+    };
+
+    const populatedRecords = records as PopulatedRecord[];
+
+    // Get only years that this student actually attended.
+    const academicYears = [
+        ...new Set(
+            populatedRecords
+                .filter((record) => record.term)
+                .map((record) => record.term.academicYear),
+        ),
+    ]
+        .sort()
+        .reverse();
+
+    const summary = {
+        studentId: student.student.studentId,
+        fullName: student.fullName,
+        major: student.student.major,
+        currentSemester: student.student.currentSemester,
+        gpa: student.student.gpa ?? null,
+        completedHours: student.student.completedHours ?? null,
+        assignedAdvisor: (student.student.assignedAdvisorId ??
+            null) as unknown as TranscriptData["assignedAdvisor"],
+        academicYears,
+    };
+
+    // If no year was selected yet, return the available years.
+    if (!academicYear) {
+        return {
+            ok: true,
+            transcript: {
+                ...summary,
+                selectedAcademicYear: null,
+                terms: [],
+            },
+        };
+    }
+
+    // Prevent requesting a year the student never attended.
+    if (!academicYears.includes(academicYear)) {
+        return {
+            ok: false,
+            status: 400,
+            error: "The selected academic year was not attended by this student.",
+        };
+    }
+
+    const yearRecords = populatedRecords.filter(
+        (record) => record.term && record.term.academicYear === academicYear,
+    );
+
+    // Req 55: Winter, Spring, Summer, then first and second
+    // makeup results where applicable.
+    const terms = TERM_SEASONS.map((season) => {
+        const termRecords = yearRecords.filter(
+            (record) => record.term.season === season,
+        );
+        const firstRecord = termRecords[0];
+
+        if (!firstRecord) {
+            return null;
+        }
+
+        return {
+            season,
+            termName: firstRecord.term.name,
+            courses: termRecords.map((record) => ({
+                courseCode: record.course.courseCode,
+                courseName: record.course.courseName,
+                creditHours: record.course.creditHours,
+                grade: record.grade ?? null,
+                status: record.status,
+            })),
+        };
+    }).filter((term) => term !== null);
+
+    return {
+        ok: true,
+        transcript: {
+            ...summary,
+            selectedAcademicYear: academicYear,
+            terms,
+        },
+    };
+}
+
+function academicYearQuery(value: unknown): string | undefined {
+    return typeof value === "string" ? value : undefined;
+}
+
+advisorRouter.get<{ studentId: string }>(
+    "/advising-students/:studentId/transcript",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const result = await loadTranscript(
+                req.user,
+                req.params.studentId,
+                academicYearQuery(req.query.academicYear),
+            );
+
+            if (!result.ok) {
+                res.status(result.status).json({ error: result.error });
+                return;
+            }
+
+            res.json(result.transcript);
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+// Req 56: download the displayed transcript (one academic year) as a PDF
+advisorRouter.get<{ studentId: string }>(
+    "/advising-students/:studentId/transcript/pdf",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const academicYear = academicYearQuery(req.query.academicYear);
+
+            if (!academicYear) {
+                res.status(400).json({
+                    error: "Select an academic year to download.",
+                });
+                return;
+            }
+
+            const result = await loadTranscript(
+                req.user,
+                req.params.studentId,
+                academicYear,
+            );
+
+            if (!result.ok) {
+                res.status(result.status).json({ error: result.error });
+                return;
+            }
+
+            const pdf = await renderTranscriptPdf(result.transcript);
+            const fileName = `transcript-${result.transcript.studentId}-${academicYear.replace("/", "-")}.pdf`;
+
+            res.setHeader("Content-Type", "application/pdf");
+            res.setHeader(
+                "Content-Disposition",
+                `attachment; filename="${fileName}"`,
+            );
+            res.send(pdf);
         } catch (error) {
             next(error);
         }

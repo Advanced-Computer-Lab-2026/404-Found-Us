@@ -26,12 +26,13 @@ import {
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
-
+import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import {
-    DraftMeetingModal,
-    type DraftMeetingDraft,
-} from "../components/DraftMeetingModal.tsx";
-
+    MyPreferencesForm,
+    PreferenceConflictsAlert,
+    CreatePreference,
+    UnmetPreferencesAlert,
+} from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
 
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
@@ -53,6 +54,7 @@ import {
     listScheduleStudents,
     markScheduleReadyForReview,
     type ScheduleStudent,
+    type UnmetPreference,
     type WeeklySchedule,
 } from "../api/schedules.ts";
 
@@ -423,6 +425,14 @@ function ScheduleResult({
                 </Box>
             )}
 
+            {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
+            {studentId && schedule.preferenceConflicts && (
+                <>
+                    <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
+                    <CreatePreference studentId={studentId} />
+                </>
+            )}
+
             {courses && (
                 <ScheduleExportActions
                     schedule={schedule}
@@ -596,6 +606,21 @@ function StudentDirectory({
     );
 }
 
+// Req 57: the advising student's schedule with their preferences form, shown
+// even before a schedule exists. Unmet preferences are repeated above the
+// calendar once the schedule is released.
+function AdvisingStudentSchedule() {
+    const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
+
+    return (
+        <Stack gap={24}>
+            <UnmetPreferencesAlert items={unmetPreferences} />
+            <ScheduleResult />
+            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
+        </Stack>
+    );
+}
+
 export function SchedulePage() {
     const { user } = useAuth();
 
@@ -651,7 +676,11 @@ export function SchedulePage() {
 </Button>
             )}
 
-            {!staff && <ScheduleResult />}
+            {user?.role === "Advising Student" ? (
+                <AdvisingStudentSchedule />
+            ) : (
+                !staff && <ScheduleResult />
+            )}
 
            {staff && selectedId && (
     <ScheduleResult

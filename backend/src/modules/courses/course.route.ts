@@ -1,11 +1,16 @@
 import { Router, type Response } from "express";
-import mongoose, { type FilterQuery } from "mongoose";
+import mongoose from "mongoose";
 import { CourseSchema } from "@404-found-us/shared";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
-import { Course, type ICourse } from "./Course.js";
+import { Course } from "./Course.js";
+import { courseScheduleRouter } from "../schedules/course.route.js";
 
 export const courseRouter = Router();
+
+// Mount schedule course registration endpoints (/registered, /registered/:courseId/sessions)
+// before catalogue wildcard routes (/:id) so static paths take priority.
+courseRouter.use(courseScheduleRouter);
 
 function zodMessage(error: { issues: { message: string }[] }): string {
     return error.issues.map((issue) => issue.message).join(". ") || "Invalid course data";
@@ -30,7 +35,7 @@ function handleSaveError(error: unknown, res: Response): boolean {
 // GET /courses - View all courses in the catalogue with optional filtering
 courseRouter.get("/", requireAuth, async (req, res, next) => {
     try {
-        const filter: FilterQuery<ICourse> = {};
+        const filter: Record<string, unknown> = {};
 
         if (req.query.search) {
             const search = String(req.query.search).trim();
