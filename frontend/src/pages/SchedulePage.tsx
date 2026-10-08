@@ -203,10 +203,12 @@ function CreditHoursCard() {
 function ScheduleResult({
     studentId,
     showPreferences = false,
+    showMandatoryCourses = false,
 }: {
     studentId?: string;
     showPreferences?: boolean;
-}) {
+    showMandatoryCourses?: boolean;
+})  {
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
 
     const [error, setError] = useState<string | null>(null);
@@ -363,10 +365,12 @@ function ScheduleResult({
                     <Grid.Col span={{ base: 12, lg: 9 }}>
                         <Box id="printable-schedule">
                             <Stack gap={24}>
-                                <MandatoryCoursesCard
-                                    studentId={studentId}
-                                    compact
-                                />
+                                {showMandatoryCourses && studentId && (
+    <MandatoryCoursesCard
+        studentId={studentId}
+        compact
+    />
+)}
 
                                 {calendarCard}
 
@@ -377,7 +381,7 @@ function ScheduleResult({
 
                     <Grid.Col span={{ base: 12, lg: 3 }}>
                         <Stack gap={24}>
-                            <CreditHoursCard />
+                            {showMandatoryCourses && <CreditHoursCard />}
 
                             <StudentPreferencesPanel
                                 studentId={studentId}
@@ -396,15 +400,19 @@ function ScheduleResult({
                         {studentId && (
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
-                                    <MandatoryCoursesCard
-                                        studentId={studentId}
-                                        compact
-                                    />
+                                   {showMandatoryCourses && studentId && (
+    <MandatoryCoursesCard
+        studentId={studentId}
+        compact
+    />
+)}
                                 </Grid.Col>
 
-                                <Grid.Col span={{ base: 12, lg: 3 }}>
-                                    <CreditHoursCard />
-                                </Grid.Col>
+                                {showMandatoryCourses && (
+        <Grid.Col span={{ base: 12, lg: 3 }}>
+            <CreditHoursCard />
+        </Grid.Col>
+    )}
                             </Grid>
                         )}
 
@@ -606,6 +614,10 @@ export function SchedulePage() {
         user?.role === "Advisor" ||
         user?.role === "Coordinator";
 
+    const canViewMandatoryCourses =
+    user?.role === "Advisor" ||
+    user?.role === "Coordinator";
+
     const title = staff ? "Schedules" : "My schedule";
 
     const subtitle = staff
@@ -641,13 +653,14 @@ export function SchedulePage() {
 
             {!staff && <ScheduleResult />}
 
-            {staff && selectedId && (
-                <ScheduleResult
-                    key={selectedId}
-                    studentId={selectedId}
-                    showPreferences={canViewPreferences}
-                />
-            )}
+           {staff && selectedId && (
+    <ScheduleResult
+        key={selectedId}
+        studentId={selectedId}
+        showPreferences={canViewPreferences}
+        showMandatoryCourses={canViewMandatoryCourses}
+    />
+)}
 
             {staff && !selectedId && (
                 <StudentDirectory
