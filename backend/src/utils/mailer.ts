@@ -10,11 +10,19 @@ const transporter = env.SMTP_HOST
       })
     : null;
 
-// e.g. advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN>
+// Dev-only redirect, MAIL_TEST_TO takes precedence over MAIL_TEST_DOMAIN:
+//   MAIL_TEST_TO=me@gmail.com  advising1@student.guc.edu.eg -> me+advising1-student-guc-edu-eg@gmail.com
+//   MAIL_TEST_DOMAIN=my.dev    advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@my.dev
 function redirectToTestInbox(to: string): string {
-    if (!env.MAIL_TEST_DOMAIN || env.NODE_ENV === "production") return to;
+    if (env.NODE_ENV === "production") return to;
     const [local = "", domain = ""] = to.split("@");
-    return `${local}+${domain.replaceAll(".", "-")}@${env.MAIL_TEST_DOMAIN}`;
+    const tag = domain.replaceAll(".", "-");
+    if (env.MAIL_TEST_TO) {
+        const [testLocal = "", testDomain = ""] = env.MAIL_TEST_TO.split("@");
+        return `${testLocal}+${local}-${tag}@${testDomain}`;
+    }
+    if (env.MAIL_TEST_DOMAIN) return `${local}+${tag}@${env.MAIL_TEST_DOMAIN}`;
+    return to;
 }
 
 function otpEmailHtml(otp: string): string {

@@ -35,7 +35,7 @@ npm run dev -w backend
 
 ## Environment Variables
 
-See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`. Optional: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (password-reset OTP emails) and `MAIL_TEST_DOMAIN` (development-only mail redirect, see below).
+See `.env.example`. Required: `NODE_ENV`, `PORT`, `MONGODB_URI` (MongoDB Atlas connection string — a replica set is required for transactions), `SESSION_SECRET`. Optional: `SMTP_HOST`/`SMTP_PORT`/`SMTP_USER`/`SMTP_PASS`/`SMTP_FROM` (password-reset OTP emails) and `MAIL_TEST_DOMAIN`/`MAIL_TEST_TO` (development-only mail redirect, see below).
 
 ## Password Reset Emails
 
@@ -56,6 +56,12 @@ advising1@student.guc.edu.eg  ->  advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN
 ```
 
 The domain part becomes the tag with `.` replaced by `-`. The redirect is ignored when `NODE_ENV=production`.
+
+If you don't own a domain, set `MAIL_TEST_TO` to a full address you control instead (Gmail works, since it supports `+` tags). It takes precedence over `MAIL_TEST_DOMAIN`:
+
+```
+advising1@student.guc.edu.eg  ->  you+advising1-student-guc-edu-eg@gmail.com
+```
 
 For the redirected mail to arrive, the test domain must accept plus-addressed mail. With Cloudflare Email Routing, add a **catch-all address** under *Email → Email Routing → Routing rules* that forwards to your real inbox, and make sure that destination is verified. Without the catch-all, Cloudflare accepts the message and silently discards it, which looks like the email was sent but never arrived. Check the Email Routing logs if a test OTP doesn't show up.
 
