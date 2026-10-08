@@ -21,6 +21,7 @@ export interface AdvisingStudentDetails extends AdvisingStudent {
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     advisingReasons: string[];
+    pendingRequestTypes: string[];
 }
 
 export interface AdvisingStudentFilters {
@@ -126,6 +127,7 @@ export interface AcademicHistoryCompletedCourse {
     courseName: string;
     creditHours: number;
     termName: string | null;
+    grade: string | null;
 }
 
 export interface AcademicHistoryCurrentCourse {

@@ -357,6 +357,27 @@ function ProfileCard({
                             </Flex>
                         )}
                     </Field>
+
+                    <Field label="Pending requests">
+                        {(student.pendingRequestTypes ?? []).length ===
+                        0 ? (
+                            <Text fz={14} c="dimmed">
+                                No pending requests
+                            </Text>
+                        ) : (
+                            <Flex gap={6} wrap="wrap">
+                                {student.pendingRequestTypes.map(
+                                    (request) => (
+                                        <StatusPill
+                                            key={request}
+                                            label={request}
+                                            color="yellow"
+                                        />
+                                    ),
+                                )}
+                            </Flex>
+                        )}
+                    </Field>
                 </Box>
             </Stack>
         </Paper>
