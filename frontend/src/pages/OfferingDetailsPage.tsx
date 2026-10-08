@@ -445,16 +445,11 @@ export default function OfferingDetailsPage() {
                                         Course
                                     </Text>
 
-                                    <Text
-                                        fw={600}
-                                        size="sm"
-                                        style={{
-                                            wordBreak:
-                                                "break-all",
-                                        }}
-                                    >
-                                        {offering.course}
-                                    </Text>
+                                    <Text fw={600} size="sm">
+    {course
+        ? `${course.courseCode} — ${course.courseName}`
+        : "Course unavailable"}
+</Text>
                                 </Box>
                             </Group>
                         </Card>
@@ -483,16 +478,11 @@ export default function OfferingDetailsPage() {
                                         Academic Term
                                     </Text>
 
-                                    <Text
-                                        fw={600}
-                                        size="sm"
-                                        style={{
-                                            wordBreak:
-                                                "break-all",
-                                        }}
-                                    >
-                                        {offering.term}
-                                    </Text>
+                                    <Text fw={600} size="sm">
+    {term
+        ? `${term.name} (${term.academicYear})`
+        : "Term unavailable"}
+</Text>
                                 </Box>
                             </Group>
                         </Card>
