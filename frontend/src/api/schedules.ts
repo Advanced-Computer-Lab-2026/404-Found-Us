@@ -68,6 +68,8 @@ export interface WeeklySchedule {
     missingSessions?: MissingSession[];
     requiredSessions?: RequiredSession[];
     canMarkReadyForReview?: boolean;
+    // Req 58: Advisor/Coordinator only; where the draft misses the student's preferences
+    preferenceConflicts?: UnmetPreference[];
 }
 
 export interface ScheduleStudent {
@@ -110,6 +112,67 @@ export function updateScheduleMeeting(
         `/schedules/students/${encodeURIComponent(studentId)}/meetings/${meetingIndex}`,
         { method: "PATCH", body: slot },
     );
+}
+
+// Req 57: scheduling preferences the advising student submits before the deadline
+export type PreferenceCategory =
+    | "preferredDays"
+    | "avoidedDays"
+    | "preferredTimeRanges"
+    | "avoidedTimeRanges"
+    | "preferredGroups"
+    | "desiredDaysOff";
+
+export interface SchedulingPreferencesInput {
+    preferredDays: string[];
+    avoidedDays: string[];
+    preferredTimeRanges: string[];
+    avoidedTimeRanges: string[];
+    preferredGroups: string[];
+    desiredDaysOff: string[];
+    priorityOrder: PreferenceCategory[];
+    notes: string;
+}
+
+export interface SavedSchedulingPreferences extends SchedulingPreferencesInput {
+    updatedAt: string;
+}
+
+export interface MyPreferences {
+    term: {
+        id: string;
+        name: string;
+        academicYear: string;
+        season: string;
+    };
+    advisingDeadline: string | null;
+    isOpen: boolean;
+    preferences: SavedSchedulingPreferences | null;
+    // Avoided days or times the released schedule still uses (empty while hidden)
+    unmetPreferences: UnmetPreference[];
+}
+
+export interface UnmetPreference {
+    preference: "desiredDaysOff" | "avoidedDays" | "avoidedTimeRanges";
+    value: string;
+    sessions: {
+        courseCode: string;
+        sessionType: SessionType;
+        day: string;
+        startTime: string;
+        endTime: string;
+    }[];
+    message: string;
+}
+
+export function getMyPreferences(): Promise<MyPreferences> {
+    return apiRequest("/schedules/me/preferences");
+}
+
+export function saveMyPreferences(
+    preferences: SchedulingPreferencesInput,
+): Promise<SavedSchedulingPreferences> {
+    return apiRequest("/schedules/me/preferences", { method: "PUT", body: preferences });
 }
 
 export function addScheduleMeeting(

@@ -272,6 +272,13 @@ const advisingCompleteMeetings: IScheduleMeeting[] = [
 ];
 
 export async function seedCurrentTerm(): Promise<Types.ObjectId> {
+    // Clear the existing current term first.
+    await AcademicTerm.updateMany(
+        { isActive: true },
+        { $set: { isActive: false } },
+    );
+
+   
     const term = await AcademicTerm.findOneAndUpdate(
         { academicYear: "2025/2026", season: "Winter" },
         {

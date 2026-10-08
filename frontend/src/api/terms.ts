@@ -1,8 +1,7 @@
-// frontend/src/api/terms.ts
 import { apiRequest } from "./client.ts";
+import { TERM_SEASONS, type TermSeason } from "@404-found-us/shared";
 
-export const TERM_SEASONS = ["Winter", "Spring", "Summer"] as const;
-export type TermSeason = (typeof TERM_SEASONS)[number];
+export { TERM_SEASONS, type TermSeason };
 
 // What the API returns: JSON has no Date type, so dates arrive as ISO strings
 export interface Term {

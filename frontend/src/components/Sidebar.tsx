@@ -28,17 +28,35 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
-    { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "Courses", icon: IconBook },
-    { label: "Requests", icon: IconArrowsLeftRight },
-    { label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Academic History", to: "/academic-history", icon: IconBook },
+];
+
+// Req 55: only Advising Students have a transcript page
+const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
+    ...STUDENT_MENU_ITEMS,
+    { label: "Transcript", to: "/transcript", icon: IconCertificate },
+];
+
+const ADVISOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Advising students",
+        to: "/advising-students",
+        icon: IconUsers,
+    },
+    { label: "Advising requests", icon: IconArrowsLeftRight },
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Academic records", icon: IconCertificate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Advising History", to: "/advising-history", icon: IconBook },
+];
+
+const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
@@ -53,31 +71,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
-    
-    { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const ADVISOR_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
-    {
-        label: "Advising students",
-        to: "/advising-students",
-        icon: IconUsers,
-    },
-    { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
-
 
 export function Sidebar() {
     const location = useLocation();
@@ -110,15 +106,7 @@ export function Sidebar() {
     }
 
     return (
-        <Flex
-            className="print-hidden"
-            direction="column"
-            bg="white"
-            w={248}
-            px={16}
-            py={20}
-            style={{ borderRadius: 24 }}
-        >
+        <Flex direction="column" bg="white" w={248} px={16} py={20} style={{ borderRadius: 24 }}>
             <Flex align="center" gap={12} pb={20} pl={8}>
                 <ThemeIcon size={40} radius="md" color="brand">
                     <IconSchool size={20} />
