@@ -275,15 +275,15 @@ export async function seedCurrentTerm(): Promise<Types.ObjectId> {
     const term = await AcademicTerm.findOneAndUpdate(
         { academicYear: "2025/2026", season: "Winter" },
         {
-            name: "Winter 2025/2026",
+            name: "Winter 2025",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: true,
+            isActive: true,
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
 
-    await AcademicTerm.updateMany({ _id: { $ne: term._id } }, { isCurrent: false });
+    await AcademicTerm.updateMany({ _id: { $ne: term._id } }, { isActive: false });
     return term._id;
 }
 

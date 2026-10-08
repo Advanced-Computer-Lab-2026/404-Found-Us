@@ -1,0 +1,339 @@
+import { useEffect, useState } from "react";
+import {
+    ActionIcon,
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Modal,
+    Select,
+    Stack,
+    Switch,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { IconEdit, IconPlus } from "@tabler/icons-react";
+import { AppHeader } from "../components/AppHeader.tsx";
+import { createTerm, listTerms, updateTerm, type Term, type TermInput, TERM_SEASONS } from "../api/terms.ts";
+import { ApiError } from "../api/client.ts";
+
+type DateField =
+    | "termStart"
+    | "termEnd"
+    | "teachingStart"
+    | "teachingEnd"
+    | "advisingDeadline"
+    | "swapDeadline";
+
+const DATE_ROWS: { field: DateField; label: string }[][] = [
+    [
+        { field: "termStart", label: "Term start" },
+        { field: "termEnd", label: "Term end" },
+    ],
+    [
+        { field: "teachingStart", label: "Teaching start" },
+        { field: "teachingEnd", label: "Teaching end" },
+    ],
+    [
+        { field: "advisingDeadline", label: "Advising deadline" },
+        { field: "swapDeadline", label: "Swap deadline" },
+    ],
+];
+
+function emptyForm(): TermInput {
+    const now = new Date();
+    return {
+        name: "",
+        academicYear: "",
+        season: "" as any,
+        termStart: now,
+        termEnd: now,
+        teachingStart: now,
+        teachingEnd: now,
+        advisingDeadline: now,
+        swapDeadline: now,
+        isActive: false,
+    };
+}
+
+function toInputValue(value: string | Date): string {
+    const date = new Date(value);
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, "0");
+    const d = String(date.getDate()).padStart(2, "0");
+    return `${y}-${m}-${d}`;
+}
+
+function fromInputValue(value: string): Date {
+    const [y, m, d] = value.split("-").map(Number);
+    return new Date(y, m - 1, d);
+}
+
+function formatDate(iso: string): string {
+    return new Date(iso).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+    return err instanceof ApiError ? err.message : fallback;
+}
+
+export function TermManagementPage() {
+    const [terms, setTerms] = useState<Term[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
+    const [formError, setFormError] = useState<string | null>(null);
+    const [opened, setOpened] = useState(false);
+    const [editingTerm, setEditingTerm] = useState<Term | null>(null);
+    const [saving, setSaving] = useState(false);
+    const [formData, setFormData] = useState<TermInput>(emptyForm);
+
+    function refresh() {
+        return listTerms()
+            .then((res) => setTerms(res))
+            .catch((err) => setError(errorMessage(err, "Something went wrong")));
+    }
+
+    useEffect(() => {
+        void refresh();
+    }, []);
+
+    function openModal(term?: Term) {
+        setFormError(null);
+        if (term) {
+            setEditingTerm(term);
+            setFormData({
+                name: term.name,
+                academicYear: term.academicYear,
+                season: term.season,
+                termStart: new Date(term.termStart),
+                termEnd: new Date(term.termEnd),
+                teachingStart: new Date(term.teachingStart),
+                teachingEnd: new Date(term.teachingEnd),
+                advisingDeadline: new Date(term.advisingDeadline),
+                swapDeadline: new Date(term.swapDeadline),
+                isActive: term.isActive,
+            });
+        } else {
+            setEditingTerm(null);
+            setFormData(emptyForm());
+        }
+        setOpened(true);
+    }
+
+    async function handleSubmit() {
+        setSaving(true);
+        setFormError(null);
+        try {
+            if (editingTerm) {
+                await updateTerm(editingTerm._id, formData);
+                setSuccess("Term updated");
+            } else {
+                await createTerm(formData);
+                setSuccess("Term created");
+            }
+            setOpened(false);
+            await refresh();
+        } catch (err) {
+            setFormError(errorMessage(err, "Something went wrong"));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    if (error) {
+        return <Alert color="red">{error}</Alert>;
+    }
+
+    const header = (
+        <AppHeader
+            title="Academic terms"
+            subtitle="Manage term dates, teaching periods and deadlines"
+        />
+    );
+
+    if (!terms) {
+        return (
+            <Stack gap={24} style={{ flex: 1 }}>
+                {header}
+                <Box
+                    bg="white"
+                    p={24}
+                    style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                >
+                    <Center style={{ flex: 1 }}>
+                        <Loader color="brand" />
+                    </Center>
+                </Box>
+            </Stack>
+        );
+    }
+
+    return (
+        <Stack gap={24} style={{ flex: 1 }}>
+            {header}
+
+            <Box
+                bg="white"
+                p={24}
+                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+            >
+                <Stack gap={12} style={{ flex: 1 }}>
+                    {success && (
+                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
+                            {success}
+                        </Alert>
+                    )}
+
+                    <Group justify="space-between">
+                        <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
+                            {terms.length} {terms.length === 1 ? "term" : "terms"}
+                        </Text>
+                        <Button leftSection={<IconPlus size={16} />} onClick={() => openModal()}>
+                            Add term
+                        </Button>
+                    </Group>
+
+                    {terms.length === 0 ? (
+                        <Text c="dimmed" fz={14} ta="center" py={24}>
+                            No terms yet. Add one to get started.
+                        </Text>
+                    ) : (
+                        <Table.ScrollContainer minWidth={640}>
+                            <Table verticalSpacing="sm" highlightOnHover>
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Term</Table.Th>
+                                        <Table.Th>Dates</Table.Th>
+                                        <Table.Th>Deadlines</Table.Th>
+                                        <Table.Th>Status</Table.Th>
+                                        <Table.Th />
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {terms.map((term) => (
+                                        <Table.Tr key={term._id}>
+                                            <Table.Td>
+                                                <Text fz={14} fw={500}>
+                                                    {term.name}
+                                                </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    {term.season} {term.academicYear}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text fz={13}>
+                                                    Term: {formatDate(term.termStart)} – {formatDate(term.termEnd)}
+                                                </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    Teaching: {formatDate(term.teachingStart)} –{" "}
+                                                    {formatDate(term.teachingEnd)}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text fz={13}>Advising: {formatDate(term.advisingDeadline)}</Text>
+                                                <Text fz={12} c="dimmed">
+                                                    Swap: {formatDate(term.swapDeadline)}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Badge variant="light" color={term.isActive ? "green" : "gray"}>
+                                                    {term.isActive ? "Active" : "Inactive"}
+                                                </Badge>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    aria-label={`Edit ${term.name}`}
+                                                    onClick={() => openModal(term)}
+                                                >
+                                                    <IconEdit size={16} />
+                                                </ActionIcon>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </Table.ScrollContainer>
+                    )}
+                </Stack>
+            </Box>
+
+            <Modal
+                opened={opened}
+                onClose={() => setOpened(false)}
+                title={editingTerm ? "Edit term" : "Add term"}
+                radius={24}
+                centered
+            >
+                <Stack gap={12}>
+                    <TextInput
+                        label="Term name"
+                        placeholder="e.g. Winter 2026"
+                        value={formData.name}
+                        onChange={(e) => setFormData({ ...formData, name: e.currentTarget.value })}
+                    />
+
+                    <Group grow>
+                        <TextInput
+                            label="Academic Year"
+                            placeholder="e.g. 2025/2026"
+                            value={formData.academicYear}
+                            onChange={(e) => setFormData({ ...formData, academicYear: e.currentTarget.value })}
+                        />
+                        <Select
+                            label="Season"
+                            placeholder="Pick one"
+                            data={TERM_SEASONS}
+                            value={formData.season}
+                            onChange={(val) => setFormData({ ...formData, season: val as any })}
+                        />
+                    </Group>
+
+                    {DATE_ROWS.map((row, i) => (
+                        <Group key={i} grow>
+                            {row.map(({ field, label }) => (
+                                <TextInput
+                                    key={field}
+                                    type="date"
+                                    label={label}
+                                    value={toInputValue(formData[field])}
+                                    onChange={(e) => {
+                                        const val = e.currentTarget.value;
+                                        if (!val) return;
+                                        setFormData((prev) => ({ ...prev, [field]: fromInputValue(val) }));
+                                    }}
+                                />
+                            ))}
+                        </Group>
+                    ))}
+
+                    <Switch
+                        label="Mark as active term"
+                        description="Activating this term will deactivate the current active term."
+                        checked={formData.isActive}
+                        onChange={(e) => setFormData({ ...formData, isActive: e.currentTarget.checked })}
+                    />
+
+                    {formError && ( <Alert color="red" style={{ whiteSpace: "pre-line" }}>{formError}</Alert>)}
+
+                    <Group justify="flex-end" mt={12}>
+                        <Button variant="subtle" onClick={() => setOpened(false)}>
+                            Cancel
+                        </Button>
+                        <Button loading={saving} onClick={() => void handleSubmit()}>
+                            Save term
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+        </Stack>
+    );
+}

@@ -17,7 +17,7 @@ export async function loadOwnVisibleSchedule(viewer: UserDocument): Promise<Sche
         return { ok: false, status: 403, error: "Only students can view their own courses" };
     }
 
-    const term = await AcademicTerm.findOne({ isCurrent: true });
+    const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }

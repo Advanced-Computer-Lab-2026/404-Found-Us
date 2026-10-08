@@ -24,7 +24,7 @@ import { ApiError } from "../api/client.ts";
 import {
     getRegisteredCourses,
     type RegisteredCourses as RegisteredCoursesPayload,
-} from "../api/courses.ts";
+} from "../api/scheduleCourses.ts";
 import {
     getMySchedule,
     getStudentSchedule,

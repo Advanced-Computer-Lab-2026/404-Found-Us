@@ -7,6 +7,8 @@ import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.tsx";
 import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
+import { TermManagementPage } from "./pages/TermManagementPage.tsx";
+import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
@@ -29,6 +31,8 @@ export function App() {
                     <Route path="/profile" element={<ProfilePage />} />
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
+                    <Route path="/academicterm" element={<TermManagementPage />} />
+                    <Route path="/courses" element={<CourseCataloguePage />} />
                     <Route
                         path="/advising-students/:studentId"
                         element={<AdvisingStudentDetailsPage />}
