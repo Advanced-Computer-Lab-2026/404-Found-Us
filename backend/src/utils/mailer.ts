@@ -53,10 +53,17 @@ function otpEmailHtml(otp: string): string {
 </html>`;
 }
 
-export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+export interface MailOptions {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+}
+
+export async function sendMail({ to, subject, text, html }: MailOptions): Promise<void> {
     if (!transporter) {
         if (env.NODE_ENV !== "production") {
-            console.log(`[DEV EMAIL] Password reset OTP for ${to}: ${otp}`);
+            console.log(`[DEV EMAIL] To: ${to} | Subject: ${subject}\n${text}`);
             return;
         }
         throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
@@ -65,6 +72,15 @@ export async function sendOtpEmail(to: string, otp: string): Promise<void> {
     await transporter.sendMail({
         from: env.SMTP_FROM,
         to: redirectToTestInbox(to),
+        subject,
+        text,
+        html,
+    });
+}
+
+export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+    await sendMail({
+        to,
         subject: "Your password reset code",
         text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
         html: otpEmailHtml(otp),
