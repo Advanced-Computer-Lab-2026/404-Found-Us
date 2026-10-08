@@ -278,6 +278,20 @@ async function main() {
         },
         { upsert: true },
     );
+    await SchedulingPreference.findOneAndUpdate(
+        { student: advising2._id, term: term._id },
+        {
+            preferredDays: ["Sunday", "Monday", "Tuesday"],
+            avoidedDays: ["Wednesday"],
+           
+            preferredTimeRanges: ["Afternoon"],
+            
+            desiredDaysOff: ["Thursday", "Saturday"],
+            priorityOrder: ["desiredDaysOff", "preferredTimeRanges", "avoidedDays"],
+            notes: "I commute from New Cairo and would like to avoid 8:30 labs.",
+        },
+        { upsert: true },
+    );
     const base = {
         creditHours: 6,
         courseType: "core" as const,
@@ -314,7 +328,7 @@ async function main() {
         [math401, "failed", "F"],
     ] as const) {
         await AcademicRecord.findOneAndUpdate(
-            { student: advising1._id, course: course._id, term: term._id },
+            { student: advising2._id, course: course._id, term: term._id },
             { status, grade },
             { upsert: true },
         );
@@ -335,6 +349,7 @@ async function main() {
         setDefaultsOnInsert: true,
     },
 );
+
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
     for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2,advising3, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
