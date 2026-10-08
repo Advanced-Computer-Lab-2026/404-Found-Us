@@ -428,6 +428,7 @@ function ScheduleResult({
             {studentId && schedule.preferenceConflicts && (
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
+                   
                     
                 </>
             )}
