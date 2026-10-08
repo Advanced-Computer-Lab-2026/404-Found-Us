@@ -23,11 +23,35 @@ export interface CourseOffering {
     slots: CourseOfferingSlot[];
 }
 
-export async function getOfferings(params: { isPublished?: boolean } = {}): Promise<CourseOffering[]> {
-    const query = params.isPublished !== undefined
-        ? `?isPublished=${params.isPublished}`
-        : "";
-    return apiRequest<CourseOffering[]>(`/course-offerings${query}`);
+export interface CourseOfferingCourse {
+    _id: string;
+    courseCode: string;
+    courseName: string;
+}
+
+export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
+    course: CourseOfferingCourse;
+};
+
+interface GetOfferingsParams {
+    isPublished?: boolean;
+    populateCourse?: boolean;
+}
+
+export function getOfferings(
+    params: GetOfferingsParams & { populateCourse: true },
+): Promise<CourseOfferingWithCourse[]>;
+export function getOfferings(params?: GetOfferingsParams): Promise<CourseOffering[]>;
+export async function getOfferings(
+    params: GetOfferingsParams = {},
+): Promise<CourseOffering[] | CourseOfferingWithCourse[]> {
+    const query = new URLSearchParams();
+    if (params.isPublished !== undefined) query.set("isPublished", String(params.isPublished));
+    if (params.populateCourse) query.set("populateCourse", "true");
+    const queryString = query.toString();
+    return apiRequest<CourseOffering[] | CourseOfferingWithCourse[]>(
+        `/course-offerings${queryString ? `?${queryString}` : ""}`,
+    );
 }
 
 export async function getOffering(id: string): Promise<CourseOffering> {

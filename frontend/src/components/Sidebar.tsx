@@ -79,8 +79,8 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
     { label: "Students", icon: IconUsers },
     { label: "Advisors", icon: IconUserCog },
-    { label: "Schedule templates", icon: IconTemplate },
-    { label: "Schedules", icon: IconCalendar },
+    { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
+    { label: "Schedules", icon: IconCalendar, to: "/schedule" },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];

@@ -15,6 +15,7 @@ import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.t
 import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
+import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 
 export function App() {
     return (
@@ -37,6 +38,7 @@ export function App() {
                     <Route path="/course-offerings" element={<CourseOfferingsPage />} />
                     <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
+                    <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
                     <Route path="/courses" element={<CourseCataloguePage />} />
                     <Route
                         path="/advising-students/:studentId"
