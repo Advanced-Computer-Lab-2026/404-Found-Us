@@ -13,6 +13,8 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconUserPlus,
+    IconUserCheck,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -37,6 +39,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
+    { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -54,6 +57,9 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 ];
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    { label: "Advisors", to: "/advisors", icon: IconUsers },
+    { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
@@ -106,7 +112,14 @@ export function Sidebar() {
     }
 
     return (
-        <Flex direction="column" bg="white" w={248} px={16} py={20} style={{ borderRadius: 24 }}>
+        <Flex
+            direction="column"
+            bg="white"
+            w={248}
+            px={16}
+            py={20}
+            style={{ borderRadius: 24 }}
+        >
             <Flex align="center" gap={12} pb={20} pl={8}>
                 <ThemeIcon size={40} radius="md" color="brand">
                     <IconSchool size={20} />
@@ -123,7 +136,15 @@ export function Sidebar() {
                 </Box>
             </Flex>
 
-            <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5} pl={12} pb={4}>
+            <Text
+                fz={11}
+                fw={600}
+                c="dimmed"
+                tt="uppercase"
+                lts={0.5}
+                pl={12}
+                pb={4}
+            >
                 Menu
             </Text>
 
@@ -154,7 +175,11 @@ export function Sidebar() {
                             {...sharedProps}
                         />
                     ) : (
-                        <NavLink key={item.label} disabled {...sharedProps} />
+                        <NavLink
+                            key={item.label}
+                            disabled
+                            {...sharedProps}
+                        />
                     );
                 })}
             </Stack>

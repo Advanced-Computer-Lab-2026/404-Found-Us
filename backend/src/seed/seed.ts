@@ -472,7 +472,15 @@ async function main(): Promise<void> {
                 ],
             },
         });
-
+        const advisor4 = await upsertUser({
+            email: "advisor4@guc.edu.eg",
+            fullName: "Advisor Four",
+            role: "Advisor",
+            advisor: {
+                inAdvisingSystem: false,
+                membership: [],
+            },
+        });
         const advising1 = await upsertUser({
             email: "advising1@student.guc.edu.eg",
             fullName: "Advising Student One",
@@ -673,6 +681,7 @@ async function main(): Promise<void> {
             coordinator,
             advisor1,
             advisor2,
+            advisor4,
             advising1,
             advising2,
             advising3,
