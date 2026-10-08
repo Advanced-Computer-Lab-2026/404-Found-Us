@@ -26,11 +26,39 @@ interface NavItem {
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", icon: IconLayoutDashboard },
-    { label: "My schedule", icon: IconCalendar },
+    { label: "My schedule", to: "/schedule", icon: IconCalendar },
+    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
+    { label: "Requests", icon: IconArrowsLeftRight },
+    { label: "Academic record", icon: IconCertificate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Courses", icon: IconBook },
     { label: "Requests", icon: IconArrowsLeftRight },
     { label: "Academic record", icon: IconCertificate },
-    { label: "Wallet & payments", icon: IconWallet },
+    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+];
+
+const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Term Management",
+        to: "/academicterm",
+        icon: IconCalendar,
+    },
+    {
+        label: "Course Catalogue",
+        to: "/courses",
+        icon: IconBook,
+    },
+    
+    { label: "Advising requests", icon: IconArrowsLeftRight },
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
@@ -42,7 +70,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         icon: IconUsers,
     },
     { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", icon: IconCalendar },
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
@@ -75,7 +103,7 @@ export function Sidebar() {
             : user?.role === "Coordinator"
               ? "Coordinator portal"
               : user?.role === "Administrator"
-                ? "Admin portal"
+                ? "Administrator portal"
                 : "Student portal";
 
     async function handleLogout() {
@@ -85,6 +113,7 @@ export function Sidebar() {
 
     return (
         <Flex
+            className="print-hidden"
             direction="column"
             bg="white"
             w={248}
@@ -108,15 +137,7 @@ export function Sidebar() {
                 </Box>
             </Flex>
 
-            <Text
-                fz={11}
-                fw={600}
-                c="dimmed"
-                tt="uppercase"
-                lts={0.5}
-                pl={12}
-                pb={4}
-            >
+            <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5} pl={12} pb={4}>
                 Menu
             </Text>
 
@@ -126,7 +147,8 @@ export function Sidebar() {
 
                     const isActive =
                         item.to != null &&
-                        location.pathname === item.to;
+                        (location.pathname === item.to ||
+                            location.pathname.startsWith(`${item.to}/`));
 
                     const sharedProps = {
                         label: item.label,
@@ -146,11 +168,7 @@ export function Sidebar() {
                             {...sharedProps}
                         />
                     ) : (
-                        <NavLink
-                            key={item.label}
-                            disabled
-                            {...sharedProps}
-                        />
+                        <NavLink key={item.label} disabled {...sharedProps} />
                     );
                 })}
             </Stack>

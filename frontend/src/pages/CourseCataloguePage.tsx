@@ -1,0 +1,459 @@
+import { useEffect, useState } from "react";
+import {
+    ActionIcon,
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Flex,
+    Group,
+    Loader,
+    Modal,
+    NumberInput,
+    Select,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
+import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    createCourse,
+    deleteCourse,
+    listCourses,
+    updateCourse,
+    type Course,
+    type CourseInput,
+    type CourseType,
+    type OfferingSeason,
+} from "../api/courses.ts";
+import { ApiError } from "../api/client.ts";
+import { useAuth } from "../context/AuthContext.tsx";
+
+const COURSE_TYPES: { value: CourseType; label: string }[] = [
+    { value: "core", label: "Core" },
+    { value: "elective", label: "Elective" },
+    { value: "huma", label: "Humanities (Huma)" },
+    { value: "project", label: "Project" },
+];
+
+const OFFERING_SEASONS: { value: OfferingSeason; label: string }[] = [
+    { value: "Winter", label: "Winter" },
+    { value: "Spring", label: "Spring" },
+    { value: "Summer", label: "Summer" },
+];
+
+function emptyForm(): CourseInput {
+    return {
+        courseCode: "",
+        courseName: "",
+        creditHours: 3,
+        courseType: "core",
+        faculty: "MET",
+        recommendedSemester: 1,
+        offeringSeason: "Winter",
+        prerequisites: [],
+    };
+}
+
+function errorMessage(err: unknown, fallback: string): string {
+    return err instanceof ApiError ? err.message : fallback;
+}
+
+export function CourseCataloguePage() {
+    const { user } = useAuth();
+    const isAdmin = user?.role === "Administrator";
+
+    const [courses, setCourses] = useState<Course[] | null>(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
+
+    // Filter states
+    const [search, setSearch] = useState("");
+    const [facultyFilter, setFacultyFilter] = useState<string | null>(null);
+    const [typeFilter, setTypeFilter] = useState<string | null>(null);
+    const [seasonFilter, setSeasonFilter] = useState<string | null>(null);
+
+    // Modal & Form state
+    const [opened, setOpened] = useState(false);
+    const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+    const [formData, setFormData] = useState<CourseInput>(emptyForm);
+    const [prereqInput, setPrereqInput] = useState("");
+    const [formError, setFormError] = useState<string | null>(null);
+    const [saving, setSaving] = useState(false);
+
+    // Delete modal
+    const [deleteModalOpen, setDeleteModalOpen] = useState(false);
+    const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
+    const [deleting, setDeleting] = useState(false);
+
+    function fetchCourses() {
+        setLoading(true);
+        return listCourses({
+            search: search || undefined,
+            faculty: facultyFilter || undefined,
+            courseType: typeFilter || undefined,
+            offeringSeason: seasonFilter || undefined,
+        })
+            .then((res) => {
+                setCourses(res);
+                setError(null);
+            })
+            .catch((err) => setError(errorMessage(err, "Failed to load courses")))
+            .finally(() => setLoading(false));
+    }
+
+    useEffect(() => {
+        void fetchCourses();
+    }, [search, facultyFilter, typeFilter, seasonFilter]);
+
+    function openAddModal() {
+        setFormError(null);
+        setEditingCourse(null);
+        setFormData(emptyForm());
+        setPrereqInput("");
+        setOpened(true);
+    }
+
+    function openEditModal(course: Course) {
+        setFormError(null);
+        setEditingCourse(course);
+        setFormData({
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            creditHours: course.creditHours,
+            courseType: course.courseType,
+            faculty: course.faculty,
+            recommendedSemester: course.recommendedSemester,
+            offeringSeason: course.offeringSeason,
+            prerequisites: [...course.prerequisites],
+        });
+        setPrereqInput(course.prerequisites.join(", "));
+        setOpened(true);
+    }
+
+    function openDeleteModal(course: Course) {
+        setCourseToDelete(course);
+        setDeleteModalOpen(true);
+    }
+
+    async function handleSubmit() {
+        setSaving(true);
+        setFormError(null);
+
+        const prerequisites = prereqInput
+            .split(",")
+            .map((s) => s.trim())
+            .filter((s) => s.length > 0);
+
+        const payload: CourseInput = {
+            ...formData,
+            prerequisites,
+        };
+
+        try {
+            if (editingCourse) {
+                await updateCourse(editingCourse._id, payload);
+                setSuccess(`Course ${payload.courseCode} updated successfully.`);
+            } else {
+                await createCourse(payload);
+                setSuccess(`Course ${payload.courseCode} created successfully.`);
+            }
+            setOpened(false);
+            void fetchCourses();
+        } catch (err) {
+            setFormError(errorMessage(err, "Failed to save course."));
+        } finally {
+            setSaving(false);
+        }
+    }
+
+    async function handleDeleteConfirm() {
+        if (!courseToDelete) return;
+        setDeleting(true);
+        try {
+            await deleteCourse(courseToDelete._id);
+            setSuccess(`Course ${courseToDelete.courseCode} deleted successfully.`);
+            setDeleteModalOpen(false);
+            setCourseToDelete(null);
+            void fetchCourses();
+        } catch (err) {
+            setError(errorMessage(err, "Failed to delete course."));
+        } finally {
+            setDeleting(false);
+        }
+    }
+
+    const typeBadgeColor: Record<CourseType, string> = {
+        core: "blue",
+        elective: "cyan",
+        huma: "grape",
+        project: "orange",
+    };
+
+    return (
+        <Stack gap={24}>
+            <AppHeader
+                title="Course Catalogue"
+                subtitle="Baseline course registry and curriculum catalogue"
+            />
+
+            {error && (
+                <Alert color="red" withCloseButton onClose={() => setError(null)}>
+                    {error}
+                </Alert>
+            )}
+
+            {success && (
+                <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
+                    {success}
+                </Alert>
+            )}
+
+            {/* Controls Bar */}
+            <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
+                <Group gap={12} wrap="wrap">
+                    <TextInput
+                        placeholder="Search by code or title..."
+                        leftSection={<IconSearch size={16} />}
+                        value={search}
+                        onChange={(e) => setSearch(e.currentTarget.value)}
+                        w={260}
+                    />
+                    <Select
+                        placeholder="Faculty"
+                        clearable
+                        data={["MET", "DMET", "General"]}
+                        value={facultyFilter}
+                        onChange={setFacultyFilter}
+                        w={140}
+                    />
+                    <Select
+                        placeholder="Course Type"
+                        clearable
+                        data={COURSE_TYPES}
+                        value={typeFilter}
+                        onChange={setTypeFilter}
+                        w={160}
+                    />
+                    <Select
+                        placeholder="Season"
+                        clearable
+                        data={OFFERING_SEASONS}
+                        value={seasonFilter}
+                        onChange={setSeasonFilter}
+                        w={140}
+                    />
+                </Group>
+
+                {isAdmin && (
+                    <Button leftSection={<IconPlus size={16} />} onClick={openAddModal}>
+                        Add Course
+                    </Button>
+                )}
+            </Flex>
+
+            {/* Courses Table */}
+            <Box bg="white" p={20} style={{ borderRadius: 16 }}>
+                {loading && !courses ? (
+                    <Center py={48}>
+                        <Loader />
+                    </Center>
+                ) : courses && courses.length > 0 ? (
+                    <Table verticalSpacing="sm" highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Code</Table.Th>
+                                <Table.Th>Title</Table.Th>
+                                <Table.Th>Credits</Table.Th>
+                                <Table.Th>Type</Table.Th>
+                                <Table.Th>Faculty</Table.Th>
+                                <Table.Th>Semester</Table.Th>
+                                <Table.Th>Season</Table.Th>
+                                <Table.Th>Prerequisites</Table.Th>
+                                {isAdmin && <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>}
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {courses.map((course) => (
+                                <Table.Tr key={course._id}>
+                                    <Table.Td fw={600}>{course.courseCode}</Table.Td>
+                                    <Table.Td>{course.courseName}</Table.Td>
+                                    <Table.Td>{course.creditHours}</Table.Td>
+                                    <Table.Td>
+                                        <Badge color={typeBadgeColor[course.courseType]} variant="light">
+                                            {course.courseType}
+                                        </Badge>
+                                    </Table.Td>
+                                    <Table.Td>{course.faculty}</Table.Td>
+                                    <Table.Td>Sem {course.recommendedSemester}</Table.Td>
+                                    <Table.Td>{course.offeringSeason}</Table.Td>
+                                    <Table.Td>
+                                        {course.prerequisites.length > 0 ? (
+                                            <Group gap={4}>
+                                                {course.prerequisites.map((prereq) => (
+                                                    <Badge key={prereq} size="xs" variant="outline">
+                                                        {prereq}
+                                                    </Badge>
+                                                ))}
+                                            </Group>
+                                        ) : (
+                                            <Text c="dimmed" fz="xs">None</Text>
+                                        )}
+                                    </Table.Td>
+                                    {isAdmin && (
+                                        <Table.Td style={{ textAlign: "right" }}>
+                                            <Group gap={8} justify="flex-end">
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="blue"
+                                                    onClick={() => openEditModal(course)}
+                                                    title="Edit course"
+                                                >
+                                                    <IconEdit size={16} />
+                                                </ActionIcon>
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="red"
+                                                    onClick={() => openDeleteModal(course)}
+                                                    title="Delete course"
+                                                >
+                                                    <IconTrash size={16} />
+                                                </ActionIcon>
+                                            </Group>
+                                        </Table.Td>
+                                    )}
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                ) : (
+                    <Center py={48}>
+                        <Text c="dimmed">No courses found matching criteria.</Text>
+                    </Center>
+                )}
+            </Box>
+
+            {/* Create / Edit Modal */}
+            <Modal
+                opened={opened}
+                onClose={() => setOpened(false)}
+                title={editingCourse ? `Edit Course: ${editingCourse.courseCode}` : "Create New Course"}
+                size="lg"
+            >
+                <Stack gap={16}>
+                    {formError && <Alert color="red">{formError}</Alert>}
+
+                    <Group grow>
+                        <TextInput
+                            label="Course Code"
+                            placeholder="e.g. CSEN 704"
+                            required
+                            value={formData.courseCode}
+                            onChange={(e) => setFormData({ ...formData, courseCode: e.currentTarget.value })}
+                        />
+                        <TextInput
+                            label="Course Name"
+                            placeholder="e.g. Advanced Computer Lab"
+                            required
+                            value={formData.courseName}
+                            onChange={(e) => setFormData({ ...formData, courseName: e.currentTarget.value })}
+                        />
+                    </Group>
+
+                    <Group grow>
+                        <NumberInput
+                            label="Credit Hours"
+                            required
+                            min={0}
+                            value={formData.creditHours}
+                            onChange={(val) => setFormData({ ...formData, creditHours: Number(val) || 0 })}
+                        />
+                        <Select
+                            label="Course Type"
+                            required
+                            data={COURSE_TYPES}
+                            value={formData.courseType}
+                            onChange={(val) => setFormData({ ...formData, courseType: (val as CourseType) || "core" })}
+                        />
+                    </Group>
+
+                    <Group grow>
+                        <TextInput
+                            label="Faculty / Major"
+                            placeholder="e.g. MET"
+                            required
+                            value={formData.faculty}
+                            onChange={(e) => setFormData({ ...formData, faculty: e.currentTarget.value })}
+                        />
+                        <NumberInput
+                            label="Recommended Semester"
+                            required
+                            min={1}
+                            max={10}
+                            value={formData.recommendedSemester}
+                            onChange={(val) => setFormData({ ...formData, recommendedSemester: Number(val) || 1 })}
+                        />
+                    </Group>
+
+                    <Select
+                        label="Offering Season"
+                        required
+                        data={OFFERING_SEASONS}
+                        value={formData.offeringSeason}
+                        onChange={(val) => setFormData({ ...formData, offeringSeason: (val as OfferingSeason) || "Winter" })}
+                    />
+
+                    <TextInput
+                        label="Prerequisites"
+                        description="Comma-separated course codes, e.g. CSEN 501, CSEN 502"
+                        placeholder="CSEN 501, CSEN 502"
+                        value={prereqInput}
+                        onChange={(e) => setPrereqInput(e.currentTarget.value)}
+                    />
+
+                    <Group justify="flex-end" pt={16}>
+                        <Button variant="default" onClick={() => setOpened(false)}>
+                            Cancel
+                        </Button>
+                        <Button loading={saving} onClick={handleSubmit}>
+                            {editingCourse ? "Save Changes" : "Create Course"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            {/* Delete Confirmation Modal */}
+            <Modal
+                opened={deleteModalOpen}
+                onClose={() => setDeleteModalOpen(false)}
+                title="Confirm Course Deletion"
+            >
+                <Stack gap={16}>
+                    <Text>
+                        Are you sure you want to delete{" "}
+                        <Text span fw={700}>
+                            {courseToDelete?.courseCode} - {courseToDelete?.courseName}
+                        </Text>
+                        ? This action cannot be undone.
+                    </Text>
+
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setDeleteModalOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button color="red" loading={deleting} onClick={handleDeleteConfirm}>
+                            Delete
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+        </Stack>
+    );
+}
+
+export default CourseCataloguePage;
+
