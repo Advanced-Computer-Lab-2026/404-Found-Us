@@ -55,4 +55,5 @@ TermSchema.pre("save", async function (this: HydratedDocument<ITerm>) {
     }
 });
 
-export const Term = mongoose.model<ITerm>("AcademicTerm", TermSchema);
+export type AcademicTermDocument = HydratedDocument<ITerm>;
+export const AcademicTerm = mongoose.model<ITerm>("AcademicTerm", TermSchema);

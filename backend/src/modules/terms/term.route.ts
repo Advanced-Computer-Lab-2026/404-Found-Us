@@ -3,7 +3,7 @@ import mongoose from "mongoose";
 import { TermSchema } from "../../../../shared/src/schemas/term.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
-import { Term } from "./AcademicTerm.js";
+import { AcademicTerm } from "./AcademicTerm.js";
 
 export const termRouter = Router();
 
@@ -23,14 +23,15 @@ function handleSaveError(error: unknown, res: any): boolean {
     return false;
 }
 
+
 // GET /academicterm - List terms, or get the active one with ?active=true
 termRouter.get("/", requireAuth, async (req, res, next) => {
     try {
         if (req.query.active === "true") {
-            res.json(await Term.findOne({ isActive: true }));
+            res.json(await AcademicTerm.findOne({ isActive: true }));
             return;
         }
-        res.json(await Term.find().sort({ termStart: -1 }));
+        res.json(await AcademicTerm.find().sort({ termStart: -1 }));
     } catch (error) {
         next(error);
     }
@@ -44,7 +45,7 @@ termRouter.get("/:termId", requireAuth, async (req, res, next) => {
             res.status(404).json({ error: "Invalid Term ID" });
             return;
         }
-        const term = await Term.findById(termId);
+        const term = await AcademicTerm.findById(termId);
         if (!term) {
             res.status(404).json({ error: "Term not found" });
             return;
@@ -64,7 +65,7 @@ termRouter.post("/", requireAuth, requireRole("Administrator"), async (req, res,
             return;
         }
 
-        const term = new Term(parsed.data);
+        const term = new AcademicTerm(parsed.data);
         await term.save();
         res.status(201).json(term);
     } catch (error) {
@@ -81,7 +82,7 @@ termRouter.put("/:termId", requireAuth, requireRole("Administrator"), async (req
             return;
         }
 
-        const term = await Term.findById(termId);
+        const term = await AcademicTerm.findById(termId);
         if (!term) {
             res.status(404).json({ error: "Term not found" });
             return;

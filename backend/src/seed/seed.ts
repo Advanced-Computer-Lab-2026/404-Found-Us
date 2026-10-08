@@ -1,16 +1,14 @@
 import { connectDB, disconnectDB } from "../config/db.js";
 import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
 import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
-import { Course } from "../modules/courses/Course.js";
+import { Course, type CourseData, type CourseDocument } from "../modules/courses/Course.js";
 import { hashSecret } from "../utils/hash.js";
 import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
-import { Course, type ICourse } from "../modules/courses/Course.js";
 import { AcademicRecord } from "../modules/records/AcademicRecord.js";
 import { seedCurrentTerm, seedStudentSchedules } from "./schedule.seed.js";
 import { seedStandardSchedules } from "./standardSchedule.seed.js";
 import { seedWallets } from "./wallet.seed.js";
-
 const SEED_PASSWORD = "Password123!";
 
 type SeedUserInput = Partial<Omit<IUser, "password">> & {
@@ -32,7 +30,7 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
     await user.save();
     return user;
 }
-async function upsertCourse(data: ICourse) {
+async function upsertCourse(data: CourseData): Promise<CourseDocument> {
     const course = await Course.findOneAndUpdate({ courseCode: data.courseCode }, data, {
         upsert: true,
         new: true,
@@ -233,10 +231,10 @@ async function main() {
 
     // Use the current term, creating one for local dev if none exists
     const term =
-        (await AcademicTerm.findOne({ isCurrent: true })) ??
+        (await AcademicTerm.findOne({ isActive: true })) ??
         (await AcademicTerm.findOneAndUpdate(
-            { academicYear: "2026/2027", season: "Winter" },
-            { name: "Winter 2026", isCurrent: true },
+            { academicYear: "2025/2026", season: "Winter" },
+            { name: "Winter 2025", isActive: true },
             { upsert: true, new: true, setDefaultsOnInsert: true },
         ));
 

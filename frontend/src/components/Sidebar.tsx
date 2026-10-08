@@ -53,13 +53,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
-    {
-        label: "Advising students",
-        to: "/advising-students",
-        icon: IconUsers,
-    },
+    
     { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", icon: IconCalendar },
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
@@ -82,10 +78,6 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
-const ADMIN_MENU_ITEMS: NavItem[] = [
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
 
 export function Sidebar() {
     const location = useLocation();

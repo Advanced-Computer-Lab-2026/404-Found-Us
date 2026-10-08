@@ -1,12 +1,14 @@
 import mongoose, { Schema, type HydratedDocument } from "mongoose";
 import type { Course as CourseData } from "@404-found-us/shared/src/schemas/course.js";
 
+export type { CourseData };
 export interface ICourse extends CourseData {
     createdAt: Date;
     updatedAt: Date;
 }
 
 export type CourseDocument = HydratedDocument<ICourse>;
+
 
 const courseSchema = new Schema<ICourse>(
     {

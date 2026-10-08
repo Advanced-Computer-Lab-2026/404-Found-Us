@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconDownload, IconPrinter } from "@tabler/icons-react";
-import type { RegisteredCourse } from "../api/courses.ts";
+import type { RegisteredCourse } from "../api/scheduleCourses.ts";
 import type { WeeklySchedule } from "../api/schedules.ts";
 import { buildSchedulePdf, scheduleFileName } from "../utils/schedulePdf.ts";
 

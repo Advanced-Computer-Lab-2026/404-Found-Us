@@ -1,4 +1,4 @@
-import { Term } from "./AcademicTerm.js";
+import { AcademicTerm } from "./AcademicTerm.js";
 import { isStudentRole, type UserDocument } from "../users/User.js";
 
 export class DeadlineExceededError extends Error {}
@@ -6,7 +6,7 @@ export class DeadlineExceededError extends Error {}
 export async function checkDeadline(user: UserDocument): Promise<void> {
     if (!isStudentRole(user.role)) return; // Administrator, Coordinator, Advisor bypass
 
-    const term = await Term.findOne({ isActive: true });
+    const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) throw new DeadlineExceededError("No active term; this action is currently unavailable");
 
     const isNormal = user.role === "Normal Student";

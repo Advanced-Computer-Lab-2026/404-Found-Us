@@ -135,7 +135,7 @@ async function loadStaffStudentSchedule(
         return { ok: false, status: 403, error: "You can only view advising student schedules" };
     }
 
-    const term = await AcademicTerm.findOne({ isCurrent: true });
+    const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }
@@ -169,7 +169,7 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
             return;
         }
 
-        const term = await AcademicTerm.findOne({ isCurrent: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
         if (!term) {
             res.status(404).json({ error: "No current academic term is configured" });
             return;
@@ -222,7 +222,7 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
         }
 
         const students = await User.find(filter).sort({ fullName: 1 }).limit(50);
-        const term = await AcademicTerm.findOne({ isCurrent: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
         const schedules = term
             ? await StudentSchedule.find({
                   termId: term._id,

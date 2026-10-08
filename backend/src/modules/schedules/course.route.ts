@@ -10,7 +10,7 @@ import {
 } from "./courseRegistration.js";
 import { loadOwnVisibleSchedule } from "./scheduleQueries.js";
 
-export const courseRouter = Router();
+export const courseScheduleRouter = Router();
 
 const courseParamsSchema = z.object({
     courseId: z.string().trim().min(1).max(40),
@@ -30,7 +30,7 @@ function presentTerm(term: { _id: unknown; name: string; academicYear: string; s
  * The signed-in student's registered courses for the current term, with the
  * credit hours per course and the total registered credit hours.
  */
-courseRouter.get("/registered", requireAuth, async (req, res, next) => {
+courseScheduleRouter.get("/registered", requireAuth, async (req, res, next) => {
     try {
         const lookup = await loadOwnVisibleSchedule(req.user!);
         if (!lookup.ok) {
@@ -61,7 +61,7 @@ courseRouter.get("/registered", requireAuth, async (req, res, next) => {
  * The student's assigned sessions for one registered course, categorised into
  * lecture / tutorial / lab with time, location and instructor.
  */
-courseRouter.get(
+courseScheduleRouter.get(
     "/registered/:courseId/sessions",
     requireAuth,
     validate({ params: courseParamsSchema }),
