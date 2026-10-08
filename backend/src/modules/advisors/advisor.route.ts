@@ -5,7 +5,7 @@ import { User } from "../users/User.js";
 import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
-
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -31,7 +31,7 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         const major = req.query.major?.toString().trim();
         const advisingReason = req.query.advisingReason?.toString().trim();
         const scheduleStatus = req.query.scheduleStatus?.toString().trim();
-
+        const pendingRequestType = req.query.pendingRequestType?.toString().trim();
         const filter: any = {
             role: "Advising Student",
         };
@@ -73,7 +73,10 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         if (scheduleStatus) {
             filter["student.workflow.status"] = scheduleStatus;
         }
-
+                // Req 52: Filter by pending-request type
+        if (pendingRequestType) {
+            filter["student.workflow.pendingRequestTypes"] = pendingRequestType;
+        }
         const students = await User.find(filter).populate(
             "student.assignedAdvisorId",
             "fullName email",
@@ -247,7 +250,14 @@ advisorRouter.get(
             const records = await AcademicRecord.find({
                 student: student._id,
             });
+            const approvedRemovals = await MandatoryCourseRemovalRequest.find({
+            student: student._id,
+            status: "Approved",
+        }).select("course");
 
+            const removedCourseIds = new Set(
+                approvedRemovals.map((request) => request.course.toString())
+            );
             // A course the student later passed (or is taking now) is no
             // longer a candidate.
             const resolvedCourseIds = new Set(
@@ -272,7 +282,8 @@ advisorRouter.get(
 
                 const courseId = record.course.toString();
 
-                if (resolvedCourseIds.has(courseId)) {
+                if (resolvedCourseIds.has(courseId)||
+    removedCourseIds.has(courseId)) {
                     continue;
                 }
 

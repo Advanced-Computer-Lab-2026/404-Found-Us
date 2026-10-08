@@ -6,6 +6,7 @@ import { SchedulingPreference } from "../modules/preferences/SchedulingPreferenc
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 import { Course, type ICourse } from "../modules/courses/Course.js";
 import { AcademicRecord } from "../modules/records/AcademicRecord.js";
+import MandatoryCourseRemovalRequest from "../modules/advising_requests/MandatoryCourseRemoval.js";
 const SEED_PASSWORD = "Password123!";
 
 type SeedUserInput = Partial<Omit<IUser, "password">> & {
@@ -109,7 +110,7 @@ async function main() {
             currentSemester: 5,
             academicStanding: "Good Academic Standing",
             assignedAdvisorId: advisor1._id,
-            workflow: { status: "Ready for Student Review" },
+            workflow: { status: "Pending Approval", pendingRequestTypes: ["Slot Change"], blockingStep: "Undeclared Major" },
             advisingReasons: ["Unattended courses"],
         },
     });
@@ -126,7 +127,22 @@ async function main() {
         currentSemester: 6,
         academicStanding: "Good Academic Standing",
         assignedAdvisorId: advisor2._id,
-        workflow: { status: "Not Started" },
+        workflow: { status: "Not Started" , pendingRequestTypes: ["Extra Hours", "Exit Exam"]},
+        advisingReasons: ["Failed courses"],
+    },
+});
+     const advising3 = await upsertUser({
+    email: "advising3@student.guc.edu.eg",
+    fullName: "Advising Student Three",
+    role: "Advising Student",
+    student: {
+        studentId: "64-00005",
+        studentType: "Advising",
+        major: "DMET",
+        currentSemester: 6,
+        academicStanding: "Good Academic Standing",
+        assignedAdvisorId: advisor2._id,
+        workflow: { status: "Not Started" , pendingRequestTypes: ["Mandatory Course Removal"]},
         advisingReasons: ["Failed courses"],
     },
 });
@@ -253,8 +269,24 @@ async function main() {
             { upsert: true },
         );
     }
+    await MandatoryCourseRemovalRequest.findOneAndUpdate(
+    {
+        student: advising1._id,
+        advisor: advisor1._id,
+        course: database._id,
+    },
+    {
+        reason: "Testing mandatory course removal",
+        status: "Approved",
+    },
+    {
+        upsert: true,
+        new: true,
+        setDefaultsOnInsert: true,
+    },
+);
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
-    for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2, normal1, inactive1]) {
+    for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2,advising3, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
     }
 
