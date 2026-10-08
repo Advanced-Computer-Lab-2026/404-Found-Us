@@ -8,6 +8,10 @@ import { ProfilePage } from "./pages/ProfilePage.tsx";
 import { NotificationsPage } from "./pages/NotificationsPage.tsx";
 import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
 import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
+import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
+import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
+import { MyAdvisorPage } from "./pages/MyAdvisorPage.tsx";
+
 export function App() {
     return (
         <AuthProvider>
@@ -26,11 +30,13 @@ export function App() {
                     <Route path="/notifications" element={<NotificationsPage />} />
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
                     <Route
-     path="advising-students/:studentId"
-     element={<AdvisingStudentDetailsPage />}
-   />
+                        path="advising-students/:studentId"
+                        element={<AdvisingStudentDetailsPage />}
+                    />
+                    <Route path="/advisors" element={<AdvisorsPage />} />
+                    <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
+                    <Route path="/my-advisor" element={<MyAdvisorPage />} />
                 </Route>
-                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

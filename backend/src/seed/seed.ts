@@ -98,6 +98,13 @@ async function main() {
             membership: [{ addedAt: new Date(), addedBy: coordinator._id }],
         },
     });
+    // Not in the advising system yet, so the Coordinator can add them (Req 11)
+    const advisor4 = await upsertUser({
+        email: "advisor4@guc.edu.eg",
+        fullName: "Advisor Four",
+        role: "Advisor",
+        advisor: { inAdvisingSystem: false, membership: [] },
+    });
     const advising1 = await upsertUser({
         email: "advising1@student.guc.edu.eg",
         fullName: "Advising Student One",
@@ -113,8 +120,8 @@ async function main() {
             advisingReasons: ["Unattended courses"],
         },
     });
-    
-    
+
+
     const advising2 = await upsertUser({
     email: "advising2@student.guc.edu.eg",
     fullName: "Advising Student Two",
@@ -130,6 +137,21 @@ async function main() {
         advisingReasons: ["Failed courses"],
     },
 });
+    // No advisor assigned yet, so the Coordinator can assign one (Req 14)
+    const advising3 = await upsertUser({
+        email: "advising3@student.guc.edu.eg",
+        fullName: "Advising Student Three",
+        role: "Advising Student",
+        student: {
+            studentId: "64-00005",
+            studentType: "Advising",
+            major: "CS",
+            currentSemester: 4,
+            academicStanding: "Probation",
+            workflow: { status: "Not Started" },
+            advisingReasons: ["Probation"],
+        },
+    });
     const normal1 = await upsertUser({
         email: "normal1@student.guc.edu.eg",
         fullName: "Normal Student One",
@@ -202,7 +224,8 @@ async function main() {
             readAt: new Date(),
         },
     ]);
-    // Use the current term, creating one for local dev if none exists
+    // Use the current term, creating one
+        // Use the current term, creating one for local dev if none exists
     const term =
         (await AcademicTerm.findOne({ isCurrent: true })) ??
         (await AcademicTerm.findOneAndUpdate(
@@ -214,7 +237,8 @@ async function main() {
     if (!term) {
         throw new Error("Could not find or create a current term");
     }
-     await SchedulingPreference.findOneAndUpdate(
+
+    await SchedulingPreference.findOneAndUpdate(
         { student: advising1._id, term: term._id },
         {
             preferredDays: ["Sunday", "Monday", "Tuesday"],
@@ -228,7 +252,8 @@ async function main() {
         },
         { upsert: true },
     );
-        const base = {
+
+    const base = {
         creditHours: 6,
         courseType: "core" as const,
         faculty: "MET",
@@ -240,6 +265,7 @@ async function main() {
     const math = await upsertCourse({ ...base, courseCode: "MATH 501", courseName: "Mathematics V" });
     const networks = await upsertCourse({ ...base, courseCode: "CSEN 503", courseName: "Introduction to Communication Networks" });
     const math401 = await upsertCourse({ ...base, courseCode: "MATH 401", courseName: "Mathematics IV" });
+
     // Advising Student One: one failed, one unattended, one passed
     for (const [course, status, grade] of [
         [database, "failed", "F"],
@@ -253,8 +279,9 @@ async function main() {
             { upsert: true },
         );
     }
+
     console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
-    for (const u of [admin, coordinator, advisor1,advisor2,advisor3, advising1,advising2, normal1, inactive1]) {
+    for (const u of [admin, coordinator, advisor1, advisor2, advisor3, advisor4, advising1, advising2, advising3, normal1, inactive1]) {
         console.log(`  ${u.role.padEnd(17)} ${u.email}${u.isActive ? "" : "  (inactive)"}`);
     }
 
