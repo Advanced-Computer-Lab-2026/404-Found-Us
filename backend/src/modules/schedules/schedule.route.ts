@@ -2,6 +2,7 @@ import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import {
     buildScheduleWeek,
@@ -357,14 +358,12 @@ async function loadPreferencesTerm(
         };
     }
 
-    const term = await AcademicTerm.findOne({ isCurrent: true });
+    const term = await getActiveTerm();
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }
 
-    const isOpen =
-        term.advisingDeadline !== undefined &&
-        Date.now() <= term.advisingDeadline.getTime();
+    const isOpen = isBeforeDeadline(term.advisingDeadline);
 
     return { ok: true, term, isOpen };
 }

@@ -997,7 +997,8 @@ describe("Scheduling preferences (Req 57)", () => {
 
     it("refuses submissions after the advising deadline", async () => {
         const student = await login("advising.prefs@student.guc.edu.eg");
-        await setDeadline(new Date(Date.now() - 60 * 1000));
+        // Deadlines close at the end of their day, so use one from two days ago.
+        await setDeadline(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000));
 
         try {
             const read = await student.get("/api/schedules/me/preferences");
