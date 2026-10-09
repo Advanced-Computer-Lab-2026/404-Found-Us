@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -6,19 +7,19 @@ import {
     Divider,
     Group,
     Loader,
+    Modal,
     NumberInput,
     Paper,
     Select,
     SimpleGrid,
     Stack,
     Text,
-    TextInput,
     TagsInput,
+    TextInput,
 } from "@mantine/core";
 import {
     IconAlertCircle,
     IconPlus,
-    IconTrash,
 } from "@tabler/icons-react";
 
 import {
@@ -41,17 +42,27 @@ interface OfferingFormProps {
     isLoading?: boolean;
 }
 
+type SlotType = "Lecture" | "Tutorial" | "Lab";
+
+type SlotDay =
+    | "Saturday"
+    | "Sunday"
+    | "Monday"
+    | "Tuesday"
+    | "Wednesday"
+    | "Thursday";
+
+type CourseWithHours = Course & {
+    lectureHours?: number | null;
+    tutorialHours?: number | null;
+    labHours?: number | null;
+};
+
 type FormSlot = {
     id: string;
-    type: "Lecture" | "Tutorial" | "Lab";
+    type: SlotType;
     groupNumber: string;
-    day:
-        | "Saturday"
-        | "Sunday"
-        | "Monday"
-        | "Tuesday"
-        | "Wednesday"
-        | "Thursday";
+    day: SlotDay;
     startTime: string;
     endTime: string;
     room: string;
@@ -59,7 +70,9 @@ type FormSlot = {
     assignedCount: number;
 };
 
-const DAYS = [
+const HOURS_PER_SLOT = 2;
+
+const DAYS: SlotDay[] = [
     "Saturday",
     "Sunday",
     "Monday",
@@ -68,13 +81,11 @@ const DAYS = [
     "Thursday",
 ];
 
-const SLOT_TYPES = ["Lecture", "Tutorial", "Lab"];
-
-function createSlot(): FormSlot {
+function createSlot(type: SlotType, groupNumber: string): FormSlot {
     return {
         id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
-        type: "Lecture",
-        groupNumber: "",
+        type,
+        groupNumber,
         day: "Saturday",
         startTime: "",
         endTime: "",
@@ -84,22 +95,58 @@ function createSlot(): FormSlot {
     };
 }
 
+function getSlotCount(hours: number | null | undefined): number {
+    const validHours =
+        typeof hours === "number" && Number.isFinite(hours) && hours > 0
+            ? hours
+            : 0;
+
+    return Math.ceil(validHours / HOURS_PER_SLOT);
+}
+
+function getTutorialSlotCount(course: CourseWithHours): number {
+    const lectureHours = course.lectureHours ?? 0;
+    const tutorialHours = course.tutorialHours ?? 0;
+    const labHours = course.labHours ?? 0;
+
+    // If all hour values are zero, generate one tutorial by default.
+    if (lectureHours === 0 && tutorialHours === 0 && labHours === 0) {
+        return 1;
+    }
+
+    // If lecture, tutorial, and lab are all present, use one tutorial.
+    const allTypesPresent =
+        lectureHours > 0 &&
+        tutorialHours > 0 &&
+        labHours > 0;
+
+    return allTypesPresent ? 1 : getSlotCount(tutorialHours);
+}
+
+
 export default function OfferingForm({
     initialData,
     onSubmit,
     isLoading = false,
 }: OfferingFormProps) {
-    const [courses, setCourses] = useState<Course[]>([]);
+    const [courses, setCourses] = useState<CourseWithHours[]>([]);
     const [terms, setTerms] = useState<Term[]>([]);
 
     const [loadingOptions, setLoadingOptions] = useState(true);
     const [optionsError, setOptionsError] = useState<string | null>(null);
+    const [error, setError] = useState<string | null>(null);
 
     const [course, setCourse] = useState(initialData?.course ?? "");
     const [term, setTerm] = useState(initialData?.term ?? "");
-    const [assignedInstructors, setAssignedInstructors] = useState<string[]>(initialData?.assignedInstructors ?? []);
-    const [eligibleGroups, setEligibleGroups] = useState<string[]>(initialData?.eligibleGroups ?? []);
-    const [isPublished, setIsPublished] = useState(initialData?.isPublished ?? false);
+    const [assignedInstructors, setAssignedInstructors] = useState<string[]>(
+        initialData?.assignedInstructors ?? [],
+    );
+    const [eligibleGroups, setEligibleGroups] = useState<string[]>(
+        initialData?.eligibleGroups ?? [],
+    );
+    const [isPublished, setIsPublished] = useState(
+        initialData?.isPublished ?? false,
+    );
 
     const [slots, setSlots] = useState<FormSlot[]>(
         initialData?.slots?.map((slot) => ({
@@ -112,10 +159,12 @@ export default function OfferingForm({
             room: slot.room,
             maxCapacity: slot.maxCapacity,
             assignedCount: slot.assignedCount,
-        })) ?? [createSlot()],
+        })) ?? [],
     );
 
-    const [error, setError] = useState<string | null>(null);
+    const [addSlotModalOpened, setAddSlotModalOpened] = useState(false);
+    const [newGroupNumber, setNewGroupNumber] = useState<string | number>("");
+    const [generatingSlots, setGeneratingSlots] = useState(false);
 
     useEffect(() => {
         let active = true;
@@ -132,7 +181,7 @@ export default function OfferingForm({
 
                 if (!active) return;
 
-                setCourses(courseData);
+                setCourses(courseData as CourseWithHours[]);
                 setTerms(termData);
             } catch (err: unknown) {
                 if (!active) return;
@@ -156,10 +205,19 @@ export default function OfferingForm({
         };
     }, []);
 
-    const updateSlot = (
-        index: number,
-        changes: Partial<FormSlot>,
-    ) => {
+    const selectedCourse = courses.find((item) => item._id === course);
+
+    const courseOptions = courses.map((item) => ({
+        value: item._id,
+        label: `${item.courseCode} — ${item.courseName}`,
+    }));
+
+    const termOptions = terms.map((item) => ({
+        value: item._id,
+        label: `${item.name} (${item.academicYear})`,
+    }));
+
+    const updateSlot = (index: number, changes: Partial<FormSlot>) => {
         setSlots((current) =>
             current.map((slot, slotIndex) =>
                 slotIndex === index
@@ -169,16 +227,81 @@ export default function OfferingForm({
         );
     };
 
-    const addSlot = () => {
-        setSlots((current) => [...current, createSlot()]);
+    const openAddSlotModal = () => {
+        setError(null);
+
+        if (!course) {
+            setError("Please select a course before adding a group.");
+            return;
+        }
+
+        setNewGroupNumber("");
+        setAddSlotModalOpened(true);
     };
 
-    const removeSlot = (index: number) => {
-        if (slots.length === 1) return;
+    const handleGenerateSlots = () => {
+        setError(null);
 
-        setSlots((current) =>
-            current.filter((_, slotIndex) => slotIndex !== index),
+        if (!selectedCourse) {
+            setError("Please select a valid course first.");
+            return;
+        }
+
+        const groupNumber = String(newGroupNumber).trim();
+
+        if (!groupNumber || !/^\d+$/.test(groupNumber) || Number(groupNumber) < 1) {
+            setError("Enter a valid positive group number.");
+            return;
+        }
+
+        const groupAlreadyExists = slots.some(
+            (slot) => slot.groupNumber === groupNumber,
         );
+
+        if (groupAlreadyExists) {
+            setError(
+                `Group ${groupNumber} already has slots. Choose a different group number.`,
+            );
+            return;
+        }
+
+        
+const lectureCount = getSlotCount(selectedCourse.lectureHours);
+const tutorialCount = getTutorialSlotCount(selectedCourse);
+const labCount = getSlotCount(selectedCourse.labHours);
+
+
+        const totalSlots = lectureCount + tutorialCount + labCount;
+
+        if (totalSlots === 0) {
+            setError(
+                "This course has no lecture, tutorial, or lab hours configured. Update the course before adding a group.",
+            );
+            return;
+        }
+
+        const generatedSlots: FormSlot[] = [
+            ...Array.from(
+                { length: lectureCount },
+                () => createSlot("Lecture", groupNumber),
+            ),
+            ...Array.from(
+                { length: tutorialCount },
+                () => createSlot("Tutorial", groupNumber),
+            ),
+            ...Array.from(
+                { length: labCount },
+                () => createSlot("Lab", groupNumber),
+            ),
+        ];
+
+        setGeneratingSlots(true);
+
+        setSlots((current) => [...current, ...generatedSlots]);
+
+        setGeneratingSlots(false);
+        setAddSlotModalOpened(false);
+        setNewGroupNumber("");
     };
 
     const handleSubmit = async () => {
@@ -195,7 +318,7 @@ export default function OfferingForm({
         }
 
         if (slots.length === 0) {
-            setError("At least one slot is required.");
+            setError("Add at least one group before creating the offering.");
             return;
         }
 
@@ -203,7 +326,7 @@ export default function OfferingForm({
             const slot = slots[i];
 
             if (!slot.groupNumber.trim()) {
-                setError(`Please enter a group number for Slot #${i + 1}.`);
+                setError(`Slot #${i + 1} is missing its group number.`);
                 return;
             }
 
@@ -254,29 +377,16 @@ export default function OfferingForm({
             assignedInstructors,
             eligibleGroups,
             isPublished,
-            slots: slots.map((slot) => ({
-                ...slot,
-            })),
+            slots: slots.map((slot) => ({ ...slot })),
         };
 
         await onSubmit(data);
     };
 
-    const courseOptions = courses.map((item) => ({
-        value: item._id,
-        label: `${item.courseCode} — ${item.courseName}`,
-    }));
-
-    const termOptions = terms.map((item) => ({
-        value: item._id,
-        label: `${item.name} (${item.academicYear})`,
-    }));
-
     if (loadingOptions) {
         return (
             <Stack align="center" py="xl">
                 <Loader size="sm" />
-
                 <Text size="sm" c="dimmed">
                     Loading courses and academic terms...
                 </Text>
@@ -308,16 +418,13 @@ export default function OfferingForm({
                 </Alert>
             )}
 
-            {/* GENERAL INFORMATION */}
-
             <Box>
                 <Text fw={600} size="md">
                     General Information
                 </Text>
-
                 <Text size="sm" c="dimmed" mt={2}>
-                    Select the catalogue course and academic term
-                    for this offering.
+                    Select the catalogue course and academic term for this
+                    offering.
                 </Text>
             </Box>
 
@@ -331,7 +438,7 @@ export default function OfferingForm({
                     value={course}
                     onChange={(value) => setCourse(value ?? "")}
                     data={courseOptions}
-                    disabled={isLoading}
+                    disabled={isLoading || slots.length > 0}
                     nothingFoundMessage="No courses found"
                 />
 
@@ -348,6 +455,14 @@ export default function OfferingForm({
                     nothingFoundMessage="No academic terms found"
                 />
             </SimpleGrid>
+
+            {slots.length > 0 && (
+                <Text size="xs" c="dimmed">
+                    The course cannot be changed after slots have been
+                    generated, because the required slot types and counts
+                    depend on the selected course.
+                </Text>
+            )}
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <TagsInput
@@ -371,199 +486,164 @@ export default function OfferingForm({
 
             <Divider />
 
-            {/* SLOTS */}
-
             <Box>
                 <Group justify="space-between" mb="xs">
                     <Box>
                         <Text fw={600} size="md">
                             Slots
                         </Text>
-
                         <Text size="sm" c="dimmed" mt={2}>
-                            Add the lecture, tutorial, and lab groups
-                            for this offering.
+                            Add a group to automatically generate its required
+                            lecture, tutorial, and lab slots.
                         </Text>
                     </Box>
 
                     <Button
                         variant="light"
                         leftSection={<IconPlus size={16} />}
-                        onClick={addSlot}
-                        disabled={isLoading}
+                        onClick={openAddSlotModal}
+                        disabled={isLoading || !!optionsError}
                     >
                         Add Slot
                     </Button>
                 </Group>
             </Box>
 
-            <Stack gap="md">
-                {slots.map((slot, index) => (
-                    <Paper
-                        key={slot.id ?? index}
-                        withBorder
-                        radius="md"
-                        p="md"
-                    >
-                        <Stack gap="md">
-                            <Group justify="space-between">
-                                <Text fw={600}>
-                                    Slot #{index + 1}
-                                </Text>
+            {slots.length === 0 ? (
+                <Paper withBorder radius="md" p="lg">
+                    <Text size="sm" c="dimmed" ta="center">
+                        No slots have been added. Click Add Slot to choose a
+                        group number and generate its slots.
+                    </Text>
+                </Paper>
+            ) : (
+                <Stack gap="md">
+                    {slots.map((slot, index) => (
+                        <Paper
+                            key={slot.id}
+                            withBorder
+                            radius="md"
+                            p="md"
+                        >
+                            <Stack gap="md">
+                                <Group justify="space-between">
+                                    <Box>
+                                        <Text fw={600}>
+                                            {slot.type} — Group {slot.groupNumber}
+                                        </Text>
+                                        <Text size="xs" c="dimmed">
+                                            Slot #{index + 1}
+                                        </Text>
+                                    </Box>
+                                </Group>
 
-                                <Button
-                                    variant="subtle"
-                                    color="red"
-                                    size="xs"
-                                    leftSection={
-                                        <IconTrash size={15} />
-                                    }
-                                    onClick={() =>
-                                        removeSlot(index)
-                                    }
-                                    disabled={
-                                        slots.length === 1 ||
-                                        isLoading
-                                    }
-                                >
-                                    Remove
-                                </Button>
-                            </Group>
+                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                                    <TextInput
+                                        label="Type"
+                                        value={slot.type}
+                                        readOnly
+                                        disabled
+                                    />
 
-                            <SimpleGrid
-                                cols={{ base: 1, sm: 3 }}
-                            >
-                                <Select
-                                    label="Type"
-                                    data={SLOT_TYPES}
-                                    value={slot.type}
-                                    onChange={(value) =>
-                                        updateSlot(index, {
-                                            type:
-                                                (value as FormSlot["type"]) ??
-                                                "Lecture",
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
+                                    <TextInput
+                                        label="Group"
+                                        value={slot.groupNumber}
+                                        readOnly
+                                        disabled
+                                    />
 
-                                <TextInput
-                                    label="Group"
-                                    placeholder="e.g. 1"
-                                    required
-                                    value={slot.groupNumber}
-                                    onChange={(event) =>
-                                        updateSlot(index, {
-                                            groupNumber:
-                                                event.currentTarget.value,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
+                                    <Select
+                                        label="Day"
+                                        data={DAYS}
+                                        value={slot.day}
+                                        onChange={(value) =>
+                                            updateSlot(index, {
+                                                day: (value as SlotDay) ?? "Saturday",
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </SimpleGrid>
 
-                                <Select
-                                    label="Day"
-                                    data={DAYS}
-                                    value={slot.day}
-                                    onChange={(value) =>
-                                        updateSlot(index, {
-                                            day:
-                                                (value as FormSlot["day"]) ??
-                                                "Saturday",
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
-                            </SimpleGrid>
+                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                                    <TextInput
+                                        label="Room"
+                                        placeholder="e.g. H3"
+                                        required
+                                        value={slot.room}
+                                        onChange={(event) =>
+                                            updateSlot(index, {
+                                                room: event.currentTarget.value,
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
 
-                            <SimpleGrid
-                                cols={{ base: 1, sm: 3 }}
-                            >
-                                <TextInput
-                                    label="Room"
-                                    placeholder="e.g. H3"
-                                    required
-                                    value={slot.room}
-                                    onChange={(event) =>
-                                        updateSlot(index, {
-                                            room: event.currentTarget.value,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
+                                    <TextInput
+                                        label="Start Time"
+                                        type="time"
+                                        required
+                                        value={slot.startTime}
+                                        onChange={(event) =>
+                                            updateSlot(index, {
+                                                startTime: event.currentTarget.value,
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
 
-                                <TextInput
-                                    label="Start Time"
-                                    type="time"
-                                    required
-                                    value={slot.startTime}
-                                    onChange={(event) =>
-                                        updateSlot(index, {
-                                            startTime:
-                                                event.currentTarget.value,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
+                                    <TextInput
+                                        label="End Time"
+                                        type="time"
+                                        required
+                                        value={slot.endTime}
+                                        onChange={(event) =>
+                                            updateSlot(index, {
+                                                endTime: event.currentTarget.value,
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </SimpleGrid>
 
-                                <TextInput
-                                    label="End Time"
-                                    type="time"
-                                    required
-                                    value={slot.endTime}
-                                    onChange={(event) =>
-                                        updateSlot(index, {
-                                            endTime:
-                                                event.currentTarget.value,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
-                            </SimpleGrid>
+                                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                                    <NumberInput
+                                        label="Maximum Capacity"
+                                        required
+                                        min={0}
+                                        value={slot.maxCapacity}
+                                        onChange={(value) =>
+                                            updateSlot(index, {
+                                                maxCapacity:
+                                                    typeof value === "number"
+                                                        ? value
+                                                        : 0,
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
 
-                            <SimpleGrid
-                                cols={{ base: 1, sm: 2 }}
-                            >
-                                <NumberInput
-                                    label="Maximum Capacity"
-                                    required
-                                    min={0}
-                                    value={slot.maxCapacity}
-                                    onChange={(value) =>
-                                        updateSlot(index, {
-                                            maxCapacity:
-                                                typeof value ===
-                                                "number"
-                                                    ? value
-                                                    : 0,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
-
-                                <NumberInput
-                                    label="Assigned Count"
-                                    required
-                                    min={0}
-                                    value={slot.assignedCount}
-                                    onChange={(value) =>
-                                        updateSlot(index, {
-                                            assignedCount:
-                                                typeof value ===
-                                                "number"
-                                                    ? value
-                                                    : 0,
-                                        })
-                                    }
-                                    disabled={isLoading}
-                                />
-                            </SimpleGrid>
-                        </Stack>
-                    </Paper>
-                ))}
-            </Stack>
-
-            {/* SUBMIT */}
+                                    <NumberInput
+                                        label="Assigned Count"
+                                        required
+                                        min={0}
+                                        value={slot.assignedCount}
+                                        onChange={(value) =>
+                                            updateSlot(index, {
+                                                assignedCount:
+                                                    typeof value === "number"
+                                                        ? value
+                                                        : 0,
+                                            })
+                                        }
+                                        disabled={isLoading}
+                                    />
+                                </SimpleGrid>
+                            </Stack>
+                        </Paper>
+                    ))}
+                </Stack>
+            )}
 
             <Group justify="flex-end" mt="sm">
                 <Button
@@ -571,11 +651,73 @@ export default function OfferingForm({
                     loading={isLoading}
                     disabled={loadingOptions || !!optionsError}
                 >
-                    {initialData
-                        ? "Save Changes"
-                        : "Create Offering"}
+                    {initialData ? "Save Changes" : "Create Offering"}
                 </Button>
             </Group>
+
+            <Modal
+                opened={addSlotModalOpened}
+                onClose={() => setAddSlotModalOpened(false)}
+                title="Add Group Slots"
+                centered
+            >
+                <Stack gap="md">
+                    <Text size="sm" c="dimmed">
+                        {selectedCourse
+                            ? `Choose a group number for ${selectedCourse.courseCode}. The required lecture, tutorial, and lab slots will be generated automatically.`
+                            : "Select a course first."}
+                    </Text>
+
+                    <NumberInput
+                        label="Group Number"
+                        placeholder="e.g. 1"
+                        min={1}
+                        allowDecimal={false}
+                        allowNegative={false}
+                        required
+                        value={newGroupNumber}
+                        onChange={setNewGroupNumber}
+                    />
+
+                    {selectedCourse && (
+                        <Paper withBorder radius="md" p="sm">
+                            <Text size="sm" fw={600} mb="xs">
+                                Slots to generate
+                            </Text>
+                            <Text size="sm">
+                                Lectures:{" "}
+                                {getSlotCount(selectedCourse.lectureHours)}
+                            </Text>
+                            
+<Text size="sm">
+    Tutorials: {getTutorialSlotCount(selectedCourse)}
+</Text>
+
+                            <Text size="sm">
+                                Labs:{" "}
+                                {getSlotCount(selectedCourse.labHours)}
+                            </Text>
+                        </Paper>
+                    )}
+
+                    <Group justify="flex-end">
+                        <Button
+                            variant="default"
+                            onClick={() => setAddSlotModalOpened(false)}
+                        >
+                            Cancel
+                        </Button>
+
+                        <Button
+                            onClick={handleGenerateSlots}
+                            loading={generatingSlots}
+                            disabled={!selectedCourse}
+                        >
+                            Generate Slots
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }
