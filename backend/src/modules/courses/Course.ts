@@ -1,25 +1,17 @@
-import mongoose, { type HydratedDocument } from "mongoose";
+import mongoose, { Schema, type HydratedDocument } from "mongoose";
+import type { Course as CourseData } from "@404-found-us/shared/src/schemas/course.js";
 
-export const COURSE_TYPES = ["core", "elective", "huma", "project"] as const;
-export type CourseType = (typeof COURSE_TYPES)[number];
-
-export const OFFERING_SEASONS = ["Winter", "Spring", "Summer"] as const;
-export type OfferingSeason = (typeof OFFERING_SEASONS)[number];
-
-export interface ICourse {
-    courseCode: string;
-    courseName: string;
-    creditHours: number;
-    courseType: CourseType;
-    faculty: string;
-    recommendedSemester: number;
-    offeringSeason: OfferingSeason;
-    prerequisites: string[]; // courseCode values of the prerequisite courses
+export type { CourseData };
+export type { OfferingSeason } from "@404-found-us/shared/src/schemas/course.js";
+export interface ICourse extends CourseData {
+    createdAt: Date;
+    updatedAt: Date;
 }
 
 export type CourseDocument = HydratedDocument<ICourse>;
 
-const courseSchema = new mongoose.Schema<ICourse>(
+
+const courseSchema = new Schema<ICourse>(
     {
         courseCode: {
             type: String,
@@ -27,10 +19,26 @@ const courseSchema = new mongoose.Schema<ICourse>(
             unique: true,
             trim: true,
         },
-        courseName: { type: String, required: true, trim: true },
-        creditHours: { type: Number, required: true, min: 0 },
-        courseType: { type: String, required: true, enum: COURSE_TYPES },
-        faculty: { type: String, required: true, trim: true },
+        courseName: {
+            type: String,
+            required: true,
+            trim: true,
+        },
+        creditHours: {
+            type: Number,
+            required: true,
+            min: 0,
+        },
+        courseType: {
+            type: String,
+            required: true,
+            enum: ["core", "elective", "huma", "project"],
+        },
+        faculty: {
+            type: String,
+            required: true,
+            trim: true,
+        },
         recommendedSemester: {
             type: Number,
             required: true,
@@ -40,11 +48,14 @@ const courseSchema = new mongoose.Schema<ICourse>(
         offeringSeason: {
             type: String,
             required: true,
-            enum: OFFERING_SEASONS,
+            enum: ["Winter", "Spring", "Summer"],
         },
-        prerequisites: { type: [String], default: [] },
+        prerequisites: {
+            type: [String],
+            default: [],
+        },
     },
-    { timestamps: true },
+    { timestamps: true }
 );
 
 export const Course = mongoose.model<ICourse>("Course", courseSchema);

@@ -6,14 +6,17 @@ import {
     type IRequiredSession,
     type IScheduleMeeting,
     type SessionType,
+    TEACHING_DAYS,
 } from "../modules/schedules/StudentSchedule.js";
 
-const csen301 = "Data Structures and Algorithms";
-const math301 = "Mathematics III";
-const elct301 = "Electric Circuits I";
-const csen501 = "Database I";
-const math501 = "Mathematics V (Discrete Math)";
-const csen503 = "Introduction to Communication Networks";
+import { catalogueCourse } from "./courses.seed.js";
+
+const csen301 = catalogueCourse("CSEN 301").courseName;
+const math301 = catalogueCourse("MATH 301").courseName;
+const elct301 = catalogueCourse("ELCT 301").courseName;
+const csen501 = catalogueCourse("CSEN 501").courseName;
+const math501 = catalogueCourse("MATH 501").courseName;
+const csen503 = catalogueCourse("CSEN 503").courseName;
 
 interface CatalogueEntry {
     courseName: string;
@@ -22,50 +25,21 @@ interface CatalogueEntry {
     assistant: string;
 }
 
+// Names and credit hours follow the course catalogue (courses.seed.ts).
+function staffed(courseCode: string, lecturer: string, assistant: string): CatalogueEntry {
+    const { courseName, creditHours } = catalogueCourse(courseCode);
+    return { courseName, creditHours, lecturer, assistant };
+}
+
 export const catalogue: Record<string, CatalogueEntry> = {
-    "CSEN 301": {
-        courseName: csen301,
-        creditHours: 3,
-        lecturer: "Dr. Nada Sharaf",
-        assistant: "Eng. Omar Fathy",
-    },
-    "MATH 301": {
-        courseName: math301,
-        creditHours: 4,
-        lecturer: "Dr. Hassan Zidan",
-        assistant: "Eng. Mariam Saleh",
-    },
-    "ELCT 301": {
-        courseName: elct301,
-        creditHours: 3,
-        lecturer: "Dr. Ayman Bahaa",
-        assistant: "Eng. Youssef Kamal",
-    },
-    "CSEN 501": {
-        courseName: csen501,
-        creditHours: 3,
-        lecturer: "Dr. Wael Fouad",
-        assistant: "Eng. Salma Hany",
-    },
-    "MATH 501": {
-        courseName: math501,
-        creditHours: 3,
-        lecturer: "Dr. Amr Elhelw",
-        assistant: "Eng. Nourhan Adel",
-    },
-    "CSEN 503": {
-        courseName: csen503,
-        creditHours: 3,
-        lecturer: "Dr. Tallal Rashad",
-        assistant: "Eng. Karim Mostafa",
-    },
+    "CSEN 301": staffed("CSEN 301", "Dr. Nada Sharaf", "Eng. Omar Fathy"),
+    "MATH 301": staffed("MATH 301", "Dr. Hassan Zidan", "Eng. Mariam Saleh"),
+    "ELCT 301": staffed("ELCT 301", "Dr. Ayman Bahaa", "Eng. Youssef Kamal"),
+    "CSEN 501": staffed("CSEN 501", "Dr. Wael Fouad", "Eng. Salma Hany"),
+    "MATH 501": staffed("MATH 501", "Dr. Amr Elhelw", "Eng. Nourhan Adel"),
+    "CSEN 503": staffed("CSEN 503", "Dr. Tallal Rashad", "Eng. Karim Mostafa"),
     // Only used by the swap seed, to build a group with one subject too many.
-    "CSEN 401": {
-        courseName: "Computer Programming Lab",
-        creditHours: 3,
-        lecturer: "Dr. Sherif Aly",
-        assistant: "Eng. Hana Gamal",
-    },
+    "CSEN 401": staffed("CSEN 401", "Dr. Sherif Aly", "Eng. Hana Gamal"),
 };
 
 /** Lectures are taught by the course lecturer, tutorials and labs by the TA. */
@@ -272,18 +246,25 @@ const advisingCompleteMeetings: IScheduleMeeting[] = [
 ];
 
 export async function seedCurrentTerm(): Promise<Types.ObjectId> {
+    // Clear the existing current term first.
+    await AcademicTerm.updateMany(
+        { isActive: true },
+        { $set: { isActive: false } },
+    );
+
+   
     const term = await AcademicTerm.findOneAndUpdate(
         { academicYear: "2025/2026", season: "Winter" },
         {
-            name: "Winter 2025/2026",
+            name: "Winter 2025",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: true,
+            isActive: true,
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
 
-    await AcademicTerm.updateMany({ _id: { $ne: term._id } }, { isCurrent: false });
+    await AcademicTerm.updateMany({ _id: { $ne: term._id } }, { isActive: false });
     return term._id;
 }
 
@@ -364,4 +345,104 @@ export async function seedStudentSchedules(input: {
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
+}
+
+const SLOT_TIMES: [string, string][] = [
+    ["08:15", "09:45"],
+    ["10:00", "11:30"],
+    ["11:45", "13:15"],
+    ["13:45", "15:15"],
+    ["15:45", "17:15"],
+];
+
+const LECTURERS = ["Dr. Rimon Elias", "Dr. Mervat Abuelkheir", "Dr. Haythem Ismail", "Dr. Aysha ElSafty", "Dr. Mohamed Karam"];
+const ASSISTANTS = ["Eng. Farida Hamdy", "Eng. Ali Sameh", "Eng. Habiba Nabil", "Eng. Tarek Saad", "Eng. Dina Mounir"];
+
+function roomFor(sessionType: SessionType, index: number): string {
+    if (sessionType === "lecture") return `H${(index % 18) + 1}`;
+    if (sessionType === "tutorial") return `C${(index % 7) + 1}.${201 + (index % 15)}`;
+    return `B${(index % 4) + 1}.${101 + (index % 10)}`;
+}
+
+/**
+ * An advising schedule for the given courses. Session counts follow the
+ * curriculum hours (2 hours = 1 session); sessions are spread across the
+ * teaching week without clashes. `unassigned` sessions are left off the
+ * timetable so a draft can show missing slots.
+ */
+export async function seedAdvisingSchedule(input: {
+    studentId: Types.ObjectId;
+    termId: Types.ObjectId;
+    status: "draft" | "ready_for_review" | "processed";
+    courseCodes: string[];
+    blockingIssues?: string[];
+    unassigned?: { courseCode: string; sessionType: SessionType }[];
+}): Promise<void> {
+    const required: IRequiredSession[] = [];
+    const meetings: IScheduleMeeting[] = [];
+    let slot = 0;
+
+    input.courseCodes.forEach((courseCode, courseIndex) => {
+        const course = catalogueCourse(courseCode);
+        const [lectureHours, tutorialHours, labHours] = course.hours;
+        const counts: [SessionType, number][] = [
+            ["lecture", Math.ceil(lectureHours / 2)],
+            ["tutorial", Math.ceil(tutorialHours / 2)],
+            ["lab", Math.ceil(labHours / 2)],
+        ];
+
+        for (const [sessionType, slotCount] of counts) {
+            if (slotCount === 0) continue;
+            required.push({ courseCode, courseName: course.courseName, sessionType, slotCount });
+
+            const skipped = input.unassigned?.some(
+                (item) => item.courseCode === courseCode && item.sessionType === sessionType,
+            );
+            if (skipped) continue;
+
+            for (let group = 1; group <= slotCount; group += 1) {
+                const times = SLOT_TIMES[Math.floor(slot / TEACHING_DAYS.length)];
+                if (!times) throw new Error(`Too many sessions to fit a week: ${input.courseCodes.join(", ")}`);
+                const [startTime, endTime] = times;
+
+                meetings.push({
+                    courseCode,
+                    courseName: course.courseName,
+                    sessionType,
+                    groupNumber: group,
+                    day: TEACHING_DAYS[slot % TEACHING_DAYS.length]!,
+                    startTime,
+                    endTime,
+                    location: roomFor(sessionType, slot),
+                    instructor:
+                        instructorFor(courseCode, sessionType) ??
+                        (sessionType === "lecture" ? LECTURERS : ASSISTANTS)[courseIndex % 5],
+                });
+                slot += 1;
+            }
+        }
+    });
+
+    await StudentSchedule.findOneAndUpdate(
+        { studentId: input.studentId, termId: input.termId },
+        {
+            studentId: input.studentId,
+            termId: input.termId,
+            kind: "advising",
+            status: input.status,
+            blockingIssues: input.blockingIssues ?? [],
+            registeredCourses: input.courseCodes.map((courseCode) => {
+                const { courseName, creditHours } = catalogueCourse(courseCode);
+                return { courseCode, courseName, creditHours };
+            }),
+            requiredSessions: required,
+            meetings,
+        },
+        { upsert: true, returnDocument: "after", setDefaultsOnInsert: true, runValidators: true },
+    );
+}
+
+/** Removes this term's schedules for students who should have none yet. */
+export async function clearSchedules(studentIds: Types.ObjectId[], termId: Types.ObjectId): Promise<void> {
+    await StudentSchedule.deleteMany({ studentId: { $in: studentIds }, termId });
 }
