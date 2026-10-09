@@ -22,6 +22,7 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconList,
     IconUserCog,
     IconTemplate,
     IconLayoutSidebarLeftCollapse,
@@ -62,11 +63,15 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/academicterm",
         icon: IconCalendar,
     },
-    {
+    
+        {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
     },
+
+    { label: "Student Directory", to: "/students", icon: IconList },
+
     {
         label: "Course Offerings",
         to: "/course-offerings",
@@ -110,10 +115,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBell,
     },
 
-    //{ label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    //{ label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
+   
 ];
 
 
@@ -134,6 +136,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },

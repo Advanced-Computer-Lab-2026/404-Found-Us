@@ -18,6 +18,8 @@ import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
+import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
+import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 
 export function App() {
@@ -65,6 +67,8 @@ export function App() {
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
                     <Route path="/wallet" element={<WalletPage />} />
+                    <Route path="/students" element={<StudentDirectoryPage />} />
+                    <Route path="/students/:studentId" element={<StudentDetailsPage />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
