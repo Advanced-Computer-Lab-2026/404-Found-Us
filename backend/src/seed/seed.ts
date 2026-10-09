@@ -176,7 +176,7 @@ async function main(): Promise<void> {
                     // Schedule released for review; asked to move a tutorial.
                     workflow: {
                         status: "Change Request Pending",
-                        blockingStep: "Advisor decision: slot change (CSEN 501 tutorial)",
+                        blockingStep: "Unsubmitted schedule",
                         pendingRequestTypes: ["Slot Change"],
                     },
                     advisingReasons: ["Unattended courses"],
@@ -231,7 +231,7 @@ async function main(): Promise<void> {
                     // Draft schedule; asked to drop the mandatory CSEN 605.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Coordinator approval: mandatory course removal (CSEN 605)",
+                        blockingStep: "Failed courses",
                         pendingRequestTypes: ["Mandatory Course Removal"],
                     },
                     advisingReasons: ["Probation", "Failed courses"],
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
                     // Processed schedule; senior student with two open requests.
                     workflow: {
                         status: "Change Request Pending",
-                        blockingStep: "Advisor decision: slot change (CSEN 901 tutorial) and exit exam request",
+                        blockingStep: "Unpaid Financial Penalty",
                         pendingRequestTypes: ["Slot Change", "Exit Exam"],
                     },
                     advisingReasons: ["Unattended courses"],
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
                     // and to move a tutorial.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Coordinator approval: extra hours (DE 202, 4 credit hours); advisor decision: slot change (MATH 203 tutorial)",
+                        blockingStep: "Undeclared Major",
                         pendingRequestTypes: ["Extra Hours", "Slot Change"],
                     },
                     advisingReasons: ["Transfer"],

@@ -22,6 +22,7 @@ export async function startTestServer(): Promise<TestServer> {
 }
 
 export async function stopTestServer(replSet: MongoMemoryReplSet): Promise<void> {
+    await mongoose.connection.close();
     await mongoose.disconnect();
     await replSet.stop();
 }
