@@ -20,6 +20,8 @@ export async function connectDB() {
 
     await mongoose.connect(env.MONGODB_URI);
 
+    console.log("DATABASE:", mongoose.connection.name);
+
     return mongoose.connection;
 }
 

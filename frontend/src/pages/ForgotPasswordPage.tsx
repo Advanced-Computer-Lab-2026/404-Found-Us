@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import {
     Alert,
     Anchor,
@@ -26,8 +26,10 @@ function formatCountdown(seconds: number): string {
 
 export function ForgotPasswordPage() {
     const navigate = useNavigate();
+    const location = useLocation();
+    const prefilledEmail = (location.state as { email?: string } | null)?.email ?? "";
     const [step, setStep] = useState<"request" | "verify">("request");
-    const [email, setEmail] = useState("");
+    const [email, setEmail] = useState(prefilledEmail);
     const [otp, setOtp] = useState("");
     const [newPassword, setNewPassword] = useState("");
     const [confirmPassword, setConfirmPassword] = useState("");

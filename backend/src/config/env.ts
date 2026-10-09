@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const schema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.coerce.number().int().positive().default(5001),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     SESSION_SECRET: z.string().min(1, "SESSION_SECRET is required"),
     SMTP_HOST: z.string().min(1).optional(),
@@ -11,6 +11,7 @@ const schema = z.object({
     SMTP_PASS: z.string().min(1).optional(),
     SMTP_FROM: z.string().min(1).optional(),
     MAIL_TEST_DOMAIN: z.string().min(1).optional(),
+    MAIL_TEST_TO: z.email().optional(),
 });
 
 function loadEnv() {

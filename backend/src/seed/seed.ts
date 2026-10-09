@@ -1,23 +1,6 @@
-import { Types } from "mongoose";
-
 import { connectDB, disconnectDB } from "../config/db.js";
 
-import {
-    AcademicTerm,
-    type AcademicTermDocument,
-    type TermSeason,
-} from "../modules/terms/AcademicTerm.js";
-
-import {
-    Course,
-    type CourseDocument,
-    type OfferingSeason,
-} from "../modules/courses/Course.js";
-
-import {
-    AcademicRecord,
-    type RecordStatus,
-} from "../modules/records/AcademicRecord.js";
+import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 
 import {
     User,
@@ -34,7 +17,11 @@ import {
 import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
 import { hashSecret } from "../utils/hash.js";
 
+import { seedCourseCatalogue } from "./courses.seed.js";
+import { seedAcademicRecords } from "./records.seed.js";
 import {
+    clearSchedules,
+    seedAdvisingSchedule,
     seedCurrentTerm,
     seedStudentSchedules,
 } from "./schedule.seed.js";
@@ -57,17 +44,6 @@ type SeedNotificationInput = {
     readAt?: Date;
 };
 
-type SeedCourseInput = {
-    courseCode: string;
-    courseName: string;
-    creditHours?: number;
-    courseType?: "core" | "elective" | "huma" | "project";
-    faculty?: string;
-    recommendedSemester: number;
-    offeringSeason: OfferingSeason;
-    prerequisites?: string[];
-};
-
 async function upsertUser(
     data: SeedUserInput,
 ): Promise<UserDocument> {
@@ -75,7 +51,8 @@ async function upsertUser(
     let user = await User.findOne({ email: data.email });
 
     if (user) {
-        Object.assign(user, data, { password });
+        // Reset isActive so accounts deactivated while testing come back active.
+        Object.assign(user, { isActive: true, ...data }, { password });
     } else {
         user = new User({ ...data, password });
     }
@@ -109,438 +86,301 @@ async function seedNotificationsIfNone(
     );
 }
 
-async function upsertDemoCourse(
-    data: SeedCourseInput,
-): Promise<CourseDocument> {
-    const course = await Course.findOneAndUpdate(
-        { courseCode: data.courseCode },
-        {
-            $set: {
-                courseName: data.courseName,
-                creditHours: data.creditHours ?? 3,
-                courseType: data.courseType ?? "core",
-                faculty: data.faculty ?? "MET",
-                recommendedSemester: data.recommendedSemester,
-                offeringSeason: data.offeringSeason,
-                prerequisites: data.prerequisites ?? [],
-            },
-        },
-        {
-            upsert: true,
-            new: true,
-            setDefaultsOnInsert: true,
-        },
-    );
-
-    if (!course) {
-        throw new Error(
-            `Could not seed demo course: ${data.courseCode}`,
-        );
-    }
-
-    return course;
-}
-
-async function upsertHistoricalTerm(
-    academicYear: string,
-    season: TermSeason,
-): Promise<AcademicTermDocument> {
-    let term = await AcademicTerm.findOne({
-        academicYear,
-        season,
-    });
-
-    if (!term) {
-        term = new AcademicTerm({
-            name: `${season} ${academicYear}`,
-            academicYear,
-            season,
-            isCurrent: false,
-        });
-    } else {
-        if (term.isCurrent) {
-            throw new Error(
-                `Cannot use the current term as a historical term: ${term.name}`,
-            );
-        }
-
-        term.name = `${season} ${academicYear}`;
-    }
-
-    await term.save();
-
-    return term;
-}
-
-async function createAcademicResult(
-    student: UserDocument,
-    course: CourseDocument,
-    term: AcademicTermDocument,
-    status: RecordStatus,
-    grade?: string,
-): Promise<void> {
-    const record = new AcademicRecord({
-        student: student._id,
-        course: course._id,
-        term: term._id,
-        status,
-    });
-
-    if (grade !== undefined) {
-        record.grade = grade;
-    }
-
-    await record.save();
-}
-
-async function seedStudentTwoAcademicData(
-    student: UserDocument,
-    currentTermId: Types.ObjectId,
-): Promise<void> {
-    const currentTerm = await AcademicTerm.findById(currentTermId);
-
-    if (!currentTerm) {
-        throw new Error("Current academic term not found.");
-    }
-
-    const courseDefinitions: SeedCourseInput[] = [
-        {
-            courseCode: "DMET 501",
-            courseName: "Media Engineering Fundamentals",
-            recommendedSemester: 5,
-            offeringSeason: "Winter",
-            prerequisites: [],
-        },
-        {
-            courseCode: "DMET 502",
-            courseName: "Object-Oriented Programming",
-            recommendedSemester: 5,
-            offeringSeason: "Spring",
-            prerequisites: ["DMET 501"],
-        },
-        {
-            courseCode: "DMET 503",
-            courseName: "Computer Graphics",
-            recommendedSemester: 5,
-            offeringSeason: "Summer",
-            prerequisites: ["DMET 501"],
-        },
-        {
-            courseCode: "DMET 601",
-            courseName: "Web Development",
-            recommendedSemester: 6,
-            offeringSeason: "Winter",
-            prerequisites: ["DMET 502"],
-        },
-        {
-            courseCode: "DMET 602",
-            courseName: "Multimedia Systems",
-            recommendedSemester: 6,
-            offeringSeason: "Winter",
-            prerequisites: ["DMET 503"],
-        },
-        {
-            courseCode: "DMET 701",
-            courseName: "Advanced Web Development",
-            recommendedSemester: 7,
-            offeringSeason: "Spring",
-            prerequisites: ["DMET 601"],
-        },
-        {
-            courseCode: "DMET 702",
-            courseName: "Advanced Computer Graphics",
-            recommendedSemester: 7,
-            offeringSeason: "Winter",
-            prerequisites: ["DMET 602"],
-        },
-        {
-            courseCode: "DMET 801",
-            courseName: "Senior Project",
-            recommendedSemester: 8,
-            offeringSeason: "Summer",
-            prerequisites: ["DMET 701", "DMET 702"],
-        },
-    ];
-
-    const courses = new Map<string, CourseDocument>();
-
-    for (const definition of courseDefinitions) {
-        const course = await upsertDemoCourse(definition);
-        courses.set(definition.courseCode, course);
-    }
-
-    function getCourse(courseCode: string): CourseDocument {
-        const course = courses.get(courseCode);
-
-        if (!course) {
-            throw new Error(`Seeded course not found: ${courseCode}`);
-        }
-
-        return course;
-    }
-
-    const currentStartYear = Number(
-        currentTerm.academicYear.slice(0, 4),
-    );
-
-    if (!Number.isInteger(currentStartYear)) {
-        throw new Error("Current academic year is invalid.");
-    }
-
-    const previousAcademicYear =
-        `${currentStartYear - 1}/${currentStartYear}`;
-
-    const winter = await upsertHistoricalTerm(
-        previousAcademicYear,
-        "Winter",
-    );
-
-    const spring = await upsertHistoricalTerm(
-        previousAcademicYear,
-        "Spring",
-    );
-
-    const summer = await upsertHistoricalTerm(
-        previousAcademicYear,
-        "Summer",
-    );
-
-    const firstMakeup = await upsertHistoricalTerm(
-        previousAcademicYear,
-        "First Makeup",
-    );
-
-    const secondMakeup = await upsertHistoricalTerm(
-        previousAcademicYear,
-        "Second Makeup",
-    );
-
-    // Replace only Student Two's records for these demo courses.
-    // This removes conflicting records from the previous seed.
-    await AcademicRecord.deleteMany({
-        student: student._id,
-        course: {
-            $in: Array.from(courses.values()).map(
-                (course) => course._id,
-            ),
-        },
-    });
-
-    // Completed course: failed in Winter, passed in First Makeup.
-    await createAcademicResult(
-        student,
-        getCourse("DMET 501"),
-        winter,
-        "failed",
-        "F",
-    );
-
-    await createAcademicResult(
-        student,
-        getCourse("DMET 501"),
-        firstMakeup,
-        "completed",
-        "C",
-    );
-
-    // Completed course: passed in Spring.
-    await createAcademicResult(
-        student,
-        getCourse("DMET 502"),
-        spring,
-        "completed",
-        "B+",
-    );
-
-    // Completed course: failed in Summer, passed in Second Makeup.
-    await createAcademicResult(
-        student,
-        getCourse("DMET 503"),
-        summer,
-        "failed",
-        "F",
-    );
-
-    await createAcademicResult(
-        student,
-        getCourse("DMET 503"),
-        secondMakeup,
-        "completed",
-        "B",
-    );
-
-    // Current courses: no final grades.
-    await createAcademicResult(
-        student,
-        getCourse("DMET 601"),
-        currentTerm,
-        "current",
-    );
-
-    await createAcademicResult(
-        student,
-        getCourse("DMET 602"),
-        currentTerm,
-        "current",
-    );
-
-    // DMET 701, DMET 702 and DMET 801 have no records.
-    // Academic History therefore shows them as remaining courses.
-
-    const completedRecords = await AcademicRecord.find({
-        student: student._id,
-        status: "completed",
-    });
-
-    const completedCourseIds = Array.from(
-        new Set(
-            completedRecords.map(
-                (record: { course: Types.ObjectId }) => record.course.toString(),
-            ),
-        ),
-    );
-
-    const completedCourses = await Course.find({
-        _id: {
-            $in: completedCourseIds,
-        },
-    });
-
-    const completedHours = completedCourses.reduce(
-        (total, course) => total + course.creditHours,
-        0,
-    );
-
-    await User.updateOne(
-        {
-            _id: student._id,
-        },
-        {
-            $set: {
-                "student.completedHours": completedHours,
-            },
-        },
-    );
-
-    console.log(
-        `Student Two academic data seeded. Completed hours: ${completedHours}`,
-    );
-}
-
 async function main(): Promise<void> {
     await connectDB();
 
     try {
         const admin = await upsertUser({
             email: "admin@guc.edu.eg",
-            fullName: "System Administrator",
+            fullName: "Mostafa Kamal",
             role: "Administrator",
         });
 
         const coordinator = await upsertUser({
             email: "coordinator@guc.edu.eg",
-            fullName: "Coordinator One",
+            fullName: "Rania Abdelrahman",
             role: "Coordinator",
         });
 
-        const advisor1 = await upsertUser({
-            email: "advisor1@guc.edu.eg",
-            fullName: "Advisor One",
-            role: "Advisor",
-            advisor: {
-                inAdvisingSystem: true,
-                membership: [
+        // Five advisors, all in the advising system.
+        const advisorNames = [
+            "Dr. Ahmed Hassan",
+            "Dr. Mervat Abuelkheir",
+            "Dr. Haythem Ismail",
+            "Dr. Rimon Elias",
+            "Dr. Nourhan Ehab",
+        ];
+
+        const advisors: UserDocument[] = [];
+
+        for (const [index, fullName] of advisorNames.entries()) {
+            advisors.push(
+                await upsertUser({
+                    email: `advisor${index + 1}@guc.edu.eg`,
+                    fullName,
+                    role: "Advisor",
+                    advisor: {
+                        inAdvisingSystem: true,
+                        membership: [
+                            {
+                                addedAt: new Date(),
+                                addedBy: coordinator._id,
+                            },
+                        ],
+                    },
+                }),
+            );
+        }
+
+        const [advisor1, advisor2, advisor3, advisor4, advisor5] =
+            advisors as [
+                UserDocument,
+                UserDocument,
+                UserDocument,
+                UserDocument,
+                UserDocument,
+            ];
+
+        function assignedTo(advisor: UserDocument) {
+            return {
+                assignedAdvisorId: advisor._id,
+                advisorHistory: [
                     {
-                        addedAt: new Date(),
-                        addedBy: coordinator._id,
+                        advisorId: advisor._id,
+                        assignedBy: coordinator._id,
+                        assignedAt: new Date(),
                     },
                 ],
-            },
-        });
+            };
+        }
 
-        const advisor2 = await upsertUser({
-            email: "advisor2@guc.edu.eg",
-            fullName: "Advisor Two",
-            role: "Advisor",
-            advisor: {
-                inAdvisingSystem: true,
-                membership: [
-                    {
-                        addedAt: new Date(),
-                        addedBy: coordinator._id,
+        // Ten advising students. GPA uses the German scale
+        // (0.7 best, 5.0 worst); Probation students sit above 3.7.
+        // currentSemester is the study group (1st, 2nd, ... semester).
+        // Faculty is MET for everyone; the user model has no field for it.
+        // advising1-3 keep their IDs and workflow states because the
+        // schedule, wallet and preference seeds depend on them.
+        const advisingSeeds: SeedUserInput[] = [
+            {
+                email: "advising1@student.guc.edu.eg",
+                fullName: "Youssef Ahmed Mansour",
+                role: "Advising Student",
+                student: {
+                    studentId: "64-00001",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 5,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.45,
+                    ...assignedTo(advisor1),
+                    // Schedule released for review; asked to move a tutorial.
+                    workflow: {
+                        status: "Change Request Pending",
+                        blockingStep: "Unsubmitted schedule",
+                        pendingRequestTypes: ["Slot Change"],
                     },
-                ],
-            },
-        });
-        const advisor4 = await upsertUser({
-            email: "advisor4@guc.edu.eg",
-            fullName: "Advisor Four",
-            role: "Advisor",
-            advisor: {
-                inAdvisingSystem: false,
-                membership: [],
-            },
-        });
-        const advising1 = await upsertUser({
-            email: "advising1@student.guc.edu.eg",
-            fullName: "Advising Student One",
-            role: "Advising Student",
-            student: {
-                studentId: "64-00001",
-                studentType: "Advising",
-                major: "CS",
-                currentSemester: 5,
-                academicStanding: "Good Academic Standing",
-                assignedAdvisorId: advisor1._id,
-                workflow: {
-                    status: "Ready for Student Review",
+                    advisingReasons: ["Unattended courses"],
                 },
-                advisingReasons: ["Unattended courses"],
             },
-        });
+            {
+                email: "advising2@student.guc.edu.eg",
+                fullName: "Malak Tarek Abdelaziz",
+                role: "Advising Student",
+                student: {
+                    studentId: "64-00004",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 6,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 3.0,
+                    // Recalculated by seedStudentTwoAcademicData.
+                    completedHours: 18,
+                    ...assignedTo(advisor2),
+                    workflow: { status: "Draft" },
+                    advisingReasons: ["Failed courses"],
+                },
+            },
+            {
+                email: "advising3@student.guc.edu.eg",
+                fullName: "Omar Khaled Farouk",
+                role: "Advising Student",
+                student: {
+                    studentId: "64-00005",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 5,
+                    academicStanding: "Probation",
+                    gpa: 3.85,
+                    ...assignedTo(advisor1),
+                    workflow: { status: "Draft" },
+                    advisingReasons: ["Probation", "Unattended courses"],
+                },
+            },
+            {
+                email: "advising4@student.guc.edu.eg",
+                fullName: "Nour Hesham Elsayed",
+                role: "Advising Student",
+                student: {
+                    studentId: "61-04217",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 7,
+                    academicStanding: "Probation",
+                    gpa: 4.05,
+                    ...assignedTo(advisor3),
+                    // Draft schedule; asked to drop the mandatory CSEN 605.
+                    workflow: {
+                        status: "Pending Approval",
+                        blockingStep: "Failed courses",
+                        pendingRequestTypes: ["Mandatory Course Removal"],
+                    },
+                    advisingReasons: ["Probation", "Failed courses"],
+                },
+            },
+            {
+                email: "advising5@student.guc.edu.eg",
+                fullName: "Ahmed Mahmoud Shawky",
+                role: "Advising Student",
+                student: {
+                    studentId: "58-11032",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 9,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.1,
+                    ...assignedTo(advisor4),
+                    // Processed schedule; senior student with two open requests.
+                    workflow: {
+                        status: "Change Request Pending",
+                        blockingStep: "Unpaid Financial Penalty",
+                        pendingRequestTypes: ["Slot Change", "Exit Exam"],
+                    },
+                    advisingReasons: ["Unattended courses"],
+                },
+            },
+            {
+                email: "advising6@student.guc.edu.eg",
+                fullName: "Salma Wael Ibrahim",
+                role: "Advising Student",
+                student: {
+                    studentId: "67-02561",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 2,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 1.4,
+                    ...assignedTo(advisor5),
+                    // Processed schedule; asked to add DE 202 as extra hours
+                    // and to move a tutorial.
+                    workflow: {
+                        status: "Pending Approval",
+                        blockingStep: "Undeclared Major",
+                        pendingRequestTypes: ["Extra Hours", "Slot Change"],
+                    },
+                    advisingReasons: ["Transfer"],
+                },
+            },
+            {
+                email: "advising7@student.guc.edu.eg",
+                fullName: "Karim Sherif Naguib",
+                role: "Advising Student",
+                student: {
+                    studentId: "64-07784",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 4,
+                    academicStanding: "Probation",
+                    gpa: 3.92,
+                    ...assignedTo(advisor2),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Probation"],
+                },
+            },
+            {
+                // Left without an advisor so the coordinator can assign one.
+                email: "advising8@student.guc.edu.eg",
+                fullName: "Hana Mostafa Rizk",
+                role: "Advising Student",
+                student: {
+                    studentId: "61-09310",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 8,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.8,
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Failed courses", "Unattended courses"],
+                },
+            },
+            {
+                email: "advising9@student.guc.edu.eg",
+                fullName: "Mariam Adel Fawzy",
+                role: "Advising Student",
+                isActive: false,
+                student: {
+                    studentId: "61-05523",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 6,
+                    academicStanding: "Probation",
+                    gpa: 4.3,
+                    ...assignedTo(advisor3),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Probation", "Failed courses"],
+                },
+            },
+            {
+                email: "advising10@student.guc.edu.eg",
+                fullName: "Ziad Amr Elkholy",
+                role: "Advising Student",
+                isActive: false,
+                student: {
+                    studentId: "58-13409",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 10,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.25,
+                    ...assignedTo(advisor4),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Unattended courses"],
+                },
+            },
+        ];
 
-        const advising2 = await upsertUser({
-            email: "advising2@student.guc.edu.eg",
-            fullName: "Advising Student Two",
-            role: "Advising Student",
-            student: {
-                studentId: "64-00004",
-                studentType: "Advising",
-                major: "DMET",
-                currentSemester: 6,
-                academicStanding: "Good Academic Standing",
-                assignedAdvisorId: advisor2._id,
-                workflow: {
-                    status: "Draft",
-                },
-                advisingReasons: ["Failed courses"],
-                // Demo GPA; this seed does not calculate GPA.
-                gpa: 3.0,
-                completedHours: 18,
-            },
-        });
+        const advisingStudents: UserDocument[] = [];
 
-        const advising3 = await upsertUser({
-            email: "advising3@student.guc.edu.eg",
-            fullName: "Advising Student Three",
-            role: "Advising Student",
-            student: {
-                studentId: "64-00005",
-                studentType: "Advising",
-                major: "CS",
-                currentSemester: 5,
-                academicStanding: "Good Academic Standing",
-                assignedAdvisorId: advisor1._id,
-                workflow: {
-                    status: "Draft",
-                },
-                advisingReasons: ["Unattended courses"],
-            },
-        });
+        for (const seedInput of advisingSeeds) {
+            advisingStudents.push(await upsertUser(seedInput));
+        }
+
+        const [
+            advising1,
+            advising2,
+            advising3,
+            advising4,
+            advising5,
+            advising6,
+            advising7,
+            advising8,
+            advising9,
+            advising10,
+        ] = advisingStudents as [
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+        ];
 
         const normal1 = await upsertUser({
             email: "normal1@student.guc.edu.eg",
-            fullName: "Normal Student One",
+            fullName: "Laila Hossam Eldin",
             role: "Normal Student",
             student: {
                 studentId: "64-00002",
@@ -548,6 +388,7 @@ async function main(): Promise<void> {
                 major: "CS",
                 currentSemester: 3,
                 academicStanding: "Good Academic Standing",
+                gpa: 1.75,
                 workflow: {
                     status: "Schedule Assigned",
                 },
@@ -556,7 +397,7 @@ async function main(): Promise<void> {
 
         const inactive1 = await upsertUser({
             email: "inactive1@student.guc.edu.eg",
-            fullName: "Inactive Student One",
+            fullName: "Seif Ayman Lotfy",
             role: "Normal Student",
             isActive: false,
             student: {
@@ -622,9 +463,7 @@ async function main(): Promise<void> {
             {
                 _id: {
                     $in: [
-                        advising1._id,
-                        advising2._id,
-                        advising3._id,
+                        ...advisingStudents.map((student) => student._id),
                         normal1._id,
                         inactive1._id,
                     ],
@@ -637,11 +476,15 @@ async function main(): Promise<void> {
             },
         );
 
-        await seedStudentTwoAcademicData(
-            advising2,
-            termId,
-        );
+        const currentTerm = await AcademicTerm.findById(termId);
+        if (!currentTerm) {
+            throw new Error("Current academic term not found.");
+        }
 
+        const courses = await seedCourseCatalogue();
+
+        // Schedules: advising1 (ready for review), advising5 and advising6
+        // (processed); drafts for advising2-4; none for advising7-10.
         await seedStudentSchedules({
             termId,
             normalStudentId: normal1._id,
@@ -649,6 +492,95 @@ async function main(): Promise<void> {
             advisingDraftId: advising2._id,
             advisingCompleteDraftId: advising3._id,
         });
+
+        await seedAdvisingSchedule({
+            studentId: advising4._id,
+            termId,
+            status: "draft",
+            courseCodes: ["CSEN 701", "DMET 702", "DMET 704", "CSEN 605"],
+        });
+
+        await seedAdvisingSchedule({
+            studentId: advising5._id,
+            termId,
+            status: "processed",
+            courseCodes: ["CSEN 901", "CSEN 903", "ELEC 9-I", "ELEC 9-II"],
+        });
+
+        await seedAdvisingSchedule({
+            studentId: advising6._id,
+            termId,
+            status: "processed",
+            courseCodes: ["MATH 203", "PHYS 202", "CSEN 202", "ENGD 301", "ELCT 201", "SM 101"],
+        });
+
+        await clearSchedules(
+            [advising7._id, advising8._id, advising9._id, advising10._id],
+            termId,
+        );
+
+        // Current courses match each student's schedule; failed and
+        // unattended courses feed the mandatory-course candidates.
+        await seedAcademicRecords(currentTerm, courses, [
+            {
+                student: advising1,
+                unattended: ["CSEN 403"],
+                current: ["CSEN 501", "MATH 501", "CSEN 503"],
+            },
+            {
+                student: advising2,
+                failed: ["MATH 501", "CSEN 503"],
+                unattended: ["CSEN 501"],
+                failedThenPassed: ["DMET 501"],
+                current: ["CSEN 501", "MATH 501", "CSEN 503"],
+            },
+            {
+                student: advising3,
+                failed: ["MATH 401"],
+                failedThenPassed: ["CSEN 403"],
+                unattended: ["ELCT 401"],
+                current: ["CSEN 501", "MATH 501", "CSEN 503"],
+            },
+            {
+                student: advising4,
+                failed: ["DMET 603"],
+                failedThenPassed: ["COMM 401"],
+                unattended: ["CSEN 605"],
+                current: ["CSEN 701", "DMET 702", "DMET 704", "CSEN 605"],
+            },
+            {
+                student: advising5,
+                failedThenPassed: ["CSEN 702"],
+                unattended: ["CSEN 703"],
+                current: ["CSEN 901", "CSEN 903", "ELEC 9-I", "ELEC 9-II"],
+            },
+            {
+                student: advising6,
+                current: ["MATH 203", "PHYS 202", "CSEN 202", "ENGD 301", "ELCT 201", "SM 101"],
+            },
+            {
+                student: advising7,
+                failed: ["MATH 301", "PHYSt 301"],
+            },
+            {
+                student: advising8,
+                failed: ["DMET 703"],
+                unattended: ["DMET 706"],
+            },
+            {
+                student: advising9,
+                failed: ["CSEN 501", "CSEN 503"],
+            },
+            {
+                student: advising10,
+                unattended: ["DMET 904"],
+            },
+            {
+                student: normal1,
+                current: ["CSEN 301", "MATH 301", "ELCT 301"],
+            },
+            { student: inactive1 },
+        ]);
 
         await seedWallets({
             advisingStudentId: advising1._id,
@@ -679,12 +611,8 @@ async function main(): Promise<void> {
         const users: UserDocument[] = [
             admin,
             coordinator,
-            advisor1,
-            advisor2,
-            advisor4,
-            advising1,
-            advising2,
-            advising3,
+            ...advisors,
+            ...advisingStudents,
             normal1,
             inactive1,
         ];
@@ -697,63 +625,6 @@ async function main(): Promise<void> {
             console.log(
                 `  ${user.role.padEnd(17)} ${user.email}${inactiveLabel}`,
             );
-        }
-
-        const courseCount = await Course.countDocuments();
-        if (courseCount === 0) {
-            await Course.create([
-                {
-                    courseCode: "CSEN 704",
-                    courseName: "Advanced Computer Lab",
-                    creditHours: 4,
-                    courseType: "core",
-                    faculty: "MET",
-                    recommendedSemester: 7,
-                    offeringSeason: "Winter",
-                    prerequisites: ["CSEN 601", "CSEN 602"],
-                },
-                {
-                    courseCode: "DMET 706",
-                    courseName: "Digital Media Engineering",
-                    creditHours: 4,
-                    courseType: "core",
-                    faculty: "MET",
-                    recommendedSemester: 7,
-                    offeringSeason: "Winter",
-                    prerequisites: ["DMET 502"],
-                },
-                {
-                    courseCode: "CSEN 901",
-                    courseName: "Machine Learning",
-                    creditHours: 3,
-                    courseType: "elective",
-                    faculty: "MET",
-                    recommendedSemester: 9,
-                    offeringSeason: "Winter",
-                    prerequisites: ["CSEN 704"],
-                },
-                {
-                    courseCode: "HUMA 101",
-                    courseName: "Introduction to Humanities",
-                    creditHours: 2,
-                    courseType: "huma",
-                    faculty: "General",
-                    recommendedSemester: 1,
-                    offeringSeason: "Winter",
-                    prerequisites: [],
-                },
-                {
-                    courseCode: "CSEN 1001",
-                    courseName: "Bachelor Project",
-                    creditHours: 6,
-                    courseType: "project",
-                    faculty: "MET",
-                    recommendedSemester: 10,
-                    offeringSeason: "Spring",
-                    prerequisites: [],
-                },
-            ]);
-            console.log("Seeded baseline courses.");
         }
     } finally {
         await disconnectDB();

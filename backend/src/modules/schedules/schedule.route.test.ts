@@ -133,6 +133,24 @@ describe("Weekly schedule (Req 31)", () => {
             studentType: "Advising",
             workflowStatus: "Draft",
         });
+        const advisingAccept = await createUser({
+            email: "advising.accept@student.guc.edu.eg",
+            fullName: "Advising Accept",
+            role: "Advising Student",
+            password,
+            studentId: "64-10007",
+            studentType: "Advising",
+            workflowStatus: "Ready for Student Review",
+        });
+        const advisingChange = await createUser({
+            email: "advising.change@student.guc.edu.eg",
+            fullName: "Advising Change",
+            role: "Advising Student",
+            password,
+            studentId: "64-10008",
+            studentType: "Advising",
+            workflowStatus: "Ready for Student Review",
+        });
 
         await createUser({
             email: "advisor.schedule@guc.edu.eg",
@@ -347,6 +365,31 @@ describe("Weekly schedule (Req 31)", () => {
                 }),
             ],
         });
+
+        const reviewable = {
+            kind: "advising" as const,
+            status: "ready_for_review" as const,
+            blockingIssues: [],
+            requiredSessions: [
+                {
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture" as const,
+                    slotCount: 1,
+                },
+            ],
+            meetings: [
+                meeting({
+                    courseCode: "CSEN 501",
+                    courseName: "Database I",
+                    sessionType: "lecture",
+                    day: "Tuesday",
+                    location: "H2",
+                }),
+            ],
+        };
+        await StudentSchedule.create({ studentId: advisingAccept._id, termId, ...reviewable });
+        await StudentSchedule.create({ studentId: advisingChange._id, termId, ...reviewable });
 
         await StudentSchedule.create({
             studentId: advisingFinal._id,
@@ -625,6 +668,76 @@ describe("Weekly schedule (Req 31)", () => {
                 })
             ).status,
         ).toBe(403);
+    });
+
+    it("lets an advising student accept a completed draft into a processed schedule", async () => {
+        const student = await login("advising.accept@student.guc.edu.eg");
+        const before = await student.get("/api/schedules/me");
+        expect(before.status).toBe(200);
+        expect(before.body.canRespond).toBe(true);
+        expect(before.body.daysOff).toEqual(
+            expect.arrayContaining(["Sunday", "Monday", "Wednesday", "Thursday"]),
+        );
+
+        const accepted = await student.post("/api/schedules/me/accept");
+        expect(accepted.status).toBe(200);
+        expect(accepted.body.status).toBe("processed");
+        expect(accepted.body.statusLabel).toBe("Processed");
+        expect(accepted.body.canRespond).toBe(false);
+
+        const again = await student.post("/api/schedules/me/accept");
+        expect(again.status).toBe(409);
+
+        const saved = await User.findOne({ email: "advising.accept@student.guc.edu.eg" });
+        expect(saved?.student?.workflow.status).toBe("Processed");
+    });
+
+    it("lets an advising student send the draft back with a comment", async () => {
+        const student = await login("advising.change@student.guc.edu.eg");
+        const empty = await student
+            .post("/api/schedules/me/change-request")
+            .send({ comment: "  " });
+        expect(empty.status).toBe(400);
+
+        const sent = await student
+            .post("/api/schedules/me/change-request")
+            .send({ comment: "Please move the Tuesday lecture to Thursday morning." });
+        expect(sent.status).toBe(200);
+        expect(sent.body).toMatchObject({
+            message: "Your change request was sent to your advisor",
+            status: "draft",
+        });
+
+        const hidden = await student.get("/api/schedules/me");
+        expect(hidden.status).toBe(404);
+
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        const draft = await advisor.get("/api/schedules/students/64-10008");
+        expect(draft.status).toBe(200);
+        expect(draft.body.status).toBe("draft");
+        expect(draft.body.statusLabel).toBe("Needs revision");
+        expect(draft.body.canEdit).toBe(true);
+        expect(draft.body.revisionComments).toEqual([
+            expect.objectContaining({
+                body: "Please move the Tuesday lecture to Thursday morning.",
+            }),
+        ]);
+
+        const saved = await User.findOne({ email: "advising.change@student.guc.edu.eg" });
+        expect(saved?.student?.workflow.status).toBe("Change Request Pending");
+    });
+
+    it("refuses review actions from other roles and from schedules that are not ready", async () => {
+        const normal = await login("normal.schedule@student.guc.edu.eg");
+        expect((await normal.post("/api/schedules/me/accept")).status).toBe(403);
+
+        const draft = await login("advising.draft@student.guc.edu.eg");
+        expect(
+            (await draft.post("/api/schedules/me/change-request").send({ comment: "No" })).status,
+        ).toBe(409);
+
+        const advisor = await login("advisor.schedule@guc.edu.eg");
+        expect((await advisor.post("/api/schedules/me/accept")).status).toBe(403);
     });
 
     it("rejects unauthenticated and student access to another student's schedule", async () => {
@@ -997,7 +1110,8 @@ describe("Scheduling preferences (Req 57)", () => {
 
     it("refuses submissions after the advising deadline", async () => {
         const student = await login("advising.prefs@student.guc.edu.eg");
-        await setDeadline(new Date(Date.now() - 60 * 1000));
+        // Deadlines close at the end of their day, so use one from two days ago.
+        await setDeadline(new Date(Date.now() - 2 * 24 * 60 * 60 * 1000));
 
         try {
             const read = await student.get("/api/schedules/me/preferences");
