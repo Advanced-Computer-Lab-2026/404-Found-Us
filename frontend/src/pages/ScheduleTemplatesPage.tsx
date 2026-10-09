@@ -185,6 +185,7 @@ export function ScheduleTemplatesPage() {
     const header = (
         <AppHeader
             title="Schedule Templates"
+            subtitle="Create and manage standard schedule templates for normal students"
         />
     );
 
