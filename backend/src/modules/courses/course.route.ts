@@ -3,9 +3,31 @@ import mongoose from "mongoose";
 import { CourseSchema } from "@404-found-us/shared";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
-import { Course, type ICourse } from "./Course.js";
+import { Course } from "./Course.js";
+import { courseScheduleRouter } from "../schedules/course.route.js";
+import multer from "multer";
+import { importCourses } from "./course.import.controller.js";
 
 export const courseRouter = Router();
+
+const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: { fileSize: 5 * 1024 * 1024 },
+    fileFilter: (req, file, cb) => {
+        const isCsv = file.mimetype === "text/csv" ||
+                      file.mimetype === "application/vnd.ms-excel" ||
+                      file.originalname.endsWith(".csv");
+        if (isCsv) {
+            cb(null, true);
+        } else {
+            cb(new Error("Only CSV files are allowed"));
+        }
+    },
+});
+
+// Mount schedule course registration endpoints (/registered, /registered/:courseId/sessions)
+// before catalogue wildcard routes (/:id) so static paths take priority.
+courseRouter.use(courseScheduleRouter);
 
 function zodMessage(error: { issues: { message: string }[] }): string {
     return error.issues.map((issue) => issue.message).join(". ") || "Invalid course data";
@@ -55,7 +77,8 @@ function normalizeCourseHours<T extends Record<string, unknown>>(data: T) {
 // GET /courses - View all courses with optional filtering
 courseRouter.get("/", requireAuth, async (req, res, next) => {
     try {
-        const filter: Record<string, any> = {};
+        const filter: Record<string, unknown> = {};
+
         if (req.query.search) {
             const search = String(req.query.search).trim();
             filter.$or = [
@@ -109,7 +132,16 @@ courseRouter.get("/", requireAuth, async (req, res, next) => {
     }
 });
 
-// GET /courses/:id - View a course by MongoDB ID or course code
+// POST /courses/import - Administrator imports multiple courses from CSV
+courseRouter.post(
+    "/import",
+    requireAuth,
+    requireRole("Administrator"),
+    upload.single("file"),
+    importCourses
+);
+
+// GET /courses/:id - View details of a specific course by ID or course code
 courseRouter.get("/:id", requireAuth, async (req, res, next) => {
     try {
         const id = String(req.params.id).trim();
@@ -306,7 +338,3 @@ courseRouter.delete("/:id", requireAuth, requireRole("Administrator"), async (re
 });
 
 export default courseRouter;
-
-
-
-

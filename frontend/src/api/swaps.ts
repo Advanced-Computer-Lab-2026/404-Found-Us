@@ -1,5 +1,5 @@
 import { apiRequest } from "./client.ts";
-import type { ScheduleTerm } from "./courses.ts";
+import type { ScheduleTerm } from "./scheduleCourses.ts";
 import type { SessionType } from "./schedules.ts";
 
 export interface GroupSession {

@@ -3,7 +3,7 @@ import mongoose, { Schema, type HydratedDocument } from "mongoose";
 import type { Course as CourseData } from "@404-found-us/shared/src/schemas/course.js";
 
 export type { CourseData };
-
+export type { OfferingSeason } from "@404-found-us/shared/src/schemas/course.js";
 export interface ICourse extends CourseData {
     lectureHours: number;
     tutorialHours: number;

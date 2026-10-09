@@ -33,6 +33,7 @@ import {
     IconCheck,
     IconChevronDown,
     IconChevronRight,
+    IconCircleCheck,
     IconClock,
     IconHourglass,
     IconSearch,
@@ -73,9 +74,10 @@ const ROWS_PER_PAGE_OPTIONS = ["8", "16", "24", "50"];
  * defines them. These values are sent as ?pendingRequestType=...
  */
 const PENDING_REQUEST_TYPES = [
-    { value: "Change Request", label: "Change Request" },
-    { value: "Extra Course Approval", label: "Extra Course Approval" },
-    { value: "Payment Deferral", label: "Payment Deferral" },
+    { value: "Slot Change", label: "Slot Change" },
+    { value: "Extra Hours ", label: "Extra Hours " },
+    { value: "Exit Exam", label: "Exit Exam" },
+    { value: "Mandatory Course Removal", label: "Mandatory Course Removal" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -483,8 +485,32 @@ export function AdvisingStudentsPage() {
                                     label: "Ready for Student Review",
                                 },
                                 {
+                                    value: "Change Request Pending",
+                                    label: "Change Request Pending",
+                                },
+                                {
+                                    value: "Pending Approval",
+                                    label: "Pending Approval",
+                                },
+                                {
+                                    value: "Awaiting Payment Choice",
+                                    label: "Awaiting Payment Choice",
+                                },
+                                {
+                                    value: "Deferred to Next Installment",
+                                    label: "Deferred to Next Installment",
+                                },
+                                {
+                                    value: "Ready to Process",
+                                    label: "Ready to Process",
+                                },
+                                {
                                     value: "Processed",
                                     label: "Processed",
+                                },
+                                {
+                                    value: "Reopened",
+                                    label: "Reopened",
                                 },
                             ]}
                             value={scheduleStatus}
@@ -940,7 +966,7 @@ function StudentRow({
         .join("");
 
     const workflowStatus = student.workflowStatus ?? "Not Started";
-    const blockingStep = student.blockingStep ?? "No blocking step";
+    const blockingStep = student.blockingStep ;
     const reasons = student.advisingReasons ?? [];
 
     return (
@@ -1030,9 +1056,29 @@ function StudentRow({
                     color={getWorkflowColor(workflowStatus)}
                 />
 
-                <Text fz={12} c="dimmed" mt={4} truncate>
-                    {blockingStep}
-                </Text>
+                <Text
+        fz={12}
+        mt={4}
+        c={blockingStep ? "red.7" : "dimmed"}
+        style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+        }}
+        lineClamp={2}
+    >
+        {blockingStep ? (
+            <>
+                <IconAlertCircle size={13} style={{ flexShrink: 0 }} />
+                Blocked · {blockingStep}
+            </>
+        ) : (
+            <>
+                <IconCircleCheck size={13} style={{ flexShrink: 0 }} />
+                No blocking issues
+            </>
+        )}
+    </Text>
             </Box>
 
             {/* Updated */}

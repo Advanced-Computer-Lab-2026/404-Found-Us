@@ -2,11 +2,13 @@ import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import {
     buildScheduleWeek,
     computeBlockingIssues,
     hiddenScheduleMessage,
+    isCompletedDraft,
     missingRequiredSessions,
     scheduleStatusLabel,
     staffCanEditDraft,
@@ -15,10 +17,17 @@ import {
 } from "./scheduleAccess.js";
 import {
     addMeetingBodySchema,
+    changeRequestBodySchema,
     meetingParamsSchema,
+    preferencesBodySchema,
     studentIdParamsSchema,
     updateMeetingBodySchema,
+    type PreferencesBody,
 } from "./schedule.schema.js";
+import {
+    SchedulingPreference,
+    type SchedulingPreferenceDocument,
+} from "../preferences/SchedulingPreference.js";
 import {
     StudentSchedule,
     type IScheduleMeeting,
@@ -62,9 +71,14 @@ function presentSchedule(
         },
         kind: schedule.kind,
         status: schedule.status,
-        statusLabel: scheduleStatusLabel(schedule.status),
+        statusLabel: scheduleStatusLabel(schedule.status, schedule.revisionComments?.length ?? 0),
         readOnly: viewerRole === "Administrator",
         canEdit,
+        canRespond: viewerRole === "Advising Student" && isCompletedDraft(schedule),
+        revisionComments: (schedule.revisionComments ?? []).map((comment) => ({
+            body: comment.body,
+            createdAt: comment.createdAt.toISOString(),
+        })),
         week,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
         meetings: schedule.meetings.map((meeting) => ({
@@ -191,6 +205,266 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
     }
 });
 
+function presentPreferences(preferences: SchedulingPreferenceDocument) {
+    return {
+        preferredDays: preferences.preferredDays,
+        avoidedDays: preferences.avoidedDays,
+        preferredTimeRanges: preferences.preferredTimeRanges,
+        avoidedTimeRanges: preferences.avoidedTimeRanges,
+        preferredGroups: preferences.preferredGroups,
+        desiredDaysOff: preferences.desiredDaysOff,
+        priorityOrder: preferences.priorityOrder,
+        notes: preferences.notes,
+        updatedAt: preferences.updatedAt,
+    };
+}
+
+type UnmetPreference = {
+    preference: "desiredDaysOff" | "avoidedDays" | "avoidedTimeRanges";
+    value: string;
+    sessions: {
+        courseCode: string;
+        sessionType: string;
+        day: string;
+        startTime: string;
+        endTime: string;
+    }[];
+    message: string;
+};
+
+const UNMET_PREFERENCE_LABELS: Record<UnmetPreference["preference"], string> = {
+    desiredDaysOff: "desired day off",
+    avoidedDays: "avoided day",
+    avoidedTimeRanges: "avoided time",
+};
+
+function describeSessions(meetings: IScheduleMeeting[], withTimes: boolean): string {
+    const names = meetings.map(
+        (meeting) =>
+            `${meeting.courseCode} ${meeting.sessionType}` +
+            (withTimes ? ` (${meeting.day} ${meeting.startTime}-${meeting.endTime})` : ""),
+    );
+    if (names.length <= 1) return names.join("");
+    return `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+}
+
+// Req 57: days or times the student asked to avoid that the released schedule
+// still uses. Those sessions cannot be avoided or replaced.
+// Req 58: the same check on the draft, worded for the Advisor or Coordinator.
+// Either way it is a warning only and never blocks a schedule.
+function findUnmetPreferences(
+    preferences: SchedulingPreferenceDocument,
+    meetings: IScheduleMeeting[],
+    audience: "student" | "staff",
+): UnmetPreference[] {
+    const unmet: UnmetPreference[] = [];
+
+    function add(
+        preference: UnmetPreference["preference"],
+        value: string,
+        matches: IScheduleMeeting[],
+        where: string,
+    ) {
+        if (matches.length === 0) return;
+
+        const plural = matches.length > 1;
+        const message =
+            audience === "student"
+                ? `${value}: ${describeSessions(matches, false)} ${plural ? "are" : "is"} scheduled ${where}. ${plural ? "They" : "It"} cannot be avoided or replaced.`
+                : `${value} (${UNMET_PREFERENCE_LABELS[preference]}): ${describeSessions(matches, true)} ${plural ? "are" : "is"} scheduled ${where}.`;
+
+        unmet.push({
+            preference,
+            value,
+            sessions: matches.map((meeting) => ({
+                courseCode: meeting.courseCode,
+                sessionType: meeting.sessionType,
+                day: meeting.day,
+                startTime: meeting.startTime,
+                endTime: meeting.endTime,
+            })),
+            message,
+        });
+    }
+
+    for (const day of preferences.desiredDaysOff) {
+        add(
+            "desiredDaysOff",
+            day,
+            meetings.filter((meeting) => meeting.day === day),
+            "on this day",
+        );
+    }
+
+    for (const day of preferences.avoidedDays) {
+        add(
+            "avoidedDays",
+            day,
+            meetings.filter((meeting) => meeting.day === day),
+            "on this day",
+        );
+    }
+
+    for (const range of preferences.avoidedTimeRanges) {
+        const [start, end] = range.split("-");
+        if (!start || !end) continue;
+
+        add(
+            "avoidedTimeRanges",
+            range,
+            meetings.filter((meeting) => meeting.startTime < end && start < meeting.endTime),
+            "during this time",
+        );
+    }
+
+    return unmet;
+}
+
+// Req 58: an Advisor or Coordinator building an advising draft also sees where
+// it misses the student's preferences. Administrators only read schedules.
+async function presentStaffSchedule(
+    schedule: StudentScheduleDocument,
+    student: UserDocument,
+    term: InstanceType<typeof AcademicTerm>,
+    viewerRole: UserRole,
+) {
+    const view = presentSchedule(schedule, student, term, viewerRole);
+
+    if (
+        (viewerRole !== "Advisor" && viewerRole !== "Coordinator") ||
+        student.role !== "Advising Student"
+    ) {
+        return view;
+    }
+
+    const preferences = await SchedulingPreference.findOne({
+        student: student._id,
+        term: term._id,
+    });
+
+    return {
+        ...view,
+        preferenceConflicts: preferences
+            ? findUnmetPreferences(preferences, schedule.meetings, "staff")
+            : [],
+    };
+}
+
+// Req 57: only an advising student submits preferences, for the current term.
+async function loadPreferencesTerm(
+    viewer: UserDocument,
+): Promise<
+    | { ok: true; term: InstanceType<typeof AcademicTerm>; isOpen: boolean }
+    | { ok: false; status: number; error: string }
+> {
+    if (viewer.role !== "Advising Student" || !viewer.student) {
+        return {
+            ok: false,
+            status: 403,
+            error: "Only advising students can submit scheduling preferences",
+        };
+    }
+
+    const term = await getActiveTerm();
+    if (!term) {
+        return { ok: false, status: 404, error: "No current academic term is configured" };
+    }
+
+    const isOpen = isBeforeDeadline(term.advisingDeadline);
+
+    return { ok: true, term, isOpen };
+}
+
+scheduleRouter.get("/me/preferences", requireAuth, async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        const loaded = await loadPreferencesTerm(viewer);
+        if (!loaded.ok) {
+            res.status(loaded.status).json({ error: loaded.error });
+            return;
+        }
+
+        const { term, isOpen } = loaded;
+        const preferences = await SchedulingPreference.findOne({
+            student: viewer._id,
+            term: term._id,
+        });
+
+        // Only compare against a schedule the student can already see, so a
+        // hidden draft is never revealed.
+        const schedule = preferences
+            ? await StudentSchedule.findOne({ studentId: viewer._id, termId: term._id })
+            : null;
+        const unmetPreferences =
+            preferences && schedule && studentCanViewSchedule(viewer.role, schedule)
+                ? findUnmetPreferences(preferences, schedule.meetings, "student")
+                : [];
+
+        res.json({
+            term: {
+                id: term._id,
+                name: term.name,
+                academicYear: term.academicYear,
+                season: term.season,
+            },
+            advisingDeadline: term.advisingDeadline ?? null,
+            isOpen,
+            preferences: preferences ? presentPreferences(preferences) : null,
+            unmetPreferences,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Preferences are stored for the advisor only. They are never applied
+// automatically, so they cannot override any academic or scheduling rule.
+// TODO: keep preferences out of the draft checks (computeBlockingIssues,
+// missingRequiredSessions) and out of the future mandatory-course,
+// prerequisite, published-offering, capacity, credit-hour and extra-hour
+// checks. Preferred groups should also be checked against the published
+// groups once offerings exist.
+scheduleRouter.put(
+    "/me/preferences",
+    requireAuth,
+    validate({ body: preferencesBodySchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            const loaded = await loadPreferencesTerm(viewer);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            if (!loaded.isOpen) {
+                res.status(403).json({
+                    error: loaded.term.advisingDeadline
+                        ? "The advising deadline has passed"
+                        : "No advising deadline is set for the current term",
+                });
+                return;
+            }
+
+            const body = req.body as PreferencesBody;
+            const preferences = await SchedulingPreference.findOneAndUpdate(
+                { student: viewer._id, term: loaded.term._id },
+                { $set: body },
+                {
+                    upsert: true,
+                    returnDocument: "after",
+                    runValidators: true,
+                    setDefaultsOnInsert: true,
+                },
+            );
+
+            res.json(presentPreferences(preferences));
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
 scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
@@ -243,7 +517,12 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
                     role: student.role,
                     major: student.student?.major,
                     currentSemester: student.student?.currentSemester,
-                    scheduleStatus: schedule ? scheduleStatusLabel(schedule.status) : "No schedule",
+                    scheduleStatus: schedule
+                        ? scheduleStatusLabel(
+                              schedule.status,
+                              schedule.revisionComments?.length ?? 0,
+                          )
+                        : "No schedule",
                     schedulePhase: schedule?.status ?? null,
                     visibleToStudent: schedule
                         ? studentCanViewSchedule(student.role, schedule)
@@ -262,16 +541,121 @@ scheduleRouter.get(
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
-            const loaded = await loadStaffStudentSchedule(
-                req.user!,
-                pathParam(req.params, "studentId"),
-            );
+            const loaded = await loadStaffStudentSchedule(req.user!, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
             }
 
-            res.json(presentSchedule(loaded.schedule, loaded.student, loaded.term, req.user!.role));
+            res.json(
+                await presentStaffSchedule(
+                    loaded.schedule,
+                    loaded.student,
+                    loaded.term,
+                    req.user!.role,
+                ),
+            );
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
+    | {
+          ok: true;
+          term: InstanceType<typeof AcademicTerm>;
+          schedule: StudentScheduleDocument;
+      }
+    | { ok: false; status: number; error: string }
+> {
+    if (viewer.role !== "Advising Student" || !viewer.student) {
+        return {
+            ok: false,
+            status: 403,
+            error: "Only advising students can review their schedule",
+        };
+    }
+
+    const term = await AcademicTerm.findOne({ isCurrent: true });
+    if (!term) {
+        return { ok: false, status: 404, error: "No current academic term is configured" };
+    }
+
+    const schedule = await StudentSchedule.findOne({
+        studentId: viewer._id,
+        termId: term._id,
+    });
+
+    if (!schedule || schedule.kind !== "advising") {
+        return { ok: false, status: 404, error: hiddenScheduleMessage(viewer.role) };
+    }
+
+    if (schedule.status === "processed") {
+        return { ok: false, status: 409, error: "This schedule is already processed" };
+    }
+
+    if (!isCompletedDraft(schedule)) {
+        return { ok: false, status: 409, error: "This schedule is not ready for review" };
+    }
+
+    return { ok: true, term, schedule };
+}
+
+// The advising student accepts a completed draft, which makes it official.
+scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        const loaded = await loadOwnReviewSchedule(viewer);
+        if (!loaded.ok) {
+            res.status(loaded.status).json({ error: loaded.error });
+            return;
+        }
+
+        const { term, schedule } = loaded;
+        schedule.status = "processed";
+        await schedule.save();
+
+        viewer.student!.workflow.status = "Processed";
+        viewer.student!.workflow.updatedAt = new Date();
+        await viewer.save();
+
+        res.json(presentSchedule(schedule, viewer, term, viewer.role));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// The advising student sends the draft back with a comment. It becomes a
+// hidden draft again so the advisor can edit it.
+scheduleRouter.post(
+    "/me/change-request",
+    requireAuth,
+    validate({ body: changeRequestBodySchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            const loaded = await loadOwnReviewSchedule(viewer);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            const { schedule } = loaded;
+            const { comment } = req.body as { comment: string };
+            schedule.revisionComments.push({ body: comment, createdAt: new Date() });
+            schedule.status = "draft";
+            await schedule.save();
+
+            viewer.student!.workflow.status = "Change Request Pending";
+            viewer.student!.workflow.updatedAt = new Date();
+            await viewer.save();
+
+            res.json({
+                message: "Your change request was sent to your advisor",
+                status: schedule.status,
+                comment,
+            });
         } catch (error) {
             next(error);
         }
@@ -293,10 +677,7 @@ scheduleRouter.patch(
                 return;
             }
 
-            const loaded = await loadStaffStudentSchedule(
-                viewer,
-                pathParam(req.params, "studentId"),
-            );
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -353,7 +734,7 @@ scheduleRouter.patch(
             student.student.workflow.updatedAt = new Date();
             await student.save();
 
-            res.json(presentSchedule(schedule, student, term, viewer.role));
+            res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -367,10 +748,7 @@ scheduleRouter.patch(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(
-                viewer,
-                pathParam(req.params, "studentId"),
-            );
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -384,7 +762,7 @@ scheduleRouter.patch(
                 return;
             }
 
-            const meetingIndex = Number(pathParam(req.params, "meetingIndex"));
+            const meetingIndex = Number(req.params.meetingIndex);
             const meeting = schedule.meetings[meetingIndex];
             if (!meeting) {
                 res.status(404).json({ error: "That timeslot is not on this draft" });
@@ -402,7 +780,7 @@ scheduleRouter.patch(
             persistValidation(schedule);
             await schedule.save();
 
-            res.json(presentSchedule(schedule, student, term, viewer.role));
+            res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -416,10 +794,7 @@ scheduleRouter.post(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(
-                viewer,
-                pathParam(req.params, "studentId"),
-            );
+            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -471,7 +846,7 @@ scheduleRouter.post(
             persistValidation(schedule);
             await schedule.save();
 
-            res.json(presentSchedule(schedule, student, term, viewer.role));
+            res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }

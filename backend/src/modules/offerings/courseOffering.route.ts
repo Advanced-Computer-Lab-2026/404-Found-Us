@@ -22,7 +22,11 @@ router.get("/", async (req, res, next) => {
             filter.isPublished = isPublished === "true";
         }
 
-        const offerings = await CourseOffering.find(filter);
+        const offeringsQuery = CourseOffering.find(filter);
+        if (req.query.populateCourse === "true") {
+            offeringsQuery.populate("course", "courseCode courseName");
+        }
+        const offerings = await offeringsQuery;
         res.json(offerings);
     } catch (error) {
         next(error);
@@ -170,4 +174,3 @@ router.delete("/:id",requireRole("Administrator"), async (req, res, next) => {
 });
 
 export default router;
-
