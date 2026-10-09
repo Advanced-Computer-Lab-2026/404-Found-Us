@@ -27,6 +27,7 @@ import {
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
+import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
 import {
     MyPreferencesForm,
     PreferenceConflictsAlert,
@@ -222,6 +223,7 @@ function ScheduleResult({
         useState<RegisteredCoursesPayload | null>(null);
 
     const [coursesError, setCoursesError] = useState<string | null>(null);
+    const [changeRequestSent, setChangeRequestSent] = useState<string | null>(null);
 
     // Registered courses and credit hours are only exposed for the signed-in
     // student's own schedule, so staff viewing a student skip this call.
@@ -295,6 +297,20 @@ function ScheduleResult({
         );
     }
 
+    if (changeRequestSent) {
+        return (
+            <Paper radius="xl" p={32}>
+                <Stack align="center" gap={8}>
+                    <Text fw={600}>Change request sent</Text>
+                    <Text fz={14} c="dimmed" ta="center" maw={460}>
+                        {changeRequestSent}. Your advisor can see the comment and update the draft.
+                        It stays hidden until they mark it ready for review again.
+                    </Text>
+                </Stack>
+            </Paper>
+        );
+    }
+
     if (!schedule) {
         return (
             <Center py={40}>
@@ -340,6 +356,33 @@ function ScheduleResult({
         </Paper>
     );
 
+    const reviewBlock = (
+        <Stack gap={24} className="print-hidden">
+            {(schedule.revisionComments?.length ?? 0) > 0 && (
+                <Paper radius="xl" p={24}>
+                    <Stack gap={10}>
+                        <Text fw={600}>Requested changes</Text>
+                        {schedule.revisionComments.map((comment) => (
+                            <Box key={`${comment.createdAt}-${comment.body}`}>
+                                <Text fz={14}>{comment.body}</Text>
+                                <Text fz={12} c="dimmed">
+                                    {new Date(comment.createdAt).toLocaleString()}
+                                </Text>
+                            </Box>
+                        ))}
+                    </Stack>
+                </Paper>
+            )}
+
+            {!studentId && schedule.canRespond && (
+                <ScheduleReviewActions
+                    onAccepted={setSchedule}
+                    onChangeRequested={setChangeRequestSent}
+                />
+            )}
+        </Stack>
+    );
+
     const coursesBlock = (
         <>
             {coursesError && <Alert color="red">{coursesError}</Alert>}
@@ -367,13 +410,12 @@ function ScheduleResult({
                         <Box id="printable-schedule">
                             <Stack gap={24}>
                                 {showMandatoryCourses && studentId && (
-    <MandatoryCoursesCard
-        studentId={studentId}
-        compact
-    />
-)}
+                                    <MandatoryCoursesCard studentId={studentId} compact />
+                                )}
 
                                 {calendarCard}
+
+                                {reviewBlock}
 
                                 {coursesBlock}
                             </Stack>
@@ -418,6 +460,8 @@ function ScheduleResult({
                         )}
 
                         {calendarCard}
+
+                        {reviewBlock}
 
                         {coursesBlock}
                     </Stack>
