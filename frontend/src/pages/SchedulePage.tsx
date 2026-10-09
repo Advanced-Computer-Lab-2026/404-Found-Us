@@ -278,24 +278,33 @@ function ScheduleResult({
 
     if (error) return <Alert color="red">{error}</Alert>;
 
-    if (unavailable) {
-        return (
+    
+if (unavailable) {
+    return (
+        <Stack gap={24}>
+            {showMandatoryCourses && studentId && (
+                <MandatoryCoursesCard
+                    studentId={studentId}
+                    compact
+                />
+            )}
+
             <Paper radius="xl" p={32}>
                 <Stack align="center" gap={8}>
                     <IconCalendarOff
                         size={28}
                         color="var(--mantine-color-gray-5)"
                     />
-
                     <Text fw={600}>Schedule unavailable</Text>
-
                     <Text fz={14} c="dimmed" ta="center">
                         {unavailable}
                     </Text>
                 </Stack>
             </Paper>
-        );
-    }
+        </Stack>
+    );
+}
+
 
     if (changeRequestSent) {
         return (
