@@ -12,7 +12,9 @@ import { courseRouter } from "./courses/course.route.js";
 import { scheduleRouter } from "./schedules/schedule.route.js";
 import { swapRouter } from "./swaps/swap.route.js";
 import { walletRouter } from "./wallet/wallet.route.js";
-
+import { advisorManagementRouter } from "./advisors/advisorManagement.route.js";
+import { advisorAssignmentRouter } from "./advisors/advisorAssignment.route.js";
+import { advisorStudentViewRouter } from "./advisors/advisorStudentView.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -20,6 +22,9 @@ apiRouter.use("/auth", authRouter);
 apiRouter.use("/profile", profileRouter);
 apiRouter.use("/notifications", notificationRouter);
 apiRouter.use("/advisors", advisorRouter);
+apiRouter.use("/advisors", advisorManagementRouter);
+apiRouter.use("/advisors", advisorAssignmentRouter);
+apiRouter.use("/advisors", advisorStudentViewRouter);
 apiRouter.use("/users", studentDirectoryRouter);
 apiRouter.use("/course-offerings", courseOfferingRouter);
 apiRouter.use("/schedule-templates", scheduleTemplateRouter);
