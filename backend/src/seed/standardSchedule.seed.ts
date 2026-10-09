@@ -99,17 +99,20 @@ async function upsertCourse(courseCode: string) {
     const entry = catalogue[courseCode];
     if (!entry) throw new Error(`No catalogue entry for ${courseCode}`);
 
+    // The catalogue seed owns course details; only fill them in if missing.
     const course = await Course.findOneAndUpdate(
         { courseCode },
         {
-            courseCode,
-            courseName: entry.courseName,
-            creditHours: entry.creditHours,
-            courseType: "core",
-            faculty: "MET",
-            recommendedSemester: 3,
-            offeringSeason: "Winter",
-            prerequisites: [],
+            $setOnInsert: {
+                courseCode,
+                courseName: entry.courseName,
+                creditHours: entry.creditHours,
+                courseType: "core",
+                faculty: "MET",
+                recommendedSemester: 3,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            },
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );

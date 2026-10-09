@@ -27,7 +27,8 @@ const STATUS_LABELS: Record<ScheduleStatus, string> = {
     processed: "Processed",
 };
 
-export function scheduleStatusLabel(status: ScheduleStatus): string {
+export function scheduleStatusLabel(status: ScheduleStatus, revisionCount = 0): string {
+    if (status === "draft" && revisionCount > 0) return "Needs revision";
     return STATUS_LABELS[status];
 }
 

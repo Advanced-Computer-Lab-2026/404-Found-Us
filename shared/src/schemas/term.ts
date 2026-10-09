@@ -1,10 +1,17 @@
 import { z } from 'zod';
 
-export const TERM_SEASONS = ["Winter", "Spring", "Summer"] as const;
+export const TERM_SEASONS = [
+    "Winter",
+    "Spring",
+    "Summer",
+    "Fall",
+    "First Makeup",
+    "Second Makeup",
+] as const;
 export type TermSeason = (typeof TERM_SEASONS)[number];
 
 export const TermSchema = z.object({
-  name: z.string().trim().min(1, 'Term name is required.').regex(/^(Winter|Spring|Summer) 20\d{2}$/,
+  name: z.string().trim().min(1, 'Term name is required.').regex(/^(Winter|Spring|Summer|Fall|First Makeup|Second Makeup) 20\d{2}$/,
     'The term name must be a season followed by a year, for example Winter 2026.'
   ),
   academicYear: z.string().trim().regex(/^\d{4}\/\d{4}$/, 'Academic year must be in the format YYYY/YYYY (e.g., 2025/2026)'),

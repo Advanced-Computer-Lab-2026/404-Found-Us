@@ -9,6 +9,7 @@ import {
     Stack,
     ScrollArea,
     Text,
+    Box,
 } from "@mantine/core";
 
 import { IconAlertCircle } from "@tabler/icons-react";
@@ -24,8 +25,10 @@ import {
  */
 export function MandatoryCoursesCard({
     studentId,
+    compact = false,
 }: {
     studentId: string;
+    compact?: boolean;
 }) {
     const [courses, setCourses] = useState<MandatoryCourseCandidate[]>(
         [],
@@ -80,8 +83,8 @@ export function MandatoryCoursesCard({
                 Failed &amp; Unattended Courses
             </Text>
 
-            <Text fz={13} c="dimmed" mt={4} mb={16}>
-                Mandatory course candidates
+            <Text fz={13} fw={700} c="red.7" mt={4} mb={16}>
+                Mandatory Courses
             </Text>
 
             {loading && (
@@ -107,54 +110,87 @@ export function MandatoryCoursesCard({
             )}
 
             {!loading && !error && courses.length > 0 && (
-    <ScrollArea.Autosize mah={360} type="auto">
-        <Stack gap={10} pr={4}>
-            {courses.map((course) => (
-                <Flex
-                    key={course.courseCode}
-                    align="center"
-                    justify="space-between"
-                    gap={12}
-                    p="12px 14px"
-                    style={{
-                        border: "1px solid var(--mantine-color-gray-2)",
-                        borderRadius: 16,
-                    }}
-                >
-                    <div>
-                        <Text fz={14} fw={600}>
-                            {course.courseCode}
-                        </Text>
+                <ScrollArea.Autosize mah={360} type="auto">
+                    <Stack gap={8} pr={4}>
+                        {courses.map((course) => (
+                          <Flex
+    key={course.courseCode}
+    align="center"
+    justify="space-between"
+    gap={10}
+    px={14}
+    py={compact ? 8 : 10}
+    style={{
+        border: "1px solid var(--mantine-color-gray-2)",
+        borderRadius: 14,
+    }}
+>
+    {compact ? (
+        <>
+            <Text
+                fz={14}
+                fw={600}
+                style={{ flexShrink: 0 }}
+            >
+                {course.courseCode}
+            </Text>
 
-                        <Text fz={13} c="dimmed" mt={2}>
-                            {course.courseName} ·{" "}
-                            {course.creditHours} credit hrs
-                        </Text>
-                    </div>
+            <Text
+                fz={13}
+                c="dimmed"
+                style={{ flex: 1 }}
+            >
+                {course.courseName} · {course.creditHours} credit hrs
+            </Text>
 
-                    <Badge
-                        variant="light"
-                        radius="xl"
-                        size="lg"
-                        tt="none"
-                        fw={500}
-                        color={
-                            course.status === "failed"
-                                ? "red"
-                                : "orange"
-                        }
-                    >
-                        {course.status === "failed"
-                            ? "Failed"
-                            : "Unattended"}
-                    </Badge>
-                </Flex>
-            ))}
-        </Stack>
-    </ScrollArea.Autosize>
-)}
+            <Badge
+                variant="light"
+                radius="xl"
+                size="md"
+                tt="none"
+                fw={500}
+                color={course.status === "failed" ? "red" : "orange"}
+                style={{ flexShrink: 0 }}
+            >
+                {course.status === "failed"
+                    ? "Failed"
+                    : "Unattended"}
+            </Badge>
+        </>
+    ) : (
+        <>
+            <Box style={{ minWidth: 0 }}>
+                <Text fz={14} fw={600}>
+                    {course.courseCode}
+                </Text>
 
-            <Text fz={12} c="dimmed" mt={14}>
+                <Text fz={13} c="dimmed" mt={2}>
+                    {course.courseName} · {course.creditHours} credit hrs
+                </Text>
+            </Box>
+
+            <Badge
+                variant="light"
+                radius="xl"
+                size="md"
+                tt="none"
+                fw={500}
+                color={course.status === "failed" ? "red" : "orange"}
+                style={{ flexShrink: 0 }}
+            >
+                {course.status === "failed"
+                    ? "Failed"
+                    : "Unattended"}
+            </Badge>
+        </>
+    )}
+</Flex>
+                        ))}
+                    </Stack>
+                </ScrollArea.Autosize>
+            )}
+
+            <Text fz={12} c="dimmed" mt={10}>
                 Mandatory unless an approved removal applies.
             </Text>
         </Paper>
