@@ -44,7 +44,11 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
+    {
+        label: "Dashboard",
+        to: "/dashboard",
+        icon: IconLayoutDashboard,
+    },
     {
         label: "Term Management",
         to: "/academicterm",
@@ -55,11 +59,46 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
-    
-    { label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
+    {
+        label: "Course Offerings",
+        to: "/course-offerings",
+        icon: IconBook,
+    },
+    // {
+    //     label: "Import Courses (CSV)",
+    //     to: "/404",
+    //     icon: IconBook,
+    // },
+    // {
+    //     label: "Duplicate Offerings",
+    //     to: "/404",
+    //     icon: IconBook,
+    // },
+    {
+        label: "User Management",
+        to: "/404",
+        icon: IconUsers,
+    },
+    {
+        label: "Advising Requests",
+        to: "/404",
+        icon: IconArrowsLeftRight,
+    },
+    // {
+    //     label: "Schedules",
+    //     to: "/schedule",
+    //     icon: IconCalendar,
+    // },
+    // {
+    //     label: "Academic Records",
+    //     to: "/404",
+    //     icon: IconCertificate,
+    // },
+    {
+        label: "Notifications",
+        to: "/notifications",
+        icon: IconBell,
+    },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -88,6 +127,8 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
 const MENUS: Record<string, NavItem[]> = {
     Advisor: ADVISOR_MENU_ITEMS,
     Coordinator: COORDINATOR_MENU_ITEMS,
+    Administrator: ADMIN_MENU_ITEMS,
+
 };
 
 export function Sidebar() {

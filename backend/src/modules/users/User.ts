@@ -1,7 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
 export type StudentRole = "Normal Student" | "Advising Student";
-export type StaffRole = "Administrator" | "Coordinator" | "Advisor";
+export type StaffRole = "Administrator" | "Coordinator" | "Advisor" ;
 export type UserRole = StaffRole | StudentRole;
 
 export const STUDENT_ROLES: readonly StudentRole[] = ["Normal Student", "Advising Student"];

@@ -17,7 +17,10 @@ import { ApiError } from "../api/client.ts";
 const MAJORS = ["CS", "DMET"];
 
 type DraftSlot = { offeringId: string; slotId: string };
-type Draft = Omit<ScheduleTemplateRequest, "allocatedSlots"> & { allocatedSlots: DraftSlot[] };
+type Draft = Omit<ScheduleTemplateRequest, "allocatedSlots" | "semester"> & {
+    semester: number | string;
+    allocatedSlots: DraftSlot[];
+};
 
 const emptyDraft = (): Draft => ({ term: "", major: "", semester: 1, studyGroup: "", allocatedSlots: [] });
 
@@ -69,6 +72,12 @@ export function ScheduleTemplatesPage() {
         ]).catch((e) => setError(errorMessage(e, "Something went wrong")));
     }, []);
 
+    useEffect(() => {
+        if (!success) return;
+        const timeout = window.setTimeout(() => setSuccess(null), 3000);
+        return () => window.clearTimeout(timeout);
+    }, [success]);
+
     const offeringById = useMemo(() => new Map(offerings.map((o) => [o._id, o])), [offerings]);
     const termOptions = terms.map((t) => ({ value: t._id, label: t.name }));
 
@@ -119,18 +128,31 @@ export function ScheduleTemplatesPage() {
             setFormError("Term, major and study group are required");
             return;
         }
+        if (
+            typeof draft.semester !== "number" ||
+            !Number.isInteger(draft.semester) ||
+            draft.semester < 1 ||
+            draft.semester > 10
+        ) {
+            setFormError("Semester must be a whole number between 1 and 10");
+            return;
+        }
         if (draft.allocatedSlots.some((s) => !s.offeringId || !s.slotId)) {
             setFormError("Pick an offering and a time slot for every row, or remove the empty ones");
             return;
         }
         setSaving(true);
         setFormError(null);
+        const templateRequest: ScheduleTemplateRequest = {
+            ...draft,
+            semester: draft.semester,
+        };
         try {
             if (editing) {
-                await updateScheduleTemplate(editing._id, draft);
+                await updateScheduleTemplate(editing._id, templateRequest);
                 setSuccess("Template updated");
             } else {
-                await createScheduleTemplate(draft);
+                await createScheduleTemplate(templateRequest);
                 setSuccess("Template created");
             }
             setOpened(false);
@@ -163,7 +185,6 @@ export function ScheduleTemplatesPage() {
     const header = (
         <AppHeader
             title="Schedule Templates"
-            subtitle="Define standard schedules for majors and assign students to them"
         />
     );
 
@@ -284,8 +305,8 @@ export function ScheduleTemplatesPage() {
                     </Group>
                     <Group grow align="flex-start">
                         <NumberInput
-                            label="Semester" min={1} max={10} allowDecimal={false} value={draft.semester}
-                            onChange={(v) => setDraft({ ...draft, semester: Number(v) || 1 })}
+                            label="Semester" min={1} max={10} clampBehavior="none" allowDecimal={false} value={draft.semester}
+                            onChange={(value) => setDraft({ ...draft, semester: value })}
                         />
                         <TextInput
                             label="Study group" placeholder="e.g. Group A" value={draft.studyGroup}
