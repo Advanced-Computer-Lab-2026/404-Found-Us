@@ -25,6 +25,7 @@ import {
 import { getOfferings, type CourseOffering } from "../api/offerings";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader";
+import { listCourses, type Course } from "../api/courses";
 
 export default function CourseOfferingsPage() {
     const navigate = useNavigate();
@@ -34,6 +35,25 @@ export default function CourseOfferingsPage() {
     const [error, setError] = useState<string | null>(null);
     const [isPublishedOnly, setIsPublishedOnly] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
+    const [courses, setCourses] = useState<Course[]>([]);
+
+    useEffect(() => {
+    let isCurrent = true;
+
+    listCourses()
+        .then((data) => {
+            if (isCurrent) {
+                setCourses(data);
+            }
+        })
+        .catch((err: unknown) => {
+            console.error("Failed to load course catalogue:", err);
+        });
+
+    return () => {
+        isCurrent = false;
+    };
+}, []);
 
     useEffect(() => {
         let isCurrent = true;
@@ -75,6 +95,8 @@ export default function CourseOfferingsPage() {
         setLoading(true);
         setRefreshKey((key) => key + 1);
     };
+
+    
 
     /* -------------------- LOADING -------------------- */
 
@@ -399,36 +421,25 @@ export default function CourseOfferingsPage() {
                                                 }
                                             >
                                                 {/* COURSE */}
-                                                <Table.Td>
-                                                    <Stack
-                                                        gap={2}
-                                                    >
-                                                        <Text
-                                                            size="sm"
-                                                            fw={600}
-                                                        >
-                                                            Course
-                                                        </Text>
+                                               <Table.Td>
+    {(() => {
+        const course = courses.find(
+            (item) => item._id === offering.course
+        );
 
-                                                        <Text
-                                                            size="xs"
-                                                            c="dimmed"
-                                                            ff="monospace"
-                                                            style={{
-                                                                overflow:
-                                                                    "hidden",
-                                                                textOverflow:
-                                                                    "ellipsis",
-                                                                whiteSpace:
-                                                                    "nowrap",
-                                                            }}
-                                                        >
-                                                            {
-                                                                offering.course
-                                                            }
-                                                        </Text>
-                                                    </Stack>
-                                                </Table.Td>
+        return (
+            <Stack gap={2}>
+                <Text size="sm" fw={600}>
+                    {course?.courseCode ?? "Course unavailable"}
+                </Text>
+
+                <Text size="xs" c="dimmed">
+                    {course?.courseName ?? ""}
+                </Text>
+            </Stack>
+        );
+    })()}
+</Table.Td>
 
                                                 {/* STATUS */}
                                                 <Table.Td>
