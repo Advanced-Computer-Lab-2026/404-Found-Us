@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import {
     Alert,
     Avatar,
@@ -8,7 +9,9 @@ import {
     Center,
     Divider,
     Flex,
+    Group,
     Loader,
+    Modal,
     Paper,
     Stack,
     Text,
@@ -18,6 +21,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx";
 import { getProfile, type Profile } from "../api/profile.ts";
 import { ApiError } from "../api/client.ts";
+import { useAuth } from "../context/AuthContext.tsx";
 import heroArcs from "../assets/hero-arcs-light.svg";
 
 const MAJOR_NAMES: Record<string, string> = {
@@ -75,6 +79,9 @@ function FieldValue({ label, value }: { label: string; value: string }) {
 export function ProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [confirmOpen, setConfirmOpen] = useState(false);
+    const { logout } = useAuth();
+    const navigate = useNavigate();
 
     useEffect(() => {
         getProfile()
@@ -94,6 +101,15 @@ export function ProfilePage() {
                 </Center>
             </Stack>
         );
+    }
+
+    async function handleChangePassword() {
+        if (!profile) return;
+        const email = profile.email;
+        // Leave the protected layout first: logging out clears the user, and
+        // ProtectedRoute would otherwise redirect to /login before we navigate.
+        navigate("/forgot-password", { state: { email } });
+        await logout();
     }
 
     const isStudent = profile.studentId != null;
@@ -254,7 +270,7 @@ export function ProfilePage() {
                             <Button
                                 variant="default"
                                 leftSection={<IconLock size={18} />}
-                                disabled
+                                onClick={() => setConfirmOpen(true)}
                                 fullWidth
                             >
                                 Change password
@@ -304,6 +320,27 @@ export function ProfilePage() {
                     </Paper>
                 </Stack>
             </Flex>
+
+            <Modal
+                opened={confirmOpen}
+                onClose={() => setConfirmOpen(false)}
+                title="Change password"
+                radius="lg"
+                centered
+            >
+                <Stack gap={16}>
+                    <Text fz={14}>
+                        Changing your password will log you out. You will be taken to the password
+                        reset page, where a 6-digit code will be sent to {profile.email}.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setConfirmOpen(false)}>
+                            Cancel
+                        </Button>
+                        <Button onClick={() => void handleChangePassword()}>Log out and continue</Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }

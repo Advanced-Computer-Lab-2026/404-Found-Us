@@ -1357,6 +1357,7 @@ it("returns an empty list for an invalid advisor id", async () => {
                 courseName: "Introduction to Communication Networks",
                 creditHours: 6,
                 termName: "Winter 2026",
+                grade: "B",
             },
         ]);
 

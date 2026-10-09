@@ -10,11 +10,19 @@ const transporter = env.SMTP_HOST
       })
     : null;
 
-// e.g. advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN>
+// Dev-only redirect, MAIL_TEST_TO takes precedence over MAIL_TEST_DOMAIN:
+//   MAIL_TEST_TO=me@gmail.com  advising1@student.guc.edu.eg -> me+advising1-student-guc-edu-eg@gmail.com
+//   MAIL_TEST_DOMAIN=my.dev    advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@my.dev
 function redirectToTestInbox(to: string): string {
-    if (!env.MAIL_TEST_DOMAIN || env.NODE_ENV === "production") return to;
+    if (env.NODE_ENV === "production") return to;
     const [local = "", domain = ""] = to.split("@");
-    return `${local}+${domain.replaceAll(".", "-")}@${env.MAIL_TEST_DOMAIN}`;
+    const tag = domain.replaceAll(".", "-");
+    if (env.MAIL_TEST_TO) {
+        const [testLocal = "", testDomain = ""] = env.MAIL_TEST_TO.split("@");
+        return `${testLocal}+${local}-${tag}@${testDomain}`;
+    }
+    if (env.MAIL_TEST_DOMAIN) return `${local}+${tag}@${env.MAIL_TEST_DOMAIN}`;
+    return to;
 }
 
 function otpEmailHtml(otp: string): string {
@@ -53,20 +61,111 @@ function otpEmailHtml(otp: string): string {
 </html>`;
 }
 
+export interface MailOptions {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+}
+
+export async function sendMail({ to, subject, text, html }: MailOptions): Promise<void> {
+    const recipient = redirectToTestInbox(to);
+
+    if (env.NODE_ENV !== "production") {
+        const redirected = recipient === to ? "" : ` (redirected to ${recipient})`;
+        console.log(`[DEV EMAIL] To: ${to}${redirected} | Subject: ${subject}\n${text}`);
+    }
+
+    if (!transporter) {
+        if (env.NODE_ENV !== "production") return;
+        throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
+    }
+
+    await transporter.sendMail({ from: env.SMTP_FROM, to: recipient, subject, text, html });
+}
+
 export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+    await sendMail({
+        to,
+        subject: "Your password reset code",
+        text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
+        html: otpEmailHtml(otp),
+    });
+}
+
+function escapeHtml(value: string): string {
+    return value
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;");
+}
+
+function advisorStatusEmailHtml(
+    fullName: string,
+    added: boolean,
+): string {
+    const title = added
+        ? "You were added to the advising system"
+        : "You were removed from the advising system";
+
+    const message = added
+        ? "A Coordinator has added you as an advisor in the University Schedule Management System. You can now view and support advising students."
+        : "A Coordinator has removed you from the advising system. Your previous actions remain in the schedule activity history.";
+
+    return `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="496" cellspacing="0" cellpadding="0" style="max-width:496px;width:100%;background:#ffffff;border-radius:24px;padding:48px;">
+          <tr>
+            <td>
+              <p style="margin:0 0 6px;font-size:28px;font-weight:600;line-height:1.2;color:#151515;">${title}</p>
+              <p style="margin:0 0 24px;font-size:14px;line-height:1.5;color:#555;">Dear ${escapeHtml(fullName)},</p>
+              <p style="margin:0;font-size:14px;line-height:1.5;color:#555;">${message}</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:24px 0 0;font-size:12px;color:#80858e;">German University in Cairo</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+export async function sendAdvisorStatusEmail(
+    to: string,
+    fullName: string,
+    status: "added" | "removed",
+): Promise<void> {
+    const added = status === "added";
+
+    const subject = added
+        ? "You have been added to the advising system"
+        : "You have been removed from the advising system";
+
+    const text = added
+        ? `Dear ${fullName}, a Coordinator has added you to the advising system.`
+        : `Dear ${fullName}, a Coordinator has removed you from the advising system.`;
+
     if (!transporter) {
         if (env.NODE_ENV !== "production") {
-            console.log(`[DEV EMAIL] Password reset OTP for ${to}: ${otp}`);
+            console.log(`[DEV EMAIL] Advisor ${status} email for ${to}`);
             return;
         }
-        throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
+
+        throw new Error(
+            "SMTP is not configured - set SMTP_HOST/PORT/USER/PASS/FROM in .env",
+        );
     }
 
     await transporter.sendMail({
         from: env.SMTP_FROM,
         to: redirectToTestInbox(to),
-        subject: "Your password reset code",
-        text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
-        html: otpEmailHtml(otp),
+        subject,
+        text,
+        html: advisorStatusEmailHtml(fullName, added),
     });
 }

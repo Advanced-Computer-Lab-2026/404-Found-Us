@@ -1,4 +1,4 @@
-import type { RegisteredCourse } from "../api/courses.ts";
+import type { RegisteredCourse } from "../api/scheduleCourses.ts";
 import type { ScheduleMeeting, SessionType, WeeklySchedule } from "../api/schedules.ts";
 
 const PAGE_WIDTH = 595;

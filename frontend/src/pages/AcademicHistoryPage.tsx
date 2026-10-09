@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
     Alert,
+    Badge,
     Box,
     Button,
     Flex,
@@ -218,6 +219,18 @@ export function AcademicHistoryPage() {
                                 key={`${course.courseCode}-${course.termName ?? "term"}`}
                                 primary={course.courseCode}
                                 secondary={`${course.courseName} · ${course.creditHours} credit hrs${course.termName ? ` · ${course.termName}` : ""}`}
+                                trailing={
+                                    course.grade ? (
+                                        <Badge
+                                            variant="light"
+                                            radius="xl"
+                                            size="lg"
+                                            color="blue"
+                                        >
+                                            {course.grade}
+                                        </Badge>
+                                    ) : undefined
+                                }
                             />
                         ))}
                     </CourseSection>

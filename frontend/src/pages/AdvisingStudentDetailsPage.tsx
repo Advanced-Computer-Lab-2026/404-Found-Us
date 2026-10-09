@@ -264,42 +264,16 @@ function ProfileCard({
                     </div>
 
                     <Stack gap={8} align="flex-end" ml="auto">
-                        {/* Req 54 */}
-                        <Button
-                            variant="light"
-                            color="brand"
-                            radius="md"
-                            size="md"
-                            leftSection={<IconHistory size={18} />}
-                            onClick={onViewAcademicHistory}
-                        >
-                            View academic history
-                        </Button>
-
-                        {/*
-                         * TODO (Req 58/62): remove `disabled` and the
-                         * Tooltip once the draft schedule page exists.
-                         * The span lets the tooltip show on a disabled
-                         * button.
-                         */}
-                        <Tooltip label="Coming soon">
-                            <span>
-                                <Button
-                                    disabled
-                                    color="brand"
-                                    radius="md"
-                                    size="md"
-                                    leftSection={
-                                        <IconCalendarPlus size={18} />
-                                    }
-                                    onClick={onCreateSchedule}
-                                >
-                                    {workflowStatus === "Not Started"
-                                        ? "Create draft schedule"
-                                        : "Update schedule"}
-                                </Button>
-                            </span>
-                        </Tooltip>
+                
+                       <Button
+    color="brand"
+    radius="md"
+    size="md"
+    leftSection={<IconCalendarPlus size={18} />}
+    onClick={onCreateSchedule}
+>
+    View schedule
+</Button>
 
                         <Text fz={12} c="dimmed">
                             Last updated{" "}
@@ -377,6 +351,27 @@ function ProfileCard({
                                             key={reason}
                                             label={reason}
                                             color="gray"
+                                        />
+                                    ),
+                                )}
+                            </Flex>
+                        )}
+                    </Field>
+
+                    <Field label="Pending requests">
+                        {(student.pendingRequestTypes ?? []).length ===
+                        0 ? (
+                            <Text fz={14} c="dimmed">
+                                No pending requests
+                            </Text>
+                        ) : (
+                            <Flex gap={6} wrap="wrap">
+                                {student.pendingRequestTypes.map(
+                                    (request) => (
+                                        <StatusPill
+                                            key={request}
+                                            label={request}
+                                            color="yellow"
                                         />
                                     ),
                                 )}

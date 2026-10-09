@@ -20,6 +20,7 @@ export interface ICourseOfferingSlot {
     room: string;
     maxCapacity: number;
     assignedCount: number;
+    remainingCapacity?: number;
 }
 
 export interface ICourseOffering {

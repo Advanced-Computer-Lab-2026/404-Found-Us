@@ -1,7 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
 export type StudentRole = "Normal Student" | "Advising Student";
-export type StaffRole = "Administrator" | "Coordinator" | "Advisor";
+export type StaffRole = "Administrator" | "Coordinator" | "Advisor" ;
 export type UserRole = StaffRole | StudentRole;
 
 export const STUDENT_ROLES: readonly StudentRole[] = ["Normal Student", "Advising Student"];
@@ -55,6 +55,7 @@ export interface IStudentProfile {
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     assignedAdvisorId?: mongoose.Types.ObjectId;
+    assignedScheduleId?: mongoose.Types.ObjectId;
     workflow: IStudentWorkflow;
     advisorHistory?: IAdvisorHistory[];
     advisingReasons?: string[];
@@ -165,6 +166,10 @@ const studentProfileSchema = new mongoose.Schema<IStudentProfile>(
         assignedAdvisorId: {
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
+        },
+        assignedScheduleId: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "StandardSchedule",
         },
         workflow: {
             type: studentWorkflowSchema,

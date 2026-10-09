@@ -24,7 +24,7 @@ Run from the repo root (npm workspaces install `backend`, `frontend` and `shared
 
 ```bash
 npm install
-cp frontend/.env.example frontend/.env   # VITE_API_URL, defaults to http://localhost:5000/api
+cp frontend/.env.example frontend/.env   # VITE_API_URL, defaults to http://localhost:5001/api
 npm run dev -w frontend
 ```
 

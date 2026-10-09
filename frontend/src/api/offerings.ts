@@ -1,0 +1,86 @@
+import { apiRequest } from "./client.ts";
+
+export interface CourseOfferingSlot {
+    id: string;
+    type: "Lecture" | "Tutorial" | "Lab";
+    groupNumber: string;
+    day: "Saturday" | "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday";
+    startTime: string;
+    endTime: string;
+    room: string;
+    maxCapacity: number;
+    assignedCount: number;
+    remainingCapacity?: number;
+}
+
+export interface CourseOffering {
+    _id: string;
+    course: string;
+    term: string;
+    assignedInstructors: string[];
+    eligibleGroups: string[];
+    isPublished: boolean;
+    slots: CourseOfferingSlot[];
+}
+
+export interface CourseOfferingCourse {
+    _id: string;
+    courseCode: string;
+    courseName: string;
+}
+
+export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
+    course: CourseOfferingCourse;
+};
+
+interface GetOfferingsParams {
+    isPublished?: boolean;
+    populateCourse?: boolean;
+}
+
+export function getOfferings(
+    params: GetOfferingsParams & { populateCourse: true },
+): Promise<CourseOfferingWithCourse[]>;
+export function getOfferings(params?: GetOfferingsParams): Promise<CourseOffering[]>;
+export async function getOfferings(
+    params: GetOfferingsParams = {},
+): Promise<CourseOffering[] | CourseOfferingWithCourse[]> {
+    const query = new URLSearchParams();
+    if (params.isPublished !== undefined) query.set("isPublished", String(params.isPublished));
+    if (params.populateCourse) query.set("populateCourse", "true");
+    const queryString = query.toString();
+    return apiRequest<CourseOffering[] | CourseOfferingWithCourse[]>(
+        `/course-offerings${queryString ? `?${queryString}` : ""}`,
+    );
+}
+
+export async function getOffering(id: string): Promise<CourseOffering> {
+    return apiRequest<CourseOffering>(`/course-offerings/${id}`);
+}
+
+export async function createOffering(data: Omit<CourseOffering, "_id">): Promise<CourseOffering> {
+    return apiRequest<CourseOffering>("/course-offerings", {
+        method: "POST",
+        body: data,
+    });
+}
+
+export async function updateOffering(id: string, data: Partial<CourseOffering>): Promise<CourseOffering> {
+    return apiRequest<CourseOffering>(`/course-offerings/${id}`, {
+        method: "PUT",
+        body: data,
+    });
+}
+
+export async function deleteOffering(id: string): Promise<void> {
+    return apiRequest<void>(`/course-offerings/${id}`, {
+        method: "DELETE",
+    });
+}
+
+export async function setPublishStatus(id: string, isPublished: boolean): Promise<CourseOffering> {
+    return apiRequest<CourseOffering>(`/course-offerings/${id}/publish`, {
+        method: "PATCH",
+        body: { isPublished },
+    });
+}
