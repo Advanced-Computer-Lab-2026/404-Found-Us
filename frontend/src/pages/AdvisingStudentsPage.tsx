@@ -483,6 +483,10 @@ export function AdvisingStudentsPage() {
                                     label: "Ready for Student Review",
                                 },
                                 {
+                                    value: "Change Request Pending",
+                                    label: "Change Request Pending",
+                                },
+                                {
                                     value: "Processed",
                                     label: "Processed",
                                 },

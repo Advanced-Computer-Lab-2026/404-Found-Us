@@ -56,6 +56,13 @@ export interface IScheduleMeeting {
     instructor?: string;
 }
 
+// A note the advising student sends when they send the draft back for changes.
+// Kept as a list so a later round of review still shows what was asked before.
+export interface IScheduleRevisionComment {
+    body: string;
+    createdAt: Date;
+}
+
 export interface IStudentSchedule {
     studentId: mongoose.Types.ObjectId;
     termId: mongoose.Types.ObjectId;
@@ -65,6 +72,7 @@ export interface IStudentSchedule {
     // are built per student, so they have no study group.
     studyGroup?: string;
     blockingIssues: string[];
+    revisionComments: IScheduleRevisionComment[];
     registeredCourses: IRegisteredCourse[];
     requiredSessions: IRequiredSession[];
     meetings: IScheduleMeeting[];
@@ -78,6 +86,14 @@ const requiredSessionSchema = new mongoose.Schema<IRequiredSession>(
         courseName: { type: String, required: true, trim: true },
         sessionType: { type: String, required: true, enum: SESSION_TYPES },
         slotCount: { type: Number, required: true, min: 1 },
+    },
+    { _id: false },
+);
+
+const revisionCommentSchema = new mongoose.Schema<IScheduleRevisionComment>(
+    {
+        body: { type: String, required: true, trim: true, maxlength: 1000 },
+        createdAt: { type: Date, required: true, default: Date.now },
     },
     { _id: false },
 );
@@ -136,6 +152,7 @@ const studentScheduleSchema = new mongoose.Schema<IStudentSchedule>(
         status: { type: String, required: true, enum: SCHEDULE_STATUSES },
         studyGroup: { type: String, trim: true },
         blockingIssues: { type: [String], default: [] },
+        revisionComments: { type: [revisionCommentSchema], default: [] },
         registeredCourses: { type: [registeredCourseSchema], default: [] },
         requiredSessions: { type: [requiredSessionSchema], default: [] },
         meetings: { type: [meetingSchema], default: [] },

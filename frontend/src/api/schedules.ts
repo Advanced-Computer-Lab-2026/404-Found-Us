@@ -41,6 +41,11 @@ export interface MeetingSlot {
     location: string;
 }
 
+export interface ScheduleRevisionComment {
+    body: string;
+    createdAt: string;
+}
+
 export interface WeeklySchedule {
     student: {
         studentId?: string;
@@ -61,6 +66,8 @@ export interface WeeklySchedule {
     statusLabel: string;
     readOnly: boolean;
     canEdit?: boolean;
+    canRespond?: boolean;
+    revisionComments: ScheduleRevisionComment[];
     week: ScheduleWeekDay[];
     daysOff: string[];
     meetings: ScheduleMeeting[];
@@ -93,6 +100,21 @@ export function listScheduleStudents(search: string): Promise<{ students: Schedu
 
 export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
+}
+
+export function acceptMySchedule(): Promise<WeeklySchedule> {
+    return apiRequest("/schedules/me/accept", { method: "POST" });
+}
+
+export function requestScheduleChange(comment: string): Promise<{
+    message: string;
+    status: "draft";
+    comment: string;
+}> {
+    return apiRequest("/schedules/me/change-request", {
+        method: "POST",
+        body: { comment },
+    });
 }
 
 export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {

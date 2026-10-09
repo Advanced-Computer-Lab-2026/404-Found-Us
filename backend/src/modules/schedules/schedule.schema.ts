@@ -34,6 +34,10 @@ function afterStart<T extends { startTime: string; endTime: string }>(
 
 export const updateMeetingBodySchema = z.object(slotFields).superRefine(afterStart);
 
+export const changeRequestBodySchema = z.object({
+    comment: z.string().trim().min(1, "Describe the change you need").max(1000),
+});
+
 export const addMeetingBodySchema = z
     .object({
         courseCode: z.string().trim().min(1),

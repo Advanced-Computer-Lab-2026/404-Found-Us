@@ -7,6 +7,7 @@ import {
     buildScheduleWeek,
     computeBlockingIssues,
     hiddenScheduleMessage,
+    isCompletedDraft,
     missingRequiredSessions,
     scheduleStatusLabel,
     staffCanEditDraft,
@@ -15,6 +16,7 @@ import {
 } from "./scheduleAccess.js";
 import {
     addMeetingBodySchema,
+    changeRequestBodySchema,
     meetingParamsSchema,
     studentIdParamsSchema,
     updateMeetingBodySchema,
@@ -62,9 +64,14 @@ function presentSchedule(
         },
         kind: schedule.kind,
         status: schedule.status,
-        statusLabel: scheduleStatusLabel(schedule.status),
+        statusLabel: scheduleStatusLabel(schedule.status, schedule.revisionComments?.length ?? 0),
         readOnly: viewerRole === "Administrator",
         canEdit,
+        canRespond: viewerRole === "Advising Student" && isCompletedDraft(schedule),
+        revisionComments: (schedule.revisionComments ?? []).map((comment) => ({
+            body: comment.body,
+            createdAt: comment.createdAt.toISOString(),
+        })),
         week,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
         meetings: schedule.meetings.map((meeting) => ({
@@ -243,7 +250,12 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
                     role: student.role,
                     major: student.student?.major,
                     currentSemester: student.student?.currentSemester,
-                    scheduleStatus: schedule ? scheduleStatusLabel(schedule.status) : "No schedule",
+                    scheduleStatus: schedule
+                        ? scheduleStatusLabel(
+                              schedule.status,
+                              schedule.revisionComments?.length ?? 0,
+                          )
+                        : "No schedule",
                     schedulePhase: schedule?.status ?? null,
                     visibleToStudent: schedule
                         ? studentCanViewSchedule(student.role, schedule)
@@ -272,6 +284,107 @@ scheduleRouter.get(
             }
 
             res.json(presentSchedule(loaded.schedule, loaded.student, loaded.term, req.user!.role));
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
+    | {
+          ok: true;
+          term: InstanceType<typeof AcademicTerm>;
+          schedule: StudentScheduleDocument;
+      }
+    | { ok: false; status: number; error: string }
+> {
+    if (viewer.role !== "Advising Student" || !viewer.student) {
+        return {
+            ok: false,
+            status: 403,
+            error: "Only advising students can review their schedule",
+        };
+    }
+
+    const term = await AcademicTerm.findOne({ isCurrent: true });
+    if (!term) {
+        return { ok: false, status: 404, error: "No current academic term is configured" };
+    }
+
+    const schedule = await StudentSchedule.findOne({
+        studentId: viewer._id,
+        termId: term._id,
+    });
+
+    if (!schedule || schedule.kind !== "advising") {
+        return { ok: false, status: 404, error: hiddenScheduleMessage(viewer.role) };
+    }
+
+    if (schedule.status === "processed") {
+        return { ok: false, status: 409, error: "This schedule is already processed" };
+    }
+
+    if (!isCompletedDraft(schedule)) {
+        return { ok: false, status: 409, error: "This schedule is not ready for review" };
+    }
+
+    return { ok: true, term, schedule };
+}
+
+// The advising student accepts a completed draft, which makes it official.
+scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        const loaded = await loadOwnReviewSchedule(viewer);
+        if (!loaded.ok) {
+            res.status(loaded.status).json({ error: loaded.error });
+            return;
+        }
+
+        const { term, schedule } = loaded;
+        schedule.status = "processed";
+        await schedule.save();
+
+        viewer.student!.workflow.status = "Processed";
+        viewer.student!.workflow.updatedAt = new Date();
+        await viewer.save();
+
+        res.json(presentSchedule(schedule, viewer, term, viewer.role));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// The advising student sends the draft back with a comment. It becomes a
+// hidden draft again so the advisor can edit it.
+scheduleRouter.post(
+    "/me/change-request",
+    requireAuth,
+    validate({ body: changeRequestBodySchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            const loaded = await loadOwnReviewSchedule(viewer);
+            if (!loaded.ok) {
+                res.status(loaded.status).json({ error: loaded.error });
+                return;
+            }
+
+            const { schedule } = loaded;
+            const { comment } = req.body as { comment: string };
+            schedule.revisionComments.push({ body: comment, createdAt: new Date() });
+            schedule.status = "draft";
+            await schedule.save();
+
+            viewer.student!.workflow.status = "Change Request Pending";
+            viewer.student!.workflow.updatedAt = new Date();
+            await viewer.save();
+
+            res.json({
+                message: "Your change request was sent to your advisor",
+                status: schedule.status,
+                comment,
+            });
         } catch (error) {
             next(error);
         }
