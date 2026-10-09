@@ -44,6 +44,27 @@ const DATE_ROWS: { field: DateField; label: string }[][] = [
     ],
 ];
 
+const SORTED_SEASONS = [...TERM_SEASONS].sort((a, b) => b.length - a.length);
+
+function extractSeason(termName: string): (typeof TERM_SEASONS)[number] | null {
+    const trimmed = termName.trim().toLowerCase();
+    for (const season of SORTED_SEASONS) {
+        if (trimmed.startsWith(season.toLowerCase())) {
+            return season;
+        }
+    }
+    return null;
+}
+
+function inferAcademicYear(season: string, yearStr: string): string | null {
+    const year = parseInt(yearStr, 10);
+    if (isNaN(year) || year < 2000 || year > 2100) return null;
+    if (season === "Winter") {
+        return `${year}/${year + 1}`;
+    }
+    return `${year - 1}/${year}`;
+}
+
 function emptyForm(): TermInput {
     const now = new Date();
     return {
@@ -126,6 +147,39 @@ export function TermManagementPage() {
             setFormData(emptyForm());
         }
         setOpened(true);
+    }
+
+    function handleNameChange(newName: string) {
+        const matchedSeason = extractSeason(newName);
+        const yearMatch = newName.match(/\b(20\d{2})\b/);
+
+        setFormData((prev) => {
+            let academicYear = prev.academicYear;
+            if (!academicYear && matchedSeason && yearMatch) {
+                const inferred = inferAcademicYear(matchedSeason, yearMatch[1]);
+                if (inferred) academicYear = inferred;
+            }
+
+            return {
+                ...prev,
+                name: newName,
+                season: (matchedSeason ?? "") as any,
+                academicYear,
+            };
+        });
+    }
+
+    function handleNameBlur() {
+        const matchedSeason = extractSeason(formData.name);
+        if (matchedSeason) {
+            const rest = formData.name.trim().slice(matchedSeason.length).trim();
+            if (rest) {
+                setFormData((prev) => ({
+                    ...prev,
+                    name: `${matchedSeason} ${rest}`,
+                }));
+            }
+        }
     }
 
     async function handleSubmit() {
@@ -276,9 +330,11 @@ export function TermManagementPage() {
                 <Stack gap={12}>
                     <TextInput
                         label="Term name"
-                        placeholder="e.g. Winter 2026"
+                        placeholder="e.g. Spring 2025"
+                        description="Format: Season followed by year (e.g. Spring 2025, Winter 2026)"
                         value={formData.name}
-                        onChange={(e) => setFormData({ ...formData, name: e.currentTarget.value })}
+                        onChange={(e) => handleNameChange(e.currentTarget.value)}
+                        onBlur={handleNameBlur}
                     />
 
                     <Group grow>
@@ -290,10 +346,11 @@ export function TermManagementPage() {
                         />
                         <Select
                             label="Season"
-                            placeholder="Pick one"
+                            placeholder="Auto-matched from term name"
+                            description="Automatically matched from term name"
                             data={TERM_SEASONS}
-                            value={formData.season}
-                            onChange={(val) => setFormData({ ...formData, season: val as any })}
+                            value={formData.season || null}
+                            disabled
                         />
                     </Group>
 

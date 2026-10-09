@@ -10,11 +10,19 @@ const transporter = env.SMTP_HOST
       })
     : null;
 
-// e.g. advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@<MAIL_TEST_DOMAIN>
+// Dev-only redirect, MAIL_TEST_TO takes precedence over MAIL_TEST_DOMAIN:
+//   MAIL_TEST_TO=me@gmail.com  advising1@student.guc.edu.eg -> me+advising1-student-guc-edu-eg@gmail.com
+//   MAIL_TEST_DOMAIN=my.dev    advising1@student.guc.edu.eg -> advising1+student-guc-edu-eg@my.dev
 function redirectToTestInbox(to: string): string {
-    if (!env.MAIL_TEST_DOMAIN || env.NODE_ENV === "production") return to;
+    if (env.NODE_ENV === "production") return to;
     const [local = "", domain = ""] = to.split("@");
-    return `${local}+${domain.replaceAll(".", "-")}@${env.MAIL_TEST_DOMAIN}`;
+    const tag = domain.replaceAll(".", "-");
+    if (env.MAIL_TEST_TO) {
+        const [testLocal = "", testDomain = ""] = env.MAIL_TEST_TO.split("@");
+        return `${testLocal}+${local}-${tag}@${testDomain}`;
+    }
+    if (env.MAIL_TEST_DOMAIN) return `${local}+${tag}@${env.MAIL_TEST_DOMAIN}`;
+    return to;
 }
 
 function otpEmailHtml(otp: string): string {
@@ -53,18 +61,32 @@ function otpEmailHtml(otp: string): string {
 </html>`;
 }
 
-export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+export interface MailOptions {
+    to: string;
+    subject: string;
+    text: string;
+    html?: string;
+}
+
+export async function sendMail({ to, subject, text, html }: MailOptions): Promise<void> {
+    const recipient = redirectToTestInbox(to);
+
+    if (env.NODE_ENV !== "production") {
+        const redirected = recipient === to ? "" : ` (redirected to ${recipient})`;
+        console.log(`[DEV EMAIL] To: ${to}${redirected} | Subject: ${subject}\n${text}`);
+    }
+
     if (!transporter) {
-        if (env.NODE_ENV !== "production") {
-            console.log(`[DEV EMAIL] Password reset OTP for ${to}: ${otp}`);
-            return;
-        }
+        if (env.NODE_ENV !== "production") return;
         throw new Error("SMTP is not configured — set SMTP_HOST/PORT/USER/PASS/FROM in .env");
     }
 
-    await transporter.sendMail({
-        from: env.SMTP_FROM,
-        to: redirectToTestInbox(to),
+    await transporter.sendMail({ from: env.SMTP_FROM, to: recipient, subject, text, html });
+}
+
+export async function sendOtpEmail(to: string, otp: string): Promise<void> {
+    await sendMail({
+        to,
         subject: "Your password reset code",
         text: `Your one-time password (OTP) is ${otp}. It expires in 10 minutes. If you did not request this, you can ignore this email.`,
         html: otpEmailHtml(otp),

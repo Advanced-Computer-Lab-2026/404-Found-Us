@@ -31,6 +31,13 @@ function valuesOf(
     return Array.isArray(value) ? (value as string[]) : [];
 }
 
+function formatUpdatedAt(value: string): string {
+    return new Date(value).toLocaleString("en-US", {
+        dateStyle: "medium",
+        timeStyle: "short",
+    });
+}
+
 /*
  * Read-only view of the student's latest submitted preferences (Req 58).
  * Show it next to the draft schedule while it is created or updated.
@@ -82,31 +89,30 @@ export function StudentPreferencesPanel({
     }, [studentId]);
 
     // Ranked rows first (in priority order), then any other submitted
-    // fields, which are shown without a rank number.
-    const rows: {
-        key: PreferenceKey;
-        values: string[];
-        ranked: boolean;
-    }[] = [];
+    // fields, which are shown as normal rows with a "–" instead of a rank.
+    const rankedRows: { key: PreferenceKey; values: string[] }[] = [];
+    const unrankedRows: { key: PreferenceKey; values: string[] }[] = [];
 
     if (preferences) {
         const ordered = [
             ...preferences.priorityOrder,
             ...Object.keys(PREFERENCE_LABELS),
         ];
+        const seen = new Set<string>();
 
         for (const key of ordered) {
             if (!(key in PREFERENCE_LABELS)) continue;
-            if (rows.some((row) => row.key === key)) continue;
+            if (seen.has(key)) continue;
+            seen.add(key);
 
             const values = valuesOf(preferences, key);
 
-            if (values.length > 0) {
-                rows.push({
-                    key,
-                    values,
-                    ranked: preferences.priorityOrder.includes(key),
-                });
+            if (values.length === 0) continue;
+
+            if (preferences.priorityOrder.includes(key)) {
+                rankedRows.push({ key, values });
+            } else {
+                unrankedRows.push({ key, values });
             }
         }
     }
@@ -115,33 +121,43 @@ export function StudentPreferencesPanel({
         <Paper
             bg="white"
             radius={24}
-            p="lg"
+            p={20}
             withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
+            style={{
+                borderColor: "var(--mantine-color-gray-1)",
+                // Stay in view while the advisor scrolls the schedule
+                position: "sticky",
+                top: 16,
+                maxHeight: "calc(100vh - 32px)",
+                overflowY: "auto",
+            }}
         >
-            <Flex justify="space-between" align="flex-start" gap={12}>
-                <div>
-                    <Text fz={18} fw={600}>
-                        Student Preferences
-                    </Text>
+            <Text fz={18} fw={600}>
+                Student Preferences
+            </Text>
 
-                    <Text fz={13} c="dimmed" mt={4}>
-                        In priority order
-                    </Text>
-                </div>
+            <Flex
+                justify="space-between"
+                align="baseline"
+                columnGap={8}
+                rowGap={2}
+                wrap="wrap"
+                mt={2}
+            >
+                <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    {rankedRows.length > 0
+                        ? "In priority order"
+                        : "Submitted preferences"}
+                </Text>
 
                 {preferences?.updatedAt && (
-                    <Text fz={12} c="dimmed" ta="right">
-                        Updated
-                        <br />
-                        {new Date(
-                            preferences.updatedAt,
-                        ).toLocaleString()}
+                    <Text fz={11} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        Updated {formatUpdatedAt(preferences.updatedAt)}
                     </Text>
                 )}
             </Flex>
 
-            <Stack gap={10} mt={18}>
+            <Stack gap={8} mt={12}>
                 {loading && (
                     <Flex justify="center" py={24}>
                         <Loader size="sm" color="brand" />
@@ -167,55 +183,33 @@ export function StudentPreferencesPanel({
 
                 {!loading &&
                     !error &&
-                    rows.map((row, index) => (
-                        <Flex
+                    rankedRows.map((row, index) => (
+                        <PreferenceRow
                             key={row.key}
-                            gap={12}
-                            align="flex-start"
-                            p="12px 14px"
-                            style={{
-                                border: "1px solid var(--mantine-color-gray-2)",
-                                borderRadius: 16,
-                            }}
-                        >
-                            <Flex
-                                w={26}
-                                h={26}
-                                align="center"
-                                justify="center"
-                                style={{
-                                    borderRadius: "50%",
-                                    background:
-                                        "var(--mantine-color-brand-0)",
-                                    flexShrink: 0,
-                                }}
-                            >
-                                <Text fz={12} fw={600} c="brand">
-                                    {row.ranked ? index + 1 : "–"}
-                                </Text>
-                            </Flex>
+                            label={PREFERENCE_LABELS[row.key]}
+                            values={row.values}
+                            rank={index + 1}
+                        />
+                    ))}
 
-                            <div>
-                                <Text fz={14} fw={600}>
-                                    {PREFERENCE_LABELS[row.key]}
-                                    {!row.ranked && (
-                                        <Text
-                                            component="span"
-                                            fz={12}
-                                            fw={400}
-                                            c="dimmed"
-                                        >
-                                            {" "}
-                                            · not ranked
-                                        </Text>
-                                    )}
-                                </Text>
+                {!loading &&
+                    !error &&
+                    unrankedRows.length > 0 &&
+                    rankedRows.length > 0 && (
+                        <Text fz={12} c="dimmed" mt={2}>
+                            Not ranked
+                        </Text>
+                    )}
 
-                                <Text fz={13} c="dimmed" mt={2}>
-                                    {row.values.join(", ")}
-                                </Text>
-                            </div>
-                        </Flex>
+                {!loading &&
+                    !error &&
+                    unrankedRows.map((row) => (
+                        <PreferenceRow
+                            key={row.key}
+                            label={PREFERENCE_LABELS[row.key]}
+                            values={row.values}
+                            rank={null}
+                        />
                     ))}
 
                 {!loading && !error && preferences?.notes && (
@@ -234,10 +228,58 @@ export function StudentPreferencesPanel({
                 )}
             </Stack>
 
-            <Text fz={12} c="dimmed" mt={14}>
+            <Text fz={12} c="dimmed" mt={12}>
                 Preferences are optional and never override academic or
                 scheduling rules.
             </Text>
         </Paper>
+    );
+}
+
+function PreferenceRow({
+    label,
+    values,
+    rank,
+}: {
+    label: string;
+    values: string[];
+    rank: number | null;
+}) {
+    return (
+        <Flex
+            gap={10}
+            align="center"
+            p="8px 12px"
+            style={{
+                border: "1px solid var(--mantine-color-gray-2)",
+                borderRadius: 14,
+            }}
+        >
+            <Flex
+                w={22}
+                h={22}
+                align="center"
+                justify="center"
+                style={{
+                    borderRadius: "50%",
+                    background: "var(--mantine-color-brand-0)",
+                    flexShrink: 0,
+                }}
+            >
+                <Text fz={11} fw={600} c="brand">
+                    {rank ?? "–"}
+                </Text>
+            </Flex>
+
+            <div>
+                <Text fz={13} fw={600} lh={1.3}>
+                    {label}
+                </Text>
+
+                <Text fz={12} c="dimmed" lh={1.3}>
+                    {values.join(", ")}
+                </Text>
+            </div>
+        </Flex>
     );
 }

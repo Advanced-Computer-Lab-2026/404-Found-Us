@@ -1,4 +1,5 @@
 import mongoose, { type HydratedDocument } from "mongoose";
+import { WEEK_DAYS } from "../schedules/StudentSchedule.js";
 
 export interface ISchedulingPreference {
     student: mongoose.Types.ObjectId;
@@ -28,14 +29,14 @@ const schedulingPreferenceSchema = new mongoose.Schema<ISchedulingPreference>(
             ref: "AcademicTerm",
             required: true,
         },
-        preferredDays: { type: [String], default: [] },
-        avoidedDays: { type: [String], default: [] },
+        preferredDays: { type: [{ type: String, enum: WEEK_DAYS }], default: [] },
+        avoidedDays: { type: [{ type: String, enum: WEEK_DAYS }], default: [] },
         preferredTimeRanges: { type: [String], default: [] },
         avoidedTimeRanges: { type: [String], default: [] },
         preferredGroups: { type: [String], default: [] },
-        desiredDaysOff: { type: [String], default: [] },
+        desiredDaysOff: { type: [{ type: String, enum: WEEK_DAYS }], default: [] },
         priorityOrder: { type: [String], default: [] },
-        notes: { type: String, default: "" },
+        notes: { type: String, default: "", maxlength: 500 },
     },
     // updatedAt is maintained automatically; createdAt isn't in the spec
     { timestamps: { createdAt: false, updatedAt: true } },
