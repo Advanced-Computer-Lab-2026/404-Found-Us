@@ -69,7 +69,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
-    { label: "Student Directory", to: "/students", icon: IconList }
+
+    { label: "Student Directory", to: "/students", icon: IconList },
+
     {
         label: "Course Offerings",
         to: "/course-offerings",
@@ -113,10 +115,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBell,
     },
 
-    //{ label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    //{ label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
+   
 ];
 
 
