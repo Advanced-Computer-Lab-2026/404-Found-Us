@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import mongoose, { type FilterQuery } from "mongoose";
+import mongoose from "mongoose";
 import { CourseSchema } from "@404-found-us/shared";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
@@ -12,26 +12,50 @@ function zodMessage(error: { issues: { message: string }[] }): string {
 }
 
 function handleSaveError(error: unknown, res: Response): boolean {
-    if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000) {
-        res.status(409).json({ error: "A course with this course code already exists" });
+    if (
+        error instanceof mongoose.mongo.MongoServerError &&
+        error.code === 11000
+    ) {
+        res.status(409).json({
+            error: "A course with this course code already exists",
+        });
         return true;
     }
-    if (typeof error === "object" && error !== null && "code" in error && (error as { code?: unknown }).code === 11000) {
-        res.status(409).json({ error: "A course with this course code already exists" });
+
+    if (
+        typeof error === "object" &&
+        error !== null &&
+        "code" in error &&
+        (error as { code?: unknown }).code === 11000
+    ) {
+        res.status(409).json({
+            error: "A course with this course code already exists",
+        });
         return true;
     }
+
     if (error instanceof mongoose.Error.ValidationError) {
         res.status(400).json({ error: error.message });
         return true;
     }
+
     return false;
 }
 
-// GET /courses - View all courses in the catalogue with optional filtering
+// Backward compatibility for documents created before the hour fields existed.
+function normalizeCourseHours<T extends Record<string, unknown>>(data: T) {
+    return {
+        ...data,
+        lectureHours: data.lectureHours ?? 0,
+        tutorialHours: data.tutorialHours ?? 0,
+        labHours: data.labHours ?? 0,
+    };
+}
+
+// GET /courses - View all courses with optional filtering
 courseRouter.get("/", requireAuth, async (req, res, next) => {
     try {
-        const filter: FilterQuery<ICourse> = {};
-
+        const filter: Record<string, any> = {};
         if (req.query.search) {
             const search = String(req.query.search).trim();
             filter.$or = [
@@ -52,25 +76,50 @@ courseRouter.get("/", requireAuth, async (req, res, next) => {
             filter.offeringSeason = String(req.query.offeringSeason).trim();
         }
 
-        if (req.query.recommendedSemester !== undefined && req.query.recommendedSemester !== "") {
-            filter.recommendedSemester = Number(req.query.recommendedSemester);
+        if (
+            req.query.recommendedSemester !== undefined &&
+            req.query.recommendedSemester !== ""
+        ) {
+            const semester = Number(req.query.recommendedSemester);
+
+            if (!Number.isInteger(semester) || semester < 1 || semester > 10) {
+                res.status(400).json({
+                    error: "recommendedSemester must be an integer between 1 and 10",
+                });
+                return;
+            }
+
+            filter.recommendedSemester = semester;
         }
 
-        const courses = await Course.find(filter).sort({ recommendedSemester: 1, courseCode: 1 });
-        res.json(courses);
+        const courses = await Course.find(filter)
+            .sort({ recommendedSemester: 1, courseCode: 1 })
+            .lean();
+
+        res.json(
+            courses.map((course) => ({
+                ...course,
+                lectureHours: course.lectureHours ?? 0,
+                tutorialHours: course.tutorialHours ?? 0,
+                labHours: course.labHours ?? 0,
+            }))
+        );
     } catch (error) {
         next(error);
     }
 });
 
-// GET /courses/:id - View details of a specific course by ID or course code
+// GET /courses/:id - View a course by MongoDB ID or course code
 courseRouter.get("/:id", requireAuth, async (req, res, next) => {
     try {
         const id = String(req.params.id).trim();
 
-        let course = mongoose.isValidObjectId(id) ? await Course.findById(id) : null;
+        let course = mongoose.isValidObjectId(id)
+            ? await Course.findById(id).lean()
+            : null;
+
         if (!course) {
-            course = await Course.findOne({ courseCode: id });
+            course = await Course.findOne({ courseCode: id }).lean();
         }
 
         if (!course) {
@@ -78,41 +127,58 @@ courseRouter.get("/:id", requireAuth, async (req, res, next) => {
             return;
         }
 
-        res.json(course);
+        res.json({
+            ...course,
+            lectureHours: course.lectureHours ?? 0,
+            tutorialHours: course.tutorialHours ?? 0,
+            labHours: course.labHours ?? 0,
+        });
     } catch (error) {
         next(error);
     }
 });
 
-// POST /courses - Administrator creates a course in the course catalogue
+// POST /courses - Administrator creates a course
 courseRouter.post("/", requireAuth, requireRole("Administrator"), async (req, res, next) => {
     try {
-        const parsed = CourseSchema.safeParse(req.body);
+        const parsed = CourseSchema.safeParse(
+            normalizeCourseHours(req.body)
+        );
+
         if (!parsed.success) {
             res.status(400).json({ error: zodMessage(parsed.error) });
             return;
         }
 
-        const existing = await Course.findOne({ courseCode: parsed.data.courseCode });
+        const existing = await Course.findOne({
+            courseCode: parsed.data.courseCode,
+        });
+
         if (existing) {
-            res.status(409).json({ error: "A course with this course code already exists" });
+            res.status(409).json({
+                error: "A course with this course code already exists",
+            });
             return;
         }
 
         const course = new Course(parsed.data);
         await course.save();
+
         res.status(201).json(course);
     } catch (error) {
         if (!handleSaveError(error, res)) next(error);
     }
 });
 
-// PUT /courses/:id - Administrator updates a course in the course catalogue
+// PUT /courses/:id - Administrator replaces/updates a course
 courseRouter.put("/:id", requireAuth, requireRole("Administrator"), async (req, res, next) => {
     try {
         const id = String(req.params.id).trim();
 
-        let course = mongoose.isValidObjectId(id) ? await Course.findById(id) : null;
+        let course = mongoose.isValidObjectId(id)
+            ? await Course.findById(id)
+            : null;
+
         if (!course) {
             course = await Course.findOne({ courseCode: id });
         }
@@ -122,7 +188,13 @@ courseRouter.put("/:id", requireAuth, requireRole("Administrator"), async (req, 
             return;
         }
 
-        const parsed = CourseSchema.safeParse({ ...course.toObject(), ...req.body });
+        const parsed = CourseSchema.safeParse(
+            normalizeCourseHours({
+                ...course.toObject(),
+                ...req.body,
+            })
+        );
+
         if (!parsed.success) {
             res.status(400).json({ error: zodMessage(parsed.error) });
             return;
@@ -133,26 +205,33 @@ courseRouter.put("/:id", requireAuth, requireRole("Administrator"), async (req, 
                 courseCode: parsed.data.courseCode,
                 _id: { $ne: course._id },
             });
+
             if (duplicate) {
-                res.status(409).json({ error: "A course with this course code already exists" });
+                res.status(409).json({
+                    error: "A course with this course code already exists",
+                });
                 return;
             }
         }
 
         course.set(parsed.data);
         await course.save();
+
         res.json(course);
     } catch (error) {
         if (!handleSaveError(error, res)) next(error);
     }
 });
 
-// PATCH /courses/:id - Administrator partially updates a course in the course catalogue
+// PATCH /courses/:id - Administrator partially updates a course
 courseRouter.patch("/:id", requireAuth, requireRole("Administrator"), async (req, res, next) => {
     try {
         const id = String(req.params.id).trim();
 
-        let course = mongoose.isValidObjectId(id) ? await Course.findById(id) : null;
+        let course = mongoose.isValidObjectId(id)
+            ? await Course.findById(id)
+            : null;
+
         if (!course) {
             course = await Course.findOne({ courseCode: id });
         }
@@ -162,7 +241,13 @@ courseRouter.patch("/:id", requireAuth, requireRole("Administrator"), async (req
             return;
         }
 
-        const parsed = CourseSchema.safeParse({ ...course.toObject(), ...req.body });
+        const parsed = CourseSchema.safeParse(
+            normalizeCourseHours({
+                ...course.toObject(),
+                ...req.body,
+            })
+        );
+
         if (!parsed.success) {
             res.status(400).json({ error: zodMessage(parsed.error) });
             return;
@@ -173,26 +258,33 @@ courseRouter.patch("/:id", requireAuth, requireRole("Administrator"), async (req
                 courseCode: parsed.data.courseCode,
                 _id: { $ne: course._id },
             });
+
             if (duplicate) {
-                res.status(409).json({ error: "A course with this course code already exists" });
+                res.status(409).json({
+                    error: "A course with this course code already exists",
+                });
                 return;
             }
         }
 
         course.set(parsed.data);
         await course.save();
+
         res.json(course);
     } catch (error) {
         if (!handleSaveError(error, res)) next(error);
     }
 });
 
-// DELETE /courses/:id - Administrator deletes a course from the course catalogue
+// DELETE /courses/:id - Administrator deletes a course
 courseRouter.delete("/:id", requireAuth, requireRole("Administrator"), async (req, res, next) => {
     try {
         const id = String(req.params.id).trim();
 
-        let course = mongoose.isValidObjectId(id) ? await Course.findById(id) : null;
+        let course = mongoose.isValidObjectId(id)
+            ? await Course.findById(id)
+            : null;
+
         if (!course) {
             course = await Course.findOne({ courseCode: id });
         }
@@ -203,11 +295,18 @@ courseRouter.delete("/:id", requireAuth, requireRole("Administrator"), async (re
         }
 
         await course.deleteOne();
-        res.json({ message: "Course deleted successfully", course });
+
+        res.json({
+            message: "Course deleted successfully",
+            course,
+        });
     } catch (error) {
         next(error);
     }
 });
 
 export default courseRouter;
+
+
+
 

@@ -16,6 +16,9 @@ export const CourseSchema = z.object({
         .max(10, "Recommended semester must be between 1 and 10."),
     offeringSeason: z.enum(OFFERING_SEASONS),
     prerequisites: z.array(z.string().trim()).default([]),
+    lectureHours: z.number().min(0),
+tutorialHours: z.number().min(0),
+labHours: z.number().min(0),
 });
 
 export const UpdateCourseSchema = CourseSchema.partial();
