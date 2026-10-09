@@ -33,6 +33,7 @@ import {
     IconCheck,
     IconChevronDown,
     IconChevronRight,
+    IconCircleCheck,
     IconClock,
     IconHourglass,
     IconSearch,
@@ -965,7 +966,7 @@ function StudentRow({
         .join("");
 
     const workflowStatus = student.workflowStatus ?? "Not Started";
-    const blockingStep = student.blockingStep ?? "No blocking step";
+    const blockingStep = student.blockingStep ;
     const reasons = student.advisingReasons ?? [];
 
     return (
@@ -1055,9 +1056,29 @@ function StudentRow({
                     color={getWorkflowColor(workflowStatus)}
                 />
 
-                <Text fz={12} c="dimmed" mt={4} truncate>
-                    {blockingStep}
-                </Text>
+                <Text
+        fz={12}
+        mt={4}
+        c={blockingStep ? "red.7" : "dimmed"}
+        style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+        }}
+        lineClamp={2}
+    >
+        {blockingStep ? (
+            <>
+                <IconAlertCircle size={13} style={{ flexShrink: 0 }} />
+                Blocked · {blockingStep}
+            </>
+        ) : (
+            <>
+                <IconCircleCheck size={13} style={{ flexShrink: 0 }} />
+                No blocking issues
+            </>
+        )}
+    </Text>
             </Box>
 
             {/* Updated */}
