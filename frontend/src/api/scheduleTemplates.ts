@@ -1,0 +1,44 @@
+import { apiRequest } from "./client.ts";
+
+export interface AllocatedSlot {
+    offeringId: string;
+    slotId: string;
+}
+
+export interface ScheduleTemplate {
+    _id: string;
+    // populated by GET /, plain id string right after create
+    term: string | { _id: string; name: string };
+    major: string;
+    semester: number;
+    studyGroup: string;
+    allocatedSlots: AllocatedSlot[];
+}
+
+export interface ScheduleTemplateRequest {
+    term: string;
+    major: string;
+    semester: number;
+    studyGroup: string;
+    allocatedSlots: AllocatedSlot[];
+}
+
+export const termIdOf = (t: ScheduleTemplate["term"]) => (typeof t === "string" ? t : t._id);
+export const termNameOf = (t: ScheduleTemplate["term"]) => (typeof t === "string" ? t : t.name);
+
+export function createScheduleTemplate(data: ScheduleTemplateRequest) {
+    return apiRequest<ScheduleTemplate>("/schedule-templates", { method: "POST", body: data });
+}
+
+export function updateScheduleTemplate(id: string, data: Partial<ScheduleTemplateRequest>) {
+    return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}`, { method: "PUT", body: data });
+}
+
+// studentId = university student ID
+export function assignStudentToTemplate(data: { studentId: string; scheduleId: string }) {
+    return apiRequest<{ message: string }>("/schedule-templates/assign", { method: "PATCH", body: data });
+}
+
+export function getScheduleTemplates() {
+    return apiRequest<ScheduleTemplate[]>("/schedule-templates");
+}

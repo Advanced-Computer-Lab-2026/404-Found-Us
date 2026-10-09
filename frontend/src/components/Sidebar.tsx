@@ -22,6 +22,8 @@ import {
     IconUser,
     IconLogout,
     IconUsers,
+    IconUserCog,
+    IconTemplate,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
@@ -52,14 +54,9 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 
 
 
-const COORDINATOR_MENU_ITEMS: NavItem[] = [
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
+
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", icon: IconLayoutDashboard },
     {
         label: "Term Management",
         to: "/academicterm",
@@ -70,10 +67,52 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
+    {
+        label: "Course Offerings",
+        to: "/course-offerings",
+        icon: IconBook,
+    },
+    // {
+    //     label: "Import Courses (CSV)",
+    //     to: "/404",
+    //     icon: IconBook,
+    // },
+    // {
+    //     label: "Duplicate Offerings",
+    //     to: "/404",
+    //     icon: IconBook,
+    // },
+    /*{
+        label: "User Management",
+        to: "/404",
+        icon: IconUsers,
+    },
 
-    { label: "Advising requests", icon: IconArrowsLeftRight },
+    {
+        label: "Advising Requests",
+        to: "/404",
+        icon: IconArrowsLeftRight,
+    },*/
+
+    {
+         label: "Schedules",
+         to: "/schedule",
+         icon: IconCalendar,
+    },
+    // {
+    //     label: "Academic Records",
+    //     to: "/404",
+    //     icon: IconCertificate,
+    // },
+    {
+        label: "Notifications",
+        to: "/notifications",
+        icon: IconBell,
+    },
+
+    //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Academic records", icon: IconCertificate },
+    //{ label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
 ];
 
@@ -93,6 +132,13 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
+
+const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
+    { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Advising History", to: "/advising-history", icon: IconBook },
+];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
