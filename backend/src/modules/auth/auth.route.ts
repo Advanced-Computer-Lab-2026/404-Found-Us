@@ -1,5 +1,6 @@
 import { randomInt } from "node:crypto";
 import { Router } from "express";
+import mongoose from "mongoose";
 import {
     loginSchema,
     forgotPasswordRequestSchema,
@@ -116,6 +117,12 @@ authRouter.post(
 
         user.password = await hashSecret(newPassword);
         await user.save();
+
+        // Sign the user out everywhere: a reset must invalidate sessions that
+        // were opened with the old (possibly compromised) password.
+        await mongoose.connection
+            .collection("sessions")
+            .deleteMany({ session: { $regex: `"userId":"${user._id.toString()}"` } });
 
         res.json({ message: "Password updated" });
     },

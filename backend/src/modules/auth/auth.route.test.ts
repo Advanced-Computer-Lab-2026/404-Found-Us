@@ -130,5 +130,37 @@ describe("Auth Routes", () => {
                 .send({ email: "active@student.guc.edu.eg", password: "NewPassword123!" });
             expect(loginRes.status).toBe(200);
         });
+
+        it("invalidates existing sessions after a password reset", async () => {
+            const agent = request.agent(app);
+            await agent
+                .post("/api/auth/login")
+                .send({ email: "active@student.guc.edu.eg", password: "NewPassword123!" })
+                .expect(200);
+            await agent.get("/api/profile/me").expect(200);
+
+            await request(app)
+                .post("/api/auth/forgot-password/request")
+                .send({ email: "active@student.guc.edu.eg" });
+            const testOtp = "654321";
+            const user = await User.findOne({ email: "active@student.guc.edu.eg" });
+            await OtpCode.deleteMany({ userId: user!._id });
+            await OtpCode.create({
+                userId: user!._id,
+                codeHash: await hashSecret(testOtp),
+                expiresAt: new Date(Date.now() + 60_000),
+            });
+
+            await request(app)
+                .post("/api/auth/forgot-password/verify")
+                .send({
+                    email: "active@student.guc.edu.eg",
+                    otp: testOtp,
+                    newPassword: "AnotherPassword1!",
+                })
+                .expect(200);
+
+            await agent.get("/api/profile/me").expect(401);
+        });
     });
 });
