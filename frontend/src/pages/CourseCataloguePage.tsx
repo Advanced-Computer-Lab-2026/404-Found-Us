@@ -17,17 +17,20 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconEdit, IconPlus, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconEdit, IconPlus, IconSearch, IconTrash, IconUpload } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createCourse,
     deleteCourse,
     listCourses,
     updateCourse,
+    importCourses,
+    ImportApiError,
     type Course,
     type CourseInput,
     type CourseType,
     type OfferingSeason,
+    type ImportError,
 } from "../api/courses.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -89,6 +92,11 @@ export function CourseCataloguePage() {
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
     const [deleting, setDeleting] = useState(false);
+
+    // Import state
+    const [importLoading, setImportLoading] = useState(false);
+    const [importErrors, setImportErrors] = useState<ImportError[] | null>(null);
+    const [importModalOpen, setImportModalOpen] = useState(false);
 
     function fetchCourses() {
         setLoading(true);
@@ -187,6 +195,32 @@ export function CourseCataloguePage() {
         }
     }
 
+    async function handleFileUpload(event: React.ChangeEvent<HTMLInputElement>) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+
+        setImportLoading(true);
+        setImportErrors(null);
+        try {
+            const result = await importCourses(file);
+            setSuccess(`Import complete: ${result.summary.created} created, ${result.summary.updated} updated.`);
+            setImportModalOpen(false);
+            void fetchCourses();
+        } catch (err) {
+            if (err instanceof ImportApiError && Array.isArray(err.details)) {
+                setImportErrors(err.details as ImportError[]);}
+
+            else if (err instanceof ImportApiError && typeof err.details === "string") {
+                setError(`${err.message}. ${err.details}`);}        
+            else {
+                setError(errorMessage(err, "An error occurred during import."));
+         }
+        } finally {
+            setImportLoading(false);
+            event.target.value = "";
+        }
+    }
+
     const typeBadgeColor: Record<CourseType, string> = {
         core: "blue",
         elective: "cyan",
@@ -250,9 +284,18 @@ export function CourseCataloguePage() {
                 </Group>
 
                 {isAdmin && (
-                    <Button leftSection={<IconPlus size={16} />} onClick={openAddModal}>
-                        Add Course
-                    </Button>
+                    <Group gap={12}>
+                        <Button
+                            variant="outline"
+                            leftSection={<IconUpload size={16} />}
+                            onClick={() => setImportModalOpen(true)}
+                        >
+                            Import CSV
+                        </Button>
+                        <Button leftSection={<IconPlus size={16} />} onClick={openAddModal}>
+                            Add Course
+                        </Button>
+                    </Group>
                 )}
             </Flex>
 
@@ -336,6 +379,77 @@ export function CourseCataloguePage() {
                     </Center>
                 )}
             </Box>
+
+            {/* CSV Import Modal */}
+            <Modal
+                opened={importModalOpen}
+                onClose={() => {
+                    setImportModalOpen(false);
+                    setImportErrors(null);
+                }}
+                title="Import Courses from CSV"
+            >
+                <Stack gap={16}>
+                    <Text size="sm" c="dimmed">
+                        Upload a CSV file to bulk create or update courses.
+                        The file must include: Course Code, Name, Credits, Type, Faculty, Semester, and Season.
+                    </Text>
+
+                    {importErrors && (
+                        <Alert color="red" title="Import Validation Errors">
+                            <Text size="xs">
+                                The following errors were found. Please fix the file and try again:
+                            </Text>
+                            <Box mt={8} style={{ maxHeight: 300, overflowY: "auto" }}>
+                                <Table striped withTableBorder>
+                                    <Table.Thead>
+                                        <Table.Tr>
+                                            <Table.Th>Row</Table.Th>
+                                            <Table.Th>Field</Table.Th>
+                                            <Table.Th>Error</Table.Th>
+                                        </Table.Tr>
+                                    </Table.Thead>
+                                    <Table.Tbody>
+                                        {importErrors.map((err, idx) => (
+                                            <Table.Tr key={idx}>
+                                                <Table.Td>{err.row}</Table.Td>
+                                                <Table.Td>{err.field}</Table.Td>
+                                                <Table.Td>{err.message}</Table.Td>
+                                            </Table.Tr>
+                                        ))}
+                                    </Table.Tbody>
+                                </Table>
+                            </Box>
+                        </Alert>
+                    )}
+
+                    <Group justify="center" py={24}>
+                        <input
+                            type="file"
+                            accept=".csv"
+                            onChange={handleFileUpload}
+                            style={{ display: "none" }}
+                            id="csv-upload"
+                        />
+                        <Button
+                            component="label"
+                            htmlFor="csv-upload"
+                            loading={importLoading}
+                            variant="light"
+                            color="blue"
+                            size="md"
+                        >
+                            {importLoading ? "Importing..." : "Select CSV File"}
+                        </Button>
+                    </Group>
+
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setImportModalOpen(false)}>
+                            Close
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             {/* Create / Edit Modal */}
             <Modal
@@ -454,6 +568,4 @@ export function CourseCataloguePage() {
         </Stack>
     );
 }
-
 export default CourseCataloguePage;
-
