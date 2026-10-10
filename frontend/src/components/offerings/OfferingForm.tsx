@@ -56,6 +56,7 @@ type CourseWithHours = Course & {
     lectureHours?: number | null;
     tutorialHours?: number | null;
     labHours?: number | null;
+    credits?: number | null;
 };
 
 type FormSlot = {
@@ -111,7 +112,7 @@ function getTutorialSlotCount(course: CourseWithHours): number {
 
     // If all hour values are zero, generate one tutorial by default.
     if (lectureHours === 0 && tutorialHours === 0 && labHours === 0) {
-        return 1;
+        return course.credits !== undefined && course.credits !== null ? course.credits / 2 : 0;
     }
 
     // If lecture, tutorial, and lab are all present, use one tutorial.
@@ -121,6 +122,51 @@ function getTutorialSlotCount(course: CourseWithHours): number {
         labHours > 0;
 
     return allTypesPresent ? 1 : getSlotCount(tutorialHours);
+}
+
+function validateSharedSlotCapacity(slots: FormSlot[]): string | null {
+    const sessions = new Map<
+        string,
+        { maxCapacity: number; assignedCount: number; groups: Set<string> }
+    >();
+
+    for (const slot of slots) {
+        const key = [
+            slot.type,
+            slot.room.trim().toLowerCase(),
+            slot.day,
+            slot.startTime,
+            slot.endTime,
+        ].join("|");
+
+        const session = sessions.get(key);
+
+        if (!session) {
+            sessions.set(key, {
+                maxCapacity: slot.maxCapacity,
+                assignedCount: slot.assignedCount,
+                groups: new Set([slot.groupNumber]),
+            });
+            continue;
+        }
+
+        if (session.groups.has(slot.groupNumber)) {
+            return `Group ${slot.groupNumber} has duplicate ${slot.type.toLowerCase()} slots at ${slot.startTime}-${slot.endTime} in ${slot.room}.`;
+        }
+
+        if (session.maxCapacity !== slot.maxCapacity) {
+            return `Groups sharing ${slot.type.toLowerCase()} slots in ${slot.room} must have the same maximum capacity.`;
+        }
+
+        session.groups.add(slot.groupNumber);
+        session.assignedCount += slot.assignedCount;
+
+        if (session.assignedCount > session.maxCapacity) {
+            return `Groups sharing ${slot.type.toLowerCase()} slots in ${slot.room} have ${session.assignedCount} assigned students, exceeding the capacity of ${session.maxCapacity}.`;
+        }
+    }
+
+    return null;
 }
 
 export default function OfferingForm({
@@ -351,6 +397,29 @@ export default function OfferingForm({
             return;
         }
 
+        if (assignedInstructors.length === 0) {
+    setError("Please add at least one assigned instructor.");
+    return;
+}
+
+if (eligibleGroups.length === 0) {
+    setError("Please add at least one eligible major and semester.");
+    return;
+}
+
+if (
+    eligibleGroups.some(
+        ([major, semester]) =>
+            !major.trim() ||
+            !Number.isInteger(semester) ||
+            semester < 1 ||
+            semester > 10
+    )
+) {
+    setError("Every eligible group must have a valid major and semester.");
+    return;
+}
+
         if (slots.length === 0) {
             setError("Add at least one group before creating the offering.");
             return;
@@ -403,6 +472,14 @@ export default function OfferingForm({
                 );
                 return;
             }
+        }
+
+
+        const sharedCapacityError = validateSharedSlotCapacity(slots);
+
+        if (sharedCapacityError) {
+            setError(sharedCapacityError);
+            return;
         }
 
         const data: OfferingFormData = {
@@ -502,6 +579,7 @@ export default function OfferingForm({
                 <TagsInput
                     label="Assigned Instructors"
                     placeholder="Add instructor names"
+                    required
                     value={assignedInstructors}
                     onChange={setAssignedInstructors}
                     clearable
@@ -517,6 +595,7 @@ export default function OfferingForm({
                         <TextInput
                             label="Major"
                             placeholder="e.g. MET"
+                            required
                             value={newMajor}
                             onChange={(event) => setNewMajor(event.currentTarget.value)}
                             disabled={isLoading}
@@ -525,6 +604,7 @@ export default function OfferingForm({
                         <NumberInput
                             label="Semester"
                             placeholder="e.g. 7"
+                            required
                             min={1}
                             allowDecimal={false}
                             allowNegative={false}
@@ -647,6 +727,7 @@ export default function OfferingForm({
                                     <Select
                                         label="Day"
                                         data={DAYS}
+                                        required
                                         value={slot.day}
                                         onChange={(value) =>
                                             updateSlot(index, {
