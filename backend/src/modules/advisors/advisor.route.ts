@@ -87,12 +87,24 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         }
 
         // Req 52: Filter by schedule status
-        if (scheduleStatus) {
-            filter["student.workflow.status"] = scheduleStatus;
+        
+        if (scheduleStatus === "Processed") {
+            filter["student.workflow.status"] = "Processed";
+        } else if (scheduleStatus === "Open") {
+            filter["student.workflow.status"] = {
+                $ne: "Processed",
+            };
         }
+
+               
                 // Req 52: Filter by pending-request type
-        if (pendingRequestType) {
-            filter["student.workflow.pendingRequestTypes"] = pendingRequestType;
+        if (pendingRequestType === "None") {
+            filter["student.workflow.pendingRequestTypes"] = {
+                $size: 0,
+            };
+        } else if (pendingRequestType) {
+            filter["student.workflow.pendingRequestTypes"] =
+                pendingRequestType;
         }
         const students = await User.find(filter).populate(
             "student.assignedAdvisorId",
