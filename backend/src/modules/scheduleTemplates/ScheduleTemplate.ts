@@ -7,10 +7,13 @@ export interface IAllocatedSlot {
 
 export interface IStandardSchedule {
     term: mongoose.Types.ObjectId;
-    major: string;
+    major: "CS" | "DMET";
     semester: number;
     studyGroup: string;
     allocatedSlots: IAllocatedSlot[];
+    isPublished: boolean;
+    createdBy?: mongoose.Types.ObjectId;
+    updatedBy?: mongoose.Types.ObjectId;
 }
 
 export type StandardScheduleDocument = HydratedDocument<IStandardSchedule>;
@@ -56,6 +59,23 @@ const standardScheduleSchema = new mongoose.Schema<IStandardSchedule>(
         allocatedSlots: {
             type: [allocatedSlotSchema],
             default: [],
+            validate: {
+                validator: (v: IAllocatedSlot[]) => Array.isArray(v) && v.length > 0,
+                message: "A standard schedule template must contain at least one allocated slot",
+            },
+        },
+        isPublished: {
+            type: Boolean,
+            default: false,
+        },
+        // Audit (Req 123) — who created / last edited the template.
+        createdBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+        updatedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
         },
     },
     {

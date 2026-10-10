@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-    ActionIcon, Alert, Badge, Box, Button, Center, Chip, Group, Loader, Modal,
+    ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
     NumberInput, Paper, ScrollArea, Select, Stack, Table, Text, TextInput, Tooltip,
 } from "@mantine/core";
 import { IconAlertTriangle, IconEdit, IconPlus, IconTrash, IconUserPlus } from "@tabler/icons-react";
@@ -28,14 +28,38 @@ function errorMessage(err: unknown, fallback: string) {
     return err instanceof ApiError ? err.message : fallback;
 }
 
-function offeringLabel(o: CourseOfferingWithCourse) {
-    const type = o.slots[0]?.type;
-    return `${o.course.courseCode} – ${o.course.courseName}${type ? ` (${type})` : ""}`;
-}
-function slotLabel(s: any) {
-    return `${s.day} ${s.startTime}–${s.endTime}${s.groupNumber != null ? ` · Group ${s.groupNumber}` : ""}`;
-}
+/* ------------------------------------------------------------------ */
+/* Small helpers for reading offering / course data                    */
+/* ------------------------------------------------------------------ */
+
 const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+
+const isPublished = (o: unknown) => (o as any).isPublished === true;
+const courseOf = (o: unknown): any => (o as any).course ?? {};
+const offeringTermId = (o: unknown) => String((o as any).term?._id ?? (o as any).term);
+
+function courseLabel(o: unknown) {
+    const c = courseOf(o);
+    return `${c.courseCode} – ${c.courseName}`;
+}
+
+function slotText(s: any) {
+    return `${s.type} · ${s.day} ${s.startTime}–${s.endTime}${s.room ? ` · ${s.room}` : ""}`;
+}
+
+/** Winter / Spring / Summer, read from term.season if it exists, otherwise from the term name. */
+function seasonOfTerm(term?: Term): string | null {
+    if (!term) return null;
+    const source = String((term as any).season ?? term.name ?? "");
+    const match = source.match(/winter|spring|summer/i);
+    return match ? match[0].toLowerCase() : null;
+}
+
+/** "Common" courses belong to every major; otherwise the faculty must equal the major. */
+function facultyMatchesMajor(faculty: unknown, major: string) {
+    const f = String(faculty ?? "").trim().toLowerCase();
+    return !f || f === "common" || f === major.toLowerCase();
+}
 
 export function ScheduleTemplatesPage() {
     const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
@@ -81,27 +105,75 @@ export function ScheduleTemplatesPage() {
     const offeringById = useMemo(() => new Map(offerings.map((o) => [o._id, o])), [offerings]);
     const termOptions = terms.map((t) => ({ value: t._id, label: t.name }));
 
-    // offerings that belong to the term selected in the form
-    const offeringOptions = useMemo(
-        () => offerings
-            .filter((o) => !draft.term || String((o as any).term?._id ?? o.term) === draft.term)
-            .map((o) => ({ value: o._id, label: offeringLabel(o) })),
-        [offerings, draft.term],
-    );
+    /* ---------------- what the form currently describes ---------------- */
 
-    /* ---- conflicts inside the draft (same day + overlapping time) ---- */
-    const conflicts = useMemo(() => {
-        const found = new Set<number>();
-        const resolved = draft.allocatedSlots.map((s) =>
-            offeringById.get(s.offeringId)?.slots.find((x) => x.id === s.slotId));
+    const semesterNum = typeof draft.semester === "number" && Number.isInteger(draft.semester) ? draft.semester : null;
+    const selectedTerm = terms.find((t) => t._id === draft.term);
+    const season = seasonOfTerm(selectedTerm);
+    const formReady = !!draft.term && !!draft.major && !!draft.studyGroup && semesterNum !== null
+        && semesterNum >= 1 && semesterNum <= 10;
+
+    /** Study groups that exist in the chosen term (taken from published offerings' eligibleGroups). */
+    const groupOptions = useMemo(() => {
+        const groups = new Set<string>();
+        offerings
+            .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
+            .forEach((o) => ((o as any).eligibleGroups ?? []).forEach((g: string) => groups.add(g)));
+        if (draft.studyGroup) groups.add(draft.studyGroup);
+        return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }, [offerings, draft.term, draft.studyGroup]);
+
+    /** Offerings the Coordinator is allowed to add right now. */
+    const eligibleOfferings = useMemo(() => {
+        if (!formReady) return [];
+        const alreadyAdded = new Set(draft.allocatedSlots.map((s) => s.offeringId));
+        return offerings.filter((o) => {
+            const c = courseOf(o);
+            return (
+                isPublished(o) &&
+                offeringTermId(o) === draft.term &&
+                !alreadyAdded.has(o._id) &&
+                c.recommendedSemester === semesterNum &&
+                facultyMatchesMajor(c.faculty, draft.major) &&
+                (!season || !c.offeringSeason || String(c.offeringSeason).toLowerCase().includes(season)) &&
+                o.slots.some((s: any) => s.groupNumber === draft.studyGroup)
+            );
+        });
+    }, [offerings, formReady, draft.term, draft.major, draft.studyGroup, draft.allocatedSlots, semesterNum, season]);
+
+    /** The slots in the draft, grouped by course so each course shows as one card. */
+    const selectedCourses = useMemo(() => {
+        const byOffering = new Map<string, string[]>();
+        draft.allocatedSlots.forEach((s) =>
+            byOffering.set(s.offeringId, [...(byOffering.get(s.offeringId) ?? []), s.slotId]));
+        return [...byOffering].map(([offeringId, slotIds]) => ({
+            offeringId,
+            slotIds,
+            offering: offeringById.get(offeringId),
+        }));
+    }, [draft.allocatedSlots, offeringById]);
+
+    /** Slot ids that overlap another slot on the same day. */
+    const conflictSlotIds = useMemo(() => {
+        const resolved = draft.allocatedSlots
+            .map((s) => offeringById.get(s.offeringId)?.slots.find((x) => x.id === s.slotId))
+            .filter(Boolean) as any[];
+        const found = new Set<string>();
         resolved.forEach((a, i) => resolved.forEach((b, j) => {
-            if (j <= i || !a || !b || a.day !== b.day) return;
+            if (j <= i || a.day !== b.day) return;
             if (toMin(a.startTime) < toMin(b.endTime) && toMin(a.endTime) > toMin(b.startTime)) {
-                found.add(i); found.add(j);
+                found.add(a.id); found.add(b.id);
             }
         }));
         return found;
     }, [draft.allocatedSlots, offeringById]);
+
+    /** Courses that were saved earlier but are no longer valid (unpublished, deleted, slot gone). */
+    const problemCount = selectedCourses.filter(
+        (c) => !c.offering || !isPublished(c.offering) || c.slotIds.some((id) => !c.offering!.slots.some((s) => s.id === id)),
+    ).length;
+
+    /* ---------------------------- actions ---------------------------- */
 
     function openModal(template?: ScheduleTemplate) {
         setFormError(null);
@@ -116,43 +188,51 @@ export function ScheduleTemplatesPage() {
         setOpened(true);
     }
 
-    function patchSlot(idx: number, patch: Partial<DraftSlot>) {
-        setDraft((d) => ({
-            ...d,
-            allocatedSlots: d.allocatedSlots.map((s, i) => (i === idx ? { ...s, ...patch } : s)),
-        }));
+    /** Term / major / semester / group decide which courses are valid, so changing them clears the courses. */
+    function changeIdentity(patch: Partial<Draft>) {
+        setDraft((d) => ({ ...d, ...patch, allocatedSlots: [] }));
+    }
+
+    /** Adding a course adds ALL of its lecture/tutorial/lab slots that belong to the selected study group. */
+    function addCourse(offeringId: string | null) {
+        if (!offeringId) return;
+        const offering = offeringById.get(offeringId);
+        if (!offering) return;
+        const newSlots = offering.slots
+            .filter((s: any) => s.groupNumber === draft.studyGroup)
+            .map((s) => ({ offeringId: offering._id, slotId: s.id }));
+        setDraft((d) => ({ ...d, allocatedSlots: [...d.allocatedSlots, ...newSlots] }));
+    }
+
+    function removeCourse(offeringId: string) {
+        setDraft((d) => ({ ...d, allocatedSlots: d.allocatedSlots.filter((s) => s.offeringId !== offeringId) }));
     }
 
     async function handleSubmit() {
-        if (!draft.term || !draft.major || !draft.studyGroup.trim()) {
-            setFormError("Term, major and study group are required");
-            return;
+        if (!editing) {
+            if (!draft.term || !draft.major || !draft.studyGroup.trim()) {
+                setFormError("Term, major and study group are required");
+                return;
+            }
+            if (semesterNum === null || semesterNum < 1 || semesterNum > 10) {
+                setFormError("Semester must be a whole number between 1 and 10");
+                return;
+            }
         }
-        if (
-            typeof draft.semester !== "number" ||
-            !Number.isInteger(draft.semester) ||
-            draft.semester < 1 ||
-            draft.semester > 10
-        ) {
-            setFormError("Semester must be a whole number between 1 and 10");
-            return;
-        }
-        if (draft.allocatedSlots.some((s) => !s.offeringId || !s.slotId)) {
-            setFormError("Pick an offering and a time slot for every row, or remove the empty ones");
+        if (draft.allocatedSlots.length === 0) {
+            setFormError("Add at least one course to the template");
             return;
         }
         setSaving(true);
         setFormError(null);
-        const templateRequest: ScheduleTemplateRequest = {
-            ...draft,
-            semester: draft.semester,
-        };
         try {
             if (editing) {
-                await updateScheduleTemplate(editing._id, templateRequest);
+                // Req 29: only the slots can change; term/major/semester/group identify the template
+                await updateScheduleTemplate(editing._id, { allocatedSlots: draft.allocatedSlots });
                 setSuccess("Template updated");
             } else {
-                await createScheduleTemplate(templateRequest);
+                const request: ScheduleTemplateRequest = { ...draft, semester: semesterNum as number };
+                await createScheduleTemplate(request);
                 setSuccess("Template created");
             }
             setOpened(false);
@@ -182,6 +262,8 @@ export function ScheduleTemplatesPage() {
         }
     }
 
+    /* ----------------------------- render ----------------------------- */
+
     const header = (
         <AppHeader
             title="Schedule Templates"
@@ -205,6 +287,8 @@ export function ScheduleTemplatesPage() {
     const visible = templates.filter(
         (t) => (!termFilter || termIdOf(t.term) === termFilter) && (!majorFilter || t.major === majorFilter),
     );
+
+    const courseCount = (t: ScheduleTemplate) => new Set(t.allocatedSlots.map((s) => s.offeringId)).size;
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -245,7 +329,7 @@ export function ScheduleTemplatesPage() {
                                     <Table.Tr>
                                         <Table.Th>Template</Table.Th>
                                         <Table.Th>Details</Table.Th>
-                                        <Table.Th>Slots</Table.Th>
+                                        <Table.Th>Content</Table.Th>
                                         <Table.Th>Actions</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
@@ -260,11 +344,14 @@ export function ScheduleTemplatesPage() {
                                                 <Text fz={12} c="dimmed">{termNameOf(t.term)}</Text>
                                             </Table.Td>
                                             <Table.Td>
-                                                <Badge variant="light">{t.allocatedSlots.length} slots</Badge>
+                                                <Group gap={6}>
+                                                    <Badge variant="light">{courseCount(t)} courses</Badge>
+                                                    <Badge variant="light" color="gray">{t.allocatedSlots.length} slots</Badge>
+                                                </Group>
                                             </Table.Td>
                                             <Table.Td>
                                                 <Group gap={4}>
-                                                    <Tooltip label="Edit template">
+                                                    <Tooltip label="Edit courses">
                                                         <ActionIcon variant="subtle" onClick={() => openModal(t)}>
                                                             <IconEdit size={16} />
                                                         </ActionIcon>
@@ -294,108 +381,135 @@ export function ScheduleTemplatesPage() {
                 title={editing ? `Edit ${editing.major} – ${editing.studyGroup}` : "Add template"}
             >
                 <Stack gap={12}>
+                    {editing && (
+                        <Text fz={12} c="dimmed">
+                            Term, major, semester and study group identify this template and can't be changed.
+                            You can add or remove courses below.
+                        </Text>
+                    )}
+
                     <Group grow align="flex-start">
                         <Select
-                            label="Academic term" placeholder="Pick one" data={termOptions} value={draft.term}
-                            onChange={(val) => setDraft({ ...draft, term: val ?? "" })}
+                            label="Academic term" placeholder="Pick one" data={termOptions} value={draft.term || null}
+                            disabled={!!editing}
+                            onChange={(val) => changeIdentity({ term: val ?? "", studyGroup: "" })}
                         />
                         <Select
                             label="Major" placeholder="Pick one" data={MAJORS} value={draft.major || null}
-                            onChange={(val) => setDraft({ ...draft, major: val ?? "" })}
+                            disabled={!!editing}
+                            onChange={(val) => changeIdentity({ major: val ?? "" })}
                         />
                     </Group>
                     <Group grow align="flex-start">
                         <NumberInput
-                            label="Semester" min={1} max={10} clampBehavior="none" allowDecimal={false} value={draft.semester}
-                            onChange={(value) => setDraft({ ...draft, semester: value })}
+                            label="Semester" min={1} max={10} clampBehavior="none" allowDecimal={false}
+                            value={draft.semester} disabled={!!editing}
+                            onChange={(value) => changeIdentity({ semester: value })}
                         />
-                        <TextInput
-                            label="Study group" placeholder="e.g. Group A" value={draft.studyGroup}
-                            onChange={(e) => setDraft({ ...draft, studyGroup: e.currentTarget.value })}
+                        <Select
+                            label="Study group"
+                            placeholder={draft.term ? "Pick a group" : "Pick a term first"}
+                            data={groupOptions} value={draft.studyGroup || null}
+                            disabled={!!editing || !draft.term}
+                            nothingFoundMessage="No groups found in this term"
+                            onChange={(val) => changeIdentity({ studyGroup: val ?? "" })}
                         />
                     </Group>
 
-                    <Group justify="space-between" mt={8}>
-                        <Text fw={600}>Allocated slots ({draft.allocatedSlots.length})</Text>
-                        <Button
-                            size="xs" variant="light" leftSection={<IconPlus size={14} />}
-                            disabled={!draft.term}
-                            onClick={() => setDraft({ ...draft, allocatedSlots: [...draft.allocatedSlots, { offeringId: "", slotId: "" }] })}
-                        >
-                            Add slot
-                        </Button>
-                    </Group>
-                    {!draft.term && <Text fz={12} c="dimmed">Pick a term first to see its offerings.</Text>}
+                    <Text fw={600} mt={8}>
+                        Courses ({selectedCourses.length}) · {draft.allocatedSlots.length} slots
+                    </Text>
+
+                    <Select
+                        searchable
+                        label="Add a course"
+                        placeholder={formReady ? "Search by course name or code" : "Fill in the fields above first"}
+                        nothingFoundMessage="No matching course"
+                        disabled={!formReady}
+                        data={eligibleOfferings.map((o) => ({ value: o._id, label: courseLabel(o) }))}
+                        value={null}
+                        onChange={addCourse}
+                        description={formReady
+                            ? `Published ${draft.major} courses for semester ${semesterNum}${season ? `, ${season}` : ""}, with slots for ${draft.studyGroup}. Adding a course adds its lecture, tutorial and lab for that group.`
+                            : undefined}
+                    />
+                    {formReady && eligibleOfferings.length === 0 && (
+                        <Text fz={12} c="dimmed">
+                            No more courses to add: none are published for this term, major, semester and group
+                            (or they were all added already).
+                        </Text>
+                    )}
 
                     <ScrollArea.Autosize mah={360}>
                         <Stack gap={10}>
-                            {draft.allocatedSlots.map((slot, idx) => {
-                                const offering = offeringById.get(slot.offeringId);
-                                const takenElsewhere = new Set(
-                                    draft.allocatedSlots.filter((_, i) => i !== idx).map((s) => s.slotId),
-                                );
+                            {selectedCourses.map(({ offeringId, slotIds, offering }) => {
+                                const course = offering ? courseOf(offering) : null;
+                                const hasConflict = slotIds.some((id) => conflictSlotIds.has(id));
+                                const unpublished = !!offering && !isPublished(offering);
                                 return (
-                                    <Paper key={idx} withBorder radius="lg" p={12}
-                                        style={conflicts.has(idx) ? { borderColor: "var(--mantine-color-red-5)" } : undefined}>
-                                        <Stack gap={8}>
-                                            <Group wrap="nowrap" align="flex-end">
-                                                <Select
-                                                    style={{ flex: 1 }} searchable label="Offering"
-                                                    placeholder="Search by course name or code"
-                                                    nothingFoundMessage="No offerings in this term"
-                                                    data={offeringOptions} value={slot.offeringId || null}
-                                                    onChange={(val) => patchSlot(idx, { offeringId: val ?? "", slotId: "" })}
-                                                />
-                                                <ActionIcon
-                                                    color="red" variant="subtle" size="lg" aria-label="Remove slot"
-                                                    onClick={() => setDraft({
-                                                        ...draft,
-                                                        allocatedSlots: draft.allocatedSlots.filter((_, i) => i !== idx),
-                                                    })}
-                                                >
-                                                    <IconTrash size={16} />
-                                                </ActionIcon>
-                                            </Group>
-
-                                            {offering && (
-                                                <Box>
-                                                    <Text fz={12} c="dimmed" mb={4}>Choose a time slot</Text>
-                                                    <Chip.Group
-                                                        value={slot.slotId}
-                                                        onChange={(v) => patchSlot(idx, { slotId: String(v) })}
-                                                    >
-                                                        <Group gap={6}>
-                                                            {offering.slots.map((s) => (
-                                                                <Chip
-                                                                    key={s.id} value={s.id} size="xs"
-                                                                    disabled={takenElsewhere.has(s.id)}
-                                                                >
-                                                                    {slotLabel(s)}
-                                                                </Chip>
-                                                            ))}
-                                                        </Group>
-                                                    </Chip.Group>
-                                                </Box>
-                                            )}
-
-                                            {conflicts.has(idx) && (
-                                                <Group gap={6}>
-                                                    <IconAlertTriangle size={14} color="var(--mantine-color-red-6)" />
-                                                    <Text fz={12} c="red">Overlaps another slot on the same day</Text>
+                                    <Paper
+                                        key={offeringId} withBorder radius="lg" p={12}
+                                        style={hasConflict ? { borderColor: "var(--mantine-color-red-5)" } : undefined}
+                                    >
+                                        <Group justify="space-between" wrap="nowrap" align="flex-start">
+                                            <Box>
+                                                <Group gap={8}>
+                                                    <Text fw={600} fz={14}>
+                                                        {offering ? courseLabel(offering) : "Offering no longer exists"}
+                                                    </Text>
+                                                    {unpublished && <Badge color="red" variant="light">Unpublished</Badge>}
                                                 </Group>
-                                            )}
+                                                {course && (
+                                                    <Text fz={12} c="dimmed">
+                                                        {course.creditHours} credit hours · {course.courseType}
+                                                    </Text>
+                                                )}
+                                            </Box>
+                                            <ActionIcon
+                                                color="red" variant="subtle" aria-label="Remove course"
+                                                onClick={() => removeCourse(offeringId)}
+                                            >
+                                                <IconTrash size={16} />
+                                            </ActionIcon>
+                                        </Group>
+
+                                        <Stack gap={2} mt={8}>
+                                            {slotIds.map((id) => {
+                                                const slot = offering?.slots.find((s) => s.id === id);
+                                                return (
+                                                    <Text key={id} fz={12} c={!slot || conflictSlotIds.has(id) ? "red" : "dimmed"}>
+                                                        {slot ? slotText(slot) : "This slot no longer exists"}
+                                                    </Text>
+                                                );
+                                            })}
                                         </Stack>
+
+                                        {hasConflict && (
+                                            <Group gap={6} mt={6}>
+                                                <IconAlertTriangle size={14} color="var(--mantine-color-red-6)" />
+                                                <Text fz={12} c="red">Overlaps another slot on the same day</Text>
+                                            </Group>
+                                        )}
                                     </Paper>
                                 );
                             })}
                         </Stack>
                     </ScrollArea.Autosize>
 
+                    {problemCount > 0 && (
+                        <Alert color="orange">
+                            {problemCount} course(s) are unpublished or no longer exist. Remove them to save.
+                        </Alert>
+                    )}
                     {formError && <Alert color="red" style={{ whiteSpace: "pre-line" }}>{formError}</Alert>}
 
                     <Group justify="flex-end" mt={8}>
                         <Button variant="subtle" onClick={() => setOpened(false)}>Cancel</Button>
-                        <Button loading={saving} disabled={conflicts.size > 0} onClick={() => void handleSubmit()}>
+                        <Button
+                            loading={saving}
+                            disabled={conflictSlotIds.size > 0 || problemCount > 0}
+                            onClick={() => void handleSubmit()}
+                        >
                             {editing ? "Save changes" : "Create template"}
                         </Button>
                     </Group>
