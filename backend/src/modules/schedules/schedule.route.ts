@@ -1,9 +1,22 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import { Course } from "../courses/Course.js";
+import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
+import {
+    listAdvisingCourseOptions,
+    placementForCourse,
+    prerequisiteWarnings,
+    courseMatchesStudentFaculty,
+    type RecommendationCourse,
+    type RecommendationOffering,
+    type RecommendationRecord,
+    type RecommendationSlot,
+} from "./recommendAdvisingSchedule.js";
 import {
     buildScheduleWeek,
     computeBlockingIssues,
@@ -341,12 +354,41 @@ async function presentStaffSchedule(
         student: student._id,
         term: term._id,
     });
+    const registeredCodes = [
+        ...new Set(schedule.registeredCourses.map((course) => course.courseCode)),
+    ];
+    const [records, courses] = await Promise.all([
+        AcademicRecord.find({ student: student._id }).populate("course"),
+        Course.find({ courseCode: { $in: registeredCodes } }),
+    ]);
+    const recommendationRecords: RecommendationRecord[] = [];
+    for (const record of records) {
+        const course = catalogueCourseOf(record.course);
+        if (!course) continue;
+        if (
+            record.status !== "completed" &&
+            record.status !== "current" &&
+            record.status !== "failed" &&
+            record.status !== "unattended"
+        ) {
+            continue;
+        }
+        recommendationRecords.push({ courseCode: course.courseCode, status: record.status });
+    }
 
     return {
         ...view,
         preferenceConflicts: preferences
             ? findUnmetPreferences(preferences, schedule.meetings, "staff")
             : [],
+        advisingWarnings: prerequisiteWarnings(
+            registeredCodes,
+            courses.map((course) => ({
+                courseCode: course.courseCode,
+                prerequisites: course.prerequisites ?? [],
+            })),
+            recommendationRecords,
+        ),
     };
 }
 
@@ -541,7 +583,10 @@ scheduleRouter.get(
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
-            const loaded = await loadStaffStudentSchedule(req.user!, pathParam(req.params, "studentId"));
+            const loaded = await loadStaffStudentSchedule(
+                req.user!,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -555,6 +600,299 @@ scheduleRouter.get(
                     req.user!.role,
                 ),
             );
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+interface PopulatedCatalogueCourse {
+    _id: { toString(): string };
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    lectureHours?: number;
+    tutorialHours?: number;
+    labHours?: number;
+    courseType: string;
+    faculty: string;
+    recommendedSemester: number;
+    prerequisites?: string[];
+}
+
+function catalogueCourseOf(value: unknown): PopulatedCatalogueCourse | null {
+    if (!value || typeof value !== "object" || !("courseCode" in value)) return null;
+    return value as PopulatedCatalogueCourse;
+}
+
+function toRecommendationCourse(course: PopulatedCatalogueCourse): RecommendationCourse {
+    return {
+        id: course._id.toString(),
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours,
+        lectureHours: course.lectureHours ?? 0,
+        tutorialHours: course.tutorialHours ?? 0,
+        labHours: course.labHours ?? 0,
+        courseType: course.courseType,
+        faculty: course.faculty,
+        recommendedSemester: course.recommendedSemester,
+        prerequisites: course.prerequisites ?? [],
+    };
+}
+
+// An advisor or coordinator builds the first advising draft from the student's
+// record. Offering times are copied as they are, including clashes.
+scheduleRouter.post(
+    "/students/:studentId",
+    requireAuth,
+    validate({ params: studentIdParamsSchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can create an advising schedule",
+                });
+                return;
+            }
+
+            const student = await User.findOne({
+                "student.studentId": pathParam(req.params, "studentId"),
+                isActive: true,
+            });
+            if (!student || !student.student || student.role !== "Advising Student") {
+                res.status(404).json({ error: "Advising student not found" });
+                return;
+            }
+
+            const term = await AcademicTerm.findOne({ isActive: true });
+            if (!term) {
+                res.status(404).json({ error: "No current academic term is configured" });
+                return;
+            }
+
+            const existing = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            });
+            if (existing) {
+                res.status(409).json({
+                    error: "This student already has a schedule for the current term",
+                });
+                return;
+            }
+
+            const schedule = await StudentSchedule.create({
+                studentId: student._id,
+                termId: term._id,
+                kind: "advising",
+                status: "draft",
+                blockingIssues: [],
+                registeredCourses: [],
+                requiredSessions: [],
+                meetings: [],
+            });
+
+            student.student.workflow.status = "Draft";
+            student.student.workflow.updatedAt = new Date();
+            student.student.workflow.termId = term._id;
+            await student.save();
+
+            res.status(201).json(await presentStaffSchedule(schedule, student, term, viewer.role));
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+async function loadAdvisingCourseContext(
+    studentId: UserDocument["_id"],
+    termId: InstanceType<typeof AcademicTerm>["_id"],
+) {
+    const [records, offerings, courses] = await Promise.all([
+        AcademicRecord.find({ student: studentId }).populate("course"),
+        CourseOffering.find({ term: termId, isPublished: true }).populate("course"),
+        Course.find(),
+    ]);
+
+    const recommendationRecords: RecommendationRecord[] = [];
+    for (const record of records) {
+        const course = catalogueCourseOf(record.course);
+        if (!course) continue;
+        if (
+            record.status !== "completed" &&
+            record.status !== "current" &&
+            record.status !== "failed" &&
+            record.status !== "unattended"
+        ) {
+            continue;
+        }
+        recommendationRecords.push({ courseCode: course.courseCode, status: record.status });
+    }
+
+    const recommendationCourses = courses.map((course) =>
+        toRecommendationCourse({
+            _id: course._id,
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            creditHours: course.creditHours,
+            lectureHours: course.lectureHours,
+            tutorialHours: course.tutorialHours,
+            labHours: course.labHours,
+            courseType: course.courseType,
+            faculty: course.faculty,
+            recommendedSemester: course.recommendedSemester,
+            prerequisites: course.prerequisites,
+        }),
+    );
+    const recommendationOfferings: RecommendationOffering[] = [];
+    for (const offering of offerings) {
+        const course = catalogueCourseOf(offering.course);
+        if (!course) continue;
+        recommendationOfferings.push({
+            courseId: course._id.toString(),
+            isPublished: offering.isPublished,
+            slots: offering.slots.map(
+                (slot): RecommendationSlot => ({
+                    type: slot.type,
+                    groupNumber: slot.groupNumber,
+                    day: slot.day,
+                    startTime: slot.startTime,
+                    endTime: slot.endTime,
+                    room: slot.room,
+                    ...(offering.assignedInstructors[0]
+                        ? { instructor: offering.assignedInstructors[0] }
+                        : {}),
+                }),
+            ),
+        });
+    }
+
+    return { recommendationRecords, recommendationCourses, recommendationOfferings };
+}
+
+// Courses the advisor can choose from. Failed and not-yet-taken cores are listed
+// even when a prerequisite or an offering is missing, so the gap stays visible.
+scheduleRouter.get(
+    "/students/:studentId/recommendations",
+    requireAuth,
+    validate({ params: studentIdParamsSchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can view course recommendations",
+                });
+                return;
+            }
+
+            const student = await User.findOne({
+                "student.studentId": pathParam(req.params, "studentId"),
+                isActive: true,
+            });
+            if (!student || !student.student || student.role !== "Advising Student") {
+                res.status(404).json({ error: "Advising student not found" });
+                return;
+            }
+
+            const term = await AcademicTerm.findOne({ isActive: true });
+            if (!term) {
+                res.status(404).json({ error: "No current academic term is configured" });
+                return;
+            }
+
+            const context = await loadAdvisingCourseContext(student._id, term._id);
+            res.json({
+                courses: listAdvisingCourseOptions({
+                    major: student.student.major,
+                    courses: context.recommendationCourses,
+                    records: context.recommendationRecords,
+                    offerings: context.recommendationOfferings,
+                }),
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+// The advisor adds one catalogue course. A published offering supplies the
+// times. Without one, the course is still added and each session stays
+// unassigned. A missing prerequisite or a time clash is reported and does
+// not reject the change.
+scheduleRouter.post(
+    "/students/:studentId/courses",
+    requireAuth,
+    validate({ params: studentIdParamsSchema }),
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
+                res.status(403).json({
+                    error: "Only advisors and coordinators can edit an advising draft",
+                });
+                return;
+            }
+
+            const courseCode =
+                typeof req.body?.courseCode === "string" ? req.body.courseCode.trim() : "";
+            if (!courseCode) {
+                res.status(400).json({ error: "courseCode is required" });
+                return;
+            }
+
+            const student = await User.findOne({
+                "student.studentId": pathParam(req.params, "studentId"),
+                isActive: true,
+            });
+            if (!student || !student.student || student.role !== "Advising Student") {
+                res.status(404).json({ error: "Advising student not found" });
+                return;
+            }
+
+            const term = await AcademicTerm.findOne({ isActive: true });
+            if (!term) {
+                res.status(404).json({ error: "No current academic term is configured" });
+                return;
+            }
+
+            const schedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            });
+            if (!schedule || !staffCanEditDraft(viewer.role, student.role, schedule)) {
+                res.status(404).json({ error: "No editable draft is available for this student" });
+                return;
+            }
+
+            const context = await loadAdvisingCourseContext(student._id, term._id);
+            const course = context.recommendationCourses.find((item) => item.courseCode === courseCode);
+            if (!course || !courseMatchesStudentFaculty(course.faculty, student.student.major)) {
+                res.status(400).json({
+                    error: "This course is not in the catalogue for the student's faculty",
+                });
+                return;
+            }
+
+            if (schedule.registeredCourses.some((item) => item.courseCode === courseCode)) {
+                res.status(409).json({ error: "That course is already on this draft" });
+                return;
+            }
+
+            const offering = context.recommendationOfferings.find(
+                (item) => item.courseId === course.id && item.isPublished,
+            );
+            const slice = placementForCourse(course, offering);
+
+            schedule.registeredCourses.push(...slice.registeredCourses);
+            schedule.requiredSessions.push(...slice.requiredSessions);
+            schedule.meetings.push(...slice.meetings);
+            persistValidation(schedule);
+            await schedule.save();
+
+            res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
         } catch (error) {
             next(error);
         }
@@ -677,7 +1015,10 @@ scheduleRouter.patch(
                 return;
             }
 
-            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -748,7 +1089,10 @@ scheduleRouter.patch(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
@@ -794,7 +1138,10 @@ scheduleRouter.post(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadStaffStudentSchedule(viewer, pathParam(req.params, "studentId"));
+            const loaded = await loadStaffStudentSchedule(
+                viewer,
+                pathParam(req.params, "studentId"),
+            );
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
