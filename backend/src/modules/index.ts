@@ -15,6 +15,7 @@ import { walletRouter } from "./wallet/wallet.route.js";
 import { advisorManagementRouter } from "./advisors/advisorManagement.route.js";
 import { advisorAssignmentRouter } from "./advisors/advisorAssignment.route.js";
 import { advisorStudentViewRouter } from "./advisors/advisorStudentView.route.js";
+import { courseScheduleRouter } from "./schedules/course.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -33,3 +34,4 @@ apiRouter.use("/courses", courseRouter);
 apiRouter.use("/schedules", scheduleRouter);
 apiRouter.use("/swaps", swapRouter);
 apiRouter.use("/wallet", walletRouter);
+apiRouter.use("/schedulecourses", courseScheduleRouter);
