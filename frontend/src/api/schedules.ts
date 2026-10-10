@@ -77,6 +77,7 @@ export interface WeeklySchedule {
     canMarkReadyForReview?: boolean;
     // Req 58: Advisor/Coordinator only; where the draft misses the student's preferences
     preferenceConflicts?: UnmetPreference[];
+    advisingWarnings?: string[];
 }
 
 export interface ScheduleStudent {
@@ -102,6 +103,34 @@ export function listScheduleStudents(search: string): Promise<{ students: Schedu
 
 export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
+}
+
+export function createAdvisingSchedule(studentId: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`, { method: "POST" });
+}
+
+export interface RecommendedCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    recommendedSemester: number;
+    priority: "failed" | "not_taken";
+    missingPrerequisites: string[];
+    hasOffering: boolean;
+    sessions: ScheduleMeeting[];
+}
+
+export function getScheduleRecommendations(
+    studentId: string,
+): Promise<{ courses: RecommendedCourse[] }> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/recommendations`);
+}
+
+export function addScheduleCourse(studentId: string, courseCode: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/courses`, {
+        method: "POST",
+        body: { courseCode },
+    });
 }
 
 export function acceptMySchedule(): Promise<WeeklySchedule> {
