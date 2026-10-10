@@ -28,8 +28,12 @@ const HEADER_MAP = new Map<string, keyof CourseData>([
     ["code", "courseCode"],
     ["coursename", "courseName"],
     ["name", "courseName"],
-    ["credithours", "creditHours"],
-    ["credits", "creditHours"],
+    ["lecturehours", "lectureHours"],
+    ["lecture", "lectureHours"],
+    ["tutorialhours", "tutorialHours"],
+    ["tutorial", "tutorialHours"],
+    ["labhours", "labHours"],
+    ["lab", "labHours"],
     ["coursetype", "courseType"],
     ["type", "courseType"],
     ["faculty", "faculty"],
@@ -46,7 +50,9 @@ const HEADER_MAP = new Map<string, keyof CourseData>([
 const REQUIRED_FIELDS: (keyof CourseData)[] = [
     "courseCode",
     "courseName",
-    "creditHours",
+    "lectureHours",
+    "tutorialHours",
+    "labHours",
     "courseType",
     "faculty",
     "recommendedSemester",
@@ -150,6 +156,12 @@ export const importCourses = async (req: Request, res: Response, next: NextFunct
                 if (val === "" || val === undefined) continue;
                 normalizedRow[schemaKey] = val;
             }
+
+            // Calculate total credit hours from lecture, tutorial, and lab hours
+            normalizedRow["creditHours"] =
+                (Number(normalizedRow["lectureHours"]) || 0) +
+                (Number(normalizedRow["tutorialHours"]) || 0) +
+                (Number(normalizedRow["labHours"]) || 0);
 
             const rawCode = normalizedRow["courseCode"];
             if (typeof rawCode === "string") {
