@@ -74,10 +74,12 @@ const ROWS_PER_PAGE_OPTIONS = ["8", "16", "24", "50"];
  * defines them. These values are sent as ?pendingRequestType=...
  */
 const PENDING_REQUEST_TYPES = [
+    { value: "None", label: "None" },
     { value: "Slot Change", label: "Slot Change" },
-    { value: "Extra Hours ", label: "Extra Hours " },
+    { value: "Mandatory Course Removal", label: "Mandatory-Course Removal" },
+    { value: "Extra Hours", label: "Extra Hours" },
+    { value: "Graduation Plan Approval", label: "Graduation Plan Approval" },
     { value: "Exit Exam", label: "Exit Exam" },
-    { value: "Mandatory Course Removal", label: "Mandatory Course Removal" },
 ];
 
 /* -------------------------------------------------------------------------- */
@@ -471,48 +473,12 @@ export function AdvisingStudentsPage() {
                         <FilterSelect
                             label="Schedule Status"
                             placeholder="All statuses"
+                            
                             data={[
-                                {
-                                    value: "Not Started",
-                                    label: "Not Started",
-                                },
-                                {
-                                    value: "Draft",
-                                    label: "Draft",
-                                },
-                                {
-                                    value: "Ready for Student Review",
-                                    label: "Ready for Student Review",
-                                },
-                                {
-                                    value: "Change Request Pending",
-                                    label: "Change Request Pending",
-                                },
-                                {
-                                    value: "Pending Approval",
-                                    label: "Pending Approval",
-                                },
-                                {
-                                    value: "Awaiting Payment Choice",
-                                    label: "Awaiting Payment Choice",
-                                },
-                                {
-                                    value: "Deferred to Next Installment",
-                                    label: "Deferred to Next Installment",
-                                },
-                                {
-                                    value: "Ready to Process",
-                                    label: "Ready to Process",
-                                },
-                                {
-                                    value: "Processed",
-                                    label: "Processed",
-                                },
-                                {
-                                    value: "Reopened",
-                                    label: "Reopened",
-                                },
+                                { value: "Open", label: "Open" },
+                                { value: "Processed", label: "Processed" },
                             ]}
+
                             value={scheduleStatus}
                             onChange={setScheduleStatus}
                         />
