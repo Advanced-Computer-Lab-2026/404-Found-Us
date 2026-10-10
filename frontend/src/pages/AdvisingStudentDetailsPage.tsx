@@ -20,6 +20,7 @@ import {
     IconAlertCircle,
     IconCalendarPlus,
     IconChevronLeft,
+    IconCircleCheck,
     IconHistory,
 } from "@tabler/icons-react";
 
@@ -331,11 +332,36 @@ function ProfileCard({
                             color={getWorkflowColor(workflowStatus)}
                         />
 
-                        <Text fz={12} c="dimmed" mt={6}>
-                            {student.blockingStep ||
-                                "No blocking step"}
-                        </Text>
-                    </Field>
+                        <Text
+        fz={12}
+        mt={4}
+        c={student.blockingStep ? "red.7" : "dimmed"}
+        style={{
+            display: "flex",
+            alignItems: "center",
+            gap: 4,
+        }}
+        lineClamp={2}
+    >
+        {student.blockingStep ? (
+            <>
+                <IconAlertCircle
+                    size={13}
+                    style={{ flexShrink: 0 }}
+                />
+                Blocked · {student.blockingStep}
+            </>
+        ) : (
+            <>
+                <IconCircleCheck
+                    size={13}
+                    style={{ flexShrink: 0 }}
+                />
+                No blocking issues
+            </>
+        )}
+    </Text>
+</Field>
 
                     <Field label="Advising reason">
                         {(student.advisingReasons ?? []).length ===
