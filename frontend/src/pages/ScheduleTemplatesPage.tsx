@@ -115,13 +115,13 @@ export function ScheduleTemplatesPage() {
 
     /** Study groups that exist in the chosen term (taken from published offerings' eligibleGroups). */
     const groupOptions = useMemo(() => {
-        const groups = new Set<string>();
-        offerings
-            .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
-            .forEach((o) => ((o as any).eligibleGroups ?? []).forEach((g: string) => groups.add(g)));
-        if (draft.studyGroup) groups.add(draft.studyGroup);
-        return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    }, [offerings, draft.term, draft.studyGroup]);
+    const groups = new Set<string>();
+    offerings
+        .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
+        .forEach((o) => o.slots.forEach((s: any) => groups.add(String(s.groupNumber))));
+    if (draft.studyGroup) groups.add(draft.studyGroup);
+    return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+}, [offerings, draft.term, draft.studyGroup]);
 
     /** Offerings the Coordinator is allowed to add right now. */
     const eligibleOfferings = useMemo(() => {
