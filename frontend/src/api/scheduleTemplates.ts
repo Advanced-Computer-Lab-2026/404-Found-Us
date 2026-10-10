@@ -23,20 +23,38 @@ export interface ScheduleTemplateRequest {
     allocatedSlots: AllocatedSlot[];
 }
 
-export const termIdOf = (t: ScheduleTemplate["term"]) => (typeof t === "string" ? t : t._id);
-export const termNameOf = (t: ScheduleTemplate["term"]) => (typeof t === "string" ? t : t.name);
+
+export type ScheduleTemplateUpdate = Pick<ScheduleTemplateRequest, "allocatedSlots">;
+
+export const termIdOf = (t: ScheduleTemplate["term"]) =>
+    typeof t === "string" ? t : t._id;
+
+export const termNameOf = (t: ScheduleTemplate["term"]) =>
+    typeof t === "string" ? t : t.name;
 
 export function createScheduleTemplate(data: ScheduleTemplateRequest) {
-    return apiRequest<ScheduleTemplate>("/schedule-templates", { method: "POST", body: data });
+    return apiRequest<ScheduleTemplate>("/schedule-templates", {
+        method: "POST",
+        body: data,
+    });
 }
 
-export function updateScheduleTemplate(id: string, data: Partial<ScheduleTemplateRequest>) {
-    return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}`, { method: "PUT", body: data });
+export function updateScheduleTemplate(id: string, data: ScheduleTemplateUpdate) {
+    return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}`, {
+        method: "PUT",
+        body: data,
+    });
 }
 
-// studentId = university student ID
-export function assignStudentToTemplate(data: { studentId: string; scheduleId: string }) {
-    return apiRequest<{ message: string }>("/schedule-templates/assign", { method: "PATCH", body: data });
+// studentId = university student ID (e.g. "58-1234")
+export function assignStudentToTemplate(data: {
+    studentId: string;
+    scheduleId: string;
+}) {
+    return apiRequest<{ message: string }>("/schedule-templates/assign", {
+        method: "PATCH",
+        body: data,
+    });
 }
 
 export function getScheduleTemplates() {

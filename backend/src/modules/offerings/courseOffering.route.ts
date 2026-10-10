@@ -24,7 +24,7 @@ router.get("/", async (req, res, next) => {
 
         const offeringsQuery = CourseOffering.find(filter);
         if (req.query.populateCourse === "true") {
-            offeringsQuery.populate("course", "courseCode courseName");
+            offeringsQuery.populate("course");
         }
         const offerings = await offeringsQuery;
         res.json(offerings);
