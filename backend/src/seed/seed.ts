@@ -176,7 +176,7 @@ async function main(): Promise<void> {
                     // Schedule released for review; asked to move a tutorial.
                     workflow: {
                         status: "Change Request Pending",
-                        blockingStep: "Unsubmitted schedule",
+                        blockingStep: "Admin Hold",
                         pendingRequestTypes: ["Slot Change"],
                     },
                     advisingReasons: ["Unattended courses"],
@@ -231,7 +231,7 @@ async function main(): Promise<void> {
                     // Draft schedule; asked to drop the mandatory CSEN 605.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Failed courses",
+                        blockingStep: "Undeclared Major",
                         pendingRequestTypes: ["Mandatory Course Removal"],
                     },
                     advisingReasons: ["Probation", "Failed courses"],
@@ -603,6 +603,16 @@ async function main(): Promise<void> {
             },
             { upsert: true },
         );
+
+        const instructors = [
+            { email: "instructor1@guc.edu.eg", fullName: "Dr. Nada Sharaf" },
+            { email: "instructor2@guc.edu.eg", fullName: "Eng. Omar Fathy" },
+            { email: "instructor3@guc.edu.eg", fullName: "Dr. Mariam Hassan" },
+            { email: "instructor4@guc.edu.eg", fullName: "Dr. Karim Adel" },
+        ];
+        for (const instructor of instructors) {
+            await upsertUser({ ...instructor, role: "Instructor" });
+        }
 
         console.log(
             `Seeded users (password for all: ${SEED_PASSWORD}):`,

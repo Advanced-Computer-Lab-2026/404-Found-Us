@@ -73,6 +73,11 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
     },
 
     { label: "Student Directory", to: "/students", icon: IconList },
+    {
+    label: "User Management",
+    to: "/user-management",
+    icon: IconUsers,
+},
 
     {
         label: "Course Offerings",
@@ -116,6 +121,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
+    
 
    
 ];

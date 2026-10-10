@@ -1,11 +1,11 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
 export type StudentRole = "Normal Student" | "Advising Student";
-export type StaffRole = "Administrator" | "Coordinator" | "Advisor" ;
+export type StaffRole = "Administrator" | "Coordinator" | "Advisor" | "Instructor";
 export type UserRole = StaffRole | StudentRole;
 
 export const STUDENT_ROLES: readonly StudentRole[] = ["Normal Student", "Advising Student"];
-export const STAFF_ROLES: readonly StaffRole[] = ["Administrator", "Coordinator", "Advisor"];
+export const STAFF_ROLES: readonly StaffRole[] = ["Administrator", "Coordinator", "Advisor", "Instructor"];
 export const ALL_ROLES: readonly UserRole[] = [...STAFF_ROLES, ...STUDENT_ROLES];
 
 export function isStudentRole(role: UserRole): role is StudentRole {

@@ -44,10 +44,13 @@ advisorManagementRouter.get("/lookup", requireAuth, async (req, res, next) => {
             return;
         }
 
-        const advisor = await User.findOne({ email, role: "Advisor" });
+                const advisor = await User.findOne({
+            email,
+            role: { $in: ["Instructor", "Advisor"] },
+        });
 
         if (!advisor) {
-            res.status(404).json({ error: "No advisor found with this email" });
+            res.status(404).json({ error: "No instructor or advisor found with this email" });
             return;
         }
 
@@ -77,10 +80,20 @@ advisorManagementRouter.post("/", requireAuth, async (req, res, next) => {
             return;
         }
 
-        const advisor = await User.findOne({ email, role: "Advisor" });
+        const advisor = await User.findOne({ email });
 
         if (!advisor) {
-            res.status(404).json({ error: "No advisor found with this email" });
+            res.status(404).json({ error: "No instructor found with this email" });
+            return;
+        }
+
+        if (advisor.role === "Advisor") {
+            res.status(409).json({ error: "This person is already an advisor" });
+            return;
+        }
+
+        if (advisor.role !== "Instructor") {
+            res.status(404).json({ error: "No instructor found with this email" });
             return;
         }
 
@@ -93,6 +106,7 @@ advisorManagementRouter.post("/", requireAuth, async (req, res, next) => {
 
         // Each add creates a new membership entry, so earlier
         // add/remove periods stay in the history.
+        advisor.role = "Advisor";
         const profile = advisor.advisor ?? {
             inAdvisingSystem: false,
             membership: [],
@@ -137,7 +151,6 @@ advisorManagementRouter.post("/remove", requireAuth, async (req, res, next) => {
             res.status(400).json({ error: "Enter a valid @guc.edu.eg email" });
             return;
         }
-
         const advisor = await User.findOne({ email, role: "Advisor" });
 
         if (!advisor) {
@@ -158,6 +171,7 @@ advisorManagementRouter.post("/remove", requireAuth, async (req, res, next) => {
 
         // Close the current membership period instead of deleting anything
         profile.inAdvisingSystem = false;
+        advisor.role = "Instructor";
 
         const openEntry = [...profile.membership]
             .reverse()
