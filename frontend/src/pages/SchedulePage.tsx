@@ -373,6 +373,17 @@ function ScheduleResult({
                     </Stack>
                 </Alert>
             )}
+            {(schedule.offeringDataWarnings?.length ?? 0) > 0 && (
+                <Alert color="orange" title="Offering data needs attention">
+                    <Stack gap={2}>
+                        {schedule.offeringDataWarnings?.map((warning) => (
+                            <Text key={warning} fz={13}>
+                                {warning}
+                            </Text>
+                        ))}
+                    </Stack>
+                </Alert>
+            )}
             <Paper radius="xl" p={24}>
                 <WeeklyScheduleCalendar
                     schedule={schedule}

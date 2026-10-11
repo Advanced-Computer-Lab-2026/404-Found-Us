@@ -45,7 +45,6 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 // Req 55: only Advising Students have a transcript page
