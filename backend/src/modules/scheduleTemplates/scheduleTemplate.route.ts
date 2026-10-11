@@ -14,6 +14,7 @@ import {
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { REQUIRED_CREDIT_HOURS_BY_SEMESTER } from "./semesterCreditRequirements.js";
 
 const router = Router();
@@ -371,9 +372,24 @@ router.patch(
                 $set: {
                     "student.assignedScheduleId": template._id,
                     "student.workflow.status": "Schedule Assigned",
+                    "student.workflow.termId": template.term,
                     "student.workflow.updatedAt": new Date(),
                 },
             });
+
+            await StudentSchedule.findOneAndUpdate(
+                { studentId: user._id, termId: template.term },
+                {
+                    $set: {
+                        studentId: user._id,
+                        termId: template.term,
+                        kind: "standard",
+                        status: "processed",
+                        studyGroup: template.studyGroup,
+                    },
+                },
+                { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+            );
 
             res.json({
                 message: `${user.fullName ?? studentId} assigned to ${template.studyGroup}`,

@@ -1,11 +1,15 @@
 import type { Types } from "mongoose";
 import { CourseOffering, type ICourseOfferingSlot } from "../offerings/CourseOffering.js";
+import "../courses/Course.js";
 import type { CourseDocument } from "../courses/Course.js";
+import "../users/User.js";
+import type { UserDocument } from "../users/User.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { normaliseCourseCodes, resolveSession, type GroupSession } from "./swapEligibility.js";
 
 /** A standard group with its allocated slots resolved into real sessions. */
 export interface GroupCandidate {
+    id: string;
     studyGroup: string;
     major: string;
     semester: number;
@@ -56,22 +60,37 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
 
     if (offeringIds.length === 0) return [];
 
-    // 2. Resolve the offerings in one round trip, with the course populated so we
-    //    can read courseCode and courseName.
+    // 2. Resolve the offerings in one round trip, with the course and assigned
+    //    instructors populated so we can read courseCode, courseName, and fullName.
     const offerings = await CourseOffering.find({
         _id: { $in: offeringIds },
         term: termId,
-    }).populate<{ course: CourseDocument | null }>("course");
+    })
+        .populate<{ course: CourseDocument | null }>("course")
+        .populate<{ assignedInstructors: (UserDocument | string)[] }>({
+            path: "assignedInstructors",
+            select: "fullName",
+        });
 
     // 3. Index offerings and their slots for O(1) lookup while walking the groups.
     const offeringsById = new Map<string, ResolvedOffering>();
     for (const offering of offerings) {
         if (!offering.course) continue;
 
+        const instructors = (offering.assignedInstructors ?? [])
+            .map((inst) =>
+                typeof inst === "string"
+                    ? inst
+                    : inst && typeof inst === "object" && "fullName" in inst
+                      ? inst.fullName
+                      : String(inst),
+            )
+            .filter(Boolean);
+
         offeringsById.set(offering._id.toString(), {
             courseCode: offering.course.courseCode,
             courseName: offering.course.courseName,
-            instructors: offering.assignedInstructors,
+            instructors,
             isPublished: offering.isPublished,
             slotsById: new Map(offering.slots.map((slot) => [slot.id.toString(), slot])),
         });
@@ -101,6 +120,7 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
         }
 
         return {
+            id: group._id.toString(),
             studyGroup: group.studyGroup,
             major: group.major,
             semester: group.semester,

@@ -15,7 +15,17 @@ function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
+function formatDeadline(iso: string): string {
+    return new Date(iso).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+}
+
 function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
+    const deadline = data.swapDeadline ?? data.term?.swapDeadline ?? null;
+
     return (
         <Paper radius="xl" p={24}>
             <Stack gap={14}>
@@ -29,10 +39,21 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                             {data.currentStudyGroup && ` · Group ${data.currentStudyGroup}`}
                         </Text>
                     </Box>
-                    <Badge size="lg" variant="light" color="brand">
-                        {data.groups.length} eligible{" "}
-                        {data.groups.length === 1 ? "group" : "groups"}
-                    </Badge>
+                    <Group gap={8}>
+                        {deadline && (
+                            <Badge
+                                size="lg"
+                                variant="light"
+                                color={data.swapDeadlinePassed ? "red" : "teal"}
+                            >
+                                Swap deadline: {formatDeadline(deadline)}
+                            </Badge>
+                        )}
+                        <Badge size="lg" variant="light" color="brand">
+                            {data.groups.length} eligible{" "}
+                            {data.groups.length === 1 ? "group" : "groups"}
+                        </Badge>
+                    </Group>
                 </Group>
 
                 <Box>
@@ -48,10 +69,19 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                     </Group>
                 </Box>
 
-                <Alert color="brand" icon={<IconInfoCircle size={18} />} radius="lg">
-                    A whole-schedule swap is only possible into a group that teaches exactly these
-                    courses — no extra subjects and none missing.
-                </Alert>
+                {data.swapDeadlinePassed ? (
+                    <Alert color="red" icon={<IconInfoCircle size={18} />} radius="lg">
+                        The whole-schedule swap deadline
+                        {deadline ? ` (${formatDeadline(deadline)})` : ""} has passed for this
+                        academic term. You can still view eligible destination schedules, but swap
+                        requests are now closed.
+                    </Alert>
+                ) : (
+                    <Alert color="brand" icon={<IconInfoCircle size={18} />} radius="lg">
+                        A whole-schedule swap is only possible into a group that teaches exactly
+                        these courses — no extra subjects and none missing.
+                    </Alert>
+                )}
             </Stack>
         </Paper>
     );
@@ -110,6 +140,10 @@ export function SwapSchedulePage() {
     }, []);
 
     async function handleRequest(studyGroup: string) {
+        if (data?.swapDeadlinePassed) {
+            setError("The schedule swap deadline has passed for normal students");
+            return;
+        }
         setRequestingGroup(studyGroup);
         setError(null);
         try {
@@ -165,10 +199,11 @@ export function SwapSchedulePage() {
                             )}
                             {data.groups.map((group) => (
                                 <SwapGroupCard
-                                    key={group.studyGroup}
+                                    key={`${group.major}-${group.semester}-${group.studyGroup}`}
                                     group={group}
                                     requested={pending?.toGroup === group.studyGroup}
                                     requesting={requestingGroup === group.studyGroup}
+                                    deadlinePassed={data.swapDeadlinePassed}
                                     onRequest={() => void handleRequest(group.studyGroup)}
                                 />
                             ))}

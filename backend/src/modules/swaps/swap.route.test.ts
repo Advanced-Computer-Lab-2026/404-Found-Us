@@ -44,6 +44,7 @@ describe("Whole-schedule swap eligibility", () => {
     let replSet: MongoMemoryReplSet;
     let termId: Types.ObjectId;
     let otherTermId: Types.ObjectId;
+    let instructorId: Types.ObjectId;
     const courseIds = new Map<string, Types.ObjectId>();
 
     /** Creates an offering holding these slots and returns their allocations. */
@@ -59,7 +60,7 @@ describe("Whole-schedule swap eligibility", () => {
             const offering = await CourseOffering.create({
                 course: courseIds.get(plan.courseCode),
                 term,
-                assignedInstructors: ["Dr. Test Lecturer"],
+                assignedInstructors: [instructorId],
                 eligibleGroups: [],
                 isPublished: options.isPublished ?? true,
                 slots: [
@@ -174,6 +175,14 @@ describe("Whole-schedule swap eligibility", () => {
                 workflow: { status: "Draft" },
             },
         });
+
+        const instructor = await User.create({
+            email: "swap.instructor@guc.edu.eg",
+            password,
+            fullName: "Dr. Test Lecturer",
+            role: "Instructor",
+        });
+        instructorId = instructor._id;
 
         await User.create({
             email: "swap.advisor@guc.edu.eg",

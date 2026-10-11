@@ -41,6 +41,9 @@ function SessionBlock({ session }: { session: GroupSession }) {
             </Text>
             <Text fz={11} fw={600} lh={1.4} mt={2}>
                 {style.label}
+                {session.groupNumber && session.groupNumber !== "shared"
+                    ? ` · Group ${session.groupNumber}`
+                    : ""}
             </Text>
             <Text fz={11} lh={1.4}>
                 {session.startTime} – {session.endTime}
@@ -110,11 +113,13 @@ export function SwapGroupCard({
     group,
     requested,
     requesting,
+    deadlinePassed = false,
     onRequest,
 }: {
     group: EligibleGroup;
     requested: boolean;
     requesting: boolean;
+    deadlinePassed?: boolean;
     onRequest: () => void;
 }) {
     const { lecture, tutorial, lab } = group.sessionCounts;
@@ -151,10 +156,14 @@ export function SwapGroupCard({
                             color="brand"
                             variant={requested ? "light" : "filled"}
                             loading={requesting}
-                            disabled={requested || !group.hasSpace}
+                            disabled={requested || !group.hasSpace || deadlinePassed}
                             onClick={onRequest}
                         >
-                            {requested ? "Request sent" : "Request this group"}
+                            {requested
+                                ? "Request sent"
+                                : deadlinePassed
+                                  ? "Swap deadline passed"
+                                  : "Request this group"}
                         </Button>
                     </Group>
                 </Group>

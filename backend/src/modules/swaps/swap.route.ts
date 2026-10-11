@@ -1,10 +1,12 @@
 import { Router } from "express";
+import type { Types } from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { Notification } from "../notifications/Notification.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { isBeforeDeadline } from "../terms/term.utils.js";
 import { registeredCourses } from "../schedules/courseRegistration.js";
-import { StudentSchedule, type StudentScheduleDocument } from "../schedules/StudentSchedule.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User, type UserDocument } from "../users/User.js";
 import { ScheduleSwapRequest, type ScheduleSwapRequestDocument } from "./ScheduleSwapRequest.js";
 import {
@@ -28,24 +30,81 @@ function presentSwapRequest(request: ScheduleSwapRequestDocument) {
     };
 }
 
-async function eligibleDestinations(
-    schedule: StudentScheduleDocument,
-): Promise<{ studentCourseCodes: string[]; groups: EligibleGroup[] }> {
-    const studentCourseCodes = normaliseCourseCodes(
-        registeredCourses(schedule).map((course) => course.courseCode),
-    );
-    if (studentCourseCodes.length === 0) return { studentCourseCodes, groups: [] };
+interface StudentGroupResolution {
+    termId: Types.ObjectId;
+    currentStudyGroup: string | null;
+    studentCourseCodes: string[];
+    groups: EligibleGroup[];
+}
 
-    const candidates = await loadStandardGroups(schedule.termId);
+async function resolveStudentSwapContext(
+    viewer: UserDocument,
+): Promise<StudentGroupResolution | null> {
+    const assignedTemplate = viewer.student?.assignedScheduleId
+        ? await StandardSchedule.findById(viewer.student.assignedScheduleId)
+        : null;
+
+    const activeTerm = await AcademicTerm.findOne({ isActive: true });
+    const schedule =
+        (activeTerm
+            ? await StudentSchedule.findOne({
+                  studentId: viewer._id,
+                  termId: activeTerm._id,
+                  kind: "standard",
+                  status: "processed",
+              })
+            : null) ??
+        (await StudentSchedule.findOne({
+            studentId: viewer._id,
+            kind: "standard",
+            status: "processed",
+        }));
+
+    if (!assignedTemplate && !schedule) {
+        return null;
+    }
+
+    const termId = assignedTemplate?.term ?? schedule!.termId;
+    const candidates = await loadStandardGroups(termId);
+
+    // Resolve the student's own whole-group schedule from StandardSchedule in the DB first
+    const ownGroup = assignedTemplate
+        ? candidates.find((g) => g.id === assignedTemplate._id.toString())
+        : schedule?.studyGroup
+          ? (candidates.find(
+                (g) =>
+                    g.studyGroup === schedule.studyGroup &&
+                    g.major === viewer.student?.major &&
+                    g.semester === viewer.student?.currentSemester,
+            ) ?? candidates.find((g) => g.studyGroup === schedule.studyGroup))
+          : undefined;
+
+    const currentStudyGroup =
+        assignedTemplate?.studyGroup ?? ownGroup?.studyGroup ?? schedule?.studyGroup ?? null;
+
+    const studentCourseCodes =
+        ownGroup && ownGroup.courseCodes.length > 0
+            ? ownGroup.courseCodes
+            : schedule
+              ? normaliseCourseCodes(
+                    registeredCourses(schedule).map((course) => course.courseCode),
+                )
+              : [];
+
+    if (studentCourseCodes.length === 0) {
+        return { termId, currentStudyGroup, studentCourseCodes, groups: [] };
+    }
+
     const groups = candidates
         .filter((group) => {
             if (!group.isComplete) return false;
-            if (schedule.studyGroup && group.studyGroup === schedule.studyGroup) return false;
+            if (ownGroup && group.id === ownGroup.id) return false;
+            if (currentStudyGroup && group.studyGroup === currentStudyGroup) return false;
             return isExactCourseSetMatch(studentCourseCodes, group.courseCodes);
         })
         .map(presentEligibleGroup);
 
-    return { studentCourseCodes, groups };
+    return { termId, currentStudyGroup, studentCourseCodes, groups };
 }
 
 async function notifySwapStaff(
@@ -96,24 +155,27 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
             return;
         }
 
-        const schedule = await StudentSchedule.findOne({
-            studentId: viewer._id,
-            kind: "standard",
-            status: "processed",
-        });
+        const context = await resolveStudentSwapContext(viewer);
 
-        if (!schedule) {
+        if (!context) {
             res.status(404).json({
                 error: "You need a processed schedule before you can swap groups",
             });
             return;
         }
 
-        const term = await AcademicTerm.findById(schedule.termId);
-        const { studentCourseCodes, groups } = await eligibleDestinations(schedule);
+        const { termId, currentStudyGroup, studentCourseCodes, groups } = context;
+        const [term, activeTerm] = await Promise.all([
+            AcademicTerm.findById(termId),
+            AcademicTerm.findOne({ isActive: true }),
+        ]);
+        const effectiveSwapDeadline = term?.swapDeadline ?? activeTerm?.swapDeadline ?? null;
+        const swapDeadlinePassed = Boolean(
+            effectiveSwapDeadline && !isBeforeDeadline(effectiveSwapDeadline),
+        );
         const pending = await ScheduleSwapRequest.findOne({
             studentId: viewer._id,
-            termId: schedule.termId,
+            termId,
             status: "pending",
         });
 
@@ -124,9 +186,12 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
                       name: term.name,
                       academicYear: term.academicYear,
                       season: term.season,
+                      swapDeadline: effectiveSwapDeadline,
                   }
                 : null,
-            currentStudyGroup: schedule.studyGroup ?? null,
+            swapDeadline: effectiveSwapDeadline,
+            swapDeadlinePassed,
+            currentStudyGroup,
             registeredCourseCodes: studentCourseCodes,
             pendingRequest: pending ? presentSwapRequest(pending) : null,
         };
@@ -171,27 +236,28 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
             return;
         }
 
-        const schedule = await StudentSchedule.findOne({
-            studentId: viewer._id,
-            kind: "standard",
-            status: "processed",
-        });
-        if (!schedule) {
+        const context = await resolveStudentSwapContext(viewer);
+        if (!context) {
             res.status(404).json({
                 error: "You need a processed schedule before you can swap groups",
             });
             return;
         }
 
-        const term = await AcademicTerm.findById(schedule.termId);
-        if (term?.swapDeadline && !isBeforeDeadline(term.swapDeadline)) {
+        const { termId, currentStudyGroup, studentCourseCodes, groups } = context;
+
+        const [term, activeTerm] = await Promise.all([
+            AcademicTerm.findById(termId),
+            AcademicTerm.findOne({ isActive: true }),
+        ]);
+        const effectiveSwapDeadline = term?.swapDeadline ?? activeTerm?.swapDeadline ?? null;
+        if (effectiveSwapDeadline && !isBeforeDeadline(effectiveSwapDeadline)) {
             res.status(403).json({
                 error: "The schedule swap deadline has passed for normal students",
             });
             return;
         }
 
-        const { studentCourseCodes, groups } = await eligibleDestinations(schedule);
         const destination = groups.find((group) => group.studyGroup === studyGroup);
         if (!destination) {
             res.status(400).json({
@@ -202,21 +268,21 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
 
         let request = await ScheduleSwapRequest.findOne({
             studentId: viewer._id,
-            termId: schedule.termId,
+            termId,
             status: "pending",
         });
         const created = !request;
         if (!request) {
             request = new ScheduleSwapRequest({
                 studentId: viewer._id,
-                termId: schedule.termId,
-                fromGroup: schedule.studyGroup ?? "",
+                termId,
+                fromGroup: currentStudyGroup ?? "",
                 toGroup: destination.studyGroup,
                 courseCodes: studentCourseCodes,
                 status: "pending",
             });
         } else {
-            request.fromGroup = schedule.studyGroup ?? "";
+            request.fromGroup = currentStudyGroup ?? "";
             request.toGroup = destination.studyGroup;
             request.courseCodes = studentCourseCodes;
         }

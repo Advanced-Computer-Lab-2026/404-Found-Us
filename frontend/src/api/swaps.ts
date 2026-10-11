@@ -51,7 +51,9 @@ export interface StaffSwapRequest extends SwapRequest {
 }
 
 export interface EligibleGroupsResponse {
-    term: ScheduleTerm | null;
+    term: (ScheduleTerm & { swapDeadline?: string | null }) | null;
+    swapDeadline: string | null;
+    swapDeadlinePassed: boolean;
     currentStudyGroup: string | null;
     registeredCourseCodes: string[];
     groups: EligibleGroup[];
