@@ -25,7 +25,7 @@ export const studentDirectoryRouter = Router();
             return;
         }
 
-        const users = await User.find()
+        const users = await User.find({ role: { $ne: "Instructor" } })
             .select("fullName email role isActive")
             .sort({ role: 1, fullName: 1 });
 
