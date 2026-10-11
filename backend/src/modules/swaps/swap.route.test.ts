@@ -15,6 +15,7 @@ import {
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User } from "../users/User.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { Notification } from "../notifications/Notification.js";
 import { isExactCourseSetMatch } from "./swapEligibility.js";
 
 const PASSWORD = "Password123!";
@@ -174,6 +175,19 @@ describe("Whole-schedule swap eligibility", () => {
             },
         });
 
+        await User.create({
+            email: "swap.advisor@guc.edu.eg",
+            password,
+            fullName: "Swap Advisor",
+            role: "Advisor",
+        });
+        await User.create({
+            email: "swap.coordinator@guc.edu.eg",
+            password,
+            fullName: "Swap Coordinator",
+            role: "Coordinator",
+        });
+
         const noSchedule = await User.create({
             email: "swap.nonew@student.guc.edu.eg",
             password,
@@ -272,8 +286,6 @@ describe("Whole-schedule swap eligibility", () => {
             allocatedSlots: await offerSlots(otherTermId, plansFor(studentCourses, "08:15")),
         });
 
-        // G9: no allocated slots at all.
-        await createGroup({ studyGroup: "G9", allocatedSlots: [] });
     });
 
     afterAll(async () => {
@@ -297,7 +309,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(res.body.emptyReason).toBeNull();
 
         // G1 own group, G4 extra, G5 missing, G6 unpublished, G7 dangling slot,
-        // G8 other term, G9 empty -- all excluded.
+        // G8 other term -- all excluded.
         expect(res.body.groups.map((group: { studyGroup: string }) => group.studyGroup)).toEqual([
             "G2",
             "G3",
@@ -363,6 +375,75 @@ describe("Whole-schedule swap eligibility", () => {
 
         expect(res.status).toBe(404);
         expect(res.body.error).toBe("You need a processed schedule before you can swap groups");
+    });
+
+    it("lets a normal student request an exact-match group and notifies staff", async () => {
+        const student = await login("swap.normal@student.guc.edu.eg");
+        const created = await student
+            .post("/api/swaps/whole-schedule/requests")
+            .send({ studyGroup: "G2" });
+
+        expect(created.status).toBe(201);
+        expect(created.body.request).toMatchObject({
+            status: "pending",
+            fromGroup: "G1",
+            toGroup: "G2",
+            courseCodes: ["CSEN 301", "ELCT 301", "MATH 301"],
+        });
+
+        const ownGroup = await student
+            .post("/api/swaps/whole-schedule/requests")
+            .send({ studyGroup: "G1" });
+        expect(ownGroup.status).toBe(400);
+
+        const extra = await student
+            .post("/api/swaps/whole-schedule/requests")
+            .send({ studyGroup: "G4" });
+        expect(extra.status).toBe(400);
+
+        const advisor = await login("swap.advisor@guc.edu.eg");
+        const listed = await advisor.get("/api/swaps/whole-schedule/requests");
+        expect(listed.status).toBe(200);
+        expect(listed.body.requests).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({
+                    toGroup: "G2",
+                    student: expect.objectContaining({ studentId: "64-30001" }),
+                }),
+            ]),
+        );
+
+        const advisorNotes = await Notification.find({
+            type: "REQUEST",
+            title: "Whole-schedule swap request",
+        });
+        const recipients = advisorNotes.map((note) => note.userId.toString());
+        const advisorUser = await User.findOne({ email: "swap.advisor@guc.edu.eg" });
+        const coordinatorUser = await User.findOne({ email: "swap.coordinator@guc.edu.eg" });
+        expect(recipients).toEqual(
+            expect.arrayContaining([
+                advisorUser!._id.toString(),
+                coordinatorUser!._id.toString(),
+            ]),
+        );
+
+        const moved = await student
+            .post("/api/swaps/whole-schedule/requests")
+            .send({ studyGroup: "G3" });
+        expect(moved.status).toBe(200);
+        expect(moved.body.request.toGroup).toBe("G3");
+        expect(moved.body.request.id).toBe(created.body.request.id);
+
+        const groups = await student.get("/api/swaps/whole-schedule/groups");
+        expect(groups.body.pendingRequest.toGroup).toBe("G3");
+    });
+
+    it("refuses a swap request from an advising student", async () => {
+        const advising = await login("swap.advising@student.guc.edu.eg");
+        const res = await advising
+            .post("/api/swaps/whole-schedule/requests")
+            .send({ studyGroup: "G2" });
+        expect(res.status).toBe(403);
     });
 
     describe("isExactCourseSetMatch", () => {

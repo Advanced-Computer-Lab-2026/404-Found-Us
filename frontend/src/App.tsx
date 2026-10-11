@@ -18,6 +18,7 @@ import { TranscriptPage } from "./pages/TranscriptPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
+import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -73,6 +74,7 @@ export function App() {
                         element={<SchedulePage />}
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
+                    <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/wallet" element={<WalletPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />
