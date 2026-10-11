@@ -40,6 +40,33 @@ studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, nex
     }
 });
 
+studentDirectoryRouter.get("/instructors", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Administrator" && req.user?.role !== "Coordinator") {
+            res.status(403).json({ error: "Forbidden" });
+            return;
+        }
+
+        const instructors = await User.find({
+            role: { $in: ["Instructor", "Advisor"] },
+        })
+            .select("fullName email role isActive")
+            .sort({ fullName: 1 });
+
+        res.json(
+            instructors.map((u) => ({
+                id: u._id,
+                fullName: u.fullName,
+                email: u.email,
+                role: u.role,
+                isActive: u.isActive,
+            }))
+        );
+    } catch (error) {
+        next(error);
+    }
+});
+
 studentDirectoryRouter.get("/",requireAuth, async (req, res, next) => {
     try {
         if (req.user?.role !== "Administrator") {

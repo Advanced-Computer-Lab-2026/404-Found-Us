@@ -33,7 +33,7 @@ import {
 } from "../../api/terms";
 
 import {
-    getAllUsers,
+    getInstructors,
     type UserRow,
 } from "../../api/students";
 
@@ -227,10 +227,10 @@ export default function OfferingForm({
                 setLoadingOptions(true);
                 setOptionsError(null);
 
-                const [courseData, termData, userData] = await Promise.all([
+                const [courseData, termData, instructorData] = await Promise.all([
                     listCourses(),
                     listTerms(),
-                    getAllUsers(),
+                    getInstructors(),
                 ]);
 
                 if (!active) return;
@@ -238,9 +238,13 @@ export default function OfferingForm({
                 setCourses(courseData as CourseWithHours[]);
                 setTerms(termData);
 
-                const instructors = userData
-                    .filter((u: UserRow) => u.role === "Instructor" && u.isActive)
-                    .map((u: UserRow) => ({ value: u.id, label: u.fullName }));
+                const instructors = instructorData
+                    .filter(
+                        (u: UserRow) =>
+                            (u.role === "Instructor" || u.role === "Advisor") &&
+                            u.isActive !== false,
+                    )
+                    .map((u: UserRow) => ({ value: String(u.id), label: u.fullName }));
                 setInstructorsOptions(instructors);
             } catch (err: unknown) {
                 if (!active) return;

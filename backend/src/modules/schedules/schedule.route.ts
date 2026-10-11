@@ -7,7 +7,7 @@ import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
-import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
+import { applyAssignedStandardSchedule } from "./applyAssignedStandardSchedule.js";
 import {
     listAdvisingCourseOptions,
     meetingsForOffering,
