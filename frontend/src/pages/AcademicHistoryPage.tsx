@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import {
     Alert,
     Badge,
@@ -44,6 +44,7 @@ function formatGpa(value: number | null): string {
 
 export function AcademicHistoryPage() {
     const navigate = useNavigate();
+    const { pathname } = useLocation();
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
     const { user } = useAuth();
 
@@ -108,7 +109,15 @@ export function AcademicHistoryPage() {
         };
     }, [resolvedStudentId]);
 
+    // Opened from the Advising History list rather than a student's details page.
+    const fromHistoryList = pathname.startsWith("/advising-history");
+
     function handleBack() {
+        if (fromHistoryList) {
+            navigate("/advising-history");
+            return;
+        }
+
         if (user?.role === "Advisor" && resolvedStudentId) {
             navigate(
                 `/advising-students/${encodeURIComponent(resolvedStudentId)}`,
@@ -137,6 +146,10 @@ export function AcademicHistoryPage() {
     }
 
     function backLabel() {
+        if (fromHistoryList) {
+            return "Advising history";
+        }
+
         if (user?.role === "Advisor") {
             return "Student details";
         }
