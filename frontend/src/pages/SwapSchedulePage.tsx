@@ -49,8 +49,9 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                 </Box>
 
                 <Alert color="brand" icon={<IconInfoCircle size={18} />} radius="lg">
-                    A whole-schedule swap is only possible into a group that teaches exactly these
-                    courses — no extra subjects and none missing.
+                    A whole-schedule swap is only possible into a published group that includes
+                    every course you are registered for. Extra language or physics slots on that
+                    group do not block the request.
                 </Alert>
             </Stack>
         </Paper>

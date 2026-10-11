@@ -16,7 +16,7 @@ import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User } from "../users/User.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { Notification } from "../notifications/Notification.js";
-import { isExactCourseSetMatch } from "./swapEligibility.js";
+import { groupCoversRegisteredCourses, isExactCourseSetMatch } from "./swapEligibility.js";
 
 const PASSWORD = "Password123!";
 
@@ -87,6 +87,7 @@ describe("Whole-schedule swap eligibility", () => {
         term?: Types.ObjectId;
         studyGroup: string;
         allocatedSlots: { offeringId: Types.ObjectId; slotId: Types.ObjectId }[];
+        isPublished?: boolean;
     }) {
         return StandardSchedule.create({
             term: input.term ?? termId,
@@ -94,6 +95,7 @@ describe("Whole-schedule swap eligibility", () => {
             semester: 3,
             studyGroup: input.studyGroup,
             allocatedSlots: input.allocatedSlots,
+            isPublished: input.isPublished ?? true,
         });
     }
 
@@ -261,12 +263,19 @@ describe("Whole-schedule swap eligibility", () => {
             allocatedSlots: await offerSlots(termId, plansFor(["CSEN 301", "MATH 301"], "08:15")),
         });
 
-        // G6: exact match but the offerings are unpublished, so it is partial.
+        // G6: offerings unpublished, so the timetable is incomplete.
         await createGroup({
             studyGroup: "G6",
             allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "08:15"), {
                 isPublished: false,
             }),
+        });
+
+        // Unpublished template: not listed even if the courses cover the student.
+        await createGroup({
+            studyGroup: "G10",
+            allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "08:15")),
+            isPublished: false,
         });
 
         // G7: exact match but one allocated slot no longer exists.
@@ -313,6 +322,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(res.body.groups.map((group: { studyGroup: string }) => group.studyGroup)).toEqual([
             "G2",
             "G3",
+            "G4",
         ]);
     });
 
@@ -399,7 +409,8 @@ describe("Whole-schedule swap eligibility", () => {
         const extra = await student
             .post("/api/swaps/whole-schedule/requests")
             .send({ studyGroup: "G4" });
-        expect(extra.status).toBe(400);
+        expect(extra.status).toBe(201);
+        expect(extra.body.request.toGroup).toBe("G4");
 
         const advisor = await login("swap.advisor@guc.edu.eg");
         const listed = await advisor.get("/api/swaps/whole-schedule/requests");
@@ -467,6 +478,26 @@ describe("Whole-schedule swap eligibility", () => {
 
         it("treats two empty sets as equal", () => {
             expect(isExactCourseSetMatch([], [])).toBe(true);
+        });
+    });
+
+    describe("groupCoversRegisteredCourses", () => {
+        it("keeps a group that also teaches language and physics around the student's courses", () => {
+            expect(
+                groupCoversRegisteredCourses(
+                    ["CSEN 301", "ELCT 301", "MATH 301"],
+                    ["CSEN 301", "MATH 301", "ELCT 301", "CPS 402", "DE 303", "PHYSt 301"],
+                ),
+            ).toBe(true);
+        });
+
+        it("drops a group that is missing one of the student's courses", () => {
+            expect(
+                groupCoversRegisteredCourses(
+                    ["CSEN 301", "ELCT 301", "MATH 301"],
+                    ["CSEN 301", "MATH 301"],
+                ),
+            ).toBe(false);
         });
     });
 });

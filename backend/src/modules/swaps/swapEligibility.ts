@@ -33,6 +33,21 @@ export function isExactCourseSetMatch(
     return student.every((code) => groupSet.has(code));
 }
 
+/**
+ * The destination group covers every subject the student is registered for.
+ * Extra language or physics slots on the template do not drop the group, as
+ * long as none of the student's own courses are missing.
+ */
+export function groupCoversRegisteredCourses(
+    studentCodes: readonly string[],
+    groupCodes: readonly string[],
+): boolean {
+    const student = normaliseCourseCodes(studentCodes);
+    if (student.length === 0) return false;
+    const groupSet = new Set(normaliseCourseCodes(groupCodes));
+    return student.every((code) => groupSet.has(code));
+}
+
 /** CourseOffering stores "Lecture" | "Tutorial" | "Lab"; our API uses lowercase. */
 const SESSION_TYPE_BY_SLOT_TYPE: Record<SlotType, SessionType> = {
     Lecture: "lecture",

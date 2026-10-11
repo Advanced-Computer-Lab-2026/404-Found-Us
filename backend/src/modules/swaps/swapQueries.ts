@@ -40,7 +40,10 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
     // 1. Every standard group in the student's exact term. Anything that is not a
     //    StandardSchedule document (custom or irregular timetables) is excluded
     //    by construction, because only standard groups are stored here.
-    const groups = await StandardSchedule.find({ term: termId }).sort({
+    const groups = await StandardSchedule.find({
+        term: termId,
+        isPublished: true,
+    }).sort({
         major: 1,
         semester: 1,
         studyGroup: 1,

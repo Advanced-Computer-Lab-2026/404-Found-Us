@@ -8,7 +8,7 @@ import { StudentSchedule, type StudentScheduleDocument } from "../schedules/Stud
 import { User, type UserDocument } from "../users/User.js";
 import { ScheduleSwapRequest, type ScheduleSwapRequestDocument } from "./ScheduleSwapRequest.js";
 import {
-    isExactCourseSetMatch,
+    groupCoversRegisteredCourses,
     normaliseCourseCodes,
     presentEligibleGroup,
     type EligibleGroup,
@@ -41,7 +41,7 @@ async function eligibleDestinations(
         .filter((group) => {
             if (!group.isComplete) return false;
             if (schedule.studyGroup && group.studyGroup === schedule.studyGroup) return false;
-            return isExactCourseSetMatch(studentCourseCodes, group.courseCodes);
+            return groupCoversRegisteredCourses(studentCourseCodes, group.courseCodes);
         })
         .map(presentEligibleGroup);
 
@@ -145,7 +145,7 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
             groups,
             emptyReason:
                 groups.length === 0
-                    ? "No standard group this term is registered for exactly your set of courses."
+                    ? "No published standard group this term includes every course you are registered for."
                     : null,
         });
     } catch (error) {
@@ -195,7 +195,7 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
         const destination = groups.find((group) => group.studyGroup === studyGroup);
         if (!destination) {
             res.status(400).json({
-                error: "That group is not an exact match for your registered courses",
+                error: "That group does not include every course you are registered for",
             });
             return;
         }
