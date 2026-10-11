@@ -13,6 +13,7 @@ export interface ScheduleTemplate {
     semester: number;
     studyGroup: string;
     allocatedSlots: AllocatedSlot[];
+    isPublished: boolean;
 }
 
 export interface ScheduleTemplateRequest {
@@ -43,6 +44,13 @@ export function updateScheduleTemplate(id: string, data: ScheduleTemplateUpdate)
     return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}`, {
         method: "PUT",
         body: data,
+    });
+}
+
+export function setScheduleTemplatePublished(id: string, isPublished: boolean) {
+    return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}/publish`, {
+        method: "PATCH",
+        body: { isPublished },
     });
 }
 

@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import {
     ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Table, Text, TextInput, Tooltip,
+    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
 } from "@mantine/core";
 import { IconAlertTriangle, IconEdit, IconPlus, IconTrash, IconUserPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     assignStudentToTemplate, createScheduleTemplate, getScheduleTemplates,
-    termIdOf, termNameOf, updateScheduleTemplate,
+    setScheduleTemplatePublished, termIdOf, termNameOf, updateScheduleTemplate,
     type ScheduleTemplate, type ScheduleTemplateRequest,
 } from "../api/scheduleTemplates.ts";
 import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
@@ -67,6 +67,8 @@ export function ScheduleTemplatesPage() {
     const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const [publishError, setPublishError] = useState<string | null>(null);
+    const [publishingTemplateId, setPublishingTemplateId] = useState<string | null>(null);
 
     // filters
     const [termFilter, setTermFilter] = useState<string | null>(null);
@@ -262,6 +264,20 @@ export function ScheduleTemplatesPage() {
         }
     }
 
+    async function handlePublishToggle(template: ScheduleTemplate, isPublished: boolean) {
+        setPublishError(null);
+        setPublishingTemplateId(template._id);
+        try {
+            await setScheduleTemplatePublished(template._id, isPublished);
+            setSuccess(isPublished ? "Template published" : "Template unpublished");
+            await refresh();
+        } catch (err) {
+            setPublishError(errorMessage(err, "Unable to update template publication status"));
+        } finally {
+            setPublishingTemplateId(null);
+        }
+    }
+
     /* ----------------------------- render ----------------------------- */
 
     const header = (
@@ -299,6 +315,11 @@ export function ScheduleTemplatesPage() {
                     {success && (
                         <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>{success}</Alert>
                     )}
+                    {publishError && (
+                        <Alert color="red" withCloseButton onClose={() => setPublishError(null)}>
+                            {publishError}
+                        </Alert>
+                    )}
 
                     <Group justify="space-between" align="flex-end">
                         <Group gap={12}>
@@ -323,13 +344,14 @@ export function ScheduleTemplatesPage() {
                                 : "No templates match these filters."}
                         </Text>
                     ) : (
-                        <Table.ScrollContainer minWidth={640}>
+                        <Table.ScrollContainer minWidth={760}>
                             <Table verticalSpacing="sm" highlightOnHover>
                                 <Table.Thead>
                                     <Table.Tr>
                                         <Table.Th>Template</Table.Th>
                                         <Table.Th>Details</Table.Th>
                                         <Table.Th>Content</Table.Th>
+                                        <Table.Th>Publication</Table.Th>
                                         <Table.Th>Actions</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
@@ -350,6 +372,24 @@ export function ScheduleTemplatesPage() {
                                                 </Group>
                                             </Table.Td>
                                             <Table.Td>
+                                                <Stack gap={4}>
+                                                    <Badge
+                                                        color={t.isPublished ? "green" : "gray"}
+                                                        variant="light"
+                                                        w="fit-content"
+                                                    >
+                                                        {t.isPublished ? "Published" : "Unpublished"}
+                                                    </Badge>
+                                                    <Switch
+                                                        size="sm"
+                                                        aria-label={`${t.isPublished ? "Unpublish" : "Publish"} ${t.major} ${t.studyGroup} template`}
+                                                        checked={t.isPublished}
+                                                        disabled={publishingTemplateId === t._id}
+                                                        onChange={(event) => void handlePublishToggle(t, event.currentTarget.checked)}
+                                                    />
+                                                </Stack>
+                                            </Table.Td>
+                                            <Table.Td>
                                                 <Group gap={4}>
                                                     <Tooltip label="Edit courses">
                                                         <ActionIcon variant="subtle" onClick={() => openModal(t)}>
@@ -359,6 +399,7 @@ export function ScheduleTemplatesPage() {
                                                     <Tooltip label="Assign a student">
                                                         <ActionIcon
                                                             variant="subtle" color="blue"
+                                                            disabled={!t.isPublished}
                                                             onClick={() => { setUniversityId(""); setAssignError(null); setAssignTemplate(t); }}
                                                         >
                                                             <IconUserPlus size={16} />

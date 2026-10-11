@@ -55,7 +55,7 @@ export interface IStudentProfile {
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     assignedAdvisorId?: mongoose.Types.ObjectId;
-    assignedScheduleId?: mongoose.Types.ObjectId;
+    assignedScheduleId?: mongoose.Types.ObjectId | null;
     workflow: IStudentWorkflow;
     advisorHistory?: IAdvisorHistory[];
     advisingReasons?: string[];
