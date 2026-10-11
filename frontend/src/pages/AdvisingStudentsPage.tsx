@@ -475,9 +475,19 @@ export function AdvisingStudentsPage() {
                             placeholder="All statuses"
                             
                             data={[
-                                { value: "Open", label: "Open" },
-                                { value: "Processed", label: "Processed" },
-                            ]}
+                            {
+                                value: "Draft",
+                                label: "Draft",
+                            },
+                            {
+                                value: "Ready for Student Review",
+                                label: "Ready for Student Review",
+                            },
+                            {
+                                value: "Processed",
+                                label: "Processed",
+                            },
+                        ]}
 
                             value={scheduleStatus}
                             onChange={setScheduleStatus}
