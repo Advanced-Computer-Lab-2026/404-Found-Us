@@ -7,6 +7,7 @@ import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
+import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import {
     listAdvisingCourseOptions,
     placementForCourse,
@@ -46,6 +47,8 @@ import {
     type IScheduleMeeting,
     type StudentScheduleDocument,
 } from "./StudentSchedule.js";
+
+
 
 export const scheduleRouter = Router();
 
@@ -188,6 +191,115 @@ function persistValidation(schedule: StudentScheduleDocument): string[] {
     return schedule.blockingIssues;
 }
 
+async function applyAssignedStandardSchedule(
+    schedule: StudentScheduleDocument,
+    student: UserDocument,
+    term: InstanceType<typeof AcademicTerm>,
+): Promise<void> {
+    if (
+        student.role !== "Normal Student" ||
+        schedule.kind !== "standard" ||
+        !student.student?.assignedScheduleId
+    ) {
+        // For Normal Students with a standard schedule, we must ensure stale
+        // meetings from the DB are not shown if the template cannot be applied.
+        if (student.role === "Normal Student" && schedule.kind === "standard") {
+            schedule.set("meetings", []);
+        }
+        return;
+    }
+
+
+    const template = await StandardSchedule.findOne({
+        _id: student.student.assignedScheduleId,
+        term: term._id,
+        major: student.student.major,
+        semester: student.student.currentSemester,
+        isPublished: true,
+    }).populate({
+        path: "allocatedSlots.offeringId",
+        populate: [
+            { path: "course", select: "courseCode courseName creditHours" },
+            { path: "assignedInstructors", select: "fullName" },
+        ],
+    });
+
+    if (!template) {
+        throw new Error(
+            "No published standard schedule matches the student's assignment and active term",
+        );
+    }
+
+    const meetings: IScheduleMeeting[] = [];
+    const courses = new Map<
+        string,
+        { courseCode: string; courseName: string; creditHours: number }
+    >();
+
+    for (const allocation of template.allocatedSlots) {
+        // The populate operation replaces offeringId with its document.
+        const offering = allocation.offeringId as unknown as {
+            _id: unknown;
+            course: {
+                courseCode: string;
+                courseName: string;
+                creditHours: number;
+            } | null;
+            assignedInstructors: { fullName: string }[];
+            slots: {
+                id: unknown;
+                type: "Lecture" | "Tutorial" | "Lab";
+                groupNumber: string;
+                day: IScheduleMeeting["day"];
+                startTime: string;
+                endTime: string;
+                room: string;
+            }[];
+        } | null;
+
+        if (!offering?.course) {
+            throw new Error("An allocated slot references a missing course offering");
+        }
+
+        const slot = offering.slots.find(
+            (candidate) => String(candidate.id) === String(allocation.slotId),
+        );
+
+        if (!slot) {
+            throw new Error("An allocated slot no longer exists in its course offering");
+        }
+
+        const course = offering.course;
+        courses.set(course.courseCode, {
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            creditHours: course.creditHours,
+        });
+
+        const groupNumber = Number(slot.groupNumber);
+        if (!Number.isFinite(groupNumber) || groupNumber < 1) {
+            throw new Error(`Invalid group number for ${course.courseCode}`);
+        }
+
+        meetings.push({
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            sessionType: slot.type.toLowerCase() as IScheduleMeeting["sessionType"],
+            groupNumber,
+            day: slot.day,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            location: slot.room,
+            instructor: offering.assignedInstructors[0]?.fullName,
+        });
+    }
+
+    // Update only this in-memory document for the response. Do not save it:
+    // StudentSchedule remains the workflow/status record.
+    schedule.set("meetings", meetings);
+    schedule.set("registeredCourses", [...courses.values()]);
+}
+
 scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
@@ -206,13 +318,14 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
             studentId: viewer._id,
             termId: term._id,
         });
+if (!schedule || !studentCanViewSchedule(viewer.role, schedule)) {
+    res.status(404).json({ error: hiddenScheduleMessage(viewer.role) });
+    return;
+}
 
-        if (!schedule || !studentCanViewSchedule(viewer.role, schedule)) {
-            res.status(404).json({ error: hiddenScheduleMessage(viewer.role) });
-            return;
-        }
+await applyAssignedStandardSchedule(schedule, viewer, term);
 
-        res.json(presentSchedule(schedule, viewer, term, viewer.role));
+res.json(presentSchedule(schedule, viewer, term, viewer.role));
     } catch (error) {
         next(error);
     }
@@ -591,6 +704,7 @@ scheduleRouter.get(
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
             }
+            
 
             res.json(
                 await presentStaffSchedule(
@@ -762,7 +876,7 @@ async function loadAdvisingCourseContext(
                     endTime: slot.endTime,
                     room: slot.room,
                     ...(offering.assignedInstructors[0]
-                        ? { instructor: offering.assignedInstructors[0] }
+                        ? { instructor: offering.assignedInstructors[0].toString() }
                         : {}),
                 }),
             ),
