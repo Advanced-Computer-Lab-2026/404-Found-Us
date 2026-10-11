@@ -85,3 +85,4 @@ export async function setPublishStatus(id: string, isPublished: boolean): Promis
         body: { isPublished },
     });
 }
+

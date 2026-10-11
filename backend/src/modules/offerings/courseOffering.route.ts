@@ -9,6 +9,8 @@ import {
     UpdateCourseOfferingSchema,
 } from "./offering.schema.js";
 import { requireRole } from "../../middleware/requireRole.js";
+import { User } from "../users/User.js";
+
 
 const router = Router();
 
@@ -64,6 +66,21 @@ router.post(
     validate({ body: CourseOfferingSchema }),
     async (req, res, next) => {
         try {
+            if (req.body.assignedInstructors && req.body.assignedInstructors.length > 0) {
+                const users = await User.find({
+                    _id: { $in: req.body.assignedInstructors },
+                    role: "Instructor",
+                });
+
+                if (users.length !== req.body.assignedInstructors.length) {
+                    res.status(400).json({
+                        error: "Invalid instructors",
+                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' role.",
+                    });
+                    return;
+                }
+            }
+
             const proposedSlots = req.body.slots;
 
             for (let i = 0; i < proposedSlots.length; i++) {
@@ -133,6 +150,21 @@ router.put(
     validate({ body: UpdateCourseOfferingSchema }),
     async (req, res, next) => {
         try {
+            if (req.body.assignedInstructors && req.body.assignedInstructors.length > 0) {
+                const users = await User.find({
+                    _id: { $in: req.body.assignedInstructors },
+                    role: "Instructor",
+                });
+
+                if (users.length !== req.body.assignedInstructors.length) {
+                    res.status(400).json({
+                        error: "Invalid instructors",
+                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' role.",
+                    });
+                    return;
+                }
+            }
+
             const offering = await CourseOffering.findById(req.params.id);
 
             if (!offering) {

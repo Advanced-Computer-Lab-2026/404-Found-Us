@@ -49,6 +49,11 @@ import {
 import { getCourse, type Course } from "../api/courses";
 import { getTerm, type Term } from "../api/terms";
 
+import {
+    getAllUsers,
+    type UserRow,
+} from "../api/students";
+
 import OfferingForm from "../components/offerings/OfferingForm";
 
 export default function OfferingDetailsPage() {
@@ -58,6 +63,7 @@ export default function OfferingDetailsPage() {
     const [offering, setOffering] = useState<CourseOffering | null>(null);
     const [course, setCourse] = useState<Course | null>(null);
     const [term, setTerm] = useState<Term | null>(null);
+    const [instructors, setInstructors] = useState<UserRow[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -73,6 +79,9 @@ export default function OfferingDetailsPage() {
             setError(null);
             const data = await getOffering(id);
             setOffering(data);
+
+            const users = await getAllUsers();
+            setInstructors(users);
 
             // Resolve Course and Term in parallel
             const [courseData, termData] = await Promise.all([
@@ -501,15 +510,18 @@ export default function OfferingDetailsPage() {
                         {offering.assignedInstructors?.length ? (
                             <Group gap="xs">
                                 {offering.assignedInstructors.map(
-                                    (instructor, index) => (
-                                        <Badge
-                                            key={`${instructor}-${index}`}
-                                            variant="light"
-                                            size="lg"
-                                        >
-                                            {instructor}
-                                        </Badge>
-                                    )
+                                    (instructorId, index) => {
+                                        const instructor = instructors.find(u => u.id === instructorId);
+                                        return (
+                                            <Badge
+                                                key={`${instructorId}-${index}`}
+                                                variant="light"
+                                                size="lg"
+                                            >
+                                                {instructor ? instructor.fullName : instructorId}
+                                            </Badge>
+                                        );
+                                    }
                                 )}
                             </Group>
                         ) : (

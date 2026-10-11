@@ -18,7 +18,7 @@ export const CourseOfferingSlotSchema = z.object({
 export const CourseOfferingSchema = z.object({
     course: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: "Invalid course ID" }),
     term: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: "Invalid term ID" }),
-    assignedInstructors: z.array(z.string().min(1)).default([]),
+    assignedInstructors: z.array(z.string().regex(/^[0-9a-fA-F]{24}$/, { message: "Invalid user ID" })).default([]),
     eligibleGroups: z.array(
         z.tuple([
             z.string().min(1, "Major must not be empty"),
