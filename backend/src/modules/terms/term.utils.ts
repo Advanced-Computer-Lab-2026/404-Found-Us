@@ -7,14 +7,34 @@ export async function getActiveTerm(): Promise<AcademicTermDocument | null> {
     return AcademicTerm.findOne({ isActive: true });
 }
 
+// Deadlines follow university time, whatever timezone the server runs in.
+export const UNIVERSITY_TIME_ZONE = "Africa/Cairo";
+
+// UTC offset of the university timezone at a given instant, e.g. "+03:00".
+function offsetAt(instant: Date): string {
+    const name = new Intl.DateTimeFormat("en-US", {
+        timeZone: UNIVERSITY_TIME_ZONE,
+        timeZoneName: "longOffset",
+    })
+        .formatToParts(instant)
+        .find((part) => part.type === "timeZoneName")?.value;
+
+    // "GMT+03:00", or plain "GMT" when the offset is zero
+    return name && name !== "GMT" ? name.slice(3) : "+00:00";
+}
+
+// 23:59:59.999 university time on the deadline's calendar day.
+export function endOfDeadlineDay(deadline: Date): Date {
+    const day = new Intl.DateTimeFormat("en-CA", { timeZone: UNIVERSITY_TIME_ZONE }).format(deadline);
+    const approximate = new Date(`${day}T23:59:59.999Z`);
+    return new Date(`${day}T23:59:59.999${offsetAt(approximate)}`);
+}
+
 // A deadline stays open until the end of its day. A missing deadline is closed.
 export function isBeforeDeadline(deadline: Date | undefined | null): boolean {
     if (!deadline) return false;
 
-    const endOfDeadlineDay = new Date(deadline);
-    endOfDeadlineDay.setHours(23, 59, 59, 999);
-
-    return new Date() <= endOfDeadlineDay;
+    return new Date() <= endOfDeadlineDay(deadline);
 }
 
 export async function checkDeadline(user: UserDocument): Promise<void> {
