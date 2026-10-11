@@ -10,7 +10,6 @@ import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
 import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
 import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
 import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
-import { AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
@@ -54,7 +53,7 @@ export function App() {
                     <Route path="/courses" element={<CourseCataloguePage />} />
                     <Route
                         path="/advising-students/:studentId"
-                        element={<AdvisingStudentDetailsPage />}
+                        element={<StudentDetailsPage />}
                     />
                     <Route
                         path="/advising-students/:studentId/academic-history"

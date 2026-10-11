@@ -32,6 +32,11 @@ export interface StudentDetails extends StudentDirectoryEntry {
     academicStanding: string;
     advisingReasons: string[];
     isActive: boolean;
+    pendingRequestTypes: string[];
+    extraHours: {
+        approval: string;
+        settlement: string;
+    };
     advisorHistory: AdvisorHistoryEntry[];
 }
 
