@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const schema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: z.coerce.number().int().positive().default(5001),
+    PORT: z.coerce.number().int().positive().default(5000),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     SESSION_SECRET: z.string().min(1, "SESSION_SECRET is required"),
     SMTP_HOST: z.string().min(1).optional(),
