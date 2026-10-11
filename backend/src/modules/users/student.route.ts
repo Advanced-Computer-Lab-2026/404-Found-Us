@@ -33,20 +33,14 @@ studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, nex
             return;
         }
 
- studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, next) => {
-      try {
-          if (req.user?.role !== "Coordinator" && req.user?.role !== "Administrator") {
-              res.status(403).json({ error: "Forbidden" });
-              return;
-          }
+        const advisors = await User.find({ role: "Advisor" }).select("fullName email");
+        res.json(advisors);
+    } catch (error) {
+        next(error);
+    }
+});
 
-          const advisors = await User.find({ role: "Advisor" }).select("fullName email");
-          res.json(advisors);
-      } catch (error) {
-          next(error);
-      }
-  });
-  studentDirectoryRouter.get("/", requireAuth, async (req, res, next) => {
+studentDirectoryRouter.get("/",requireAuth, async (req, res, next) => {
     try {
         if (req.user?.role !== "Administrator") {
             res.status(403).json({ error: "Forbidden: Administrator role required" });
