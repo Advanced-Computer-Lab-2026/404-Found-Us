@@ -125,6 +125,13 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
             fullName: "Coordinator One",
             role: "Coordinator",
         });
+
+        await User.create({
+            email: "admin@guc.edu.eg",
+            password,
+            fullName: "System Administrator",
+            role: "Administrator",
+        });
         // =========================
         // Terms + scheduling preferences (Req 58)
         // =========================
@@ -1111,6 +1118,23 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
 
         expect(res.status).toBe(403);
         expect(res.body.error).toBe("Forbidden");
+    });
+
+    it("denies an Administrator from viewing preferences or mandatory courses", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({ email: "admin@guc.edu.eg", password: PASSWORD });
+
+        for (const path of ["preferences", "mandatory-courses"]) {
+            const res = await agent.get(
+                `/api/advisors/advising-students/64-11111/${path}`,
+            );
+
+            expect(res.status).toBe(403);
+            expect(res.body.error).toBe("Forbidden");
+        }
     });
 
     it("denies an unauthenticated user from viewing preferences", async () => {

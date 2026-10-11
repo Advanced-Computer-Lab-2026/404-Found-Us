@@ -240,13 +240,13 @@ advisorRouter.get(
 );
 
 
-// Req 58 (Advisor or Coordinator; Administrator reads): latest submitted scheduling preferences for an advising student
+// Req 58 (Advisor or Coordinator): latest submitted scheduling preferences for an advising student
 advisorRouter.get(
     "/advising-students/:studentId/preferences",
     requireAuth,
     async (req, res, next) => {
         try {
-            if (!canViewAdvisingStudentRecords(req.user?.role)) {
+            if (!isAdvisorOrCoordinator(req.user?.role)) {
                 res.status(403).json({ error: "Forbidden" });
                 return;
             }
@@ -292,14 +292,14 @@ advisorRouter.get(
     },
 );
 
-// Req 61 (Advisor or Coordinator; Administrator reads): failed and unattended courses as
+// Req 61 (Advisor or Coordinator): failed and unattended courses as
 // mandatory-course candidates
 advisorRouter.get(
     "/advising-students/:studentId/mandatory-courses",
     requireAuth,
     async (req, res, next) => {
         try {
-            if (!canViewAdvisingStudentRecords(req.user?.role)) {
+            if (!isAdvisorOrCoordinator(req.user?.role)) {
                 res.status(403).json({ error: "Forbidden" });
                 return;
             }
