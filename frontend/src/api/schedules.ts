@@ -74,6 +74,7 @@ export interface WeeklySchedule {
     blockingIssues?: string[];
     missingSessions?: MissingSession[];
     requiredSessions?: RequiredSession[];
+    offeringDataWarnings?: string[];
     canMarkReadyForReview?: boolean;
     // Req 58: Advisor/Coordinator only; where the draft misses the student's preferences
     preferenceConflicts?: UnmetPreference[];

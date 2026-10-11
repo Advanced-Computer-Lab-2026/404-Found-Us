@@ -9,6 +9,7 @@ import {
     totalRegisteredCreditHours,
 } from "./courseRegistration.js";
 import { loadOwnVisibleSchedule } from "./scheduleQueries.js";
+import { applyAssignedStandardSchedule } from "./applyAssignedStandardSchedule.js";
 
 export const courseScheduleRouter = Router();
 
@@ -38,6 +39,7 @@ courseScheduleRouter.get("/registered", requireAuth, async (req, res, next) => {
             return;
         }
 
+        await applyAssignedStandardSchedule(lookup.schedule, req.user!, lookup.term);
         const courses = registeredCourses(lookup.schedule);
 
         res.json({
@@ -73,6 +75,7 @@ courseScheduleRouter.get(
                 return;
             }
 
+            await applyAssignedStandardSchedule(lookup.schedule, req.user!, lookup.term);
             const courseId = pathParam(req.params, "courseId");
             const course = findRegisteredCourse(lookup.schedule, courseId);
             if (!course) {
