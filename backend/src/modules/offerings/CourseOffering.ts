@@ -27,7 +27,7 @@ export interface ICourseOffering {
     course: mongoose.Types.ObjectId;
     term: mongoose.Types.ObjectId;
     assignedInstructors: string[];
-    eligibleGroups: string[];
+    eligibleGroups: [string, number][];
     isPublished: boolean;
     slots: ICourseOfferingSlot[];
 }
@@ -130,7 +130,7 @@ const courseOfferingSchema = new mongoose.Schema<ICourseOffering>(
         },
 
         eligibleGroups: {
-            type: [String],
+            type: [[mongoose.Schema.Types.Mixed]],
             default: [],
         },
 

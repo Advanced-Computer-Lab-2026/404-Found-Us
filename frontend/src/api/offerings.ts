@@ -1,3 +1,4 @@
+
 import { apiRequest } from "./client.ts";
 
 export interface CourseOfferingSlot {
@@ -18,7 +19,7 @@ export interface CourseOffering {
     course: string;
     term: string;
     assignedInstructors: string[];
-    eligibleGroups: string[];
+    eligibleGroups: [string, number][];
     isPublished: boolean;
     slots: CourseOfferingSlot[];
 }
