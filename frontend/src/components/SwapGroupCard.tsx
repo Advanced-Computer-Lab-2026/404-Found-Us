@@ -1,6 +1,6 @@
 import { Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import { IconMapPin, IconUser } from "@tabler/icons-react";
-import type { EligibleGroup, GroupSession, GroupWeekDay } from "../api/swaps.ts";
+import { IconCheck, IconMapPin, IconUser } from "@tabler/icons-react";
+import type { EligibleGroup, WeekDayOf, WeekSession } from "../api/swaps.ts";
 import type { SessionType } from "../api/schedules.ts";
 
 const SESSION_STYLE: Record<SessionType, { label: string; bg: string; border: string }> = {
@@ -21,7 +21,7 @@ const SESSION_STYLE: Record<SessionType, { label: string; bg: string; border: st
     },
 };
 
-function SessionBlock({ session }: { session: GroupSession }) {
+function SessionBlock({ session }: { session: WeekSession }) {
     const style = SESSION_STYLE[session.sessionType];
 
     return (
@@ -63,7 +63,7 @@ function SessionBlock({ session }: { session: GroupSession }) {
     );
 }
 
-function DayColumn({ day }: { day: GroupWeekDay }) {
+function DayColumn({ day }: { day: WeekDayOf<WeekSession> }) {
     return (
         <Stack gap={8} style={{ minWidth: 0 }}>
             <Box
@@ -92,12 +92,32 @@ function DayColumn({ day }: { day: GroupWeekDay }) {
             ) : (
                 day.sessions.map((session) => (
                     <SessionBlock
-                        key={`${session.courseCode}-${session.sessionType}-${session.startTime}`}
+                        key={`${session.courseCode}-${session.sessionType}-${session.day}-${session.startTime}`}
                         session={session}
                     />
                 ))
             )}
         </Stack>
+    );
+}
+
+/** A full teaching week, one column per day, scrolling sideways on small screens. */
+export function WeekGrid({ week }: { week: WeekDayOf<WeekSession>[] }) {
+    return (
+        <Box style={{ overflowX: "auto" }}>
+            <Box
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${week.length}, minmax(150px, 1fr))`,
+                    gap: 12,
+                    minWidth: week.length * 150,
+                }}
+            >
+                {week.map((day) => (
+                    <DayColumn key={day.day} day={day} />
+                ))}
+            </Box>
+        </Box>
     );
 }
 
@@ -108,19 +128,24 @@ function plural(count: number, noun: string): string {
 /** One eligible destination group: its identity, capacity, and full week. */
 export function SwapGroupCard({
     group,
-    requested,
-    requesting,
-    onRequest,
+    selected,
+    disabled,
+    onToggle,
 }: {
     group: EligibleGroup;
-    requested: boolean;
-    requesting: boolean;
-    onRequest: () => void;
+    selected: boolean;
+    disabled: boolean;
+    onToggle: () => void;
 }) {
     const { lecture, tutorial, lab } = group.sessionCounts;
 
     return (
-        <Paper radius="xl" p={24} withBorder>
+        <Paper
+            radius="xl"
+            p={24}
+            withBorder
+            style={selected ? { borderColor: "var(--mantine-color-brand-5)" } : undefined}
+        >
             <Stack gap={18}>
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
@@ -149,12 +174,13 @@ export function SwapGroupCard({
                         </Badge>
                         <Button
                             color="brand"
-                            variant={requested ? "light" : "filled"}
-                            loading={requesting}
-                            disabled={requested || !group.hasSpace}
-                            onClick={onRequest}
+                            variant={selected ? "filled" : "light"}
+                            leftSection={selected ? <IconCheck size={16} /> : undefined}
+                            disabled={disabled}
+                            onClick={onToggle}
+                            aria-pressed={selected}
                         >
-                            {requested ? "Request sent" : "Request this group"}
+                            {selected ? "Selected" : "Select this group"}
                         </Button>
                     </Group>
                 </Group>
@@ -167,20 +193,7 @@ export function SwapGroupCard({
                     ))}
                 </Group>
 
-                <Box style={{ overflowX: "auto" }}>
-                    <Box
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: `repeat(${group.week.length}, minmax(150px, 1fr))`,
-                            gap: 12,
-                            minWidth: group.week.length * 150,
-                        }}
-                    >
-                        {group.week.map((day) => (
-                            <DayColumn key={day.day} day={day} />
-                        ))}
-                    </Box>
-                </Box>
+                <WeekGrid week={group.week} />
             </Stack>
         </Paper>
     );

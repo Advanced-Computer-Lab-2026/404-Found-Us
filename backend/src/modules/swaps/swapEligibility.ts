@@ -1,4 +1,9 @@
-import { TEACHING_DAYS, type SessionType, type WeekDay } from "../schedules/StudentSchedule.js";
+import {
+    TEACHING_DAYS,
+    type IScheduleMeeting,
+    type SessionType,
+    type WeekDay,
+} from "../schedules/StudentSchedule.js";
 import type { ICourseOfferingSlot, SlotType } from "../offerings/CourseOffering.js";
 
 /** Uppercase, trim, de-duplicate and sort, so two equal sets are always equal arrays. */
@@ -59,7 +64,8 @@ export function toSessionType(slotType: SlotType): SessionType {
     return SESSION_TYPE_BY_SLOT_TYPE[slotType];
 }
 
-export interface GroupSession {
+/** One timetabled session, as shown in any weekly grid. */
+export interface WeekSession {
     courseCode: string;
     courseName: string;
     sessionType: SessionType;
@@ -69,16 +75,34 @@ export interface GroupSession {
     endTime: string;
     location: string;
     instructor: string | null;
+}
+
+export interface GroupSession extends WeekSession {
     seatsRemaining: number;
 }
 
-export interface GroupWeekDay {
+export interface WeekDayOf<T extends WeekSession> {
     day: WeekDay;
     isDayOff: boolean;
-    sessions: GroupSession[];
+    sessions: T[];
 }
 
+export type GroupWeekDay = WeekDayOf<GroupSession>;
+export type ScheduleWeekDay = WeekDayOf<WeekSession>;
+
 export type SessionCounts = Record<SessionType, number>;
+
+/**
+ * Offerings list the lecturer first and the teaching assistant second, so
+ * tutorials and labs go to the assistant when there is one.
+ */
+export function instructorForSession(
+    instructors: readonly string[],
+    sessionType: SessionType,
+): string | null {
+    if (sessionType === "lecture") return instructors[0] ?? null;
+    return instructors[1] ?? instructors[0] ?? null;
+}
 
 /** One allocated slot resolved against the offering that owns it. */
 export function resolveSession(input: {
@@ -88,26 +112,42 @@ export function resolveSession(input: {
     slot: ICourseOfferingSlot;
 }): GroupSession {
     const { courseCode, courseName, instructors, slot } = input;
+    const sessionType = toSessionType(slot.type);
 
     return {
         courseCode,
         courseName,
-        sessionType: toSessionType(slot.type),
+        sessionType,
         groupNumber: slot.groupNumber,
         day: slot.day as WeekDay,
         startTime: slot.startTime,
         endTime: slot.endTime,
         location: slot.room,
-        instructor: instructors[0] ?? null,
+        instructor: instructorForSession(instructors, sessionType),
         seatsRemaining: Math.max(slot.maxCapacity - slot.assignedCount, 0),
     };
+}
+
+/** A student's assigned meetings in the same shape as a group's sessions. */
+export function meetingsToSessions(meetings: readonly IScheduleMeeting[]): WeekSession[] {
+    return meetings.map((meeting) => ({
+        courseCode: meeting.courseCode,
+        courseName: meeting.courseName,
+        sessionType: meeting.sessionType,
+        groupNumber: String(meeting.groupNumber),
+        day: meeting.day,
+        startTime: meeting.startTime,
+        endTime: meeting.endTime,
+        location: meeting.location,
+        instructor: meeting.instructor ?? null,
+    }));
 }
 
 /**
  * The group's week, one entry per teaching day with its sessions in time order.
  * Days with no session are flagged so the UI can label them as days off.
  */
-export function buildGroupWeek(sessions: readonly GroupSession[]): GroupWeekDay[] {
+export function buildGroupWeek<T extends WeekSession>(sessions: readonly T[]): WeekDayOf<T>[] {
     const days: WeekDay[] = [...TEACHING_DAYS];
     for (const session of sessions) {
         if (!days.includes(session.day)) days.push(session.day);
@@ -126,7 +166,7 @@ export function buildGroupWeek(sessions: readonly GroupSession[]): GroupWeekDay[
     });
 }
 
-export function countSessionsByType(sessions: readonly GroupSession[]): SessionCounts {
+export function countSessionsByType(sessions: readonly WeekSession[]): SessionCounts {
     const counts: SessionCounts = { lecture: 0, tutorial: 0, lab: 0 };
     for (const session of sessions) counts[session.sessionType] += 1;
     return counts;

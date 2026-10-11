@@ -26,6 +26,7 @@ import {
     seedStudentSchedules,
 } from "./schedule.seed.js";
 import { seedStandardSchedules } from "./standardSchedule.seed.js";
+import { seedSwapPartnerSchedule } from "./swapPartner.seed.js";
 import { seedWallets } from "./wallet.seed.js";
 
 const SEED_PASSWORD = "Password123!";
@@ -395,6 +396,25 @@ async function main(): Promise<void> {
             },
         });
 
+        // Laila's swap partner (Req 35-37): same subjects, sits in a published
+        // standard group so the two can exchange whole schedules.
+        const normal2 = await upsertUser({
+            email: "normal2@student.guc.edu.eg",
+            fullName: "Farida Nabil Hassan",
+            role: "Normal Student",
+            student: {
+                studentId: "64-00010",
+                studentType: "Normal",
+                major: "CS",
+                currentSemester: 3,
+                academicStanding: "Good Academic Standing",
+                gpa: 2.1,
+                workflow: {
+                    status: "Schedule Assigned",
+                },
+            },
+        });
+
         const inactive1 = await upsertUser({
             email: "inactive1@student.guc.edu.eg",
             fullName: "Seif Ayman Lotfy",
@@ -465,6 +485,7 @@ async function main(): Promise<void> {
                     $in: [
                         ...advisingStudents.map((student) => student._id),
                         normal1._id,
+                        normal2._id,
                         inactive1._id,
                     ],
                 },
@@ -492,6 +513,22 @@ async function main(): Promise<void> {
             advisingDraftId: advising2._id,
             advisingCompleteDraftId: advising3._id,
         });
+
+        // Built from a published standard template already in the database
+        // (groups 4 or 6), keeping only Laila's three subjects.
+        const partnerGroup = await seedSwapPartnerSchedule({
+            studentId: normal2._id,
+            termId,
+            courseCodes: ["CSEN 301", "MATH 301", "ELCT 301"],
+            preferredGroups: ["4", "6"],
+            excludeGroup: "G1",
+        });
+        if (!partnerGroup) {
+            console.warn(
+                "No published standard group covers CSEN 301, MATH 301 and ELCT 301; " +
+                    "normal2 has no schedule to swap with.",
+            );
+        }
 
         await seedAdvisingSchedule({
             studentId: advising4._id,
@@ -579,6 +616,10 @@ async function main(): Promise<void> {
                 student: normal1,
                 current: ["CSEN 301", "MATH 301", "ELCT 301"],
             },
+            {
+                student: normal2,
+                current: ["CSEN 301", "MATH 301", "ELCT 301"],
+            },
             { student: inactive1 },
         ]);
 
@@ -624,6 +665,7 @@ async function main(): Promise<void> {
             ...advisors,
             ...advisingStudents,
             normal1,
+            normal2,
             inactive1,
         ];
 

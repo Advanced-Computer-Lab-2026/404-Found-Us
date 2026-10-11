@@ -136,7 +136,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         icon: IconUsers,
     },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },

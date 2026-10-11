@@ -1,7 +1,9 @@
 import type { Types } from "mongoose";
 import { CourseOffering, type ICourseOfferingSlot } from "../offerings/CourseOffering.js";
-import type { CourseDocument } from "../courses/Course.js";
+// Value imports (not type-only) so both models are registered before populate().
+import { Course, type CourseDocument } from "../courses/Course.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
+import { User, type UserDocument } from "../users/User.js";
 import { normaliseCourseCodes, resolveSession, type GroupSession } from "./swapEligibility.js";
 
 /** A standard group with its allocated slots resolved into real sessions. */
@@ -60,11 +62,18 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
     if (offeringIds.length === 0) return [];
 
     // 2. Resolve the offerings in one round trip, with the course populated so we
-    //    can read courseCode and courseName.
+    //    can read courseCode and courseName, and the instructors populated so the
+    //    timetable shows names rather than user ids.
     const offerings = await CourseOffering.find({
         _id: { $in: offeringIds },
         term: termId,
-    }).populate<{ course: CourseDocument | null }>("course");
+    })
+        .populate<{ course: CourseDocument | null }>({ path: "course", model: Course })
+        .populate<{ assignedInstructors: (UserDocument | null)[] }>({
+            path: "assignedInstructors",
+            model: User,
+            select: "fullName",
+        });
 
     // 3. Index offerings and their slots for O(1) lookup while walking the groups.
     const offeringsById = new Map<string, ResolvedOffering>();
@@ -74,7 +83,9 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
         offeringsById.set(offering._id.toString(), {
             courseCode: offering.course.courseCode,
             courseName: offering.course.courseName,
-            instructors: offering.assignedInstructors,
+            instructors: offering.assignedInstructors.flatMap((instructor) =>
+                instructor?.fullName ? [instructor.fullName] : [],
+            ),
             isPublished: offering.isPublished,
             slotsById: new Map(offering.slots.map((slot) => [slot.id.toString(), slot])),
         });
