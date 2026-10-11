@@ -50,7 +50,7 @@ import { getCourse, type Course } from "../api/courses";
 import { getTerm, type Term } from "../api/terms";
 
 import {
-    getAllUsers,
+    getInstructors,
     type UserRow,
 } from "../api/students";
 
@@ -80,7 +80,7 @@ export default function OfferingDetailsPage() {
             const data = await getOffering(id);
             setOffering(data);
 
-            const users = await getAllUsers();
+            const users = await getInstructors();
             setInstructors(users);
 
             // Resolve Course and Term in parallel

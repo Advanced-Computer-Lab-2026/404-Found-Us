@@ -69,13 +69,13 @@ router.post(
             if (req.body.assignedInstructors && req.body.assignedInstructors.length > 0) {
                 const users = await User.find({
                     _id: { $in: req.body.assignedInstructors },
-                    role: "Instructor",
+                    role: { $in: ["Instructor", "Advisor"] },
                 });
 
                 if (users.length !== req.body.assignedInstructors.length) {
                     res.status(400).json({
                         error: "Invalid instructors",
-                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' role.",
+                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' or 'Advisor' role.",
                     });
                     return;
                 }
@@ -153,13 +153,13 @@ router.put(
             if (req.body.assignedInstructors && req.body.assignedInstructors.length > 0) {
                 const users = await User.find({
                     _id: { $in: req.body.assignedInstructors },
-                    role: "Instructor",
+                    role: { $in: ["Instructor", "Advisor"] },
                 });
 
                 if (users.length !== req.body.assignedInstructors.length) {
                     res.status(400).json({
                         error: "Invalid instructors",
-                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' role.",
+                        details: "One or more of the provided user IDs are invalid or do not have the 'Instructor' or 'Advisor' role.",
                     });
                     return;
                 }

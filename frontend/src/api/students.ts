@@ -89,3 +89,7 @@ export function getAdvisorOptions(): Promise<AssignedAdvisor[]> {
 export function getAllUsers(): Promise<UserRow[]> {
     return apiRequest(`/users`);
 }
+
+export function getInstructors(): Promise<UserRow[]> {
+    return apiRequest(`/users/instructors`);
+}
