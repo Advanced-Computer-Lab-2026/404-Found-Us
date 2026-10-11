@@ -23,13 +23,19 @@ function isAdvisorOrCoordinator(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator";
 }
 
-// Req 54: Advisor, Coordinator, or the advising student themself
+// Staff who can read an advising student's records. Administrators
+// only read them (Req 59).
+function canViewAdvisingStudentRecords(role: string | undefined): boolean {
+    return isAdvisorOrCoordinator(role) || role === "Administrator";
+}
+
+// Req 54: staff, or the advising student themself
 function canViewAdvisingStudentAcademicHistory(
     role: string | undefined,
     viewerStudentId: string | undefined,
     targetStudentId: string,
 ): boolean {
-    if (isAdvisorOrCoordinator(role)) {
+    if (canViewAdvisingStudentRecords(role)) {
         return true;
     }
 
@@ -200,13 +206,13 @@ advisorRouter.get(
 );
 
 
-// Req 58 (Advisor or Coordinator): latest submitted scheduling preferences for an advising student
+// Req 58 (Advisor or Coordinator; Administrator reads): latest submitted scheduling preferences for an advising student
 advisorRouter.get(
     "/advising-students/:studentId/preferences",
     requireAuth,
     async (req, res, next) => {
         try {
-            if (!isAdvisorOrCoordinator(req.user?.role)) {
+            if (!canViewAdvisingStudentRecords(req.user?.role)) {
                 res.status(403).json({ error: "Forbidden" });
                 return;
             }
@@ -252,14 +258,14 @@ advisorRouter.get(
     },
 );
 
-// Req 61 (Advisor or Coordinator): failed and unattended courses as
+// Req 61 (Advisor or Coordinator; Administrator reads): failed and unattended courses as
 // mandatory-course candidates
 advisorRouter.get(
     "/advising-students/:studentId/mandatory-courses",
     requireAuth,
     async (req, res, next) => {
         try {
-            if (!isAdvisorOrCoordinator(req.user?.role)) {
+            if (!canViewAdvisingStudentRecords(req.user?.role)) {
                 res.status(403).json({ error: "Forbidden" });
                 return;
             }
@@ -514,7 +520,7 @@ async function loadTranscript(
     academicYear: string | undefined,
 ): Promise<TranscriptResult> {
     // Advising Student can only view their own transcript.
-    // Advisor and Coordinator can view advising students.
+    // Advisor, Coordinator and Administrator can view advising students.
     if (
         !canViewAdvisingStudentAcademicHistory(
             viewer?.role,

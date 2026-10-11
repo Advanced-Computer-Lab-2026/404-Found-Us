@@ -4,6 +4,28 @@ import { User } from "./User.js";
 
 export const studentDirectoryRouter = Router();
 
+// Extra-hours approval and settlement, read from the advising workflow
+// until extra-hours requests have their own model.
+function extraHoursStatus(
+    workflowStatus: string | undefined,
+    pendingRequestTypes: string[],
+): { approval: string; settlement: string } {
+    if (pendingRequestTypes.includes("Extra Hours")) {
+        return { approval: "Pending approval", settlement: "Not started" };
+    }
+
+    switch (workflowStatus) {
+        case "Awaiting Payment Choice":
+            return { approval: "Approved", settlement: "Awaiting payment choice" };
+        case "Deferred to Next Installment":
+            return { approval: "Approved", settlement: "Deferred to next installment" };
+        case "Ready to Process":
+            return { approval: "Approved", settlement: "Settled" };
+        default:
+            return { approval: "No request", settlement: "Not applicable" };
+    }
+}
+
 studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, next) => {
     try {
         if (req.user?.role !== "Coordinator" && req.user?.role !== "Administrator") {
@@ -116,13 +138,18 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
 
 studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res, next) => {
     try {
-        if (req.user?.role !== "Coordinator" && req.user?.role !== "Administrator") {
+        const role = req.user?.role;
+        if (role !== "Coordinator" && role !== "Administrator" && role !== "Advisor") {
             res.status(403).json({ error: "Forbidden" });
             return;
         }
 
         const { studentId } = req.params;
-        const user = await User.findOne({ "student.studentId": studentId }).populate(
+        // Advisors only see advising students.
+        const user = await User.findOne({
+            "student.studentId": studentId,
+            ...(role === "Advisor" ? { role: "Advising Student" } : {}),
+        }).populate(
             "student.assignedAdvisorId",
             "fullName email"
         );
@@ -154,6 +181,11 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
             lastUpdated: s?.workflow?.updatedAt,
             advisingReasons: s?.advisingReasons || [],
             isActive: user.isActive,
+            pendingRequestTypes: s?.workflow?.pendingRequestTypes ?? [],
+            extraHours: extraHoursStatus(
+                s?.workflow?.status,
+                s?.workflow?.pendingRequestTypes ?? [],
+            ),
         });
     } catch (error) {
         next(error);

@@ -28,10 +28,21 @@ import {
     IconCalendar,
     IconChecklist,
     IconAlertCircle,
+    IconHistory,
+    IconFileText,
+    IconCalendarEvent,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { CreatePreference } from "../components/CreatePreference.tsx";
+import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+
+function statusColor(status: string): string {
+    if (status === "Approved" || status === "Settled") return "green";
+    if (status === "No request" || status === "Not applicable") return "gray";
+    return "yellow";
+}
 
 function InfoField({ label, value, icon: Icon }: { label: string; value: string | number | null; icon?: any }) {
     return (
@@ -59,7 +70,12 @@ export function StudentDetailsPage() {
     const [updating, setUpdating] = useState(false);
     const [confirmOpened, setConfirmOpened] = useState(false);
     const [successOpened, setSuccessOpened] = useState(false);
-    
+
+    // Advisors reach this page from their advising-students list.
+    const isAdvisor = currentUser?.role === "Advisor";
+    const backTo = isAdvisor ? "/advising-students" : "/students";
+    const backLabel = isAdvisor ? "Back to Advising Students" : "Back to Directory";
+
     useEffect(() => {
         async function loadStudent() {
             try {
@@ -122,12 +138,17 @@ export function StudentDetailsPage() {
             <Stack align="center" justify="center" h="calc(100vh - 100px)">
                 <IconAlertCircle size={48} color="red" />
                 <Text fz="lg" fw={600}>{error || "Student not found"}</Text>
-                <Button variant="outline" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate("/students")}>
-                    Back to Directory
+                <Button variant="outline" leftSection={<IconArrowLeft size={16} />} onClick={() => navigate(backTo)}>
+                    {backLabel}
                 </Button>
             </Stack>
         );
     }
+
+    const isAdvising = student.studentType === "Advising";
+    // Sub-pages for advising students live under /advising-students.
+    const studentPath = `/advising-students/${encodeURIComponent(student.studentId)}`;
+    const pendingRequests = student.pendingRequestTypes ?? [];
 
     return (
         <Stack gap={24}>
@@ -140,11 +161,40 @@ export function StudentDetailsPage() {
                 variant="subtle"
                 color="gray"
                 leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate("/students")}
+                onClick={() => navigate(backTo)}
                 style={{ width: "fit-content" }}
             >
-                Back to Directory
+                {backLabel}
             </Button>
+
+            {isAdvising && (
+                <Flex gap="sm" wrap="wrap">
+                    <Button
+                        variant="light"
+                        color="brand"
+                        leftSection={<IconHistory size={18} />}
+                        onClick={() => navigate(`${studentPath}/academic-history`)}
+                    >
+                        Academic History
+                    </Button>
+                    <Button
+                        variant="light"
+                        color="brand"
+                        leftSection={<IconFileText size={18} />}
+                        onClick={() => navigate(`${studentPath}/transcript`)}
+                    >
+                        Transcript
+                    </Button>
+                    <Button
+                        variant="light"
+                        color="brand"
+                        leftSection={<IconCalendarEvent size={18} />}
+                        onClick={() => navigate(`${studentPath}/schedule`)}
+                    >
+                        Schedule
+                    </Button>
+                </Flex>
+            )}
 
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
@@ -305,6 +355,53 @@ export function StudentDetailsPage() {
                                 </Flex>
                             </Paper>
                         )}
+
+                        {isAdvising && (
+                            <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+                                <Title order={4} mb="lg">Pending Requests</Title>
+                                {pendingRequests.length === 0 ? (
+                                    <Text fz={14} c="dimmed">No pending requests</Text>
+                                ) : (
+                                    <Stack gap="sm">
+                                        {pendingRequests.map((request) => (
+                                            <Flex key={request} align="center" justify="space-between" gap="md">
+                                                <Text fw={600}>{request}</Text>
+                                                <Badge variant="light" color="yellow">Pending</Badge>
+                                            </Flex>
+                                        ))}
+                                        {student.blockingStep && (
+                                            <Text fz={13} c="dimmed" mt={4}>
+                                                {student.blockingStep}
+                                            </Text>
+                                        )}
+                                    </Stack>
+                                )}
+                            </Paper>
+                        )}
+
+                        {isAdvising && (
+                            <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+                                <Title order={4} mb="lg">Extra Hours</Title>
+                                <Grid>
+                                    <Grid.Col span={6}>
+                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                            Approval Status
+                                        </Text>
+                                        <Badge variant="light" color={statusColor(student.extraHours.approval)}>
+                                            {student.extraHours.approval}
+                                        </Badge>
+                                    </Grid.Col>
+                                    <Grid.Col span={6}>
+                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                            Settlement Status
+                                        </Text>
+                                        <Badge variant="light" color={statusColor(student.extraHours.settlement)}>
+                                            {student.extraHours.settlement}
+                                        </Badge>
+                                    </Grid.Col>
+                                </Grid>
+                            </Paper>
+                        )}
                         <Modal
                 opened={confirmOpened}
                 onClose={() => setConfirmOpened(false)}
@@ -329,6 +426,9 @@ export function StudentDetailsPage() {
                     </Stack>
                 </Grid.Col>
             </Grid>
+
+           
+
             <Modal
                 opened={successOpened}
                 onClose={() => setSuccessOpened(false)}
