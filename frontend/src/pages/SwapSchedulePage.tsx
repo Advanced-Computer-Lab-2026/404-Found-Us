@@ -4,7 +4,12 @@ import { IconCalendarOff, IconInfoCircle } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SwapGroupCard } from "../components/SwapGroupCard.tsx";
 import { ApiError } from "../api/client.ts";
-import { getEligibleSwapGroups, type EligibleGroupsResponse } from "../api/swaps.ts";
+import {
+    getEligibleSwapGroups,
+    requestScheduleSwap,
+    type EligibleGroupsResponse,
+    type SwapRequest,
+} from "../api/swaps.ts";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -78,13 +83,17 @@ export function SwapSchedulePage() {
     const [data, setData] = useState<EligibleGroupsResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState<string | null>(null);
+    const [pending, setPending] = useState<SwapRequest | null>(null);
+    const [requestingGroup, setRequestingGroup] = useState<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
 
         getEligibleSwapGroups()
             .then((result) => {
-                if (!cancelled) setData(result);
+                if (cancelled) return;
+                setData(result);
+                setPending(result.pendingRequest);
             })
             .catch((err: unknown) => {
                 if (cancelled) return;
@@ -99,6 +108,19 @@ export function SwapSchedulePage() {
             cancelled = true;
         };
     }, []);
+
+    async function handleRequest(studyGroup: string) {
+        setRequestingGroup(studyGroup);
+        setError(null);
+        try {
+            const result = await requestScheduleSwap(studyGroup);
+            setPending(result.request);
+        } catch (err) {
+            setError(errorMessage(err));
+        } finally {
+            setRequestingGroup(null);
+        }
+    }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -135,8 +157,20 @@ export function SwapSchedulePage() {
                         <EmptyState reason={data.emptyReason} />
                     ) : (
                         <Stack gap={20}>
+                            {pending && (
+                                <Alert color="brand">
+                                    Your request to move from group {pending.fromGroup} to group{" "}
+                                    {pending.toGroup} was sent to your advisor and the coordinator.
+                                </Alert>
+                            )}
                             {data.groups.map((group) => (
-                                <SwapGroupCard key={group.studyGroup} group={group} />
+                                <SwapGroupCard
+                                    key={group.studyGroup}
+                                    group={group}
+                                    requested={pending?.toGroup === group.studyGroup}
+                                    requesting={requestingGroup === group.studyGroup}
+                                    onRequest={() => void handleRequest(group.studyGroup)}
+                                />
                             ))}
                         </Stack>
                     )}

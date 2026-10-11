@@ -1,4 +1,4 @@
-import { Badge, Box, Group, Paper, Stack, Text } from "@mantine/core";
+import { Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconMapPin, IconUser } from "@tabler/icons-react";
 import type { EligibleGroup, GroupSession, GroupWeekDay } from "../api/swaps.ts";
 import type { SessionType } from "../api/schedules.ts";
@@ -106,7 +106,17 @@ function plural(count: number, noun: string): string {
 }
 
 /** One eligible destination group: its identity, capacity, and full week. */
-export function SwapGroupCard({ group }: { group: EligibleGroup }) {
+export function SwapGroupCard({
+    group,
+    requested,
+    requesting,
+    onRequest,
+}: {
+    group: EligibleGroup;
+    requested: boolean;
+    requesting: boolean;
+    onRequest: () => void;
+}) {
     const { lecture, tutorial, lab } = group.sessionCounts;
 
     return (
@@ -129,13 +139,24 @@ export function SwapGroupCard({ group }: { group: EligibleGroup }) {
                         </Text>
                     </Box>
 
-                    <Badge
-                        size="lg"
-                        variant="light"
-                        color={group.seatsAvailable > 5 ? "green" : "orange"}
-                    >
-                        {plural(group.seatsAvailable, "seat")} left
-                    </Badge>
+                    <Group gap={10}>
+                        <Badge
+                            size="lg"
+                            variant="light"
+                            color={group.seatsAvailable > 5 ? "green" : "orange"}
+                        >
+                            {plural(group.seatsAvailable, "seat")} left
+                        </Badge>
+                        <Button
+                            color="brand"
+                            variant={requested ? "light" : "filled"}
+                            loading={requesting}
+                            disabled={requested || !group.hasSpace}
+                            onClick={onRequest}
+                        >
+                            {requested ? "Request sent" : "Request this group"}
+                        </Button>
+                    </Group>
                 </Group>
 
                 <Group gap={6}>

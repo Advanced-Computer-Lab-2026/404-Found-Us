@@ -33,14 +33,43 @@ export interface EligibleGroup {
     week: GroupWeekDay[];
 }
 
+export interface SwapRequest {
+    id: string;
+    status: "pending" | "approved" | "rejected";
+    fromGroup: string;
+    toGroup: string;
+    courseCodes: string[];
+    createdAt: string;
+}
+
+export interface StaffSwapRequest extends SwapRequest {
+    student: {
+        fullName: string;
+        email: string;
+        studentId: string | null;
+    } | null;
+}
+
 export interface EligibleGroupsResponse {
     term: ScheduleTerm | null;
     currentStudyGroup: string | null;
     registeredCourseCodes: string[];
     groups: EligibleGroup[];
     emptyReason: string | null;
+    pendingRequest: SwapRequest | null;
 }
 
 export function getEligibleSwapGroups(): Promise<EligibleGroupsResponse> {
     return apiRequest("/swaps/whole-schedule/groups");
+}
+
+export function requestScheduleSwap(studyGroup: string): Promise<{ request: SwapRequest }> {
+    return apiRequest("/swaps/whole-schedule/requests", {
+        method: "POST",
+        body: { studyGroup },
+    });
+}
+
+export function getSwapRequests(): Promise<{ requests: StaffSwapRequest[] }> {
+    return apiRequest("/swaps/whole-schedule/requests");
 }
