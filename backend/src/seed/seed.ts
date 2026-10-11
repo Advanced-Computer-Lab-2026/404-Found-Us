@@ -176,7 +176,7 @@ async function main(): Promise<void> {
                     // Schedule released for review; asked to move a tutorial.
                     workflow: {
                         status: "Change Request Pending",
-                        blockingStep: "Admin Hold",
+                        blockingStep: "Awaiting Swap Completion",
                         pendingRequestTypes: ["Slot Change"],
                     },
                     advisingReasons: ["Unattended courses"],
@@ -231,7 +231,7 @@ async function main(): Promise<void> {
                     // Draft schedule; asked to drop the mandatory CSEN 605.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Undeclared Major",
+                        blockingStep: "Awaiting Draft Creation",
                         pendingRequestTypes: ["Mandatory Course Removal"],
                     },
                     advisingReasons: ["Probation", "Failed courses"],
@@ -252,7 +252,7 @@ async function main(): Promise<void> {
                     // Processed schedule; senior student with two open requests.
                     workflow: {
                         status: "Change Request Pending",
-                        blockingStep: "Unpaid Financial Penalty",
+                        blockingStep: "Awaiting Draft Completion",
                         pendingRequestTypes: ["Slot Change", "Exit Exam"],
                     },
                     advisingReasons: ["Unattended courses"],
@@ -274,7 +274,7 @@ async function main(): Promise<void> {
                     // and to move a tutorial.
                     workflow: {
                         status: "Pending Approval",
-                        blockingStep: "Undeclared Major",
+                        blockingStep: "Major Declaration Required",
                         pendingRequestTypes: ["Extra Hours", "Slot Change"],
                     },
                     advisingReasons: ["Transfer"],
