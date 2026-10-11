@@ -28,6 +28,12 @@ export const UpdateStandardScheduleSchema = z
     })
     .strict();
 
+export const PublishStandardScheduleSchema = z
+    .object({
+        isPublished: z.boolean(),
+    })
+    .strict();
+
 export const ScheduleIdParamSchema = z.object({ id: objectId("schedule") });
 
 // Req 30: studentId is the UNIVERSITY student id (e.g. "58-1234")

@@ -1,4 +1,4 @@
-import { Router } from "express";
+import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
 import { validate } from "../../middleware/validate.js";
@@ -7,11 +7,14 @@ import { requireCoordinator } from "../../middleware/requireCoordinator.js";
 import {
     StandardScheduleSchema,
     UpdateStandardScheduleSchema,
+    PublishStandardScheduleSchema,
     AssignStudentToGroupSchema,
     ScheduleIdParamSchema,
 } from "./scheduleTemplate.schema.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
+import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
+import { REQUIRED_CREDIT_HOURS_BY_SEMESTER } from "./semesterCreditRequirements.js";
 
 const router = Router();
 
@@ -33,16 +36,7 @@ class DomainError extends Error {
     }
 }
 
-/**
- * Validates the allocated slots:
- *  1. Every offering exists and belongs to `termId`.
- *  2. Every slotId actually exists inside its offering.
- *  3. No slot is allocated twice.
- *  4. If ANY slot of an offering is chosen, EVERY component type that the
- *     offering provides (Lecture / Tutorial / Lab) must also be chosen —
- *     exactly once each.
- *  5. No two chosen slots overlap on the same day.
- */
+
 async function validateTemplateConflicts(
     slotsData: { offeringId: string; slotId: string }[],
     termId?: string,
@@ -145,11 +139,51 @@ async function validateTemplateConflicts(
     }
 }
 
-function handleError(error: any, res: any) {
+async function validateTemplateCreditHours(
+    semester: number,
+    slotsData: {
+        offeringId: string | mongoose.Types.ObjectId;
+        slotId: string | mongoose.Types.ObjectId;
+    }[],
+) {
+    const offeringIds = [...new Set(slotsData.map((slot) => String(slot.offeringId)))];
+    const offerings = await CourseOffering.find({ _id: { $in: offeringIds } })
+        .select("course")
+        .lean();
+
+    if (offerings.length !== offeringIds.length) {
+        throw new DomainError("Unable to verify credit hours because an offering no longer exists");
+    }
+
+    const courseIds = [...new Set(offerings.map((offering) => String(offering.course)))];
+    const courses = await Course.find({ _id: { $in: courseIds } })
+        .select("creditHours")
+        .lean();
+
+    if (courses.length !== courseIds.length) {
+        throw new DomainError("Unable to verify credit hours because a course no longer exists");
+    }
+
+    const totalCreditHours = courses.reduce((total, course) => total + course.creditHours, 0);
+    const requiredCreditHours = REQUIRED_CREDIT_HOURS_BY_SEMESTER[semester];
+
+    if (requiredCreditHours === undefined) {
+        throw new DomainError(`Required credit hours are not configured for semester ${semester}`);
+    }
+
+    if (totalCreditHours < requiredCreditHours) {
+        throw new DomainError(
+            `We can't publish a schedule template with credit hours less than required: ` +
+            `this template has ${totalCreditHours} credit hours, but semester ${semester} requires ${requiredCreditHours}.`,
+        );
+    }
+}
+
+function handleError(error: unknown, res: Response) {
     if (error instanceof DomainError) {
         return res.status(error.status).json({ error: error.message });
     }
-    if (error?.code === 11000) {
+    if (error instanceof mongoose.mongo.MongoServerError && error.code === 11000) {
         return res.status(409).json({
             error:
                 "A template with this term, major, semester and study group already exists",
@@ -215,11 +249,73 @@ router.put(
                 req.body.allocatedSlots,
                 template.term.toString(),
             );
+            if (template.isPublished) {
+                await validateTemplateCreditHours(template.semester, req.body.allocatedSlots);
+            }
 
             template.allocatedSlots = req.body.allocatedSlots;
             await template.save();
 
             res.json(await template.populate("term"));
+        } catch (error) {
+            try {
+                handleError(error, res);
+            } catch (rethrown) {
+                next(rethrown);
+            }
+        }
+    },
+);
+
+router.patch(
+    "/:id/publish",
+    validate({
+        params: ScheduleIdParamSchema,
+        body: PublishStandardScheduleSchema,
+    }),
+    async (req, res, next) => {
+        try {
+            if (req.body.isPublished) {
+                const template = await StandardSchedule.findById(req.params.id);
+                if (!template) {
+                    return res.status(404).json({ error: "Schedule template not found" });
+                }
+
+                await validateTemplateCreditHours(template.semester, template.allocatedSlots);
+                template.isPublished = true;
+                await template.save();
+                res.json(await template.populate("term"));
+                return;
+            }
+
+            const session = await mongoose.startSession();
+            try {
+                let templateFound = true;
+                await session.withTransaction(async () => {
+                    const template = await StandardSchedule.findById(req.params.id).session(session);
+                    if (!template) {
+                        templateFound = false;
+                        return;
+                    }
+
+                    template.isPublished = false;
+                    await template.save({ session });
+                    await User.updateMany(
+                        { "student.assignedScheduleId": template._id },
+                        { $set: { "student.assignedScheduleId": null } },
+                        { session },
+                    );
+                });
+
+                if (!templateFound) {
+                    return res.status(404).json({ error: "Schedule template not found" });
+                }
+
+                const template = await StandardSchedule.findById(req.params.id).populate("term");
+                res.json(template);
+            } finally {
+                await session.endSession();
+            }
         } catch (error) {
             try {
                 handleError(error, res);
@@ -241,6 +337,11 @@ router.patch(
             const template = await StandardSchedule.findById(scheduleId);
             if (!template) {
                 return res.status(404).json({ error: "Schedule template not found" });
+            }
+            if (!template.isPublished) {
+                return res.status(400).json({
+                    error: "Only published schedule templates can be assigned to students",
+                });
             }
 
             const user = await User.findOne({ "student.studentId": studentId });
