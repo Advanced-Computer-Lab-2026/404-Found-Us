@@ -66,11 +66,29 @@ function handleSaveError(error: unknown, res: Response): boolean {
 
 // Backward compatibility for documents created before the hour fields existed.
 function normalizeCourseHours<T extends Record<string, unknown>>(data: T) {
+    const lectureHours = data.lectureHours ?? 0;
+    const tutorialHours = data.tutorialHours ?? 0;
+    const labHours = data.labHours ?? 0;
+    const hasHourBreakdown =
+        data.lectureHours !== undefined ||
+        data.tutorialHours !== undefined ||
+        data.labHours !== undefined;
+    const computedCredits =
+        (Number(lectureHours) || 0) +
+        (Number(tutorialHours) || 0) +
+        (Number(labHours) || 0);
+
     return {
         ...data,
-        lectureHours: data.lectureHours ?? 0,
-        tutorialHours: data.tutorialHours ?? 0,
-        labHours: data.labHours ?? 0,
+        lectureHours,
+        tutorialHours,
+        labHours,
+        creditHours:
+            data.creditHours !== undefined
+                ? data.creditHours
+                : hasHourBreakdown
+                  ? computedCredits
+                  : data.creditHours,
     };
 }
 
