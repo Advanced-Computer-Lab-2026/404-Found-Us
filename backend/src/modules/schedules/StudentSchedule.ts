@@ -76,6 +76,8 @@ export interface IStudentSchedule {
     registeredCourses: IRegisteredCourse[];
     requiredSessions: IRequiredSession[];
     meetings: IScheduleMeeting[];
+    meetingsSourcedFromOfferings?: boolean;
+    offeringDataWarnings?: string[];
 }
 
 export type StudentScheduleDocument = HydratedDocument<IStudentSchedule>;
@@ -156,6 +158,8 @@ const studentScheduleSchema = new mongoose.Schema<IStudentSchedule>(
         registeredCourses: { type: [registeredCourseSchema], default: [] },
         requiredSessions: { type: [requiredSessionSchema], default: [] },
         meetings: { type: [meetingSchema], default: [] },
+        meetingsSourcedFromOfferings: { type: Boolean, default: false },
+        offeringDataWarnings: { type: [String], default: [] },
     },
     { timestamps: true },
 );

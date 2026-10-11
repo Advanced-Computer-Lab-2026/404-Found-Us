@@ -10,9 +10,11 @@ import { isStudentRole, User, type UserDocument, type UserRole } from "../users/
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import {
     listAdvisingCourseOptions,
+    meetingsForOffering,
     placementForCourse,
     prerequisiteWarnings,
     courseMatchesStudentFaculty,
+    slotsForOneSection,
     type RecommendationCourse,
     type RecommendationOffering,
     type RecommendationRecord,
@@ -118,6 +120,7 @@ function presentSchedule(
                       sessionType: session.sessionType,
                       slotCount: session.slotCount,
                   })),
+                  offeringDataWarnings: schedule.offeringDataWarnings ?? [],
                   canMarkReadyForReview:
                       canReview &&
                       schedule.kind === "advising" &&
@@ -181,6 +184,14 @@ async function loadStaffStudentSchedule(
                 ? "No processed schedule is available for this student"
                 : "No schedule is available for this student";
         return { ok: false, status: 404, error: message };
+    }
+
+    if (
+        student.role === "Advising Student" &&
+        schedule.kind === "advising" &&
+        !schedule.meetingsSourcedFromOfferings
+    ) {
+        await syncAdvisingScheduleFromOfferings(schedule, term._id);
     }
 
     return { ok: true, student, term, schedule };
@@ -300,6 +311,97 @@ async function applyAssignedStandardSchedule(
     schedule.set("registeredCourses", [...courses.values()]);
 }
 
+
+async function getAssignedStandardMeetings(
+    student: UserDocument,
+    termId: InstanceType<typeof AcademicTerm>["_id"],
+): Promise<IScheduleMeeting[] | null> {
+    const assignedScheduleId = student.student?.assignedScheduleId;
+
+    if (!assignedScheduleId || student.role !== "Normal Student") {
+        return null;
+    }
+
+    const template = await StandardSchedule.findOne({
+        _id: assignedScheduleId,
+        term: termId,
+        major: student.student!.major,
+        semester: student.student!.currentSemester,
+        isPublished: true,
+    }).populate({
+        path: "allocatedSlots.offeringId",
+        populate: [
+            { path: "course", select: "courseCode courseName" },
+            { path: "assignedInstructors", select: "fullName" },
+        ],
+    });
+
+    if (!template) {
+        throw new Error(
+            "The student's assigned standard schedule is missing, unpublished, or belongs to another term.",
+        );
+    }
+
+    type PopulatedOffering = {
+        course: { courseCode: string; courseName: string } | null;
+        assignedInstructors: { fullName: string }[];
+        slots: {
+            id: unknown;
+            type: "Lecture" | "Tutorial" | "Lab";
+            groupNumber: string;
+            day: IScheduleMeeting["day"];
+            startTime: string;
+            endTime: string;
+            room: string;
+        }[];
+    };
+
+    const meetings: IScheduleMeeting[] = [];
+
+    for (const allocation of template.allocatedSlots) {
+        const offering = allocation.offeringId as unknown as PopulatedOffering;
+
+        if (!offering?.course) {
+            throw new Error(
+                "An allocated standard-schedule slot has no valid course offering.",
+            );
+        }
+
+        const slot = offering.slots.find(
+            (candidate) => String(candidate.id) === String(allocation.slotId),
+        );
+
+        if (!slot) {
+            throw new Error(
+                `An allocated slot for ${offering.course.courseCode} no longer exists.`,
+            );
+        }
+
+        const groupNumber = Number(slot.groupNumber);
+
+        if (!Number.isInteger(groupNumber) || groupNumber < 1) {
+            throw new Error(
+                `Invalid group number for ${offering.course.courseCode}.`,
+            );
+        }
+
+        meetings.push({
+            courseCode: offering.course.courseCode,
+            courseName: offering.course.courseName,
+            sessionType: slot.type.toLowerCase() as IScheduleMeeting["sessionType"],
+            groupNumber,
+            day: slot.day,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            location: slot.room,
+            instructor: offering.assignedInstructors?.[0]?.fullName,
+        });
+    }
+
+    return meetings;
+}
+
+
 scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
@@ -318,15 +420,34 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
             studentId: viewer._id,
             termId: term._id,
         });
-if (!schedule || !studentCanViewSchedule(viewer.role, schedule)) {
-    res.status(404).json({ error: hiddenScheduleMessage(viewer.role) });
-    return;
+        if (!schedule || !studentCanViewSchedule(viewer.role, schedule)) {
+            res.status(404).json({ error: hiddenScheduleMessage(viewer.role) });
+            return;
+        }
+
+        // Legacy advising schedules may still contain synthetic seeded meetings.
+        // Rebuild them once from published offerings before the student sees them.
+        // The marker prevents subsequent reads from overwriting advisor edits.
+        if (
+            viewer.role === "Advising Student" &&
+            schedule.kind === "advising" &&
+            !schedule.meetingsSourcedFromOfferings
+        ) {
+            await syncAdvisingScheduleFromOfferings(schedule, term._id);
+        }
+
+        await applyAssignedStandardSchedule(schedule, viewer, term);
+
+const assignedMeetings =
+  viewer.role === "Normal Student"
+    ? await getAssignedStandardMeetings(viewer, term._id)
+    : null;
+
+if (assignedMeetings !== null) {
+  schedule.set("meetings", assignedMeetings);
 }
 
-await applyAssignedStandardSchedule(schedule, viewer, term);
-
-res.json(presentSchedule(schedule, viewer, term, viewer.role));
-    } catch (error) {
+res.json(presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
         next(error);
     }
 });
@@ -806,6 +927,7 @@ scheduleRouter.post(
                 registeredCourses: [],
                 requiredSessions: [],
                 meetings: [],
+                meetingsSourcedFromOfferings: true,
             });
 
             student.student.workflow.status = "Draft";
@@ -826,7 +948,9 @@ async function loadAdvisingCourseContext(
 ) {
     const [records, offerings, courses] = await Promise.all([
         AcademicRecord.find({ student: studentId }).populate("course"),
-        CourseOffering.find({ term: termId, isPublished: true }).populate("course"),
+        CourseOffering.find({ term: termId, isPublished: true })
+            .populate("course")
+            .populate("assignedInstructors", "fullName"),
         Course.find(),
     ]);
 
@@ -868,22 +992,107 @@ async function loadAdvisingCourseContext(
             courseId: course._id.toString(),
             isPublished: offering.isPublished,
             slots: offering.slots.map(
-                (slot): RecommendationSlot => ({
-                    type: slot.type,
-                    groupNumber: slot.groupNumber,
-                    day: slot.day,
-                    startTime: slot.startTime,
-                    endTime: slot.endTime,
-                    room: slot.room,
-                    ...(offering.assignedInstructors[0]
-                        ? { instructor: offering.assignedInstructors[0].toString() }
-                        : {}),
-                }),
+                (slot): RecommendationSlot => {
+                    const instructor = populatedInstructorName(
+                        offering.assignedInstructors?.[0],
+                    );
+
+                    return {
+                        type: slot.type,
+                        groupNumber: slot.groupNumber,
+                        day: slot.day,
+                        startTime: slot.startTime,
+                        endTime: slot.endTime,
+                        room: slot.room,
+                        ...(instructor ? { instructor } : {}),
+                    };
+                },
             ),
         });
     }
 
     return { recommendationRecords, recommendationCourses, recommendationOfferings };
+}
+
+function populatedInstructorName(value: unknown): string | undefined {
+    if (
+        value &&
+        typeof value === "object" &&
+        "fullName" in value &&
+        typeof value.fullName === "string"
+    ) {
+        return value.fullName;
+    }
+    return undefined;
+}
+
+async function syncAdvisingScheduleFromOfferings(
+    schedule: StudentScheduleDocument,
+    termId: InstanceType<typeof AcademicTerm>["_id"],
+): Promise<void> {
+    const context = await loadAdvisingCourseContext(schedule.studentId, termId);
+    const courseByCode = new Map(
+        context.recommendationCourses.map((course) => [course.courseCode, course]),
+    );
+    const offeringByCourse = new Map<string, RecommendationOffering>();
+    for (const offering of context.recommendationOfferings) {
+        if (offering.isPublished && !offeringByCourse.has(offering.courseId)) {
+            offeringByCourse.set(offering.courseId, offering);
+        }
+    }
+
+    const courseCodes = new Set([
+        ...schedule.registeredCourses.map((course) => course.courseCode),
+        ...schedule.requiredSessions.map((session) => session.courseCode),
+    ]);
+    const meetings: IScheduleMeeting[] = [];
+    const warnings: string[] = [];
+
+    for (const courseCode of courseCodes) {
+        const course = courseByCode.get(courseCode);
+        if (!course) {
+            warnings.push(`${courseCode}: the course is missing from the catalogue.`);
+            continue;
+        }
+
+        const offering = offeringByCourse.get(course.id);
+        if (!offering) {
+            warnings.push(`${courseCode}: no published offering is available for this term.`);
+            continue;
+        }
+
+        const placement = meetingsForOffering(course, offering.slots);
+        const selectedSlotCount = slotsForOneSection(offering.slots).length;
+        if (placement.meetings.length < selectedSlotCount) {
+            warnings.push(
+                `${courseCode}: one or more offering slots have invalid day or time data and were omitted.`,
+            );
+        }
+
+        meetings.push(...placement.meetings);
+
+        for (const required of schedule.requiredSessions.filter(
+            (session) =>
+                session.courseCode === courseCode &&
+                session.slotCount >
+                    placement.meetings.filter(
+                        (meeting) => meeting.sessionType === session.sessionType,
+                    ).length,
+        )) {
+            const assigned = placement.meetings.filter(
+                (meeting) => meeting.sessionType === required.sessionType,
+            ).length;
+            warnings.push(
+                `${courseCode} ${required.sessionType}: the published offering has ${assigned} of ${required.slotCount} required slots.`,
+            );
+        }
+    }
+
+    schedule.meetings = meetings;
+    schedule.meetingsSourcedFromOfferings = true;
+    schedule.offeringDataWarnings = warnings;
+    schedule.blockingIssues = computeBlockingIssues(schedule);
+    await schedule.save();
 }
 
 // Courses the advisor can choose from. Failed and not-yet-taken cores are listed
