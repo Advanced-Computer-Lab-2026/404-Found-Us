@@ -35,6 +35,7 @@ import {
 import { AppHeader } from "../components/AppHeader.tsx";
 import { CreatePreference } from "../components/CreatePreference.tsx";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
+import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -341,7 +342,9 @@ export function StudentDetailsPage() {
                                     </Box>
                                 </Flex>
                             </Paper>
-                        )}
+                                               )}
+
+                        <AdvisorHistoryCard student={student} />
 
                         {student.advisingReasons && student.advisingReasons.length > 0 && (
                             <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>

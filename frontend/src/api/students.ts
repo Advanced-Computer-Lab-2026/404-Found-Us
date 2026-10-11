@@ -20,6 +20,14 @@ export interface StudentDirectoryEntry {
     lastUpdated: string;
 }
 
+export interface AdvisorHistoryEntry {
+    advisorId: string;
+    fullName: string;
+    email: string;
+    assignedAt: string;
+    unassignedAt: string | null;
+}
+
 export interface StudentDetails extends StudentDirectoryEntry {
     academicStanding: string;
     advisingReasons: string[];
@@ -29,7 +37,9 @@ export interface StudentDetails extends StudentDirectoryEntry {
         approval: string;
         settlement: string;
     };
+    advisorHistory: AdvisorHistoryEntry[];
 }
+
 
 export interface StudentFilters {
     studentType?: string;
@@ -67,3 +77,15 @@ export async function updateAccountStatus(id: string, isActive: boolean): Promis
 export function getAdvisorOptions(): Promise<AssignedAdvisor[]> {
       return apiRequest(`/users/advisor-options`);
   }
+
+  export interface UserRow {
+    id: string;
+    fullName: string;
+    email: string;
+    role: string;
+    isActive: boolean;
+}
+
+export function getAllUsers(): Promise<UserRow[]> {
+    return apiRequest(`/users`);
+}

@@ -33,12 +33,6 @@ studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, nex
             return;
         }
 
-        const advisors = await User.find({ role: "Advisor" }).select("fullName email");
-        res.json(advisors);
-    } catch (error) {
-        next(error);
-    }
-});
  studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, next) => {
       try {
           if (req.user?.role !== "Coordinator" && req.user?.role !== "Administrator") {
@@ -52,6 +46,30 @@ studentDirectoryRouter.get("/advisor-options", requireAuth, async (req, res, nex
           next(error);
       }
   });
+  studentDirectoryRouter.get("/", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Administrator") {
+            res.status(403).json({ error: "Forbidden: Administrator role required" });
+            return;
+        }
+
+        const users = await User.find({ role: { $ne: "Instructor" } })
+            .select("fullName email role isActive")
+            .sort({ role: 1, fullName: 1 });
+
+        res.json(
+            users.map((u) => ({
+                id: u._id,
+                fullName: u.fullName,
+                email: u.email,
+                role: u.role,
+                isActive: u.isActive,
+            }))
+        );
+    } catch (error) {
+        next(error);
+    }
+});
 studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
     try {
         // Only Coordinator or Administrator can view the directory
@@ -161,6 +179,28 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
 
         const s = user.student;
         const advisor = s?.assignedAdvisorId as any;
+        const history = s?.advisorHistory || [];
+        const advisorIds = history.map(h => h.advisorId);
+
+        const advisors = await User.find(
+            { _id: { $in: advisorIds } },
+            "fullName email"
+        );
+
+        const advisorMap = new Map(
+            advisors.map(a => [a._id.toString(), { fullName: a.fullName, email: a.email }])
+        );
+
+        const advisorHistory = history.map(entry => {
+            const info = advisorMap.get(entry.advisorId.toString());
+            return {
+                advisorId: entry.advisorId,
+                fullName: info?.fullName || "Unknown",
+                email: info?.email || "Unknown",
+                assignedAt: entry.assignedAt,
+                unassignedAt: entry.unassignedAt || null,
+            };
+        }).sort((a, b) => new Date(b.assignedAt).getTime() - new Date(a.assignedAt).getTime());
 
         res.json({
             id: user._id,
@@ -186,6 +226,7 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
                 s?.workflow?.status,
                 s?.workflow?.pendingRequestTypes ?? [],
             ),
+            advisorHistory,
         });
     } catch (error) {
         next(error);
@@ -213,7 +254,10 @@ studentDirectoryRouter.patch("/:id/status", requireAuth, async (req, res, next) 
             res.status(404).json({ error: "User not found" });
             return;
         }
-
+if (String(user._id) === String((req.user as any)?.id ?? (req.user as any)?._id)) {
+    res.status(400).json({ error: "You cannot change your own account status" });
+    return;
+}
         user.isActive = isActive;
         await user.save();
 

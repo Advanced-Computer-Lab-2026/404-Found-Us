@@ -105,7 +105,7 @@ function advisorStatusEmailHtml(
     added: boolean,
 ): string {
     const title = added
-        ? "You were added to the advising system"
+        ? "You were added to the advising system, your initial password is Password123!, please change it"
         : "You were removed from the advising system";
 
     const message = added

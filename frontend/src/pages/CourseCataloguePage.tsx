@@ -53,6 +53,9 @@ function emptyForm(): CourseInput {
         courseCode: "",
         courseName: "",
         creditHours: 3,
+        lectureHours: 2,
+        tutorialHours: 1,
+        labHours: 0,
         courseType: "core",
         faculty: "MET",
         recommendedSemester: 1,
@@ -118,6 +121,24 @@ export function CourseCataloguePage() {
         void fetchCourses();
     }, [search, facultyFilter, typeFilter, seasonFilter]);
 
+    function updateHours(
+        field: "lectureHours" | "tutorialHours" | "labHours",
+        value: number | string
+    ) {
+        const sanitized = Math.max(0, Number(value) || 0);
+        setFormData((prev) => {
+            const next = {
+                ...prev,
+                [field]: sanitized,
+            };
+            next.creditHours =
+                (Number(next.lectureHours) || 0) +
+                (Number(next.tutorialHours) || 0) +
+                (Number(next.labHours) || 0);
+            return next;
+        });
+    }
+
     function openAddModal() {
         setFormError(null);
         setEditingCourse(null);
@@ -129,10 +150,20 @@ export function CourseCataloguePage() {
     function openEditModal(course: Course) {
         setFormError(null);
         setEditingCourse(course);
+        const lec = course.lectureHours ?? 0;
+        const tut = course.tutorialHours ?? 0;
+        const lab = course.labHours ?? 0;
+        const sum = lec + tut + lab;
+        const initialLecture = sum === 0 && course.creditHours > 0 ? course.creditHours : lec;
+        const totalCredits = initialLecture + tut + lab;
+
         setFormData({
             courseCode: course.courseCode,
             courseName: course.courseName,
-            creditHours: course.creditHours,
+            creditHours: totalCredits,
+            lectureHours: initialLecture,
+            tutorialHours: tut,
+            labHours: lab,
             courseType: course.courseType,
             faculty: course.faculty,
             recommendedSemester: course.recommendedSemester,
@@ -157,8 +188,17 @@ export function CourseCataloguePage() {
             .map((s) => s.trim())
             .filter((s) => s.length > 0);
 
+        const lectureHours = Math.max(0, Number(formData.lectureHours) || 0);
+        const tutorialHours = Math.max(0, Number(formData.tutorialHours) || 0);
+        const labHours = Math.max(0, Number(formData.labHours) || 0);
+        const creditHours = lectureHours + tutorialHours + labHours;
+
         const payload: CourseInput = {
             ...formData,
+            lectureHours,
+            tutorialHours,
+            labHours,
+            creditHours,
             prerequisites,
         };
 
@@ -325,7 +365,16 @@ export function CourseCataloguePage() {
                                 <Table.Tr key={course._id}>
                                     <Table.Td fw={600}>{course.courseCode}</Table.Td>
                                     <Table.Td>{course.courseName}</Table.Td>
-                                    <Table.Td>{course.creditHours}</Table.Td>
+                                    <Table.Td>
+                                        <Group gap={6} wrap="nowrap">
+                                            <Text fw={600} fz="sm">
+                                                {course.creditHours}
+                                            </Text>
+                                            <Text c="dimmed" fz="xs">
+                                                ({course.lectureHours ?? 0}L · {course.tutorialHours ?? 0}T · {course.labHours ?? 0}Lab)
+                                            </Text>
+                                        </Group>
+                                    </Table.Td>
                                     <Table.Td>
                                         <Badge color={typeBadgeColor[course.courseType]} variant="light">
                                             {course.courseType}
@@ -392,7 +441,7 @@ export function CourseCataloguePage() {
                 <Stack gap={16}>
                     <Text size="sm" c="dimmed">
                         Upload a CSV file to bulk create or update courses.
-                        The file must include: Course Code, Name, Credits, Type, Faculty, Semester, and Season.
+                        The file must include: Course Code, Name, Lecture Hours, Tutorial Hours, Lab Hours, Type, Faculty, Semester, and Season.
                     </Text>
 
                     {importErrors && (
@@ -478,20 +527,67 @@ export function CourseCataloguePage() {
                         />
                     </Group>
 
+                    <Box
+                        p={14}
+                        style={{
+                            borderRadius: 12,
+                            backgroundColor: "var(--mantine-color-gray-0)",
+                            border: "1px solid var(--mantine-color-gray-2)",
+                        }}
+                    >
+                        <Group justify="space-between" mb={10}>
+                            <Text fz="sm" fw={600}>
+                                Credit Hours Breakdown
+                            </Text>
+                            <Badge color="blue" variant="light" size="lg">
+                                Total: {formData.creditHours} {formData.creditHours === 1 ? "Credit Hour" : "Credit Hours"}
+                            </Badge>
+                        </Group>
+                        <Group grow>
+                            <NumberInput
+                                label="Lecture Hours"
+                                required
+                                min={0}
+                                max={20}
+                                allowDecimal={false}
+                                value={formData.lectureHours}
+                                onChange={(val) => updateHours("lectureHours", val)}
+                            />
+                            <NumberInput
+                                label="Tutorial Hours"
+                                required
+                                min={0}
+                                max={20}
+                                allowDecimal={false}
+                                value={formData.tutorialHours}
+                                onChange={(val) => updateHours("tutorialHours", val)}
+                            />
+                            <NumberInput
+                                label="Lab Hours"
+                                required
+                                min={0}
+                                max={20}
+                                allowDecimal={false}
+                                value={formData.labHours}
+                                onChange={(val) => updateHours("labHours", val)}
+                            />
+                        </Group>
+                    </Box>
+
                     <Group grow>
-                        <NumberInput
-                            label="Credit Hours"
-                            required
-                            min={0}
-                            value={formData.creditHours}
-                            onChange={(val) => setFormData({ ...formData, creditHours: Number(val) || 0 })}
-                        />
                         <Select
                             label="Course Type"
                             required
                             data={COURSE_TYPES}
                             value={formData.courseType}
                             onChange={(val) => setFormData({ ...formData, courseType: (val as CourseType) || "core" })}
+                        />
+                        <Select
+                            label="Offering Season"
+                            required
+                            data={OFFERING_SEASONS}
+                            value={formData.offeringSeason}
+                            onChange={(val) => setFormData({ ...formData, offeringSeason: (val as OfferingSeason) || "Winter" })}
                         />
                     </Group>
 
@@ -512,14 +608,6 @@ export function CourseCataloguePage() {
                             onChange={(val) => setFormData({ ...formData, recommendedSemester: Number(val) || 1 })}
                         />
                     </Group>
-
-                    <Select
-                        label="Offering Season"
-                        required
-                        data={OFFERING_SEASONS}
-                        value={formData.offeringSeason}
-                        onChange={(val) => setFormData({ ...formData, offeringSeason: (val as OfferingSeason) || "Winter" })}
-                    />
 
                     <TextInput
                         label="Prerequisites"

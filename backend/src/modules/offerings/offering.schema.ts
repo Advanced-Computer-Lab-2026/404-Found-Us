@@ -19,7 +19,12 @@ export const CourseOfferingSchema = z.object({
     course: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: "Invalid course ID" }),
     term: z.string().regex(/^[0-9a-fA-F]{24}$/, { message: "Invalid term ID" }),
     assignedInstructors: z.array(z.string().min(1)).default([]),
-    eligibleGroups: z.array(z.string().min(1)).default([]),
+    eligibleGroups: z.array(
+        z.tuple([
+            z.string().min(1, "Major must not be empty"),
+            z.number().int().positive("Semester must be a positive integer"),
+        ])
+    ).default([]),
     isPublished: z.boolean().default(false),
     slots: z.array(CourseOfferingSlotSchema).min(1),
 });
@@ -27,4 +32,3 @@ export const CourseOfferingSchema = z.object({
 export const UpdateCourseOfferingSchema = CourseOfferingSchema.partial().extend({
     slots: z.array(CourseOfferingSlotSchema).optional(),
 });
-

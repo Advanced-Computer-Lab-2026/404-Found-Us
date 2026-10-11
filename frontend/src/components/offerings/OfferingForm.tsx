@@ -56,6 +56,7 @@ type CourseWithHours = Course & {
     lectureHours?: number | null;
     tutorialHours?: number | null;
     labHours?: number | null;
+    credits?: number | null;
 };
 
 type FormSlot = {
@@ -111,7 +112,7 @@ function getTutorialSlotCount(course: CourseWithHours): number {
 
     // If all hour values are zero, generate one tutorial by default.
     if (lectureHours === 0 && tutorialHours === 0 && labHours === 0) {
-        return 1;
+        return course.credits !== undefined && course.credits !== null ? course.credits / 2 : 0;
     }
 
     // If lecture, tutorial, and lab are all present, use one tutorial.
@@ -123,6 +124,50 @@ function getTutorialSlotCount(course: CourseWithHours): number {
     return allTypesPresent ? 1 : getSlotCount(tutorialHours);
 }
 
+function validateSharedSlotCapacity(slots: FormSlot[]): string | null {
+    const sessions = new Map<
+        string,
+        { maxCapacity: number; assignedCount: number; groups: Set<string> }
+    >();
+
+    for (const slot of slots) {
+        const key = [
+            slot.type,
+            slot.room.trim().toLowerCase(),
+            slot.day,
+            slot.startTime,
+            slot.endTime,
+        ].join("|");
+
+        const session = sessions.get(key);
+
+        if (!session) {
+            sessions.set(key, {
+                maxCapacity: slot.maxCapacity,
+                assignedCount: slot.assignedCount,
+                groups: new Set([slot.groupNumber]),
+            });
+            continue;
+        }
+
+        if (session.groups.has(slot.groupNumber)) {
+            return `Group ${slot.groupNumber} has duplicate ${slot.type.toLowerCase()} slots at ${slot.startTime}-${slot.endTime} in ${slot.room}.`;
+        }
+
+        if (session.maxCapacity !== slot.maxCapacity) {
+            return `Groups sharing ${slot.type.toLowerCase()} slots in ${slot.room} must have the same maximum capacity.`;
+        }
+
+        session.groups.add(slot.groupNumber);
+        session.assignedCount += slot.assignedCount;
+
+        if (session.assignedCount > session.maxCapacity) {
+            return `Groups sharing ${slot.type.toLowerCase()} slots in ${slot.room} have ${session.assignedCount} assigned students, exceeding the capacity of ${session.maxCapacity}.`;
+        }
+    }
+
+    return null;
+}
 
 export default function OfferingForm({
     initialData,
@@ -141,9 +186,11 @@ export default function OfferingForm({
     const [assignedInstructors, setAssignedInstructors] = useState<string[]>(
         initialData?.assignedInstructors ?? [],
     );
-    const [eligibleGroups, setEligibleGroups] = useState<string[]>(
+    const [eligibleGroups, setEligibleGroups] = useState<[string, number][]>(
         initialData?.eligibleGroups ?? [],
     );
+    const [newMajor, setNewMajor] = useState("");
+    const [newSemester, setNewSemester] = useState<string | number>("");
     const [isPublished, setIsPublished] = useState(
         initialData?.isPublished ?? false,
     );
@@ -227,6 +274,41 @@ export default function OfferingForm({
         );
     };
 
+    const handleAddEligibleGroup = () => {
+        const major = newMajor.trim();
+        const semester = Number(newSemester);
+
+        if (!major) {
+            setError("Please enter a major.");
+            return;
+        }
+
+        if (
+            newSemester === "" ||
+            !Number.isInteger(semester) ||
+             semester < 1 || semester > 10
+        ) {
+            setError("Please enter a valid positive semester number.");
+            return;
+        }
+
+        const alreadyExists = eligibleGroups.some(
+            ([existingMajor, existingSemester]) =>
+                existingMajor.toLowerCase() === major.toLowerCase() &&
+                existingSemester === semester,
+        );
+
+        if (alreadyExists) {
+            setError("This major and semester combination already exists.");
+            return;
+        }
+
+        setError(null);
+        setEligibleGroups((current) => [...current, [major, semester]]);
+        setNewMajor("");
+        setNewSemester("");
+    };
+
     const openAddSlotModal = () => {
         setError(null);
 
@@ -265,11 +347,9 @@ export default function OfferingForm({
             return;
         }
 
-        
-const lectureCount = getSlotCount(selectedCourse.lectureHours);
-const tutorialCount = getTutorialSlotCount(selectedCourse);
-const labCount = getSlotCount(selectedCourse.labHours);
-
+        const lectureCount = getSlotCount(selectedCourse.lectureHours);
+        const tutorialCount = getTutorialSlotCount(selectedCourse);
+        const labCount = getSlotCount(selectedCourse.labHours);
 
         const totalSlots = lectureCount + tutorialCount + labCount;
 
@@ -316,6 +396,29 @@ const labCount = getSlotCount(selectedCourse.labHours);
             setError("Please select an academic term.");
             return;
         }
+
+        if (assignedInstructors.length === 0) {
+    setError("Please add at least one assigned instructor.");
+    return;
+}
+
+if (eligibleGroups.length === 0) {
+    setError("Please add at least one eligible major and semester.");
+    return;
+}
+
+if (
+    eligibleGroups.some(
+        ([major, semester]) =>
+            !major.trim() ||
+            !Number.isInteger(semester) ||
+            semester < 1 ||
+            semester > 10
+    )
+) {
+    setError("Every eligible group must have a valid major and semester.");
+    return;
+}
 
         if (slots.length === 0) {
             setError("Add at least one group before creating the offering.");
@@ -369,6 +472,14 @@ const labCount = getSlotCount(selectedCourse.labHours);
                 );
                 return;
             }
+        }
+
+
+        const sharedCapacityError = validateSharedSlotCapacity(slots);
+
+        if (sharedCapacityError) {
+            setError(sharedCapacityError);
+            return;
         }
 
         const data: OfferingFormData = {
@@ -468,20 +579,81 @@ const labCount = getSlotCount(selectedCourse.labHours);
                 <TagsInput
                     label="Assigned Instructors"
                     placeholder="Add instructor names"
+                    required
                     value={assignedInstructors}
                     onChange={setAssignedInstructors}
                     clearable
                     disabled={isLoading}
                 />
 
-                <TagsInput
-                    label="Eligible Groups"
-                    placeholder="Add major / semester groups"
-                    value={eligibleGroups}
-                    onChange={setEligibleGroups}
-                    clearable
-                    disabled={isLoading}
-                />
+                <Stack gap="xs">
+                    <Text fw={500} size="sm">
+                        Eligible Major / Semester
+                    </Text>
+
+                    <Group align="flex-end" grow>
+                        <TextInput
+                            label="Major"
+                            placeholder="e.g. MET"
+                            required
+                            value={newMajor}
+                            onChange={(event) => setNewMajor(event.currentTarget.value)}
+                            disabled={isLoading}
+                        />
+
+                        <NumberInput
+                            label="Semester"
+                            placeholder="e.g. 7"
+                            required
+                            min={1}
+                            allowDecimal={false}
+                            allowNegative={false}
+                            value={newSemester}
+                            onChange={setNewSemester}
+                            disabled={isLoading}
+                        />
+
+                        <Button
+                            onClick={handleAddEligibleGroup}
+                            disabled={isLoading}
+                        >
+                            Add
+                        </Button>
+                    </Group>
+
+                    {eligibleGroups.length === 0 ? (
+                        <Text size="sm" c="dimmed">
+                            No eligible major/semester combinations added.
+                        </Text>
+                    ) : (
+                        <Stack gap="xs">
+                            {eligibleGroups.map(([major, semester], index) => (
+                                <Group
+                                    key={`${major}-${semester}`}
+                                    justify="space-between"
+                                >
+                                    <Text size="sm">
+                                        {major} — Semester {semester}
+                                    </Text>
+
+                                    <Button
+                                        variant="subtle"
+                                        color="red"
+                                        size="xs"
+                                        onClick={() =>
+                                            setEligibleGroups((current) =>
+                                                current.filter((_, i) => i !== index),
+                                            )
+                                        }
+                                        disabled={isLoading}
+                                    >
+                                        Remove
+                                    </Button>
+                                </Group>
+                            ))}
+                        </Stack>
+                    )}
+                </Stack>
             </SimpleGrid>
 
             <Divider />
@@ -555,6 +727,7 @@ const labCount = getSlotCount(selectedCourse.labHours);
                                     <Select
                                         label="Day"
                                         data={DAYS}
+                                        required
                                         value={slot.day}
                                         onChange={(value) =>
                                             updateSlot(index, {
@@ -688,10 +861,10 @@ const labCount = getSlotCount(selectedCourse.labHours);
                                 Lectures:{" "}
                                 {getSlotCount(selectedCourse.lectureHours)}
                             </Text>
-                            
-<Text size="sm">
-    Tutorials: {getTutorialSlotCount(selectedCourse)}
-</Text>
+
+                            <Text size="sm">
+                                Tutorials: {getTutorialSlotCount(selectedCourse)}
+                            </Text>
 
                             <Text size="sm">
                                 Labs:{" "}

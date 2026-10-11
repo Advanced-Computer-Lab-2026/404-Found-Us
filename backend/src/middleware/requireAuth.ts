@@ -9,7 +9,7 @@ export async function requireAuth(req: Request, res: Response, next: NextFunctio
 
     const user = await User.findById(req.session.userId);
 
-    if (!user || !user.isActive) {
+    if (!user || !user.isActive || user.role === "Instructor") {
         req.session.destroy(() => {
             res.status(401).json({ error: "Not authenticated" });
         });

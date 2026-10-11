@@ -16,8 +16,8 @@ export interface Course {
     createdAt: string;
     updatedAt: string;
     lectureHours: number;
-tutorialHours: number;
-labHours: number;
+    tutorialHours: number;
+    labHours: number;
 }
 
 export type CourseInput = Omit<Course, "_id" | "createdAt" | "updatedAt">;

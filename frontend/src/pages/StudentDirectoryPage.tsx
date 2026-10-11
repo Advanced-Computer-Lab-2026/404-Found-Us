@@ -342,10 +342,17 @@ function HeaderCell({ label }: { label: string }) {
     label="Blocking Step"
     placeholder="All Blocking Steps"
     data={[
-    "Unsubmitted schedule",
-    "Failed courses",
-    "Unpaid Financial Penalty",
-    "Undeclared Major",
+    "Awaiting Swap Completion",
+    "Awaiting Draft Creation",
+    "Awaiting Draft Completion",
+    "Major Declaration Required",
+    "Schedule Validation Issue",
+    "Awaiting Student Review",
+    "Awaiting Slot-Change Decision",
+    "Awaiting Coordinator Approval",
+    "Awaiting Payment Choice",
+    "Awaiting Payment Completion",
+    "Awaiting Schedule Processing",
 ]}
     value={filters.blockingStep || null}
     onChange={(val) =>

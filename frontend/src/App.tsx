@@ -17,6 +17,7 @@ import { TranscriptPage } from "./pages/TranscriptPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
+import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -24,6 +25,7 @@ import { MyAdvisorPage } from "./pages/MyAdvisorPage.tsx";
 import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
 import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
+import { UserManagement } from "./components/UserManagement.tsx";
 
 export function App() {
     return (
@@ -46,6 +48,7 @@ export function App() {
                     <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
                     <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
+                    <Route path="/user-management" element={<UserManagement />} />
                     <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
                     <Route path="/courses" element={<CourseCataloguePage />} />
                     <Route
@@ -70,6 +73,7 @@ export function App() {
                         element={<SchedulePage />}
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
+                    <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/wallet" element={<WalletPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />

@@ -73,6 +73,11 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
     },
 
     { label: "Student Directory", to: "/students", icon: IconList },
+    {
+    label: "User Management",
+    to: "/user-management",
+    icon: IconUsers,
+},
 
     {
         label: "Course Offerings",
@@ -116,6 +121,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
+    
 
    
 ];
@@ -130,6 +136,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         icon: IconUsers,
     },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
+    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
@@ -142,6 +149,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
+    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },

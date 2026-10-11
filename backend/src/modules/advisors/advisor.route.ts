@@ -7,6 +7,11 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";import { TERM_SEASONS, type TermSeason } from "../terms/AcademicTerm.js";
 import {
+    StudentSchedule,
+    type ScheduleStatus,
+} from "../schedules/StudentSchedule.js";
+import { AcademicTerm } from "../terms/AcademicTerm.js";
+import {
     renderTranscriptPdf,
     type TranscriptData,
 } from "./transcriptPdf.js";
@@ -94,13 +99,42 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
 
         // Req 52: Filter by schedule status
         
-        if (scheduleStatus === "Processed") {
-            filter["student.workflow.status"] = "Processed";
-        } else if (scheduleStatus === "Open") {
-            filter["student.workflow.status"] = {
-                $ne: "Processed",
-            };
-        }
+       
+if (scheduleStatus) {
+   const statusMap: Record<string, ScheduleStatus> = {
+    Draft: "draft",
+    "Ready for Student Review": "ready_for_review",
+    Processed: "processed",
+};
+
+    const mappedStatus = statusMap[scheduleStatus];
+
+    if (!mappedStatus) {
+        res.status(400).json({ error: "Invalid schedule status" });
+        return;
+    }
+
+    const term = await AcademicTerm.findOne({ isActive: true });
+
+    if (!term) {
+        res.status(404).json({
+            error: "No current academic term is configured",
+        });
+        return;
+    }
+
+    const matchingSchedules = await StudentSchedule.find({
+        termId: term._id,
+        kind: "advising",
+        status: mappedStatus,
+    }).select("studentId");
+
+    const matchingStudentIds = matchingSchedules.map(
+        (schedule) => schedule.studentId,
+    );
+
+    filter._id = { $in: matchingStudentIds };
+}
 
                
                 // Req 52: Filter by pending-request type
