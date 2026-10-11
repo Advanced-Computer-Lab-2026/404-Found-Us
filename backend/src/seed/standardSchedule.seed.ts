@@ -6,7 +6,29 @@ import {
     type SlotType,
 } from "../modules/offerings/CourseOffering.js";
 import { StandardSchedule } from "../modules/scheduleTemplates/ScheduleTemplate.js";
+import { User } from "../modules/users/User.js";
+import { hashSecret } from "../utils/hash.js";
 import { catalogue } from "./schedule.seed.js";
+
+/** Offerings reference instructors by user id, so each catalogue name needs a user. */
+async function instructorIdFor(fullName: string): Promise<Types.ObjectId> {
+    const slug = fullName
+        .toLowerCase()
+        .replace(/[^a-z]+/g, ".")
+        .replace(/^\.|\.$/g, "");
+    const email = `${slug}@guc.edu.eg`;
+
+    const existing = await User.findOne({ email });
+    if (existing) return existing._id;
+
+    const created = await User.create({
+        email,
+        fullName,
+        role: "Instructor",
+        password: await hashSecret("Password123!"),
+    });
+    return created._id;
+}
 
 /** [courseCode, slotType, day, startTime, room] */
 type SessionPlan = readonly [string, SlotType, ICourseOfferingSlot["day"], string, string];
@@ -170,14 +192,17 @@ export async function seedStandardSchedules(termId: Types.ObjectId): Promise<voi
     for (const [courseCode, slots] of slotsByCourse) {
         const course = await upsertCourse(courseCode);
         const entry = catalogue[courseCode];
+        const instructorIds = entry
+            ? [await instructorIdFor(entry.lecturer), await instructorIdFor(entry.assistant)]
+            : [];
 
         const offering = await CourseOffering.findOneAndUpdate(
             { course: course._id, term: termId },
             {
                 course: course._id,
                 term: termId,
-                assignedInstructors: entry ? [entry.lecturer, entry.assistant] : [],
-                eligibleGroups: groups.map((group) => group.studyGroup),
+                assignedInstructors: instructorIds,
+                eligibleGroups: [["CS", 3]],
                 isPublished: true,
                 slots,
             },
