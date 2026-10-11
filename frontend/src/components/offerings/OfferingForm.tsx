@@ -10,11 +10,11 @@ import {
     Modal,
     NumberInput,
     Paper,
+    MultiSelect,
     Select,
     SimpleGrid,
     Stack,
     Text,
-    TagsInput,
     TextInput,
 } from "@mantine/core";
 import {
@@ -31,6 +31,11 @@ import {
     listTerms,
     type Term,
 } from "../../api/terms";
+
+import {
+    getAllUsers,
+    type UserRow,
+} from "../../api/students";
 
 import type { CourseOffering } from "../../api/offerings";
 
@@ -194,6 +199,7 @@ export default function OfferingForm({
     const [isPublished, setIsPublished] = useState(
         initialData?.isPublished ?? false,
     );
+    const [instructorsOptions, setInstructorsOptions] = useState<{ value: string; label: string }[]>([]);
 
     const [slots, setSlots] = useState<FormSlot[]>(
         initialData?.slots?.map((slot) => ({
@@ -221,22 +227,28 @@ export default function OfferingForm({
                 setLoadingOptions(true);
                 setOptionsError(null);
 
-                const [courseData, termData] = await Promise.all([
+                const [courseData, termData, userData] = await Promise.all([
                     listCourses(),
                     listTerms(),
+                    getAllUsers(),
                 ]);
 
                 if (!active) return;
 
                 setCourses(courseData as CourseWithHours[]);
                 setTerms(termData);
+
+                const instructors = userData
+                    .filter((u: UserRow) => u.role === "Instructor" && u.isActive)
+                    .map((u: UserRow) => ({ value: u.id, label: u.fullName }));
+                setInstructorsOptions(instructors);
             } catch (err: unknown) {
                 if (!active) return;
 
                 setOptionsError(
                     err instanceof Error
                         ? err.message
-                        : "Failed to load courses and academic terms",
+                        : "Failed to load courses, academic terms, or instructors",
                 );
             } finally {
                 if (active) {
@@ -576,13 +588,15 @@ if (
             )}
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <TagsInput
+                <MultiSelect
                     label="Assigned Instructors"
-                    placeholder="Add instructor names"
+                    placeholder="Select instructors"
                     required
+                    searchable
+                    clearable
                     value={assignedInstructors}
                     onChange={setAssignedInstructors}
-                    clearable
+                    data={instructorsOptions}
                     disabled={isLoading}
                 />
 
