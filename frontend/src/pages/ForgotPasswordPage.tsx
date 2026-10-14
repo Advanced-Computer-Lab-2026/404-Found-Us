@@ -16,6 +16,7 @@ import {
 import { IconChevronLeft, IconLock, IconMail } from "@tabler/icons-react";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { PASSWORD_REQUIREMENTS, passwordSchema } from "@404-found-us/shared";
+import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter.tsx";
 import { requestPasswordReset, verifyPasswordReset } from "../api/auth.ts";
 import { ApiError } from "../api/client.ts";
 
@@ -204,6 +205,7 @@ export function ForgotPasswordPage() {
                                     required
                                     withAsterisk={false}
                                 />
+                                <PasswordStrengthMeter password={newPassword} />
                                 <PasswordInput
                                     label="Confirm new password"
                                     placeholder="Confirm new password"
