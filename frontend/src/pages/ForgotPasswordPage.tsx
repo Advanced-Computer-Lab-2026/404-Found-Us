@@ -15,6 +15,7 @@ import {
 } from "@mantine/core";
 import { IconChevronLeft, IconLock, IconMail } from "@tabler/icons-react";
 import { AuthLayout } from "../components/AuthLayout.tsx";
+import { PASSWORD_REQUIREMENTS, passwordSchema } from "@404-found-us/shared";
 import { requestPasswordReset, verifyPasswordReset } from "../api/auth.ts";
 import { ApiError } from "../api/client.ts";
 
@@ -88,7 +89,7 @@ export function ForgotPasswordPage() {
     }
 
     const passwordsMismatch = confirmPassword.length > 0 && confirmPassword !== newPassword;
-    const verifyDisabled = otp.length !== 6 || newPassword.length < 8 || passwordsMismatch;
+    const verifyDisabled = otp.length !== 6 || !passwordSchema.safeParse(newPassword).success || passwordsMismatch;
 
     return (
         <AuthLayout>
@@ -195,6 +196,7 @@ export function ForgotPasswordPage() {
                                 <PasswordInput
                                     label="New password"
                                     placeholder="New password"
+                                    description={PASSWORD_REQUIREMENTS}
                                     value={newPassword}
                                     onChange={(e) => setNewPassword(e.currentTarget.value)}
                                     leftSection={<IconLock size={18} />}
