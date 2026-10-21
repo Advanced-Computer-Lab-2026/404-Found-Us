@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
 
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
 import {
     Alert,
+    Anchor,
     Badge,
     Box,
     Button,
@@ -23,6 +24,7 @@ import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/ic
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
+import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx";
 import {
     MyPreferencesForm,
     PreferenceConflictsAlert,
@@ -209,6 +211,8 @@ function ScheduleResult({
 
     const [coursesError, setCoursesError] = useState<string | null>(null);
     const [changeRequestSent, setChangeRequestSent] = useState<string | null>(null);
+    const [slotChangeOpen, setSlotChangeOpen] = useState(false);
+    const [slotChangeSent, setSlotChangeSent] = useState(false);
 
     // Registered courses and credit hours are only exposed for the signed-in
     // student's own schedule, so staff viewing a student skip this call.
@@ -434,6 +438,43 @@ function ScheduleResult({
                     onAccepted={setSchedule}
                     onChangeRequested={setChangeRequestSent}
                 />
+            )}
+
+            {/* Req 40: ask to change one slot while the schedule is Ready for Student Review */}
+            {!studentId && schedule.canRespond && (
+                <Paper radius="xl" p={24}>
+                    <Stack gap={12}>
+                        <Box>
+                            <Text fw={600}>Need a different slot?</Text>
+                            <Text fz={13} c="dimmed">
+                                Ask your advisor to change one lecture, tutorial or lab slot before
+                                the advising deadline.
+                            </Text>
+                        </Box>
+                        {slotChangeSent && (
+                            <Alert color="green">
+                                Slot-change request sent. Track it under{" "}
+                                <Anchor component={Link} to="/slot-change-requests">
+                                    Slot-change requests
+                                </Anchor>
+                                .
+                            </Alert>
+                        )}
+                        <Button
+                            variant="light"
+                            w="fit-content"
+                            onClick={() => setSlotChangeOpen(true)}
+                        >
+                            Request slot change
+                        </Button>
+                    </Stack>
+                    <SlotChangeRequestModal
+                        meetings={schedule.meetings}
+                        opened={slotChangeOpen}
+                        onClose={() => setSlotChangeOpen(false)}
+                        onSubmitted={() => setSlotChangeSent(true)}
+                    />
+                </Paper>
             )}
         </Stack>
     );

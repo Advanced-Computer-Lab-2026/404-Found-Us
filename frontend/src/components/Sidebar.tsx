@@ -45,6 +45,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
+    { label: "Academic History", to: "/academic-history", icon: IconBook }
 ];
 
 // Req 55: only Advising Students have a transcript page
@@ -52,6 +53,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
+    // Req 41-42: the advising student's slot-change requests
+    { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
 ];
 
 
@@ -136,6 +139,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
+    { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
@@ -149,6 +153,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
+    { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },

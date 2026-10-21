@@ -26,6 +26,8 @@ import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
 import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 import { UserManagement } from "./components/UserManagement.tsx";
+import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
+import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 
 export function App() {
     return (
@@ -74,6 +76,8 @@ export function App() {
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
                     <Route path="/swap-requests" element={<SwapRequestsPage />} />
+                    <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+                    <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
                     <Route path="/wallet" element={<WalletPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />
