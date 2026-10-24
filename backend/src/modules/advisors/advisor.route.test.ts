@@ -12,8 +12,9 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 const PASSWORD = "Password123!";
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 
-describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
+describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -1348,6 +1349,63 @@ it("returns an empty list for an invalid advisor id", async () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
+});
+// =========================
+// Req 64
+// =========================
+
+it("allows an advisor to request removal of a mandatory course", async () => {
+    const agent = request.agent(app);
+
+    // Login as the student's assigned advisor
+    const loginRes = await agent.post("/api/auth/login").send({
+        email: "advisor.one@guc.edu.eg",
+        password: PASSWORD,
+    });
+
+    expect(loginRes.status).toBe(200);
+
+    // Get an existing mandatory course from the test database
+    const course = await Course.findOne({
+        courseCode: "CSEN 501",
+    });
+
+    expect(course).not.toBeNull();
+
+    if (!course) {
+        throw new Error("Test course not found");
+    }
+
+    // Submit the removal request
+    const res = await agent
+        .post(
+            "/api/advisors/advising-students/64-11111/mandatory-course-removal-requests"
+        )
+        .send({
+            courseId: course._id.toString(),
+            reason: "FIRST_MAKEUP_ELIGIBILITY",
+            explanation: "The student is eligible for the first makeup exam.",
+        });
+
+    // Request should be created successfully
+    expect(res.status).toBe(201);
+    expect(res.body.message).toBe(
+        "Mandatory course removal request created successfully"
+    );
+
+    // Check the request was actually saved in MongoDB
+    const savedRequest = await MandatoryCourseRemovalRequest.findOne({
+        course: course._id,
+        status: "Pending",
+    });
+
+    expect(savedRequest).not.toBeNull();
+    expect(savedRequest?.reason).toBe("FIRST_MAKEUP_ELIGIBILITY");
+    expect(savedRequest?.explanation).toBe(
+        "The student is eligible for the first makeup exam."
+    );
+    expect(savedRequest?.student).toBeDefined();
+    expect(savedRequest?.advisor).toBeDefined();
 });
 
     // =========================

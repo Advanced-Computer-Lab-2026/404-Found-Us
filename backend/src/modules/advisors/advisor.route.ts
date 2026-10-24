@@ -371,6 +371,7 @@ advisorRouter.get(
             // Approved removals (Sprint 2) will be filtered out here later
             res.json(
                 courses.map((course) => ({
+                    courseId: course._id,
                     courseCode: course.courseCode,
                     courseName: course.courseName,
                     creditHours: course.creditHours,
@@ -381,6 +382,183 @@ advisorRouter.get(
             next(error);
         }
     },
+);
+const allowedReasons = [
+    "FIRST_MAKEUP_ELIGIBILITY",
+    "SECOND_MAKEUP_ELIGIBILITY",
+    "CREDIT_HOUR_DEFERRAL",
+    "RESTRICTED_COURSE_PAIR",
+] as const;
+
+type RemovalReason = (typeof allowedReasons)[number];
+
+function isRemovalReason(value: unknown): value is RemovalReason {
+    return (
+        typeof value === "string" &&
+        (allowedReasons as readonly string[]).includes(value)
+    );
+}
+// Req 64: Advisor requests removal of a mandatory course
+advisorRouter.post(
+    "/advising-students/:studentId/mandatory-course-removal-requests",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const advisor = req.user!;
+
+            if (advisor.role !== "Advisor") {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { studentId } = req.params;
+          
+            const { courseId, explanation } = req.body;
+const reason: unknown = req.body.reason;
+
+          
+
+            // Validate request body
+            if (
+                typeof courseId !== "string" ||
+                !mongoose.isValidObjectId(courseId) ||
+                !isRemovalReason(reason) ||
+                typeof explanation !== "string" ||
+                !explanation.trim() ||
+                explanation.trim().length > 1000
+            ) {
+                res.status(400).json({
+                    error: "Invalid course, reason, or explanation",
+                });
+                return;
+            }
+
+            // Find advising student
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            });
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            // Only the assigned advisor may submit the request
+            if (
+                student.student?.assignedAdvisorId?.toString() !==
+                advisor._id.toString()
+            ) {
+                res.status(403).json({
+                    error: "You are not assigned to this student",
+                });
+                return;
+            }
+
+            // Confirm course exists
+            const course = await Course.findById(courseId);
+
+            if (!course) {
+                res.status(404).json({
+                    error: "Course not found",
+                });
+                return;
+            }
+
+            // Determine mandatory candidates using Req 61 logic
+            const records = await AcademicRecord.find({
+                student: student._id,
+            });
+
+            const approvedRemovals =
+                await MandatoryCourseRemovalRequest.find({
+                    student: student._id,
+                    status: "Approved",
+                }).select("course");
+
+            const removedCourseIds = new Set(
+                approvedRemovals.map((request) =>
+                    request.course.toString()
+                )
+            );
+
+            const resolvedCourseIds = new Set(
+                records
+                    .filter(
+                        (record) =>
+                            record.status === "completed" ||
+                            record.status === "current"
+                    )
+                    .map((record) => record.course.toString())
+            );
+
+            const candidates = new Set<string>();
+
+            for (const record of records) {
+                if (
+                    record.status !== "failed" &&
+                    record.status !== "unattended"
+                ) {
+                    continue;
+                }
+
+                const id = record.course.toString();
+
+                if (
+                    resolvedCourseIds.has(id) ||
+                    removedCourseIds.has(id)
+                ) {
+                    continue;
+                }
+
+                candidates.add(id);
+            }
+
+            // Selected course must be a mandatory candidate
+            if (!candidates.has(course._id.toString())) {
+                res.status(400).json({
+                    error: "Course is not a mandatory-course candidate",
+                });
+                return;
+            }
+
+            // Prevent duplicate pending requests
+            const existingRequest =
+                await MandatoryCourseRemovalRequest.findOne({
+                    student: student._id,
+                    course: course._id,
+                    status: "Pending",
+                });
+
+            if (existingRequest) {
+                res.status(409).json({
+                    error: "A pending removal request already exists for this course",
+                });
+                return;
+            }
+
+            // Create pending removal request
+            const removalRequest =
+                await MandatoryCourseRemovalRequest.create({
+                    student: student._id,
+                    advisor: advisor._id,
+                    course: course._id,
+                    reason,
+                    explanation: explanation.trim(),
+                    status: "Pending",
+                });
+
+            res.status(201).json({
+                message: "Mandatory course removal request created successfully",
+                request: removalRequest,
+            });
+
+        } catch (error) {
+            next(error);
+        }
+    }
 );
 
 // Req 54: academic history — completed, current, and remaining courses

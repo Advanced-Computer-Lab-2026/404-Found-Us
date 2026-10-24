@@ -21,10 +21,21 @@ const mandatoryCourseRemovalRequestSchema = new mongoose.Schema(
     },
 
     reason: {
-      type: String,
-      required: true,
-      trim: true,
-    },
+  type: String,
+  enum: [
+    "FIRST_MAKEUP_ELIGIBILITY",
+    "SECOND_MAKEUP_ELIGIBILITY",
+    "CREDIT_HOUR_DEFERRAL",
+    "RESTRICTED_COURSE_PAIR",
+  ],
+  required: true,
+},
+explanation: {
+  type: String,
+  required: true,
+  trim: true,
+  maxlength: 1000,
+},
 
     status: {
       type: String,
