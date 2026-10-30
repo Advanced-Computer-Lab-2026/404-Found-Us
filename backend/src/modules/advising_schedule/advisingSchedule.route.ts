@@ -8,6 +8,9 @@ import { User } from "../users/User.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { AdvisingSchedule } from "./AdvisingSchedule.js";
 import { calculateCreditAllowance } from "./creditAllowance.js";
+import { Course } from "../courses/Course.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 export const advisingScheduleRouter = Router();
 
 // Req 62: Create or open an advising student's draft schedule.
@@ -237,6 +240,263 @@ res.json({
     },
     creditAllowanceError,
 });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+// Req 63: Add a mandatory-course candidate to an existing draft.
+advisingScheduleRouter.post<{ studentId: string }>(
+    "/:studentId/mandatory-courses",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const staff = req.user;
+
+            if (
+                !staff ||
+                (
+                    staff.role !== "Advisor" &&
+                    staff.role !== "Coordinator"
+                )
+            ) {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const studentId = req.params.studentId.trim();
+            const termId: unknown = req.body?.termId;
+            const courseId: unknown = req.body?.courseId;
+
+            if (
+                typeof termId !== "string" ||
+                !mongoose.isObjectIdOrHexString(termId) ||
+                typeof courseId !== "string" ||
+                !mongoose.isObjectIdOrHexString(courseId)
+            ) {
+                res.status(400).json({
+                    error: "Valid termId and courseId are required",
+                });
+                return;
+            }
+
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            }).select(
+                "_id student.currentSemester student.gpa",
+            );
+
+            if (!student || !student.student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            const term = await AcademicTerm.findById(termId)
+                .select("_id isActive");
+
+            if (!term) {
+                res.status(404).json({
+                    error: "Academic term not found",
+                });
+                return;
+            }
+
+            if (!term.isActive) {
+                res.status(409).json({
+                    error: "Only schedules for the active term can be edited",
+                });
+                return;
+            }
+
+            const schedule = await AdvisingSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            });
+
+            if (!schedule) {
+                res.status(404).json({
+                    error: "Create a draft schedule first",
+                });
+                return;
+            }
+
+            if (schedule.status !== "draft") {
+                res.status(409).json({
+                    error: "Only draft schedules can be edited",
+                });
+                return;
+            }
+
+            const course = await Course.findById(courseId);
+
+            if (!course) {
+                res.status(404).json({
+                    error: "Course not found",
+                });
+                return;
+            }
+
+            const alreadySelected = [
+                ...schedule.mandatoryCourses,
+                ...schedule.additionalCourses,
+            ].some((entry) => entry.course.equals(course._id));
+
+            if (alreadySelected) {
+                res.status(409).json({
+                    error: "This course is already selected",
+                });
+                return;
+            }
+
+            // Recheck mandatory eligibility on the server.
+            // This follows your existing Req 61 candidate logic.
+            const [records, approvedRemoval] = await Promise.all([
+                AcademicRecord.find({
+                    student: student._id,
+                    course: course._id,
+                }).select("status"),
+                MandatoryCourseRemovalRequest.exists({
+                    student: student._id,
+                    course: course._id,
+                    status: "Approved",
+                }),
+            ]);
+
+            const resolved = records.some(
+                (record) =>
+                    record.status === "completed" ||
+                    record.status === "current",
+            );
+
+            const mandatoryReason = records.some(
+                (record) => record.status === "failed",
+            )
+                ? "failed"
+                : records.some(
+                      (record) => record.status === "unattended",
+                  )
+                  ? "unattended"
+                  : null;
+
+            if (resolved || approvedRemoval || !mandatoryReason) {
+                res.status(400).json({
+                    error: "Course is not a mandatory-course candidate",
+                });
+                return;
+            }
+
+            const { currentSemester, gpa } = student.student;
+
+            if (
+                gpa === undefined ||
+                !Number.isFinite(gpa) ||
+                gpa < 0.7 ||
+                gpa > 5 ||
+                !Number.isInteger(currentSemester) ||
+                currentSemester < 3 ||
+                currentSemester > 10
+            ) {
+                res.status(409).json({
+                    error: "A valid semester and GPA are required to calculate the credit allowance",
+                });
+                return;
+            }
+
+            if (
+                !Number.isFinite(course.creditHours) ||
+                course.creditHours < 0
+            ) {
+                res.status(409).json({
+                    error: "The course has invalid credit hours",
+                });
+                return;
+            }
+
+            const allowance = calculateCreditAllowance(
+                currentSemester,
+                gpa,
+            );
+
+            const selectedHours = [
+                ...schedule.mandatoryCourses,
+                ...schedule.additionalCourses,
+            ].reduce(
+                (total, entry) => total + entry.creditHours,
+                0,
+            );
+
+            const newSelectedHours =
+                selectedHours + course.creditHours;
+
+            if (newSelectedHours > allowance.allowedHours) {
+                res.status(409).json({
+                    error: "This course exceeds the student's base credit allowance",
+                    selectedHours,
+                    courseHours: course.creditHours,
+                    baseAllowedHours: allowance.allowedHours,
+                    shortfallHours:
+                        newSelectedHours - allowance.allowedHours,
+                });
+                return;
+            }
+
+            // Match the course arrays we checked so concurrent
+            // course edits cannot bypass the allowance or duplicate check.
+            const updatedSchedule =
+                await AdvisingSchedule.findOneAndUpdate(
+                    {
+                        _id: schedule._id,
+                        status: "draft",
+                        __v: schedule.__v,
+                        mandatoryCourses:
+                            schedule.toObject().mandatoryCourses,
+                        additionalCourses:
+                            schedule.toObject().additionalCourses,
+                    },
+                    {
+                        $push: {
+                            mandatoryCourses: {
+                                course: course._id,
+                                courseCode: course.courseCode,
+                                courseName: course.courseName,
+                                creditHours: course.creditHours,
+                                mandatoryReason,
+                                addedBy: staff._id,
+                                addedAt: new Date(),
+                            },
+                        },
+                        $set: {
+                            lastEditedBy: staff._id,
+                        },
+                        // Query updates don't run your document hook.
+                        $unset: {
+                            mandatoryConfirmedAt: 1,
+                        },
+                        $inc: {
+                            __v: 1,
+                        },
+                    },
+                    {
+                        new: true,
+                        runValidators: true,
+                    },
+                );
+
+            if (!updatedSchedule) {
+                res.status(409).json({
+                    error: "The schedule changed while adding the course. Refresh and try again.",
+                });
+                return;
+            }
+
+            res.status(200).json({
+                message: "Mandatory course added to draft",
+                schedule: updatedSchedule,
+            });
         } catch (error) {
             next(error);
         }
