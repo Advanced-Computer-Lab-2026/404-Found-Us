@@ -34,28 +34,35 @@ export interface AdvisingSchedule {
     createdAt: string;
     updatedAt: string;
 }
+export interface CreditSummary {
+    selectedHours: number;
+    standardHours: number | null;
+    baseAllowedHours: number | null;
+    isOnProbation: boolean | null;
+}
 
+export interface AdvisingScheduleDetails {
+    schedule: AdvisingSchedule;
+    creditSummary: CreditSummary;
+    creditAllowanceError: string | null;
+}
 interface ScheduleResponse {
     schedule: AdvisingSchedule;
 }
 
-export async function getAdvisingSchedule(
+export async function getAdvisingScheduleDetails(
     studentId: string,
     termId?: string,
-): Promise<AdvisingSchedule | null> {
+): Promise<AdvisingScheduleDetails | null> {
     const query = termId
         ? `?termId=${encodeURIComponent(termId)}`
         : "";
 
     try {
-        const data = await apiRequest<ScheduleResponse>(
+        return await apiRequest<AdvisingScheduleDetails>(
             `/advising-schedules/${encodeURIComponent(studentId)}${query}`,
         );
-
-        return data.schedule;
     } catch (error) {
-        // Other 404 responses, such as a missing student or term,
-        // must remain errors rather than enabling draft creation.
         if (
             error instanceof ApiError &&
             error.status === 404 &&
@@ -68,7 +75,14 @@ export async function getAdvisingSchedule(
         throw error;
     }
 }
+export async function getAdvisingSchedule(
+    studentId: string,
+    termId?: string,
+): Promise<AdvisingSchedule | null> {
+    const details = await getAdvisingScheduleDetails(studentId, termId);
 
+    return details?.schedule ?? null;
+}
 export async function createAdvisingDraft(
     studentId: string,
     termId: string,

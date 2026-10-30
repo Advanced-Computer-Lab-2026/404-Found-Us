@@ -20,25 +20,29 @@ import {
     IconChevronRight,
 } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
+import { AppHeader } from "../../components/AppHeader.tsx";
 import {
     getStudentById,
     type StudentDetails,
-} from "../api/students.ts";
+} from "../../api/students.ts";
 import {
     getActiveTerm,
     getTerm,
     type Term,
-} from "../api/terms.ts";
+} from "../../api/terms.ts";
 import {
-    getAdvisingSchedule,
+    getAdvisingScheduleDetails,
     type AdvisingSchedule,
-} from "../api/advisingSchedules.ts";
+    type CreditSummary,
+} from "../../api/advisingSchedules.ts";
+import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 
 interface PageData {
     student: StudentDetails;
     term: Term;
     schedule: AdvisingSchedule;
+    creditSummary: CreditSummary;
+    creditAllowanceError: string | null;
 }
 
 const statusLabels = {
@@ -108,20 +112,26 @@ export function AdvisingCourseSelectionPage() {
                     );
                 }
 
-                const schedule = await getAdvisingSchedule(
-                    studentId,
-                    term._id,
-                );
+                const details = await getAdvisingScheduleDetails(
+    studentId,
+    term._id,
+);
 
-                if (!schedule) {
-                    throw new Error(
-                        "No advising schedule exists for this student and term. Return to the student profile to create a draft.",
-                    );
-                }
+if (!details) {
+    throw new Error(
+        "No advising schedule exists for this student and term. Return to the student profile to create a draft.",
+    );
+}
 
-                if (!cancelled) {
-                    setData({ student, term, schedule });
-                }
+if (!cancelled) {
+    setData({
+        student,
+        term,
+        schedule: details.schedule,
+        creditSummary: details.creditSummary,
+        creditAllowanceError: details.creditAllowanceError,
+    });
+}
             } catch (err) {
                 if (!cancelled) {
                     setError(
@@ -157,10 +167,7 @@ export function AdvisingCourseSelectionPage() {
           ]
         : [];
 
-    const selectedHours = selectedCourses.reduce(
-        (total, course) => total + course.creditHours,
-        0,
-    );
+    
 
     const isReadOnly =
         data !== null &&
@@ -168,7 +175,16 @@ export function AdvisingCourseSelectionPage() {
             data.schedule.status !== "draft" ||
             !data.term.isActive
         );
+        const selectedHours = data?.creditSummary.selectedHours ?? 0;
+const baseAllowedHours = data?.creditSummary.baseAllowedHours ?? null;
 
+const creditProgress =
+    baseAllowedHours !== null && baseAllowedHours > 0
+        ? Math.min(100, (selectedHours / baseAllowedHours) * 100)
+        : 0;
+
+const exceedsBase =
+    baseAllowedHours !== null && selectedHours > baseAllowedHours;
     return (
         <Stack gap={24}>
             {/* Keep back navigation close to the page heading. */}
@@ -315,10 +331,20 @@ export function AdvisingCourseSelectionPage() {
 
                                     <Divider />
 
-                                    <Text size="sm" c="dimmed">
-                                        Mandatory and additional
-                                        courses will appear here.
-                                    </Text>
+                                 {isReadOnly ? (
+    <Text size="sm" c="dimmed">
+        View the saved courses in Selected Courses.
+        Course selection is unavailable for this schedule.
+    </Text>
+) : (
+    <MandatoryCoursesCard
+        key={data.student.studentId}
+        studentId={data.student.studentId}
+        selectedCourseIds={data.schedule.mandatoryCourses.map(
+            (course) => course.course,
+        )}
+    />
+)}
                                 </Stack>
                             </Paper>
                         </Grid.Col>
@@ -369,16 +395,127 @@ export function AdvisingCourseSelectionPage() {
                                             : "courses"}{" "}
                                         selected
                                     </Text>
+<Stack gap="sm">
+    <Box
+        p={12}
+        style={{
+            background: "var(--mantine-color-brand-0)",
+            border: "1px solid var(--mantine-color-brand-1)",
+            borderRadius: 18,
+        }}
+    >
+        <Stack gap="sm">
+            <Text
+                size="xs"
+                fw={700}
+                c="brand.8"
+                tt="uppercase"
+            >
+                Selected / Base Allowance
+            </Text>
 
-                                    <Group justify="space-between">
-                                        <Text size="sm" c="dimmed">
-                                            Selected credit hours
-                                        </Text>
+            <Group
+                justify="space-between"
+                align="flex-end"
+                gap="sm"
+            >
+                <Group gap={4} align="baseline">
+                    <Text
+                        fz={36}
+                        fw={700}
+                        lh={1}
+                        style={{ letterSpacing: "-1px" }}
+                    >
+                        {selectedHours}
+                    </Text>
 
-                                        <Text fw={600}>
-                                            {selectedHours}
-                                        </Text>
-                                    </Group>
+                    <Text fz={24} fw={600} c="dimmed" lh={1}>
+                        / {baseAllowedHours ?? "—"}
+                    </Text>
+
+                    <Text size="xs" c="dimmed">
+                        credit hrs
+                    </Text>
+                </Group>
+
+                {baseAllowedHours !== null && (
+                    <Text
+                        size="xs"
+                        fw={500}
+                        c={exceedsBase ? "orange.8" : "brand.8"}
+                    >
+                        {exceedsBase
+                            ? `${selectedHours - baseAllowedHours} hrs over base`
+                            : selectedHours === baseAllowedHours
+                              ? "Base allowance reached"
+                              : `${baseAllowedHours - selectedHours} hrs remaining `}
+                    </Text>
+                )}
+            </Group>
+
+            {baseAllowedHours !== null && (
+                <Box
+                    role="progressbar"
+                    aria-label="Selected credits against base allowance"
+                    aria-valuemin={0}
+                    aria-valuemax={baseAllowedHours}
+                    aria-valuenow={Math.min(
+                        selectedHours,
+                        baseAllowedHours,
+                    )}
+                    aria-valuetext={`${selectedHours} selected out of ${baseAllowedHours} base allowed credit hours`}
+                    mt={4}
+                    style={{
+                        height: 6,
+                        borderRadius: 999,
+                        overflow: "hidden",
+                        background: "var(--mantine-color-brand-1)",
+                    }}
+                >
+                    <Box
+                        style={{
+                            width: `${creditProgress}%`,
+                            height: "100%",
+                            borderRadius: 999,
+                            background: exceedsBase
+                                ? "var(--mantine-color-orange-6)"
+                                : "var(--mantine-color-brand-5)",
+                            transition: "width 180ms ease",
+                        }}
+                    />
+                </Box>
+            )}
+
+            <Group
+                justify="space-between"
+                gap={6}
+                align="flex-start"
+            >
+                <Text size="xs" c="dimmed">
+                    Base {baseAllowedHours ?? "—"} hrs
+                </Text>
+
+                <Text size="xs" c="dimmed">
+                    {data.creditSummary.isOnProbation === true
+                        ? "Probation · No increases permitted"
+                        : "Before any extra-hour allowance"}
+                </Text>
+            </Group>
+        </Stack>
+    </Box>
+
+    {data.creditSummary.isOnProbation === true && (
+        <Text size="xs" c="orange.8">
+            The standard allowance is reduced by 25% and rounded up.
+        </Text>
+    )}
+
+    {data.creditAllowanceError && (
+        <Alert color="orange" title="Allowance unavailable">
+            {data.creditAllowanceError}
+        </Alert>
+    )}
+</Stack>
 
                                     <Divider />
 

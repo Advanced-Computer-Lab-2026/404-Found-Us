@@ -1,17 +1,14 @@
 import { useEffect, useState } from "react";
-
 import {
     Alert,
     Badge,
-    Flex,
-    Loader,
-    Paper,
-    Stack,
-    ScrollArea,
-    Text,
     Box,
+    Button,
+    Group,
+    Loader,
+    Stack,
+    Text,
 } from "@mantine/core";
-
 import { IconAlertCircle } from "@tabler/icons-react";
 
 import {
@@ -19,42 +16,43 @@ import {
     type MandatoryCourseCandidate,
 } from "../api/advisors.ts";
 
-/*
- * Failed and unattended courses as mandatory-course candidates (Req 61).
- * Shown on the student details page and reusable on the schedule page.
- */
+interface MandatoryCoursesCardProps {
+    studentId: string;
+    selectedCourseIds?: string[];
+}
+
+// Mandatory-course candidates displayed inside the course-selection panel.
 export function MandatoryCoursesCard({
     studentId,
-    compact = false,
-}: {
-    studentId: string;
-    compact?: boolean;
-}) {
-    const [courses, setCourses] = useState<MandatoryCourseCandidate[]>(
-        [],
-    );
+    selectedCourseIds = [],
+}: MandatoryCoursesCardProps) {
+    const [courses, setCourses] =
+        useState<MandatoryCourseCandidate[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
 
         async function load() {
-            try {
-                setLoading(true);
-                setError(null);
+            setLoading(true);
+            setError(null);
+            setCourses([]);
 
-                const data = await getMandatoryCourseCandidates(studentId);
+            try {
+                const result =
+                    await getMandatoryCourseCandidates(studentId);
 
                 if (!cancelled) {
-                    setCourses(data);
+                    setCourses(result);
                 }
             } catch (err) {
                 if (!cancelled) {
                     setError(
                         err instanceof Error
                             ? err.message
-                            : "Failed to load courses.",
+                            : "Failed to load mandatory courses.",
                     );
                 }
             } finally {
@@ -69,130 +67,153 @@ export function MandatoryCoursesCard({
         return () => {
             cancelled = true;
         };
-    }, [studentId]);
+    }, [studentId, attempt]);
+
+    if (loading) {
+        return (
+            <Group justify="center" py={24}>
+                <Loader size="sm" color="brand" />
+
+                <Text size="sm" c="dimmed">
+                    Loading mandatory courses…
+                </Text>
+            </Group>
+        );
+    }
+
+    if (error) {
+        return (
+            <Alert
+                icon={<IconAlertCircle size={18} />}
+                color="red"
+                title="Unable to load mandatory courses"
+            >
+                <Stack gap="sm">
+                    <Text size="sm">{error}</Text>
+
+                    <Button
+                        variant="light"
+                        color="red"
+                        size="compact-sm"
+                        onClick={() =>
+                            setAttempt((value) => value + 1)
+                        }
+                        style={{ alignSelf: "flex-start" }}
+                    >
+                        Retry
+                    </Button>
+                </Stack>
+            </Alert>
+        );
+    }
+
+    if (courses.length === 0) {
+        return (
+            <Stack gap={4} py="sm">
+                <Text size="sm" fw={500}>
+                    No mandatory-course candidates
+                </Text>
+
+                <Text size="sm" c="dimmed">
+                    No outstanding failed or unattended courses
+                    remain after approved removals.
+                </Text>
+            </Stack>
+        );
+    }
+
+    const selectedIds = new Set(selectedCourseIds);
+
+    const selectedCount = courses.filter((course) =>
+        selectedIds.has(course.courseId),
+    ).length;
 
     return (
-        <Paper
-            bg="white"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fz={18} fw={600}>
-                Failed &amp; Unattended Courses
-            </Text>
-
-            <Text fz={13} fw={700} c="red.7" mt={4} mb={16}>
-                Mandatory Courses
-            </Text>
-
-            {loading && (
-                <Flex justify="center" py={24}>
-                    <Loader size="sm" color="brand" />
-                </Flex>
-            )}
-
-            {error && !loading && (
-                <Alert
-                    icon={<IconAlertCircle size={18} />}
-                    color="red"
-                    title="Unable to load courses"
-                >
-                    {error}
-                </Alert>
-            )}
-
-            {!loading && !error && courses.length === 0 && (
-                <Text fz={14} c="dimmed">
-                    No failed or unattended courses.
-                </Text>
-            )}
-
-            {!loading && !error && courses.length > 0 && (
-                <ScrollArea.Autosize mah={360} type="auto">
-                    <Stack gap={8} pr={4}>
-                        {courses.map((course) => (
-                          <Flex
-    key={course.courseCode}
-    align="center"
-    justify="space-between"
-    gap={10}
-    px={14}
-    py={compact ? 8 : 10}
-    style={{
-        border: "1px solid var(--mantine-color-gray-2)",
-        borderRadius: 14,
-    }}
->
-    {compact ? (
-        <>
-            <Text
-                fz={14}
-                fw={600}
-                style={{ flexShrink: 0 }}
-            >
-                {course.courseCode}
-            </Text>
-
-            <Text
-                fz={13}
-                c="dimmed"
-                style={{ flex: 1 }}
-            >
-                {course.courseName} · {course.creditHours} credit hrs
-            </Text>
-
-            <Badge
-                variant="light"
-                radius="xl"
-                size="md"
-                tt="none"
-                fw={500}
-                color={course.status === "failed" ? "red" : "orange"}
-                style={{ flexShrink: 0 }}
-            >
-                {course.status === "failed"
-                    ? "Failed"
-                    : "Unattended"}
-            </Badge>
-        </>
-    ) : (
-        <>
-            <Box style={{ minWidth: 0 }}>
-                <Text fz={14} fw={600}>
-                    {course.courseCode}
+        <Stack gap="sm">
+            <Group justify="space-between">
+                <Text size="sm" fw={600}>
+                    Mandatory Courses
                 </Text>
 
-                <Text fz={13} c="dimmed" mt={2}>
-                    {course.courseName} · {course.creditHours} credit hrs
+                <Text size="xs" c="dimmed">
+                    {selectedCount} of {courses.length} selected
                 </Text>
-            </Box>
+            </Group>
 
-            <Badge
-                variant="light"
-                radius="xl"
-                size="md"
-                tt="none"
-                fw={500}
-                color={course.status === "failed" ? "red" : "orange"}
-                style={{ flexShrink: 0 }}
-            >
-                {course.status === "failed"
-                    ? "Failed"
-                    : "Unattended"}
-            </Badge>
-        </>
-    )}
-</Flex>
-                        ))}
-                    </Stack>
-                </ScrollArea.Autosize>
-            )}
+            {courses.map((course) => {
+                const selected = selectedIds.has(course.courseId);
 
-            <Text fz={12} c="dimmed" mt={10}>
-                Mandatory unless an approved removal applies.
+                return (
+                    <Group
+                        key={course.courseId}
+                        justify="space-between"
+                        align="center"
+                        gap="md"
+                        px={14}
+                        py={10}
+                        style={{
+                            border:
+                                "1px solid var(--mantine-color-gray-2)",
+                            borderRadius: 14,
+                            background: selected
+                                ? "var(--mantine-color-brand-0)"
+                                : "white",
+                        }}
+                    >
+                        <Box style={{ flex: 1, minWidth: 0 }}>
+                            <Group gap={8}>
+                                <Text size="sm" fw={600}>
+                                    {course.courseCode}
+                                </Text>
+
+                                <Badge
+                                    variant="light"
+                                    radius="xl"
+                                    size="sm"
+                                    tt="none"
+                                    fw={500}
+                                    color={
+                                        course.status === "failed"
+                                            ? "red"
+                                            : "orange"
+                                    }
+                                >
+                                    {course.status === "failed"
+                                        ? "Failed"
+                                        : "Unattended"}
+                                </Badge>
+                            </Group>
+
+                            <Text size="sm" c="dimmed" mt={3}>
+                                {course.courseName}
+                            </Text>
+                        </Box>
+
+                        <Text
+                            size="sm"
+                            fw={500}
+                            style={{ whiteSpace: "nowrap" }}
+                        >
+                            {course.creditHours} credit hrs
+                        </Text>
+
+                        {selected && (
+                            <Badge
+                                variant="light"
+                                color="brand"
+                                tt="none"
+                            >
+                                Selected
+                            </Badge>
+                        )}
+                    </Group>
+                );
+            })}
+
+            <Text size="xs" c="dimmed">
+                A mandatory course remains required unless its
+                removal is approved.
             </Text>
-        </Paper>
+        </Stack>
     );
 }

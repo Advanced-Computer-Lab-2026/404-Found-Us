@@ -28,7 +28,7 @@ import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 import { UserManagement } from "./components/UserManagement.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
-import { AdvisingCourseSelectionPage } from "./pages/AdvisingCourseSelectionPage.tsx";
+import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
 export function App() {
     return (
         <AuthProvider>
