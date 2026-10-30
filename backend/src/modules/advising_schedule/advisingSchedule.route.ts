@@ -7,7 +7,7 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { AdvisingSchedule } from "./AdvisingSchedule.js";
-
+import { calculateCreditAllowance } from "./creditAllowance.js";
 export const advisingScheduleRouter = Router();
 
 // Req 62: Create or open an advising student's draft schedule.
@@ -166,7 +166,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
             const student = await User.findOne({
                 role: "Advising Student",
                 "student.studentId": studentId,
-            }).select("_id");
+            }).select("_id student.currentSemester student.gpa");
 
             if (!student) {
                 res.status(404).json({
@@ -200,7 +200,43 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 return;
             }
 
-            res.json({ schedule });
+            const selectedHours = [
+    ...schedule.mandatoryCourses,
+    ...schedule.additionalCourses,
+].reduce((total, course) => total + course.creditHours, 0);
+
+const semester = student.student?.currentSemester;
+const gpa = student.student?.gpa;
+
+let creditAllowance = null;
+let creditAllowanceError: string | null = null;
+
+if (
+    semester === undefined ||
+    gpa === undefined ||
+    !Number.isInteger(semester) ||
+    semester < 3 ||
+    semester > 10 ||
+    !Number.isFinite(gpa) ||
+    gpa < 0.7 ||
+    gpa > 5
+) {
+    creditAllowanceError =
+        "A valid semester and GPA are required to calculate the credit allowance.";
+} else {
+    creditAllowance = calculateCreditAllowance(semester, gpa);
+}
+
+res.json({
+    schedule,
+    creditSummary: {
+        selectedHours,
+        standardHours: creditAllowance?.standardHours ?? null,
+        baseAllowedHours: creditAllowance?.allowedHours ?? null,
+        isOnProbation: creditAllowance?.isOnProbation ?? null,
+    },
+    creditAllowanceError,
+});
         } catch (error) {
             next(error);
         }
