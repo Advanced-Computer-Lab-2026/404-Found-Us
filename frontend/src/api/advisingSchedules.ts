@@ -1,0 +1,85 @@
+import { ApiError, apiRequest } from "./client.ts";
+
+export type AdvisingScheduleStatus =
+    | "draft"
+    | "ready_for_review"
+    | "processed";
+
+export interface ScheduleCourse {
+    course: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    addedBy: string;
+    addedAt: string;
+}
+
+export interface AdvisingSchedule {
+    _id: string;
+    studentId: string;
+    termId: string;
+    status: AdvisingScheduleStatus;
+    version: number;
+    mandatoryCourses: (
+        ScheduleCourse & {
+            mandatoryReason: "failed" | "unattended";
+        }
+    )[];
+    additionalCourses: ScheduleCourse[];
+    selectedSlots: {
+        course: string;
+        offering: string;
+        slotId: string;
+    }[];
+    createdAt: string;
+    updatedAt: string;
+}
+
+interface ScheduleResponse {
+    schedule: AdvisingSchedule;
+}
+
+export async function getAdvisingSchedule(
+    studentId: string,
+    termId?: string,
+): Promise<AdvisingSchedule | null> {
+    const query = termId
+        ? `?termId=${encodeURIComponent(termId)}`
+        : "";
+
+    try {
+        const data = await apiRequest<ScheduleResponse>(
+            `/advising-schedules/${encodeURIComponent(studentId)}${query}`,
+        );
+
+        return data.schedule;
+    } catch (error) {
+        // Other 404 responses, such as a missing student or term,
+        // must remain errors rather than enabling draft creation.
+        if (
+            error instanceof ApiError &&
+            error.status === 404 &&
+            error.message ===
+                "No advising schedule exists for this student and term"
+        ) {
+            return null;
+        }
+
+        throw error;
+    }
+}
+
+export async function createAdvisingDraft(
+    studentId: string,
+    termId: string,
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}`,
+        {
+            method: "POST",
+            body: { termId },
+        },
+    );
+
+    return data.schedule;
+}
