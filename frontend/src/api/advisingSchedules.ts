@@ -97,3 +97,19 @@ export async function createAdvisingDraft(
 
     return data.schedule;
 }
+
+export async function addMandatoryCourse(
+    studentId: string,
+    termId: string,
+    courseId: string,
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/mandatory-courses`,
+        {
+            method: "POST",
+            body: { termId, courseId },
+        },
+    );
+
+    return data.schedule;
+}

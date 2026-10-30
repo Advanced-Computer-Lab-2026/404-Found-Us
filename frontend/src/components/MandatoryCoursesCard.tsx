@@ -8,8 +8,9 @@ import {
     Loader,
     Stack,
     Text,
+    
 } from "@mantine/core";
-import { IconAlertCircle } from "@tabler/icons-react";
+import {IconCheck,IconAlertCircle,IconPlus } from "@tabler/icons-react";
 
 import {
     getMandatoryCourseCandidates,
@@ -19,12 +20,17 @@ import {
 interface MandatoryCoursesCardProps {
     studentId: string;
     selectedCourseIds?: string[];
+    addingCourseId: string | null;
+    selectionDisabled: boolean;
+    onAdd: (courseId: string) => void;
 }
 
-// Mandatory-course candidates displayed inside the course-selection panel.
 export function MandatoryCoursesCard({
     studentId,
     selectedCourseIds = [],
+    addingCourseId,
+    selectionDisabled,
+    onAdd,
 }: MandatoryCoursesCardProps) {
     const [courses, setCourses] =
         useState<MandatoryCourseCandidate[]>([]);
@@ -155,9 +161,9 @@ export function MandatoryCoursesCard({
                             border:
                                 "1px solid var(--mantine-color-gray-2)",
                             borderRadius: 14,
-                            background: selected
-                                ? "var(--mantine-color-brand-0)"
-                                : "white",
+                           background: selected
+    ? "color-mix(in srgb, var(--mantine-color-brand-0) 45%, white)"
+    : "white",
                         }}
                     >
                         <Box style={{ flex: 1, minWidth: 0 }}>
@@ -197,15 +203,36 @@ export function MandatoryCoursesCard({
                             {course.creditHours} credit hrs
                         </Text>
 
-                        {selected && (
-                            <Badge
-                                variant="light"
-                                color="brand"
-                                tt="none"
-                            >
-                                Selected
-                            </Badge>
-                        )}
+                         {selected ? (
+   <Badge
+    variant="light"
+    color="brand"
+    tt="none"
+    leftSection={<IconCheck size={14} />}
+>
+    Added
+</Badge>
+) : (
+    <Button
+    variant="light"
+    color="brand"
+    size="xs"
+    radius="md"
+    leftSection={<IconPlus size={14} />}
+    loading={addingCourseId === course.courseId}
+    disabled={
+        selectionDisabled ||
+        (
+            addingCourseId !== null &&
+            addingCourseId !== course.courseId
+        )
+    }
+    onClick={() => onAdd(course.courseId)}
+    aria-label={`Add ${course.courseCode} to draft`}
+>
+    Add
+</Button>
+)}
                     </Group>
                 );
             })}

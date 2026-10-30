@@ -34,6 +34,7 @@ import {
     getAdvisingScheduleDetails,
     type AdvisingSchedule,
     type CreditSummary,
+    addMandatoryCourse,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 
@@ -50,6 +51,7 @@ const statusLabels = {
     ready_for_review: "Ready for Student Review",
     processed: "Processed",
 };
+
 
 function formatSavedTime(value: string): string {
     const date = new Date(value);
@@ -85,7 +87,8 @@ export function AdvisingCourseSelectionPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-
+    const [addingCourseId, setAddingCourseId] = useState<string | null>(null);
+const [addError, setAddError] = useState<string | null>(null);
     useEffect(() => {
         let cancelled = false;
 
@@ -185,6 +188,56 @@ const creditProgress =
 
 const exceedsBase =
     baseAllowedHours !== null && selectedHours > baseAllowedHours;
+
+async function handleAddMandatoryCourse(courseId: string) {
+    if (!data || isReadOnly || addingCourseId) return;
+
+    const targetStudentId = data.student.studentId;
+    const targetTermId = data.term._id;
+
+    setAddingCourseId(courseId);
+    setAddError(null);
+
+    try {
+        const updatedSchedule = await addMandatoryCourse(
+            targetStudentId,
+            targetTermId,
+            courseId,
+        );
+
+        const updatedSelectedHours = [
+            ...updatedSchedule.mandatoryCourses,
+            ...updatedSchedule.additionalCourses,
+        ].reduce((total, course) => total + course.creditHours, 0);
+
+        setData((current) => {
+            if (
+                !current ||
+                current.student.studentId !== targetStudentId ||
+                current.term._id !== targetTermId
+            ) {
+                return current;
+            }
+
+            return {
+                ...current,
+                schedule: updatedSchedule,
+                creditSummary: {
+                    ...current.creditSummary,
+                    selectedHours: updatedSelectedHours,
+                },
+            };
+        });
+    } catch (err) {
+        setAddError(
+            err instanceof Error
+                ? err.message
+                : "Unable to add the course.",
+        );
+    } finally {
+        setAddingCourseId(null);
+    }
+}
     return (
         <Stack gap={24}>
             {/* Keep back navigation close to the page heading. */}
@@ -219,7 +272,9 @@ const exceedsBase =
                             <Text size="sm" c="dimmed">
                                 · {data.student.studentId}
                             </Text>
-
+                            <Text size="sm" c="dimmed">
+    · Semester {data.student.currentSemester}
+</Text>
                             <Text size="sm" c="dimmed">
                                 · {data.term.name}
                             </Text>
@@ -331,19 +386,39 @@ const exceedsBase =
 
                                     <Divider />
 
-                                 {isReadOnly ? (
+                               {isReadOnly ? (
     <Text size="sm" c="dimmed">
         View the saved courses in Selected Courses.
         Course selection is unavailable for this schedule.
     </Text>
 ) : (
-    <MandatoryCoursesCard
-        key={data.student.studentId}
-        studentId={data.student.studentId}
-        selectedCourseIds={data.schedule.mandatoryCourses.map(
-            (course) => course.course,
+    <Stack gap="sm">
+        {addError && (
+            <Alert
+                color="red"
+                title="Course could not be added"
+                withCloseButton
+                onClose={() => setAddError(null)}
+            >
+                {addError}
+            </Alert>
         )}
-    />
+
+        <MandatoryCoursesCard
+            key={data.student.studentId}
+            studentId={data.student.studentId}
+            selectedCourseIds={data.schedule.mandatoryCourses.map(
+                (course) => course.course,
+            )}
+            addingCourseId={addingCourseId}
+            selectionDisabled={
+                data.creditSummary.baseAllowedHours === null
+            }
+            onAdd={(courseId) => {
+                void handleAddMandatoryCourse(courseId);
+            }}
+        />
+    </Stack>
 )}
                                 </Stack>
                             </Paper>
