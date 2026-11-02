@@ -304,7 +304,7 @@ export function ProfilePage() {
                                 </Box>
                                 <Box style={{ flex: 1 }}>
                                     <Text fz={14} fw={500} lh={1.3}>
-                                        Calendar integration
+                                        Google Calendar
                                     </Text>
                                     <Text fz={12} c="dimmed" lh={1.35}>
                                         {isStudent

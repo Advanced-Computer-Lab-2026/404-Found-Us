@@ -1,9 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useSearchParams } from "react-router";
+import { useSearchParams } from "react-router";
 import {
     Alert,
-    Anchor,
-    Badge,
     Box,
     Button,
     Center,
@@ -11,17 +9,11 @@ import {
     Loader,
     Modal,
     Paper,
-    SimpleGrid,
     Stack,
     Text,
     ThemeIcon,
 } from "@mantine/core";
-import {
-    IconBrandGoogle,
-    IconCalendarOff,
-    IconRefresh,
-    IconShieldLock,
-} from "@tabler/icons-react";
+import { IconAlertTriangle, IconBrandGoogle, IconCheck } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import {
@@ -29,255 +21,146 @@ import {
     getCalendarStatus,
     startCalendarConnection,
     syncCalendar,
+    type CalendarConnectionStatus,
     type CalendarIntegrationStatus,
-    type CalendarProviderStatus,
 } from "../api/calendar.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
+const PROVIDER = "google";
+const MODAL_STYLES = { title: { fontWeight: 600 } };
+
 type Feedback = { color: "green" | "red" | "orange"; message: string };
-
-type ConnectionState =
-    | "not_connected"
-    | "connecting"
-    | "connected"
-    | "syncing"
-    | "synced"
-    | "failed";
-
-const STATE_BADGES: Record<ConnectionState, { label: string; color: string }> = {
-    not_connected: { label: "Not Connected", color: "gray" },
-    connecting: { label: "Connecting", color: "brand" },
-    connected: { label: "Connected", color: "brand" },
-    syncing: { label: "Syncing", color: "brand" },
-    synced: { label: "Successfully Synced", color: "green" },
-    failed: { label: "Synchronization Failed", color: "red" },
-};
 
 // Short codes the server's OAuth callback sends the browser back with.
 const CALLBACK_ERRORS: Record<string, string> = {
-    denied: "You cancelled the connection, so no calendar was connected.",
-    scope: "Calendar access was not granted. Please connect again and leave the calendar permission ticked.",
-    state: "That connection attempt expired or could not be verified. Please try again.",
-    session: "Please sign in again, then connect your calendar.",
-    failed: "We could not finish connecting your calendar. Please try again.",
+    denied: "Connection cancelled.",
+    scope: "Calendar access is required. Please connect again and allow it.",
+    state: "That attempt expired. Please try again.",
+    session: "Please sign in again, then connect.",
+    failed: "Could not connect. Please try again.",
 };
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
-function formatDate(value: string | null): string {
-    if (!value) return "Not set";
-    return new Date(value).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
 function formatDateTime(value: string): string {
     return new Date(value).toLocaleString(undefined, {
         day: "numeric",
         month: "short",
-        year: "numeric",
         hour: "numeric",
         minute: "2-digit",
     });
 }
 
-function stateOf(
-    provider: CalendarProviderStatus,
-    connectingId: string | null,
-    syncingId: string | null,
-): ConnectionState {
-    const { connection } = provider;
-    if (connectingId === provider.id) return "connecting";
-    if (!connection) return "not_connected";
-    if (syncingId === provider.id || connection.syncing) return "syncing";
-    if (connection.needsReconnect || connection.lastSyncStatus === "failed") return "failed";
-    if (connection.lastSyncStatus === "success") return "synced";
-    return "connected";
+/** The one line that says where the sync stands, most important problem first. */
+function syncStatus(
+    connection: CalendarConnectionStatus,
+    syncing: boolean,
+    scheduleMessage: string | null,
+): { text: string; color: string } {
+    if (syncing) return { text: "Syncing...", color: "dimmed" };
+    if (connection.needsReconnect) {
+        return { text: "Google access expired.", color: "red" };
+    }
+    if (scheduleMessage) return { text: scheduleMessage, color: "dimmed" };
+    if (connection.lastSyncStatus === "failed") {
+        return { text: connection.lastSyncError ?? "Sync failed.", color: "red" };
+    }
+    if (!connection.lastSyncedAt) return { text: "Not synced yet", color: "dimmed" };
+    if (connection.upToDate === false) {
+        return { text: "Your schedule changed. Sync to update.", color: "orange.8" };
+    }
+    return { text: `Last synced ${formatDateTime(connection.lastSyncedAt)}`, color: "dimmed" };
 }
 
-function ScheduleSummary({ status }: { status: CalendarIntegrationStatus }) {
-    const { schedule, timeZone } = status;
-
-    if (!schedule.syncable) {
-        return (
-            <Alert color="orange" radius="lg" icon={<IconCalendarOff size={18} />} title="Nothing to sync yet">
-                {schedule.message}{" "}
-                <Anchor component={Link} to="/schedule" fw={600}>
-                    View my schedule
-                </Anchor>
-            </Alert>
-        );
-    }
-
-    const facts = [
-        { label: "Term", value: schedule.termName ?? "Current term" },
-        { label: "Weekly sessions", value: String(schedule.sessionCount) },
-        {
-            label: "Repeats during",
-            value: `${formatDate(schedule.teachingStart)} to ${formatDate(schedule.teachingEnd)}`,
-        },
-        { label: "Time zone", value: timeZone },
-    ];
-
+function NotConnectedCard({ available, onConnect }: { available: boolean; onConnect: () => void }) {
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={14}>
-                <Text fz={16} fw={600}>
-                    Your processed schedule
+        <Stack align="center" gap={16} py={16}>
+            <ThemeIcon variant="light" color="brand" size={56} radius="xl">
+                <IconBrandGoogle size={28} />
+            </ThemeIcon>
+            <Text fz={15} ta="center">
+                Add your classes to Google Calendar.
+            </Text>
+            <Button color="brand" size="md" disabled={!available} onClick={onConnect}>
+                Connect Google Calendar
+            </Button>
+            {!available && (
+                <Text fz={13} c="dimmed">
+                    Not available yet.
                 </Text>
-                <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing={16}>
-                    {facts.map((fact) => (
-                        <Box key={fact.label}>
-                            <Text fz={12} c="dimmed">
-                                {fact.label}
-                            </Text>
-                            <Text fz={14} fw={500}>
-                                {fact.value}
-                            </Text>
-                        </Box>
-                    ))}
-                </SimpleGrid>
-            </Stack>
-        </Paper>
-    );
-}
-
-function ProviderDetails({ provider }: { provider: CalendarProviderStatus }) {
-    const { connection } = provider;
-
-    if (!provider.available && !connection) {
-        return (
-            <Text fz={14} c="dimmed">
-                Google Calendar has not been set up by the university yet.
-            </Text>
-        );
-    }
-    if (!connection) {
-        return (
-            <Text fz={14} c="dimmed">
-                Connect your Google account to add your lectures, tutorials and labs to a
-                dedicated calendar.
-            </Text>
-        );
-    }
-
-    return (
-        <Stack gap={4}>
-            <Text fz={14}>
-                Connected as <b>{connection.accountEmail ?? "your account"}</b>
-            </Text>
-            <Text fz={13} c="dimmed">
-                {connection.lastSyncedAt
-                    ? `Last successful sync: ${formatDateTime(connection.lastSyncedAt)}`
-                    : "Not synced yet"}
-                {connection.eventCount > 0 &&
-                    ` · ${connection.eventCount} recurring ${connection.eventCount === 1 ? "event" : "events"}`}
-            </Text>
+            )}
         </Stack>
     );
 }
 
-function ProviderCard({
-    provider,
-    state,
+function ConnectedCard({
+    connection,
     canSync,
-    busy,
-    onConnect,
+    syncing,
+    scheduleMessage,
     onSync,
+    onReconnect,
     onDisconnect,
 }: {
-    provider: CalendarProviderStatus;
-    state: ConnectionState;
+    connection: CalendarConnectionStatus;
     canSync: boolean;
-    busy: boolean;
-    onConnect: () => void;
+    syncing: boolean;
+    scheduleMessage: string | null;
     onSync: () => void;
+    onReconnect: () => void;
     onDisconnect: () => void;
 }) {
-    const { connection } = provider;
-    const badge = STATE_BADGES[state];
+    const hasProblem = connection.needsReconnect || connection.lastSyncStatus === "failed";
+    const status = syncStatus(connection, syncing, scheduleMessage);
 
     return (
-        <Paper radius="xl" p={24} withBorder={Boolean(connection)} h="100%">
-            <Stack gap={16} h="100%">
-                <Group justify="space-between" align="flex-start" gap={12}>
-                    <Group gap={12} wrap="nowrap">
-                        <ThemeIcon variant="light" color={connection ? "brand" : "gray"} size={44} radius="md">
-                            <IconBrandGoogle size={22} />
-                        </ThemeIcon>
-                        <Text fz={16} fw={600} lh={1.3}>
-                            {provider.label}
-                        </Text>
-                    </Group>
-                    <Badge variant="light" color={badge.color} style={{ flexShrink: 0 }}>
-                        {badge.label}
-                    </Badge>
-                </Group>
-
-                <ProviderDetails provider={provider} />
-
-                {connection?.needsReconnect && (
-                    <Alert color="red" radius="lg" p="sm">
-                        {connection.lastSyncError ??
-                            "Your calendar permission has expired or was revoked. Please reconnect."}
-                    </Alert>
-                )}
-                {connection && !connection.needsReconnect && state === "failed" && (
-                    <Alert color="red" radius="lg" p="sm">
-                        {connection.lastSyncError ?? "The last sync did not finish."} Your calendar
-                        may be out of date. Please try again.
-                    </Alert>
-                )}
-                {state === "synced" && connection?.upToDate === false && (
-                    <Alert color="orange" radius="lg" p="sm">
-                        Your schedule has changed since the last sync. Sync again to update your
-                        calendar.
-                    </Alert>
-                )}
-                {state === "synced" && connection?.upToDate === true && (
-                    <Text fz={13} c="green.8" fw={500}>
-                        Your calendar matches your latest schedule.
+        <Stack gap={20}>
+            <Group gap={14} wrap="nowrap" align="flex-start">
+                <ThemeIcon
+                    variant="light"
+                    color={hasProblem ? "red" : "green"}
+                    size={44}
+                    radius="xl"
+                    style={{ flexShrink: 0 }}
+                >
+                    {hasProblem ? <IconAlertTriangle size={22} /> : <IconCheck size={22} />}
+                </ThemeIcon>
+                <Box style={{ minWidth: 0 }}>
+                    <Text fz={16} fw={600} lh={1.3}>
+                        Google Calendar connected
                     </Text>
-                )}
+                    {connection.accountEmail && (
+                        <Text fz={13} c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                            {connection.accountEmail}
+                        </Text>
+                    )}
+                    <Text fz={13} c={status.color} mt={4} role="status">
+                        {status.text}
+                    </Text>
+                </Box>
+            </Group>
 
-                <Group gap={10} mt="auto">
-                    {(!connection || connection.needsReconnect) && (
-                        <Button
-                            color="brand"
-                            disabled={!provider.available || busy}
-                            loading={state === "connecting"}
-                            onClick={onConnect}
-                        >
-                            {connection ? "Reconnect" : "Connect"}
-                        </Button>
-                    )}
-                    {connection && !connection.needsReconnect && (
-                        <Button
-                            color="brand"
-                            leftSection={<IconRefresh size={16} />}
-                            disabled={!canSync || busy}
-                            loading={state === "syncing"}
-                            onClick={onSync}
-                        >
-                            {connection.lastSyncStatus === "never" ? "Sync schedule" : "Sync again"}
-                        </Button>
-                    )}
-                    {connection && (
-                        <Button variant="default" disabled={busy} onClick={onDisconnect}>
-                            Disconnect
-                        </Button>
-                    )}
-                </Group>
-            </Stack>
-        </Paper>
+            <Group gap={10}>
+                {connection.needsReconnect ? (
+                    <Button color="brand" onClick={onReconnect}>
+                        Reconnect
+                    </Button>
+                ) : (
+                    <Button color="brand" disabled={!canSync} loading={syncing} onClick={onSync}>
+                        Sync Now
+                    </Button>
+                )}
+                <Button variant="subtle" color="gray" disabled={syncing} onClick={onDisconnect}>
+                    Disconnect
+                </Button>
+            </Group>
+        </Stack>
     );
 }
 
-/** Req 116: connect a calendar account and sync the processed schedule to it. */
+/** Req 116: connect Google Calendar and sync the processed schedule to it. */
 export function CalendarIntegrationPage() {
     const { user } = useAuth();
     const allowed = user?.role === "Normal Student" || user?.role === "Advising Student";
@@ -287,20 +170,14 @@ export function CalendarIntegrationPage() {
     const [loadError, setLoadError] = useState<string | null>(null);
     const [feedback, setFeedback] = useState<Feedback | null>(() => {
         const failed = params.get("calendarError");
-        if (failed) {
-            return { color: "red", message: CALLBACK_ERRORS[failed] ?? CALLBACK_ERRORS.failed! };
-        }
-        if (params.get("calendarConnected")) {
-            return {
-                color: "green",
-                message: "Your calendar is connected. Sync your schedule to add your classes to it.",
-            };
-        }
-        return null;
+        return failed
+            ? { color: "red", message: CALLBACK_ERRORS[failed] ?? CALLBACK_ERRORS.failed! }
+            : null;
     });
-    const [connectingId, setConnectingId] = useState<string | null>(null);
-    const [syncingId, setSyncingId] = useState<string | null>(null);
-    const [disconnecting, setDisconnecting] = useState<CalendarProviderStatus | null>(null);
+    const [privacyOpen, setPrivacyOpen] = useState(false);
+    const [redirecting, setRedirecting] = useState(false);
+    const [syncing, setSyncing] = useState(false);
+    const [disconnectOpen, setDisconnectOpen] = useState(false);
     const [removing, setRemoving] = useState(false);
 
     const refresh = useCallback(async () => {
@@ -329,48 +206,48 @@ export function CalendarIntegrationPage() {
         }
     }, [params, setParams]);
 
-    async function handleConnect(provider: CalendarProviderStatus) {
-        setConnectingId(provider.id);
+    async function handleContinueWithGoogle() {
+        setRedirecting(true);
         setFeedback(null);
         try {
-            const { authorizationUrl } = await startCalendarConnection(provider.id);
-            // Leaves for the provider's own sign-in page, so "Connecting" stays on.
+            const { authorizationUrl } = await startCalendarConnection(PROVIDER);
+            // Leaves for Google's own sign-in page, so the button keeps loading.
             window.location.assign(authorizationUrl);
         } catch (err) {
-            setConnectingId(null);
+            setRedirecting(false);
+            setPrivacyOpen(false);
             setFeedback({ color: "red", message: errorMessage(err) });
         }
     }
 
-    async function handleSync(provider: CalendarProviderStatus) {
-        setSyncingId(provider.id);
+    async function handleSync() {
+        setSyncing(true);
         setFeedback(null);
         try {
-            const { connection } = await syncCalendar(provider.id);
-            setFeedback({
-                color: "green",
-                message: `Your schedule is on ${provider.label}: ${connection.eventCount} recurring ${connection.eventCount === 1 ? "event" : "events"} in the "University schedule" calendar.`,
-            });
+            await syncCalendar(PROVIDER);
+            setFeedback({ color: "green", message: "Schedule synced to Google Calendar." });
         } catch (err) {
-            setFeedback({ color: "red", message: errorMessage(err) });
+            // 502 means the sync itself failed, which the card already explains.
+            if (!(err instanceof ApiError && err.status === 502)) {
+                setFeedback({ color: "red", message: errorMessage(err) });
+            }
         } finally {
             await refresh().catch(() => undefined);
-            setSyncingId(null);
+            setSyncing(false);
         }
     }
 
     async function handleDisconnect() {
-        if (!disconnecting) return;
-        const provider = disconnecting;
         setRemoving(true);
         try {
-            const result = await disconnectCalendar(provider.id);
+            const result = await disconnectCalendar(PROVIDER);
             setFeedback(
                 result.calendarRemoved
-                    ? { color: "green", message: `${provider.label} was disconnected and the "University schedule" calendar was removed.` }
+                    ? { color: "green", message: "Google Calendar disconnected." }
                     : {
                           color: "orange",
-                          message: `${provider.label} was disconnected, but we could not remove the "University schedule" calendar. You can delete it from your calendar settings.`,
+                          message:
+                              'Disconnected, but the "University schedule" calendar is still in your Google account. You can delete it there.',
                       },
             );
             await refresh();
@@ -378,95 +255,120 @@ export function CalendarIntegrationPage() {
             setFeedback({ color: "red", message: errorMessage(err) });
         } finally {
             setRemoving(false);
-            setDisconnecting(null);
+            setDisconnectOpen(false);
         }
     }
 
-    const busy = connectingId !== null || syncingId !== null;
+    const google = status?.providers.find((provider) => provider.id === PROVIDER);
+    const connection = google?.connection;
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Calendar integration"
-                subtitle="Keep your lectures, tutorials and labs in your own calendar"
-            />
+            <AppHeader title="Google Calendar" subtitle="Sync your schedule to your calendar" />
 
-            {!allowed && (
-                <Paper radius="xl" p={32}>
-                    <Text fw={600}>Calendar integration is for students</Text>
-                    <Text fz={14} c="dimmed">
-                        Only normal and advising students can sync a processed schedule.
-                    </Text>
-                </Paper>
-            )}
+            <Stack gap={16} w="100%" maw={520} mx="auto">
+                {loadError && <Alert color="red">{loadError}</Alert>}
+                {feedback && (
+                    <Alert
+                        color={feedback.color}
+                        radius="lg"
+                        withCloseButton
+                        closeButtonLabel="Dismiss"
+                        onClose={() => setFeedback(null)}
+                    >
+                        {feedback.message}
+                    </Alert>
+                )}
 
-            {loadError && <Alert color="red">{loadError}</Alert>}
-            {feedback && (
-                <Alert color={feedback.color} withCloseButton onClose={() => setFeedback(null)} radius="lg">
-                    {feedback.message}
-                </Alert>
-            )}
+                {!allowed && (
+                    <Paper radius="xl" p={32}>
+                        <Text ta="center" c="dimmed">
+                            Available to students only.
+                        </Text>
+                    </Paper>
+                )}
 
-            {allowed && !status && !loadError && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+                {allowed && !status && !loadError && (
+                    <Center py={40}>
+                        <Loader color="brand" />
+                    </Center>
+                )}
 
-            {status && (
-                <>
-                    <ScheduleSummary status={status} />
-
-                    <SimpleGrid cols={{ base: 1, md: 2 }} spacing={20}>
-                        {status.providers.map((provider) => (
-                            <ProviderCard
-                                key={provider.id}
-                                provider={provider}
-                                state={stateOf(provider, connectingId, syncingId)}
-                                canSync={status.schedule.syncable && provider.available}
-                                busy={busy}
-                                onConnect={() => void handleConnect(provider)}
-                                onSync={() => void handleSync(provider)}
-                                onDisconnect={() => setDisconnecting(provider)}
+                {google && (
+                    <Paper radius="xl" p={{ base: 20, sm: 28 }}>
+                        {connection ? (
+                            <ConnectedCard
+                                connection={connection}
+                                canSync={Boolean(status?.schedule.syncable) && google.available}
+                                syncing={syncing}
+                                scheduleMessage={status?.schedule.message ?? null}
+                                onSync={() => void handleSync()}
+                                onReconnect={() => setPrivacyOpen(true)}
+                                onDisconnect={() => setDisconnectOpen(true)}
                             />
-                        ))}
-
-                        <Paper radius="xl" p={24} h="100%">
-                            <Group gap={14} align="flex-start" wrap="nowrap">
-                                <ThemeIcon variant="light" color="brand" size={40} radius="md">
-                                    <IconShieldLock size={20} />
-                                </ThemeIcon>
-                                <Stack gap={4}>
-                                    <Text fz={14} fw={600}>
-                                        Your account stays private
-                                    </Text>
-                                    <Text fz={13} c="dimmed">
-                                        You sign in on Google's own page, so we never see or store
-                                        your calendar password. We add your classes to a separate
-                                        "University schedule" calendar and cannot read your personal
-                                        events. Disconnecting removes that calendar and our access.
-                                    </Text>
-                                </Stack>
-                            </Group>
-                        </Paper>
-                    </SimpleGrid>
-                </>
-            )}
+                        ) : (
+                            <NotConnectedCard
+                                available={google.available}
+                                onConnect={() => setPrivacyOpen(true)}
+                            />
+                        )}
+                    </Paper>
+                )}
+            </Stack>
 
             <Modal
-                opened={disconnecting !== null}
-                onClose={() => setDisconnecting(null)}
-                title={`Disconnect ${disconnecting?.label ?? "calendar"}?`}
+                opened={privacyOpen}
+                onClose={() => setPrivacyOpen(false)}
+                title="Your account stays private."
                 centered
+                radius="lg"
+                size="sm"
+                styles={MODAL_STYLES}
+                closeButtonProps={{ "aria-label": "Close" }}
+                closeOnClickOutside={!redirecting}
+                closeOnEscape={!redirecting}
+                withCloseButton={!redirecting}
             >
-                <Stack gap={16}>
+                <Stack gap={20}>
                     <Text fz={14}>
-                        This removes the "University schedule" calendar and all of its events from
-                        your account, and ends our access. Your personal events are not affected. You
-                        can connect again at any time.
+                        Connect securely using Google. We never ask for or store your Google
+                        password.
                     </Text>
-                    <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setDisconnecting(null)}>
+                    <Group justify="flex-end" gap={10}>
+                        <Button
+                            variant="default"
+                            disabled={redirecting}
+                            onClick={() => setPrivacyOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            color="brand"
+                            loading={redirecting}
+                            onClick={() => void handleContinueWithGoogle()}
+                        >
+                            Continue with Google
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={disconnectOpen}
+                onClose={() => setDisconnectOpen(false)}
+                title="Disconnect Google Calendar?"
+                centered
+                radius="lg"
+                size="sm"
+                styles={MODAL_STYLES}
+                closeButtonProps={{ "aria-label": "Close" }}
+            >
+                <Stack gap={20}>
+                    <Text fz={14}>
+                        This removes the "University schedule" calendar from your Google account.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setDisconnectOpen(false)}>
                             Cancel
                         </Button>
                         <Button color="red" loading={removing} onClick={() => void handleDisconnect()}>
