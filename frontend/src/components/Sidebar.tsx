@@ -14,6 +14,7 @@ import {
     IconSchool,
     IconLayoutDashboard,
     IconCalendar,
+    IconCalendarShare,
     IconBook,
     IconArrowsLeftRight,
     IconCertificate,
@@ -40,6 +41,7 @@ interface NavItem {
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
+    { label: "Calendar integration", to: "/calendar-integration", icon: IconCalendarShare },
     { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },

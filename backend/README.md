@@ -66,6 +66,17 @@ advising1@student.guc.edu.eg  ->  you+advising1-student-guc-edu-eg@gmail.com
 
 For the redirected mail to arrive, the test domain must accept plus-addressed mail. With Cloudflare Email Routing, add a **catch-all address** under *Email → Email Routing → Routing rules* that forwards to your real inbox, and make sure that destination is verified. Without the catch-all, Cloudflare accepts the message and silently discards it, which looks like the email was sent but never arrived. Check the Email Routing logs if a test OTP doesn't show up.
 
+## Calendar Sync
+
+Normal and advising students can connect a Google account and sync their processed schedule (Req 116). See `src/modules/calendar`. To enable it:
+
+1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
+2. Configure the OAuth consent screen and add the scopes `openid`, `email` and `https://www.googleapis.com/auth/calendar.app.created`. While the app is in Testing, add each test student's Google account as a test user.
+3. Create an OAuth client of type **Web application** with the authorized redirect URI `http://localhost:5000/api/calendar/google/callback` (adjust for your port or host).
+4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CALENDAR_TOKEN_KEY` in `.env` as described in `.env.example`, then restart the server.
+
+`calendar.app.created` only reaches calendars this app created, so schedules go to a dedicated "University schedule" calendar and personal events stay private. Passwords never reach the platform. Tokens are stored encrypted with AES-256-GCM and removed on disconnect.
+
 ## Tests
 
 ```bash

@@ -288,34 +288,39 @@ export function ProfilePage() {
                                 your calendar password.
                             </Text>
                             <Divider />
-                            {["Google Calendar", "Microsoft Outlook"].map((provider) => (
-                                <Flex key={provider} align="center" gap={12}>
-                                    <Box
-                                        bg="gray.0"
-                                        w={40}
-                                        h={40}
-                                        style={{
-                                            borderRadius: 12,
-                                            display: "flex",
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                        }}
-                                    >
-                                        <IconCalendar size={20} />
-                                    </Box>
-                                    <Box style={{ flex: 1 }}>
-                                        <Text fz={14} fw={500} lh={1.3}>
-                                            {provider}
-                                        </Text>
-                                        <Text fz={12} c="dimmed" lh={1.35}>
-                                            Not connected
-                                        </Text>
-                                    </Box>
-                                    <Button variant="default" size="xs" disabled>
-                                        Connect
-                                    </Button>
-                                </Flex>
-                            ))}
+                            <Flex align="center" gap={12}>
+                                <Box
+                                    bg="gray.0"
+                                    w={40}
+                                    h={40}
+                                    style={{
+                                        borderRadius: 12,
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                    }}
+                                >
+                                    <IconCalendar size={20} />
+                                </Box>
+                                <Box style={{ flex: 1 }}>
+                                    <Text fz={14} fw={500} lh={1.3}>
+                                        Calendar integration
+                                    </Text>
+                                    <Text fz={12} c="dimmed" lh={1.35}>
+                                        {isStudent
+                                            ? "Connect and manage your calendar"
+                                            : "Available to students"}
+                                    </Text>
+                                </Box>
+                                <Button
+                                    variant="default"
+                                    size="xs"
+                                    disabled={!isStudent}
+                                    onClick={() => navigate("/calendar-integration")}
+                                >
+                                    Manage
+                                </Button>
+                            </Flex>
                         </Stack>
                     </Paper>
                 </Stack>
