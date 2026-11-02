@@ -240,6 +240,7 @@ describe("Calendar integration (Req 116)", () => {
                 { courseCode: "CSEN 501", courseName: "Databases", sessionType: "lab", slotCount: 1 },
             ],
             meetings: MEETINGS,
+            meetingsSourcedFromOfferings: true,
         });
     });
 
@@ -386,8 +387,7 @@ describe("Calendar integration (Req 116)", () => {
                 const agent = await login();
                 const status = await agent.get("/api/calendar");
                 expect(status.body.providers).toEqual([
-                    expect.objectContaining({ id: "google", available: false, comingSoon: false }),
-                    expect.objectContaining({ id: "microsoft", available: false, comingSoon: true }),
+                    expect.objectContaining({ id: "google", available: false }),
                 ]);
                 expect((await agent.post("/api/calendar/google/connect")).status).toBe(503);
             } finally {
@@ -620,6 +620,64 @@ describe("Calendar integration (Req 116)", () => {
                 start: { dateTime: "2026-10-05T11:45:00", timeZone: "Africa/Cairo" },
             });
             expect(event!.description).toContain("Instructor: Dr. Template Lecturer");
+        });
+
+        it("syncs an older advising schedule from offerings, as My schedule shows it", async () => {
+            const course = await Course.create({
+                courseCode: `CALO ${counter}`,
+                courseName: "Offering Course",
+                creditHours: 4,
+                courseType: "core",
+                faculty: "MET",
+                recommendedSemester: 5,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            });
+            await CourseOffering.create({
+                course: course._id,
+                term: termId,
+                assignedInstructors: [],
+                eligibleGroups: [],
+                isPublished: true,
+                slots: [
+                    {
+                        id: new mongoose.Types.ObjectId(),
+                        type: "Lecture",
+                        groupNumber: "1",
+                        day: "Wednesday",
+                        startTime: "12:00",
+                        endTime: "13:30",
+                        room: "H3",
+                        maxCapacity: 30,
+                        assignedCount: 1,
+                    },
+                ],
+            });
+            await StudentSchedule.updateOne(
+                { studentId, termId },
+                {
+                    $set: {
+                        meetingsSourcedFromOfferings: false,
+                        registeredCourses: [
+                            {
+                                courseCode: course.courseCode,
+                                courseName: course.courseName,
+                                creditHours: 4,
+                            },
+                        ],
+                        requiredSessions: [],
+                    },
+                },
+            );
+
+            const agent = await login();
+            await connect(agent);
+            expect((await agent.post("/api/calendar/google/sync")).status).toBe(200);
+
+            const [event, ...others] = google.allEvents();
+            expect(others).toEqual([]);
+            expect(event!.summary).toContain(course.courseCode);
+            expect(event!.location).toBe("H3");
         });
 
         it("refuses a schedule that is not processed, without calling Google", async () => {

@@ -15,7 +15,7 @@ import {
     syncConnection,
     type SyncableSchedule,
 } from "./calendarSync.js";
-import { PLANNED_PROVIDERS, findProvider, listProviders } from "./providers/index.js";
+import { findProvider, listProviders } from "./providers/index.js";
 import { CalendarProviderError, type CalendarProvider } from "./providers/types.js";
 import { encryptToken } from "./tokenCrypto.js";
 
@@ -91,7 +91,6 @@ calendarRouter.get("/", requireAuth, async (req, res, next) => {
                     id: provider.id,
                     label: provider.label,
                     available: provider.isConfigured(),
-                    comingSoon: false,
                     connection: connection
                         ? presentConnection(
                               connection,
@@ -115,15 +114,7 @@ calendarRouter.get("/", requireAuth, async (req, res, next) => {
                 teachingEnd: schedule?.term.teachingEnd ?? null,
                 sessionCount: schedule?.events.length ?? 0,
             },
-            providers: [
-                ...providers,
-                ...PLANNED_PROVIDERS.map((provider) => ({
-                    ...provider,
-                    available: false,
-                    comingSoon: true,
-                    connection: null,
-                })),
-            ],
+            providers,
         });
     } catch (error) {
         next(error);

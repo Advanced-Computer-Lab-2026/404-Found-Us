@@ -1,8 +1,4 @@
-/**
- * What the sync needs from an external calendar. Adding Microsoft Outlook means
- * writing one more implementation of CalendarProvider and registering it in
- * providers/index.ts; the routes, models and sync logic stay as they are.
- */
+/** What the sync needs from an external calendar. Google Calendar is the one implementation. */
 export interface CalendarEventPayload {
     summary: string;
     description: string;

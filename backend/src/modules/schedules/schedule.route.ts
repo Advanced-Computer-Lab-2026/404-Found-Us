@@ -1026,7 +1026,7 @@ function populatedInstructorName(value: unknown): string | undefined {
     return undefined;
 }
 
-async function syncAdvisingScheduleFromOfferings(
+export async function syncAdvisingScheduleFromOfferings(
     schedule: StudentScheduleDocument,
     termId: InstanceType<typeof AcademicTerm>["_id"],
 ): Promise<void> {

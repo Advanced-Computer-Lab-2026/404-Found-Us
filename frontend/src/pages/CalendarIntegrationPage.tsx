@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
     Alert,
@@ -18,8 +18,6 @@ import {
 } from "@mantine/core";
 import {
     IconBrandGoogle,
-    IconBrandWindows,
-    IconCalendar,
     IconCalendarOff,
     IconRefresh,
     IconShieldLock,
@@ -53,11 +51,6 @@ const STATE_BADGES: Record<ConnectionState, { label: string; color: string }> = 
     syncing: { label: "Syncing", color: "brand" },
     synced: { label: "Successfully Synced", color: "green" },
     failed: { label: "Synchronization Failed", color: "red" },
-};
-
-const PROVIDER_ICONS: Record<string, ReactNode> = {
-    google: <IconBrandGoogle size={22} />,
-    microsoft: <IconBrandWindows size={22} />,
 };
 
 // Short codes the server's OAuth callback sends the browser back with.
@@ -156,25 +149,18 @@ function ScheduleSummary({ status }: { status: CalendarIntegrationStatus }) {
 function ProviderDetails({ provider }: { provider: CalendarProviderStatus }) {
     const { connection } = provider;
 
-    if (provider.comingSoon) {
-        return (
-            <Text fz={14} c="dimmed">
-                Support for this calendar is planned.
-            </Text>
-        );
-    }
     if (!provider.available && !connection) {
         return (
             <Text fz={14} c="dimmed">
-                This calendar has not been set up by the university yet.
+                Google Calendar has not been set up by the university yet.
             </Text>
         );
     }
     if (!connection) {
         return (
             <Text fz={14} c="dimmed">
-                Connect your account to add your lectures, tutorials and labs to a dedicated
-                calendar.
+                Connect your Google account to add your lectures, tutorials and labs to a
+                dedicated calendar.
             </Text>
         );
     }
@@ -216,26 +202,20 @@ function ProviderCard({
     const badge = STATE_BADGES[state];
 
     return (
-        <Paper radius="xl" p={24} withBorder={Boolean(connection)}>
+        <Paper radius="xl" p={24} withBorder={Boolean(connection)} h="100%">
             <Stack gap={16} h="100%">
                 <Group justify="space-between" align="flex-start" gap={12}>
                     <Group gap={12} wrap="nowrap">
                         <ThemeIcon variant="light" color={connection ? "brand" : "gray"} size={44} radius="md">
-                            {PROVIDER_ICONS[provider.id] ?? <IconCalendar size={22} />}
+                            <IconBrandGoogle size={22} />
                         </ThemeIcon>
                         <Text fz={16} fw={600} lh={1.3}>
                             {provider.label}
                         </Text>
                     </Group>
-                    {provider.comingSoon ? (
-                        <Badge variant="light" color="gray" style={{ flexShrink: 0 }}>
-                            Coming soon
-                        </Badge>
-                    ) : (
-                        <Badge variant="light" color={badge.color} style={{ flexShrink: 0 }}>
-                            {badge.label}
-                        </Badge>
-                    )}
+                    <Badge variant="light" color={badge.color} style={{ flexShrink: 0 }}>
+                        {badge.label}
+                    </Badge>
                 </Group>
 
                 <ProviderDetails provider={provider} />
@@ -264,36 +244,34 @@ function ProviderCard({
                     </Text>
                 )}
 
-                {!provider.comingSoon && (
-                    <Group gap={10} mt="auto">
-                        {(!connection || connection.needsReconnect) && (
-                            <Button
-                                color="brand"
-                                disabled={!provider.available || busy}
-                                loading={state === "connecting"}
-                                onClick={onConnect}
-                            >
-                                {connection ? "Reconnect" : "Connect"}
-                            </Button>
-                        )}
-                        {connection && !connection.needsReconnect && (
-                            <Button
-                                color="brand"
-                                leftSection={<IconRefresh size={16} />}
-                                disabled={!canSync || busy}
-                                loading={state === "syncing"}
-                                onClick={onSync}
-                            >
-                                {connection.lastSyncStatus === "never" ? "Sync schedule" : "Sync again"}
-                            </Button>
-                        )}
-                        {connection && (
-                            <Button variant="default" disabled={busy} onClick={onDisconnect}>
-                                Disconnect
-                            </Button>
-                        )}
-                    </Group>
-                )}
+                <Group gap={10} mt="auto">
+                    {(!connection || connection.needsReconnect) && (
+                        <Button
+                            color="brand"
+                            disabled={!provider.available || busy}
+                            loading={state === "connecting"}
+                            onClick={onConnect}
+                        >
+                            {connection ? "Reconnect" : "Connect"}
+                        </Button>
+                    )}
+                    {connection && !connection.needsReconnect && (
+                        <Button
+                            color="brand"
+                            leftSection={<IconRefresh size={16} />}
+                            disabled={!canSync || busy}
+                            loading={state === "syncing"}
+                            onClick={onSync}
+                        >
+                            {connection.lastSyncStatus === "never" ? "Sync schedule" : "Sync again"}
+                        </Button>
+                    )}
+                    {connection && (
+                        <Button variant="default" disabled={busy} onClick={onDisconnect}>
+                            Disconnect
+                        </Button>
+                    )}
+                </Group>
             </Stack>
         </Paper>
     );
@@ -452,26 +430,26 @@ export function CalendarIntegrationPage() {
                                 onDisconnect={() => setDisconnecting(provider)}
                             />
                         ))}
-                    </SimpleGrid>
 
-                    <Paper radius="xl" p={24}>
-                        <Group gap={14} align="flex-start" wrap="nowrap">
-                            <ThemeIcon variant="light" color="brand" size={40} radius="md">
-                                <IconShieldLock size={20} />
-                            </ThemeIcon>
-                            <Stack gap={4}>
-                                <Text fz={14} fw={600}>
-                                    Your account stays private
-                                </Text>
-                                <Text fz={13} c="dimmed">
-                                    You sign in on the provider's own page, so we never see or store
-                                    your calendar password. We add your classes to a separate
-                                    "University schedule" calendar and cannot read your personal
-                                    events. Disconnecting removes that calendar and our access.
-                                </Text>
-                            </Stack>
-                        </Group>
-                    </Paper>
+                        <Paper radius="xl" p={24} h="100%">
+                            <Group gap={14} align="flex-start" wrap="nowrap">
+                                <ThemeIcon variant="light" color="brand" size={40} radius="md">
+                                    <IconShieldLock size={20} />
+                                </ThemeIcon>
+                                <Stack gap={4}>
+                                    <Text fz={14} fw={600}>
+                                        Your account stays private
+                                    </Text>
+                                    <Text fz={13} c="dimmed">
+                                        You sign in on Google's own page, so we never see or store
+                                        your calendar password. We add your classes to a separate
+                                        "University schedule" calendar and cannot read your personal
+                                        events. Disconnecting removes that calendar and our access.
+                                    </Text>
+                                </Stack>
+                            </Group>
+                        </Paper>
+                    </SimpleGrid>
                 </>
             )}
 

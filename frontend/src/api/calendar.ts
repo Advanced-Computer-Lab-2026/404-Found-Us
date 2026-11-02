@@ -18,7 +18,6 @@ export interface CalendarProviderStatus {
     label: string;
     /** False when the server has no credentials for it yet. */
     available: boolean;
-    comingSoon: boolean;
     connection: CalendarConnectionStatus | null;
 }
 

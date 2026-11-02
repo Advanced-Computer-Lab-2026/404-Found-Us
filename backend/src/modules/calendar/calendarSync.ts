@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import { applyAssignedStandardSchedule } from "../schedules/applyAssignedStandardSchedule.js";
+import { syncAdvisingScheduleFromOfferings } from "../schedules/schedule.route.js";
 import { loadOwnVisibleSchedule } from "../schedules/scheduleQueries.js";
 import type { AcademicTermDocument } from "../terms/AcademicTerm.js";
 import type { UserDocument } from "../users/User.js";
@@ -57,6 +58,15 @@ export async function loadSyncableSchedule(student: UserDocument): Promise<Synca
             409,
             "The teaching period for this term has not been set yet.",
         );
+    }
+
+    // Same one-time rebuild GET /schedules/me does, so both show the same sessions.
+    if (
+        student.role === "Advising Student" &&
+        schedule.kind === "advising" &&
+        !schedule.meetingsSourcedFromOfferings
+    ) {
+        await syncAdvisingScheduleFromOfferings(schedule, term._id);
     }
 
     try {
