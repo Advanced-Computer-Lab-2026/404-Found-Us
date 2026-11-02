@@ -14,10 +14,15 @@ import {
     Text,
     Title,
     Tooltip,
+    Tabs,
+Table,
+TextInput,
 } from "@mantine/core";
 import {
     IconArrowLeft,
     IconChevronRight,
+    IconSearch,
+    IconLock,
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../../components/AppHeader.tsx";
@@ -35,6 +40,9 @@ import {
     type AdvisingSchedule,
     type CreditSummary,
     addMandatoryCourse,
+    getEligibleAdditionalCourses,
+addAdditionalCourse,
+type EligibleAdditionalCoursesResponse,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 
@@ -83,12 +91,23 @@ export function AdvisingCourseSelectionPage() {
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
 
+    const [activeTab, setActiveTab] = useState<string | null>("mandatory");
     const [data, setData] = useState<PageData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [addingCourseId, setAddingCourseId] = useState<string | null>(null);
 const [addError, setAddError] = useState<string | null>(null);
+const [additionalOptions, setAdditionalOptions] =
+    useState<EligibleAdditionalCoursesResponse | null>(null);
+const [additionalLoading, setAdditionalLoading] = useState(true);
+const [additionalError, setAdditionalError] = useState<string | null>(null);
+const [additionalSearch, setAdditionalSearch] = useState("");
+const [additionalAttempt, setAdditionalAttempt] = useState(0);
+
+const loadedStudentId = data?.student.studentId;
+const loadedTermId = data?.term._id;
+const scheduleUpdatedAt = data?.schedule.updatedAt;
     useEffect(() => {
         let cancelled = false;
 
@@ -157,6 +176,64 @@ if (!cancelled) {
         };
     }, [studentId, termId, attempt]);
 
+    useEffect(() => {
+        let cancelled = false;
+        setAdditionalOptions(null);
+        setAdditionalError(null);
+        if (!loadedStudentId || !loadedTermId) {
+            setAdditionalLoading(false);
+            return;
+        }
+        const targetStudent = loadedStudentId;
+        const targetTerm = loadedTermId;
+        setAdditionalLoading(true);
+        async function loadOptions() {
+            try {
+                const options = await getEligibleAdditionalCourses(targetStudent, targetTerm);
+                if (!cancelled) setAdditionalOptions(options);
+            } catch (err) {
+                if (!cancelled) setAdditionalError(
+                    err instanceof Error ? err.message : "Unable to load additional courses.",
+                );
+            } finally {
+                if (!cancelled) setAdditionalLoading(false);
+            }
+        }
+        void loadOptions();
+        return () => { cancelled = true; };
+    }, [loadedStudentId, loadedTermId, scheduleUpdatedAt, additionalAttempt]);
+
+    const mandatoryOutstanding =
+        (additionalOptions?.unselectedMandatoryCourseIds.length ?? 0) > 0;
+   const selectedAdditionalIds = new Set(
+    data?.schedule.additionalCourses.map((course) => course.course) ?? [],
+);
+
+const additionalCourseRows = [
+    ...(additionalOptions?.courses ?? [])
+        .filter((course) => !selectedAdditionalIds.has(course._id))
+        .map((course) => ({
+            ...course,
+            isAdded: false,
+        })),
+    ...(data?.schedule.additionalCourses ?? []).map((course) => ({
+        _id: course.course,
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours,
+        recommendedSemester: null,
+        isAdded: true,
+    })),
+].sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+
+const filteredAdditionalCourses = additionalCourseRows.filter((course) => {
+    const query = additionalSearch.trim().toLowerCase();
+
+    return (
+        course.courseCode.toLowerCase().includes(query) ||
+        course.courseName.toLowerCase().includes(query)
+    );
+});
     const selectedCourses = data
         ? [
               ...data.schedule.mandatoryCourses.map((course) => ({
@@ -189,7 +266,7 @@ const creditProgress =
 const exceedsBase =
     baseAllowedHours !== null && selectedHours > baseAllowedHours;
 
-async function handleAddMandatoryCourse(courseId: string) {
+async function handleAddCourse(courseId: string, category: "mandatory" | "additional") {
     if (!data || isReadOnly || addingCourseId) return;
 
     const targetStudentId = data.student.studentId;
@@ -199,7 +276,8 @@ async function handleAddMandatoryCourse(courseId: string) {
     setAddError(null);
 
     try {
-        const updatedSchedule = await addMandatoryCourse(
+        const addCourse = category === "mandatory" ? addMandatoryCourse : addAdditionalCourse;
+        const updatedSchedule = await addCourse(
             targetStudentId,
             targetTermId,
             courseId,
@@ -259,8 +337,8 @@ async function handleAddMandatoryCourse(courseId: string) {
 
                 <Stack gap={4}>
                     <AppHeader
-                        title="Select Courses"
-                        subtitle=""
+                        title="Create advising schedule."
+                        subtitle="A thoughtful course plan starts with the essentials."
                     />
 
                     {data ? (
@@ -357,20 +435,25 @@ async function handleAddMandatoryCourse(courseId: string) {
 
                     <Grid align="flex-start">
                         {/* Available courses */}
-                        <Grid.Col span={{ base: 12, lg: 8 }}>
+                        <Grid.Col span={{ base: 12, lg: 7 }}>
                             <Paper
                                 radius={24}
                                 p="xl"
                                 withBorder
                                 style={{
                                     borderColor:
-                                        "var(--mantine-color-gray-1)",
+                                        "var(--mantine-color-gray-2)",
                                 }}
                             >
                                 <Stack gap="md">
                                     <Box>
-                                        <Title order={4}>
-                                            Course Selection
+                                        <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={10} style={{ letterSpacing: 1.6 }}>
+                                            Course selection
+                                        </Text>
+                                        <Title order={3}>
+                                            {activeTab === "additional"
+                                                ? "Choose additional courses"
+                                                : "Start with mandatory courses"}
                                         </Title>
 
                                         <Text
@@ -378,13 +461,11 @@ async function handleAddMandatoryCourse(courseId: string) {
                                             c="dimmed"
                                             mt={4}
                                         >
-                                            Address mandatory courses
-                                            before adding additional
-                                            courses.
+                                            {activeTab === "additional"
+                                                ? "Add eligible courses within the remaining credit allowance."
+                                                : "Failed and unattended courses must be addressed first."}
                                         </Text>
                                     </Box>
-
-                                    <Divider />
 
                                {isReadOnly ? (
     <Text size="sm" c="dimmed">
@@ -404,6 +485,23 @@ async function handleAddMandatoryCourse(courseId: string) {
             </Alert>
         )}
 
+        <Tabs value={activeTab} onChange={setActiveTab} color="brand" keepMounted={false}
+            styles={{
+                list: { borderColor: "#e3e7ef", gap: 24 },
+                tab: { padding: "16px 0", fontWeight: 600, fontSize: 15 },
+                panel: { paddingTop: 20 },
+            }}
+        >
+            <Tabs.List>
+                <Tabs.Tab value="mandatory"
+                    style={{ color: activeTab === "mandatory" ? "var(--mantine-color-brand-7)" : "var(--mantine-color-gray-6)" }}
+                >Mandatory</Tabs.Tab>
+                <Tabs.Tab value="additional"
+                    style={{ color: activeTab === "additional" ? "var(--mantine-color-brand-7)" : "var(--mantine-color-gray-6)" }}
+                    rightSection={mandatoryOutstanding ? <IconLock size={14} /> : undefined}
+                >Additional courses</Tabs.Tab>
+            </Tabs.List>
+            <Tabs.Panel value="mandatory">
         <MandatoryCoursesCard
             key={data.student.studentId}
             studentId={data.student.studentId}
@@ -412,12 +510,133 @@ async function handleAddMandatoryCourse(courseId: string) {
             )}
             addingCourseId={addingCourseId}
             selectionDisabled={
-                data.creditSummary.baseAllowedHours === null
+                baseAllowedHours === null || addingCourseId !== null
             }
             onAdd={(courseId) => {
-                void handleAddMandatoryCourse(courseId);
+                void handleAddCourse(courseId, "mandatory");
             }}
         />
+            </Tabs.Panel>
+            <Tabs.Panel value="additional">
+                <Stack gap="md">
+                    {additionalLoading ? (
+                        <Group justify="center" py={40}>
+                            <Loader size="sm" color="brand" />
+                            <Text size="sm" c="dimmed">Loading eligible courses…</Text>
+                        </Group>
+                    ) : additionalError ? (
+                        <Alert color="red" title="Unable to load courses">
+                            <Text size="sm">{additionalError}</Text>
+                            <Button mt="sm" size="compact-sm" variant="light"
+                                onClick={() => setAdditionalAttempt((value) => value + 1)}
+                            >Retry</Button>
+                        </Alert>
+                    ) : (
+                        <>
+                            {mandatoryOutstanding && (
+                                <Alert color="orange" title="Mandatory courses first">
+                                    Address remaining mandatory courses before adding additional courses.
+                                </Alert>
+                            )}
+                            <TextInput
+                                aria-label="Search additional courses"
+                                placeholder="Search course name or code"
+                                leftSection={<IconSearch size={17} />}
+                                value={additionalSearch}
+                                onChange={(event) => setAdditionalSearch(event.currentTarget.value)}
+                                radius="md" size="md"
+                            />
+                            <Table.ScrollContainer minWidth={440}>
+                                <Table verticalSpacing="lg" horizontalSpacing="md"
+                                    styles={{ th: { color: "#8894a8", fontSize: 11,
+                                        textTransform: "uppercase", letterSpacing: 1,
+                                        background: "#f7f9fc", paddingTop: 10, paddingBottom: 10 },
+                                        td: { borderColor: "#edf0f5" } }}
+                                >
+                                    <Table.Thead><Table.Tr>
+                                        <Table.Th>Course</Table.Th>
+                                        <Table.Th ta="right">Credit hrs</Table.Th>
+                                        <Table.Th ta="right">Action</Table.Th>
+                                    </Table.Tr></Table.Thead>
+                                    <Table.Tbody>
+                                        {filteredAdditionalCourses.map((course) => {
+                                           const reason = course.isAdded
+                                            ? null
+                                            : mandatoryOutstanding
+                                            ? "Address mandatory courses first."
+                                            : baseAllowedHours === null
+                                                ? "Credit allowance is unavailable."
+                                                : selectedHours + course.creditHours > baseAllowedHours
+                                                ? "This course exceeds the remaining base allowance."
+                                                : null;
+                                                                                    return (
+                                                <Table.Tr
+                                                key={course._id}
+                                                style={{ backgroundColor: course.isAdded ? "#f7f9fc" : undefined, }}>
+                                                    <Table.Td>
+                                                        <Text size="sm" fw={700}>{course.courseCode}</Text>
+                                                        <Text size="sm" c="dimmed" mt={4}>{course.courseName}</Text>
+                                                      {course.recommendedSemester !== null && (
+                                                        <Text size="xs" c="dimmed" mt={5}>
+                                                            Semester {course.recommendedSemester}
+                                                        </Text>
+                                                    )}
+                                                    </Table.Td>
+                                                    <Table.Td ta="right"><Text fw={600}>{course.creditHours}</Text></Table.Td>
+                                                    <Table.Td ta="right">
+                                                        <Tooltip label={reason ?? ""} disabled={!reason} withArrow>
+                                                            <span style={{ display: "inline-block" }}>
+                                                                                                                        <Button
+                                                            variant="light"
+                                                            color="brand"
+                                                            radius="md"
+                                                            size="compact-sm"
+                                                            loading={!course.isAdded && addingCourseId === course._id}
+                                                            disabled={
+                                                                course.isAdded ||
+                                                                reason !== null ||
+                                                                addingCourseId !== null
+                                                            }
+                                                            styles={{
+                                                                root: course.isAdded
+                                                                    ? {
+                                                                        backgroundColor: "#eaf2ff",
+                                                                        color: "#527cb5",
+                                                                        opacity: 1,
+                                                                    }
+                                                                    : undefined,
+                                                            }}
+                                                            onClick={() => {
+                                                                void handleAddCourse(course._id, "additional");
+                                                            }}
+                                                        >
+                                                            {course.isAdded ? "✓ Added" : "Add"}
+                                                        </Button>
+                                                            </span>
+                                                        </Tooltip>
+                                                    </Table.Td>
+                                                </Table.Tr>
+                                            );
+                                        })}
+                                    </Table.Tbody>
+                                </Table>
+                            </Table.ScrollContainer>
+                            {filteredAdditionalCourses.length === 0 && (
+                                <Stack gap={4} py="xl" align="center">
+                                    <Text size="sm" fw={600}>{additionalSearch.trim()
+                                        ? "No matching courses" : "No eligible additional courses"}</Text>
+                                    <Text size="sm" c="dimmed">
+                                        {additionalSearch.trim()
+                                            ? "Try another course name or code."
+                                            : "No additional courses are available for this student and term."}
+                                    </Text>
+                                </Stack>
+                            )}
+                        </>
+                    )}
+                </Stack>
+            </Tabs.Panel>
+        </Tabs>
     </Stack>
 )}
                                 </Stack>
@@ -425,14 +644,14 @@ async function handleAddMandatoryCourse(courseId: string) {
                         </Grid.Col>
 
                         {/* Selected courses */}
-                        <Grid.Col span={{ base: 12, lg: 4 }}>
+                        <Grid.Col span={{ base: 12, lg: 5 }}>
                             <Paper
                                 radius={24}
                                 p="xl"
                                 withBorder
                                 style={{
                                     borderColor:
-                                        "var(--mantine-color-gray-1)",
+                                        "var(--mantine-color-gray-2)",
                                 }}
                             >
                                 <Stack gap="md">
@@ -442,7 +661,7 @@ async function handleAddMandatoryCourse(courseId: string) {
                                         gap="sm"
                                     >
                                         <Title order={4}>
-                                            Selected Courses
+                                            Draft courses
                                         </Title>
 
                                         <Badge
@@ -472,7 +691,7 @@ async function handleAddMandatoryCourse(courseId: string) {
                                     </Text>
 <Stack gap="sm">
     <Box
-        p={12}
+        p={22}
         style={{
             background: "var(--mantine-color-brand-0)",
             border: "1px solid var(--mantine-color-brand-1)",

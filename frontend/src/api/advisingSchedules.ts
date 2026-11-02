@@ -113,3 +113,42 @@ export async function addMandatoryCourse(
 
     return data.schedule;
 }
+
+export interface EligibleAdditionalCourse {
+    _id: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    recommendedSemester: number;
+    prerequisites: string[];
+}
+
+export interface EligibleAdditionalCoursesResponse {
+    courses: EligibleAdditionalCourse[];
+    unselectedMandatoryCourseIds: string[];
+}
+
+export async function getEligibleAdditionalCourses(
+    studentId: string,
+    termId: string,
+): Promise<EligibleAdditionalCoursesResponse> {
+    return apiRequest<EligibleAdditionalCoursesResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/eligible-courses?termId=${encodeURIComponent(termId)}`,
+    );
+}
+
+export async function addAdditionalCourse(
+    studentId: string,
+    termId: string,
+    courseId: string,
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/additional-courses`,
+        {
+            method: "POST",
+            body: { termId, courseId },
+        },
+    );
+
+    return data.schedule;
+}
