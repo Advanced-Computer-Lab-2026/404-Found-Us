@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
+import { Link, useParams, useSearchParams, useNavigate } from "react-router";
 import {
     Alert,
     ActionIcon,
@@ -19,6 +19,7 @@ import {
     Tabs,
     Table,
     TextInput,
+    useMantineTheme,
 } from "@mantine/core";
 import {
     IconArrowLeft,
@@ -27,6 +28,10 @@ import {
     IconLock,
     IconX,
     IconInfoCircle,
+    IconDeviceFloppy,
+    IconArrowRight,
+    IconCircleCheck,
+    IconAlertTriangle,
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../../components/AppHeader.tsx";
@@ -91,7 +96,19 @@ function formatSavedTime(value: string): string {
     return `Saved ${day} at ${time}`;
 }
 
-export function AdvisingCourseSelectionPage() {
+interface AdvisingCourseSelectionPageProps {
+    // Supply the actual slot-selection path from the router when it is available.
+    slotsPath?: string;
+}
+
+export function AdvisingCourseSelectionPage({
+    slotsPath,
+}: AdvisingCourseSelectionPageProps = {}) {
+    const theme = useMantineTheme();
+    const navigate = useNavigate();
+    const [draftAction, setDraftAction] = useState<"save" | "continue" | null>(null);
+    const [draftMessage, setDraftMessage] = useState<string | null>(null);
+    const [draftError, setDraftError] = useState<string | null>(null);
     const { studentId } = useParams<{ studentId: string }>();
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
@@ -275,13 +292,15 @@ const exceedsBase =
     baseAllowedHours !== null && selectedHours > baseAllowedHours;
 
 async function handleAddCourse(courseId: string, category: "mandatory" | "additional") {
-    if (!data || isReadOnly || addingCourseId || removingCourseId) return;
+    if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) return;
 
     const targetStudentId = data.student.studentId;
     const targetTermId = data.term._id;
 
     setAddingCourseId(courseId);
     setAddError(null);
+    setDraftMessage(null);
+    setDraftError(null);
 
     try {
         const addCourse = category === "mandatory" ? addMandatoryCourse : addAdditionalCourse;
@@ -325,7 +344,7 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
     }
 }
 async function handleRemoveAdditionalCourse(courseId: string) {
-    if (!data || isReadOnly || addingCourseId || removingCourseId) {
+    if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) {
         return;
     }
 
@@ -334,6 +353,8 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
     setRemovingCourseId(courseId);
     setAddError(null);
+    setDraftMessage(null);
+    setDraftError(null);
 
     try {
         const updatedSchedule = await removeAdditionalCourse(
@@ -375,6 +396,64 @@ async function handleRemoveAdditionalCourse(courseId: string) {
         setRemovingCourseId(null);
     }
 }
+    async function handleDraftAction(action: "save" | "continue") {
+        if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) return;
+        if (action === "continue" && !slotsPath) return;
+
+        const targetStudentId = data.student.studentId;
+        const targetTermId = data.term._id;
+        setDraftAction(action);
+        setDraftError(null);
+        setDraftMessage(null);
+
+        try {
+            // Add and Remove persist immediately. Verify the saved draft rather
+            // than inventing a second save endpoint or writing browser storage.
+            const details = await getAdvisingScheduleDetails(targetStudentId, targetTermId);
+            if (!details) throw new Error("The saved draft could not be found.");
+            if (details.schedule.status !== "draft") {
+                throw new Error("This schedule is no longer a draft. Refresh the page.");
+            }
+
+            setData((current) => current &&
+                current.student.studentId === targetStudentId &&
+                current.term._id === targetTermId
+                ? { ...current, ...details }
+                : current);
+
+            if (action === "save") {
+                setDraftMessage("All course changes are saved. You can return to this draft later.");
+                return;
+            }
+
+            const options = await getEligibleAdditionalCourses(targetStudentId, targetTermId);
+            setAdditionalOptions(options);
+            if (options.unselectedMandatoryCourseIds.length > 0) {
+                throw new Error("Address all mandatory courses before continuing to slots.");
+            }
+            if (details.schedule.mandatoryCourses.length +
+                details.schedule.additionalCourses.length === 0) {
+                throw new Error("Select at least one course before continuing to slots.");
+            }
+            if (details.creditAllowanceError ||
+                details.creditSummary.baseAllowedHours === null) {
+                throw new Error("A valid credit allowance is required before continuing.");
+            }
+            if (details.creditSummary.selectedHours > details.creditSummary.baseAllowedHours) {
+                throw new Error("The selected courses exceed the current base credit allowance.");
+            }
+
+            const [path, query = ""] = slotsPath!.split("?");
+            const params = new URLSearchParams(query);
+            params.set("termId", targetTermId);
+            navigate(`${path}?${params.toString()}`);
+        } catch (err) {
+            setDraftError(err instanceof Error ? err.message : "Unable to verify the saved draft.");
+        } finally {
+            setDraftAction(null);
+        }
+    }
+
     return (
         <Stack gap={24}>
             {/* Keep back navigation close to the page heading. */}
@@ -397,7 +476,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 <Stack gap={4}>
                     <AppHeader
                         title="Create advising schedule."
-                        subtitle="A thoughtful course plan starts with the essentials."
+                        subtitle="Select the courses for this student’s schedule"
                     />
 
                     {data ? (
@@ -521,7 +600,32 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                         </Alert>
                     )}
 
-                    <Grid align="flex-start">
+                    <style>{`
+                        /* Cap only the lists, leaving controls outside their scroll areas.
+                           The mandatory table lives in MandatoryCoursesCard, so scope
+                           its table wrapper here without changing that component. */
+                        @media (min-width: ${theme.breakpoints.lg}) {
+                            .advising-course-selection .available-course-scroll,
+                            .advising-course-selection .mandatory-course-list div:has(> table) {
+                                max-height: min(420px, 50dvh);
+                                overflow-y: auto;
+                                scrollbar-gutter: stable;
+                            }
+                            .advising-course-selection .selected-course-scroll {
+                                max-height: min(300px, 35dvh);
+                                overflow-y: auto;
+                                scrollbar-gutter: stable;
+                            }
+                            .advising-course-selection .available-course-scroll thead,
+                            .advising-course-selection .mandatory-course-list thead {
+                                position: sticky;
+                                top: 0;
+                                z-index: 1;
+                                background: #f7f9fc;
+                            }
+                        }
+                    `}</style>
+                    <Grid align="flex-start" className="advising-course-selection">
                         {/* Available courses */}
                         <Grid.Col span={{ base: 12, lg: 7 }}>
                             <Paper
@@ -590,7 +694,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 >Additional courses</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="mandatory">
+                <Box className="mandatory-course-list" role="region" aria-label="Mandatory courses">
         <MandatoryCoursesCard
+         layout="table"
             key={data.student.studentId}
             studentId={data.student.studentId}
             selectedCourseIds={data.schedule.mandatoryCourses.map(
@@ -598,12 +704,13 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             )}
             addingCourseId={addingCourseId}
             selectionDisabled={
-                baseAllowedHours === null || addingCourseId !== null || removingCourseId !== null
+                baseAllowedHours === null || addingCourseId !== null || removingCourseId !== null || draftAction !== null
             }
             onAdd={(courseId) => {
                 void handleAddCourse(courseId, "mandatory");
             }}
         />
+                </Box>
             </Tabs.Panel>
             <Tabs.Panel value="additional">
                 <Stack gap="md">
@@ -619,13 +726,42 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                 onClick={() => setAdditionalAttempt((value) => value + 1)}
                             >Retry</Button>
                         </Alert>
+                    ) : mandatoryOutstanding ? (
+                        <Group gap="md" align="flex-start" wrap="nowrap" py="md" role="status">
+                            <Box
+                                p={10}
+                                style={{
+                                    display: "flex",
+                                    flexShrink: 0,
+                                    alignItems: "center",
+                                    justifyContent: "center",
+                                    background: "var(--mantine-color-brand-0)",
+                                    borderRadius: 12,
+                                    color: "var(--mantine-color-brand-5)",
+                                }}
+                            >
+                                <IconLock size={24} stroke={1.5} />
+                            </Box>
+                            <Stack gap={6} style={{ minWidth: 0 }}>
+                                <Text fw={600}>Mandatory courses come first</Text>
+                                <Text size="sm" c="dimmed" lh={1.5}>
+                                    Include each mandatory course in the draft, or obtain an
+                                    approved removal, to unlock additional courses.
+                                </Text>
+                                <Button
+                                    variant="subtle"
+                                    color="brand"
+                                    size="compact-sm"
+                                    rightSection={<IconArrowRight size={16} />}
+                                    onClick={() => setActiveTab("mandatory")}
+                                    style={{ alignSelf: "flex-start" }}
+                                >
+                                    Back to mandatory courses
+                                </Button>
+                            </Stack>
+                        </Group>
                     ) : (
                         <>
-                            {mandatoryOutstanding && (
-                                <Alert color="orange" title="Mandatory courses first">
-                                    Address remaining mandatory courses before adding additional courses.
-                                </Alert>
-                            )}
                             <TextInput
                                 aria-label="Search additional courses"
                                 placeholder="Search course name or code"
@@ -634,8 +770,14 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                 onChange={(event) => setAdditionalSearch(event.currentTarget.value)}
                                 radius="md" size="md"
                             />
-                            <Table.ScrollContainer minWidth={440}>
-                                <Table verticalSpacing="lg" horizontalSpacing="md"
+                            <Box
+                                className="available-course-scroll"
+                                role="region"
+                                aria-label="Available additional courses"
+                                tabIndex={0}
+                                style={{ overflowX: "auto" }}
+                            >
+                                <Table miw={440} verticalSpacing="lg" horizontalSpacing="md"
                                     styles={{ th: { color: "#8894a8", fontSize: 11,
                                         textTransform: "uppercase", letterSpacing: 1,
                                         background: "#f7f9fc", paddingTop: 10, paddingBottom: 10 },
@@ -684,7 +826,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                                 course.isAdded ||
                                                                 reason !== null ||
                                                                 addingCourseId !== null ||
-                                                                removingCourseId !== null
+                                                                removingCourseId !== null || draftAction !== null
                                                             }
                                                             styles={{
                                                                 root: course.isAdded
@@ -709,7 +851,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         })}
                                     </Table.Tbody>
                                 </Table>
-                            </Table.ScrollContainer>
+                            </Box>
                             {filteredAdditionalCourses.length === 0 && (
                                 <Stack gap={4} py="xl" align="center">
                                     <Text size="sm" fw={600}>{additionalSearch.trim()
@@ -897,7 +1039,12 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                             </Text>
                                         </Stack>
                                     ) : (
-                                        <Box aria-label="Selected draft courses">
+                                        <Box
+                                            className="selected-course-scroll"
+                                            role="region"
+                                            aria-label="Selected draft courses"
+                                            tabIndex={0}
+                                        >
                                             <style>{`
                                                 .draft-remove-action:hover:not(:disabled):not([data-disabled]) {
                                                     color: var(--mantine-color-red-7);
@@ -960,7 +1107,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                                         radius="md"
                                                                         aria-label={`Remove ${course.courseCode} from draft`}
                                                                         loading={removingCourseId === course.course}
-                                                                        disabled={addingCourseId !== null || removingCourseId !== null}
+                                                                        disabled={addingCourseId !== null || removingCourseId !== null || draftAction !== null}
                                                                         onClick={() => {
                                                                             void handleRemoveAdditionalCourse(course.course);
                                                                         }}
@@ -978,25 +1125,96 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
                                     <Divider />
 
-                                    <Tooltip
-                                        label={new Date(
-                                            data.schedule.updatedAt,
-                                        ).toLocaleString()}
-                                        withArrow
-                                    >
-                                        <Text
-                                            size="xs"
-                                            c="dimmed"
-                                            tabIndex={0}
-                                            style={{
-                                                alignSelf: "flex-start",
-                                            }}
-                                        >
-                                            {formatSavedTime(
-                                                data.schedule.updatedAt,
-                                            )}
-                                        </Text>
-                                    </Tooltip>
+                                    {!isReadOnly && (
+                                        <>
+                                            <Group gap={8} align="flex-start" wrap="nowrap">
+                                                {additionalLoading
+                                                    ? <Loader size={16} color="brand" />
+                                                    : mandatoryOutstanding || additionalError || !additionalOptions
+                                                      ? <IconAlertTriangle
+                                                            size={18}
+                                                            color="var(--mantine-color-orange-7)"
+                                                            style={{ flexShrink: 0, marginTop: 2 }}
+                                                        />
+                                                      : <IconCircleCheck
+                                                            size={18}
+                                                            color="var(--mantine-color-green-7)"
+                                                            style={{ flexShrink: 0, marginTop: 2 }}
+                                                        />}
+                                                <Text size="sm" c="dimmed">
+                                                    {additionalLoading
+                                                        ? "Checking mandatory courses…"
+                                                        : additionalError || !additionalOptions
+                                                          ? "Mandatory-course checks are unavailable."
+                                                          : mandatoryOutstanding
+                                                            ? "Address the remaining mandatory courses before continuing."
+                                                            : "All mandatory courses are included or have an approved removal."}
+                                                </Text>
+                                            </Group>
+                                            <Divider />
+                                        </>
+                                    )}
+
+                                    <Text size="xs" c="dimmed">
+                                        {formatSavedTime(data.schedule.updatedAt)}
+                                    </Text>
+
+                                    {!isReadOnly && (
+                                        <Stack gap={12}>
+                                            <Box style={{
+                                                display: "grid",
+                                                gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)",
+                                                gap: 10,
+                                            }}>
+                                                <Button
+                                                    variant="default"
+                                                    radius="md"
+                                                    size="md"
+                                                    leftSection={<IconDeviceFloppy size={18} />}
+                                                    loading={draftAction === "save"}
+                                                    disabled={addingCourseId !== null || removingCourseId !== null || draftAction !== null}
+                                                    onClick={() => { void handleDraftAction("save"); }}
+                                                >
+                                                    Save draft
+                                                </Button>
+                                                <Tooltip
+                                                    label={!slotsPath
+                                                        ? "Slot selection is not connected yet."
+                                                        : "Address mandatory courses and stay within the credit allowance first."}
+                                                    disabled={Boolean(slotsPath) && !mandatoryOutstanding && !exceedsBase && baseAllowedHours !== null}
+                                                    withArrow
+                                                >
+                                                    <span style={{ display: "flex", minWidth: 0 }}>
+                                                        <Button
+                                                            fullWidth
+                                                            color="brand"
+                                                            radius="md"
+                                                            size="md"
+                                                            rightSection={<IconArrowRight size={18} />}
+                                                            loading={draftAction === "continue"}
+                                                            disabled={!slotsPath || selectedCourses.length === 0 ||
+                                                                mandatoryOutstanding || additionalLoading ||
+                                                                Boolean(additionalError) || !additionalOptions ||
+                                                                baseAllowedHours === null || exceedsBase ||
+                                                                addingCourseId !== null || removingCourseId !== null ||
+                                                                draftAction !== null}
+                                                            onClick={() => { void handleDraftAction("continue"); }}
+                                                        >
+                                                            Continue to slots
+                                                        </Button>
+                                                    </span>
+                                                </Tooltip>
+                                            </Box>
+
+                                            {draftMessage && <Text size="sm" c="green.8" role="status">{draftMessage}</Text>}
+                                            {draftError && <Alert color="red" title="Unable to continue">{draftError}</Alert>}
+                                            <Text size="xs" c="dimmed" ta="center">
+                                                {slotsPath
+                                                    ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
+                                                    : "Course changes are saved automatically. Slot selection will be available once connected."}
+                                            </Text>
+                                        </Stack>
+                                    )}
                                 </Stack>
                             </Paper>
                         </Grid.Col>
