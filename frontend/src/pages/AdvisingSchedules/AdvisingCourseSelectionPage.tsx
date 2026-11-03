@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
 import {
     Alert,
+    ActionIcon,
+    Avatar,
     Badge,
     Box,
     Button,
@@ -15,14 +17,16 @@ import {
     Title,
     Tooltip,
     Tabs,
-Table,
-TextInput,
+    Table,
+    TextInput,
 } from "@mantine/core";
 import {
     IconArrowLeft,
     IconChevronRight,
     IconSearch,
     IconLock,
+    IconX,
+    IconInfoCircle,
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../../components/AppHeader.tsx";
@@ -41,8 +45,9 @@ import {
     type CreditSummary,
     addMandatoryCourse,
     getEligibleAdditionalCourses,
-addAdditionalCourse,
-type EligibleAdditionalCoursesResponse,
+    addAdditionalCourse,
+    type EligibleAdditionalCoursesResponse,
+    removeAdditionalCourse,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 
@@ -97,6 +102,8 @@ export function AdvisingCourseSelectionPage() {
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [addingCourseId, setAddingCourseId] = useState<string | null>(null);
+      const [removingCourseId, setRemovingCourseId] =
+    useState<string | null>(null);
 const [addError, setAddError] = useState<string | null>(null);
 const [additionalOptions, setAdditionalOptions] =
     useState<EligibleAdditionalCoursesResponse | null>(null);
@@ -177,13 +184,14 @@ if (!cancelled) {
     }, [studentId, termId, attempt]);
 
     useEffect(() => {
-        let cancelled = false;
+    let cancelled = false;
+    setAdditionalError(null);
+
+    if (!loadedStudentId || !loadedTermId) {
         setAdditionalOptions(null);
-        setAdditionalError(null);
-        if (!loadedStudentId || !loadedTermId) {
-            setAdditionalLoading(false);
-            return;
-        }
+        setAdditionalLoading(false);
+        return;
+    }
         const targetStudent = loadedStudentId;
         const targetTerm = loadedTermId;
         setAdditionalLoading(true);
@@ -267,7 +275,7 @@ const exceedsBase =
     baseAllowedHours !== null && selectedHours > baseAllowedHours;
 
 async function handleAddCourse(courseId: string, category: "mandatory" | "additional") {
-    if (!data || isReadOnly || addingCourseId) return;
+    if (!data || isReadOnly || addingCourseId || removingCourseId) return;
 
     const targetStudentId = data.student.studentId;
     const targetTermId = data.term._id;
@@ -316,6 +324,57 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
         setAddingCourseId(null);
     }
 }
+async function handleRemoveAdditionalCourse(courseId: string) {
+    if (!data || isReadOnly || addingCourseId || removingCourseId) {
+        return;
+    }
+
+    const targetStudentId = data.student.studentId;
+    const targetTermId = data.term._id;
+
+    setRemovingCourseId(courseId);
+    setAddError(null);
+
+    try {
+        const updatedSchedule = await removeAdditionalCourse(
+            targetStudentId,
+            targetTermId,
+            courseId,
+        );
+
+        const updatedSelectedHours = [
+            ...updatedSchedule.mandatoryCourses,
+            ...updatedSchedule.additionalCourses,
+        ].reduce((total, course) => total + course.creditHours, 0);
+
+        setData((current) => {
+            if (
+                !current ||
+                current.student.studentId !== targetStudentId ||
+                current.term._id !== targetTermId
+            ) {
+                return current;
+            }
+
+            return {
+                ...current,
+                schedule: updatedSchedule,
+                creditSummary: {
+                    ...current.creditSummary,
+                    selectedHours: updatedSelectedHours,
+                },
+            };
+        });
+    } catch (err) {
+        setAddError(
+            err instanceof Error
+                ? err.message
+                : "Unable to remove the course.",
+        );
+    } finally {
+        setRemovingCourseId(null);
+    }
+}
     return (
         <Stack gap={24}>
             {/* Keep back navigation close to the page heading. */}
@@ -342,20 +401,49 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                     />
 
                     {data ? (
-                        <Group gap={8}>
-                            <Text size="sm" fw={600}>
-                                {data.student.fullName}
-                            </Text>
+                        <Group
+                            justify="space-between"
+                            align="center"
+                            gap="md"
+                            mt={14}
+                            py={8}
+                        >
+                            <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
+                                <Avatar color="brand" radius="xl" size={46}
+                                    style={{ flexShrink: 0 }} aria-hidden="true">
+                                    {data.student.fullName.trim().split(/\s+/)
+                                        .filter(Boolean).slice(0, 2)
+                                        .map((part) => part.charAt(0)).join("").toUpperCase()}
+                                </Avatar>
+                                <Box style={{ minWidth: 0 }}>
+                                    <Text fw={600} size="md" lh={1.4}
+                                        style={{ overflowWrap: "anywhere" }}>
+                                        {data.student.fullName}
+                                    </Text>
+                                    <Text size="sm" c="dimmed" mt={2}>
+                                        {data.student.studentId}
+                                        {"major" in data.student &&
+                                            typeof data.student.major === "string" && (
+                                                <> · {data.student.major === "CS"
+                                                    ? "Computer Science"
+                                                    : data.student.major === "DMET"
+                                                      ? "Digital Media Engineering"
+                                                      : data.student.major}</>
+                                            )}
+                                    </Text>
+                                </Box>
+                            </Group>
 
-                            <Text size="sm" c="dimmed">
-                                · {data.student.studentId}
-                            </Text>
-                            <Text size="sm" c="dimmed">
-    · Semester {data.student.currentSemester}
-</Text>
-                            <Text size="sm" c="dimmed">
-                                · {data.term.name}
-                            </Text>
+                            <Group gap={24} align="center">
+                                <Box>
+                                    <Text size="xs" c="dimmed" mb={3}>Current semester</Text>
+                                    <Text size="sm" fw={600}>Semester {data.student.currentSemester}</Text>
+                                </Box>
+                                <Box>
+                                    <Text size="xs" c="dimmed" mb={3}>Academic term</Text>
+                                    <Text size="sm" fw={600}>{data.term.name}</Text>
+                                </Box>
+                            </Group>
                         </Group>
                     ) : (
                         <Text size="sm" c="dimmed">
@@ -477,7 +565,7 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
         {addError && (
             <Alert
                 color="red"
-                title="Course could not be added"
+                title="Course could not be updated"
                 withCloseButton
                 onClose={() => setAddError(null)}
             >
@@ -510,7 +598,7 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
             )}
             addingCourseId={addingCourseId}
             selectionDisabled={
-                baseAllowedHours === null || addingCourseId !== null
+                baseAllowedHours === null || addingCourseId !== null || removingCourseId !== null
             }
             onAdd={(courseId) => {
                 void handleAddCourse(courseId, "mandatory");
@@ -519,7 +607,7 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
             </Tabs.Panel>
             <Tabs.Panel value="additional">
                 <Stack gap="md">
-                    {additionalLoading ? (
+                    {additionalLoading && additionalOptions === null ? (
                         <Group justify="center" py={40}>
                             <Loader size="sm" color="brand" />
                             <Text size="sm" c="dimmed">Loading eligible courses…</Text>
@@ -595,7 +683,8 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                                                             disabled={
                                                                 course.isAdded ||
                                                                 reason !== null ||
-                                                                addingCourseId !== null
+                                                                addingCourseId !== null ||
+                                                                removingCourseId !== null
                                                             }
                                                             styles={{
                                                                 root: course.isAdded
@@ -647,14 +736,14 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                         <Grid.Col span={{ base: 12, lg: 5 }}>
                             <Paper
                                 radius={24}
-                                p="xl"
+                                p={24}
                                 withBorder
                                 style={{
                                     borderColor:
                                         "var(--mantine-color-gray-2)",
                                 }}
                             >
-                                <Stack gap="md">
+                                <Stack gap={12}>
                                     <Group
                                         justify="space-between"
                                         align="center"
@@ -691,58 +780,59 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                                     </Text>
 <Stack gap="sm">
     <Box
-        p={22}
+        p={16}
         style={{
-            background: "var(--mantine-color-brand-0)",
-            border: "1px solid var(--mantine-color-brand-1)",
-            borderRadius: 18,
+            background: exceedsBase
+                ? "var(--mantine-color-orange-0)"
+                : "var(--mantine-color-brand-0)",
+            borderRadius: 12,
         }}
     >
-        <Stack gap="sm">
-            <Text
-                size="xs"
-                fw={700}
-                c="brand.8"
-                tt="uppercase"
-            >
-                Selected / Base Allowance
-            </Text>
-
-            <Group
-                justify="space-between"
-                align="flex-end"
-                gap="sm"
-            >
-                <Group gap={4} align="baseline">
-                    <Text
-                        fz={36}
-                        fw={700}
-                        lh={1}
-                        style={{ letterSpacing: "-1px" }}
+        <Stack gap={10}>
+            <Group gap={4}>
+                <Text size="xs" fw={600} c="dimmed" tt="uppercase"
+                    style={{ letterSpacing: "0.6px" }}>
+                    Credit allowance
+                </Text>
+                <Tooltip
+                    label={data.creditSummary.isOnProbation === true
+                        ? "Probation: the standard allowance is reduced by 25% and rounded up. No increases are permitted."
+                        : "Base credit allowance before approved extra hours."}
+                    multiline
+                    w={260}
+                    withArrow
+                >
+                    <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size="sm"
+                        radius="sm"
+                        aria-label="About the credit allowance"
                     >
+                        <IconInfoCircle size={15} />
+                    </ActionIcon>
+                </Tooltip>
+            </Group>
+
+            <Group justify="space-between" align="baseline" gap="sm">
+                <Group gap={4} align="baseline">
+                    <Text fz={30} fw={700} lh={1}
+                        style={{ letterSpacing: "-0.8px" }}>
                         {selectedHours}
                     </Text>
-
-                    <Text fz={24} fw={600} c="dimmed" lh={1}>
+                    <Text fz={22} fw={500} c="dimmed" lh={1}>
                         / {baseAllowedHours ?? "—"}
                     </Text>
-
-                    <Text size="xs" c="dimmed">
-                        credit hrs
-                    </Text>
+                    <Text size="xs" c="dimmed">credit hrs</Text>
                 </Group>
-
                 {baseAllowedHours !== null && (
-                    <Text
-                        size="xs"
-                        fw={500}
-                        c={exceedsBase ? "orange.8" : "brand.8"}
-                    >
+                    <Text size="xs" fw={500}
+                        c={exceedsBase ? "orange.8" : "brand.8"}>
                         {exceedsBase
                             ? `${selectedHours - baseAllowedHours} hrs over base`
                             : selectedHours === baseAllowedHours
                               ? "Base allowance reached"
-                              : `${baseAllowedHours - selectedHours} hrs remaining `}
+                              : `${baseAllowedHours - selectedHours} hrs remaining`}
                     </Text>
                 )}
             </Group>
@@ -753,54 +843,35 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                     aria-label="Selected credits against base allowance"
                     aria-valuemin={0}
                     aria-valuemax={baseAllowedHours}
-                    aria-valuenow={Math.min(
-                        selectedHours,
-                        baseAllowedHours,
-                    )}
+                    aria-valuenow={Math.min(selectedHours, baseAllowedHours)}
                     aria-valuetext={`${selectedHours} selected out of ${baseAllowedHours} base allowed credit hours`}
-                    mt={4}
+                    mt={2}
                     style={{
-                        height: 6,
+                        height: 5,
                         borderRadius: 999,
                         overflow: "hidden",
-                        background: "var(--mantine-color-brand-1)",
+                        background: exceedsBase
+                            ? "var(--mantine-color-orange-1)"
+                            : "var(--mantine-color-brand-1)",
                     }}
                 >
-                    <Box
-                        style={{
-                            width: `${creditProgress}%`,
-                            height: "100%",
-                            borderRadius: 999,
-                            background: exceedsBase
-                                ? "var(--mantine-color-orange-6)"
-                                : "var(--mantine-color-brand-5)",
-                            transition: "width 180ms ease",
-                        }}
-                    />
+                    <Box style={{
+                        width: `${creditProgress}%`,
+                        height: "100%",
+                        borderRadius: 999,
+                        background: exceedsBase
+                            ? "var(--mantine-color-orange-6)"
+                            : "var(--mantine-color-brand-5)",
+                        transition: "width 180ms ease",
+                    }} />
                 </Box>
             )}
-
-            <Group
-                justify="space-between"
-                gap={6}
-                align="flex-start"
-            >
-                <Text size="xs" c="dimmed">
-                    Base {baseAllowedHours ?? "—"} hrs
-                </Text>
-
-                <Text size="xs" c="dimmed">
-                    {data.creditSummary.isOnProbation === true
-                        ? "Probation · No increases permitted"
-                        : "Before any extra-hour allowance"}
-                </Text>
-            </Group>
         </Stack>
     </Box>
 
     {data.creditSummary.isOnProbation === true && (
         <Text size="xs" c="orange.8">
-            The standard allowance is reduced by 25% and rounded up.
+            Probation · Allowance reduced by 25% and rounded up. No increases permitted.
         </Text>
     )}
 
@@ -826,64 +897,83 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
                                             </Text>
                                         </Stack>
                                     ) : (
-                                        <Stack gap="sm">
-                                            {selectedCourses.map(
-                                                (course) => (
-                                                    <Group
-                                                        key={course.course}
-                                                        justify="space-between"
-                                                        align="flex-start"
-                                                        wrap="nowrap"
-                                                    >
-                                                        <Box
-                                                            style={{
-                                                                minWidth: 0,
-                                                            }}
-                                                        >
-                                                            <Text
-                                                                size="sm"
-                                                                fw={600}
-                                                            >
-                                                                {
-                                                                    course.courseCode
-                                                                }
+                                        <Box aria-label="Selected draft courses">
+                                            <style>{`
+                                                .draft-remove-action:hover:not(:disabled):not([data-disabled]) {
+                                                    color: var(--mantine-color-red-7);
+                                                    background: var(--mantine-color-red-0);
+                                                }
+                                                .draft-remove-action:focus-visible {
+                                                    outline: 2px solid var(--mantine-color-brand-5);
+                                                    outline-offset: 2px;
+                                                }
+                                            `}</style>
+                                            {selectedCourses.map((course, index) => (
+                                                <Box
+                                                    key={course.course}
+                                                    style={{
+                                                        display: "grid",
+                                                        gridTemplateColumns: "minmax(0, 1fr) auto",
+                                                        columnGap: 16,
+                                                        alignItems: "start",
+                                                        padding: "14px 0",
+                                                        borderBottom: index < selectedCourses.length - 1
+                                                            ? "1px solid var(--mantine-color-gray-2)"
+                                                            : undefined,
+                                                    }}
+                                                >
+                                                    <Box style={{ minWidth: 0 }}>
+                                                        <Group gap={8} align="baseline">
+                                                            <Text size="sm" fw={700} lh={1.35}>
+                                                                {course.courseCode}
                                                             </Text>
-
-                                                            <Text
-                                                                size="sm"
-                                                                c="dimmed"
-                                                            >
-                                                                {
-                                                                    course.courseName
-                                                                }
+                                                            <Text size="xs" c="dimmed" lh={1.35}>
+                                                                {course.category}
                                                             </Text>
-
-                                                            <Text
-                                                                size="xs"
-                                                                c="dimmed"
-                                                            >
-                                                                {
-                                                                    course.category
-                                                                }
-                                                            </Text>
-                                                        </Box>
-
-                                                        <Text
-                                                            size="sm"
-                                                            style={{
-                                                                whiteSpace:
-                                                                    "nowrap",
-                                                            }}
-                                                        >
-                                                            {
-                                                                course.creditHours
-                                                            }{" "}
-                                                            hrs
+                                                        </Group>
+                                                        <Text size="sm" c="dimmed" mt={3} lh={1.4}
+                                                            style={{ overflowWrap: "anywhere" }}>
+                                                            {course.courseName}
                                                         </Text>
-                                                    </Group>
-                                                ),
-                                            )}
-                                        </Stack>
+
+                                                    </Box>
+
+                                                    <Box style={{
+                                                        display: "flex",
+                                                        flexDirection: "row",
+                                                        alignItems: "center",
+                                                        gap: 8,
+                                                    }}>
+                                                        <Text size="sm" fw={600} lh={1.35}
+                                                            style={{ whiteSpace: "nowrap" }}>
+                                                            {course.creditHours}
+                                                            <Text component="span" size="xs" c="dimmed" fw={400}> hrs</Text>
+                                                        </Text>
+                                                        {course.category === "Additional" && !isReadOnly && (
+                                                            <Tooltip label="Remove from draft" withArrow>
+                                                                <span style={{ display: "inline-flex" }}>
+                                                                    <ActionIcon
+                                                                        className="draft-remove-action"
+                                                                        variant="subtle"
+                                                                        color="gray"
+                                                                        size={32}
+                                                                        radius="md"
+                                                                        aria-label={`Remove ${course.courseCode} from draft`}
+                                                                        loading={removingCourseId === course.course}
+                                                                        disabled={addingCourseId !== null || removingCourseId !== null}
+                                                                        onClick={() => {
+                                                                            void handleRemoveAdditionalCourse(course.course);
+                                                                        }}
+                                                                    >
+                                                                        <IconX size={16} />
+                                                                    </ActionIcon>
+                                                                </span>
+                                                            </Tooltip>
+                                                        )}
+                                                    </Box>
+                                                </Box>
+                                            ))}
+                                        </Box>
                                     )}
 
                                     <Divider />

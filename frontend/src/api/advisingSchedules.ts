@@ -152,3 +152,15 @@ export async function addAdditionalCourse(
 
     return data.schedule;
 }
+export async function removeAdditionalCourse(
+    studentId: string,
+    termId: string,
+    courseId: string,
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/additional-courses/${encodeURIComponent(courseId)}?termId=${encodeURIComponent(termId)}`,
+        { method: "DELETE" },
+    );
+
+    return data.schedule;
+}

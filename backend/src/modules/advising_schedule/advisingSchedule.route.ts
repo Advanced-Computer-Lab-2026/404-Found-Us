@@ -1018,3 +1018,164 @@ advisingScheduleRouter.post<{ studentId: string }>(
         }
     },
 );
+
+// Req 72: Remove a non-mandatory course from an active-term draft.
+advisingScheduleRouter.delete<{
+    studentId: string;
+    courseId: string;
+}>(
+    "/:studentId/additional-courses/:courseId",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const staff = req.user;
+
+            if (
+                !staff ||
+                (
+                    staff.role !== "Advisor" &&
+                    staff.role !== "Coordinator"
+                )
+            ) {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { courseId } = req.params;
+            const termId = req.query.termId;
+
+            if (
+                typeof termId !== "string" ||
+                !mongoose.isObjectIdOrHexString(termId) ||
+                !mongoose.isObjectIdOrHexString(courseId)
+            ) {
+                res.status(400).json({
+                    error: "Valid termId and courseId are required",
+                });
+                return;
+            }
+
+            const [student, term] = await Promise.all([
+                User.findOne({
+                    role: "Advising Student",
+                    "student.studentId": req.params.studentId.trim(),
+                }).select("_id"),
+
+                AcademicTerm.findById(termId)
+                    .select("_id isActive"),
+            ]);
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            if (!term) {
+                res.status(404).json({
+                    error: "Academic term not found",
+                });
+                return;
+            }
+
+            if (!term.isActive) {
+                res.status(409).json({
+                    error: "Only schedules for the active term can be edited",
+                });
+                return;
+            }
+
+            const schedule = await AdvisingSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            });
+
+            if (!schedule) {
+                res.status(404).json({
+                    error: "No advising schedule exists for this student and term",
+                });
+                return;
+            }
+
+            if (schedule.status !== "draft") {
+                res.status(409).json({
+                    error: "Only draft schedules can be edited",
+                });
+                return;
+            }
+
+            const courseObjectId = new mongoose.Types.ObjectId(courseId);
+
+            const isMandatory = schedule.mandatoryCourses.some(
+                (entry) => entry.course.equals(courseObjectId),
+            );
+
+            if (isMandatory) {
+                res.status(400).json({
+                    error: "This endpoint only removes additional courses",
+                });
+                return;
+            }
+
+            const isSelected = schedule.additionalCourses.some(
+                (entry) => entry.course.equals(courseObjectId),
+            );
+
+            if (!isSelected) {
+                res.status(404).json({
+                    error: "Additional course is not selected in this draft",
+                });
+                return;
+            }
+
+            const snapshot = schedule.toObject();
+
+            const updatedSchedule =
+                await AdvisingSchedule.findOneAndUpdate(
+                    {
+                        _id: schedule._id,
+                        status: "draft",
+                        __v: schedule.__v,
+                        mandatoryCourses: snapshot.mandatoryCourses,
+                        additionalCourses: snapshot.additionalCourses,
+                        selectedSlots: snapshot.selectedSlots,
+                    },
+                    {
+                        $pull: {
+                            additionalCourses: {
+                                course: courseObjectId,
+                            },
+                            selectedSlots: {
+                                course: courseObjectId,
+                            },
+                        },
+                        $set: {
+                            lastEditedBy: staff._id,
+                        },
+                        $inc: {
+                            __v: 1,
+                        },
+                    },
+                    {
+                        new: true,
+                        runValidators: true,
+                    },
+                );
+
+            if (!updatedSchedule) {
+                res.status(409).json({
+                    error: "The schedule changed while removing the course. Refresh and try again.",
+                });
+                return;
+            }
+
+            res.json({
+                message: "Additional course removed from draft",
+                schedule: updatedSchedule,
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
