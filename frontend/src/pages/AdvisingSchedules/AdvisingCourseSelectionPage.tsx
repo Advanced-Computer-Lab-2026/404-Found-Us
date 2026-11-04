@@ -936,24 +936,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     style={{ letterSpacing: "0.6px" }}>
                     Credit allowance
                 </Text>
-                <Tooltip
-                    label={data.creditSummary.isOnProbation === true
-                        ? "Probation: the standard allowance is reduced by 25% and rounded up. No increases are permitted."
-                        : "Base credit allowance before approved extra hours."}
-                    multiline
-                    w={260}
-                    withArrow
-                >
-                    <ActionIcon
-                        variant="subtle"
-                        color="gray"
-                        size="sm"
-                        radius="sm"
-                        aria-label="About the credit allowance"
-                    >
-                        <IconInfoCircle size={15} />
-                    </ActionIcon>
-                </Tooltip>
+                
             </Group>
 
             <Group justify="space-between" align="baseline" gap="sm">
@@ -1211,7 +1194,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                             <Text size="xs" c="dimmed" ta="center">
                                                 {slotsPath
                                                     ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
-                                                    : "Course changes are saved automatically. Slot selection will be available once connected."}
+                                                    : "Course changes are saved automatically."}
                                             </Text>
                                         </Stack>
                                     )}
