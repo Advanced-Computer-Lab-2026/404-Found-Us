@@ -98,3 +98,56 @@ export function getSlotChangeRequests(
 export function getSlotChangeRequest(id: string): Promise<{ request: StaffSlotChangeRequest }> {
     return apiRequest(`/slot-changes/${encodeURIComponent(id)}`);
 }
+
+export interface SlotClash {
+    courseCode: string;
+    sessionType: SessionType;
+    day: string;
+    startTime: string;
+    endTime: string;
+}
+
+export interface SlotOption {
+    slotId: string;
+    groupNumber: string;
+    day: string;
+    startTime: string;
+    endTime: string;
+    location: string;
+    maxCapacity: number;
+    seatsRemaining: number;
+    clashes: SlotClash[];
+    available: boolean;
+}
+
+// Req 47: the current slot next to every other slot of the same component.
+export interface SlotComparison {
+    current: SlotChangeSlot & { slotId: string | null; seatsRemaining: number | null };
+    alternatives: SlotOption[];
+    warning: string | null;
+}
+
+export function getSlotAlternatives(id: string): Promise<SlotComparison> {
+    return apiRequest(`/slot-changes/${encodeURIComponent(id)}/alternatives`);
+}
+
+// Req 48: approval moves the student to one exact slot; the note is optional.
+export function approveSlotChangeRequest(
+    id: string,
+    input: { replacementSlotId: string; message?: string },
+): Promise<{ request: StaffSlotChangeRequest }> {
+    return apiRequest(`/slot-changes/${encodeURIComponent(id)}/approve`, {
+        method: "PATCH",
+        body: input,
+    });
+}
+
+export function rejectSlotChangeRequest(
+    id: string,
+    input: { message?: string },
+): Promise<{ request: StaffSlotChangeRequest }> {
+    return apiRequest(`/slot-changes/${encodeURIComponent(id)}/reject`, {
+        method: "PATCH",
+        body: input,
+    });
+}

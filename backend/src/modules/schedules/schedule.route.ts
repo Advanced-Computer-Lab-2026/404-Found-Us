@@ -8,6 +8,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
+import { SlotChangeRequest } from "../slotChanges/SlotChangeRequest.js";
 import {
     listAdvisingCourseOptions,
     meetingsForOffering,
@@ -1258,6 +1259,20 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
 
     if (!isCompletedDraft(schedule)) {
         return { ok: false, status: 409, error: "This schedule is not ready for review" };
+    }
+
+    // Req 48: the schedule stays Ready for Student Review until every slot-change
+    // request on it has been answered or withdrawn.
+    const pendingSlotChange = await SlotChangeRequest.exists({
+        scheduleId: schedule._id,
+        status: "pending",
+    });
+    if (pendingSlotChange) {
+        return {
+            ok: false,
+            status: 409,
+            error: "Wait until your pending slot-change requests are resolved or withdraw them",
+        };
     }
 
     return { ok: true, term, schedule };
