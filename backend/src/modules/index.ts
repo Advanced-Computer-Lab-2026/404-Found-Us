@@ -18,6 +18,7 @@ import { advisorAssignmentRouter } from "./advisors/advisorAssignment.route.js";
 import { advisorStudentViewRouter } from "./advisors/advisorStudentView.route.js";
 import { courseScheduleRouter } from "./schedules/course.route.js";
 import { slotChangeRouter } from "./slotChanges/slotChange.route.js";
+import { advisingScheduleRouter } from "./advising_schedule/advisingSchedule.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -39,3 +40,4 @@ apiRouter.use("/calendar", calendarRouter);
 apiRouter.use("/wallet", walletRouter);
 apiRouter.use("/schedulecourses", courseScheduleRouter);
 apiRouter.use("/slot-changes", slotChangeRouter);
+apiRouter.use("/advising-schedules", advisingScheduleRouter);

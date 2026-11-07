@@ -1,60 +1,74 @@
 import { useEffect, useState } from "react";
-
 import {
     Alert,
     Badge,
-    Flex,
-    Loader,
-    Paper,
-    Stack,
-    ScrollArea,
-    Text,
     Box,
+    Button,
+    Group,
+    Loader,
+    Stack,
+    Table,
+    Text,
+    TextInput,
 } from "@mantine/core";
-
-import { IconAlertCircle } from "@tabler/icons-react";
+import {
+    IconCheck,
+    IconAlertCircle,
+    IconPlus,
+    IconSearch,
+} from "@tabler/icons-react";
 
 import {
     getMandatoryCourseCandidates,
     type MandatoryCourseCandidate,
 } from "../api/advisors.ts";
 
-/*
- * Failed and unattended courses as mandatory-course candidates (Req 61).
- * Shown on the student details page and reusable on the schedule page.
- */
+interface MandatoryCoursesCardProps {
+    studentId: string;
+    selectedCourseIds?: string[];
+    addingCourseId: string | null;
+    selectionDisabled: boolean;
+    onAdd: (courseId: string) => void;
+    layout?: "card" | "table";
+}
+
 export function MandatoryCoursesCard({
     studentId,
-    compact = false,
-}: {
-    studentId: string;
-    compact?: boolean;
-}) {
-    const [courses, setCourses] = useState<MandatoryCourseCandidate[]>(
-        [],
-    );
+    selectedCourseIds = [],
+    addingCourseId,
+    selectionDisabled,
+    onAdd,
+    layout = "card",
+}: MandatoryCoursesCardProps) {
+    const [courses, setCourses] =
+        useState<MandatoryCourseCandidate[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+    const [search, setSearch] = useState("");
 
     useEffect(() => {
         let cancelled = false;
 
         async function load() {
-            try {
-                setLoading(true);
-                setError(null);
+            setLoading(true);
+            setError(null);
+            setCourses([]);
+            setSearch("");
 
-                const data = await getMandatoryCourseCandidates(studentId);
+            try {
+                const result =
+                    await getMandatoryCourseCandidates(studentId);
 
                 if (!cancelled) {
-                    setCourses(data);
+                    setCourses(result);
                 }
             } catch (err) {
                 if (!cancelled) {
                     setError(
                         err instanceof Error
                             ? err.message
-                            : "Failed to load courses.",
+                            : "Failed to load mandatory courses.",
                     );
                 }
             } finally {
@@ -69,130 +83,285 @@ export function MandatoryCoursesCard({
         return () => {
             cancelled = true;
         };
-    }, [studentId]);
+    }, [studentId, attempt]);
+
+    if (loading) {
+        return (
+            <Group justify="center" py={24}>
+                <Loader size="sm" color="brand" />
+                <Text size="sm" c="dimmed">
+                    Loading mandatory courses…
+                </Text>
+            </Group>
+        );
+    }
+
+    if (error) {
+        return (
+            <Alert
+                icon={<IconAlertCircle size={18} />}
+                color="red"
+                title="Unable to load mandatory courses"
+            >
+                <Stack gap="sm">
+                    <Text size="sm">{error}</Text>
+                    <Button
+                        variant="light"
+                        color="red"
+                        size="compact-sm"
+                        onClick={() => setAttempt((value) => value + 1)}
+                        style={{ alignSelf: "flex-start" }}
+                    >
+                        Retry
+                    </Button>
+                </Stack>
+            </Alert>
+        );
+    }
+
+    if (courses.length === 0) {
+        return (
+            <Stack gap={4} py="sm">
+                <Text size="sm" fw={500}>
+                    No mandatory-course candidates
+                </Text>
+                <Text size="sm" c="dimmed">
+                    No outstanding failed or unattended courses
+                    remain after approved removals.
+                </Text>
+            </Stack>
+        );
+    }
+
+    const selectedIds = new Set(selectedCourseIds);
+    const selectedCount = courses.filter((course) =>
+        selectedIds.has(course.courseId),
+    ).length;
+
+    const query = search.trim().toLowerCase();
+    const filteredCourses = courses.filter(
+        (course) =>
+            course.courseCode.toLowerCase().includes(query) ||
+            course.courseName.toLowerCase().includes(query),
+    );
+
+    function statusBadge(course: MandatoryCourseCandidate) {
+        return (
+            <Badge
+                variant="light"
+                radius="xl"
+                size="sm"
+                tt="none"
+                fw={500}
+                color={course.status === "failed" ? "red" : "orange"}
+            >
+                {course.status === "failed" ? "Failed" : "Unattended"}
+            </Badge>
+        );
+    }
+
+    function courseAction(course: MandatoryCourseCandidate) {
+        const selected = selectedIds.has(course.courseId);
+
+        return (
+            <Button
+                variant="light"
+                color="brand"
+                size={layout === "table" ? "compact-sm" : "xs"}
+                radius="md"
+                leftSection={
+                    selected ? (
+                        <IconCheck size={14} />
+                    ) : layout === "card" ? (
+                        <IconPlus size={14} />
+                    ) : undefined
+                }
+                loading={!selected && addingCourseId === course.courseId}
+                disabled={
+                    selected ||
+                    selectionDisabled ||
+                    (
+                        addingCourseId !== null &&
+                        addingCourseId !== course.courseId
+                    )
+                }
+                styles={{
+                    root: selected
+                        ? {
+                              backgroundColor: "#eaf2ff",
+                              color: "#527cb5",
+                              opacity: 1,
+                          }
+                        : undefined,
+                }}
+                onClick={() => onAdd(course.courseId)}
+                aria-label={
+                    selected
+                        ? `${course.courseCode} already added to draft`
+                        : `Add ${course.courseCode} to draft`
+                }
+            >
+                {selected ? "Added" : "Add"}
+            </Button>
+        );
+    }
+
+    if (layout === "table") {
+        return (
+            <Stack gap="md">
+                <TextInput
+                    aria-label="Search mandatory courses"
+                    placeholder="Search course name or code"
+                    leftSection={<IconSearch size={17} />}
+                    value={search}
+                    onChange={(event) =>
+                        setSearch(event.currentTarget.value)
+                    }
+                    radius="md"
+                    size="md"
+                />
+
+                <Table.ScrollContainer minWidth={440}>
+                    <Table
+                        verticalSpacing="lg"
+                        horizontalSpacing="md"
+                        styles={{
+                            th: {
+                                color: "#8894a8",
+                                fontSize: 11,
+                                textTransform: "uppercase",
+                                letterSpacing: 1,
+                                background: "#f7f9fc",
+                                paddingTop: 10,
+                                paddingBottom: 10,
+                            },
+                            td: {
+                                borderColor: "#edf0f5",
+                            },
+                        }}
+                    >
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Course</Table.Th>
+                                <Table.Th ta="right">
+                                    Credit hrs
+                                </Table.Th>
+                                <Table.Th ta="right">
+                                    Action
+                                </Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+
+                        <Table.Tbody>
+                            {filteredCourses.map((course) => (
+                                <Table.Tr
+                                    key={course.courseId}
+                                    style={{
+                                        backgroundColor: selectedIds.has(
+                                            course.courseId,
+                                        )
+                                            ? "#f7f9fc"
+                                            : undefined,
+                                    }}
+                                >
+                                    <Table.Td>
+                                        <Group gap={8}>
+                                            <Text size="sm" fw={700}>
+                                                {course.courseCode}
+                                            </Text>
+                                            {statusBadge(course)}
+                                        </Group>
+
+                                        <Text size="sm" c="dimmed" mt={4}>
+                                            {course.courseName}
+                                        </Text>
+                                    </Table.Td>
+
+                                    <Table.Td ta="right">
+                                        <Text fw={600}>
+                                            {course.creditHours}
+                                        </Text>
+                                    </Table.Td>
+
+                                    <Table.Td ta="right">
+                                        {courseAction(course)}
+                                    </Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+
+                {filteredCourses.length === 0 && (
+                    <Stack gap={4} py="xl" align="center">
+                        <Text size="sm" fw={600}>
+                            No matching courses
+                        </Text>
+                        <Text size="sm" c="dimmed">
+                            Try another course name or code.
+                        </Text>
+                    </Stack>
+                )}
+            </Stack>
+        );
+    }
 
     return (
-        <Paper
-            bg="white"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fz={18} fw={600}>
-                Failed &amp; Unattended Courses
-            </Text>
+        <Stack gap="sm">
+            <Group justify="space-between">
+                <Text size="sm" fw={600}>
+                    Mandatory Courses
+                </Text>
+                <Text size="xs" c="dimmed">
+                    {selectedCount} of {courses.length} selected
+                </Text>
+            </Group>
 
-            <Text fz={13} fw={700} c="red.7" mt={4} mb={16}>
-                Mandatory Courses
-            </Text>
-
-            {loading && (
-                <Flex justify="center" py={24}>
-                    <Loader size="sm" color="brand" />
-                </Flex>
-            )}
-
-            {error && !loading && (
-                <Alert
-                    icon={<IconAlertCircle size={18} />}
-                    color="red"
-                    title="Unable to load courses"
+            {courses.map((course) => (
+                <Group
+                    key={course.courseId}
+                    justify="space-between"
+                    align="center"
+                    gap="md"
+                    px={14}
+                    py={10}
+                    style={{
+                        border: "1px solid var(--mantine-color-gray-2)",
+                        borderRadius: 14,
+                        background: selectedIds.has(course.courseId)
+                            ? "var(--mantine-color-brand-0)"
+                            : "var(--mantine-color-body)",
+                    }}
                 >
-                    {error}
-                </Alert>
-            )}
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                        <Group gap={8}>
+                            <Text size="sm" fw={600}>
+                                {course.courseCode}
+                            </Text>
+                            {statusBadge(course)}
+                        </Group>
 
-            {!loading && !error && courses.length === 0 && (
-                <Text fz={14} c="dimmed">
-                    No failed or unattended courses.
-                </Text>
-            )}
+                        <Text size="sm" c="dimmed" mt={3}>
+                            {course.courseName}
+                        </Text>
+                    </Box>
 
-            {!loading && !error && courses.length > 0 && (
-                <ScrollArea.Autosize mah={360} type="auto">
-                    <Stack gap={8} pr={4}>
-                        {courses.map((course) => (
-                          <Flex
-    key={course.courseCode}
-    align="center"
-    justify="space-between"
-    gap={10}
-    px={14}
-    py={compact ? 8 : 10}
-    style={{
-        border: "1px solid var(--mantine-color-gray-2)",
-        borderRadius: 14,
-    }}
->
-    {compact ? (
-        <>
-            <Text
-                fz={14}
-                fw={600}
-                style={{ flexShrink: 0 }}
-            >
-                {course.courseCode}
+                    <Text
+                        size="sm"
+                        fw={500}
+                        style={{ whiteSpace: "nowrap" }}
+                    >
+                        {course.creditHours} credit hrs
+                    </Text>
+
+                    {courseAction(course)}
+                </Group>
+            ))}
+
+            <Text size="xs" c="dimmed">
+                A mandatory course remains required unless its
+                removal is approved.
             </Text>
-
-            <Text
-                fz={13}
-                c="dimmed"
-                style={{ flex: 1 }}
-            >
-                {course.courseName} · {course.creditHours} credit hrs
-            </Text>
-
-            <Badge
-                variant="light"
-                radius="xl"
-                size="md"
-                tt="none"
-                fw={500}
-                color={course.status === "failed" ? "red" : "orange"}
-                style={{ flexShrink: 0 }}
-            >
-                {course.status === "failed"
-                    ? "Failed"
-                    : "Unattended"}
-            </Badge>
-        </>
-    ) : (
-        <>
-            <Box style={{ minWidth: 0 }}>
-                <Text fz={14} fw={600}>
-                    {course.courseCode}
-                </Text>
-
-                <Text fz={13} c="dimmed" mt={2}>
-                    {course.courseName} · {course.creditHours} credit hrs
-                </Text>
-            </Box>
-
-            <Badge
-                variant="light"
-                radius="xl"
-                size="md"
-                tt="none"
-                fw={500}
-                color={course.status === "failed" ? "red" : "orange"}
-                style={{ flexShrink: 0 }}
-            >
-                {course.status === "failed"
-                    ? "Failed"
-                    : "Unattended"}
-            </Badge>
-        </>
-    )}
-</Flex>
-                        ))}
-                    </Stack>
-                </ScrollArea.Autosize>
-            )}
-
-            <Text fz={12} c="dimmed" mt={10}>
-                Mandatory unless an approved removal applies.
-            </Text>
-        </Paper>
+        </Stack>
     );
 }

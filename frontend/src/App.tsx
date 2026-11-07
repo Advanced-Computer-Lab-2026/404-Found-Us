@@ -29,7 +29,7 @@ import { UserManagement } from "./components/UserManagement.tsx";
 import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
-
+import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -90,7 +90,12 @@ export function App() {
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
+                    <Route
+    path="/advising-students/:studentId/advising-schedule/courses"
+    element={<AdvisingCourseSelectionPage />}
+/>
                 </Route>
+                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

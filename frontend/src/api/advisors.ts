@@ -107,6 +107,7 @@ export function getAdvisingStudentPreferences(
     );
 }
 export interface MandatoryCourseCandidate {
+    courseId: string;
     courseCode: string;
     courseName: string;
     creditHours: number;
