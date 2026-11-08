@@ -26,6 +26,7 @@ import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
 import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 import { UserManagement } from "./components/UserManagement.tsx";
+import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
@@ -79,6 +80,7 @@ export function App() {
                     <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
                     <Route path="/wallet" element={<WalletPage />} />
+                    <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />
                     <Route

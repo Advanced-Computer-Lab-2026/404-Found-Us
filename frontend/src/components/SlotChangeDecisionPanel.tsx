@@ -1,0 +1,219 @@
+import { useEffect, useState } from "react";
+import {
+    Alert,
+    Badge,
+    Button,
+    Center,
+    Divider,
+    Group,
+    Loader,
+    Radio,
+    Stack,
+    Table,
+    Text,
+    Textarea,
+} from "@mantine/core";
+import { IconCheck, IconX } from "@tabler/icons-react";
+import { ApiError } from "../api/client.ts";
+import {
+    approveSlotChangeRequest,
+    getSlotAlternatives,
+    rejectSlotChangeRequest,
+    type SlotComparison,
+    type StaffSlotChangeRequest,
+} from "../api/slotChanges.ts";
+
+function errorMessage(err: unknown): string {
+    return err instanceof ApiError ? err.message : "Something went wrong";
+}
+
+/**
+ * Req 47: compare the student's current slot with the other slots of the same
+ * component, their remaining seats and clashes with the student's timetable.
+ * Req 48: approve onto one exact slot, or reject, with an optional note.
+ */
+export function SlotChangeDecisionPanel({
+    request,
+    onDecided,
+}: {
+    request: StaffSlotChangeRequest;
+    onDecided: (request: StaffSlotChangeRequest) => void;
+}) {
+    const [comparison, setComparison] = useState<SlotComparison | null>(null);
+    const [selected, setSelected] = useState<string | null>(null);
+    const [message, setMessage] = useState("");
+    const [sending, setSending] = useState<"approve" | "reject" | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [reloadKey, setReloadKey] = useState(0);
+
+    useEffect(() => {
+        let cancelled = false;
+        getSlotAlternatives(request.id)
+            .then((result) => {
+                if (!cancelled) setComparison(result);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setError(errorMessage(err));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [request.id, reloadKey]);
+
+    async function decide(decision: "approve" | "reject") {
+        if (decision === "approve" && !selected) {
+            setError("Choose the replacement slot first");
+            return;
+        }
+
+        setSending(decision);
+        setError(null);
+        try {
+            const note = message.trim() || undefined;
+            const result =
+                decision === "approve"
+                    ? await approveSlotChangeRequest(request.id, {
+                          replacementSlotId: selected!,
+                          message: note,
+                      })
+                    : await rejectSlotChangeRequest(request.id, { message: note });
+            onDecided(result.request);
+        } catch (err) {
+            setError(errorMessage(err));
+            // Seats or the schedule may have changed; show the latest numbers.
+            setSelected(null);
+            setReloadKey((key) => key + 1);
+        } finally {
+            setSending(null);
+        }
+    }
+
+    const current = comparison?.current;
+
+    return (
+        <Stack gap={12}>
+            <Divider label="Compare and decide" labelPosition="left" />
+
+            {!comparison && !error && (
+                <Center py={16}>
+                    <Loader color="brand" size="sm" />
+                </Center>
+            )}
+            {comparison?.warning && <Alert color="yellow">{comparison.warning}</Alert>}
+
+            {comparison && current && !comparison.warning && (
+                <>
+                    <Text fz={14}>
+                        <b>Current:</b> {current.day} {current.startTime}-{current.endTime} · Group{" "}
+                        {current.groupNumber} · {current.location}
+                        {current.seatsRemaining !== null &&
+                            ` · ${current.seatsRemaining} seats left`}
+                    </Text>
+
+                    {comparison.alternatives.length === 0 ? (
+                        <Text c="dimmed" fz={14}>
+                            There is no other {request.sessionType} slot for {request.courseCode}.
+                        </Text>
+                    ) : (
+                        <Radio.Group value={selected} onChange={setSelected}>
+                            <Table>
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th />
+                                        <Table.Th>Slot</Table.Th>
+                                        <Table.Th>Seats left</Table.Th>
+                                        <Table.Th>Timetable</Table.Th>
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {comparison.alternatives.map((slot) => (
+                                        <Table.Tr key={slot.slotId}>
+                                            <Table.Td>
+                                                <Radio
+                                                    value={slot.slotId}
+                                                    disabled={!slot.available}
+                                                    aria-label={`Group ${slot.groupNumber}`}
+                                                />
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text fz={14} fw={600}>
+                                                    {slot.day} {slot.startTime}-{slot.endTime}
+                                                </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    Group {slot.groupNumber} · {slot.location}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Badge
+                                                    variant="light"
+                                                    color={
+                                                        slot.seatsRemaining > 0 ? "green" : "red"
+                                                    }
+                                                >
+                                                    {slot.seatsRemaining} / {slot.maxCapacity}
+                                                </Badge>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                {slot.clashes.length === 0 ? (
+                                                    <Text fz={13} c="green">
+                                                        No clash
+                                                    </Text>
+                                                ) : (
+                                                    slot.clashes.map((clash) => (
+                                                        <Text
+                                                            key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
+                                                            fz={13}
+                                                            c="red"
+                                                        >
+                                                            Clashes with {clash.courseCode}{" "}
+                                                            {clash.sessionType} ({clash.day}{" "}
+                                                            {clash.startTime})
+                                                        </Text>
+                                                    ))
+                                                )}
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </Radio.Group>
+                    )}
+                </>
+            )}
+
+            {error && <Alert color="red">{error}</Alert>}
+
+            <Textarea
+                label="Response note (optional)"
+                placeholder="Shown to the student with your decision"
+                value={message}
+                onChange={(event) => setMessage(event.currentTarget.value)}
+                maxLength={1000}
+                autosize
+                minRows={2}
+            />
+
+            <Group justify="flex-end">
+                <Button
+                    variant="light"
+                    color="red"
+                    leftSection={<IconX size={16} />}
+                    loading={sending === "reject"}
+                    disabled={sending !== null}
+                    onClick={() => void decide("reject")}
+                >
+                    Reject
+                </Button>
+                <Button
+                    color="green"
+                    leftSection={<IconCheck size={16} />}
+                    loading={sending === "approve"}
+                    disabled={sending !== null || !selected}
+                    onClick={() => void decide("approve")}
+                >
+                    Approve
+                </Button>
+            </Group>
+        </Stack>
+    );
+}

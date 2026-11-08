@@ -13,6 +13,12 @@ import {
     type SlotChangeRequestDocument,
     type SlotChangeStatus,
 } from "./SlotChangeRequest.js";
+import {
+    SlotChangeRefusal,
+    approveSlotChange,
+    compareSlots,
+    rejectSlotChange,
+} from "./slotChangeDecision.js";
 
 export const slotChangeRouter = Router();
 
@@ -422,6 +428,146 @@ slotChangeRouter.get("/:id", requireAuth, async (req, res, next) => {
         const [presented] = await presentForStaff([request]);
         res.json({ request: presented });
     } catch (error) {
+        next(error);
+    }
+});
+
+// A pending request a staff member may act on: an Advisor only for their own students.
+async function loadStaffRequest(
+    viewer: UserDocument,
+    id: string,
+): Promise<{ request: SlotChangeRequestDocument; student: UserDocument } | null> {
+    const request = mongoose.isValidObjectId(id) ? await SlotChangeRequest.findById(id) : null;
+    const student = request ? await User.findById(request.studentId) : null;
+    if (!request || !student) return null;
+
+    const outOfScope =
+        viewer.role === "Advisor" &&
+        student.student?.assignedAdvisorId?.toString() !== viewer._id.toString();
+    return outOfScope ? null : { request, student };
+}
+
+// The student hears the outcome of their request.
+async function notifyStudentOfDecision(
+    student: UserDocument,
+    request: SlotChangeRequestDocument,
+): Promise<void> {
+    const slot = request.currentSlot;
+    const outcome =
+        request.status === "approved" && request.response?.replacementSlot
+            ? `was approved. Your new slot is ${request.response.replacementSlot.day} ${request.response.replacementSlot.startTime}.`
+            : `was ${request.status}.`;
+
+    await Notification.create({
+        userId: student._id,
+        type: "REQUEST",
+        title: `Slot-change request ${request.status}`,
+        body: `Your request to change ${request.courseCode} ${request.sessionType} on ${slot.day} ${slot.startTime} ${outcome}`,
+        link: { kind: "slot-change-request", id: request._id.toString() },
+        dedupeKey: `slot-change-decision:${request._id.toString()}`,
+    });
+}
+
+function readResponseMessage(value: unknown): string | "too-long" {
+    const message = readString(value);
+    return message.length > 1000 ? "too-long" : message;
+}
+
+/**
+ * GET /api/slot-changes/:id/alternatives
+ *
+ * Req 47: compare the student's current slot with the other slots of the same
+ * component, their remaining seats and any clash with the student's timetable.
+ */
+slotChangeRouter.get("/:id/alternatives", requireAuth, async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (!isStaffViewer(viewer)) {
+            res.status(403).json({
+                error: "Only advisors and coordinators can compare slot alternatives",
+            });
+            return;
+        }
+
+        const loaded = await loadStaffRequest(viewer, String(req.params.id));
+        if (!loaded) {
+            res.status(404).json({ error: "Slot-change request not found" });
+            return;
+        }
+
+        res.json(await compareSlots(loaded.request));
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * PATCH /api/slot-changes/:id/approve   { replacementSlotId, message? }
+ * PATCH /api/slot-changes/:id/reject    { message? }
+ *
+ * Req 48: an Advisor or Coordinator answers a pending request with an optional
+ * note. Approval moves the student to the chosen slot (see approveSlotChange).
+ * The schedule stays Ready for Student Review; the student can only accept it
+ * once no request is pending.
+ */
+slotChangeRouter.patch("/:id/:decision", requireAuth, async (req, res, next) => {
+    const decision = String(req.params.decision);
+    if (decision !== "approve" && decision !== "reject") {
+        next();
+        return;
+    }
+
+    try {
+        const viewer = req.user!;
+        if (!isStaffViewer(viewer)) {
+            res.status(403).json({
+                error: "Only advisors and coordinators can answer slot-change requests",
+            });
+            return;
+        }
+
+        const message = readResponseMessage(req.body?.message);
+        if (message === "too-long") {
+            res.status(400).json({ error: "The response note must be 1000 characters or fewer" });
+            return;
+        }
+
+        const replacementSlotId = readString(req.body?.replacementSlotId);
+        if (decision === "approve" && !replacementSlotId) {
+            res.status(400).json({ error: "replacementSlotId is required to approve a request" });
+            return;
+        }
+
+        const loaded = await loadStaffRequest(viewer, String(req.params.id));
+        if (!loaded) {
+            res.status(404).json({ error: "Slot-change request not found" });
+            return;
+        }
+
+        const answered =
+            decision === "approve"
+                ? await approveSlotChange({
+                      requestId: loaded.request._id.toString(),
+                      replacementSlotId,
+                      message: message || undefined,
+                      respondedBy: viewer._id,
+                  })
+                : await rejectSlotChange({
+                      requestId: loaded.request._id.toString(),
+                      message: message || undefined,
+                      respondedBy: viewer._id,
+                  });
+
+        await syncPendingRequestType(loaded.student);
+        await notifyStudentOfDecision(loaded.student, answered);
+
+        const [presented] = await presentForStaff([answered]);
+        res.json({ request: presented });
+    } catch (error) {
+        if (error instanceof SlotChangeRefusal) {
+            res.status(error.status).json({ error: error.message });
+            return;
+        }
         next(error);
     }
 });
