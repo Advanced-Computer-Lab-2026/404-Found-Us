@@ -248,7 +248,10 @@ export function Sidebar() {
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                position: "relative",
+                position: "sticky",
+                top: 24,
+                alignSelf: "flex-start",
+                height: "calc(100vh - 48px)",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
                 transition: "width 200ms ease",

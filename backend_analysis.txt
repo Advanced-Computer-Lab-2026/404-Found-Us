@@ -1,0 +1,844 @@
+========== BACKEND FILE STRUCTURE ==========
+./backend/.prettierrc.json
+./backend/eslint.config.js
+./backend/package.json
+./backend/src/app.ts
+./backend/src/config/db.ts
+./backend/src/config/env.ts
+./backend/src/config/session.ts
+./backend/src/index.ts
+./backend/src/middleware/errorHandler.ts
+./backend/src/middleware/notFound.ts
+./backend/src/middleware/requireAuth.ts
+./backend/src/middleware/requireCoordinator.ts
+./backend/src/middleware/requireRole.ts
+./backend/src/middleware/security.ts
+./backend/src/middleware/validate.ts
+./backend/src/modules/advising_requests/MandatoryCourseRemoval.ts
+./backend/src/modules/advising_schedule/AdvisingSchedule.ts
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts
+./backend/src/modules/advising_schedule/creditAllowance.ts
+./backend/src/modules/advisors/advisor.route.test.ts
+./backend/src/modules/advisors/advisor.route.ts
+./backend/src/modules/advisors/advisorAssignment.route.test.ts
+./backend/src/modules/advisors/advisorAssignment.route.ts
+./backend/src/modules/advisors/advisorEmails.route.test.ts
+./backend/src/modules/advisors/advisorManagement.route.test.ts
+./backend/src/modules/advisors/advisorManagement.route.ts
+./backend/src/modules/advisors/advisorRemoval.route.test.ts
+./backend/src/modules/advisors/advisorStudentView.route.test.ts
+./backend/src/modules/advisors/advisorStudentView.route.ts
+./backend/src/modules/advisors/transcriptPdf.ts
+./backend/src/modules/auth/OtpCode.ts
+./backend/src/modules/auth/auth.route.test.ts
+./backend/src/modules/auth/auth.route.ts
+./backend/src/modules/calendar/CalendarConnection.ts
+./backend/src/modules/calendar/CalendarEventLink.ts
+./backend/src/modules/calendar/calendar.route.test.ts
+./backend/src/modules/calendar/calendar.route.ts
+./backend/src/modules/calendar/calendarEvents.test.ts
+./backend/src/modules/calendar/calendarEvents.ts
+./backend/src/modules/calendar/calendarSync.ts
+./backend/src/modules/calendar/tokenCrypto.ts
+./backend/src/modules/courses/Course.ts
+./backend/src/modules/courses/course.import.controller.ts
+./backend/src/modules/courses/course.route.test.ts
+./backend/src/modules/courses/course.route.ts
+./backend/src/modules/index.ts
+./backend/src/modules/notifications/Notification.ts
+./backend/src/modules/notifications/notification.route.test.ts
+./backend/src/modules/notifications/notification.route.ts
+./backend/src/modules/offerings/CourseOffering.ts
+./backend/src/modules/offerings/OfferingService.test.ts
+./backend/src/modules/offerings/OfferingService.ts
+./backend/src/modules/offerings/courseOffering.route.ts
+./backend/src/modules/offerings/offering.schema.ts
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts
+./backend/src/modules/offerings/offeringDuplicate.route.ts
+./backend/src/modules/preferences/SchedulingPreference.ts
+./backend/src/modules/records/AcademicRecord.ts
+./backend/src/modules/scheduleTemplates/ScheduleTemplate.ts
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts
+./backend/src/modules/scheduleTemplates/scheduleTemplate.schema.ts
+./backend/src/modules/scheduleTemplates/semesterCreditRequirements.ts
+./backend/src/modules/schedules/StudentSchedule.ts
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts
+./backend/src/modules/schedules/course.route.ts
+./backend/src/modules/schedules/courseRegistration.ts
+./backend/src/modules/schedules/draftSchedule.route.ts
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts
+./backend/src/modules/schedules/schedule.route.test.ts
+./backend/src/modules/schedules/schedule.route.ts
+./backend/src/modules/schedules/schedule.schema.ts
+./backend/src/modules/schedules/scheduleAccess.ts
+./backend/src/modules/schedules/scheduleQueries.ts
+./backend/src/modules/slotChanges/SlotChangeRequest.ts
+./backend/src/modules/slotChanges/slotChange.route.test.ts
+./backend/src/modules/slotChanges/slotChange.route.ts
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts
+./backend/src/modules/slotChanges/slotChangeDecision.ts
+./backend/src/modules/swaps/ScheduleSwapRequest.ts
+./backend/src/modules/swaps/swap.route.test.ts
+./backend/src/modules/swaps/swap.route.ts
+./backend/src/modules/swaps/swapEligibility.ts
+./backend/src/modules/swaps/swapQueries.ts
+./backend/src/modules/system/health.route.ts
+./backend/src/modules/terms/AcademicTerm.ts
+./backend/src/modules/terms/term.route.ts
+./backend/src/modules/terms/term.utils.test.ts
+./backend/src/modules/terms/term.utils.ts
+./backend/src/modules/users/User.ts
+./backend/src/modules/users/account.status.test.ts
+./backend/src/modules/users/profile.route.test.ts
+./backend/src/modules/users/profile.route.ts
+./backend/src/modules/users/student.details.test.ts
+./backend/src/modules/users/student.route.test.ts
+./backend/src/modules/users/student.route.ts
+./backend/src/modules/wallet/WalletTransaction.ts
+./backend/src/modules/wallet/wallet.route.test.ts
+./backend/src/modules/wallet/wallet.route.ts
+./backend/src/seed/courses.seed.ts
+./backend/src/seed/records.seed.ts
+./backend/src/seed/schedule.seed.ts
+./backend/src/seed/seed.ts
+./backend/src/seed/standardSchedule.seed.ts
+./backend/src/seed/wallet.seed.ts
+./backend/src/test/testServer.ts
+./backend/src/types/express.d.ts
+./backend/src/utils/hash.ts
+./backend/src/utils/logger.ts
+./backend/src/utils/mailer.ts
+./backend/tsconfig.json
+./backend/vitest.config.ts
+./frontend/.prettierrc.json
+./frontend/eslint.config.js
+./frontend/package.json
+./frontend/src/api/advisingSchedules.ts
+./frontend/src/api/advisorManagement.ts
+./frontend/src/api/advisors.ts
+./frontend/src/api/auth.ts
+./frontend/src/api/calendar.ts
+./frontend/src/api/client.ts
+./frontend/src/api/courses.ts
+./frontend/src/api/notifications.ts
+./frontend/src/api/offerings.ts
+./frontend/src/api/profile.ts
+./frontend/src/api/scheduleCourses.ts
+./frontend/src/api/scheduleTemplates.ts
+./frontend/src/api/schedules.ts
+./frontend/src/api/slotChanges.ts
+./frontend/src/api/students.ts
+./frontend/src/api/swaps.ts
+./frontend/src/api/terms.ts
+./frontend/src/api/wallet.ts
+./frontend/src/hooks/useAdvisorLookup.ts
+./frontend/src/theme.ts
+./frontend/src/utils/schedulePdf.ts
+./frontend/src/vite-env.d.ts
+./frontend/tsconfig.app.json
+./frontend/tsconfig.json
+./frontend/tsconfig.node.json
+./frontend/vite.config.ts
+./package.json
+./shared/package.json
+./shared/src/index.ts
+./shared/src/schemas/auth.ts
+./shared/src/schemas/course.ts
+./shared/src/schemas/term.ts
+./shared/tsconfig.json
+
+========== COURSE ELIGIBILITY ==========
+./frontend/src/api/schedules.ts:56:        currentSemester?: number;
+./frontend/src/api/schedules.ts:90:    currentSemester?: number;
+./frontend/src/api/schedules.ts:117:    recommendedSemester: number;
+./frontend/src/api/schedules.ts:119:    missingPrerequisites: string[];
+./frontend/src/api/students.ts:16:    currentSemester: number;
+./frontend/src/api/students.ts:48:    currentSemester?: string | number;
+./frontend/src/api/courses.ts:4:export type OfferingSeason = "Winter" | "Spring" | "Summer";
+./frontend/src/api/courses.ts:13:    recommendedSemester: number;
+./frontend/src/api/courses.ts:14:    offeringSeason: OfferingSeason;
+./frontend/src/api/courses.ts:15:    prerequisites: string[];
+./frontend/src/api/courses.ts:29:    offeringSeason?: string;
+./frontend/src/api/courses.ts:30:    recommendedSemester?: number | string;
+./frontend/src/api/courses.ts:55:    if (filters?.offeringSeason) params.set("offeringSeason", filters.offeringSeason);
+./frontend/src/api/courses.ts:56:    if (filters?.recommendedSemester) params.set("recommendedSemester", String(filters.recommendedSemester));
+./frontend/src/api/profile.ts:12:    currentSemester?: number;
+./frontend/src/api/advisors.ts:21:    currentSemester: number;
+./frontend/src/api/advisors.ts:144:    prerequisites: string[];
+./frontend/src/api/advisors.ts:145:    offeringSeason: "Winter" | "Spring" | "Summer";
+./frontend/src/api/advisors.ts:152:    currentSemester: number;
+./frontend/src/api/advisors.ts:156:    completedCourses: AcademicHistoryCompletedCourse[];
+./frontend/src/api/advisors.ts:176:    currentSemester: number;
+./frontend/src/api/advisors.ts:205:    currentSemester: number;
+./frontend/src/api/advisingSchedules.ts:122:    recommendedSemester: number;
+./frontend/src/api/advisingSchedules.ts:123:    prerequisites: string[];
+./backend/src/seed/records.seed.ts:1:import { AcademicRecord, type RecordStatus } from "../modules/records/AcademicRecord.js";
+./backend/src/seed/records.seed.ts:10: * prerequisites were never passed is left without a record, so Academic
+./backend/src/seed/records.seed.ts:21:    /** Courses taken this term. Their prerequisites must be passed. */
+./backend/src/seed/records.seed.ts:54:export async function seedAcademicRecords(
+./backend/src/seed/records.seed.ts:107:        for (let semester = 1; semester < profile.currentSemester; semester += 1) {
+./backend/src/seed/records.seed.ts:108:            const semestersAgo = profile.currentSemester - semester;
+./backend/src/seed/records.seed.ts:116:                if (!course.prerequisites.every((prerequisite) => passed.has(prerequisite))) continue;
+./backend/src/seed/records.seed.ts:150:            const missing = catalogueCourse(code).prerequisites.filter((prerequisite) => !passed.has(prerequisite));
+./backend/src/seed/records.seed.ts:157:        await AcademicRecord.deleteMany({ student: plan.student._id });
+./backend/src/seed/records.seed.ts:158:        await AcademicRecord.insertMany(
+./backend/src/seed/seed.ts:21:import { seedAcademicRecords } from "./records.seed.js";
+./backend/src/seed/seed.ts:159:        // currentSemester is the study group (1st, 2nd, ... semester).
+./backend/src/seed/seed.ts:172:                    currentSemester: 5,
+./backend/src/seed/seed.ts:193:                    currentSemester: 6,
+./backend/src/seed/seed.ts:211:                    currentSemester: 5,
+./backend/src/seed/seed.ts:227:                    currentSemester: 7,
+./backend/src/seed/seed.ts:248:                    currentSemester: 9,
+./backend/src/seed/seed.ts:269:                    currentSemester: 2,
+./backend/src/seed/seed.ts:291:                    currentSemester: 4,
+./backend/src/seed/seed.ts:308:                    currentSemester: 8,
+./backend/src/seed/seed.ts:324:                    currentSemester: 6,
+./backend/src/seed/seed.ts:341:                    currentSemester: 10,
+./backend/src/seed/seed.ts:389:                currentSemester: 3,
+./backend/src/seed/seed.ts:407:                currentSemester: 1,
+./backend/src/seed/seed.ts:524:        await seedAcademicRecords(currentTerm, courses, [
+./backend/src/seed/standardSchedule.seed.ts:112:                recommendedSemester: 3,
+./backend/src/seed/standardSchedule.seed.ts:113:                offeringSeason: "Winter",
+./backend/src/seed/standardSchedule.seed.ts:114:                prerequisites: [],
+./backend/src/seed/courses.seed.ts:1:import { Course, type CourseDocument, type OfferingSeason } from "../modules/courses/Course.js";
+./backend/src/seed/courses.seed.ts:2:import { AcademicRecord } from "../modules/records/AcademicRecord.js";
+./backend/src/seed/courses.seed.ts:15:    recommendedSemester: number;
+./backend/src/seed/courses.seed.ts:16:    offeringSeason: OfferingSeason;
+./backend/src/seed/courses.seed.ts:17:    prerequisites: string[];
+./backend/src/seed/courses.seed.ts:27:    recommendedSemester: number,
+./backend/src/seed/courses.seed.ts:28:    offeringSeason: OfferingSeason,
+./backend/src/seed/courses.seed.ts:29:    prerequisites: string[],
+./backend/src/seed/courses.seed.ts:119:    ([courseCode, courseName, creditHours, courseType, faculty, recommendedSemester, offeringSeason, prerequisites, hours]) => ({
+./backend/src/seed/courses.seed.ts:125:        recommendedSemester,
+./backend/src/seed/courses.seed.ts:126:        offeringSeason,
+./backend/src/seed/courses.seed.ts:127:        prerequisites,
+./backend/src/seed/courses.seed.ts:145:            course.recommendedSemester === semester &&
+./backend/src/seed/courses.seed.ts:156:function checkPrerequisites(): void {
+./backend/src/seed/courses.seed.ts:158:        for (const prerequisite of course.prerequisites) {
+./backend/src/seed/courses.seed.ts:159:            if (!catalogueByCode.has(prerequisite)) {
+./backend/src/seed/courses.seed.ts:160:                throw new Error(`${course.courseCode} lists unknown prerequisite ${prerequisite}`);
+./backend/src/seed/courses.seed.ts:167:    checkPrerequisites();
+./backend/src/seed/courses.seed.ts:171:        await AcademicRecord.deleteMany({ course: { $in: legacy.map((course) => course._id) } });
+./backend/src/seed/courses.seed.ts:184:            recommendedSemester: entry.recommendedSemester,
+./backend/src/seed/courses.seed.ts:185:            offeringSeason: entry.offeringSeason,
+./backend/src/seed/courses.seed.ts:186:            prerequisites: entry.prerequisites,
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts:38:                currentSemester: 1,
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts:94:                currentSemester: 3,
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts:186:            recommendedSemester: 3,
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts:187:            offeringSeason: "Winter",
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts:188:            prerequisites: [],
+./backend/src/modules/slotChanges/slotChange.route.test.ts:82:                currentSemester: 3,
+./backend/src/modules/slotChanges/slotChange.route.test.ts:169:                currentSemester: 3,
+./backend/src/modules/records/AcademicRecord.ts:11:export interface IAcademicRecord {
+./backend/src/modules/records/AcademicRecord.ts:19:export type AcademicRecordDocument = HydratedDocument<IAcademicRecord>;
+./backend/src/modules/records/AcademicRecord.ts:21:const academicRecordSchema = new mongoose.Schema<IAcademicRecord>(
+./backend/src/modules/records/AcademicRecord.ts:45:academicRecordSchema.index(
+./backend/src/modules/records/AcademicRecord.ts:49:academicRecordSchema.index({ student: 1, status: 1 });
+./backend/src/modules/records/AcademicRecord.ts:51:export const AcademicRecord = mongoose.model<IAcademicRecord>(
+./backend/src/modules/records/AcademicRecord.ts:52:    "AcademicRecord",
+./backend/src/modules/records/AcademicRecord.ts:53:    academicRecordSchema,
+./backend/src/modules/calendar/calendar.route.test.ts:224:                currentSemester: 5,
+./backend/src/modules/calendar/calendar.route.test.ts:546:                recommendedSemester: 3,
+./backend/src/modules/calendar/calendar.route.test.ts:547:                offeringSeason: "Winter",
+./backend/src/modules/calendar/calendar.route.test.ts:548:                prerequisites: [],
+./backend/src/modules/calendar/calendar.route.test.ts:595:                    currentSemester: 3,
+./backend/src/modules/calendar/calendar.route.test.ts:632:                recommendedSemester: 5,
+./backend/src/modules/calendar/calendar.route.test.ts:633:                offeringSeason: "Winter",
+./backend/src/modules/calendar/calendar.route.test.ts:634:                prerequisites: [],
+./backend/src/modules/calendar/calendar.route.test.ts:891:                    currentSemester: 3,
+./backend/src/modules/auth/auth.route.test.ts:27:                currentSemester: 1,
+./backend/src/modules/auth/auth.route.test.ts:43:                currentSemester: 1,
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:364:                user.student?.currentSemester !== template.semester
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:367:                    error: `Student is ${user.student?.major} semester ${user.student?.currentSemester}, but this template is ${template.major} semester ${template.semester}`,
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:74:                currentSemester: 5,
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:89:                currentSemester: 4,
+./backend/src/modules/advisors/advisor.route.ts:6:import { AcademicRecord } from "../records/AcademicRecord.js";
+./backend/src/modules/advisors/advisor.route.ts:225:                currentSemester: student.student?.currentSemester,
+./backend/src/modules/advisors/advisor.route.ts:321:            const records = await AcademicRecord.find({
+./backend/src/modules/advisors/advisor.route.ts:405:                    "fullName student.studentId student.major student.currentSemester student.gpa student.completedHours",
+./backend/src/modules/advisors/advisor.route.ts:417:                    currentSemester:
+./backend/src/modules/advisors/advisor.route.ts:418:                        student.student!.currentSemester,
+./backend/src/modules/advisors/advisor.route.ts:461:            const records = await AcademicRecord.find({
+./backend/src/modules/advisors/advisor.route.ts:489:            const completedCourses = populatedRecords
+./backend/src/modules/advisors/advisor.route.ts:524:                    prerequisites: course.prerequisites,
+./backend/src/modules/advisors/advisor.route.ts:525:                    offeringSeason: course.offeringSeason,
+./backend/src/modules/advisors/advisor.route.ts:532:                currentSemester: student.student.currentSemester,
+./backend/src/modules/advisors/advisor.route.ts:536:                completedCourses,
+./backend/src/modules/advisors/advisor.route.ts:582:    const records = await AcademicRecord.find({
+./backend/src/modules/advisors/advisor.route.ts:618:        currentSemester: student.student.currentSemester,
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:77:                currentSemester: 5,
+./backend/src/modules/advisors/advisor.route.test.ts:13:import { AcademicRecord } from "../records/AcademicRecord.js";
+./backend/src/modules/advisors/advisor.route.test.ts:67:                currentSemester: 5,
+./backend/src/modules/advisors/advisor.route.test.ts:89:                currentSemester: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:115:                currentSemester: 4,
+./backend/src/modules/advisors/advisor.route.test.ts:191:                prerequisites?: string[];
+./backend/src/modules/advisors/advisor.route.test.ts:192:                offeringSeason?: "Winter" | "Spring" | "Summer";
+./backend/src/modules/advisors/advisor.route.test.ts:201:                recommendedSemester: 5,
+./backend/src/modules/advisors/advisor.route.test.ts:202:                offeringSeason: options.offeringSeason ?? "Winter",
+./backend/src/modules/advisors/advisor.route.test.ts:203:                prerequisites: options.prerequisites ?? [],
+./backend/src/modules/advisors/advisor.route.test.ts:224:            prerequisites: ["CSEN 601"],
+./backend/src/modules/advisors/advisor.route.test.ts:225:            offeringSeason: "Spring",
+./backend/src/modules/advisors/advisor.route.test.ts:228:        await AcademicRecord.create([
+./backend/src/modules/advisors/advisor.route.test.ts:310:            offeringSeason: "Spring",
+./backend/src/modules/advisors/advisor.route.test.ts:314:            offeringSeason: "Summer",
+./backend/src/modules/advisors/advisor.route.test.ts:319:        await AcademicRecord.create([
+./backend/src/modules/advisors/advisor.route.test.ts:879:        expect(res.body.currentSemester).toBe(5);
+./backend/src/modules/advisors/advisor.route.test.ts:1373:        expect(res.body.currentSemester).toBe(5);
+./backend/src/modules/advisors/advisor.route.test.ts:1378:        expect(res.body.completedCourses).toEqual([
+./backend/src/modules/advisors/advisor.route.test.ts:1415:            prerequisites: ["CSEN 601"],
+./backend/src/modules/advisors/advisor.route.test.ts:1416:            offeringSeason: "Spring",
+./backend/src/modules/advisors/advisor.route.test.ts:1434:        expect(res.body.completedCourses).toHaveLength(1);
+./backend/src/modules/advisors/transcriptPdf.ts:8:    currentSemester: number;
+./backend/src/modules/advisors/transcriptPdf.ts:83:            ["Current semester", String(transcript.currentSemester)],
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:62:                currentSemester: 5,
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:79:                currentSemester: 6,
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:94:                currentSemester: 4,
+./backend/src/modules/swaps/swap.route.ts:78:                    g.semester === viewer.student?.currentSemester,
+./backend/src/modules/swaps/swap.route.test.ts:142:                recommendedSemester: 3,
+./backend/src/modules/swaps/swap.route.test.ts:143:                offeringSeason: "Winter",
+./backend/src/modules/swaps/swap.route.test.ts:144:                prerequisites: [],
+./backend/src/modules/swaps/swap.route.test.ts:158:                currentSemester: 3,
+
+========== SLOT CAPACITY ==========
+./frontend/src/utils/schedulePdf.ts:2:import type { ScheduleMeeting, SessionType, WeeklySchedule } from "../api/schedules.ts";
+./frontend/src/utils/schedulePdf.ts:9:const SESSION_ORDER: SessionType[] = ["lecture", "tutorial", "lab"];
+./frontend/src/utils/schedulePdf.ts:10:const SESSION_LABELS: Record<SessionType, string> = {
+./frontend/src/utils/schedulePdf.ts:170:    sessionType: SessionType,
+./frontend/src/utils/schedulePdf.ts:174:            (meeting) => meeting.courseCode === courseCode && meeting.sessionType === sessionType,
+./frontend/src/utils/schedulePdf.ts:235:        for (const sessionType of SESSION_ORDER) {
+./frontend/src/utils/schedulePdf.ts:236:            const sessions = sessionsFor(schedule.meetings, course.courseCode, sessionType);
+./frontend/src/utils/schedulePdf.ts:240:                        { text: SESSION_LABELS[sessionType], x: 56, bold: true },
+./frontend/src/utils/schedulePdf.ts:250:                        { text: SESSION_LABELS[sessionType], x: 56, bold: true },
+./frontend/src/api/wallet.ts:7:export interface WalletTransaction {
+./frontend/src/api/wallet.ts:23:    transactions: WalletTransaction[];
+./frontend/src/api/schedules.ts:3:export type SessionType = "lecture" | "tutorial" | "lab";
+./frontend/src/api/schedules.ts:8:    sessionType: SessionType;
+./frontend/src/api/schedules.ts:25:    sessionType: SessionType;
+./frontend/src/api/schedules.ts:33:    sessionType: SessionType;
+./frontend/src/api/schedules.ts:212:        sessionType: SessionType;
+./frontend/src/api/schedules.ts:232:    meeting: MeetingSlot & { courseCode: string; sessionType: SessionType; groupNumber?: number },
+./frontend/src/api/swaps.ts:3:import type { SessionType } from "./schedules.ts";
+./frontend/src/api/swaps.ts:8:    sessionType: SessionType;
+./frontend/src/api/swaps.ts:29:    sessionCounts: Record<SessionType, number>;
+./frontend/src/api/scheduleCourses.ts:2:import type { SessionType } from "./schedules.ts";
+./frontend/src/api/scheduleCourses.ts:15:    sessionCounts: Record<SessionType, number>;
+./frontend/src/api/scheduleCourses.ts:29:    sessionType: SessionType;
+./frontend/src/api/scheduleCourses.ts:45:    sessions: Record<SessionType, CourseSession[]>;
+./frontend/src/api/scheduleTemplates.ts:15:    allocatedSlots: AllocatedSlot[];
+./frontend/src/api/scheduleTemplates.ts:24:    allocatedSlots: AllocatedSlot[];
+./frontend/src/api/scheduleTemplates.ts:28:export type ScheduleTemplateUpdate = Pick<ScheduleTemplateRequest, "allocatedSlots">;
+./frontend/src/api/slotChanges.ts:2:import type { SessionType } from "./schedules.ts";
+./frontend/src/api/slotChanges.ts:19:    sessionType: SessionType;
+./frontend/src/api/slotChanges.ts:47:    sessionType: SessionType;
+./frontend/src/api/slotChanges.ts:104:    sessionType: SessionType;
+./frontend/src/api/slotChanges.ts:117:    maxCapacity: number;
+./frontend/src/api/advisingSchedules.ts:29:    selectedSlots: {
+./frontend/src/api/offerings.ts:11:    maxCapacity: number;
+./frontend/src/api/offerings.ts:13:    remainingCapacity?: number;
+./backend/src/seed/seed.ts:592:        await SchedulingPreference.findOneAndUpdate(
+./backend/src/seed/wallet.seed.ts:3:import { WalletTransaction } from "../modules/wallet/WalletTransaction.js";
+./backend/src/seed/wallet.seed.ts:66:        await WalletTransaction.deleteMany({ userId: { $in: input.extraUserIds } });
+./backend/src/seed/wallet.seed.ts:73:    await WalletTransaction.deleteMany({ userId: input.advisingStudentId });
+./backend/src/seed/wallet.seed.ts:74:    await WalletTransaction.insertMany(
+./backend/src/seed/standardSchedule.seed.ts:6:    type SlotType,
+./backend/src/seed/standardSchedule.seed.ts:11:/** [courseCode, slotType, day, startTime, room] */
+./backend/src/seed/standardSchedule.seed.ts:12:type SessionPlan = readonly [string, SlotType, ICourseOfferingSlot["day"], string, string];
+./backend/src/seed/standardSchedule.seed.ts:14:const SLOT_MINUTES: Record<SlotType, number> = { Lecture: 90, Tutorial: 90, Lab: 120 };
+./backend/src/seed/standardSchedule.seed.ts:71:    maxCapacity: number;
+./backend/src/seed/standardSchedule.seed.ts:90:    { studyGroup: "G1", plan: g1, maxCapacity: 30, assignedCount: 28 },
+./backend/src/seed/standardSchedule.seed.ts:91:    { studyGroup: "G2", plan: g2, maxCapacity: 30, assignedCount: 21 },
+./backend/src/seed/standardSchedule.seed.ts:92:    { studyGroup: "G3", plan: g3, maxCapacity: 30, assignedCount: 29 },
+./backend/src/seed/standardSchedule.seed.ts:93:    { studyGroup: "G4", plan: g4, maxCapacity: 30, assignedCount: 12 },
+./backend/src/seed/standardSchedule.seed.ts:94:    { studyGroup: "G5", plan: g5, maxCapacity: 30, assignedCount: 9 },
+./backend/src/seed/standardSchedule.seed.ts:95:    { studyGroup: "G6", plan: g3, maxCapacity: 30, assignedCount: 4, danglingSlot: true },
+./backend/src/seed/standardSchedule.seed.ts:103:    const course = await Course.findOneAndUpdate(
+./backend/src/seed/standardSchedule.seed.ts:150:                maxCapacity: group.maxCapacity,
+./backend/src/seed/standardSchedule.seed.ts:174:        const offering = await CourseOffering.findOneAndUpdate(
+./backend/src/seed/standardSchedule.seed.ts:194:        await StandardSchedule.findOneAndUpdate(
+./backend/src/seed/standardSchedule.seed.ts:201:                allocatedSlots: allocations.flatMap((allocation) => {
+./backend/src/seed/courses.seed.ts:188:        const course = await Course.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:8:    type SessionType,
+./backend/src/seed/schedule.seed.ts:46:export function instructorFor(courseCode: string, sessionType: SessionType): string | undefined {
+./backend/src/seed/schedule.seed.ts:49:    return sessionType === "lecture" ? entry.lecturer : entry.assistant;
+./backend/src/seed/schedule.seed.ts:63:        Pick<IScheduleMeeting, "courseCode" | "courseName" | "sessionType" | "day" | "location">,
+./backend/src/seed/schedule.seed.ts:69:        instructor: instructorFor(overrides.courseCode, overrides.sessionType),
+./backend/src/seed/schedule.seed.ts:75:    { courseCode: "CSEN 301", courseName: csen301, sessionType: "lecture", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:76:    { courseCode: "CSEN 301", courseName: csen301, sessionType: "tutorial", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:77:    { courseCode: "CSEN 301", courseName: csen301, sessionType: "lab", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:78:    { courseCode: "MATH 301", courseName: math301, sessionType: "lecture", slotCount: 2 },
+./backend/src/seed/schedule.seed.ts:79:    { courseCode: "MATH 301", courseName: math301, sessionType: "tutorial", slotCount: 2 },
+./backend/src/seed/schedule.seed.ts:80:    { courseCode: "ELCT 301", courseName: elct301, sessionType: "lecture", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:81:    { courseCode: "ELCT 301", courseName: elct301, sessionType: "tutorial", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:82:    { courseCode: "ELCT 301", courseName: elct301, sessionType: "lab", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:89:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:96:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:106:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:116:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:123:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:132:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:142:        sessionType: "lab",
+./backend/src/seed/schedule.seed.ts:151:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:161:        sessionType: "lab",
+./backend/src/seed/schedule.seed.ts:171:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:179:    { courseCode: "CSEN 501", courseName: csen501, sessionType: "lecture", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:180:    { courseCode: "CSEN 501", courseName: csen501, sessionType: "tutorial", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:181:    { courseCode: "CSEN 501", courseName: csen501, sessionType: "lab", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:182:    { courseCode: "MATH 501", courseName: math501, sessionType: "lecture", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:183:    { courseCode: "MATH 501", courseName: math501, sessionType: "tutorial", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:184:    { courseCode: "CSEN 503", courseName: csen503, sessionType: "lecture", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:185:    { courseCode: "CSEN 503", courseName: csen503, sessionType: "tutorial", slotCount: 1 },
+./backend/src/seed/schedule.seed.ts:192:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:199:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:208:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:215:        sessionType: "lecture",
+./backend/src/seed/schedule.seed.ts:224:        sessionType: "lab",
+./backend/src/seed/schedule.seed.ts:233:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:242:        sessionType: "tutorial",
+./backend/src/seed/schedule.seed.ts:256:    const term = await AcademicTerm.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:278:    await StudentSchedule.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:294:    await StudentSchedule.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:309:    await StudentSchedule.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:323:                .filter((item) => !(item.courseCode === "CSEN 501" && item.sessionType === "lab"))
+./backend/src/seed/schedule.seed.ts:325:                    item.courseCode === "CSEN 503" && item.sessionType === "lecture"
+./backend/src/seed/schedule.seed.ts:334:    await StudentSchedule.findOneAndUpdate(
+./backend/src/seed/schedule.seed.ts:361:function roomFor(sessionType: SessionType, index: number): string {
+./backend/src/seed/schedule.seed.ts:362:    if (sessionType === "lecture") return `H${(index % 18) + 1}`;
+./backend/src/seed/schedule.seed.ts:363:    if (sessionType === "tutorial") return `C${(index % 7) + 1}.${201 + (index % 15)}`;
+./backend/src/seed/schedule.seed.ts:379:    unassigned?: { courseCode: string; sessionType: SessionType }[];
+./backend/src/seed/schedule.seed.ts:388:        const counts: [SessionType, number][] = [
+./backend/src/seed/schedule.seed.ts:394:        for (const [sessionType, slotCount] of counts) {
+./backend/src/seed/schedule.seed.ts:396:            required.push({ courseCode, courseName: course.courseName, sessionType, slotCount });
+./backend/src/seed/schedule.seed.ts:399:                (item) => item.courseCode === courseCode && item.sessionType === sessionType,
+./backend/src/seed/schedule.seed.ts:411:                    sessionType,
+./backend/src/seed/schedule.seed.ts:416:                    location: roomFor(sessionType, slot),
+./backend/src/seed/schedule.seed.ts:418:                        instructorFor(courseCode, sessionType) ??
+./backend/src/seed/schedule.seed.ts:419:                        (sessionType === "lecture" ? LECTURERS : ASSISTANTS)[courseIndex % 5],
+./backend/src/seed/schedule.seed.ts:426:    await StudentSchedule.findOneAndUpdate(
+./backend/src/test/testServer.ts:13: * so transaction-dependent code paths are testable, and wires it into a fresh
+./backend/src/modules/offerings/offering.schema.ts:2:import { SlotType, Day } from "./CourseOffering.js";
+./backend/src/modules/offerings/offering.schema.ts:14:    maxCapacity: z.number().int().nonnegative(),
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts:100:                maxCapacity: 30,
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts:159:                maxCapacity: 30,
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts:173:                maxCapacity: 30,
+./backend/src/modules/offerings/OfferingService.test.ts:3:// import { CourseOffering, SlotType, Day } from "./CourseOffering.js";
+./backend/src/modules/offerings/OfferingService.test.ts:42://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:71://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:100://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:133://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:151://     describe("validateCapacity", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:152://         it("should throw error if new capacity is less than assigned count", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:153://             expect(() => offeringService.validateCapacity(25, 20)).toThrow(/Cannot reduce capacity/);
+./backend/src/modules/offerings/OfferingService.test.ts:156://         it("should not throw error if new capacity is greater or equal", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:157://             expect(() => offeringService.validateCapacity(25, 30)).not.toThrow();
+./backend/src/modules/offerings/OfferingService.test.ts:158://             expect(() => offeringService.validateCapacity(25, 25)).not.toThrow();
+./backend/src/modules/offerings/OfferingService.test.ts:179://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:204://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:230://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:255://                     maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:269:import { CourseOffering, SlotType, Day } from "./CourseOffering.js";
+./backend/src/modules/offerings/OfferingService.test.ts:301:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:327:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:353:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:382:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:397:    describe("validateCapacity", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:398:        it("should throw error if new capacity is less than assigned count", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:399:            expect(() => offeringService.validateCapacity(25, 20)).toThrow(/Cannot reduce capacity/);
+./backend/src/modules/offerings/OfferingService.test.ts:401:        it("should not throw error if new capacity is greater or equal", () => {
+./backend/src/modules/offerings/OfferingService.test.ts:402:            expect(() => offeringService.validateCapacity(25, 30)).not.toThrow();
+./backend/src/modules/offerings/OfferingService.test.ts:403:            expect(() => offeringService.validateCapacity(25, 25)).not.toThrow();
+./backend/src/modules/offerings/OfferingService.test.ts:423:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:446:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:470:                    maxCapacity: 30
+./backend/src/modules/offerings/OfferingService.test.ts:493:                    maxCapacity: 30
+./backend/src/modules/offerings/offeringDuplicate.route.ts:26:    maxCapacity: number;
+./backend/src/modules/offerings/CourseOffering.ts:3:export type SlotType = "Lecture" | "Tutorial" | "Lab";
+./backend/src/modules/offerings/CourseOffering.ts:15:    type: SlotType;
+./backend/src/modules/offerings/CourseOffering.ts:21:    maxCapacity: number;
+./backend/src/modules/offerings/CourseOffering.ts:23:    remainingCapacity?: number;
+./backend/src/modules/offerings/CourseOffering.ts:87:            maxCapacity: {
+./backend/src/modules/offerings/CourseOffering.ts:108:    .virtual("remainingCapacity")
+./backend/src/modules/offerings/CourseOffering.ts:110:        return this.maxCapacity - this.assignedCount;
+./backend/src/modules/offerings/OfferingService.ts:12:    maxCapacity: number;
+./backend/src/modules/offerings/OfferingService.ts:20:    reason?: "timetable" | "capacity" | "capacity-mismatch";
+./backend/src/modules/offerings/OfferingService.ts:26:     * to share an identical session when combined capacity is sufficient.
+./backend/src/modules/offerings/OfferingService.ts:99:                    maxCapacity: slot.maxCapacity,
+./backend/src/modules/offerings/OfferingService.ts:141:        // Check the combined capacity for all groups sharing a session.
+./backend/src/modules/offerings/OfferingService.ts:143:            const capacity = proposedSlot.maxCapacity;
+./backend/src/modules/offerings/OfferingService.ts:146:                (slot) => slot.maxCapacity === capacity,
+./backend/src/modules/offerings/OfferingService.ts:152:                    reason: "capacity-mismatch",
+./backend/src/modules/offerings/OfferingService.ts:163:            if (combinedAssignedCount > capacity) {
+./backend/src/modules/offerings/OfferingService.ts:166:                    reason: "capacity",
+./backend/src/modules/offerings/OfferingService.ts:175:     * Prevents capacity from being reduced below the assigned count.
+./backend/src/modules/offerings/OfferingService.ts:177:    validateCapacity(
+./backend/src/modules/offerings/OfferingService.ts:179:        newMaxCapacity: number,
+./backend/src/modules/offerings/OfferingService.ts:181:        if (newMaxCapacity < assignedCount) {
+./backend/src/modules/offerings/OfferingService.ts:183:                `Cannot reduce capacity to ${newMaxCapacity} when ${assignedCount} students are already assigned.`,
+./backend/src/modules/offerings/courseOffering.route.ts:89:                if (slot.assignedCount > slot.maxCapacity) {
+./backend/src/modules/offerings/courseOffering.route.ts:91:                        error: "Invalid capacity",
+./backend/src/modules/offerings/courseOffering.route.ts:92:                        details: `Assigned count (${slot.assignedCount}) cannot exceed max capacity (${slot.maxCapacity})`,
+./backend/src/modules/offerings/courseOffering.route.ts:114:                    if (conflict.reason === "capacity") {
+./backend/src/modules/offerings/courseOffering.route.ts:116:                            error: "Invalid shared slot capacity",
+./backend/src/modules/offerings/courseOffering.route.ts:118:                                "Combined assigned students exceed the shared slot capacity.",
+./backend/src/modules/offerings/courseOffering.route.ts:121:                        conflict.reason === "capacity-mismatch"
+
+========== CREDIT LIMITS ==========
+./frontend/src/utils/schedulePdf.ts:193:    totalCreditHours: number;
+./frontend/src/utils/schedulePdf.ts:195:    const { schedule, courses, totalCreditHours } = input;
+./frontend/src/utils/schedulePdf.ts:224:            { text: course.creditHours === null ? "—" : String(course.creditHours), x: 460 },
+./frontend/src/utils/schedulePdf.ts:228:    pdf.line(`Total registered credit hours: ${totalCreditHours}`, { size: 12, bold: true });
+./frontend/src/api/schedules.ts:116:    creditHours: number;
+./frontend/src/api/courses.ts:10:    creditHours: number;
+./frontend/src/api/scheduleCourses.ts:14:    creditHours: number | null;
+./frontend/src/api/scheduleCourses.ts:24:    totalRegisteredCreditHours: number;
+./frontend/src/api/scheduleCourses.ts:25:    creditHoursComplete: boolean;
+./frontend/src/api/scheduleCourses.ts:43:        creditHours: number | null;
+./frontend/src/api/advisors.ts:113:    creditHours: number;
+./frontend/src/api/advisors.ts:129:    creditHours: number;
+./frontend/src/api/advisors.ts:137:    creditHours: number;
+./frontend/src/api/advisors.ts:143:    creditHours: number;
+./frontend/src/api/advisors.ts:190:    creditHours: number;
+./frontend/src/api/advisingSchedules.ts:12:    creditHours: number;
+./frontend/src/api/advisingSchedules.ts:121:    creditHours: number;
+./backend/src/seed/records.seed.ts:168:        const completedHours = [...passed].reduce((total, code) => total + getCourse(code).creditHours, 0);
+./backend/src/seed/standardSchedule.seed.ts:109:                creditHours: entry.creditHours,
+./backend/src/seed/courses.seed.ts:12:    creditHours: number;
+./backend/src/seed/courses.seed.ts:24:    creditHours: number,
+./backend/src/seed/courses.seed.ts:119:    ([courseCode, courseName, creditHours, courseType, faculty, recommendedSemester, offeringSeason, prerequisites, hours]) => ({
+./backend/src/seed/courses.seed.ts:122:        creditHours,
+./backend/src/seed/courses.seed.ts:181:            creditHours: entry.creditHours,
+./backend/src/seed/schedule.seed.ts:23:    creditHours: number;
+./backend/src/seed/schedule.seed.ts:30:    const { courseName, creditHours } = catalogueCourse(courseCode);
+./backend/src/seed/schedule.seed.ts:31:    return { courseName, creditHours, lecturer, assistant };
+./backend/src/seed/schedule.seed.ts:57:        return [{ courseCode, courseName: entry.courseName, creditHours: entry.creditHours }];
+./backend/src/seed/schedule.seed.ts:435:                const { courseName, creditHours } = catalogueCourse(courseCode);
+./backend/src/seed/schedule.seed.ts:436:                return { courseCode, courseName, creditHours };
+./backend/src/modules/slotChanges/slotChangeDecision.route.test.ts:180:            creditHours: 6,
+./backend/src/modules/calendar/calendar.route.test.ts:237:            registeredCourses: [{ courseCode: "CSEN 501", courseName: "Databases", creditHours: 6 }],
+./backend/src/modules/calendar/calendar.route.test.ts:543:                creditHours: 4,
+./backend/src/modules/calendar/calendar.route.test.ts:629:                creditHours: 4,
+./backend/src/modules/calendar/calendar.route.test.ts:665:                                creditHours: 4,
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:143:async function validateTemplateCreditHours(
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:161:        .select("creditHours")
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:168:    const totalCreditHours = courses.reduce((total, course) => total + course.creditHours, 0);
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:169:    const requiredCreditHours = REQUIRED_CREDIT_HOURS_BY_SEMESTER[semester];
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:171:    if (requiredCreditHours === undefined) {
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:175:    if (totalCreditHours < requiredCreditHours) {
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:178:            `this template has ${totalCreditHours} credit hours, but semester ${semester} requires ${requiredCreditHours}.`,
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:254:                await validateTemplateCreditHours(template.semester, req.body.allocatedSlots);
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:285:                await validateTemplateCreditHours(template.semester, template.allocatedSlots);
+./backend/src/modules/advisors/advisor.route.ts:377:                    creditHours: course.creditHours,
+./backend/src/modules/advisors/advisor.route.ts:472:                    creditHours: number;
+./backend/src/modules/advisors/advisor.route.ts:494:                    creditHours: record.course.creditHours,
+./backend/src/modules/advisors/advisor.route.ts:505:                    creditHours: record.course.creditHours,
+./backend/src/modules/advisors/advisor.route.ts:523:                    creditHours: course.creditHours,
+./backend/src/modules/advisors/advisor.route.ts:592:            creditHours: number;
+./backend/src/modules/advisors/advisor.route.ts:669:                creditHours: record.course.creditHours,
+./backend/src/modules/advisors/advisor.route.test.ts:198:                creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1173:            creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1179:            creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1382:                creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1392:                creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1414:            creditHours: 6,
+./backend/src/modules/advisors/advisor.route.test.ts:1568:                    creditHours: 6,
+./backend/src/modules/advisors/transcriptPdf.ts:20:            creditHours: number;
+./backend/src/modules/advisors/transcriptPdf.ts:120:                        String(course.creditHours),
+./backend/src/modules/swaps/swap.route.test.ts:139:                creditHours: 3,
+./backend/src/modules/swaps/swap.route.test.ts:227:                creditHours: 3,
+./backend/src/modules/schedules/scheduleQueries.ts:53:                { path: "course", select: "courseCode courseName creditHours" },
+./backend/src/modules/schedules/scheduleQueries.ts:62:                { courseCode: string; courseName: string; creditHours: number }
+./backend/src/modules/schedules/scheduleQueries.ts:70:                        creditHours: number;
+./backend/src/modules/schedules/scheduleQueries.ts:94:                    creditHours: course.creditHours,
+./backend/src/modules/schedules/draftSchedule.route.ts:80:                    creditHours: course.creditHours,
+./backend/src/modules/schedules/draftSchedule.route.ts:431:            const totalCredits = schedule.registeredCourses.reduce((sum, c) => sum + c.creditHours, 0);
+./backend/src/modules/schedules/draftSchedule.route.ts:432:            if (totalCredits > 12) {
+./backend/src/modules/schedules/draftSchedule.route.ts:436:                    message: `Total credit hours (${totalCredits}) exceed limit (12)`
+./backend/src/modules/schedules/schedule.route.test.ts:84:            creditHours: 3,
+./backend/src/modules/schedules/schedule.route.test.ts:143:                { courseCode: course.courseCode, courseName: course.courseName, creditHours: 3 },
+./backend/src/modules/schedules/schedule.route.test.ts:228:                { courseCode: "MISSING 101", courseName: "Missing Course", creditHours: 3 },
+./backend/src/modules/schedules/schedule.route.test.ts:281:            creditHours: 3,
+./backend/src/modules/schedules/schedule.route.test.ts:322:                { courseCode: course.courseCode, courseName: course.courseName, creditHours: 3 },
+./backend/src/modules/schedules/courseRegistration.ts:13:    creditHours: number | null;
+./backend/src/modules/schedules/courseRegistration.ts:44:    function upsert(courseCode: string, courseName: string, creditHours: number | null) {
+./backend/src/modules/schedules/courseRegistration.ts:47:            if (existing.creditHours === null && creditHours !== null) {
+./backend/src/modules/schedules/courseRegistration.ts:48:                existing.creditHours = creditHours;
+./backend/src/modules/schedules/courseRegistration.ts:56:            creditHours,
+./backend/src/modules/schedules/courseRegistration.ts:64:        upsert(course.courseCode, course.courseName, course.creditHours);
+./backend/src/modules/schedules/courseRegistration.ts:77:export function totalRegisteredCreditHours(courses: RegisteredCourseSummary[]): number {
+./backend/src/modules/schedules/courseRegistration.ts:78:    return courses.reduce((total, course) => total + (course.creditHours ?? 0), 0);
+./backend/src/modules/schedules/StudentSchedule.ts:44:    creditHours: number;
+./backend/src/modules/schedules/StudentSchedule.ts:107:        creditHours: { type: Number, required: true, min: 0, max: 12 },
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts:32:            { path: "course", select: "courseCode courseName creditHours" },
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts:46:        { courseCode: string; courseName: string; creditHours: number }
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts:55:                creditHours: number;
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts:85:            creditHours: course.creditHours,
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:17:    creditHours: number;
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:57:    creditHours: number;
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:215:            creditHours: course.creditHours,
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:280:                creditHours: course.creditHours,
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:327:                creditHours: course.creditHours,
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts:368:                creditHours: course.creditHours,
+./backend/src/modules/schedules/course.route.ts:9:    totalRegisteredCreditHours,
+./backend/src/modules/schedules/course.route.ts:51:            totalRegisteredCreditHours: totalRegisteredCreditHours(courses),
+./backend/src/modules/schedules/course.route.ts:52:            // False when a course predates the creditHours field, so the UI can
+./backend/src/modules/schedules/course.route.ts:54:            creditHoursComplete: courses.every((course) => course.creditHours !== null),
+./backend/src/modules/schedules/course.route.ts:93:                    creditHours: course.creditHours,
+./backend/src/modules/schedules/schedule.route.ts:234:            { path: "course", select: "courseCode courseName creditHours" },
+./backend/src/modules/schedules/schedule.route.ts:248:        { courseCode: string; courseName: string; creditHours: number }
+./backend/src/modules/schedules/schedule.route.ts:258:                creditHours: number;
+./backend/src/modules/schedules/schedule.route.ts:288:            creditHours: course.creditHours,
+./backend/src/modules/schedules/schedule.route.ts:849:    creditHours: number;
+./backend/src/modules/schedules/schedule.route.ts:869:        creditHours: course.creditHours,
+./backend/src/modules/schedules/schedule.route.ts:978:            creditHours: course.creditHours,
+./backend/src/modules/courses/course.route.test.ts:75:                creditHours: 4,
+./backend/src/modules/courses/course.route.test.ts:89:            expect(res.body.creditHours).toBe(4);
+./backend/src/modules/courses/course.route.test.ts:103:                creditHours: 3,
+./backend/src/modules/courses/course.route.test.ts:123:                creditHours: -1,
+./backend/src/modules/courses/course.route.test.ts:142:                creditHours: 4,
+./backend/src/modules/courses/course.route.test.ts:159:                creditHours: 4,
+./backend/src/modules/courses/course.route.test.ts:177:                    creditHours: 3,
+./backend/src/modules/courses/course.route.test.ts:187:                    creditHours: 2,
+./backend/src/modules/courses/course.route.test.ts:197:                    creditHours: 4,
+./backend/src/modules/courses/course.route.test.ts:281:                creditHours: 4,
+./backend/src/modules/courses/course.route.test.ts:293:            expect(res.body.creditHours).toBe(4);
+./backend/src/modules/courses/course.route.test.ts:318:                creditHours: 5,
+./backend/src/modules/courses/course.route.test.ts:327:                creditHours: 4,
+./backend/src/modules/courses/Course.ts:30:        creditHours: {
+./backend/src/modules/courses/course.route.ts:86:        creditHours:
+./backend/src/modules/courses/course.route.ts:87:            data.creditHours !== undefined
+./backend/src/modules/courses/course.route.ts:88:                ? data.creditHours
+./backend/src/modules/courses/course.route.ts:91:                  : data.creditHours,
+./backend/src/modules/courses/course.import.controller.ts:161:            normalizedRow["creditHours"] =
+./backend/src/modules/advising_schedule/AdvisingSchedule.ts:23:    creditHours: number;
+./backend/src/modules/advising_schedule/AdvisingSchedule.ts:75:    creditHours: {
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:393:].reduce((total, course) => total + course.creditHours, 0);
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:594:                !Number.isFinite(course.creditHours) ||
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:595:                course.creditHours < 0
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:612:                (total, entry) => total + entry.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:617:                selectedHours + course.creditHours;
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:623:                    courseHours: course.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:650:                                creditHours: course.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:769:                    creditHours: course.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:937:                !Number.isFinite(course.creditHours) ||
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:938:                course.creditHours < 0
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:952:                (total, entry) => total + entry.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:956:            const newSelectedHours = selectedHours + course.creditHours;
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:962:                    courseHours: course.creditHours,
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts:987:                                creditHours: course.creditHours,
+./shared/src/schemas/course.ts:9:    creditHours: z.coerce.number().min(0, "Credit hours must be a non-negative number."),
+
+========== ADVISING CONTROLLERS / ROUTES / MODELS ==========
+./backend/src/modules/advising_requests/MandatoryCourseRemoval.ts
+./backend/src/modules/advising_schedule/AdvisingSchedule.ts
+./backend/src/modules/advising_schedule/advisingSchedule.route.ts
+./backend/src/modules/advisors/advisor.route.test.ts
+./backend/src/modules/advisors/advisor.route.ts
+./backend/src/modules/advisors/advisorAssignment.route.test.ts
+./backend/src/modules/advisors/advisorAssignment.route.ts
+./backend/src/modules/advisors/advisorEmails.route.test.ts
+./backend/src/modules/advisors/advisorManagement.route.test.ts
+./backend/src/modules/advisors/advisorManagement.route.ts
+./backend/src/modules/advisors/advisorRemoval.route.test.ts
+./backend/src/modules/advisors/advisorStudentView.route.test.ts
+./backend/src/modules/advisors/advisorStudentView.route.ts
+./backend/src/modules/courses/Course.ts
+./backend/src/modules/courses/course.import.controller.ts
+./backend/src/modules/courses/course.route.test.ts
+./backend/src/modules/courses/course.route.ts
+./backend/src/modules/offerings/CourseOffering.ts
+./backend/src/modules/offerings/OfferingService.test.ts
+./backend/src/modules/offerings/OfferingService.ts
+./backend/src/modules/offerings/courseOffering.route.ts
+./backend/src/modules/offerings/offering.schema.ts
+./backend/src/modules/offerings/offeringDuplicate.route.test.ts
+./backend/src/modules/offerings/offeringDuplicate.route.ts
+./backend/src/modules/records/AcademicRecord.ts
+./backend/src/modules/scheduleTemplates/ScheduleTemplate.ts
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts
+./backend/src/modules/scheduleTemplates/scheduleTemplate.schema.ts
+./backend/src/modules/schedules/StudentSchedule.ts
+./backend/src/modules/schedules/applyAssignedStandardSchedule.ts
+./backend/src/modules/schedules/course.route.ts
+./backend/src/modules/schedules/courseRegistration.ts
+./backend/src/modules/schedules/draftSchedule.route.ts
+./backend/src/modules/schedules/recommendAdvisingSchedule.ts
+./backend/src/modules/schedules/schedule.route.test.ts
+./backend/src/modules/schedules/schedule.route.ts
+./backend/src/modules/schedules/schedule.schema.ts
+./backend/src/modules/schedules/scheduleAccess.ts
+./backend/src/modules/schedules/scheduleQueries.ts
+./backend/src/modules/swaps/ScheduleSwapRequest.ts
+./backend/src/seed/courses.seed.ts
+./backend/src/seed/schedule.seed.ts
+./backend/src/seed/standardSchedule.seed.ts
+./frontend/src/api/advisingSchedules.ts
+./frontend/src/api/advisorManagement.ts
+./frontend/src/api/advisors.ts
+./frontend/src/api/courses.ts
+./frontend/src/api/offerings.ts
+./frontend/src/api/scheduleCourses.ts
+./frontend/src/api/scheduleTemplates.ts
+./frontend/src/api/schedules.ts
+./frontend/src/components/AdvisingScheduleAction.tsx
+./frontend/src/components/AdvisorHistoryCard.tsx
+./frontend/src/components/AssignAdvisorModal.tsx
+./frontend/src/components/ManageAdvisorModal.tsx
+./frontend/src/components/MandatoryCoursesCard.tsx
+./frontend/src/components/MyAdvisorCard.tsx
+./frontend/src/components/RegisteredCourses.tsx
+./frontend/src/components/ScheduleExportActions.tsx
+./frontend/src/components/ScheduleRecommendations.tsx
+./frontend/src/components/ScheduleReviewActions.tsx
+./frontend/src/components/WeeklySchedule.tsx
+./frontend/src/components/offerings/DuplicateOfferingsModal.tsx
+./frontend/src/components/offerings/OfferingForm.tsx
+./frontend/src/hooks/useAdvisorLookup.ts
+./frontend/src/pages/AdvisingHistoryListPage.tsx
+./frontend/src/pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx
+./frontend/src/pages/AdvisingStudentDetailsPage.tsx
+./frontend/src/pages/AdvisingStudentsPage.tsx
+./frontend/src/pages/AdvisorAssignmentPage.tsx
+./frontend/src/pages/AdvisorsPage.tsx
+./frontend/src/pages/CourseCataloguePage.tsx
+./frontend/src/pages/CourseOfferingsPage.tsx
+./frontend/src/pages/CreateOfferingPage.tsx
+./frontend/src/pages/DraftSchedulePage.tsx
+./frontend/src/pages/MyAdvisorPage.tsx
+./frontend/src/pages/OfferingDetailsPage.tsx
+./frontend/src/pages/SchedulePage.tsx
+./frontend/src/pages/ScheduleTemplatesPage.tsx
+./frontend/src/pages/SwapSchedulePage.tsx
+./frontend/src/utils/schedulePdf.ts
+./shared/src/schemas/course.ts
+
+========== BACKEND FRAMEWORK ==========
+FILE: ./frontend/package.json
+{
+    "name": "frontend",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc -b && vite build",
+        "preview": "vite preview",
+        "lint": "eslint .",
+        "format": "prettier --write ."
+    },
+    "dependencies": {
+        "@404-found-us/shared": "*",
+        "@fontsource/urbanist": "^5.3.0",
+        "@mantine/core": "^9.7.1",
+        "@mantine/hooks": "^9.7.1",
+        "@tabler/icons-react": "^3.48.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "react-router": "^8.4.0"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.0",
+        "@types/node": "^24.0.0",
+        "@types/react": "^19.2.18",
+        "@types/react-dom": "^19.2.7",
+        "@vitejs/plugin-react": "^6.1.0",
+        "eslint": "^10.11.0",
+        "eslint-plugin-react-hooks": "^7.1.0",
+        "eslint-plugin-react-refresh": "^0.4.0",
+        "prettier": "^3.9.0",
+        "typescript": "~6.0.0",
+        "typescript-eslint": "^8.71.0",
+        "vite": "^8.3.0"
+    }
+}
+FILE: ./backend/package.json
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "seed": "tsx --env-file-if-exists=.env src/seed/seed.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@404-found-us/shared": "*",
+    "bcrypt": "^6.0.0",
+    "connect-mongo": "^6.0.0",
+    "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
+    "express": "^5.2.0",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.10.0",
+    "morgan": "^1.12.0",
+    "multer": "^2.4.0",
+    "nodemailer": "^10.0.0",
+    "pdfkit": "^0.20.2",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.0",
+    "@types/express-session": "^1.19.0",
+    "@types/morgan": "^1.9.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pdfkit": "^0.17.6",
+    "@types/supertest": "^6.0.0",
+    "eslint": "^10.11.0",
+    "mongodb-memory-server": "^11.3.0",
+    "prettier": "^3.9.0",
+    "supertest": "^7.3.0",
+    "tsx": "^4.23.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.71.0",
+    "vitest": "^5.0.0"
+  }
+}
+FILE: ./shared/package.json
+{
+    "name": "@404-found-us/shared",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "dependencies": {
+        "zod": "^4.6.0"
+    }
+}
+FILE: ./package.json
+{
+    "name": "404-found-us",
+    "private": true,
+    "workspaces": [
+        "backend",
+        "frontend",
+        "shared"
+    ],
+    "devDependencies": {
+        "concurrently": "^10.0.0"
+    },
+    "scripts": {
+        "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\""
+    },
+    "allowScripts": {
+        "mongodb-memory-server@11.3.0": true,
+        "esbuild@0.28.2": true,
+        "bcrypt": true
+    },
+    "dependencies": {
+        "axios": "^1.20.0",
+        "express": "^5.2.1",
+        "mongoose": "^9.10.4"
+    }
+}
