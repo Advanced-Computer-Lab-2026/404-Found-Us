@@ -388,6 +388,7 @@ const allowedReasons = [
     "SECOND_MAKEUP_ELIGIBILITY",
     "CREDIT_HOUR_DEFERRAL",
     "RESTRICTED_COURSE_PAIR",
+    "OTHER",
 ] as const;
 
 type RemovalReason = (typeof allowedReasons)[number];
@@ -413,26 +414,29 @@ advisorRouter.post(
 
             const { studentId } = req.params;
           
-            const { courseId, explanation } = req.body;
-const reason: unknown = req.body.reason;
+           const { courseId, explanation, otherReason } = req.body ?? {};
+const reason: unknown = req.body?.reason;
 
-          
+if (
+    typeof courseId !== "string" ||
+    !mongoose.isValidObjectId(courseId) ||
+    !isRemovalReason(reason)
+) {
+    res.status(400).json({ error: "Invalid course or reason" });
+    return;
+}
 
-            // Validate request body
-            if (
-                typeof courseId !== "string" ||
-                !mongoose.isValidObjectId(courseId) ||
-                !isRemovalReason(reason) ||
-                typeof explanation !== "string" ||
-                !explanation.trim() ||
-                explanation.trim().length > 1000
-            ) {
-                res.status(400).json({
-                    error: "Invalid course, reason, or explanation",
-                });
-                return;
-            }
+const isOther = (reason === "OTHER");
+const rawText: unknown = isOther ? otherReason : explanation;
+const reasonText = typeof rawText === "string" ? rawText.trim() : "";
 
+if (!reasonText || reasonText.length > 1000) {
+    const field = isOther ? "Other reason" : "Explanation";
+    res.status(400).json({
+        error: `${field} must be between 1 and 1000 characters`,
+    });
+    return;
+}
             // Find advising student
             const student = await User.findOne({
                 role: "Advising Student",
@@ -446,16 +450,7 @@ const reason: unknown = req.body.reason;
                 return;
             }
 
-            // Only the assigned advisor may submit the request
-            if (
-                student.student?.assignedAdvisorId?.toString() !==
-                advisor._id.toString()
-            ) {
-                res.status(403).json({
-                    error: "You are not assigned to this student",
-                });
-                return;
-            }
+            
 
             // Confirm course exists
             const course = await Course.findById(courseId);
@@ -538,17 +533,27 @@ const reason: unknown = req.body.reason;
                 });
                 return;
             }
+            if (reason === "CREDIT_HOUR_DEFERRAL") {
+             const completedHours = student.student?.completedHours ?? 0;
 
-            // Create pending removal request
-            const removalRequest =
-                await MandatoryCourseRemovalRequest.create({
-                    student: student._id,
-                    advisor: advisor._id,
-                    course: course._id,
-                    reason,
-                    explanation: explanation.trim(),
-                    status: "Pending",
+            if (completedHours <= 157) {
+                res.status(400).json({
+                    error: "Credit-hour deferral requires more than 157 completed credit hours.",
                 });
+                return;
+            }
+        }
+            // Create pending removal request
+           const removalRequest = await MandatoryCourseRemovalRequest.create({
+    student: student._id,
+    advisor: advisor._id,
+    course: course._id,
+    reason,
+    ...(isOther
+        ? { otherReason: reasonText }
+        : { explanation: reasonText }),
+    status: "Pending",
+});
 
             res.status(201).json({
                 message: "Mandatory course removal request created successfully",

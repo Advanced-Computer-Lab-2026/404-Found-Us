@@ -27,14 +27,26 @@ const mandatoryCourseRemovalRequestSchema = new mongoose.Schema(
     "SECOND_MAKEUP_ELIGIBILITY",
     "CREDIT_HOUR_DEFERRAL",
     "RESTRICTED_COURSE_PAIR",
+    "OTHER",
   ],
   required: true,
 },
 explanation: {
   type: String,
-  required: true,
   trim: true,
   maxlength: 1000,
+  required: function (this: { reason?: string }) {
+    return this.reason !== "OTHER";
+  },
+},
+
+otherReason: {
+  type: String,
+  trim: true,
+  maxlength: 1000,
+  required: function (this: { reason?: string }) {
+    return this.reason === "OTHER";
+  },
 },
 
     status: {
