@@ -31,6 +31,8 @@ import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
+import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
+import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -99,6 +101,11 @@ export function App() {
     path="/advising-students/:studentId/advising-schedule/courses"
     element={<AdvisingCourseSelectionPage />}
 />
+                    <Route
+                        path="/advising-students/:studentId/advising-schedule/slots"
+                        element={<AdvisingSlotSelectionPage />}
+                    />
+                    <Route path="/advising-students/:studentId/advising-schedule/review" element={<AdvisingScheduleReviewPage />} />
                 </Route>
                 
 
