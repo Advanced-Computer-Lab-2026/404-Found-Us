@@ -16,6 +16,7 @@ import {
 } from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { SlotChangeDecisionPanel } from "../components/SlotChangeDecisionPanel.tsx";
 import { ApiError } from "../api/client.ts";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import {
@@ -114,6 +115,9 @@ function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void })
                                 )}
                             </Stack>
                         </Alert>
+                    )}
+                    {request.status === "pending" && (
+                        <SlotChangeDecisionPanel request={request} onDecided={setRequest} />
                     )}
                 </Stack>
             )}

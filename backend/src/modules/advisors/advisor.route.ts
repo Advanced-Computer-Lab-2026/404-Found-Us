@@ -371,7 +371,7 @@ advisorRouter.get(
             // Approved removals (Sprint 2) will be filtered out here later
             res.json(
                 courses.map((course) => ({
-                    courseId: course._id,
+                    courseId: course._id.toString(),
                     courseCode: course.courseCode,
                     courseName: course.courseName,
                     creditHours: course.creditHours,

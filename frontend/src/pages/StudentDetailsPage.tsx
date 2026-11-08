@@ -30,13 +30,13 @@ import {
     IconAlertCircle,
     IconHistory,
     IconFileText,
-    IconCalendarEvent,
+   
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-
+import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
     if (status === "No request" || status === "Not applicable") return "gray";
@@ -166,34 +166,41 @@ export function StudentDetailsPage() {
                 {backLabel}
             </Button>
 
-            {isAdvising && (
-                <Flex gap="sm" wrap="wrap">
-                    <Button
-                        variant="light"
-                        color="brand"
-                        leftSection={<IconHistory size={18} />}
-                        onClick={() => navigate(`${studentPath}/academic-history`)}
-                    >
-                        Academic History
-                    </Button>
-                    <Button
-                        variant="light"
-                        color="brand"
-                        leftSection={<IconFileText size={18} />}
-                        onClick={() => navigate(`${studentPath}/transcript`)}
-                    >
-                        Transcript
-                    </Button>
-                    <Button
-                        variant="light"
-                        color="brand"
-                        leftSection={<IconCalendarEvent size={18} />}
-                        onClick={() => navigate(`${studentPath}/schedule`)}
-                    >
-                        Schedule
-                    </Button>
-                </Flex>
-            )}
+           {isAdvising && (
+    <Flex
+        justify="space-between"
+        align="flex-start"
+        gap="md"
+        wrap="wrap"
+    >
+        <Group gap="sm">
+            <Button
+                variant="light"
+                color="brand"
+                leftSection={<IconHistory size={18} />}
+                onClick={() =>
+                    navigate(`${studentPath}/academic-history`)
+                }
+            >
+                Academic History
+            </Button>
+
+            <Button
+                variant="light"
+                color="brand"
+                leftSection={<IconFileText size={18} />}
+                onClick={() => navigate(`${studentPath}/transcript`)}
+            >
+                Transcript
+            </Button>
+        </Group>
+
+        {(currentUser?.role === "Advisor" ||
+            currentUser?.role === "Coordinator") && (
+            <AdvisingScheduleAction studentId={student.studentId} />
+        )}
+    </Flex>
+)}
 
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
