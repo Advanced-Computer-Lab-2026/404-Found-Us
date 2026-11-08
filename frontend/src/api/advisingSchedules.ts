@@ -164,3 +164,42 @@ export async function removeAdditionalCourse(
 
     return data.schedule;
 }
+
+export interface AdvisingOfferingSlot {
+    id: string;
+    type: "Lecture" | "Tutorial" | "Lab";
+    groupNumber: string;
+    day: string;
+    startTime: string;
+    endTime: string;
+    room: string;
+    maxCapacity: number;
+    assignedCount: number;
+    remainingCapacity: number;
+}
+
+export interface AdvisingCourseSlots {
+    course: { _id: string; courseCode: string; courseName: string; requiredSessionTypes: string[] };
+    offering: { _id: string; slots: AdvisingOfferingSlot[] };
+}
+
+export async function getAdvisingCourseSlots(studentId: string, termId: string, courseId: string): Promise<AdvisingCourseSlots> {
+    return apiRequest(`/advising-schedules/${encodeURIComponent(studentId)}/slots?termId=${encodeURIComponent(termId)}&courseId=${encodeURIComponent(courseId)}`);
+}
+
+export async function assignAdvisingSlot(studentId: string, payload: { termId: string; courseId: string; offeringId: string; slotId: string }): Promise<AdvisingSchedule> {
+    return (await apiRequest<ScheduleResponse>(`/advising-schedules/${encodeURIComponent(studentId)}/slots`, { method: "POST", body: payload })).schedule;
+}
+
+export async function changeAdvisingSlot(studentId: string, oldSlotId: string, payload: { termId: string; courseId: string; offeringId: string; slotId: string }): Promise<AdvisingSchedule> {
+    return (await apiRequest<ScheduleResponse>(`/advising-schedules/${encodeURIComponent(studentId)}/slots/${encodeURIComponent(oldSlotId)}`, { method: "PUT", body: payload })).schedule;
+}
+
+export async function removeAdvisingSlot(studentId: string, oldSlotId: string, termId: string, courseId: string): Promise<AdvisingSchedule> {
+    return (await apiRequest<ScheduleResponse>(`/advising-schedules/${encodeURIComponent(studentId)}/slots/${encodeURIComponent(oldSlotId)}?termId=${encodeURIComponent(termId)}&courseId=${encodeURIComponent(courseId)}`, { method: "DELETE" })).schedule;
+}
+
+export interface AdvisingValidationIssue { code: string; message: string; severity: "blocking" | "warning"; courseId?: string; slotId?: string; }
+export async function validateAdvisingSchedule(studentId: string, termId: string): Promise<{ valid: boolean; issues: AdvisingValidationIssue[] }> {
+    return apiRequest(`/advising-schedules/${encodeURIComponent(studentId)}/validate`, { method: "POST", body: { termId } });
+}

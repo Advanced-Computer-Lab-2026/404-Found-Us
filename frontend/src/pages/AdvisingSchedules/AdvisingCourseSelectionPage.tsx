@@ -27,7 +27,6 @@ import {
     IconSearch,
     IconLock,
     IconX,
-    IconInfoCircle,
     IconDeviceFloppy,
     IconArrowRight,
     IconCircleCheck,
@@ -112,6 +111,9 @@ export function AdvisingCourseSelectionPage({
     const { studentId } = useParams<{ studentId: string }>();
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
+    const resolvedSlotsPath = slotsPath ?? (studentId
+        ? `/advising-students/${encodeURIComponent(studentId)}/advising-schedule/slots`
+        : undefined);
 
     const [activeTab, setActiveTab] = useState<string | null>("mandatory");
     const [data, setData] = useState<PageData | null>(null);
@@ -398,7 +400,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 }
     async function handleDraftAction(action: "save" | "continue") {
         if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) return;
-        if (action === "continue" && !slotsPath) return;
+        if (action === "continue" && !resolvedSlotsPath) return;
 
         const targetStudentId = data.student.studentId;
         const targetTermId = data.term._id;
@@ -443,7 +445,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 throw new Error("The selected courses exceed the current base credit allowance.");
             }
 
-            const [path, query = ""] = slotsPath!.split("?");
+            const [path, query = ""] = resolvedSlotsPath!.split("?");
             const params = new URLSearchParams(query);
             params.set("termId", targetTermId);
             navigate(`${path}?${params.toString()}`);
@@ -1161,10 +1163,10 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                     Save draft
                                                 </Button>
                                                 <Tooltip
-                                                    label={!slotsPath
+                                                    label={!resolvedSlotsPath
                                                         ? "Slot selection is not connected yet."
                                                         : "Address mandatory courses and stay within the credit allowance first."}
-                                                    disabled={Boolean(slotsPath) && !mandatoryOutstanding && !exceedsBase && baseAllowedHours !== null}
+                                                    disabled={Boolean(resolvedSlotsPath) && !mandatoryOutstanding && !exceedsBase && baseAllowedHours !== null}
                                                     withArrow
                                                 >
                                                     <span style={{ display: "flex", minWidth: 0 }}>
@@ -1175,7 +1177,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                             size="md"
                                                             rightSection={<IconArrowRight size={18} />}
                                                             loading={draftAction === "continue"}
-                                                            disabled={!slotsPath || selectedCourses.length === 0 ||
+                                                            disabled={!resolvedSlotsPath || selectedCourses.length === 0 ||
                                                                 mandatoryOutstanding || additionalLoading ||
                                                                 Boolean(additionalError) || !additionalOptions ||
                                                                 baseAllowedHours === null || exceedsBase ||
@@ -1192,7 +1194,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                             {draftMessage && <Text size="sm" c="green.8" role="status">{draftMessage}</Text>}
                                             {draftError && <Alert color="red" title="Unable to continue">{draftError}</Alert>}
                                             <Text size="xs" c="dimmed" ta="center">
-                                                {slotsPath
+                                                {resolvedSlotsPath
                                                     ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
                                                     : "Course changes are saved automatically."}
                                             </Text>
