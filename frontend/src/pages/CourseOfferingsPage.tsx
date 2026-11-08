@@ -16,19 +16,18 @@ import {
     ActionIcon,
     Tooltip,
 } from "@mantine/core";
-import {
-    IconPlus,
-    IconEye,
-    IconRefresh,
-    IconBook,
-} from "@tabler/icons-react";
+import { IconPlus, IconEye, IconRefresh, IconBook } from "@tabler/icons-react";
 import { getOfferings, type CourseOffering } from "../api/offerings";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader";
 import { listCourses, type Course } from "../api/courses";
+import { DuplicateOfferingsModal } from "../components/offerings/DuplicateOfferingsModal";
+import { useAuth } from "../context/AuthContext";
 
 export default function CourseOfferingsPage() {
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const isAdmin = user?.role === "Administrator";
 
     const [offerings, setOfferings] = useState<CourseOffering[]>([]);
     const [loading, setLoading] = useState(true);
@@ -38,22 +37,22 @@ export default function CourseOfferingsPage() {
     const [courses, setCourses] = useState<Course[]>([]);
 
     useEffect(() => {
-    let isCurrent = true;
+        let isCurrent = true;
 
-    listCourses()
-        .then((data) => {
-            if (isCurrent) {
-                setCourses(data);
-            }
-        })
-        .catch((err: unknown) => {
-            console.error("Failed to load course catalogue:", err);
-        });
+        listCourses()
+            .then((data) => {
+                if (isCurrent) {
+                    setCourses(data);
+                }
+            })
+            .catch((err: unknown) => {
+                console.error("Failed to load course catalogue:", err);
+            });
 
-    return () => {
-        isCurrent = false;
-    };
-}, []);
+        return () => {
+            isCurrent = false;
+        };
+    }, []);
 
     useEffect(() => {
         let isCurrent = true;
@@ -63,8 +62,8 @@ export default function CourseOfferingsPage() {
                 setError(null);
 
                 const data = await getOfferings(
-    isPublishedOnly ? { isPublished: true } : undefined
-);
+                    isPublishedOnly ? { isPublished: true } : undefined,
+                );
 
                 if (isCurrent) {
                     setOfferings(data);
@@ -72,9 +71,7 @@ export default function CourseOfferingsPage() {
             } catch (err: unknown) {
                 if (isCurrent) {
                     setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load course offerings",
+                        err instanceof Error ? err.message : "Failed to load course offerings",
                     );
                 }
             } finally {
@@ -96,7 +93,9 @@ export default function CourseOfferingsPage() {
         setRefreshKey((key) => key + 1);
     };
 
-    
+    const refreshAfterDuplicate = () => {
+        setRefreshKey((key) => key + 1);
+    };
 
     /* -------------------- LOADING -------------------- */
 
@@ -128,15 +127,9 @@ export default function CourseOfferingsPage() {
 
     if (error) {
         return (
-            <Container size="100%"
-    px="md"
-    py="md"
-    style={{ maxWidth: "none" }}>
+            <Container size="100%" px="md" py="md" style={{ maxWidth: "none" }}>
                 <Stack gap="lg">
-                    <Group
-                        justify="space-between"
-                        align="flex-end"
-                    >
+                    <Group justify="space-between" align="flex-end">
                         <AppHeader
                             title="Course Offerings"
                             subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
@@ -144,19 +137,14 @@ export default function CourseOfferingsPage() {
 
                         <Button
                             leftSection={<IconPlus size={17} />}
-                            onClick={() =>
-                                navigate("/course-offerings/new")
-                            }
+                            onClick={() => navigate("/course-offerings/new")}
                             radius="md"
                         >
                             Create Offering
                         </Button>
                     </Group>
 
-                    <Alert
-                        color="red"
-                        title="Unable to load course offerings"
-                    >
+                    <Alert color="red" title="Unable to load course offerings">
                         {error}
                     </Alert>
 
@@ -176,18 +164,10 @@ export default function CourseOfferingsPage() {
     /* -------------------- MAIN PAGE -------------------- */
 
     return (
-        <Container size="100%"
-    px="md"
-    py="md"
-    style={{ maxWidth: "none" }}>
+        <Container size="100%" px="md" py="md" style={{ maxWidth: "none" }}>
             <Stack gap="md">
-
                 {/* PAGE HEADER */}
-                <Group
-                    justify="space-between"
-                    align="flex-end"
-                    wrap="nowrap"
-                >
+                <Group justify="space-between" align="flex-end" wrap="nowrap">
                     <Box>
                         <AppHeader
                             title="Course Offerings"
@@ -195,53 +175,30 @@ export default function CourseOfferingsPage() {
                         />
                     </Box>
 
-                    <Button
-                        leftSection={<IconPlus size={17} />}
-                        onClick={() =>
-                            navigate("/course-offerings/new")
-                        }
-                        radius="md"
-                        style={{
-                            flexShrink: 0,
-                        }}
-                    >
-                        Create Offering
-                    </Button>
+                    <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
+                        {isAdmin && <DuplicateOfferingsModal onCompleted={refreshAfterDuplicate} />}
+                        <Button
+                            leftSection={<IconPlus size={17} />}
+                            onClick={() => navigate("/course-offerings/new")}
+                            radius="md"
+                        >
+                            Create Offering
+                        </Button>
+                    </Group>
                 </Group>
 
                 {/* FILTER TOOLBAR */}
-                <Paper
-                    withBorder
-                    radius="lg"
-                    px="lg"
-                    py="md"
-                >
-                    <Group
-                        justify="space-between"
-                        align="center"
-                        wrap="nowrap"
-                    >
-                        <Group
-                            gap="lg"
-                            wrap="nowrap"
-                        >
+                <Paper withBorder radius="lg" px="lg" py="md">
+                    <Group justify="space-between" align="center" wrap="nowrap">
+                        <Group gap="lg" wrap="nowrap">
                             <Box>
-                                <Text
-                                    size="sm"
-                                    fw={600}
-                                >
+                                <Text size="sm" fw={600}>
                                     Course offerings
                                 </Text>
 
-                                <Text
-                                    size="xs"
-                                    c="dimmed"
-                                >
+                                <Text size="xs" c="dimmed">
                                     {offerings.length}{" "}
-                                    {offerings.length === 1
-                                        ? "offering"
-                                        : "offerings"}{" "}
-                                    found
+                                    {offerings.length === 1 ? "offering" : "offerings"} found
                                 </Text>
                             </Box>
 
@@ -252,9 +209,7 @@ export default function CourseOfferingsPage() {
                                 checked={isPublishedOnly}
                                 onChange={(event) => {
                                     setLoading(true);
-                                    setIsPublishedOnly(
-                                        event.currentTarget.checked,
-                                    );
+                                    setIsPublishedOnly(event.currentTarget.checked);
                                 }}
                             />
                         </Group>
@@ -291,12 +246,7 @@ export default function CourseOfferingsPage() {
                                 alignItems: "center",
                             }}
                         >
-                            <Stack
-                                align="center"
-                                gap="sm"
-                                maw={420}
-                                ta="center"
-                            >
+                            <Stack align="center" gap="sm" maw={420} ta="center">
                                 <Box
                                     style={{
                                         width: 48,
@@ -305,8 +255,7 @@ export default function CourseOfferingsPage() {
                                         display: "flex",
                                         alignItems: "center",
                                         justifyContent: "center",
-                                        background:
-                                            "var(--mantine-color-gray-1)",
+                                        background: "var(--mantine-color-gray-1)",
                                     }}
                                 >
                                     <IconBook
@@ -316,17 +265,11 @@ export default function CourseOfferingsPage() {
                                     />
                                 </Box>
 
-                                <Text
-                                    fw={600}
-                                    size="lg"
-                                >
+                                <Text fw={600} size="lg">
                                     No course offerings found
                                 </Text>
 
-                                <Text
-                                    size="sm"
-                                    c="dimmed"
-                                >
+                                <Text size="sm" c="dimmed">
                                     {isPublishedOnly
                                         ? "There are no published offerings for the current term."
                                         : "Create a course offering to start managing its scheduled slots."}
@@ -335,14 +278,8 @@ export default function CourseOfferingsPage() {
                                 {!isPublishedOnly && (
                                     <Button
                                         mt="sm"
-                                        leftSection={
-                                            <IconPlus size={16} />
-                                        }
-                                        onClick={() =>
-                                            navigate(
-                                                "/course-offerings/new",
-                                            )
-                                        }
+                                        leftSection={<IconPlus size={16} />}
+                                        onClick={() => navigate("/course-offerings/new")}
                                         radius="md"
                                     >
                                         Create Offering
@@ -394,120 +331,82 @@ export default function CourseOfferingsPage() {
 
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>
-                                            Course
-                                        </Table.Th>
+                                        <Table.Th>Course</Table.Th>
 
-                                        <Table.Th>
-                                            Status
-                                        </Table.Th>
+                                        <Table.Th>Status</Table.Th>
 
-                                        <Table.Th>
-                                            Slots
-                                        </Table.Th>
+                                        <Table.Th>Slots</Table.Th>
 
-                                        <Table.Th ta="right">
-                                            Actions
-                                        </Table.Th>
+                                        <Table.Th ta="right">Actions</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
 
                                 <Table.Tbody>
-                                    {offerings.map(
-                                        (offering) => (
-                                            <Table.Tr
-                                                key={
-                                                    offering._id
-                                                }
-                                            >
-                                                {/* COURSE */}
-                                               <Table.Td>
-    {(() => {
-        const course = courses.find(
-            (item) => item._id === offering.course
-        );
+                                    {offerings.map((offering) => (
+                                        <Table.Tr key={offering._id}>
+                                            {/* COURSE */}
+                                            <Table.Td>
+                                                {(() => {
+                                                    const course = courses.find(
+                                                        (item) => item._id === offering.course,
+                                                    );
 
-        return (
-            <Stack gap={2}>
-                <Text size="sm" fw={600}>
-                    {course?.courseCode ?? "Course unavailable"}
-                </Text>
+                                                    return (
+                                                        <Stack gap={2}>
+                                                            <Text size="sm" fw={600}>
+                                                                {course?.courseCode ??
+                                                                    "Course unavailable"}
+                                                            </Text>
 
-                <Text size="xs" c="dimmed">
-                    {course?.courseName ?? ""}
-                </Text>
-            </Stack>
-        );
-    })()}
-</Table.Td>
+                                                            <Text size="xs" c="dimmed">
+                                                                {course?.courseName ?? ""}
+                                                            </Text>
+                                                        </Stack>
+                                                    );
+                                                })()}
+                                            </Table.Td>
 
-                                                {/* STATUS */}
-                                                <Table.Td>
-                                                    <Badge
-                                                        variant="light"
-                                                        color={
-                                                            offering.isPublished
-                                                                ? "green"
-                                                                : "gray"
-                                                        }
-                                                        radius="sm"
-                                                    >
-                                                        {offering.isPublished
-                                                            ? "Published"
-                                                            : "Draft"}
-                                                    </Badge>
-                                                </Table.Td>
+                                            {/* STATUS */}
+                                            <Table.Td>
+                                                <Badge
+                                                    variant="light"
+                                                    color={offering.isPublished ? "green" : "gray"}
+                                                    radius="sm"
+                                                >
+                                                    {offering.isPublished ? "Published" : "Draft"}
+                                                </Badge>
+                                            </Table.Td>
 
-                                                {/* SLOTS */}
-                                                <Table.Td>
-                                                    <Text
-                                                        size="sm"
-                                                        fw={500}
-                                                    >
-                                                        {
-                                                            offering
-                                                                .slots
-                                                                .length
-                                                        }
-                                                    </Text>
+                                            {/* SLOTS */}
+                                            <Table.Td>
+                                                <Text size="sm" fw={500}>
+                                                    {offering.slots.length}
+                                                </Text>
 
-                                                    <Text
-                                                        size="xs"
-                                                        c="dimmed"
-                                                    >
-                                                        {offering
-                                                            .slots
-                                                            .length ===
-                                                        1
-                                                            ? "scheduled slot"
-                                                            : "scheduled slots"}
-                                                    </Text>
-                                                </Table.Td>
+                                                <Text size="xs" c="dimmed">
+                                                    {offering.slots.length === 1
+                                                        ? "scheduled slot"
+                                                        : "scheduled slots"}
+                                                </Text>
+                                            </Table.Td>
 
-                                                {/* ACTIONS */}
-                                                <Table.Td ta="right">
-                                                    <Button
-                                                        variant="light"
-                                                        size="sm"
-                                                        leftSection={
-                                                            <IconEye
-                                                                size={
-                                                                    16
-                                                                }
-                                                            />
-                                                        }
-                                                        onClick={() =>
-                                                            navigate(
-                                                                `/course-offerings/${offering._id}`,
-                                                            )
-                                                        }
-                                                    >
-                                                        View details
-                                                    </Button>
-                                                </Table.Td>
-                                            </Table.Tr>
-                                        ),
-                                    )}
+                                            {/* ACTIONS */}
+                                            <Table.Td ta="right">
+                                                <Button
+                                                    variant="light"
+                                                    size="sm"
+                                                    leftSection={<IconEye size={16} />}
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/course-offerings/${offering._id}`,
+                                                        )
+                                                    }
+                                                >
+                                                    View details
+                                                </Button>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
                                 </Table.Tbody>
                             </Table>
                         </Box>
