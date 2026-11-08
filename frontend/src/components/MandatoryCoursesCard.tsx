@@ -6,6 +6,7 @@ import {
     Button,
     Group,
     Loader,
+    SimpleGrid,
     Stack,
     Table,
     Text,
@@ -22,6 +23,15 @@ import {
     getMandatoryCourseCandidates,
     type MandatoryCourseCandidate,
 } from "../api/advisors.ts";
+
+type CourseWithSemester = MandatoryCourseCandidate & {
+    recommendedSemester?: number | null;
+};
+
+const mandatoryGroups = [
+    { status: "failed", label: "Failed courses", empty: "No failed courses." },
+    { status: "unattended", label: "Unattended courses", empty: "No unattended courses." },
+] as const;
 
 interface MandatoryCoursesCardProps {
     studentId: string;
@@ -41,7 +51,7 @@ export function MandatoryCoursesCard({
     layout = "card",
 }: MandatoryCoursesCardProps) {
     const [courses, setCourses] =
-        useState<MandatoryCourseCandidate[]>([]);
+        useState<CourseWithSemester[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -221,87 +231,99 @@ export function MandatoryCoursesCard({
                     size="md"
                 />
 
-                <Table.ScrollContainer minWidth={440}>
-                    <Table
-                        verticalSpacing="lg"
-                        horizontalSpacing="md"
-                        styles={{
-                            th: {
-                                color: "#8894a8",
-                                fontSize: 11,
-                                textTransform: "uppercase",
-                                letterSpacing: 1,
-                                background: "#f7f9fc",
-                                paddingTop: 10,
-                                paddingBottom: 10,
-                            },
-                            td: {
-                                borderColor: "#edf0f5",
-                            },
-                        }}
-                    >
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Course</Table.Th>
-                                <Table.Th ta="right">
-                                    Credit hrs
-                                </Table.Th>
-                                <Table.Th ta="right">
-                                    Action
-                                </Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                    {mandatoryGroups.map(({ status, label, empty }) => {
+                        const groupCourses = filteredCourses
+                            .filter((course) => course.status === status)
+                            .sort((a, b) => {
+                                const firstSemester = a.recommendedSemester ?? Infinity;
+                                const secondSemester = b.recommendedSemester ?? Infinity;
 
-                        <Table.Tbody>
-                            {filteredCourses.map((course) => (
-                                <Table.Tr
-                                    key={course.courseId}
-                                    style={{
-                                        backgroundColor: selectedIds.has(
-                                            course.courseId,
-                                        )
-                                            ? "#f7f9fc"
-                                            : undefined,
-                                    }}
-                                >
-                                    <Table.Td>
-                                        <Group gap={8}>
-                                            <Text size="sm" fw={700}>
-                                                {course.courseCode}
-                                            </Text>
-                                            {statusBadge(course)}
-                                        </Group>
+                                if (firstSemester !== secondSemester) {
+                                    return firstSemester - secondSemester;
+                                }
 
-                                        <Text size="sm" c="dimmed" mt={4}>
-                                            {course.courseName}
-                                        </Text>
-                                    </Table.Td>
+                                return a.courseCode.localeCompare(b.courseCode);
+                            });
 
-                                    <Table.Td ta="right">
-                                        <Text fw={600}>
-                                            {course.creditHours}
-                                        </Text>
-                                    </Table.Td>
+                        const emptyMessage = query && courses.some((course) => course.status === status)
+                            ? "No courses match your search."
+                            : empty;
 
-                                    <Table.Td ta="right">
-                                        {courseAction(course)}
-                                    </Table.Td>
-                                </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
+                        return (
+                            <Stack key={status} gap="xs" component="section" aria-label={label}>
+                                <Text size="sm" fw={600}>{label}</Text>
 
-                {filteredCourses.length === 0 && (
-                    <Stack gap={4} py="xl" align="center">
-                        <Text size="sm" fw={600}>
-                            No matching courses
-                        </Text>
-                        <Text size="sm" c="dimmed">
-                            Try another course name or code.
-                        </Text>
-                    </Stack>
-                )}
+                                <Table.ScrollContainer minWidth={220}>
+                                    <Table
+                                        verticalSpacing="sm"
+                                        horizontalSpacing="xs"
+                                        styles={{
+                                            th: {
+                                                color: "#8894a8",
+                                                fontSize: 11,
+                                                textTransform: "uppercase",
+                                                background: "#f7f9fc",
+                                            },
+                                            td: { borderColor: "#edf0f5" },
+                                        }}
+                                    >
+                                        <Table.Thead>
+                                            <Table.Tr>
+                                                <Table.Th scope="col">Course</Table.Th>
+                                                <Table.Th scope="col" ta="right" w={44}>Hrs</Table.Th>
+                                                <Table.Th scope="col" ta="right" w={88}>Action</Table.Th>
+                                            </Table.Tr>
+                                        </Table.Thead>
+                                        <Table.Tbody>
+                                            {groupCourses.length === 0 && (
+                                                <Table.Tr>
+                                                    <Table.Td colSpan={3}>
+                                                        <Text size="sm" c="dimmed" py="sm">
+                                                            {emptyMessage}
+                                                        </Text>
+                                                    </Table.Td>
+                                                </Table.Tr>
+                                            )}
+                                            {groupCourses.map((course) => (
+                                                <Table.Tr
+                                                    key={course.courseId}
+                                                    style={{
+                                                        backgroundColor: selectedIds.has(course.courseId)
+                                                            ? "#f7f9fc"
+                                                            : undefined,
+                                                    }}
+                                                >
+                                                    <Table.Td>
+                                                        <Text size="sm" fw={700}>
+                                                            {course.courseCode}
+                                                        </Text>
+                                                        <Text size="sm" c="dimmed" mt={4}>
+                                                            {course.courseName}
+                                                        </Text>
+                                                        {course.recommendedSemester != null && (
+                                                            <Text size="xs" c="dimmed" mt={4}>
+                                                                Semester {course.recommendedSemester}
+                                                            </Text>
+                                                        )}
+                                                    </Table.Td>
+                                                    <Table.Td ta="right">
+                                                        <Text size="sm" fw={600}>
+                                                            {course.creditHours}
+                                                        </Text>
+                                                    </Table.Td>
+                                                    <Table.Td ta="right">
+                                                        {courseAction(course)}
+                                                    </Table.Td>
+                                                </Table.Tr>
+                                            ))}
+                                        </Table.Tbody>
+                                    </Table>
+                                </Table.ScrollContainer>
+                            </Stack>
+                        );
+                    })}
+                </SimpleGrid>
             </Stack>
         );
     }

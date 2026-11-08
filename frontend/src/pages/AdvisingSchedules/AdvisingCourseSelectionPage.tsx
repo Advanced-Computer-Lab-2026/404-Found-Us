@@ -3,7 +3,6 @@ import { Link, useParams, useSearchParams, useNavigate } from "react-router";
 import {
     Alert,
     ActionIcon,
-    Avatar,
     Badge,
     Box,
     Button,
@@ -27,10 +26,8 @@ import {
     IconSearch,
     IconLock,
     IconX,
-    IconInfoCircle,
     IconDeviceFloppy,
     IconArrowRight,
-    IconCircleCheck,
     IconAlertTriangle,
 } from "@tabler/icons-react";
 
@@ -283,11 +280,6 @@ const filteredAdditionalCourses = additionalCourseRows.filter((course) => {
         const selectedHours = data?.creditSummary.selectedHours ?? 0;
 const baseAllowedHours = data?.creditSummary.baseAllowedHours ?? null;
 
-const creditProgress =
-    baseAllowedHours !== null && baseAllowedHours > 0
-        ? Math.min(100, (selectedHours / baseAllowedHours) * 100)
-        : 0;
-
 const exceedsBase =
     baseAllowedHours !== null && selectedHours > baseAllowedHours;
 
@@ -455,9 +447,8 @@ async function handleRemoveAdditionalCourse(courseId: string) {
     }
 
     return (
-        <Stack gap={24}>
-            {/* Keep back navigation close to the page heading. */}
-            <Stack gap={8}>
+        <Stack gap={14}>
+            <Stack gap={6}>
                 <Button
                     component={Link}
                     to={`/advising-students/${encodeURIComponent(
@@ -473,63 +464,30 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     Back to Student
                 </Button>
 
-                <Stack gap={4}>
-                    <AppHeader
-                        title="Create advising schedule."
-                        subtitle="Select the courses for this student’s schedule"
-                    />
+                <AppHeader title="Advising schedule" subtitle="" />
 
-                    {data ? (
-                        <Group
-                            justify="space-between"
-                            align="center"
-                            gap="md"
-                            mt={14}
-                            py={8}
-                        >
-                            <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
-                                <Avatar color="brand" radius="xl" size={46}
-                                    style={{ flexShrink: 0 }} aria-hidden="true">
-                                    {data.student.fullName.trim().split(/\s+/)
-                                        .filter(Boolean).slice(0, 2)
-                                        .map((part) => part.charAt(0)).join("").toUpperCase()}
-                                </Avatar>
-                                <Box style={{ minWidth: 0 }}>
-                                    <Text fw={600} size="md" lh={1.4}
-                                        style={{ overflowWrap: "anywhere" }}>
-                                        {data.student.fullName}
-                                    </Text>
-                                    <Text size="sm" c="dimmed" mt={2}>
-                                        {data.student.studentId}
-                                        {"major" in data.student &&
-                                            typeof data.student.major === "string" && (
-                                                <> · {data.student.major === "CS"
-                                                    ? "Computer Science"
-                                                    : data.student.major === "DMET"
-                                                      ? "Digital Media Engineering"
-                                                      : data.student.major}</>
-                                            )}
-                                    </Text>
-                                </Box>
-                            </Group>
-
-                            <Group gap={24} align="center">
-                                <Box>
-                                    <Text size="xs" c="dimmed" mb={3}>Current semester</Text>
-                                    <Text size="sm" fw={600}>Semester {data.student.currentSemester}</Text>
-                                </Box>
-                                <Box>
-                                    <Text size="xs" c="dimmed" mb={3}>Academic term</Text>
-                                    <Text size="sm" fw={600}>{data.term.name}</Text>
-                                </Box>
-                            </Group>
-                        </Group>
-                    ) : (
-                        <Text size="sm" c="dimmed">
-                            Advising schedule · {studentId ?? ""}
+                {data && (
+                    <Group gap={8} align="baseline" style={{ rowGap: 2 }}>
+                        <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
+                            {data.student.fullName}
                         </Text>
-                    )}
-                </Stack>
+                        <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                            {data.student.studentId}
+                            {"major" in data.student &&
+                                typeof data.student.major === "string" && (
+                                    <> · {data.student.major === "CS"
+                                        ? "Computer Science"
+                                        : data.student.major === "DMET"
+                                          ? "Digital Media Engineering"
+                                          : data.student.major}</>
+                                )}
+                            {" · "}<span style={{ whiteSpace: "nowrap" }}>
+                                Semester {data.student.currentSemester}
+                            </span>
+                            {" · "}{data.term.name}
+                        </Text>
+                    </Group>
+                )}
             </Stack>
 
             {loading ? (
@@ -563,7 +521,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     {/* Stage indicator */}
                     <Group
                         gap="sm"
-                        pb="md"
+                        pb={10}
                         style={{
                             borderBottom:
                                 "1px solid var(--mantine-color-gray-3)",
@@ -630,18 +588,15 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                         <Grid.Col span={{ base: 12, lg: 7 }}>
                             <Paper
                                 radius={24}
-                                p="xl"
+                                p={22}
                                 withBorder
                                 style={{
                                     borderColor:
                                         "var(--mantine-color-gray-2)",
                                 }}
                             >
-                                <Stack gap="md">
+                                <Stack gap={12}>
                                     <Box>
-                                        <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={10} style={{ letterSpacing: 1.6 }}>
-                                            Course selection
-                                        </Text>
                                         <Title order={3}>
                                             {activeTab === "additional"
                                                 ? "Choose additional courses"
@@ -680,8 +635,8 @@ async function handleRemoveAdditionalCourse(courseId: string) {
         <Tabs value={activeTab} onChange={setActiveTab} color="brand" keepMounted={false}
             styles={{
                 list: { borderColor: "#e3e7ef", gap: 24 },
-                tab: { padding: "16px 0", fontWeight: 600, fontSize: 15 },
-                panel: { paddingTop: 20 },
+                tab: { padding: "10px 0 12px", fontWeight: 600, fontSize: 15 },
+                panel: { paddingTop: 14 },
             }}
         >
             <Tabs.List>
@@ -878,7 +833,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                         <Grid.Col span={{ base: 12, lg: 5 }}>
                             <Paper
                                 radius={24}
-                                p={24}
+                                p={22}
                                 withBorder
                                 style={{
                                     borderColor:
@@ -891,9 +846,14 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         align="center"
                                         gap="sm"
                                     >
-                                        <Title order={4}>
-                                            Draft courses
-                                        </Title>
+                                        <Group gap={8} align="baseline">
+                                            <Title order={4}>Selected courses</Title>
+                                            {selectedCourses.length > 0 && (
+                                                <Text size="xs" c="dimmed">
+                                                    {selectedCourses.length} selected
+                                                </Text>
+                                            )}
+                                        </Group>
 
                                         <Badge
                                             variant="light"
@@ -913,114 +873,65 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         </Badge>
                                     </Group>
 
-                                    <Text size="sm" c="dimmed">
-                                        {selectedCourses.length}{" "}
-                                        {selectedCourses.length === 1
-                                            ? "course"
-                                            : "courses"}{" "}
-                                        selected
-                                    </Text>
-<Stack gap="sm">
-    <Box
-        p={16}
-        style={{
-            background: exceedsBase
-                ? "var(--mantine-color-orange-0)"
-                : "var(--mantine-color-brand-0)",
-            borderRadius: 12,
-        }}
-    >
-        <Stack gap={10}>
-            <Group gap={4}>
-                <Text size="xs" fw={600} c="dimmed" tt="uppercase"
-                    style={{ letterSpacing: "0.6px" }}>
-                    Credit allowance
-                </Text>
-                
-            </Group>
+                                    <Group
+                                        justify="space-between"
+                                        align="flex-end"
+                                        gap={8}
+                                        px={14}
+                                        py={12}
+                                        style={{
+                                            borderRadius: 12,
+                                            background: exceedsBase
+                                                ? "var(--mantine-color-orange-0)"
+                                                : "var(--mantine-color-brand-0)",
+                                        }}
+                                    >
+                                        <Stack gap={4}>
+                                            <Text size="xs" fw={600} c={exceedsBase ? "orange.8" : "brand.8"}>
+                                                Credit allowance
+                                            </Text>
+                                            <Group gap={4} align="baseline">
+                                                <Text fz={24} fw={700} lh={1}>
+                                                    {selectedHours}
+                                                </Text>
+                                                <Text size="sm" c="dimmed">
+                                                    / {baseAllowedHours ?? "—"} credit hrs
+                                                </Text>
+                                            </Group>
+                                        </Stack>
 
-            <Group justify="space-between" align="baseline" gap="sm">
-                <Group gap={4} align="baseline">
-                    <Text fz={30} fw={700} lh={1}
-                        style={{ letterSpacing: "-0.8px" }}>
-                        {selectedHours}
-                    </Text>
-                    <Text fz={22} fw={500} c="dimmed" lh={1}>
-                        / {baseAllowedHours ?? "—"}
-                    </Text>
-                    <Text size="xs" c="dimmed">credit hrs</Text>
-                </Group>
-                {baseAllowedHours !== null && (
-                    <Text size="xs" fw={500}
-                        c={exceedsBase ? "orange.8" : "brand.8"}>
-                        {exceedsBase
-                            ? `${selectedHours - baseAllowedHours} hrs over base`
-                            : selectedHours === baseAllowedHours
-                              ? "Base allowance reached"
-                              : `${baseAllowedHours - selectedHours} hrs remaining`}
-                    </Text>
-                )}
-            </Group>
+                                        {baseAllowedHours !== null && (
+                                            <Badge
+                                                variant="light"
+                                                color={exceedsBase ? "orange" : "brand"}
+                                                size="md"
+                                                tt="none"
+                                            >
+                                                {exceedsBase
+                                                    ? `${selectedHours - baseAllowedHours} hrs over base`
+                                                    : `${baseAllowedHours - selectedHours} hrs remaining`}
+                                            </Badge>
+                                        )}
+                                    </Group>
 
-            {baseAllowedHours !== null && (
-                <Box
-                    role="progressbar"
-                    aria-label="Selected credits against base allowance"
-                    aria-valuemin={0}
-                    aria-valuemax={baseAllowedHours}
-                    aria-valuenow={Math.min(selectedHours, baseAllowedHours)}
-                    aria-valuetext={`${selectedHours} selected out of ${baseAllowedHours} base allowed credit hours`}
-                    mt={2}
-                    style={{
-                        height: 5,
-                        borderRadius: 999,
-                        overflow: "hidden",
-                        background: exceedsBase
-                            ? "var(--mantine-color-orange-1)"
-                            : "var(--mantine-color-brand-1)",
-                    }}
-                >
-                    <Box style={{
-                        width: `${creditProgress}%`,
-                        height: "100%",
-                        borderRadius: 999,
-                        background: exceedsBase
-                            ? "var(--mantine-color-orange-6)"
-                            : "var(--mantine-color-brand-5)",
-                        transition: "width 180ms ease",
-                    }} />
-                </Box>
-            )}
-        </Stack>
-    </Box>
+                                    {data.creditSummary.isOnProbation === true && (
+                                        <Text size="xs" c="orange.8">
+                                            Probation · Allowance reduced by 25% and rounded up. No increases permitted.
+                                        </Text>
+                                    )}
 
-    {data.creditSummary.isOnProbation === true && (
-        <Text size="xs" c="orange.8">
-            Probation · Allowance reduced by 25% and rounded up. No increases permitted.
-        </Text>
-    )}
-
-    {data.creditAllowanceError && (
-        <Alert color="orange" title="Allowance unavailable">
-            {data.creditAllowanceError}
-        </Alert>
-    )}
-</Stack>
+                                    {data.creditAllowanceError && (
+                                        <Alert color="orange" title="Allowance unavailable">
+                                            {data.creditAllowanceError}
+                                        </Alert>
+                                    )}
 
                                     <Divider />
 
                                     {selectedCourses.length === 0 ? (
-                                        <Stack gap={4}>
-                                            <Text size="sm" fw={500}>
-                                                No courses selected
-                                            </Text>
-
-                                            <Text size="sm" c="dimmed">
-                                                {isReadOnly
-                                                    ? "This schedule contains no saved courses."
-                                                    : "Start by selecting mandatory courses."}
-                                            </Text>
-                                        </Stack>
+                                        <Text size="sm" c="dimmed" py={4}>
+                                            No courses selected.
+                                        </Text>
                                     ) : (
                                         <Box
                                             className="selected-course-scroll"
@@ -1046,7 +957,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                         gridTemplateColumns: "minmax(0, 1fr) auto",
                                                         columnGap: 16,
                                                         alignItems: "start",
-                                                        padding: "14px 0",
+                                                        padding: "8px 0",
                                                         borderBottom: index < selectedCourses.length - 1
                                                             ? "1px solid var(--mantine-color-gray-2)"
                                                             : undefined,
@@ -1108,34 +1019,25 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
                                     <Divider />
 
-                                    {!isReadOnly && (
-                                        <>
-                                            <Group gap={8} align="flex-start" wrap="nowrap">
+                                    {!isReadOnly && (additionalLoading || additionalError || !additionalOptions || mandatoryOutstanding) && (
+                                        <Group gap={8} align="flex-start" wrap="nowrap" role="status">
+                                            {additionalLoading ? (
+                                                <Loader size={14} color="brand" />
+                                            ) : (
+                                                <IconAlertTriangle
+                                                    size={16}
+                                                    color="var(--mantine-color-orange-7)"
+                                                    style={{ flexShrink: 0, marginTop: 1 }}
+                                                />
+                                            )}
+                                            <Text size="xs" c="dimmed">
                                                 {additionalLoading
-                                                    ? <Loader size={16} color="brand" />
-                                                    : mandatoryOutstanding || additionalError || !additionalOptions
-                                                      ? <IconAlertTriangle
-                                                            size={18}
-                                                            color="var(--mantine-color-orange-7)"
-                                                            style={{ flexShrink: 0, marginTop: 2 }}
-                                                        />
-                                                      : <IconCircleCheck
-                                                            size={18}
-                                                            color="var(--mantine-color-green-7)"
-                                                            style={{ flexShrink: 0, marginTop: 2 }}
-                                                        />}
-                                                <Text size="sm" c="dimmed">
-                                                    {additionalLoading
-                                                        ? "Checking mandatory courses…"
-                                                        : additionalError || !additionalOptions
-                                                          ? "Mandatory-course checks are unavailable."
-                                                          : mandatoryOutstanding
-                                                            ? "Address the remaining mandatory courses before continuing."
-                                                            : "All mandatory courses are included or have an approved removal."}
-                                                </Text>
-                                            </Group>
-                                            <Divider />
-                                        </>
+                                                    ? "Checking mandatory courses…"
+                                                    : additionalError || !additionalOptions
+                                                      ? "Mandatory-course checks are unavailable."
+                                                      : "Address remaining mandatory courses before continuing."}
+                                            </Text>
+                                        </Group>
                                     )}
 
                                     <Text size="xs" c="dimmed">
@@ -1143,17 +1045,17 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                     </Text>
 
                                     {!isReadOnly && (
-                                        <Stack gap={12}>
+                                        <Stack gap={8}>
                                             <Box style={{
                                                 display: "grid",
-                                                gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)",
+                                                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
                                                 gap: 10,
                                             }}>
                                                 <Button
                                                     variant="default"
                                                     radius="md"
-                                                    size="md"
-                                                    leftSection={<IconDeviceFloppy size={18} />}
+                                                    size="sm"
+                                                    leftSection={<IconDeviceFloppy size={16} />}
                                                     loading={draftAction === "save"}
                                                     disabled={addingCourseId !== null || removingCourseId !== null || draftAction !== null}
                                                     onClick={() => { void handleDraftAction("save"); }}
@@ -1172,8 +1074,8 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                             fullWidth
                                                             color="brand"
                                                             radius="md"
-                                                            size="md"
-                                                            rightSection={<IconArrowRight size={18} />}
+                                                            size="sm"
+                                                            rightSection={<IconArrowRight size={16} />}
                                                             loading={draftAction === "continue"}
                                                             disabled={!slotsPath || selectedCourses.length === 0 ||
                                                                 mandatoryOutstanding || additionalLoading ||
@@ -1191,11 +1093,6 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
                                             {draftMessage && <Text size="sm" c="green.8" role="status">{draftMessage}</Text>}
                                             {draftError && <Alert color="red" title="Unable to continue">{draftError}</Alert>}
-                                            <Text size="xs" c="dimmed" ta="center">
-                                                {slotsPath
-                                                    ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
-                                                    : "Course changes are saved automatically."}
-                                            </Text>
                                         </Stack>
                                     )}
                                 </Stack>
