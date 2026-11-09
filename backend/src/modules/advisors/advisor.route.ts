@@ -321,14 +321,22 @@ advisorRouter.get(
             const records = await AcademicRecord.find({
                 student: student._id,
             });
-            const approvedRemovals = await MandatoryCourseRemovalRequest.find({
-            student: student._id,
-            status: "Approved",
-        }).select("course");
+           const removalRequests = await MandatoryCourseRemovalRequest.find({
+    student: student._id,
+    status: { $in: ["Approved", "Pending"] },
+}).select("course status");
 
-            const removedCourseIds = new Set(
-                approvedRemovals.map((request) => request.course.toString())
-            );
+const removedCourseIds = new Set(
+    removalRequests
+        .filter((request) => request.status === "Approved")
+        .map((request) => request.course.toString()),
+);
+
+const pendingCourseIds = new Set(
+    removalRequests
+        .filter((request) => request.status === "Pending")
+        .map((request) => request.course.toString()),
+);
             // A course the student later passed (or is taking now) is no
             // longer a candidate.
             const resolvedCourseIds = new Set(
@@ -367,18 +375,21 @@ advisorRouter.get(
             const courses = await Course.find({
                 _id: { $in: [...candidates.keys()] },
             }).sort({ courseCode: 1 });
+res.json(
+    courses.map((course) => {
+        const courseId = course._id.toString();
 
-            // Approved removals (Sprint 2) will be filtered out here later
-            res.json(
-                courses.map((course) => ({
-                    courseId: course._id.toString(),
-                    courseCode: course.courseCode,
-                    courseName: course.courseName,
-                    creditHours: course.creditHours,
-recommendedSemester: course.recommendedSemester ?? null,
-                    status: candidates.get(course._id.toString()),
-                })),
-            );
+        return {
+            courseId,
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            creditHours: course.creditHours,
+            recommendedSemester: course.recommendedSemester ?? null,
+            status: candidates.get(courseId),
+            hasPendingRemovalRequest: pendingCourseIds.has(courseId),
+        };
+    }),
+);
         } catch (error) {
             next(error);
         }

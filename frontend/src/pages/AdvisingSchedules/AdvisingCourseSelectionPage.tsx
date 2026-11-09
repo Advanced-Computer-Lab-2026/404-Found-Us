@@ -52,7 +52,7 @@ import {
     removeAdditionalCourse,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
-
+import { useAuth } from "../../context/AuthContext.tsx";
 interface PageData {
     student: StudentDetails;
     term: Term;
@@ -103,6 +103,7 @@ export function AdvisingCourseSelectionPage({
 }: AdvisingCourseSelectionPageProps = {}) {
     const theme = useMantineTheme();
     const navigate = useNavigate();
+    const { user } = useAuth();
     const [draftAction, setDraftAction] = useState<"save" | "continue" | null>(null);
     const [draftMessage, setDraftMessage] = useState<string | null>(null);
     const [draftError, setDraftError] = useState<string | null>(null);
@@ -651,7 +652,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             <Tabs.Panel value="mandatory">
                 <Box className="mandatory-course-list" role="region" aria-label="Mandatory courses">
         <MandatoryCoursesCard
+
          layout="table"
+          canRequestRemoval={user?.role === "Advisor"}
             key={data.student.studentId}
             studentId={data.student.studentId}
             selectedCourseIds={data.schedule.mandatoryCourses.map(
