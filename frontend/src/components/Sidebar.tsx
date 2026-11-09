@@ -146,6 +146,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+    
 ];
 
 
@@ -159,6 +160,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+    { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
 ];
 
 /*

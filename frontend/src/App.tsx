@@ -30,6 +30,7 @@ import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
+import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -94,8 +95,8 @@ export function App() {
     path="/advising-students/:studentId/advising-schedule/courses"
     element={<AdvisingCourseSelectionPage />}
 />
+                    <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                 </Route>
-                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
