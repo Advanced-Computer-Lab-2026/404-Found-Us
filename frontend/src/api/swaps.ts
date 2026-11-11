@@ -35,9 +35,10 @@ export interface EligibleGroup {
 
 export interface SwapRequest {
     id: string;
-    status: "pending" | "approved" | "rejected";
+    status: "pending" | "approved" | "rejected" | "completed" | "withdrawn" | "expired";
     fromGroup: string;
     toGroup: string;
+    desiredGroups: string[];
     courseCodes: string[];
     createdAt: string;
 }
@@ -65,10 +66,10 @@ export function getEligibleSwapGroups(): Promise<EligibleGroupsResponse> {
     return apiRequest("/swaps/whole-schedule/groups");
 }
 
-export function requestScheduleSwap(studyGroup: string): Promise<{ request: SwapRequest }> {
+export function requestScheduleSwap(desiredGroups: string[]): Promise<{ request: SwapRequest }> {
     return apiRequest("/swaps/whole-schedule/requests", {
         method: "POST",
-        body: { studyGroup },
+        body: { desiredGroups },
     });
 }
 

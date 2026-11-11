@@ -196,9 +196,7 @@ export default function OfferingForm({
     );
     const [newMajor, setNewMajor] = useState("");
     const [newSemester, setNewSemester] = useState<string | number>("");
-    const [isPublished, setIsPublished] = useState(
-        initialData?.isPublished ?? false,
-    );
+    const [isPublished] = useState(initialData?.isPublished ?? false);
     const [instructorsOptions, setInstructorsOptions] = useState<{ value: string; label: string }[]>([]);
 
     const [slots, setSlots] = useState<FormSlot[]>(

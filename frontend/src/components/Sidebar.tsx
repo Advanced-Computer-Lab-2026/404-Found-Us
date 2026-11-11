@@ -12,7 +12,6 @@ import {
 } from "@mantine/core";
 import {
     IconSchool,
-    IconLayoutDashboard,
     IconCalendar,
     IconCalendarShare,
     IconBook,
@@ -26,7 +25,6 @@ import {
     IconUserPlus,
     IconUserCheck,
     IconList,
-    IconUserCog,
     IconTemplate,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
