@@ -1,6 +1,6 @@
 import { apiRequest } from "./client.ts";
 import type { ScheduleTerm } from "./scheduleCourses.ts";
-import type { SessionType } from "./schedules.ts";
+import type { ScheduleMeeting, SessionType } from "./schedules.ts";
 
 export interface GroupSession {
     courseCode: string;
@@ -51,6 +51,69 @@ export interface StaffSwapRequest extends SwapRequest {
     } | null;
 }
 
+export interface OpenSwapRequest {
+    id: string;
+    currentGroup: string;
+    desiredGroups: string[];
+    schedule: {
+        registeredCourses: {
+            courseCode: string;
+            courseName: string;
+            creditHours: number;
+        }[];
+        meetings: ScheduleMeeting[];
+    };
+    createdAt: string;
+}
+
+export interface CompleteSwapResponse {
+    message: string;
+    fromGroup: string;
+    toGroup: string;
+    requestId: string;
+}
+
+export interface MySwapRequest {
+    id: string;
+    status: "Open" | "Completed" | "Withdrawn" | "Expired";
+    internalStatus: SwapRequest["status"];
+    originalGroup: string;
+    currentGroup: string;
+    desiredGroups: string[];
+    courseCodes: string[];
+    schedule: {
+        studyGroup: string;
+        registeredCourses: {
+            courseCode: string;
+            courseName: string;
+            creditHours: number;
+        }[];
+        meetings: ScheduleMeeting[];
+    } | null;
+    term: {
+        id: string;
+        name: string;
+        academicYear: string;
+        season: string;
+        swapDeadline: string | null;
+    } | null;
+    completedAt: string | null;
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface WithdrawSwapRequestResponse {
+    message: string;
+    request: {
+        id: string;
+        status: "Withdrawn";
+        internalStatus: "withdrawn";
+        fromGroup: string;
+        desiredGroups: string[];
+        withdrawnAt: string;
+    };
+}
+
 export interface EligibleGroupsResponse {
     term: (ScheduleTerm & { swapDeadline?: string | null }) | null;
     swapDeadline: string | null;
@@ -75,4 +138,27 @@ export function requestScheduleSwap(desiredGroups: string[]): Promise<{ request:
 
 export function getSwapRequests(): Promise<{ requests: StaffSwapRequest[] }> {
     return apiRequest("/swaps/whole-schedule/requests");
+}
+
+export function getOpenSwapRequests(): Promise<{ requests: OpenSwapRequest[] }> {
+    return apiRequest("/swaps/whole-schedule/open-requests");
+}
+
+export function completeScheduleSwap(requestId: string): Promise<CompleteSwapResponse> {
+    return apiRequest(`/swaps/whole-schedule/requests/${encodeURIComponent(requestId)}/complete`, {
+        method: "POST",
+    });
+}
+
+export function getMySwapRequests(): Promise<{ requests: MySwapRequest[] }> {
+    return apiRequest("/swaps/whole-schedule/my-requests");
+}
+
+export function withdrawScheduleSwapRequest(
+    requestId: string,
+): Promise<WithdrawSwapRequestResponse> {
+    return apiRequest(
+        `/swaps/whole-schedule/requests/${encodeURIComponent(requestId)}/withdraw`,
+        { method: "POST" },
+    );
 }

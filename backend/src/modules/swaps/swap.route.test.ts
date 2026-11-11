@@ -326,6 +326,57 @@ describe("Whole-schedule swap eligibility", () => {
         ]);
     });
 
+    it("matches template courses without requiring identical allocated slot IDs", async () => {
+        const student = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
+        const schedule = await StudentSchedule.findOne({ studentId: student?._id, termId });
+        const template = await StandardSchedule.findOne({ term: termId, studyGroup: "G1" });
+        expect(student).not.toBeNull();
+        expect(schedule).not.toBeNull();
+        expect(template).not.toBeNull();
+        if (!student || !schedule || !template) throw new Error("Swap test fixtures are missing");
+
+        const originalAssignedScheduleId = student.student?.assignedScheduleId;
+        const originalRegisteredCourses = schedule.registeredCourses;
+        const originalAllocations = template.allocatedSlots.map((allocation) => ({
+            offeringId: allocation.offeringId,
+            slotId: allocation.slotId,
+        }));
+
+        try {
+            student.student!.assignedScheduleId = template._id;
+            await student.save();
+            schedule.registeredCourses = [];
+            await schedule.save();
+            template.allocatedSlots = originalAllocations.map((allocation) => ({
+                offeringId: allocation.offeringId,
+                slotId: new mongoose.Types.ObjectId(),
+            }));
+            await template.save();
+
+            const agent = await login("swap.normal@student.guc.edu.eg");
+            const res = await agent.get("/api/swaps/whole-schedule/groups");
+
+            expect(res.status).toBe(200);
+            expect(res.body.currentStudyGroup).toBe("G1");
+            expect(res.body.registeredCourseCodes).toEqual([
+                "CSEN 301",
+                "ELCT 301",
+                "MATH 301",
+            ]);
+            expect(res.body.groups.map((group: { studyGroup: string }) => group.studyGroup)).toEqual([
+                "G2",
+                "G3",
+            ]);
+        } finally {
+            student.student!.assignedScheduleId = originalAssignedScheduleId;
+            await student.save();
+            schedule.registeredCourses = originalRegisteredCourses;
+            await schedule.save();
+            template.allocatedSlots = originalAllocations;
+            await template.save();
+        }
+    });
+
     it("reports seats from the tightest slot in the group", async () => {
         const agent = await login("swap.normal@student.guc.edu.eg");
         const res = await agent.get("/api/swaps/whole-schedule/groups");
