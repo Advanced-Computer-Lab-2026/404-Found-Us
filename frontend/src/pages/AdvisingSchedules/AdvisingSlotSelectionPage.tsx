@@ -255,268 +255,283 @@ export function AdvisingSlotSelectionPage() {
             ) : (
                 data && (
                     <>
-                    <AdvisingScheduleWorkflowHeader
-                        studentId={data.student.studentId}
-                        studentName={data.student.fullName}
-                        major={data.student.major}
-                        semester={data.student.currentSemester}
-                        termName={data.termName}
-                        step={2}
-                        backTo={`${workflowBase}/courses${workflowQuery}`}
-                    />
-                    <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
-                        <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
-                            <Group justify="space-between" align="flex-end" wrap="wrap">
-                                <Box>
-                                    <Title order={1} size="h2">
-                                        Schedule draft
-                                    </Title>
-                                </Box>
-                                <Group gap="sm" align="flex-end" wrap="wrap">
+                        <AdvisingScheduleWorkflowHeader
+                            studentId={data.student.studentId}
+                            studentName={data.student.fullName}
+                            major={data.student.major}
+                            semester={data.student.currentSemester}
+                            termName={data.termName}
+                            step={2}
+                            backTo={`${workflowBase}/courses${workflowQuery}`}
+                        />
+                        <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
+                            <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
+                                <Group justify="flex-end">
                                     <Button color="dark" onClick={reload} loading={loading}>
                                         Save draft
                                     </Button>
                                 </Group>
-                            </Group>
-                        </Box>
-                        <Box
-                            style={{
-                                display: "grid",
-                                gridTemplateColumns: narrow
-                                    ? "minmax(0, 1fr)"
-                                    : "minmax(0, 1fr) 260px",
-                            }}
-                        >
-                            <Box p="lg" style={{ minWidth: 0 }}>
-                                <AdvisingInteractiveCalendar
-                                    schedule={data.schedule}
-                                    catalogue={catalogue}
-                                    courses={courses}
-                                    activeCourse={selected}
-                                    onSlotClick={chooseSlot}
-                                    onAssignedClick={deselectSlot}
-                                    changingSlotId={changing}
-                                    busy={busy}
-                                    message={message}
-                                    successMessage={success}
-                                />
                             </Box>
                             <Box
-                                p="lg"
                                 style={{
-                                    background: "#FCFCFB",
-                                    borderLeft: narrow ? undefined : "1px solid #E5E7EB",
-                                    borderTop: narrow ? "1px solid #E5E7EB" : undefined,
+                                    display: "grid",
+                                    gridTemplateColumns: narrow
+                                        ? "minmax(0, 1fr)"
+                                        : "minmax(0, 1fr) 260px",
                                 }}
                             >
-                                <Stack gap="md">
-                                    <Box
-                                        p="sm"
-                                        style={{ border: "1px solid #E3E8EE", borderRadius: 10 }}
-                                    >
+                                <Box p="lg" style={{ minWidth: 0 }}>
+                                    <AdvisingInteractiveCalendar
+                                        schedule={data.schedule}
+                                        catalogue={catalogue}
+                                        courses={courses}
+                                        activeCourse={selected}
+                                        onSlotClick={chooseSlot}
+                                        onAssignedClick={deselectSlot}
+                                        changingSlotId={changing}
+                                        busy={busy}
+                                        message={message}
+                                        successMessage={success}
+                                    />
+                                </Box>
+                                <Box
+                                    p="lg"
+                                    style={{
+                                        background: "#FCFCFB",
+                                        borderLeft: narrow ? undefined : "1px solid #E5E7EB",
+                                        borderTop: narrow ? "1px solid #E5E7EB" : undefined,
+                                    }}
+                                >
+                                    <Stack gap="md">
+                                        <Box
+                                            p="sm"
+                                            style={{
+                                                border: "1px solid #E3E8EE",
+                                                borderRadius: 10,
+                                            }}
+                                        >
+                                            <Group justify="space-between">
+                                                <Text fw={700}>Credit hours</Text>
+                                                <Badge color="gray" variant="light">
+                                                    Draft
+                                                </Badge>
+                                            </Group>
+                                            <Group justify="space-between" mt={8}>
+                                                <Text size="xl" fw={750}>
+                                                    {used} / {cap || "—"}
+                                                </Text>
+                                                <Text size="xs" c="dimmed">
+                                                    hours
+                                                </Text>
+                                            </Group>
+                                            <Progress
+                                                value={
+                                                    cap > 0 ? Math.min(100, (used / cap) * 100) : 0
+                                                }
+                                                color="dark"
+                                                mt={7}
+                                            />
+                                            <Text size="xs" c="dimmed" mt={6}>
+                                                {cap > 0
+                                                    ? `${Math.max(0, cap - used)} hours available`
+                                                    : "Credit cap is not available"}
+                                            </Text>
+                                        </Box>
                                         <Group justify="space-between">
-                                            <Text fw={700}>Credit hours</Text>
-                                            <Badge color="gray" variant="light">
-                                                Draft
+                                            <Title order={2} size="h4">
+                                                Courses
+                                            </Title>
+                                            <Badge variant="light" color="gray">
+                                                {courses.length} Chosen
                                             </Badge>
                                         </Group>
-                                        <Group justify="space-between" mt={8}>
-                                            <Text size="xl" fw={750}>
-                                                {used} / {cap || "—"}
-                                            </Text>
-                                            <Text size="xs" c="dimmed">
-                                                hours
-                                            </Text>
-                                        </Group>
-                                        <Progress
-                                            value={cap > 0 ? Math.min(100, (used / cap) * 100) : 0}
-                                            color="dark"
-                                            mt={7}
-                                        />
-                                        <Text size="xs" c="dimmed" mt={6}>
-                                            {cap > 0
-                                                ? `${Math.max(0, cap - used)} hours available`
-                                                : "Credit cap is not available"}
+                                        <Text
+                                            size="10px"
+                                            c="dimmed"
+                                            mt={2}
+                                            style={{ whiteSpace: "nowrap" }}
+                                        >
+                                            Select a course to reveal its available groups.
                                         </Text>
-                                    </Box>
-                                    <Group justify="space-between">
-                                        <Title order={2} size="h4">
-                                            Courses
-                                        </Title>
-                                        <Badge variant="light" color="gray">
-                                            {courses.length} Chosen
-                                        </Badge>
-                                    </Group>
-                                    <Text
-                                        size="10px"
-                                        c="dimmed"
-                                        mt={2}
-                                        style={{ whiteSpace: "nowrap" }}
-                                    >
-                                        Select a course to reveal its available groups.
-                                    </Text>
-                                    <TextInput
-                                        aria-label="Search selected courses"
-                                        placeholder="Search courses"
-                                        leftSection={<IconSearch size={16} />}
-                                        value={query}
-                                        onChange={(event) => setQuery(event.currentTarget.value)}
-                                    />
-                                    {courses
-                                        .filter((course) =>
-                                            `${course.courseCode} ${course.courseName}`
-                                                .toLowerCase()
-                                                .includes(query.toLowerCase()),
-                                        )
-                                        .map((course) => {
-                                            const courseId = id(course.course);
-                                            const mandatory = data.schedule.mandatoryCourses.some(
-                                                (item) => id(item.course) === courseId,
-                                            );
-                                            const color = advisingScheduleColor(
-                                                course.courseCode || courseId,
-                                            );
-                                            const sessions = count(courseId);
-                                            return (
-                                                <Box
-                                                    key={courseId}
-                                                    style={{
-                                                        padding: 10,
-                                                        border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
-                                                        borderRadius: 10,
-                                                        background:
-                                                            focused === courseId
-                                                                ? color.bg
-                                                                : "white",
-                                                    }}
-                                                >
-                                                    <Group
-                                                        justify="space-between"
-                                                        align="flex-start"
-                                                        wrap="nowrap"
+                                        <TextInput
+                                            aria-label="Search selected courses"
+                                            placeholder="Search courses"
+                                            leftSection={<IconSearch size={16} />}
+                                            value={query}
+                                            onChange={(event) =>
+                                                setQuery(event.currentTarget.value)
+                                            }
+                                        />
+                                        {courses
+                                            .filter((course) =>
+                                                `${course.courseCode} ${course.courseName}`
+                                                    .toLowerCase()
+                                                    .includes(query.toLowerCase()),
+                                            )
+                                            .map((course) => {
+                                                const courseId = id(course.course);
+                                                const mandatory =
+                                                    data.schedule.mandatoryCourses.some(
+                                                        (item) => id(item.course) === courseId,
+                                                    );
+                                                const color = advisingScheduleColor(
+                                                    course.courseCode || courseId,
+                                                );
+                                                const sessions = count(courseId);
+                                                return (
+                                                    <Box
+                                                        key={courseId}
+                                                        style={{
+                                                            padding: 10,
+                                                            border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
+                                                            borderRadius: 10,
+                                                            background:
+                                                                focused === courseId
+                                                                    ? color.bg
+                                                                    : "white",
+                                                        }}
                                                     >
-                                                        <Box
-                                                            role="button"
-                                                            tabIndex={0}
-                                                            aria-pressed={focused === courseId}
-                                                            onClick={() => chooseCourse(courseId)}
-                                                            onKeyDown={(event) => {
-                                                                if (
-                                                                    event.key === "Enter" ||
-                                                                    event.key === " "
-                                                                ) {
-                                                                    event.preventDefault();
-                                                                    chooseCourse(courseId);
-                                                                }
-                                                            }}
-                                                            style={{ flex: 1, cursor: "pointer" }}
+                                                        <Group
+                                                            justify="space-between"
+                                                            align="flex-start"
+                                                            wrap="nowrap"
                                                         >
-                                                            <Group justify="space-between" gap={4}>
-                                                                <Text
-                                                                    fw={750}
-                                                                    size="sm"
-                                                                    style={{ color: color.text }}
-                                                                >
-                                                                    {course.courseCode}
-                                                                </Text>
-                                                                <Text size="xs" c="dimmed">
-                                                                    {course.creditHours} hr
-                                                                </Text>
-                                                            </Group>
-                                                            <Text size="xs" lineClamp={2}>
-                                                                {course.courseName}
-                                                            </Text>
-                                                            <Text size="10px" c="dimmed" mt={4}>
-                                                                {mandatory
-                                                                    ? "Mandatory"
-                                                                    : "Additional"}{" "}
-                                                                · {sessions} sessions selected
-                                                            </Text>
-                                                        </Box>
-                                                        {!mandatory && (
-                                                            <ActionIcon
-                                                                variant="subtle"
-                                                                color="red"
-                                                                aria-label={`Remove ${course.courseCode}`}
+                                                            <Box
+                                                                role="button"
+                                                                tabIndex={0}
+                                                                aria-pressed={focused === courseId}
                                                                 onClick={() =>
-                                                                    setRemoveCourse(course)
+                                                                    chooseCourse(courseId)
                                                                 }
-                                                                disabled={busy}
+                                                                onKeyDown={(event) => {
+                                                                    if (
+                                                                        event.key === "Enter" ||
+                                                                        event.key === " "
+                                                                    ) {
+                                                                        event.preventDefault();
+                                                                        chooseCourse(courseId);
+                                                                    }
+                                                                }}
+                                                                style={{
+                                                                    flex: 1,
+                                                                    cursor: "pointer",
+                                                                }}
                                                             >
-                                                                <IconTrash size={16} />
-                                                            </ActionIcon>
-                                                        )}
-                                                    </Group>
-                                                    {mandatory ? (
-                                                        <Tooltip label="Coming soon" withArrow>
-                                                            <Button
-                                                                mt="sm"
-                                                                size="compact-xs"
-                                                                variant="subtle"
-                                                                color="gray"
-                                                                disabled
-                                                            >
-                                                                Request removal
-                                                            </Button>
-                                                        </Tooltip>
-                                                    ) : null}
-                                                </Box>
-                                            );
-                                        })}
-                                    {selected && changing && (
-                                        <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
-                                            <Text size="sm" fw={700}>
-                                                Change session
-                                            </Text>
-                                            <Text size="xs" c="dimmed">
-                                                Choose a new group in the timetable, or remove this
-                                                selection.
-                                            </Text>
-                                            <Group mt="sm">
-                                                <Button
-                                                    size="xs"
-                                                    variant="default"
-                                                    onClick={() => setChanging(null)}
-                                                    disabled={busy}
-                                                >
-                                                    Cancel
-                                                </Button>
-                                                <Button
-                                                    size="xs"
-                                                    color="red"
-                                                    variant="light"
-                                                    onClick={() => setRemoveSlotOpen(true)}
-                                                    disabled={busy}
-                                                >
-                                                    Remove session
-                                                </Button>
-                                            </Group>
-                                        </Box>
-                                    )}
-                                </Stack>
+                                                                <Group
+                                                                    justify="space-between"
+                                                                    gap={4}
+                                                                >
+                                                                    <Text
+                                                                        fw={750}
+                                                                        size="sm"
+                                                                        style={{
+                                                                            color: color.text,
+                                                                        }}
+                                                                    >
+                                                                        {course.courseCode}
+                                                                    </Text>
+                                                                    <Text size="xs" c="dimmed">
+                                                                        {course.creditHours} hr
+                                                                    </Text>
+                                                                </Group>
+                                                                <Text size="xs" lineClamp={2}>
+                                                                    {course.courseName}
+                                                                </Text>
+                                                                <Text size="10px" c="dimmed" mt={4}>
+                                                                    {mandatory
+                                                                        ? "Mandatory"
+                                                                        : "Additional"}{" "}
+                                                                    · {sessions} sessions selected
+                                                                </Text>
+                                                            </Box>
+                                                            {!mandatory && (
+                                                                <ActionIcon
+                                                                    variant="subtle"
+                                                                    color="red"
+                                                                    aria-label={`Remove ${course.courseCode}`}
+                                                                    onClick={() =>
+                                                                        setRemoveCourse(course)
+                                                                    }
+                                                                    disabled={busy}
+                                                                >
+                                                                    <IconTrash size={16} />
+                                                                </ActionIcon>
+                                                            )}
+                                                        </Group>
+                                                        {mandatory ? (
+                                                            <Tooltip label="Coming soon" withArrow>
+                                                                <Button
+                                                                    mt="sm"
+                                                                    size="compact-xs"
+                                                                    variant="subtle"
+                                                                    color="gray"
+                                                                    disabled
+                                                                >
+                                                                    Request removal
+                                                                </Button>
+                                                            </Tooltip>
+                                                        ) : null}
+                                                    </Box>
+                                                );
+                                            })}
+                                        {selected && changing && (
+                                            <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
+                                                <Text size="sm" fw={700}>
+                                                    Change session
+                                                </Text>
+                                                <Text size="xs" c="dimmed">
+                                                    Choose a new group in the timetable, or remove
+                                                    this selection.
+                                                </Text>
+                                                <Group mt="sm">
+                                                    <Button
+                                                        size="xs"
+                                                        variant="default"
+                                                        onClick={() => setChanging(null)}
+                                                        disabled={busy}
+                                                    >
+                                                        Cancel
+                                                    </Button>
+                                                    <Button
+                                                        size="xs"
+                                                        color="red"
+                                                        variant="light"
+                                                        onClick={() => setRemoveSlotOpen(true)}
+                                                        disabled={busy}
+                                                    >
+                                                        Remove session
+                                                    </Button>
+                                                </Group>
+                                            </Box>
+                                        )}
+                                    </Stack>
+                                </Box>
                             </Box>
-                        </Box>
-                        <Group
-                            justify="space-between"
-                            p="lg"
-                            style={{ borderTop: "1px solid #E5E7EB" }}
-                        >
-                            <Button
-                                variant="default"
-                                leftSection={<IconArrowLeft size={16} />}
-                                onClick={() => navigate(`${workflowBase}/courses${workflowQuery}`)}
+                            <Group
+                                justify="space-between"
+                                p="lg"
+                                style={{ borderTop: "1px solid #E5E7EB" }}
                             >
-                                Back to course selection
-                            </Button>
-                            <Button
-                                color="dark"
-                                rightSection={<IconArrowRight size={16} />}
-                                onClick={() => navigate(`${workflowBase}/review${workflowQuery}`)}
-                            >
-                                Continue to review
-                            </Button>
-                        </Group>
-                    </Paper>
+                                <Button
+                                    variant="default"
+                                    leftSection={<IconArrowLeft size={16} />}
+                                    onClick={() =>
+                                        navigate(`${workflowBase}/courses${workflowQuery}`)
+                                    }
+                                >
+                                    Back to course selection
+                                </Button>
+                                <Button
+                                    color="dark"
+                                    rightSection={<IconArrowRight size={16} />}
+                                    onClick={() =>
+                                        navigate(`${workflowBase}/review${workflowQuery}`)
+                                    }
+                                >
+                                    Continue to review
+                                </Button>
+                            </Group>
+                        </Paper>
                     </>
                 )
             )}

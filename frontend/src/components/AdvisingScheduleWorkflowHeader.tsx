@@ -39,23 +39,81 @@ export function AdvisingScheduleWorkflowHeader({
 
     return (
         <Box pb="md" style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}>
-            <Button variant="subtle" color="dark" size="compact-sm" px={0} leftSection={<IconArrowLeft size={16} />} onClick={() => navigate(backTo)}>
+            <Button
+                variant="subtle"
+                color="dark"
+                size="compact-sm"
+                px={0}
+                leftSection={<IconArrowLeft size={16} />}
+                onClick={() => navigate(backTo)}
+            >
                 Back
             </Button>
-            <Title order={1} size="h2" mt={8}>Create advising schedule.</Title>
-            <Text c="dimmed" size="sm">Build this student&apos;s schedule in three quick steps.</Text>
+            <Title order={1} size="h2" mt={8}>
+                Create advising schedule.
+            </Title>
+            <Text c="dimmed" size="sm">
+                Build this student&apos;s schedule in three quick steps.
+            </Text>
             <Group justify="space-between" mt="lg" gap="md" wrap="wrap">
                 <Group gap="sm" wrap="nowrap">
-                    <Avatar color="brand" radius="xl" size={46}>{initials}</Avatar>
-                    <Box><Text fw={700}>{name}</Text><Text size="sm" c="dimmed">{studentId}{major ? ` · ${major}` : ""}</Text></Box>
+                    <Avatar color="brand" radius="xl" size={46}>
+                        {initials}
+                    </Avatar>
+                    <Box>
+                        <Text fw={700}>{name}</Text>
+                        <Text size="sm" c="dimmed">
+                            {studentId}
+                            {major ? ` · ${major}` : ""}
+                        </Text>
+                    </Box>
                 </Group>
                 <Group gap="lg">
-                    {semester !== undefined && <Box><Text size="xs" c="dimmed">Current semester</Text><Text fw={700}>Semester {semester}</Text></Box>}
-                    {termName && <Box><Text size="xs" c="dimmed">Academic term</Text><Text fw={700}>{termName}</Text></Box>}
+                    {semester !== undefined && (
+                        <Box>
+                            <Text size="xs" c="dimmed">
+                                Current semester
+                            </Text>
+                            <Text fw={700}>Semester {semester}</Text>
+                        </Box>
+                    )}
+                    {termName && (
+                        <Box>
+                            <Text size="xs" c="dimmed">
+                                Academic term
+                            </Text>
+                            <Text fw={700}>{termName}</Text>
+                        </Box>
+                    )}
                 </Group>
             </Group>
             <Group gap={8} mt="lg">
-                {steps.map((item, index) => <Group key={item.value} gap={8}><Box px="sm" py={6} style={{ borderRadius: 8, background: item.value === step ? "var(--mantine-color-brand-1)" : "transparent" }}><Text size="sm" fw={item.value === step ? 700 : 500} c={item.value === step ? "brand.9" : "dimmed"}>{item.value} · {item.label}</Text></Box>{index < steps.length - 1 && <IconChevronRight size={16} color="var(--mantine-color-gray-5)" />}</Group>)}
+                {steps.map((item, index) => (
+                    <Group key={item.value} gap={8}>
+                        <Box
+                            px="sm"
+                            py={6}
+                            style={{
+                                borderRadius: 8,
+                                background:
+                                    item.value === step
+                                        ? "var(--mantine-color-brand-1)"
+                                        : "transparent",
+                            }}
+                        >
+                            <Text
+                                size="sm"
+                                fw={item.value === step ? 700 : 500}
+                                c={item.value === step ? "brand.9" : "dimmed"}
+                            >
+                                {item.value} · {item.label}
+                            </Text>
+                        </Box>
+                        {index < steps.length - 1 && (
+                            <IconChevronRight size={16} color="var(--mantine-color-gray-5)" />
+                        )}
+                    </Group>
+                ))}
             </Group>
         </Box>
     );

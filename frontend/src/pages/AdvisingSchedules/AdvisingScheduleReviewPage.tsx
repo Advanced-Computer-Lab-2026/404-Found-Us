@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router";
 import { Alert, Group, Loader, Paper, Stack, Title } from "@mantine/core";
-import { AppHeader } from "../../components/AppHeader.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import {
     getAdvisingScheduleDetails,
@@ -47,10 +46,15 @@ export function AdvisingScheduleReviewPage() {
         };
     }, [requestedTermId, studentId]);
 
-    const slotsPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots${termId ? `?termId=${encodeURIComponent(termId)}` : ""}`;
+    const resolvedTermId = termId ?? requestedTermId;
+    const slotsPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots${resolvedTermId ? `?termId=${encodeURIComponent(resolvedTermId)}` : ""}`;
     return (
         <Stack gap="lg">
-            <AdvisingScheduleWorkflowHeader studentId={studentId ?? ""} step={3} backTo={slotsPath} />
+            <AdvisingScheduleWorkflowHeader
+                studentId={studentId ?? ""}
+                step={3}
+                backTo={slotsPath}
+            />
             {error ? (
                 <Alert color="red">{error}</Alert>
             ) : issues === null ? (
