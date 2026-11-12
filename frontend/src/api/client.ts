@@ -58,6 +58,9 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
     const data: unknown = res.status === 204 ? null : await res.json().catch(() => null);
 
     if (!res.ok) {
+        if (res.status === 401) {
+            window.dispatchEvent(new Event("auth:unauthenticated"));
+        }
         const message =
             isRecord(data) && typeof data.error === "string"
                 ? data.error

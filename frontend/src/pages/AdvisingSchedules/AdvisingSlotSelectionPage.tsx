@@ -134,6 +134,7 @@ export function AdvisingSlotSelectionPage() {
         setChanging(slotId);
         setMessage(null);
         setSuccess(null);
+        //setRemoveSlotOpen(true);
     }
     async function chooseSlot(slot: AdvisingOfferingSlot) {
         if (!data || !selected || busy) return;

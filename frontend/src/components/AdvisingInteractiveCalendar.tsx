@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { Alert, Box, Group, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconCheck } from "@tabler/icons-react";
@@ -18,6 +18,11 @@ const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"
 const id = (value: unknown) => String(value ?? "");
 const sessionLabel = (type: AdvisingOfferingSlot["type"]) =>
     type === "Lecture" ? "Lec" : type === "Tutorial" ? "Tut" : "Lab";
+const overlaps = (first: AdvisingOfferingSlot, second: AdvisingOfferingSlot) =>
+    first.day === second.day &&
+    first.startTime < second.endTime &&
+    second.startTime < first.endTime;
+const gridKey = (day: string, time: string) => `${day}|${time}`;
 
 export function AdvisingInteractiveCalendar({
     schedule,
@@ -43,9 +48,17 @@ export function AdvisingInteractiveCalendar({
     successMessage?: string | null;
 }) {
     const desktopTimetable = useMediaQuery("(min-width: 80em)");
-    const { cells, unmatched } = useMemo(() => {
+    const [conflictIndexes, setConflictIndexes] = useState<Record<string, number>>({});
+    const { cells, conflicts, unmatched } = useMemo(() => {
         const selectedIds = new Set(schedule.selectedSlots.map((entry) => id(entry.slotId)));
+        const selectedSlots = schedule.selectedSlots.flatMap((entry) => {
+            const slot = catalogue[id(entry.course)]?.offering.slots.find(
+                (candidate) => id(candidate.id) === id(entry.slotId),
+            );
+            return slot ? [{ courseId: id(entry.course), slot }] : [];
+        });
         const cellsByKey = new Map<string, CourseCell>();
+        const conflictsByGridKey = new Map<string, CourseCell[]>();
         const bad: BadSession[] = [];
         courses.forEach((course) =>
             catalogue[id(course.course)]?.offering.slots.forEach((slot) => {
@@ -55,20 +68,47 @@ export function AdvisingInteractiveCalendar({
                     bad.push({ course, slot });
                     return;
                 }
-                if (!selected && id(activeCourse?.course) !== id(course.course)) return;
+                const active = id(activeCourse?.course) === id(course.course);
+                if (!selected && !active) return;
+                const hasConflict =
+                    !selected &&
+                    selectedSlots.some(
+                        (assigned) =>
+                            assigned.courseId !== id(course.course) &&
+                            overlaps(assigned.slot, slot),
+                    );
                 const key = `${id(course.course)}|${slot.day}|${matchingSlot.label}`;
-                const cell = cellsByKey.get(key) ?? {
+                const newCell = (): CourseCell => ({
                     key,
                     course,
                     day: slot.day,
                     time: `${matchingSlot.startTime} to ${matchingSlot.endTime}`,
                     groups: [],
-                };
+                });
+                if (hasConflict) {
+                    const cellKey = gridKey(slot.day, newCell().time);
+                    const conflictsForCell = conflictsByGridKey.get(cellKey) ?? [];
+                    const cell =
+                        conflictsForCell.find((candidate) => candidate.key === key) ?? newCell();
+                    cell.groups.push({ slot, selected });
+                    if (!conflictsForCell.includes(cell)) conflictsForCell.push(cell);
+                    conflictsByGridKey.set(cellKey, conflictsForCell);
+                    return;
+                }
+                const cell = cellsByKey.get(key) ?? newCell();
                 cell.groups.push({ slot, selected });
                 cellsByKey.set(key, cell);
             }),
         );
-        return { cells: Array.from(cellsByKey.values()), unmatched: bad };
+        return {
+            cells: Array.from(cellsByKey.values()).sort(
+                (first, second) =>
+                    Number(second.groups.some((group) => group.selected)) -
+                    Number(first.groups.some((group) => group.selected)),
+            ),
+            conflicts: conflictsByGridKey,
+            unmatched: bad,
+        };
     }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
     function groupCard(cell: CourseCell, choice: GroupChoice) {
         const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
@@ -95,7 +135,7 @@ export function AdvisingInteractiveCalendar({
                         selected ? onAssignedClick(id(choice.slot.id)) : onSlotClick(choice.slot)
                     }
                     style={{
-                        minWidth: desktopTimetable ? 0 : 980,
+                        minWidth: 0,
                         padding: "3px 4px",
                         borderRadius: 5,
                         border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
@@ -115,7 +155,7 @@ export function AdvisingInteractiveCalendar({
                 >
                     <Text
                         component="span"
-                        size="9px"
+                        size="xs"
                         fw={700}
                         style={{ display: "block", lineHeight: 1.15 }}
                     >
@@ -124,7 +164,7 @@ export function AdvisingInteractiveCalendar({
                     </Text>
                     <Text
                         component="span"
-                        size="9px"
+                        size="xs"
                         c={full ? "dimmed" : low ? "orange.8" : "dimmed"}
                         style={{ display: "block", lineHeight: 1.15 }}
                     >
@@ -134,24 +174,44 @@ export function AdvisingInteractiveCalendar({
             </Tooltip>
         );
     }
-    function courseCard(cell: CourseCell) {
+    function courseCard(cell: CourseCell, conflictCount = 0, onCycle?: () => void) {
         const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
         return (
             <Box
                 key={cell.key}
+                onDoubleClick={onCycle}
                 style={{
                     padding: 4,
                     border: `1px solid ${color.border}`,
                     borderRadius: 7,
                     background: color.bg,
                     minWidth: 0,
+                    cursor: conflictCount > 0 ? "pointer" : undefined,
+                    position: "relative",
                 }}
             >
+                {conflictCount > 0 && (
+                    <Tooltip label="Double-click to view conflicting slot" withArrow>
+                        <Text
+                            component="span"
+                            style={{
+                                position: "absolute",
+                                top: -8,
+                                right: 3,
+                                color: "var(--mantine-color-red-6)",
+                                fontSize: 16,
+                                fontWeight: 800,
+                            }}
+                        >
+                            *
+                        </Text>
+                    </Tooltip>
+                )}
                 <Group justify="space-between" gap={3} wrap="nowrap">
-                    <Text size="9px" fw={750} truncate style={{ color: color.text }}>
+                    <Text size="xs" fw={750} truncate style={{ color: color.text }}>
                         {cell.course.courseCode}
                     </Text>
-                    <Text size="8px" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    <Text size="10px" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {cell.time}
                     </Text>
                 </Group>
@@ -213,7 +273,7 @@ export function AdvisingInteractiveCalendar({
                 <Box
                     style={{
                         width: "100%",
-                        minWidth: 0,
+                        minWidth: desktopTimetable ? 0 : 980,
                         display: "grid",
                         gridTemplateColumns: "68px repeat(6, minmax(0, 1fr))",
                     }}
@@ -236,7 +296,7 @@ export function AdvisingInteractiveCalendar({
                                 borderLeft: "1px solid var(--mantine-color-gray-3)",
                             }}
                         >
-                            <Text size="xs" fw={700}>
+                            <Text size="sm" fw={700}>
                                 {day}
                             </Text>
                         </Box>
@@ -250,13 +310,13 @@ export function AdvisingInteractiveCalendar({
                                 borderBottom: "1px solid var(--mantine-color-gray-3)",
                             }}
                         >
-                            <Text size="10px" fw={700}>
+                            <Text size="xs" fw={700}>
                                 {slot.label}
                             </Text>
-                            <Text size="8px" c="dimmed">
+                            <Text size="10px" c="dimmed">
                                 {slot.startTime}
                             </Text>
-                            <Text size="8px" c="dimmed">
+                            <Text size="10px" c="dimmed">
                                 {slot.endTime}
                             </Text>
                         </Box>,
@@ -271,14 +331,27 @@ export function AdvisingInteractiveCalendar({
                                 }}
                             >
                                 <Box style={{ display: "grid", gap: 3 }}>
-                                    {cells
-                                        .filter(
-                                            (cell) =>
-                                                cell.day === day &&
-                                                cell.time ===
-                                                    `${slot.startTime} to ${slot.endTime}`,
-                                        )
-                                        .map(courseCard)}
+                                    {(() => {
+                                        const time = `${slot.startTime} to ${slot.endTime}`;
+                                        const key = gridKey(day, time);
+                                        const conflictCards = conflicts.get(key) ?? [];
+                                        const index = conflictIndexes[key] ?? 0;
+                                        const visibleCards =
+                                            index === 0
+                                                ? cells.filter(
+                                                      (cell) =>
+                                                          cell.day === day && cell.time === time,
+                                                  )
+                                                : [conflictCards[index - 1]].filter(Boolean);
+                                        const cycle = () =>
+                                            setConflictIndexes((current) => ({
+                                                ...current,
+                                                [key]: (index + 1) % (conflictCards.length + 1),
+                                            }));
+                                        return visibleCards.map((cell) =>
+                                            courseCard(cell, conflictCards.length, cycle),
+                                        );
+                                    })()}
                                 </Box>
                             </Box>
                         )),
