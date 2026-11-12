@@ -4,17 +4,17 @@ Frontend for the University Schedule Management System (CSEN704/DMET706 Advanced
 
 ## Tech Stack
 
-| Package | Version | Purpose |
-| --- | --- | --- |
-| [Vite](https://vite.dev/) | 8.3 | Dev server and build |
-| [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react) | 6.1 | React support for Vite |
-| [React](https://react.dev/) / react-dom | 19.3 | UI library |
-| [react-router](https://reactrouter.com/) | 8.4 | Routing, used in plain library mode (not framework mode) |
-| [@mantine/core](https://mantine.dev/) + [@mantine/hooks](https://mantine.dev/) | 9.6 | Component library — matches the Figma design file's own component system |
-| [@tabler/icons-react](https://tabler.io/icons) | 3.48 | Icon set referenced directly by the Figma design's Code Connect mapping |
-| [@fontsource/urbanist](https://fontsource.org/) | 5.3 | Self-hosted Urbanist font (the design's typeface), no external request |
-| [TypeScript](https://www.typescriptlang.org/) | 6.0 | Language |
-| [eslint](https://eslint.org/) + [typescript-eslint](https://typescript-eslint.io/) + [prettier](https://prettier.io/) | 10.11 / 8.71 / 3.9 | Linting / formatting — same stack as the backend |
+| Package                                                                                                               | Version            | Purpose                                                                  |
+| --------------------------------------------------------------------------------------------------------------------- | ------------------ | ------------------------------------------------------------------------ |
+| [Vite](https://vite.dev/)                                                                                             | 8.3                | Dev server and build                                                     |
+| [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react)                                                   | 6.1                | React support for Vite                                                   |
+| [React](https://react.dev/) / react-dom                                                                               | 19.3               | UI library                                                               |
+| [react-router](https://reactrouter.com/)                                                                              | 8.4                | Routing, used in plain library mode (not framework mode)                 |
+| [@mantine/core](https://mantine.dev/) + [@mantine/hooks](https://mantine.dev/)                                        | 9.6                | Component library — matches the Figma design file's own component system |
+| [@tabler/icons-react](https://tabler.io/icons)                                                                        | 3.48               | Icon set referenced directly by the Figma design's Code Connect mapping  |
+| [@fontsource/urbanist](https://fontsource.org/)                                                                       | 5.3                | Self-hosted Urbanist font (the design's typeface), no external request   |
+| [TypeScript](https://www.typescriptlang.org/)                                                                         | 6.0                | Language                                                                 |
+| [eslint](https://eslint.org/) + [typescript-eslint](https://typescript-eslint.io/) + [prettier](https://prettier.io/) | 10.11 / 8.71 / 3.9 | Linting / formatting — same stack as the backend                         |
 
 Package manager: npm (workspaces — see the repo-root `package.json`). No caching/data-fetching library (e.g. TanStack Query) — components call the typed `api/*.ts` client directly via `useState`/`useEffect`.
 
@@ -48,7 +48,7 @@ See `.env.example`. `VITE_API_URL` — base URL of the backend API.
 
 `ForgotPasswordPage` runs in two steps: enter a GUC email to request a code (`requestPasswordReset`), then enter the 6-digit code with a new password and confirmation (`verifyPasswordReset`). On success it returns to `/login`. The request step responds the same way whether or not the email exists, so the UI always moves to step 2.
 
-Email delivery and the test-inbox redirect are covered in the backend README (*Password Reset Emails*).
+Email delivery and the test-inbox redirect are covered in the backend README (_Password Reset Emails_).
 
 ### Test account picker
 

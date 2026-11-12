@@ -78,7 +78,9 @@ export function NotificationsPage() {
     function refresh() {
         return listNotifications()
             .then((res) => setNotifications(res.notifications))
-            .catch((err) => setError(err instanceof ApiError ? err.message : "Something went wrong"));
+            .catch((err) =>
+                setError(err instanceof ApiError ? err.message : "Something went wrong"),
+            );
     }
 
     useEffect(() => {
@@ -136,7 +138,10 @@ export function NotificationsPage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader title="Notifications" subtitle="Updates about your schedule, requests and payments" />
+            <AppHeader
+                title="Notifications"
+                subtitle="Updates about your schedule, requests and payments"
+            />
 
             <Box
                 bg="white"
@@ -145,7 +150,11 @@ export function NotificationsPage() {
             >
                 <Stack gap={12} style={{ flex: 1 }}>
                     <Flex align="center" gap={8}>
-                        <Chip checked={filter === "ALL"} onChange={() => changeFilter("ALL")} variant="filled">
+                        <Chip
+                            checked={filter === "ALL"}
+                            onChange={() => changeFilter("ALL")}
+                            variant="filled"
+                        >
                             All
                         </Chip>
                         <Chip
@@ -195,8 +204,13 @@ export function NotificationsPage() {
                                                 p={12}
                                                 px={16}
                                                 bg={n.isRead ? "white" : "gray.0"}
-                                                style={{ borderRadius: 12, cursor: n.isRead ? "default" : "pointer" }}
-                                                onClick={() => !n.isRead && void handleMarkRead(n.id)}
+                                                style={{
+                                                    borderRadius: 12,
+                                                    cursor: n.isRead ? "default" : "pointer",
+                                                }}
+                                                onClick={() =>
+                                                    !n.isRead && void handleMarkRead(n.id)
+                                                }
                                             >
                                                 <Flex
                                                     align="center"
@@ -224,7 +238,11 @@ export function NotificationsPage() {
                                                         bg="var(--mantine-primary-color-filled)"
                                                         w={8}
                                                         h={8}
-                                                        style={{ borderRadius: 999, flexShrink: 0, marginTop: 4 }}
+                                                        style={{
+                                                            borderRadius: 999,
+                                                            flexShrink: 0,
+                                                            marginTop: 4,
+                                                        }}
                                                     />
                                                 )}
                                             </Flex>

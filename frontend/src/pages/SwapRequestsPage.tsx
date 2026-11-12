@@ -29,9 +29,7 @@ export function SwapRequestsPage() {
     }, []);
 
     if (user?.role !== "Advisor" && user?.role !== "Coordinator") {
-        return (
-            <Alert color="red">Only advisors and coordinators can review swap requests.</Alert>
-        );
+        return <Alert color="red">Only advisors and coordinators can review swap requests.</Alert>;
     }
 
     return (
@@ -66,7 +64,9 @@ export function SwapRequestsPage() {
                             {requests.map((request) => (
                                 <Table.Tr key={request.id}>
                                     <Table.Td>
-                                        <Text fw={600}>{request.student?.fullName ?? "Student"}</Text>
+                                        <Text fw={600}>
+                                            {request.student?.fullName ?? "Student"}
+                                        </Text>
                                         <Text fz={13} c="dimmed">
                                             {request.student?.studentId ?? request.student?.email}
                                         </Text>

@@ -121,10 +121,7 @@ export default function CourseOfferingsPage() {
     if (loading) {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
-                <AppHeader
-                    title="Course Offerings"
-                    subtitle=""
-                />
+                <AppHeader title="Course Offerings" subtitle="" />
                 <Paper
                     withBorder
                     radius="lg"
@@ -308,153 +305,172 @@ export default function CourseOfferingsPage() {
                                 overflowX: "auto",
                             }}
                         >
-                        <Table
-                            verticalSpacing="md"
-                            horizontalSpacing="lg"
-                            highlightOnHover
-                            style={{
-                                minWidth: 1_050,
-                                tableLayout: "fixed",
-                            }}
-                        >
-                            <colgroup>
-                                <col
-                                    style={{
-                                        width: "25%",
-                                    }}
-                                />
+                            <Table
+                                verticalSpacing="md"
+                                horizontalSpacing="lg"
+                                highlightOnHover
+                                style={{
+                                    minWidth: 1_050,
+                                    tableLayout: "fixed",
+                                }}
+                            >
+                                <colgroup>
+                                    <col
+                                        style={{
+                                            width: "25%",
+                                        }}
+                                    />
 
-                                <col
-                                    style={{
-                                        width: "18%",
-                                    }}
-                                />
+                                    <col
+                                        style={{
+                                            width: "18%",
+                                        }}
+                                    />
 
-                                <col
-                                    style={{
-                                        width: "12%",
-                                    }}
-                                />
+                                    <col
+                                        style={{
+                                            width: "12%",
+                                        }}
+                                    />
 
-                                <col
-                                    style={{
-                                        width: "18%",
-                                    }}
-                                />
+                                    <col
+                                        style={{
+                                            width: "18%",
+                                        }}
+                                    />
 
-                                <col
-                                    style={{
-                                        width: "10%",
-                                    }}
-                                />
+                                    <col
+                                        style={{
+                                            width: "10%",
+                                        }}
+                                    />
 
-                                <col
-                                    style={{
-                                        width: "17%",
-                                    }}
-                                />
-                            </colgroup>
+                                    <col
+                                        style={{
+                                            width: "17%",
+                                        }}
+                                    />
+                                </colgroup>
 
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Course</Table.Th>
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Course</Table.Th>
 
-                                    <Table.Th>Academic term</Table.Th>
+                                        <Table.Th>Academic term</Table.Th>
 
-                                    <Table.Th ta="center">Status</Table.Th>
+                                        <Table.Th ta="center">Status</Table.Th>
 
-                                    <Table.Th ta="center">Eligible major</Table.Th>
+                                        <Table.Th ta="center">Eligible major</Table.Th>
 
-                                    <Table.Th ta="center" style={{ whiteSpace: "nowrap" }}>
-                                        Scheduled Slots
-                                    </Table.Th>
+                                        <Table.Th ta="center" style={{ whiteSpace: "nowrap" }}>
+                                            Scheduled Slots
+                                        </Table.Th>
 
-                                    <Table.Th ta="center">Actions</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
+                                        <Table.Th ta="center">Actions</Table.Th>
+                                    </Table.Tr>
+                                </Table.Thead>
 
-                            <Table.Tbody>
-                                {paginatedOfferings.map((offering) => (
-                                    <Table.Tr key={offering._id}>
-                                        {/* COURSE */}
-                                        <Table.Td style={{ verticalAlign: "middle" }}>
-                                            {(() => {
-                                                const course = courses.find(
-                                                    (item) => item._id === offering.course,
-                                                );
+                                <Table.Tbody>
+                                    {paginatedOfferings.map((offering) => (
+                                        <Table.Tr key={offering._id}>
+                                            {/* COURSE */}
+                                            <Table.Td style={{ verticalAlign: "middle" }}>
+                                                {(() => {
+                                                    const course = courses.find(
+                                                        (item) => item._id === offering.course,
+                                                    );
 
-                                                return (
-                                                    <Stack gap={2}>
-                                                        <Text size="sm" fw={600}>
-                                                            {course?.courseCode ??
-                                                                "Course unavailable"}
-                                                        </Text>
+                                                    return (
+                                                        <Stack gap={2}>
+                                                            <Text size="sm" fw={600}>
+                                                                {course?.courseCode ??
+                                                                    "Course unavailable"}
+                                                            </Text>
 
-                                                        <Text size="xs" c="dimmed">
-                                                            {course?.courseName ?? ""}
-                                                        </Text>
-                                                    </Stack>
-                                                );
-                                            })()}
-                                        </Table.Td>
+                                                            <Text size="xs" c="dimmed">
+                                                                {course?.courseName ?? ""}
+                                                            </Text>
+                                                        </Stack>
+                                                    );
+                                                })()}
+                                            </Table.Td>
 
-                                        {/* ACADEMIC TERM */}
-                                        <Table.Td style={{ verticalAlign: "middle" }}>
-                                            <Text size="sm">
-                                                {terms.find((term) => term._id === offering.term)?.name ?? "—"}
-                                            </Text>
-                                        </Table.Td>
+                                            {/* ACADEMIC TERM */}
+                                            <Table.Td style={{ verticalAlign: "middle" }}>
+                                                <Text size="sm">
+                                                    {terms.find(
+                                                        (term) => term._id === offering.term,
+                                                    )?.name ?? "—"}
+                                                </Text>
+                                            </Table.Td>
 
-                                        {/* STATUS */}
-                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
-                                            <Badge
-                                                variant="light"
-                                                color={offering.isPublished ? "green" : "gray"}
-                                                radius="sm"
+                                            {/* STATUS */}
+                                            <Table.Td
+                                                ta="center"
+                                                style={{ verticalAlign: "middle" }}
                                             >
-                                                {offering.isPublished ? "Published" : "Draft"}
-                                            </Badge>
-                                        </Table.Td>
+                                                <Badge
+                                                    variant="light"
+                                                    color={offering.isPublished ? "green" : "gray"}
+                                                    radius="sm"
+                                                >
+                                                    {offering.isPublished ? "Published" : "Draft"}
+                                                </Badge>
+                                            </Table.Td>
 
-                                        {/* ELIGIBLE MAJORS */}
-                                        <Table.Td style={{ verticalAlign: "middle" }}>
-                                            <Group gap={4} justify="center" wrap="wrap">
-                                                {[...new Set(offering.eligibleGroups.map(([major]) => major))].map(
-                                                    (major) => (
-                                                        <Badge key={major} variant="light" color="blue">
+                                            {/* ELIGIBLE MAJORS */}
+                                            <Table.Td style={{ verticalAlign: "middle" }}>
+                                                <Group gap={4} justify="center" wrap="wrap">
+                                                    {[
+                                                        ...new Set(
+                                                            offering.eligibleGroups.map(
+                                                                ([major]) => major,
+                                                            ),
+                                                        ),
+                                                    ].map((major) => (
+                                                        <Badge
+                                                            key={major}
+                                                            variant="light"
+                                                            color="blue"
+                                                        >
                                                             {major}
                                                         </Badge>
-                                                    ),
-                                                )}
-                                            </Group>
-                                        </Table.Td>
+                                                    ))}
+                                                </Group>
+                                            </Table.Td>
 
-                                        {/* SLOTS */}
-                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
-                                            <Text size="sm" fw={500}>
-                                                {offering.slots.length}
-                                            </Text>
-
-                                            
-                                        </Table.Td>
-
-                                        {/* ACTIONS */}
-                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
-                                            <Button
-                                                variant="light"
-                                                size="sm"
-                                                leftSection={<IconEye size={16} />}
-                                                onClick={() =>
-                                                    navigate(`/course-offerings/${offering._id}`)
-                                                }
+                                            {/* SLOTS */}
+                                            <Table.Td
+                                                ta="center"
+                                                style={{ verticalAlign: "middle" }}
                                             >
-                                                View details
-                                            </Button>
-                                        </Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
+                                                <Text size="sm" fw={500}>
+                                                    {offering.slots.length}
+                                                </Text>
+                                            </Table.Td>
+
+                                            {/* ACTIONS */}
+                                            <Table.Td
+                                                ta="center"
+                                                style={{ verticalAlign: "middle" }}
+                                            >
+                                                <Button
+                                                    variant="light"
+                                                    size="sm"
+                                                    leftSection={<IconEye size={16} />}
+                                                    onClick={() =>
+                                                        navigate(
+                                                            `/course-offerings/${offering._id}`,
+                                                        )
+                                                    }
+                                                >
+                                                    View details
+                                                </Button>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
                         </Box>
 
                         {offerings.length > OFFERINGS_PER_PAGE && (

@@ -10,6 +10,7 @@ import {
     type EligibleGroupsResponse,
     type SwapRequest,
 } from "../api/swaps.ts";
+import { BackNavigation } from "../components/BackNavigation.tsx";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -158,11 +159,7 @@ export function SwapSchedulePage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Whole-schedule swap"
-                subtitle="Groups you could move your entire weekly schedule into"
-            />
-
+            <BackNavigation label="My Schedule" to="/schedule" />
             {error && <Alert color="red">{error}</Alert>}
 
             {unavailable && (

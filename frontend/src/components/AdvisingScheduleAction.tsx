@@ -15,11 +15,7 @@ interface ActionState {
     schedule: AdvisingSchedule | null;
 }
 
-export function AdvisingScheduleAction({
-    studentId,
-}: {
-    studentId: string;
-}) {
+export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
     const navigate = useNavigate();
     const [state, setState] = useState<ActionState | null>(null);
     const [loading, setLoading] = useState(true);
@@ -42,10 +38,7 @@ export function AdvisingScheduleAction({
                     throw new Error("No active academic term is configured.");
                 }
 
-                const schedule = await getAdvisingSchedule(
-                    studentId,
-                    term._id,
-                );
+                const schedule = await getAdvisingSchedule(studentId, term._id);
 
                 if (!cancelled) {
                     setState({
@@ -56,11 +49,7 @@ export function AdvisingScheduleAction({
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Unable to load schedule.",
-                    );
+                    setError(err instanceof Error ? err.message : "Unable to load schedule.");
                 }
             } finally {
                 if (!cancelled) setLoading(false);
@@ -88,16 +77,12 @@ export function AdvisingScheduleAction({
                 await createAdvisingDraft(studentId, state.termId);
             }
 
-           navigate(
-    `/advising-students/${encodeURIComponent(studentId)}` +
-        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
-);
-        } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to open schedule.",
+            navigate(
+                `/advising-students/${encodeURIComponent(studentId)}` +
+                    `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
             );
+        } catch (err) {
+            setError(err instanceof Error ? err.message : "Unable to open schedule.");
         } finally {
             setCreating(false);
         }

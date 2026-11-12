@@ -1,62 +1,62 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useSearchParams } from "react-router";
 import {
     Alert,
-    Avatar,
     Badge,
     Box,
     Button,
-    Divider,
-    Grid,
+    Checkbox,
     Group,
     Loader,
     Modal,
     Paper,
+    Progress,
     Stack,
     Text,
+    TextInput,
     Title,
+    Tooltip,
 } from "@mantine/core";
-import { IconArrowLeft, IconArrowRight, IconCheck, IconTrash } from "@tabler/icons-react";
+import { useMediaQuery } from "@mantine/hooks";
+import { IconRefresh, IconSearch, IconTrash } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
+import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
 import {
     assignAdvisingSlot,
     changeAdvisingSlot,
     getAdvisingCourseSlots,
     getAdvisingScheduleDetails,
+    removeAdditionalCourse,
     removeAdvisingSlot,
     type AdvisingCourseSlots,
     type AdvisingOfferingSlot,
     type AdvisingScheduleDetails,
+    type ScheduleCourse,
 } from "../../api/advisingSchedules.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
 
-type PageData = AdvisingScheduleDetails & {
-    student: StudentDetails;
-    termName: string;
-    termSeason: string;
-    termActive: boolean;
-};
-type SessionType = "Lecture" | "Tutorial" | "Lab";
-const SESSION_TYPES: SessionType[] = ["Lecture", "Tutorial", "Lab"];
+type Data = AdvisingScheduleDetails & { student: StudentDetails; termName: string };
+const id = (value: unknown) => String(value ?? "");
 
 export function AdvisingSlotSelectionPage() {
     const { studentId } = useParams<{ studentId: string }>();
     const [params] = useSearchParams();
-    const navigate = useNavigate();
-    const termId = params.get("termId");
-    const [data, setData] = useState<PageData | null>(null);
+    const narrow = useMediaQuery("(max-width: 75em)");
+    const [data, setData] = useState<Data | null>(null);
     const [catalogue, setCatalogue] = useState<Record<string, AdvisingCourseSlots>>({});
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
-    const [slotError, setSlotError] = useState<string | null>(null);
-    const [slotSuccess, setSlotSuccess] = useState<string | null>(null);
-    const [focusedCourseId, setFocusedCourseId] = useState<string | null>(null);
-    const [changingSlotId, setChangingSlotId] = useState<string | null>(null);
-    const [confirmRemove, setConfirmRemove] = useState(false);
+    const [message, setMessage] = useState<string | null>(null);
+    const [success, setSuccess] = useState<string | null>(null);
+    const [focused, setFocused] = useState<string | null>(null);
+    const [changing, setChanging] = useState<string | null>(null);
+    const [removeSlotOpen, setRemoveSlotOpen] = useState(false);
+    const [removeCourse, setRemoveCourse] = useState<ScheduleCourse | null>(null);
     const [refresh, setRefresh] = useState(0);
-
+    const [query, setQuery] = useState("");
+    const requestedTermId = params.get("termId");
     useEffect(() => {
         let cancelled = false;
         async function load() {
@@ -65,13 +65,12 @@ export function AdvisingSlotSelectionPage() {
                 setLoading(false);
                 return;
             }
-            // Refresh live capacities in place instead of flashing a full-page spinner after each save.
-            if (refresh === 0) setLoading(true);
+            setLoading(true);
             setError(null);
             try {
                 const [student, term] = await Promise.all([
                     getStudentById(studentId),
-                    termId ? getTerm(termId) : getActiveTerm(),
+                    requestedTermId ? getTerm(requestedTermId) : getActiveTerm(),
                 ]);
                 if (!term) throw new Error("No active academic term is configured.");
                 const details = await getAdvisingScheduleDetails(studentId, term._id);
@@ -85,25 +84,15 @@ export function AdvisingSlotSelectionPage() {
                     courses.map(
                         async (course) =>
                             [
-                                course.course,
+                                id(course.course),
                                 await getAdvisingCourseSlots(studentId, term._id, course.course),
                             ] as const,
                     ),
                 );
-                if (cancelled) return;
-                setData({
-                    ...details,
-                    student,
-                    termName: term.name,
-                    termSeason: term.season,
-                    termActive: term.isActive,
-                });
-                setCatalogue(Object.fromEntries(entries));
-                setFocusedCourseId((previous) =>
-                    previous && courses.some((course) => course.course === previous)
-                        ? previous
-                        : (courses[0]?.course ?? null),
-                );
+                if (!cancelled) {
+                    setData({ ...details, student, termName: term.name });
+                    setCatalogue(Object.fromEntries(entries));
+                }
             } catch (reason) {
                 if (!cancelled)
                     setError(
@@ -119,456 +108,424 @@ export function AdvisingSlotSelectionPage() {
         return () => {
             cancelled = true;
         };
-    }, [studentId, termId, refresh]);
-
-    const courses = data
-        ? [...data.schedule.mandatoryCourses, ...data.schedule.additionalCourses]
-        : [];
-    const focusedCourse = courses.find((course) => course.course === focusedCourseId) ?? null;
-    const changingAssignment = data?.schedule.selectedSlots.find(
-        (entry) => String(entry.slotId) === String(changingSlotId),
+    }, [refresh, requestedTermId, studentId]);
+    const courses = useMemo(
+        () => (data ? [...data.schedule.mandatoryCourses, ...data.schedule.additionalCourses] : []),
+        [data],
     );
-    const changingSlot = changingAssignment
-        ? catalogue[changingAssignment.course]?.offering.slots.find(
-              (slot) => String(slot.id) === String(changingAssignment.slotId),
-          )
-        : undefined;
-    const source = focusedCourse ? catalogue[focusedCourse.course] : undefined;
-    const countSelected = (courseId: string, type: SessionType): number =>
-        data?.schedule.selectedSlots.filter(
-            (entry) =>
-                entry.course === courseId &&
-                catalogue[courseId]?.offering.slots.some(
-                    (slot) => String(slot.id) === String(entry.slotId) && slot.type === type,
-                ),
-        ).length ?? 0;
-    const requiredFor = (courseId: string, type: SessionType): number => {
-        const info = catalogue[courseId]?.course;
-        return (
-            info?.requiredSessionCounts?.[type] ??
-            (info?.requiredSessionTypes.includes(type) ? 1 : 0)
-        );
-    };
-    const firstMissingType = focusedCourse
-        ? SESSION_TYPES.find(
-              (type) =>
-                  countSelected(focusedCourse.course, type) <
-                  requiredFor(focusedCourse.course, type),
-          )
-        : undefined;
-
-    const studentPath = `/advising-students/${encodeURIComponent(studentId ?? "")}`;
-    const reviewPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/review?termId=${encodeURIComponent(data?.schedule.termId ?? termId ?? "")}`;
-
-    function selectCourse(courseId: string) {
+    const selected = useMemo(
+        () => courses.find((course) => id(course.course) === focused) ?? null,
+        [courses, focused],
+    );
+    const count = (courseId: string) =>
+        data?.schedule.selectedSlots.filter((entry) => id(entry.course) === courseId).length ?? 0;
+    const reload = () => setRefresh((value) => value + 1);
+    function chooseCourse(courseId: string) {
         if (busy) return;
-        setFocusedCourseId(courseId);
-        setChangingSlotId(null);
-        setSlotError(null);
-        setSlotSuccess(null);
+        setFocused(courseId);
+        setChanging(null);
+        setMessage(null);
+        setSuccess(null);
     }
-    function selectSaved(slotId: string) {
-        if (!data || busy) return;
-        const entry = data.schedule.selectedSlots.find(
-            (item) => String(item.slotId) === String(slotId),
-        );
-        if (!entry) return;
-        setFocusedCourseId(entry.course);
-        setChangingSlotId(slotId);
-        setSlotError(null);
+    function chooseSaved(slotId: string) {
+        const entry = data?.schedule.selectedSlots.find((item) => id(item.slotId) === slotId);
+        if (!entry || busy) return;
+        setFocused(id(entry.course));
+        setChanging(slotId);
+        setMessage(null);
+        setSuccess(null);
     }
-    function afterMutation(schedule: PageData["schedule"], success: string) {
-        setData((current) => (current ? { ...current, schedule } : current));
-        setChangingSlotId(null);
-        setSlotSuccess(success);
-        setRefresh((value) => value + 1);
-    }
-    async function assign(slot: AdvisingOfferingSlot) {
-        if (!data || !focusedCourse || !source || busy) return;
+    async function chooseSlot(slot: AdvisingOfferingSlot) {
+        if (!data || !selected || busy) return;
         setBusy(true);
-        setSlotError(null);
-        setSlotSuccess(null);
+        setMessage(null);
+        setSuccess(null);
         try {
-            const changingThisType =
-                changingAssignment?.course === focusedCourse.course &&
-                changingSlot?.type === slot.type &&
-                String(changingAssignment.slotId) !== String(slot.id);
+            const source = catalogue[id(selected.course)];
             const payload = {
                 termId: data.schedule.termId,
-                courseId: focusedCourse.course,
+                courseId: selected.course,
                 offeringId: source.offering._id,
                 slotId: slot.id,
             };
-            const updated =
-                changingThisType && changingAssignment
-                    ? await changeAdvisingSlot(
-                          data.student.studentId,
-                          changingAssignment.slotId,
-                          payload,
-                      )
-                    : await assignAdvisingSlot(data.student.studentId, payload);
-            afterMutation(
-                updated,
-                changingThisType
-                    ? "Session changed successfully."
-                    : "Session assigned successfully.",
+            const schedule = changing
+                ? await changeAdvisingSlot(data.student.studentId, changing, payload)
+                : await assignAdvisingSlot(data.student.studentId, payload);
+            setData((current) => (current ? { ...current, schedule } : current));
+            setChanging(null);
+            setSuccess(
+                changing ? "Session changed successfully." : "Session assigned successfully.",
             );
+            reload();
         } catch (reason) {
-            setSlotError(
-                reason instanceof Error
-                    ? reason.message
-                    : "Unable to save this session. Existing assignments were kept.",
-            );
+            setMessage(reason instanceof Error ? reason.message : "Could not save the session.");
         } finally {
             setBusy(false);
         }
     }
-    async function remove() {
-        if (!data || !changingAssignment || busy) return;
+    async function removeSelected() {
+        if (!data || !changing || busy) return;
         setBusy(true);
-        setSlotError(null);
-        setSlotSuccess(null);
+        setMessage(null);
         try {
-            const updated = await removeAdvisingSlot(
+            const courseId = data.schedule.selectedSlots.find(
+                (item) => id(item.slotId) === changing,
+            )?.course;
+            if (!courseId) throw new Error("Course not found for this session.");
+            const schedule = await removeAdvisingSlot(
                 data.student.studentId,
-                changingAssignment.slotId,
+                changing,
                 data.schedule.termId,
-                changingAssignment.course,
+                courseId,
             );
-            setConfirmRemove(false);
-            afterMutation(updated, "Session removed successfully.");
+            setData((current) => (current ? { ...current, schedule } : current));
+            setChanging(null);
+            setRemoveSlotOpen(false);
+            setSuccess("Session removed successfully.");
+            reload();
         } catch (reason) {
-            setSlotError(
-                reason instanceof Error
-                    ? reason.message
-                    : "Unable to remove session. Existing assignments were kept.",
-            );
-            setConfirmRemove(false);
+            setMessage(reason instanceof Error ? reason.message : "Could not remove the session.");
         } finally {
             setBusy(false);
         }
     }
-
+    async function removeAdditional() {
+        if (!data || !removeCourse || busy) return;
+        setBusy(true);
+        setMessage(null);
+        try {
+            await removeAdditionalCourse(
+                data.student.studentId,
+                data.schedule.termId,
+                removeCourse.course,
+            );
+            setRemoveCourse(null);
+            setFocused(null);
+            setSuccess("Additional course removed and its seats released.");
+            reload();
+        } catch (reason) {
+            setMessage(
+                reason instanceof Error
+                    ? reason.message
+                    : "Could not remove the additional course.",
+            );
+        } finally {
+            setBusy(false);
+        }
+    }
+    const cap = data?.creditSummary.baseAllowedHours ?? data?.creditSummary.standardHours ?? 0;
+    const used = data?.creditSummary.selectedHours ?? 0;
     return (
-        <Stack gap="md">
-            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                <Box>
-                    <Button
-                        component={Link}
-                        to={studentPath}
-                        variant="subtle"
-                        color="gray"
-                        size="compact-sm"
-                        leftSection={<IconArrowLeft size={16} />}
-                        px={0}
-                    >
-                        Back to student
-                    </Button>
-                    <Title order={2} size="h3" mt={5}>
-                        Build advising schedule
-                    </Title>
-                    <Text size="sm" c="dimmed">
-                        Choose course sessions directly on the student's timetable.
-                    </Text>
-                </Box>
-                <Badge color="brand" variant="light" size="lg">
-                    Step 2 of 3 · Slots
-                </Badge>
-            </Group>
-
+        <Stack gap="md" style={{ maxWidth: "100%" }}>
             {loading && !data ? (
-                <Group justify="center" py={60}>
+                <Group justify="center" py={80}>
                     <Loader />
-                    <Text>Loading schedule…</Text>
+                    <Text>Loading schedule draft…</Text>
                 </Group>
             ) : error && !data ? (
-                <Alert color="red" title="Unable to load schedule">
+                <Alert color="red" title="Could not open the schedule">
                     {error}
-                    <Button
-                        variant="light"
-                        color="red"
-                        size="xs"
-                        mt="sm"
-                        onClick={() => setRefresh((value) => value + 1)}
-                    >
+                    <Button mt="sm" color="red" variant="light" size="xs" onClick={reload}>
                         Retry
                     </Button>
                 </Alert>
-            ) : data ? (
-                <>
-                    <Paper withBorder p="sm" radius="md">
-                        <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                            <Group gap="sm" wrap="nowrap">
-                                <Avatar color="brand" radius="xl" size="md">
-                                    {data.student.fullName
-                                        .trim()
-                                        .split(/\s+/)
-                                        .slice(0, 2)
-                                        .map((part) => part[0])
-                                        .join("")
-                                        .toUpperCase()}
-                                </Avatar>
+            ) : (
+                data && (
+                    <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
+                        <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
+                            <Group justify="space-between" align="flex-end" wrap="wrap">
                                 <Box>
-                                    <Text fw={650} size="sm">
+                                    <Title order={1} size="h2">
+                                        Schedule draft
+                                    </Title>
+                                    <Text c="dimmed" mt={3}>
                                         {data.student.fullName}
                                     </Text>
-                                    <Text size="xs" c="dimmed">
-                                        {data.student.studentId} · {data.student.major} · Semester{" "}
-                                        {data.student.currentSemester}
-                                    </Text>
                                 </Box>
+                                <Group gap="sm" align="flex-end" wrap="wrap">
+                                    <Box>
+                                        <Text size="xs" c="dimmed" mb={4}>
+                                            Academic term
+                                        </Text>
+                                        <Box
+                                            px="sm"
+                                            py={7}
+                                            style={{
+                                                minWidth: 180,
+                                                border: "1px solid #D8DEE7",
+                                                borderRadius: 8,
+                                                background: "#F9FAFB",
+                                            }}
+                                        >
+                                            <Text size="sm" fw={600}>
+                                                {data.termName}
+                                            </Text>
+                                        </Box>
+                                    </Box>
+                                    <Text size="sm" c="dimmed">
+                                        All changes saved
+                                    </Text>
+                                    <Button
+                                        variant="subtle"
+                                        color="dark"
+                                        leftSection={<IconRefresh size={16} />}
+                                        onClick={reload}
+                                        loading={loading}
+                                    >
+                                        Reload
+                                    </Button>
+                                    <Button color="dark" onClick={reload} loading={loading}>
+                                        Save draft
+                                    </Button>
+                                </Group>
                             </Group>
-                            <Group gap="md">
-                                <Text size="sm" fw={600}>
-                                    {data.termName}
-                                </Text>
-                                <Badge variant="light" color="blue">
-                                    {data.schedule.status}
-                                </Badge>
-                            </Group>
-                        </Group>
-                    </Paper>
-                    {error && (
-                        <Alert color="orange" title="Could not refresh the latest availability">
-                            {error}{" "}
-                            <Button
-                                variant="subtle"
-                                color="orange"
-                                size="compact-sm"
-                                onClick={() => setRefresh((v) => v + 1)}
-                            >
-                                Retry
-                            </Button>
-                        </Alert>
-                    )}
-                    <Grid gap="md" align="flex-start">
-                        <Grid.Col span={{ base: 12, lg: 9 }}>
-                            <Paper withBorder p={{ base: "xs", sm: "md" }} radius="md">
+                        </Box>
+                        <Box
+                            style={{
+                                display: "grid",
+                                gridTemplateColumns: narrow
+                                    ? "minmax(0, 1fr)"
+                                    : "minmax(0, 1fr) 260px",
+                            }}
+                        >
+                            <Box p="lg" style={{ minWidth: 0 }}>
                                 <AdvisingInteractiveCalendar
                                     schedule={data.schedule}
                                     catalogue={catalogue}
                                     courses={courses}
-                                    activeCourse={focusedCourse}
-                                    onSlotClick={(slot) => void assign(slot)}
-                                    onAssignedClick={selectSaved}
-                                    changingSlotId={changingSlotId}
+                                    activeCourse={selected}
+                                    onSlotClick={chooseSlot}
+                                    onAssignedClick={chooseSaved}
+                                    changingSlotId={changing}
                                     busy={busy}
-                                    message={slotError}
-                                    successMessage={slotSuccess}
-                                    prioritySessionType={firstMissingType}
+                                    message={message}
+                                    successMessage={success}
                                 />
-                            </Paper>
-                        </Grid.Col>
-                        <Grid.Col span={{ base: 12, lg: 3 }}>
-                            <Paper withBorder p="md" radius="md">
-                                <Stack gap="sm">
-                                    <Group justify="space-between" align="baseline">
-                                        <Title order={3} size="h4">
+                            </Box>
+                            <Box
+                                p="lg"
+                                style={{
+                                    background: "#FCFCFB",
+                                    borderLeft: narrow ? undefined : "1px solid #E5E7EB",
+                                    borderTop: narrow ? "1px solid #E5E7EB" : undefined,
+                                }}
+                            >
+                                <Stack gap="md">
+                                    <Box
+                                        p="sm"
+                                        style={{ border: "1px solid #E3E8EE", borderRadius: 10 }}
+                                    >
+                                        <Group justify="space-between">
+                                            <Text fw={700}>Credit hours</Text>
+                                            <Badge color="gray" variant="light">
+                                                Draft
+                                            </Badge>
+                                        </Group>
+                                        <Group justify="space-between" mt={8}>
+                                            <Text size="xl" fw={750}>
+                                                {used} / {cap || "—"}
+                                            </Text>
+                                            <Text size="xs" c="dimmed">
+                                                hours
+                                            </Text>
+                                        </Group>
+                                        <Progress
+                                            value={cap > 0 ? Math.min(100, (used / cap) * 100) : 0}
+                                            color="dark"
+                                            mt={7}
+                                        />
+                                        <Text size="xs" c="dimmed" mt={6}>
+                                            {cap > 0
+                                                ? `${Math.max(0, cap - used)} hours available`
+                                                : "Credit cap is not available"}
+                                        </Text>
+                                    </Box>
+                                    <Group justify="space-between">
+                                        <Title order={2} size="h4">
                                             Courses
                                         </Title>
-                                        <Badge color="gray" variant="light">
-                                            {courses.length}
+                                        <Badge variant="light" color="gray">
+                                            {courses.length} selected
                                         </Badge>
                                     </Group>
-                                    <Text size="xs" c="dimmed">
-                                        Choose a course to show its session options.
-                                    </Text>
-                                    <Divider />
-                                    {courses.length === 0 && (
-                                        <Text c="dimmed" size="sm">
-                                            No courses in this draft. Return to course selection to
-                                            add one.
-                                        </Text>
-                                    )}
-                                    {courses.map((course) => {
-                                        const active = focusedCourse?.course === course.course;
-                                        return (
-                                            <Paper
-                                                component="button"
-                                                type="button"
-                                                key={course.course}
-                                                withBorder
-                                                p="sm"
-                                                radius="md"
-                                                onClick={() => selectCourse(course.course)}
-                                                disabled={busy}
-                                                aria-pressed={active}
-                                                style={{
-                                                    display: "block",
-                                                    width: "100%",
-                                                    textAlign: "left",
-                                                    cursor: busy ? "wait" : "pointer",
-                                                    borderColor: active
-                                                        ? "var(--mantine-color-blue-5)"
-                                                        : undefined,
-                                                    background: active
-                                                        ? "var(--mantine-color-blue-0)"
-                                                        : "var(--mantine-color-body)",
-                                                }}
-                                            >
-                                                <Group
-                                                    justify="space-between"
-                                                    gap={5}
-                                                    wrap="nowrap"
+                                    <TextInput
+                                        aria-label="Search selected courses"
+                                        placeholder="Search courses"
+                                        leftSection={<IconSearch size={16} />}
+                                        value={query}
+                                        onChange={(event) => setQuery(event.currentTarget.value)}
+                                    />
+                                    {courses
+                                        .filter((course) =>
+                                            `${course.courseCode} ${course.courseName}`
+                                                .toLowerCase()
+                                                .includes(query.toLowerCase()),
+                                        )
+                                        .map((course) => {
+                                            const courseId = id(course.course);
+                                            const mandatory = data.schedule.mandatoryCourses.some(
+                                                (item) => id(item.course) === courseId,
+                                            );
+                                            const color = advisingScheduleColor(
+                                                course.courseCode || courseId,
+                                            );
+                                            const sessions = count(courseId);
+                                            return (
+                                                <Box
+                                                    key={courseId}
+                                                    style={{
+                                                        padding: 10,
+                                                        border: `1px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
+                                                        borderLeft: `4px solid ${color.border}`,
+                                                        borderRadius: 10,
+                                                        background:
+                                                            focused === courseId
+                                                                ? color.bg
+                                                                : "white",
+                                                    }}
                                                 >
-                                                    <Text fw={700} size="sm">
-                                                        {course.courseCode}
-                                                    </Text>
-                                                    <Text size="xs" c="dimmed">
-                                                        {course.creditHours} credits
-                                                    </Text>
-                                                </Group>
-                                                <Text size="xs" c="dimmed" lineClamp={2}>
-                                                    {course.courseName}
-                                                </Text>
-                                                <Group gap={5} mt={7} wrap="wrap">
-                                                    {SESSION_TYPES.filter(
-                                                        (type) =>
-                                                            requiredFor(course.course, type) > 0,
-                                                    ).map((type) => {
-                                                        const have = countSelected(
-                                                            course.course,
-                                                            type,
-                                                        );
-                                                        const need = requiredFor(
-                                                            course.course,
-                                                            type,
-                                                        );
-                                                        return (
-                                                            <Badge
-                                                                key={type}
-                                                                size="xs"
-                                                                color={
-                                                                    have >= need ? "green" : "gray"
-                                                                }
-                                                                variant="light"
-                                                            >
-                                                                {type === "Lecture"
-                                                                    ? "L"
-                                                                    : type === "Tutorial"
-                                                                      ? "T"
-                                                                      : "Lab"}{" "}
-                                                                {have}/{need}
-                                                            </Badge>
-                                                        );
-                                                    })}
-                                                </Group>
-                                            </Paper>
-                                        );
-                                    })}
-                                    {focusedCourse && (
-                                        <>
-                                            <Divider />
-                                            <Text size="sm" fw={600}>
-                                                {focusedCourse.courseCode} · Next action
-                                            </Text>
-                                            {changingAssignment && changingSlot ? (
-                                                <Stack gap="xs">
-                                                    <Text size="sm">
-                                                        Changing {changingSlot.type}{" "}
-                                                        {changingSlot.groupNumber}. Select a
-                                                        replacement on the calendar. Your current
-                                                        seat stays reserved until the change
-                                                        succeeds.
-                                                    </Text>
-                                                    <Group gap="xs">
-                                                        <Button
-                                                            size="xs"
-                                                            variant="light"
-                                                            color="gray"
-                                                            disabled={busy}
-                                                            onClick={() => setChangingSlotId(null)}
+                                                    <Group
+                                                        justify="space-between"
+                                                        align="flex-start"
+                                                        wrap="nowrap"
+                                                    >
+                                                        <Checkbox
+                                                            aria-label={`${course.courseCode}, ${mandatory ? "mandatory" : "additional"} course`}
+                                                            checked
+                                                            disabled={mandatory || busy}
+                                                            onChange={() => setRemoveCourse(course)}
+                                                            onClick={(event) =>
+                                                                event.stopPropagation()
+                                                            }
+                                                        />
+                                                        <Box
+                                                            style={{ flex: 1, cursor: "pointer" }}
+                                                            onClick={() => chooseCourse(courseId)}
                                                         >
-                                                            Cancel change
-                                                        </Button>
-                                                        <Button
-                                                            size="xs"
-                                                            variant="light"
-                                                            color="red"
-                                                            leftSection={<IconTrash size={14} />}
-                                                            disabled={busy}
-                                                            onClick={() => setConfirmRemove(true)}
-                                                        >
-                                                            Remove
-                                                        </Button>
+                                                            <Group justify="space-between" gap={4}>
+                                                                <Text
+                                                                    fw={750}
+                                                                    size="sm"
+                                                                    style={{ color: color.text }}
+                                                                >
+                                                                    {course.courseCode}
+                                                                </Text>
+                                                                <Text size="xs" c="dimmed">
+                                                                    {course.creditHours} hr
+                                                                </Text>
+                                                            </Group>
+                                                            <Text size="xs" lineClamp={2}>
+                                                                {course.courseName}
+                                                            </Text>
+                                                            <Text size="10px" c="dimmed" mt={4}>
+                                                                {mandatory
+                                                                    ? "Mandatory"
+                                                                    : "Additional"}{" "}
+                                                                · {sessions} sessions selected
+                                                            </Text>
+                                                        </Box>
                                                     </Group>
-                                                </Stack>
-                                            ) : firstMissingType ? (
-                                                <Text size="sm" c="dimmed">
-                                                    Select {firstMissingType.toLowerCase()}{" "}
-                                                    {countSelected(
-                                                        focusedCourse.course,
-                                                        firstMissingType,
-                                                    ) + 1}{" "}
-                                                    of{" "}
-                                                    {requiredFor(
-                                                        focusedCourse.course,
-                                                        firstMissingType,
-                                                    )}{" "}
-                                                    from the calendar.
-                                                </Text>
-                                            ) : (
-                                                <Group gap={6}>
-                                                    <IconCheck size={16} color="green" />
-                                                    <Text size="sm">
-                                                        All required sessions assigned.
-                                                    </Text>
-                                                </Group>
-                                            )}
-                                        </>
+                                                    {mandatory ? (
+                                                        <Tooltip label="Coming soon" withArrow>
+                                                            <Button
+                                                                mt="sm"
+                                                                size="compact-xs"
+                                                                variant="subtle"
+                                                                color="gray"
+                                                                disabled
+                                                            >
+                                                                Request removal
+                                                            </Button>
+                                                        </Tooltip>
+                                                    ) : (
+                                                        <Button
+                                                            mt="sm"
+                                                            size="compact-xs"
+                                                            variant="subtle"
+                                                            color="red"
+                                                            leftSection={<IconTrash size={13} />}
+                                                            onClick={() => setRemoveCourse(course)}
+                                                            disabled={busy}
+                                                        >
+                                                            Remove course
+                                                        </Button>
+                                                    )}
+                                                </Box>
+                                            );
+                                        })}
+                                    {selected && changing && (
+                                        <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
+                                            <Text size="sm" fw={700}>
+                                                Change session
+                                            </Text>
+                                            <Text size="xs" c="dimmed">
+                                                Choose a new group in the timetable, or remove this
+                                                selection.
+                                            </Text>
+                                            <Group mt="sm">
+                                                <Button
+                                                    size="xs"
+                                                    variant="default"
+                                                    onClick={() => setChanging(null)}
+                                                    disabled={busy}
+                                                >
+                                                    Cancel
+                                                </Button>
+                                                <Button
+                                                    size="xs"
+                                                    color="red"
+                                                    variant="light"
+                                                    onClick={() => setRemoveSlotOpen(true)}
+                                                    disabled={busy}
+                                                >
+                                                    Remove session
+                                                </Button>
+                                            </Group>
+                                        </Box>
                                     )}
                                 </Stack>
-                            </Paper>
-                        </Grid.Col>
-                    </Grid>
-                    <Group justify="space-between" gap="sm">
-                        <Button
-                            component={Link}
-                            to={studentPath}
-                            color="gray"
-                            variant="subtle"
-                            leftSection={<IconArrowLeft size={16} />}
-                        >
-                            Back to student
-                        </Button>
-                        <Button
-                            color="brand"
-                            rightSection={<IconArrowRight size={16} />}
-                            onClick={() => navigate(reviewPath)}
-                        >
-                            Continue to review
-                        </Button>
-                    </Group>
-                </>
-            ) : null}
+                            </Box>
+                        </Box>
+                    </Paper>
+                )
+            )}
             <Modal
-                opened={confirmRemove}
-                onClose={() => {
-                    if (!busy) setConfirmRemove(false);
-                }}
+                opened={removeSlotOpen}
+                onClose={() => !busy && setRemoveSlotOpen(false)}
                 title="Remove assigned session?"
                 centered
             >
-                <Stack gap="md">
-                    <Text size="sm">
-                        {changingSlot
-                            ? `Remove ${changingSlot.type} ${changingSlot.groupNumber} (${changingSlot.day}, ${changingSlot.startTime}–${changingSlot.endTime})?`
-                            : "Remove this session?"}{" "}
-                        The course will remain in your draft.
-                    </Text>
-                    <Group justify="flex-end" gap="sm">
-                        <Button
-                            variant="default"
-                            disabled={busy}
-                            onClick={() => setConfirmRemove(false)}
-                        >
-                            Cancel
-                        </Button>
-                        <Button color="red" loading={busy} onClick={() => void remove()}>
-                            Remove session
-                        </Button>
-                    </Group>
-                </Stack>
+                <Text size="sm">This frees the seat but keeps the course in the draft.</Text>
+                <Group justify="flex-end" mt="md">
+                    <Button
+                        variant="default"
+                        onClick={() => setRemoveSlotOpen(false)}
+                        disabled={busy}
+                    >
+                        Cancel
+                    </Button>
+                    <Button color="red" loading={busy} onClick={() => void removeSelected()}>
+                        Remove session
+                    </Button>
+                </Group>
+            </Modal>
+            <Modal
+                opened={!!removeCourse}
+                onClose={() => !busy && setRemoveCourse(null)}
+                title="Remove additional course?"
+                centered
+            >
+                <Text size="sm">
+                    Its selected sessions will be cleared and their seats released.
+                </Text>
+                <Group justify="flex-end" mt="md">
+                    <Button variant="default" onClick={() => setRemoveCourse(null)} disabled={busy}>
+                        Cancel
+                    </Button>
+                    <Button color="red" loading={busy} onClick={() => void removeAdditional()}>
+                        Remove course
+                    </Button>
+                </Group>
             </Modal>
         </Stack>
     );

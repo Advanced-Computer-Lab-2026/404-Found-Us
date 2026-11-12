@@ -60,12 +60,13 @@ export interface SlotChangeFilters {
     to?: string;
 }
 
-export const SLOT_CHANGE_STATUS_BADGES: Record<SlotChangeStatus, { color: string; label: string }> = {
-    pending: { color: "orange", label: "Pending" },
-    approved: { color: "green", label: "Approved" },
-    rejected: { color: "red", label: "Rejected" },
-    withdrawn: { color: "gray", label: "Withdrawn" },
-};
+export const SLOT_CHANGE_STATUS_BADGES: Record<SlotChangeStatus, { color: string; label: string }> =
+    {
+        pending: { color: "orange", label: "Pending" },
+        approved: { color: "green", label: "Approved" },
+        rejected: { color: "red", label: "Rejected" },
+        withdrawn: { color: "gray", label: "Withdrawn" },
+    };
 
 export function formatSlot(slot: SlotChangeSlot): string {
     return `${slot.day} ${slot.startTime}-${slot.endTime} · Group ${slot.groupNumber} · ${slot.location}`;

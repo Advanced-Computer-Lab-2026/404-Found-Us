@@ -41,7 +41,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
         res = await fetch(`${API_BASE_URL}${path}`, {
             method: options.method ?? "GET",
             credentials: "include",
-            headers: options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
+            headers:
+                options.body !== undefined ? { "Content-Type": "application/json" } : undefined,
             body: options.body !== undefined ? JSON.stringify(options.body) : undefined,
             signal: controller.signal,
         });
@@ -61,7 +62,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
             isRecord(data) && typeof data.error === "string"
                 ? data.error
                 : `Request failed with status ${res.status}`;
-        const issues = isRecord(data) && Array.isArray(data.issues) ? (data.issues as ApiIssue[]) : undefined;
+        const issues =
+            isRecord(data) && Array.isArray(data.issues) ? (data.issues as ApiIssue[]) : undefined;
         throw new ApiError(res.status, message, issues);
     }
 

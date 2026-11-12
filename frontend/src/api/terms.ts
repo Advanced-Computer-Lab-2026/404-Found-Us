@@ -21,12 +21,7 @@ export interface Term {
 }
 
 type DateField =
-    | "termStart"
-    | "termEnd"
-    | "teachingStart"
-    | "teachingEnd"
-    | "advisingDeadline"
-    | "swapDeadline";
+    "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
 
 // What the form sends: everything except the server-generated fields.
 // Dates may be Date objects or strings, but send all six in the same form.

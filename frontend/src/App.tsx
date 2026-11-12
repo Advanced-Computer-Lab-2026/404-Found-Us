@@ -57,10 +57,7 @@ export function App() {
                     <Route path="/user-management" element={<UserManagement />} />
                     <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
                     <Route path="/courses" element={<CourseCataloguePage />} />
-                    <Route
-                        path="/advising-students/:studentId"
-                        element={<StudentDetailsPage />}
-                    />
+                    <Route path="/advising-students/:studentId" element={<StudentDetailsPage />} />
                     <Route
                         path="/advising-students/:studentId/academic-history"
                         element={<AcademicHistoryPage />}
@@ -90,24 +87,23 @@ export function App() {
                     <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />
-                    <Route
-                        path="/advisor-assignments"
-                        element={<AdvisorAssignmentPage />}
-                    />
+                    <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
                     <Route
-    path="/advising-students/:studentId/advising-schedule/courses"
-    element={<AdvisingCourseSelectionPage />}
-/>
+                        path="/advising-students/:studentId/advising-schedule/courses"
+                        element={<AdvisingCourseSelectionPage />}
+                    />
                     <Route
                         path="/advising-students/:studentId/advising-schedule/slots"
                         element={<AdvisingSlotSelectionPage />}
                     />
-                    <Route path="/advising-students/:studentId/advising-schedule/review" element={<AdvisingScheduleReviewPage />} />
+                    <Route
+                        path="/advising-students/:studentId/advising-schedule/review"
+                        element={<AdvisingScheduleReviewPage />}
+                    />
                 </Route>
-                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

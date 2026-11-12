@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect } from "react";
 import {
     Container,
     Grid,
@@ -13,16 +13,16 @@ import {
     Alert,
     ScrollArea,
     Modal,
-    LoadingOverlay
-} from '@mantine/core';
-import { IconTrash, IconRefresh, IconCheck, IconAlertCircle } from '@tabler/icons-react';
-import { useParams } from 'react-router';
-import {
-    getStudentSchedule,
-    type WeeklySchedule,
-} from '../api/schedules';
-import { type CourseOfferingSlot } from '../api/offerings';
-import { apiRequest } from '../api/client';
+    LoadingOverlay,
+    Center,
+    Loader,
+} from "@mantine/core";
+import { IconTrash, IconRefresh, IconCheck, IconAlertCircle } from "@tabler/icons-react";
+import { useParams } from "react-router";
+import { getStudentSchedule, type WeeklySchedule } from "../api/schedules";
+import { type CourseOfferingSlot } from "../api/offerings";
+import { apiRequest } from "../api/client";
+import { BackNavigation } from "../components/BackNavigation.tsx";
 
 interface DraftSchedulePageProps {
     // In a real app, these might come from a parent or context
@@ -61,7 +61,9 @@ export default function DraftSchedulePage() {
     async function handleSelectCourse(course: any) {
         setSelectedCourse(course);
         try {
-            const res = await apiRequest(`/schedules/draft/students/${studentId}/course-slots/${course.courseCode}`);
+            const res = await apiRequest(
+                `/schedules/draft/students/${studentId}/course-slots/${course.courseCode}`,
+            );
             setAvailableSlots(res.slots);
         } catch (e) {
             console.error(e);
@@ -81,12 +83,12 @@ export default function DraftSchedulePage() {
                 room: slot.room,
             };
             const updated = await apiRequest(`/schedules/draft/students/${studentId}/assign-slot`, {
-                method: 'POST',
-                body
+                method: "POST",
+                body,
             });
             setSchedule(updated.schedule);
         } catch (e: any) {
-            alert(e.message || 'Error assigning slot');
+            alert(e.message || "Error assigning slot");
         }
     }
 
@@ -97,12 +99,15 @@ export default function DraftSchedulePage() {
 
     async function confirmRemoveSlot() {
         try {
-            const updated = await apiRequest(`/schedules/draft/students/${studentId}/remove-slot/${slotToRemove}`, {
-                method: 'DELETE'
-            });
+            const updated = await apiRequest(
+                `/schedules/draft/students/${studentId}/remove-slot/${slotToRemove}`,
+                {
+                    method: "DELETE",
+                },
+            );
             setSchedule(updated.schedule);
         } catch (e: any) {
-            alert(e.message || 'Error removing slot');
+            alert(e.message || "Error removing slot");
         } finally {
             setIsRemoving(false);
             setSlotToRemove(null);
@@ -114,23 +119,29 @@ export default function DraftSchedulePage() {
             const res = await apiRequest(`/schedules/draft/students/${studentId}/validate`);
             setValidationIssues(res.issues);
         } catch (e: any) {
-            alert(e.message || 'Error validating');
+            alert(e.message || "Error validating");
         }
     }
 
-    if (!schedule) return <LoadingOverlay visible={loading} />;
+    if (!schedule) return <Center py={70}><Loader color="brand" /><Text>Loading draft schedule…</Text></Center>;
 
-    const totalCredits = schedule.registeredCourses?.reduce((sum, c) => sum + c.creditHours, 0) || 0;
+    const totalCredits =
+        schedule.registeredCourses?.reduce((sum, c) => sum + c.creditHours, 0) || 0;
 
     return (
         <Container size="xl" py="xl">
             <LoadingOverlay visible={loading} />
             <Stack gap="lg">
+                <BackNavigation label="Student Details" to={`/advising-students/${studentId}`} />
                 <Group justify="space-between">
                     <Title order={2}>Advising Draft Builder</Title>
                     <Group>
                         <Text size="sm">Total Credits: {totalCredits} / 12</Text>
-                        <Button variant="outline" onClick={loadInitialData} leftSection={<IconRefresh size={16} />}>
+                        <Button
+                            variant="outline"
+                            onClick={loadInitialData}
+                            leftSection={<IconRefresh size={16} />}
+                        >
                             Refresh
                         </Button>
                     </Group>
@@ -143,18 +154,28 @@ export default function DraftSchedulePage() {
                             <Title order={4}>Eligible Courses</Title>
                             <ScrollArea h={600}>
                                 <Stack gap="xs">
-                                    {eligibleCourses.map(course => (
+                                    {eligibleCourses.map((course) => (
                                         <Card
                                             key={course.courseCode}
                                             withBorder
-                                            style={{ cursor: 'pointer', borderColor: selectedCourse?.courseCode === course.courseCode ? 'var(--mantine-color-blue-filled)' : undefined }}
+                                            style={{
+                                                cursor: "pointer",
+                                                borderColor:
+                                                    selectedCourse?.courseCode === course.courseCode
+                                                        ? "var(--mantine-color-blue-filled)"
+                                                        : undefined,
+                                            }}
                                             onClick={() => handleSelectCourse(course)}
                                         >
                                             <Group justify="space-between">
                                                 <Text weight={500}>{course.courseCode}</Text>
-                                                <Badge variant="light">{course.creditHours} Cr</Badge>
+                                                <Badge variant="light">
+                                                    {course.creditHours} Cr
+                                                </Badge>
                                             </Group>
-                                            <Text size="xs" color="dimmed">{course.courseName}</Text>
+                                            <Text size="xs" color="dimmed">
+                                                {course.courseName}
+                                            </Text>
                                         </Card>
                                     ))}
                                 </Stack>
@@ -167,15 +188,24 @@ export default function DraftSchedulePage() {
                         <Stack gap="lg">
                             {selectedCourse ? (
                                 <>
-                                    <Title order={4}>Available Slots for {selectedCourse.courseCode}</Title>
+                                    <Title order={4}>
+                                        Available Slots for {selectedCourse.courseCode}
+                                    </Title>
                                     <Stack gap="xs">
-                                        {availableSlots.map(slot => (
+                                        {availableSlots.map((slot) => (
                                             <Card key={slot.id} withBorder>
                                                 <Group justify="space-between">
                                                     <Stack gap={0}>
-                                                        <Text size="sm" weight={500}>{slot.type} - Group {slot.groupNumber}</Text>
-                                                        <Text size="xs">{slot.day} {slot.startTime}-{slot.endTime} | {slot.room}</Text>
-                                                        <Text size="xs" color="dimmed">Remaining: {slot.remainingCapacity}</Text>
+                                                        <Text size="sm" weight={500}>
+                                                            {slot.type} - Group {slot.groupNumber}
+                                                        </Text>
+                                                        <Text size="xs">
+                                                            {slot.day} {slot.startTime}-
+                                                            {slot.endTime} | {slot.room}
+                                                        </Text>
+                                                        <Text size="xs" color="dimmed">
+                                                            Remaining: {slot.remainingCapacity}
+                                                        </Text>
                                                     </Stack>
                                                     <Button
                                                         size="xs"
@@ -190,7 +220,9 @@ export default function DraftSchedulePage() {
                                     </Stack>
                                 </>
                             ) : (
-                                <Alert variant="light" color="gray">Select a course to view slots</Alert>
+                                <Alert variant="light" color="gray">
+                                    Select a course to view slots
+                                </Alert>
                             )}
 
                             <Divider my="sm" />
@@ -201,8 +233,13 @@ export default function DraftSchedulePage() {
                                     <Card key={idx} withBorder>
                                         <Group justify="space-between">
                                             <Stack gap={0}>
-                                                <Text size="sm" weight={500}>{meeting.courseCode} {meeting.sessionType}</Text>
-                                                <Text size="xs">{meeting.day} {meeting.startTime}-{meeting.endTime}</Text>
+                                                <Text size="sm" weight={500}>
+                                                    {meeting.courseCode} {meeting.sessionType}
+                                                </Text>
+                                                <Text size="xs">
+                                                    {meeting.day} {meeting.startTime}-
+                                                    {meeting.endTime}
+                                                </Text>
                                             </Stack>
                                             <Group gap="xs">
                                                 <Button
@@ -212,7 +249,9 @@ export default function DraftSchedulePage() {
                                                     onClick={() => {
                                                         // Change slot would open a modal or similar
                                                         // For now, just select the course to change
-                                                        handleSelectCourse({ courseCode: meeting.courseCode });
+                                                        handleSelectCourse({
+                                                            courseCode: meeting.courseCode,
+                                                        });
                                                     }}
                                                 >
                                                     Change
@@ -239,27 +278,54 @@ export default function DraftSchedulePage() {
                         <Stack gap="lg">
                             <Title order={4}>Weekly Preview</Title>
                             <Card withBorder p="xs">
-                                <Text size="xs" color="dimmed" mb="xs">Visualization of the draft schedule</Text>
+                                <Text size="xs" color="dimmed" mb="xs">
+                                    Visualization of the draft schedule
+                                </Text>
                                 {/* In a real implementation, we'd use <WeeklySchedule meetings={schedule.meetings} /> */}
-                                <div style={{ height: 200, background: '#f8f9fa', borderRadius: 8, display: 'flex', alignItems: 'center', justifyContent: 'center', border: '1px dashed #ccc' }}>
-                                    <Text size="xs" color="dimmed">WeeklySchedule Preview Area</Text>
+                                <div
+                                    style={{
+                                        height: 200,
+                                        background: "#f8f9fa",
+                                        borderRadius: 8,
+                                        display: "flex",
+                                        alignItems: "center",
+                                        justifyContent: "center",
+                                        border: "1px dashed #ccc",
+                                    }}
+                                >
+                                    <Text size="xs" color="dimmed">
+                                        WeeklySchedule Preview Area
+                                    </Text>
                                 </div>
                             </Card>
 
                             <Divider my="sm" />
 
                             <Title order={4}>Validation</Title>
-                            <Button fullWidth leftSection={<IconCheck size={16} />} onClick={checkValidation}>
+                            <Button
+                                fullWidth
+                                leftSection={<IconCheck size={16} />}
+                                onClick={checkValidation}
+                            >
                                 Check Issues
                             </Button>
                             <Stack gap="xs">
                                 {validationIssues.map((issue, idx) => (
-                                    <Alert key={idx} color="red" variant="light" title={issue.type} icon={<IconAlertCircle size={16} />} opacity={0.8}>
+                                    <Alert
+                                        key={idx}
+                                        color="red"
+                                        variant="light"
+                                        title={issue.type}
+                                        icon={<IconAlertCircle size={16} />}
+                                        opacity={0.8}
+                                    >
                                         <Text size="xs">{issue.message}</Text>
                                     </Alert>
                                 ))}
                                 {validationIssues.length === 0 && !loading && (
-                                    <Text size="xs" color="dimmed" textAlign="center">No issues checked yet</Text>
+                                    <Text size="xs" color="dimmed" textAlign="center">
+                                        No issues checked yet
+                                    </Text>
                                 )}
                             </Stack>
                         </Stack>
@@ -272,10 +338,16 @@ export default function DraftSchedulePage() {
                     title="Confirm Removal"
                     centered
                 >
-                    <Text size="sm" mb="md">Are you sure you want to remove this slot? This action cannot be undone.</Text>
+                    <Text size="sm" mb="md">
+                        Are you sure you want to remove this slot? This action cannot be undone.
+                    </Text>
                     <Group justify="flex-end">
-                        <Button variant="outline" onClick={() => setIsRemoving(false)}>Cancel</Button>
-                        <Button color="red" onClick={confirmRemoveSlot}>Remove</Button>
+                        <Button variant="outline" onClick={() => setIsRemoving(false)}>
+                            Cancel
+                        </Button>
+                        <Button color="red" onClick={confirmRemoveSlot}>
+                            Remove
+                        </Button>
                     </Group>
                 </Modal>
             </Stack>

@@ -1,46 +1,23 @@
-import { Fragment, useMemo, useState } from "react";
-import { Alert, Badge, Box, Button, Group, Paper, Stack, Text, Tooltip } from "@mantine/core";
+import { useMemo } from "react";
+import { Alert, Box, Group, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
+import { IconCheck } from "@tabler/icons-react";
 import type {
     AdvisingCourseSlots,
     AdvisingOfferingSlot,
     AdvisingSchedule,
 } from "../api/advisingSchedules.ts";
+import { advisingScheduleColor } from "./advisingScheduleColors.ts";
+import { ADVISING_SCHEDULE_SLOTS, findAdvisingScheduleSlot } from "./advisingScheduleSlots.ts";
 
 type Course = { course: string; courseCode: string; courseName: string; creditHours: number };
-type State = "assigned" | "changing" | "available" | "full" | "conflict";
-type SlotEvent = {
-    slot: AdvisingOfferingSlot;
-    course: Course;
-    state: State;
-    saved: boolean;
-    conflictWith?: string;
-};
+type GroupChoice = { slot: AdvisingOfferingSlot; selected: boolean };
+type CourseCell = { key: string; course: Course; day: string; time: string; groups: GroupChoice[] };
+type BadSession = { course: Course; slot: AdvisingOfferingSlot };
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
-const colors = ["#eaf2fb", "#e8f5f0", "#fbecf0", "#f1ebf8", "#fbf1df"];
-const borders = ["#3f6f9f", "#4d8979", "#ae5269", "#82619e", "#9a7239"];
-const minutes = (time: string) => {
-    const [hours, mins] = time.split(":").map(Number);
-    return hours * 60 + mins;
-};
-const clashes = (a: AdvisingOfferingSlot, b: AdvisingOfferingSlot) =>
-    a.day === b.day &&
-    minutes(a.startTime) < minutes(b.endTime) &&
-    minutes(b.startTime) < minutes(a.endTime);
-const capacity = (slot: AdvisingOfferingSlot) =>
-    typeof slot.remainingCapacity === "number" && Number.isFinite(slot.remainingCapacity)
-        ? slot.remainingCapacity
-        : Number.isFinite(slot.maxCapacity) && Number.isFinite(slot.assignedCount)
-          ? slot.maxCapacity - slot.assignedCount
-          : null;
-const required = (source: AdvisingCourseSlots, type: AdvisingOfferingSlot["type"]) =>
-    source.course.requiredSessionCounts?.[type] ??
-    (source.course.requiredSessionTypes.includes(type) ? 1 : 0);
-const palette = (courseId: string) => {
-    let number = 0;
-    for (const char of courseId) number = (number * 31 + char.charCodeAt(0)) >>> 0;
-    return { background: colors[number % colors.length], border: borders[number % borders.length] };
-};
+const id = (value: unknown) => String(value ?? "");
+const sessionLabel = (type: AdvisingOfferingSlot["type"]) =>
+    type === "Lecture" ? "Lec" : type === "Tutorial" ? "Tut" : "Lab";
 
 export function AdvisingInteractiveCalendar({
     schedule,
@@ -53,7 +30,6 @@ export function AdvisingInteractiveCalendar({
     busy = false,
     message,
     successMessage,
-    prioritySessionType,
 }: {
     schedule: AdvisingSchedule;
     catalogue: Record<string, AdvisingCourseSlots>;
@@ -65,309 +41,250 @@ export function AdvisingInteractiveCalendar({
     busy?: boolean;
     message?: string | null;
     successMessage?: string | null;
-    prioritySessionType?: AdvisingOfferingSlot["type"];
 }) {
-    const compact = useMediaQuery("(max-width: 48em)");
-    const [mobileDay, setMobileDay] = useState("Saturday");
-    const saved = useMemo(
-        () =>
-            schedule.selectedSlots.flatMap((entry) => {
-                const slot = catalogue[entry.course]?.offering.slots.find(
-                    (item) => String(item.id) === String(entry.slotId),
-                );
-                const course = courses.find((item) => item.course === entry.course);
-                return slot && course ? [{ entry, slot, course }] : [];
+    const desktopTimetable = useMediaQuery("(min-width: 80em)");
+    const { cells, unmatched } = useMemo(() => {
+        const selectedIds = new Set(schedule.selectedSlots.map((entry) => id(entry.slotId)));
+        const cellsByKey = new Map<string, CourseCell>();
+        const bad: BadSession[] = [];
+        courses.forEach((course) =>
+            catalogue[id(course.course)]?.offering.slots.forEach((slot) => {
+                const selected = selectedIds.has(id(slot.id));
+                const matchingSlot = findAdvisingScheduleSlot(slot.startTime, slot.endTime);
+                if (!matchingSlot) {
+                    bad.push({ course, slot });
+                    return;
+                }
+                if (!selected && id(activeCourse?.course) !== id(course.course)) return;
+                const key = `${id(course.course)}|${slot.day}|${matchingSlot.label}`;
+                const cell = cellsByKey.get(key) ?? {
+                    key,
+                    course,
+                    day: slot.day,
+                    time: `${matchingSlot.startTime} to ${matchingSlot.endTime}`,
+                    groups: [],
+                };
+                cell.groups.push({ slot, selected });
+                cellsByKey.set(key, cell);
             }),
-        [schedule.selectedSlots, catalogue, courses],
-    );
-    const events = useMemo<SlotEvent[]>(() => {
-        const current: SlotEvent[] = saved.map(({ entry, slot, course }) => ({
-            slot,
-            course,
-            saved: true,
-            state: String(entry.slotId) === String(changingSlotId) ? "changing" : "assigned",
-        }));
-        const source = activeCourse ? catalogue[activeCourse.course] : undefined;
-        if (!activeCourse || !source) return current;
-        for (const slot of source.offering.slots) {
-            if (saved.some(({ entry }) => String(entry.slotId) === String(slot.id))) continue;
-            const assignedOfType = saved.filter(
-                ({ entry, slot: selected }) =>
-                    entry.course === activeCourse.course &&
-                    selected.type === slot.type &&
-                    String(entry.slotId) !== String(changingSlotId),
-            ).length;
-            if (!required(source, slot.type) || assignedOfType >= required(source, slot.type))
-                continue;
-            const conflict = saved.find(
-                ({ entry, slot: selected }) =>
-                    String(entry.slotId) !== String(changingSlotId) && clashes(selected, slot),
-            );
-            const seats = capacity(slot);
-            current.push({
-                slot,
-                course: activeCourse,
-                saved: false,
-                state: seats !== null && seats <= 0 ? "full" : conflict ? "conflict" : "available",
-                conflictWith: conflict
-                    ? `${conflict.course.courseCode} · ${conflict.slot.startTime}–${conflict.slot.endTime}`
-                    : undefined,
-            });
-        }
-        return current;
-    }, [activeCourse, catalogue, changingSlotId, saved]);
-    const rows = useMemo(
-        () =>
-            [
-                ...new Map(
-                    events.map((event) => [
-                        `${event.slot.startTime}|${event.slot.endTime}`,
-                        { start: event.slot.startTime, end: event.slot.endTime },
-                    ]),
-                ).values(),
-            ].sort((a, b) => minutes(a.start) - minutes(b.start)),
-        [events],
-    );
-    const visibleDays = compact ? [mobileDay] : DAYS;
-    const eventGroups = (day: string, start: string, end: string) => {
-        const grouped = new Map<string, SlotEvent[]>();
-        events
-            .filter(
-                (event) =>
-                    event.slot.day === day &&
-                    event.slot.startTime === start &&
-                    event.slot.endTime === end,
-            )
-            .forEach((event) => {
-                const key = `${event.course.course}|${event.slot.type}`;
-                grouped.set(key, [...(grouped.get(key) ?? []), event]);
-            });
-        return [...grouped.values()];
-    };
-    return (
-        <Stack gap="sm">
-            <Group gap="xs" justify="space-between" wrap="wrap">
-                <Group gap={6}>
-                    <Badge color="brand" variant="light">
-                        Assigned
-                    </Badge>
-                    <Badge color="violet" variant="light">
-                        Available
-                    </Badge>
-                    <Badge color="orange" variant="light">
-                        Conflict
-                    </Badge>
-                    <Badge color="gray" variant="light">
-                        Full
-                    </Badge>
+        );
+        return { cells: Array.from(cellsByKey.values()), unmatched: bad };
+    }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
+    function groupCard(cell: CourseCell, choice: GroupChoice) {
+        const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
+        const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
+        const seats = Math.max(0, choice.slot.remainingCapacity);
+        const full = seats === 0;
+        const low = !full && seats <= 5;
+        const state = selected
+            ? "Selected"
+            : full
+              ? "Full"
+              : low
+                ? "Low availability"
+                : "Available";
+        const status = full ? "Full" : `${seats} seats left`;
+        const label = `${cell.course.courseCode}, ${choice.slot.type}, group ${choice.slot.groupNumber}, room ${choice.slot.room}, ${state}, ${status}`;
+        return (
+            <Tooltip key={id(choice.slot.id)} label={label} withArrow>
+                <button
+                    type="button"
+                    aria-label={label}
+                    disabled={busy || (!selected && full)}
+                    onClick={() =>
+                        selected ? onAssignedClick(id(choice.slot.id)) : onSlotClick(choice.slot)
+                    }
+                    style={{
+                        minWidth: desktopTimetable ? 0 : 980,
+                        padding: "3px 4px",
+                        borderRadius: 5,
+                        border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
+                        background: selected
+                            ? "white"
+                            : full
+                              ? "var(--mantine-color-gray-1)"
+                              : low
+                                ? "var(--mantine-color-orange-0)"
+                                : "rgba(255,255,255,.72)",
+                        color: full ? "var(--mantine-color-gray-6)" : "inherit",
+                        cursor: busy || (!selected && full) ? "not-allowed" : "pointer",
+                        opacity: full ? 0.7 : 1,
+                        outlineOffset: 2,
+                        textAlign: "left",
+                    }}
+                >
+                    <Text
+                        component="span"
+                        size="9px"
+                        fw={700}
+                        style={{ display: "block", lineHeight: 1.15 }}
+                    >
+                        {selected && "✓ "}
+                        {sessionLabel(choice.slot.type)} · G{choice.slot.groupNumber}
+                    </Text>
+                    <Text
+                        component="span"
+                        size="9px"
+                        c={full ? "dimmed" : low ? "orange.8" : "dimmed"}
+                        style={{ display: "block", lineHeight: 1.15 }}
+                    >
+                        {status}
+                    </Text>
+                </button>
+            </Tooltip>
+        );
+    }
+    function courseCard(cell: CourseCell) {
+        const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
+        return (
+            <Box
+                key={cell.key}
+                style={{
+                    padding: 4,
+                    border: `1px solid ${color.border}`,
+                    borderRadius: 7,
+                    background: color.bg,
+                    minWidth: 0,
+                }}
+            >
+                <Group justify="space-between" gap={3} wrap="nowrap">
+                    <Text size="9px" fw={750} truncate style={{ color: color.text }}>
+                        {cell.course.courseCode}
+                    </Text>
+                    <Text size="8px" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        {cell.time}
+                    </Text>
                 </Group>
+                <Box
+                    mt={3}
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: `repeat(${Math.min(cell.groups.length, 2)}, minmax(0, 1fr))`,
+                        gap: 3,
+                    }}
+                >
+                    {cell.groups.map((choice) => groupCard(cell, choice))}
+                </Box>
+            </Box>
+        );
+    }
+    return (
+        <Box>
+            <Group justify="space-between" mb={6} wrap="wrap">
+                <Text size="sm" fw={700}>
+                    Weekly timetable
+                </Text>
                 <Text size="xs" c="dimmed">
-                    Select a course, then choose an available group.
+                    Select a course to reveal its available groups.
                 </Text>
             </Group>
+            {unmatched.length > 0 && (
+                <Alert
+                    color="yellow"
+                    p="xs"
+                    mb={6}
+                    title="Sessions that do not match a timetable slot"
+                >
+                    {unmatched.map(({ course, slot }) => (
+                        <Text key={`${id(course.course)}-${id(slot.id)}`} size="xs">
+                            {course.courseCode} · {slot.type} G{slot.groupNumber} · {slot.day} ·{" "}
+                            {slot.startTime}–{slot.endTime}
+                        </Text>
+                    ))}
+                </Alert>
+            )}
             {message && (
-                <Alert color="red" title="Changes not saved">
-                    {message} Existing assignments remain unchanged.
+                <Alert color="red" p="xs" mb={6}>
+                    {message}
                 </Alert>
             )}
             {successMessage && (
-                <Alert color="green" variant="light">
+                <Alert color="teal" p="xs" mb={6} icon={<IconCheck size={14} />}>
                     {successMessage}
                 </Alert>
             )}
-            {busy && (
-                <Alert color="blue" variant="light">
-                    Saving slot selection…
-                </Alert>
-            )}
-            {!activeCourse && (
-                <Alert color="blue" variant="light">
-                    Choose a course from the list to display all of its available sessions.
-                </Alert>
-            )}
-            {compact && (
-                <Group gap={4} wrap="wrap">
-                    {DAYS.map((day) => (
-                        <Button
-                            key={day}
-                            size="compact-xs"
-                            variant={mobileDay === day ? "filled" : "light"}
-                            onClick={() => setMobileDay(day)}
-                        >
-                            {day.slice(0, 3)}
-                        </Button>
-                    ))}
-                </Group>
-            )}
             <Box
                 style={{
+                    overflowX: "auto",
                     border: "1px solid var(--mantine-color-gray-3)",
                     borderRadius: 10,
-                    overflowX: "auto",
                 }}
             >
                 <Box
                     style={{
+                        width: "100%",
+                        minWidth: 0,
                         display: "grid",
-                        gridTemplateColumns: `74px repeat(${visibleDays.length}, minmax(${compact ? 250 : 145}px, 1fr))`,
-                        minWidth: compact ? 324 : 960,
+                        gridTemplateColumns: "68px repeat(6, minmax(0, 1fr))",
                     }}
                 >
-                    <Box p="sm" bg="gray.0">
-                        <Text size="xs" fw={700}>
-                            Time
-                        </Text>
-                    </Box>
-                    {visibleDays.map((day) => (
+                    <Box
+                        style={{
+                            padding: 6,
+                            background: "var(--mantine-color-gray-0)",
+                            borderBottom: "1px solid var(--mantine-color-gray-3)",
+                        }}
+                    />
+                    {DAYS.map((day) => (
                         <Box
                             key={day}
-                            p="sm"
-                            ta="center"
-                            bg="gray.0"
-                            style={{ borderLeft: "1px solid var(--mantine-color-gray-3)" }}
+                            style={{
+                                padding: "6px 2px",
+                                textAlign: "center",
+                                background: "var(--mantine-color-gray-0)",
+                                borderBottom: "1px solid var(--mantine-color-gray-3)",
+                                borderLeft: "1px solid var(--mantine-color-gray-3)",
+                            }}
                         >
-                            <Text size="sm" fw={700}>
+                            <Text size="xs" fw={700}>
                                 {day}
                             </Text>
                         </Box>
                     ))}
-                    {rows.map((row, index) => (
-                        <Fragment key={`${row.start}-${row.end}`}>
+                    {ADVISING_SCHEDULE_SLOTS.flatMap((slot) => [
+                        <Box
+                            key={slot.label}
+                            style={{
+                                padding: "6px 4px",
+                                background: "var(--mantine-color-gray-0)",
+                                borderBottom: "1px solid var(--mantine-color-gray-3)",
+                            }}
+                        >
+                            <Text size="10px" fw={700}>
+                                {slot.label}
+                            </Text>
+                            <Text size="8px" c="dimmed">
+                                {slot.startTime}
+                            </Text>
+                            <Text size="8px" c="dimmed">
+                                {slot.endTime}
+                            </Text>
+                        </Box>,
+                        ...DAYS.map((day) => (
                             <Box
-                                p={8}
+                                key={`${slot.label}-${day}`}
                                 style={{
-                                    minHeight: 124,
-                                    borderTop: "1px solid var(--mantine-color-gray-3)",
+                                    minHeight: 70,
+                                    padding: 3,
+                                    borderBottom: "1px solid var(--mantine-color-gray-3)",
+                                    borderLeft: "1px solid var(--mantine-color-gray-3)",
                                 }}
                             >
-                                <Text size="xs" fw={700}>
-                                    Slot {index + 1}
-                                </Text>
-                                <Text size="xs" c="dimmed">
-                                    {row.start}
-                                </Text>
-                                <Text size="xs" c="dimmed">
-                                    {row.end}
-                                </Text>
-                            </Box>
-                            {visibleDays.map((day) => (
-                                <Box
-                                    key={`${day}-${row.start}`}
-                                    p={5}
-                                    style={{
-                                        minHeight: 124,
-                                        borderTop: "1px solid var(--mantine-color-gray-3)",
-                                        borderLeft: "1px solid var(--mantine-color-gray-3)",
-                                    }}
-                                >
-                                    <Stack gap={5}>
-                                        {eventGroups(day, row.start, row.end).map((group) => {
-                                            const sample = group[0];
-                                            const scheme = palette(sample.course.course);
-                                            return (
-                                                <Paper
-                                                    key={`${sample.course.course}-${sample.slot.type}`}
-                                                    p={6}
-                                                    radius="sm"
-                                                    style={{
-                                                        background: scheme.background,
-                                                        borderLeft: `3px solid ${scheme.border}`,
-                                                    }}
-                                                >
-                                                    <Text size="xs" fw={700} ta="center" truncate>
-                                                        {sample.course.courseCode} ·{" "}
-                                                        {sample.slot.type}
-                                                    </Text>
-                                                    <Text size="xs" ta="center" c="dimmed" truncate>
-                                                        {sample.slot.startTime}–
-                                                        {sample.slot.endTime}
-                                                    </Text>
-                                                    <Group grow gap={4} mt={5}>
-                                                        {group.map((event) => {
-                                                            const seats = capacity(event.slot);
-                                                            const disabled =
-                                                                busy ||
-                                                                event.state === "full" ||
-                                                                event.state === "conflict";
-                                                            const label = event.saved
-                                                                ? "Selected"
-                                                                : event.state === "full"
-                                                                  ? "Full"
-                                                                  : event.state === "conflict"
-                                                                    ? "Conflict"
-                                                                    : seats === null
-                                                                      ? "Available"
-                                                                      : `${seats} seats`;
-                                                            const details = event.conflictWith
-                                                                ? `Conflicts with ${event.conflictWith}`
-                                                                : event.slot.room;
-                                                            return (
-                                                                <Tooltip
-                                                                    key={event.slot.id}
-                                                                    label={details}
-                                                                    withArrow
-                                                                >
-                                                                    <Button
-                                                                        size="compact-xs"
-                                                                        variant={
-                                                                            event.saved
-                                                                                ? "filled"
-                                                                                : "outline"
-                                                                        }
-                                                                        color={
-                                                                            event.state ===
-                                                                            "conflict"
-                                                                                ? "orange"
-                                                                                : event.state ===
-                                                                                    "full"
-                                                                                  ? "gray"
-                                                                                  : undefined
-                                                                        }
-                                                                        disabled={disabled}
-                                                                        onClick={() =>
-                                                                            event.saved
-                                                                                ? onAssignedClick(
-                                                                                      String(
-                                                                                          event.slot
-                                                                                              .id,
-                                                                                      ),
-                                                                                  )
-                                                                                : onSlotClick(
-                                                                                      event.slot,
-                                                                                  )
-                                                                        }
-                                                                        style={{
-                                                                            borderColor:
-                                                                                event.slot.type ===
-                                                                                    prioritySessionType &&
-                                                                                event.state ===
-                                                                                    "available"
-                                                                                    ? "var(--mantine-color-violet-6)"
-                                                                                    : undefined,
-                                                                        }}
-                                                                    >
-                                                                        <Text size="xs" fw={700}>
-                                                                            ✓{" "}
-                                                                            {event.slot.groupNumber}
-                                                                        </Text>
-                                                                        <Text size="10px">
-                                                                            {label}
-                                                                        </Text>
-                                                                    </Button>
-                                                                </Tooltip>
-                                                            );
-                                                        })}
-                                                    </Group>
-                                                </Paper>
-                                            );
-                                        })}
-                                    </Stack>
+                                <Box style={{ display: "grid", gap: 3 }}>
+                                    {cells
+                                        .filter(
+                                            (cell) =>
+                                                cell.day === day &&
+                                                cell.time ===
+                                                    `${slot.startTime} to ${slot.endTime}`,
+                                        )
+                                        .map(courseCard)}
                                 </Box>
-                            ))}
-                        </Fragment>
-                    ))}
+                            </Box>
+                        )),
+                    ])}
                 </Box>
             </Box>
-        </Stack>
+        </Box>
     );
 }

@@ -14,7 +14,11 @@ import {
 } from "@mantine/core";
 import { IconBook2, IconClock, IconMapPin, IconUser } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
-import { getCourseSessions, type CourseSessions, type RegisteredCourse } from "../api/scheduleCourses.ts";
+import {
+    getCourseSessions,
+    type CourseSessions,
+    type RegisteredCourse,
+} from "../api/scheduleCourses.ts";
 import type { SessionType } from "../api/schedules.ts";
 
 const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {

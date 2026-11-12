@@ -33,9 +33,7 @@ export function AdvisorAssignmentPage() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error ? err.message : "Failed to load students.",
-                    );
+                    setError(err instanceof Error ? err.message : "Failed to load students.");
                 }
             }
         }, 250);

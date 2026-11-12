@@ -320,7 +320,6 @@ function ScheduleResult({
         );
     }
 
-
     if (changeRequestSent) {
         return (
             <Paper radius="xl" p={32}>
@@ -359,7 +358,9 @@ function ScheduleResult({
                     scheduledCodes={[
                         ...new Set([
                             ...schedule.meetings.map((meeting) => meeting.courseCode),
-                            ...(schedule.requiredSessions ?? []).map((session) => session.courseCode),
+                            ...(schedule.requiredSessions ?? []).map(
+                                (session) => session.courseCode,
+                            ),
                         ]),
                     ]}
                     canAdd

@@ -18,16 +18,18 @@ import {
 } from "@mantine/core";
 import { IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { createTerm, listTerms, updateTerm, type Term, type TermInput, TERM_SEASONS } from "../api/terms.ts";
+import {
+    createTerm,
+    listTerms,
+    updateTerm,
+    type Term,
+    type TermInput,
+    TERM_SEASONS,
+} from "../api/terms.ts";
 import { ApiError } from "../api/client.ts";
 
 type DateField =
-    | "termStart"
-    | "termEnd"
-    | "teachingStart"
-    | "teachingEnd"
-    | "advisingDeadline"
-    | "swapDeadline";
+    "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
 
 const DATE_ROWS: { field: DateField; label: string }[][] = [
     [
@@ -284,7 +286,8 @@ export function TermManagementPage() {
                                             </Table.Td>
                                             <Table.Td>
                                                 <Text fz={13}>
-                                                    Term: {formatDate(term.termStart)} – {formatDate(term.termEnd)}
+                                                    Term: {formatDate(term.termStart)} –{" "}
+                                                    {formatDate(term.termEnd)}
                                                 </Text>
                                                 <Text fz={12} c="dimmed">
                                                     Teaching: {formatDate(term.teachingStart)} –{" "}
@@ -292,13 +295,18 @@ export function TermManagementPage() {
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
-                                                <Text fz={13}>Advising: {formatDate(term.advisingDeadline)}</Text>
+                                                <Text fz={13}>
+                                                    Advising: {formatDate(term.advisingDeadline)}
+                                                </Text>
                                                 <Text fz={12} c="dimmed">
                                                     Swap: {formatDate(term.swapDeadline)}
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
-                                                <Badge variant="light" color={term.isActive ? "green" : "gray"}>
+                                                <Badge
+                                                    variant="light"
+                                                    color={term.isActive ? "green" : "gray"}
+                                                >
                                                     {term.isActive ? "Active" : "Inactive"}
                                                 </Badge>
                                             </Table.Td>
@@ -342,7 +350,9 @@ export function TermManagementPage() {
                             label="Academic Year"
                             placeholder="e.g. 2025/2026"
                             value={formData.academicYear}
-                            onChange={(e) => setFormData({ ...formData, academicYear: e.currentTarget.value })}
+                            onChange={(e) =>
+                                setFormData({ ...formData, academicYear: e.currentTarget.value })
+                            }
                         />
                         <Select
                             label="Season"
@@ -365,7 +375,10 @@ export function TermManagementPage() {
                                     onChange={(e) => {
                                         const val = e.currentTarget.value;
                                         if (!val) return;
-                                        setFormData((prev) => ({ ...prev, [field]: fromInputValue(val) }));
+                                        setFormData((prev) => ({
+                                            ...prev,
+                                            [field]: fromInputValue(val),
+                                        }));
                                     }}
                                 />
                             ))}
@@ -376,10 +389,16 @@ export function TermManagementPage() {
                         label="Mark as active term"
                         description="Activating this term will deactivate the current active term."
                         checked={formData.isActive}
-                        onChange={(e) => setFormData({ ...formData, isActive: e.currentTarget.checked })}
+                        onChange={(e) =>
+                            setFormData({ ...formData, isActive: e.currentTarget.checked })
+                        }
                     />
 
-                    {formError && ( <Alert color="red" style={{ whiteSpace: "pre-line" }}>{formError}</Alert>)}
+                    {formError && (
+                        <Alert color="red" style={{ whiteSpace: "pre-line" }}>
+                            {formError}
+                        </Alert>
+                    )}
 
                     <Group justify="flex-end" mt={12}>
                         <Button variant="subtle" onClick={() => setOpened(false)}>

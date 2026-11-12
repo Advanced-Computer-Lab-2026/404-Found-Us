@@ -11,17 +11,9 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import {
-    IconCheck,
-    IconAlertCircle,
-    IconPlus,
-    IconSearch,
-} from "@tabler/icons-react";
+import { IconCheck, IconAlertCircle, IconPlus, IconSearch } from "@tabler/icons-react";
 
-import {
-    getMandatoryCourseCandidates,
-    type MandatoryCourseCandidate,
-} from "../api/advisors.ts";
+import { getMandatoryCourseCandidates, type MandatoryCourseCandidate } from "../api/advisors.ts";
 
 interface MandatoryCoursesCardProps {
     studentId: string;
@@ -40,8 +32,7 @@ export function MandatoryCoursesCard({
     onAdd,
     layout = "card",
 }: MandatoryCoursesCardProps) {
-    const [courses, setCourses] =
-        useState<MandatoryCourseCandidate[]>([]);
+    const [courses, setCourses] = useState<MandatoryCourseCandidate[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -57,8 +48,7 @@ export function MandatoryCoursesCard({
             setSearch("");
 
             try {
-                const result =
-                    await getMandatoryCourseCandidates(studentId);
+                const result = await getMandatoryCourseCandidates(studentId);
 
                 if (!cancelled) {
                     setCourses(result);
@@ -66,9 +56,7 @@ export function MandatoryCoursesCard({
             } catch (err) {
                 if (!cancelled) {
                     setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load mandatory courses.",
+                        err instanceof Error ? err.message : "Failed to load mandatory courses.",
                     );
                 }
             } finally {
@@ -126,17 +114,14 @@ export function MandatoryCoursesCard({
                     No mandatory-course candidates
                 </Text>
                 <Text size="sm" c="dimmed">
-                    No outstanding failed or unattended courses
-                    remain after approved removals.
+                    No outstanding failed or unattended courses remain after approved removals.
                 </Text>
             </Stack>
         );
     }
 
     const selectedIds = new Set(selectedCourseIds);
-    const selectedCount = courses.filter((course) =>
-        selectedIds.has(course.courseId),
-    ).length;
+    const selectedCount = courses.filter((course) => selectedIds.has(course.courseId)).length;
 
     const query = search.trim().toLowerCase();
     const filteredCourses = courses.filter(
@@ -180,10 +165,7 @@ export function MandatoryCoursesCard({
                 disabled={
                     selected ||
                     selectionDisabled ||
-                    (
-                        addingCourseId !== null &&
-                        addingCourseId !== course.courseId
-                    )
+                    (addingCourseId !== null && addingCourseId !== course.courseId)
                 }
                 styles={{
                     root: selected
@@ -214,9 +196,7 @@ export function MandatoryCoursesCard({
                     placeholder="Search course name or code"
                     leftSection={<IconSearch size={17} />}
                     value={search}
-                    onChange={(event) =>
-                        setSearch(event.currentTarget.value)
-                    }
+                    onChange={(event) => setSearch(event.currentTarget.value)}
                     radius="md"
                     size="md"
                 />
@@ -243,12 +223,8 @@ export function MandatoryCoursesCard({
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Course</Table.Th>
-                                <Table.Th ta="right">
-                                    Credit hrs
-                                </Table.Th>
-                                <Table.Th ta="right">
-                                    Action
-                                </Table.Th>
+                                <Table.Th ta="right">Credit hrs</Table.Th>
+                                <Table.Th ta="right">Action</Table.Th>
                             </Table.Tr>
                         </Table.Thead>
 
@@ -257,9 +233,7 @@ export function MandatoryCoursesCard({
                                 <Table.Tr
                                     key={course.courseId}
                                     style={{
-                                        backgroundColor: selectedIds.has(
-                                            course.courseId,
-                                        )
+                                        backgroundColor: selectedIds.has(course.courseId)
                                             ? "#f7f9fc"
                                             : undefined,
                                     }}
@@ -278,14 +252,10 @@ export function MandatoryCoursesCard({
                                     </Table.Td>
 
                                     <Table.Td ta="right">
-                                        <Text fw={600}>
-                                            {course.creditHours}
-                                        </Text>
+                                        <Text fw={600}>{course.creditHours}</Text>
                                     </Table.Td>
 
-                                    <Table.Td ta="right">
-                                        {courseAction(course)}
-                                    </Table.Td>
+                                    <Table.Td ta="right">{courseAction(course)}</Table.Td>
                                 </Table.Tr>
                             ))}
                         </Table.Tbody>
@@ -346,11 +316,7 @@ export function MandatoryCoursesCard({
                         </Text>
                     </Box>
 
-                    <Text
-                        size="sm"
-                        fw={500}
-                        style={{ whiteSpace: "nowrap" }}
-                    >
+                    <Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} credit hrs
                     </Text>
 
@@ -359,8 +325,7 @@ export function MandatoryCoursesCard({
             ))}
 
             <Text size="xs" c="dimmed">
-                A mandatory course remains required unless its
-                removal is approved.
+                A mandatory course remains required unless its removal is approved.
             </Text>
         </Stack>
     );

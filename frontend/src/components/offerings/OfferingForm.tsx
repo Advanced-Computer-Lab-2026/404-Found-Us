@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -17,25 +16,13 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import {
-    IconAlertCircle,
-    IconPlus,
-} from "@tabler/icons-react";
+import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
 
-import {
-    listCourses,
-    type Course,
-} from "../../api/courses";
+import { listCourses, type Course } from "../../api/courses";
 
-import {
-    listTerms,
-    type Term,
-} from "../../api/terms";
+import { listTerms, type Term } from "../../api/terms";
 
-import {
-    getInstructors,
-    type UserRow,
-} from "../../api/students";
+import { getInstructors, type UserRow } from "../../api/students";
 
 import type { CourseOffering } from "../../api/offerings";
 
@@ -49,13 +36,7 @@ interface OfferingFormProps {
 
 type SlotType = "Lecture" | "Tutorial" | "Lab";
 
-type SlotDay =
-    | "Saturday"
-    | "Sunday"
-    | "Monday"
-    | "Tuesday"
-    | "Wednesday"
-    | "Thursday";
+type SlotDay = "Saturday" | "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday";
 
 type CourseWithHours = Course & {
     lectureHours?: number | null;
@@ -78,14 +59,7 @@ type FormSlot = {
 
 const HOURS_PER_SLOT = 2;
 
-const DAYS: SlotDay[] = [
-    "Saturday",
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-];
+const DAYS: SlotDay[] = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 
 function createSlot(type: SlotType, groupNumber: string): FormSlot {
     return {
@@ -102,10 +76,7 @@ function createSlot(type: SlotType, groupNumber: string): FormSlot {
 }
 
 function getSlotCount(hours: number | null | undefined): number {
-    const validHours =
-        typeof hours === "number" && Number.isFinite(hours) && hours > 0
-            ? hours
-            : 0;
+    const validHours = typeof hours === "number" && Number.isFinite(hours) && hours > 0 ? hours : 0;
 
     return Math.ceil(validHours / HOURS_PER_SLOT);
 }
@@ -121,10 +92,7 @@ function getTutorialSlotCount(course: CourseWithHours): number {
     }
 
     // If lecture, tutorial, and lab are all present, use one tutorial.
-    const allTypesPresent =
-        lectureHours > 0 &&
-        tutorialHours > 0 &&
-        labHours > 0;
+    const allTypesPresent = lectureHours > 0 && tutorialHours > 0 && labHours > 0;
 
     return allTypesPresent ? 1 : getSlotCount(tutorialHours);
 }
@@ -196,10 +164,10 @@ export default function OfferingForm({
     );
     const [newMajor, setNewMajor] = useState("");
     const [newSemester, setNewSemester] = useState<string | number>("");
-    const [isPublished, setIsPublished] = useState(
-        initialData?.isPublished ?? false,
-    );
-    const [instructorsOptions, setInstructorsOptions] = useState<{ value: string; label: string }[]>([]);
+    const [isPublished, setIsPublished] = useState(initialData?.isPublished ?? false);
+    const [instructorsOptions, setInstructorsOptions] = useState<
+        { value: string; label: string }[]
+    >([]);
 
     const [slots, setSlots] = useState<FormSlot[]>(
         initialData?.slots?.map((slot) => ({
@@ -283,9 +251,7 @@ export default function OfferingForm({
     const updateSlot = (index: number, changes: Partial<FormSlot>) => {
         setSlots((current) =>
             current.map((slot, slotIndex) =>
-                slotIndex === index
-                    ? { ...slot, ...changes }
-                    : slot,
+                slotIndex === index ? { ...slot, ...changes } : slot,
             ),
         );
     };
@@ -299,11 +265,7 @@ export default function OfferingForm({
             return;
         }
 
-        if (
-            newSemester === "" ||
-            !Number.isInteger(semester) ||
-             semester < 1 || semester > 10
-        ) {
+        if (newSemester === "" || !Number.isInteger(semester) || semester < 1 || semester > 10) {
             setError("Please enter a valid positive semester number.");
             return;
         }
@@ -352,14 +314,10 @@ export default function OfferingForm({
             return;
         }
 
-        const groupAlreadyExists = slots.some(
-            (slot) => slot.groupNumber === groupNumber,
-        );
+        const groupAlreadyExists = slots.some((slot) => slot.groupNumber === groupNumber);
 
         if (groupAlreadyExists) {
-            setError(
-                `Group ${groupNumber} already has slots. Choose a different group number.`,
-            );
+            setError(`Group ${groupNumber} already has slots. Choose a different group number.`);
             return;
         }
 
@@ -377,18 +335,9 @@ export default function OfferingForm({
         }
 
         const generatedSlots: FormSlot[] = [
-            ...Array.from(
-                { length: lectureCount },
-                () => createSlot("Lecture", groupNumber),
-            ),
-            ...Array.from(
-                { length: tutorialCount },
-                () => createSlot("Tutorial", groupNumber),
-            ),
-            ...Array.from(
-                { length: labCount },
-                () => createSlot("Lab", groupNumber),
-            ),
+            ...Array.from({ length: lectureCount }, () => createSlot("Lecture", groupNumber)),
+            ...Array.from({ length: tutorialCount }, () => createSlot("Tutorial", groupNumber)),
+            ...Array.from({ length: labCount }, () => createSlot("Lab", groupNumber)),
         ];
 
         setGeneratingSlots(true);
@@ -414,27 +363,24 @@ export default function OfferingForm({
         }
 
         if (assignedInstructors.length === 0) {
-    setError("Please add at least one assigned instructor.");
-    return;
-}
+            setError("Please add at least one assigned instructor.");
+            return;
+        }
 
-if (eligibleGroups.length === 0) {
-    setError("Please add at least one eligible major and semester.");
-    return;
-}
+        if (eligibleGroups.length === 0) {
+            setError("Please add at least one eligible major and semester.");
+            return;
+        }
 
-if (
-    eligibleGroups.some(
-        ([major, semester]) =>
-            !major.trim() ||
-            !Number.isInteger(semester) ||
-            semester < 1 ||
-            semester > 10
-    )
-) {
-    setError("Every eligible group must have a valid major and semester.");
-    return;
-}
+        if (
+            eligibleGroups.some(
+                ([major, semester]) =>
+                    !major.trim() || !Number.isInteger(semester) || semester < 1 || semester > 10,
+            )
+        ) {
+            setError("Every eligible group must have a valid major and semester.");
+            return;
+        }
 
         if (slots.length === 0) {
             setError("Add at least one group before creating the offering.");
@@ -455,41 +401,30 @@ if (
             }
 
             if (!slot.startTime || !slot.endTime) {
-                setError(
-                    `Please enter both start and end times for Slot #${i + 1}.`,
-                );
+                setError(`Please enter both start and end times for Slot #${i + 1}.`);
                 return;
             }
 
             if (slot.startTime >= slot.endTime) {
-                setError(
-                    `End time must be after start time for Slot #${i + 1}.`,
-                );
+                setError(`End time must be after start time for Slot #${i + 1}.`);
                 return;
             }
 
             if (slot.maxCapacity < 0) {
-                setError(
-                    `Maximum capacity cannot be negative for Slot #${i + 1}.`,
-                );
+                setError(`Maximum capacity cannot be negative for Slot #${i + 1}.`);
                 return;
             }
 
             if (slot.assignedCount < 0) {
-                setError(
-                    `Assigned count cannot be negative for Slot #${i + 1}.`,
-                );
+                setError(`Assigned count cannot be negative for Slot #${i + 1}.`);
                 return;
             }
 
             if (slot.assignedCount > slot.maxCapacity) {
-                setError(
-                    `Assigned count cannot exceed maximum capacity for Slot #${i + 1}.`,
-                );
+                setError(`Assigned count cannot exceed maximum capacity for Slot #${i + 1}.`);
                 return;
             }
         }
-
 
         const sharedCapacityError = validateSharedSlotCapacity(slots);
 
@@ -550,8 +485,7 @@ if (
                     General Information
                 </Text>
                 <Text size="sm" c="dimmed" mt={2}>
-                    Select the catalogue course and academic term for this
-                    offering.
+                    Select the catalogue course and academic term for this offering.
                 </Text>
             </Box>
 
@@ -585,9 +519,8 @@ if (
 
             {slots.length > 0 && (
                 <Text size="xs" c="dimmed">
-                    The course cannot be changed after slots have been
-                    generated, because the required slot types and counts
-                    depend on the selected course.
+                    The course cannot be changed after slots have been generated, because the
+                    required slot types and counts depend on the selected course.
                 </Text>
             )}
 
@@ -631,10 +564,7 @@ if (
                             disabled={isLoading}
                         />
 
-                        <Button
-                            onClick={handleAddEligibleGroup}
-                            disabled={isLoading}
-                        >
+                        <Button onClick={handleAddEligibleGroup} disabled={isLoading}>
                             Add
                         </Button>
                     </Group>
@@ -646,10 +576,7 @@ if (
                     ) : (
                         <Stack gap="xs">
                             {eligibleGroups.map(([major, semester], index) => (
-                                <Group
-                                    key={`${major}-${semester}`}
-                                    justify="space-between"
-                                >
+                                <Group key={`${major}-${semester}`} justify="space-between">
                                     <Text size="sm">
                                         {major} — Semester {semester}
                                     </Text>
@@ -683,8 +610,8 @@ if (
                             Slots
                         </Text>
                         <Text size="sm" c="dimmed" mt={2}>
-                            Add a group to automatically generate its required
-                            lecture, tutorial, and lab slots.
+                            Add a group to automatically generate its required lecture, tutorial,
+                            and lab slots.
                         </Text>
                     </Box>
 
@@ -702,19 +629,14 @@ if (
             {slots.length === 0 ? (
                 <Paper withBorder radius="md" p="lg">
                     <Text size="sm" c="dimmed" ta="center">
-                        No slots have been added. Click Add Slot to choose a
-                        group number and generate its slots.
+                        No slots have been added. Click Add Slot to choose a group number and
+                        generate its slots.
                     </Text>
                 </Paper>
             ) : (
                 <Stack gap="md">
                     {slots.map((slot, index) => (
-                        <Paper
-                            key={slot.id}
-                            withBorder
-                            radius="md"
-                            p="md"
-                        >
+                        <Paper key={slot.id} withBorder radius="md" p="md">
                             <Stack gap="md">
                                 <Group justify="space-between">
                                     <Box>
@@ -728,12 +650,7 @@ if (
                                 </Group>
 
                                 <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                                    <TextInput
-                                        label="Type"
-                                        value={slot.type}
-                                        readOnly
-                                        disabled
-                                    />
+                                    <TextInput label="Type" value={slot.type} readOnly disabled />
 
                                     <TextInput
                                         label="Group"
@@ -805,10 +722,7 @@ if (
                                         value={slot.maxCapacity}
                                         onChange={(value) =>
                                             updateSlot(index, {
-                                                maxCapacity:
-                                                    typeof value === "number"
-                                                        ? value
-                                                        : 0,
+                                                maxCapacity: typeof value === "number" ? value : 0,
                                             })
                                         }
                                         disabled={isLoading}
@@ -822,9 +736,7 @@ if (
                                         onChange={(value) =>
                                             updateSlot(index, {
                                                 assignedCount:
-                                                    typeof value === "number"
-                                                        ? value
-                                                        : 0,
+                                                    typeof value === "number" ? value : 0,
                                             })
                                         }
                                         disabled={isLoading}
@@ -876,26 +788,17 @@ if (
                                 Slots to generate
                             </Text>
                             <Text size="sm">
-                                Lectures:{" "}
-                                {getSlotCount(selectedCourse.lectureHours)}
+                                Lectures: {getSlotCount(selectedCourse.lectureHours)}
                             </Text>
 
-                            <Text size="sm">
-                                Tutorials: {getTutorialSlotCount(selectedCourse)}
-                            </Text>
+                            <Text size="sm">Tutorials: {getTutorialSlotCount(selectedCourse)}</Text>
 
-                            <Text size="sm">
-                                Labs:{" "}
-                                {getSlotCount(selectedCourse.labHours)}
-                            </Text>
+                            <Text size="sm">Labs: {getSlotCount(selectedCourse.labHours)}</Text>
                         </Paper>
                     )}
 
                     <Group justify="flex-end">
-                        <Button
-                            variant="default"
-                            onClick={() => setAddSlotModalOpened(false)}
-                        >
+                        <Button variant="default" onClick={() => setAddSlotModalOpened(false)}>
                             Cancel
                         </Button>
 

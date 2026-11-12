@@ -17,10 +17,7 @@ export function MyAdvisorPage() {
 
     return (
         <Stack gap={24}>
-            <AppHeader
-                title="My advisor"
-                subtitle="Your assigned advisor's name and GUC email"
-            />
+            <AppHeader title="My advisor" subtitle="Your assigned advisor's name and GUC email" />
             <MyAdvisorCard />
         </Stack>
     );
