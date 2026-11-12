@@ -83,6 +83,48 @@ paymentRouter.post("/checkout", requireAuth, validate({ body: checkoutBody }), a
     }
 });
 
+const historyQuery = z.object({
+    page: z.coerce.number().int().min(1).default(1),
+    pageSize: z.coerce.number().int().min(1).max(50).default(10),
+});
+
+// Req 97: the student's own payment history, newest first.
+paymentRouter.get("/", requireAuth, validate({ query: historyQuery }), async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (viewer.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can view payments" });
+            return;
+        }
+        const { page, pageSize } = req.query as unknown as { page: number; pageSize: number };
+        const filter = { userId: viewer._id };
+        const total = await Payment.countDocuments(filter);
+        const totalPages = Math.max(1, Math.ceil(total / pageSize));
+        const currentPage = Math.min(page, totalPages);
+        const payments = await Payment.find(filter)
+            .sort({ createdAt: -1, _id: -1 })
+            .skip((currentPage - 1) * pageSize)
+            .limit(pageSize);
+
+        res.json({
+            payments: payments.map((p) => ({
+                id: p._id,
+                requestId: p.requestId,
+                method: p.method,
+                amount: p.amount,
+                currency: p.currency,
+                status: p.status,
+                transactionReference: p.transactionReference,
+                paidAt: p.paidAt ?? null,
+                createdAt: (p as unknown as { createdAt: Date }).createdAt,
+            })),
+            pagination: { page: currentPage, pageSize, total, totalPages },
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
 // Stripe calls this with the raw body; it is mounted before express.json() in app.ts.
 export const paymentWebhookHandler = [
     express.raw({ type: "application/json" }),

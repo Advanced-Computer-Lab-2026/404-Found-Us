@@ -19,6 +19,8 @@ import {
     IconArrowsLeftRight,
     IconCertificate,
     IconWallet,
+    IconClockPlus,
+    IconCreditCard,
     IconBell,
     IconUser,
     IconLogout,
@@ -53,6 +55,8 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 // Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
+    { label: "Extra hours", to: "/extra-hours", icon: IconClockPlus },
+    { label: "Payments", to: "/payments", icon: IconCreditCard },
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
     // Req 41-42: the advising student's slot-change requests
