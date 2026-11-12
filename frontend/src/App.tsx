@@ -20,6 +20,7 @@ import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { ExtraHoursPage } from "./pages/ExtraHoursPage.tsx";
+import { ExtraHoursDetailPage } from "./pages/ExtraHoursDetailPage.tsx";
 import { PaymentsPage } from "./pages/PaymentsPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -83,6 +84,7 @@ export function App() {
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
                     <Route path="/wallet" element={<WalletPage />} />
                     <Route path="/extra-hours" element={<ExtraHoursPage />} />
+                    <Route path="/extra-hours/:id" element={<ExtraHoursDetailPage />} />
                     <Route path="/payments" element={<PaymentsPage />} />
                     <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
 
