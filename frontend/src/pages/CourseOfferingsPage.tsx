@@ -12,16 +12,19 @@ import {
     Stack,
     Box,
     Divider,
-    ActionIcon,
-    Tooltip,
+    Pagination,
+    Select,
 } from "@mantine/core";
-import { IconPlus, IconEye, IconRefresh, IconBook } from "@tabler/icons-react";
+import { IconPlus, IconEye, IconRefresh, IconBook, IconFilter } from "@tabler/icons-react";
 import { getOfferings, type CourseOffering } from "../api/offerings";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader";
 import { listCourses, type Course } from "../api/courses";
+import { listTerms, type Term } from "../api/terms";
 import { DuplicateOfferingsModal } from "../components/offerings/DuplicateOfferingsModal";
 import { useAuth } from "../context/AuthContext";
+
+const OFFERINGS_PER_PAGE = 10;
 
 export default function CourseOfferingsPage() {
     const navigate = useNavigate();
@@ -34,6 +37,15 @@ export default function CourseOfferingsPage() {
     const [isPublishedOnly, setIsPublishedOnly] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
     const [courses, setCourses] = useState<Course[]>([]);
+    const [terms, setTerms] = useState<Term[]>([]);
+    const [termId, setTermId] = useState<string | null>(null);
+    const [page, setPage] = useState(1);
+
+    const totalPages = Math.max(1, Math.ceil(offerings.length / OFFERINGS_PER_PAGE));
+    const paginatedOfferings = offerings.slice(
+        (page - 1) * OFFERINGS_PER_PAGE,
+        page * OFFERINGS_PER_PAGE,
+    );
 
     useEffect(() => {
         let isCurrent = true;
@@ -54,18 +66,26 @@ export default function CourseOfferingsPage() {
     }, []);
 
     useEffect(() => {
+        listTerms()
+            .then(setTerms)
+            .catch((err: unknown) => console.error("Failed to load academic terms:", err));
+    }, []);
+
+    useEffect(() => {
         let isCurrent = true;
 
         const loadOfferings = async () => {
             try {
                 setError(null);
 
-                const data = await getOfferings(
-                    isPublishedOnly ? { isPublished: true } : undefined,
-                );
+                const data = await getOfferings({
+                    ...(isPublishedOnly ? { isPublished: true } : {}),
+                    ...(termId ? { termId } : {}),
+                });
 
                 if (isCurrent) {
                     setOfferings(data);
+                    setPage(1);
                 }
             } catch (err: unknown) {
                 if (isCurrent) {
@@ -85,7 +105,7 @@ export default function CourseOfferingsPage() {
         return () => {
             isCurrent = false;
         };
-    }, [isPublishedOnly, refreshKey]);
+    }, [isPublishedOnly, refreshKey, termId]);
 
     const refreshOfferings = () => {
         setLoading(true);
@@ -103,7 +123,7 @@ export default function CourseOfferingsPage() {
             <Stack gap={24} style={{ flex: 1 }}>
                 <AppHeader
                     title="Course Offerings"
-                    subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
+                    subtitle=""
                 />
                 <Paper
                     withBorder
@@ -131,20 +151,10 @@ export default function CourseOfferingsPage() {
     if (error) {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
-                <Group justify="space-between" align="flex-end">
-                    <AppHeader
-                        title="Course Offerings"
-                        subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
-                    />
-
-                    <Button
-                        leftSection={<IconPlus size={17} />}
-                        onClick={() => navigate("/course-offerings/new")}
-                        radius="md"
-                    >
-                        Create Offering
-                    </Button>
-                </Group>
+                <AppHeader
+                    title="Course Offerings"
+                    subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
+                />
 
                 <Alert color="red" title="Unable to load course offerings">
                     {error}
@@ -167,25 +177,10 @@ export default function CourseOfferingsPage() {
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             {/* PAGE HEADER */}
-            <Group justify="space-between" align="flex-end" wrap="nowrap">
-                <Box>
-                    <AppHeader
-                        title="Course Offerings"
-                        subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
-                    />
-                </Box>
-
-                <Group gap="sm" wrap="nowrap" style={{ flexShrink: 0 }}>
-                    {isAdmin && <DuplicateOfferingsModal onCompleted={refreshAfterDuplicate} />}
-                    <Button
-                        leftSection={<IconPlus size={17} />}
-                        onClick={() => navigate("/course-offerings/new")}
-                        radius="md"
-                    >
-                        Create Offering
-                    </Button>
-                </Group>
-            </Group>
+            <AppHeader
+                title="Course Offerings"
+                subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
+            />
 
             {/* FILTER TOOLBAR */}
             <Paper withBorder radius="lg" px="lg" py="md">
@@ -209,21 +204,39 @@ export default function CourseOfferingsPage() {
                             checked={isPublishedOnly}
                             onChange={(event) => {
                                 setLoading(true);
+                                setPage(1);
                                 setIsPublishedOnly(event.currentTarget.checked);
                             }}
                         />
+
+                        <Select
+                            placeholder="Filter by academic term"
+                            aria-label="Academic term"
+                            leftSection={<IconFilter size={16} />}
+                            clearable
+                            searchable
+                            data={terms.map((term) => ({ value: term._id, label: term.name }))}
+                            value={termId}
+                            onChange={(value) => {
+                                setLoading(true);
+                                setPage(1);
+                                setTermId(value);
+                            }}
+                            w={220}
+                            nothingFoundMessage="No academic terms found"
+                        />
                     </Group>
 
-                    <Tooltip label="Refresh offerings">
-                        <ActionIcon
-                            variant="subtle"
-                            size="lg"
-                            onClick={refreshOfferings}
-                            aria-label="Refresh offerings"
+                    <Group gap="sm" wrap="nowrap">
+                        {isAdmin && <DuplicateOfferingsModal onCompleted={refreshAfterDuplicate} />}
+                        <Button
+                            leftSection={<IconPlus size={17} />}
+                            onClick={() => navigate("/course-offerings/new")}
+                            radius="md"
                         >
-                            <IconRefresh size={18} />
-                        </ActionIcon>
-                    </Tooltip>
+                            Create Offering
+                        </Button>
+                    </Group>
                 </Group>
             </Paper>
 
@@ -289,24 +302,25 @@ export default function CourseOfferingsPage() {
                     </Box>
                 ) : (
                     /* TABLE */
-                    <Box
-                        style={{
-                            overflowX: "auto",
-                        }}
-                    >
+                    <>
+                        <Box
+                            style={{
+                                overflowX: "auto",
+                            }}
+                        >
                         <Table
                             verticalSpacing="md"
                             horizontalSpacing="lg"
                             highlightOnHover
                             style={{
-                                minWidth: 760,
+                                minWidth: 1_050,
                                 tableLayout: "fixed",
                             }}
                         >
                             <colgroup>
                                 <col
                                     style={{
-                                        width: "38%",
+                                        width: "25%",
                                     }}
                                 />
 
@@ -318,13 +332,25 @@ export default function CourseOfferingsPage() {
 
                                 <col
                                     style={{
-                                        width: "16%",
+                                        width: "12%",
                                     }}
                                 />
 
                                 <col
                                     style={{
-                                        width: "28%",
+                                        width: "18%",
+                                    }}
+                                />
+
+                                <col
+                                    style={{
+                                        width: "10%",
+                                    }}
+                                />
+
+                                <col
+                                    style={{
+                                        width: "17%",
                                     }}
                                 />
                             </colgroup>
@@ -333,19 +359,25 @@ export default function CourseOfferingsPage() {
                                 <Table.Tr>
                                     <Table.Th>Course</Table.Th>
 
-                                    <Table.Th>Status</Table.Th>
+                                    <Table.Th>Academic term</Table.Th>
 
-                                    <Table.Th>Slots</Table.Th>
+                                    <Table.Th ta="center">Status</Table.Th>
 
-                                    <Table.Th ta="right">Actions</Table.Th>
+                                    <Table.Th ta="center">Eligible major</Table.Th>
+
+                                    <Table.Th ta="center" style={{ whiteSpace: "nowrap" }}>
+                                        Scheduled Slots
+                                    </Table.Th>
+
+                                    <Table.Th ta="center">Actions</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
 
                             <Table.Tbody>
-                                {offerings.map((offering) => (
+                                {paginatedOfferings.map((offering) => (
                                     <Table.Tr key={offering._id}>
                                         {/* COURSE */}
-                                        <Table.Td>
+                                        <Table.Td style={{ verticalAlign: "middle" }}>
                                             {(() => {
                                                 const course = courses.find(
                                                     (item) => item._id === offering.course,
@@ -366,8 +398,15 @@ export default function CourseOfferingsPage() {
                                             })()}
                                         </Table.Td>
 
+                                        {/* ACADEMIC TERM */}
+                                        <Table.Td style={{ verticalAlign: "middle" }}>
+                                            <Text size="sm">
+                                                {terms.find((term) => term._id === offering.term)?.name ?? "—"}
+                                            </Text>
+                                        </Table.Td>
+
                                         {/* STATUS */}
-                                        <Table.Td>
+                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
                                             <Badge
                                                 variant="light"
                                                 color={offering.isPublished ? "green" : "gray"}
@@ -377,21 +416,30 @@ export default function CourseOfferingsPage() {
                                             </Badge>
                                         </Table.Td>
 
+                                        {/* ELIGIBLE MAJORS */}
+                                        <Table.Td style={{ verticalAlign: "middle" }}>
+                                            <Group gap={4} justify="center" wrap="wrap">
+                                                {[...new Set(offering.eligibleGroups.map(([major]) => major))].map(
+                                                    (major) => (
+                                                        <Badge key={major} variant="light" color="blue">
+                                                            {major}
+                                                        </Badge>
+                                                    ),
+                                                )}
+                                            </Group>
+                                        </Table.Td>
+
                                         {/* SLOTS */}
-                                        <Table.Td>
+                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
                                             <Text size="sm" fw={500}>
                                                 {offering.slots.length}
                                             </Text>
 
-                                            <Text size="xs" c="dimmed">
-                                                {offering.slots.length === 1
-                                                    ? "scheduled slot"
-                                                    : "scheduled slots"}
-                                            </Text>
+                                            
                                         </Table.Td>
 
                                         {/* ACTIONS */}
-                                        <Table.Td ta="right">
+                                        <Table.Td ta="center" style={{ verticalAlign: "middle" }}>
                                             <Button
                                                 variant="light"
                                                 size="sm"
@@ -407,7 +455,18 @@ export default function CourseOfferingsPage() {
                                 ))}
                             </Table.Tbody>
                         </Table>
-                    </Box>
+                        </Box>
+
+                        {offerings.length > OFFERINGS_PER_PAGE && (
+                            <Group
+                                justify="center"
+                                p="md"
+                                style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
+                            >
+                                <Pagination total={totalPages} value={page} onChange={setPage} />
+                            </Group>
+                        )}
+                    </>
                 )}
             </Paper>
         </Stack>

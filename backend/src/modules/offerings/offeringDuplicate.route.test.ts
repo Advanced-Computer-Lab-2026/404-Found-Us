@@ -105,7 +105,8 @@ describe("Offering Duplicate Route", () => {
         const response = await (await authenticatedAgent(adminUser))
             .post("/api/course-offerings/duplicate")
             .send({
-                sourceTermId: sourceTerm._id,
+                sourceAcademicYear: "2023/2024",
+                sourceSeason: "Fall",
                 targetTermId: targetTerm._id,
             });
 
@@ -184,7 +185,45 @@ describe("Offering Duplicate Route", () => {
 
         expect(response.status).toBe(200);
         expect(response.body.skipped).toHaveLength(1);
-        expect(response.body.skipped[0].reason).toContain("Already exists");
+        expect(response.body.skipped[0].reason).toContain("already exists");
+        expect(response.body.sourceCount).toBe(1);
+        expect(response.body.copied).toBe(0);
+    });
+
+    it("reports zero source offerings when the source term is empty", async () => {
+        const sourceTerm = await AcademicTerm.create({
+            name: "Empty Source Term",
+            academicYear: "2023/2024",
+            season: "Fall",
+            termStart: new Date(),
+            termEnd: new Date(),
+            teachingStart: new Date(),
+            teachingEnd: new Date(),
+            advisingDeadline: new Date(),
+            swapDeadline: new Date(),
+        });
+        const targetTerm = await AcademicTerm.create({
+            name: "Target Term",
+            academicYear: "2024/2025",
+            season: "Fall",
+            termStart: new Date(),
+            termEnd: new Date(),
+            teachingStart: new Date(),
+            teachingEnd: new Date(),
+            advisingDeadline: new Date(),
+            swapDeadline: new Date(),
+        });
+
+        const response = await (await authenticatedAgent(adminUser))
+            .post("/api/course-offerings/duplicate")
+            .send({
+                sourceAcademicYear: sourceTerm.academicYear,
+                sourceSeason: sourceTerm.season,
+                targetTermId: targetTerm._id,
+            });
+
+        expect(response.status).toBe(200);
+        expect(response.body).toMatchObject({ sourceCount: 0, copied: 0, skipped: [] });
     });
 
     it("should return 403 for non-administrators", async () => {

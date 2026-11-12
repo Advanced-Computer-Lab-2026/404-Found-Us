@@ -72,6 +72,18 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
         .sort()
         .reverse();
 
+    const getZeroCopyReason = (duplicateResult: DuplicateOfferingsResponse) => {
+        if (duplicateResult.sourceCount === 0) {
+            return "No offerings were copied because the source term has no course offerings.";
+        }
+
+        if (duplicateResult.skipped.length === duplicateResult.sourceCount) {
+            return "No offerings were copied because all source offerings already exist in the target term.";
+        }
+
+        return "No offerings were copied.";
+    };
+
     return (
         <>
             <Button variant="outline" leftSection={<IconCopy size={16} />} onClick={handleOpen}>
@@ -173,11 +185,13 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                         <Box>
                             <Group gap="xs">
                                 <IconCheck color="var(--mantine-color-green-6)" size={16} />
-                                <Text fw={600}>Copied: {result.copied}</Text>
+                                <Text fw={600}>
+                                    Copied: {result.copied} · Skipped: {result.skipped.length}
+                                </Text>
                             </Group>
                             {result.copied === 0 && (
                                 <Text size="sm" c="dimmed">
-                                    No offerings were copied. Please check the source term.
+                                    {getZeroCopyReason(result)}
                                 </Text>
                             )}
                         </Box>
@@ -190,7 +204,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                                     <Text fw={600}>Skipped ({result.skipped.length})</Text>
                                 </Group>
                                 <Text size="sm" c="dimmed">
-                                    Skipped offerings already belong to chosen term.
+                                    Skipped offerings already exist in the target term.
                                 </Text>
                             </Box>
                         )}

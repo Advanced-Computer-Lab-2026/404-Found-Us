@@ -62,6 +62,7 @@ router.post(
             const { sourceAcademicYear, sourceSeason, targetTermId } = req.body;
 
             const results = {
+                sourceCount: 0,
                 copied: 0,
                 skipped: [] as Array<{ course: string; reason: string }>,
                 conflicts: [] as Array<{ course: string; reason: string }>,
@@ -101,6 +102,7 @@ router.post(
                 CourseOffering.find({ term: sourceTerm._id }).lean(),
                 CourseOffering.find({ term: targetTerm._id }).lean(),
             ]);
+            results.sourceCount = sourceOfferings.length;
 
             const existingCourses = new Set(
                 targetOfferings.map((offering) => offering.course.toString()),

@@ -35,6 +35,7 @@ export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
 
 interface GetOfferingsParams {
     isPublished?: boolean;
+    termId?: string;
     populateCourse?: boolean;
 }
 
@@ -47,6 +48,7 @@ export async function getOfferings(
 ): Promise<CourseOffering[] | CourseOfferingWithCourse[]> {
     const query = new URLSearchParams();
     if (params.isPublished !== undefined) query.set("isPublished", String(params.isPublished));
+    if (params.termId) query.set("termId", params.termId);
     if (params.populateCourse) query.set("populateCourse", "true");
     const queryString = query.toString();
     return apiRequest<CourseOffering[] | CourseOfferingWithCourse[]>(
@@ -95,6 +97,7 @@ export interface DuplicateOfferingsRequest {
 }
 
 export interface DuplicateOfferingsResponse {
+    sourceCount: number;
     copied: number;
     skipped: Array<{ course: string; reason: string }>;
     conflicts: Array<{ course: string; reason: string }>;
