@@ -9,6 +9,7 @@ import {
     Group,
     Loader,
     Menu,
+    Modal,
     Notification,
     Paper,
     Progress,
@@ -20,18 +21,24 @@ import {
     IconAlertTriangle,
     IconArrowsExchange,
     IconChevronLeft,
+    IconLock,
     IconRefresh,
+    IconSend,
+    IconTrash,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
+    deleteGraduationPlan,
     getGraduationPlan,
     placementsOf,
     previewGraduationPlan,
     saveGraduationPlan,
+    submitGraduationPlan,
     type GraduationPlan,
     type GraduationPlanResponse,
+    type SavedPlan,
     type PlanTerm,
     type PlannedCourse,
     type UnassignedCourse,
@@ -181,11 +188,13 @@ function TermColumn({
     term,
     terms,
     busy,
+    readOnly,
     onMove,
 }: {
     term: PlanTerm;
     terms: PlanTerm[];
     busy: boolean;
+    readOnly: boolean;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     const percent = Math.min(100, (term.totalCredits / term.creditLimit) * 100);
@@ -224,7 +233,7 @@ function TermColumn({
                         {term.courses.map((course) => (
                             <CourseLine key={course.courseCode} course={course}>
                                 {/* Regular semester courses stay where they are. */}
-                                {!course.fixed && (
+                                {!course.fixed && !readOnly && (
                                     <MoveMenu
                                         course={course}
                                         currentTerm={term.key}
@@ -247,11 +256,13 @@ function UnassignedPanel({
     courses,
     terms,
     busy,
+    readOnly,
     onMove,
 }: {
     courses: UnassignedCourse[];
     terms: PlanTerm[];
     busy: boolean;
+    readOnly: boolean;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     return (
@@ -262,14 +273,16 @@ function UnassignedPanel({
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
                 {courses.map((course) => (
                     <CourseLine key={course.courseCode} course={course} reason={course.reason}>
-                        <MoveMenu
-                            course={course}
-                            currentTerm={null}
-                            terms={terms}
-                            disabled={busy}
-                            label="Assign"
-                            onMove={(key) => onMove(course.courseCode, key)}
-                        />
+                        {!readOnly && (
+                            <MoveMenu
+                                course={course}
+                                currentTerm={null}
+                                terms={terms}
+                                disabled={busy}
+                                label="Assign"
+                                onMove={(key) => onMove(course.courseCode, key)}
+                            />
+                        )}
                     </CourseLine>
                 ))}
             </SimpleGrid>
@@ -289,7 +302,8 @@ export function GraduationPlanPage() {
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
-    const [savedAt, setSavedAt] = useState<string | null>(null);
+    const [saved, setSaved] = useState<SavedPlan | null>(null);
+    const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
     const [toasts, setToasts] = useState<Toast[]>([]);
 
     // Warnings already shown, so an edit only toasts what is new.
@@ -322,7 +336,7 @@ export function GraduationPlanPage() {
         getGraduationPlan(studentId)
             .then((response) => {
                 if (cancelled) return;
-                setSavedAt(response.draft?.savedAt ?? null);
+                setSaved(response.saved ?? null);
                 apply(response);
             })
             .catch((err: unknown) => {
@@ -374,7 +388,7 @@ export function GraduationPlanPage() {
             try {
                 const response = await saveGraduationPlan(studentId, placementsOf(data.plan));
                 apply(response);
-                setSavedAt(response.draft?.savedAt ?? null);
+                setSaved(response.saved ?? null);
                 setDirty(false);
                 setNotice({ color: "green", message: "Draft saved." });
             } catch (err) {
@@ -388,10 +402,49 @@ export function GraduationPlanPage() {
         });
     }
 
+    // Req 105: deletes the saved draft and starts again from a fresh plan.
+    function handleDelete() {
+        setConfirming(null);
+        void run(async () => {
+            await deleteGraduationPlan(studentId);
+            apply(await getGraduationPlan(studentId));
+            setSaved(null);
+            setDirty(false);
+            setNotice({ color: "green", message: "Draft deleted." });
+        });
+    }
+
+    // Req 107: submits the plan as it is on screen, which saves it too.
+    function handleSubmit() {
+        if (!data) return;
+        setConfirming(null);
+        void run(async () => {
+            try {
+                const response = await submitGraduationPlan(studentId, placementsOf(data.plan));
+                apply(response);
+                setSaved(response.saved ?? null);
+                setDirty(false);
+                setNotice({
+                    color: "green",
+                    message: "Plan submitted. It now awaits the coordinator's decision.",
+                });
+            } catch (err) {
+                if (err instanceof ApiError && err.status === 422) {
+                    setNotice({ color: "red", message: err.message });
+                    return;
+                }
+                throw err;
+            }
+        });
+    }
+
+    const readOnly = saved?.status === "submitted";
     const plan = data?.plan;
     const status = !plan
         ? null
-        : plan.violations.length > 0
+        : readOnly
+          ? { label: "Submitted", color: "brand" }
+          : plan.violations.length > 0
           ? { label: "Has problems", color: "red" }
           : plan.complete
             ? { label: "Complete", color: "green" }
@@ -471,35 +524,75 @@ export function GraduationPlanPage() {
                                 </Box>
                             </Group>
 
-                            <Group gap={10}>
-                                <Text fz={14} c="dimmed">
-                                    {dirty
-                                        ? "Unsaved changes"
-                                        : savedAt
-                                          ? `Draft saved ${formatDateTime(savedAt)}`
-                                          : "Not saved"}
-                                </Text>
-                                <Button
-                                    variant="light"
-                                    leftSection={<IconRefresh size={18} />}
-                                    disabled={busy || plan.summary.assignedCourses === 0}
-                                    onClick={handleClearAll}
-                                >
-                                    Clear all
-                                </Button>
-                                <Button
-                                    color="brand"
-                                    loading={busy}
-                                    disabled={plan.violations.length > 0}
-                                    onClick={handleSave}
-                                >
-                                    Save draft
-                                </Button>
-                            </Group>
+                            {readOnly ? (
+                                <Group gap={8}>
+                                    <IconLock size={18} color="var(--mantine-color-gray-6)" />
+                                    <Text fz={14} c="dimmed">
+                                        Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
+                                    </Text>
+                                </Group>
+                            ) : (
+                                <Group gap={10}>
+                                    <Text fz={14} c="dimmed">
+                                        {dirty
+                                            ? "Unsaved changes"
+                                            : saved
+                                              ? `Draft saved ${formatDateTime(saved.savedAt)}`
+                                              : "Not saved"}
+                                    </Text>
+                                    <Button
+                                        variant="light"
+                                        leftSection={<IconRefresh size={18} />}
+                                        disabled={busy || plan.summary.assignedCourses === 0}
+                                        onClick={handleClearAll}
+                                    >
+                                        Clear all
+                                    </Button>
+                                    {saved && (
+                                        <Button
+                                            variant="light"
+                                            color="red"
+                                            leftSection={<IconTrash size={18} />}
+                                            disabled={busy}
+                                            onClick={() => setConfirming("delete")}
+                                        >
+                                            Delete draft
+                                        </Button>
+                                    )}
+                                    <Button
+                                        variant="light"
+                                        loading={busy}
+                                        disabled={plan.violations.length > 0}
+                                        onClick={handleSave}
+                                    >
+                                        Save draft
+                                    </Button>
+                                    <Button
+                                        color="brand"
+                                        leftSection={<IconSend size={18} />}
+                                        disabled={busy || !plan.complete}
+                                        title={
+                                            plan.complete
+                                                ? undefined
+                                                : "Assign every failed course to a valid term first"
+                                        }
+                                        onClick={() => setConfirming("submit")}
+                                    >
+                                        Submit plan
+                                    </Button>
+                                </Group>
+                            )}
                         </Group>
                     </Paper>
 
-                    {plan.violations.length > 0 && (
+                    {readOnly && (
+                        <Alert color="brand" radius="lg" icon={<IconLock size={20} />}>
+                            This plan was submitted and is read-only while it awaits the
+                            coordinator's decision.
+                        </Alert>
+                    )}
+
+                    {!readOnly && plan.violations.length > 0 && (
                         <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
@@ -518,6 +611,7 @@ export function GraduationPlanPage() {
                                 term={term}
                                 terms={plan.terms}
                                 busy={busy}
+                                readOnly={readOnly}
                                 onMove={handleMove}
                             />
                         ))}
@@ -528,11 +622,62 @@ export function GraduationPlanPage() {
                             courses={plan.unassigned}
                             terms={plan.terms}
                             busy={busy}
+                            readOnly={readOnly}
                             onMove={handleMove}
                         />
                     )}
                 </>
             )}
+
+            <Modal
+                opened={confirming === "delete"}
+                onClose={() => setConfirming(null)}
+                title="Delete this draft?"
+                centered
+                radius="lg"
+                size="sm"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={20}>
+                    <Text fz={15}>
+                        The saved draft is removed, and the plan starts again with every failed
+                        course unassigned.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setConfirming(null)}>
+                            Cancel
+                        </Button>
+                        <Button color="red" onClick={handleDelete}>
+                            Delete draft
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={confirming === "submit"}
+                onClose={() => setConfirming(null)}
+                title="Submit this graduation plan?"
+                centered
+                radius="lg"
+                size="sm"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={20}>
+                    <Text fz={15}>
+                        The coordinator will review it. Once submitted it can no longer be changed
+                        or deleted.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setConfirming(null)}>
+                            Cancel
+                        </Button>
+                        <Button color="brand" onClick={handleSubmit}>
+                            Submit plan
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <Stack
                 gap={10}

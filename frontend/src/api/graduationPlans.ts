@@ -64,9 +64,16 @@ export interface PlanStudent {
     academicStanding: string;
 }
 
+/** The advisor's stored plan: a private draft, or submitted and read-only. */
+export interface SavedPlan {
+    status: "draft" | "submitted";
+    savedAt: string;
+    submittedAt: string | null;
+}
+
 export interface GraduationPlanResponse {
     student: PlanStudent;
-    draft?: { savedAt: string } | null;
+    saved?: SavedPlan | null;
     plan: GraduationPlan;
 }
 
@@ -99,6 +106,19 @@ export function saveGraduationPlan(
     placements: Placement[],
 ): Promise<GraduationPlanResponse> {
     return apiRequest(path(studentId), { method: "PUT", body: { placements } });
+}
+
+/** Req 105: only a draft can be deleted. */
+export function deleteGraduationPlan(studentId: string): Promise<{ deleted: boolean }> {
+    return apiRequest(path(studentId), { method: "DELETE" });
+}
+
+/** Req 107: allowed only when every failed course is assigned and no rule is broken. */
+export function submitGraduationPlan(
+    studentId: string,
+    placements: Placement[],
+): Promise<GraduationPlanResponse> {
+    return apiRequest(`${path(studentId)}/submit`, { method: "POST", body: { placements } });
 }
 
 /**

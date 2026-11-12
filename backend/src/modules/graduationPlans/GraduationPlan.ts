@@ -1,6 +1,8 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
-export const GRADUATION_PLAN_STATUSES = ["draft"] as const;
+// draft: private to its advisor, editable and deletable (Req 104-106).
+// submitted: read-only while it awaits the Coordinator's decision (Req 107).
+export const GRADUATION_PLAN_STATUSES = ["draft", "submitted"] as const;
 export type GraduationPlanStatus = (typeof GRADUATION_PLAN_STATUSES)[number];
 
 export interface IGraduationPlacement {
@@ -10,10 +12,11 @@ export interface IGraduationPlacement {
 }
 
 /**
- * Req 103: an Advisor's graduation plan for one advising student. Only the
- * placements are stored; the plan's details are recomputed from live data
- * whenever it is opened, so a changed offering or record shows up as a
- * violation instead of being silently out of date.
+ * Req 103: an Advisor's graduation plan for one advising student. A draft
+ * stores only the placements and is recomputed from live data whenever it is
+ * opened, so a changed offering or record shows up as a violation instead of
+ * being silently out of date. A submitted plan also keeps the exact plan that
+ * was submitted, which is what the Coordinator reviews.
  */
 export interface IGraduationPlan {
     studentId: mongoose.Types.ObjectId;
@@ -22,6 +25,9 @@ export interface IGraduationPlan {
     /** The term keys the plan was made for, to spot a plan made in an earlier term. */
     termKeys: string[];
     placements: IGraduationPlacement[];
+    submittedAt?: Date;
+    /** The full plan as submitted, frozen while it awaits a decision. */
+    submittedPlan?: unknown;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -56,11 +62,14 @@ const graduationPlanSchema = new mongoose.Schema<IGraduationPlan>(
         },
         termKeys: { type: [String], default: [] },
         placements: { type: [placementSchema], default: [] },
+        submittedAt: { type: Date },
+        submittedPlan: { type: mongoose.Schema.Types.Mixed },
     },
     { timestamps: true },
 );
 
-// One draft per advisor per student; it is private to that advisor (Req 106).
+// One plan per advisor per student. While it is a draft it is private to that
+// advisor (Req 106).
 graduationPlanSchema.index({ studentId: 1, advisorId: 1 }, { unique: true });
 
 export const GraduationPlan = mongoose.model<IGraduationPlan>(

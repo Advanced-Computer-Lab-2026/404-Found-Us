@@ -318,8 +318,14 @@ describe("regular semester courses", () => {
         expect(proposed.terms[1]!.courses.map((c) => c.courseCode)).toContain("F 1");
         expect(proposed.violations).toEqual([]);
 
+        // Not assigned yet: unfinished, so it can still be saved as a draft.
         const leftOut = evaluatePlan(shell, new Map([["F 1", null], ["F 2", null]]));
-        expect(leftOut.violations.map((v) => v.message)).toEqual([
+        expect(leftOut.violations).toEqual([]);
+        expect(leftOut.complete).toBe(false);
+
+        // Placed alongside the course that needs it: a real problem.
+        const sameTerm = evaluatePlan(shell, new Map([["F 1", "Winter 2027/2028"], ["F 2", null]]));
+        expect(sameTerm.violations.map((v) => v.message)).toEqual([
             "REG 901 needs F 1 in an earlier term.",
         ]);
     });

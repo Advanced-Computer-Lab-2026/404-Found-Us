@@ -335,6 +335,11 @@ export function evaluatePlan(
         })),
     }));
 
+    // A failed prerequisite that is not assigned yet only makes the plan
+    // unfinished (it is listed as unassigned, and blocks submission). It is a
+    // problem once it is placed in the same or a later term.
+    const notPlacedYet = (code: string) => byCode.has(code) && !placementIndex.has(code);
+
     // A regular course still needs its prerequisites before its semester; a
     // failed one has to be placed in an earlier term.
     input.terms.forEach((term, index) => {
@@ -343,6 +348,7 @@ export function evaluatePlan(
                 if (availableBefore(prerequisite, index, input, placementIndex, fixedIndex)) {
                     continue;
                 }
+                if (notPlacedYet(prerequisite)) continue;
                 violations.push({
                     courseCode: course.courseCode,
                     termKey: term.key,
@@ -371,7 +377,10 @@ export function evaluatePlan(
         }
 
         for (const prerequisite of course.prerequisites) {
-            if (!availableBefore(prerequisite, index, input, placementIndex, fixedIndex)) {
+            if (
+                !availableBefore(prerequisite, index, input, placementIndex, fixedIndex) &&
+                !notPlacedYet(prerequisite)
+            ) {
                 violations.push({
                     courseCode: course.courseCode,
                     termKey: term.key,

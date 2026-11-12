@@ -13,6 +13,7 @@ import { GraduationPlan } from "./GraduationPlan.js";
 
 const PASSWORD = "Password123!";
 const STUDENT_ID = "61-77001";
+const READY_ID = "61-77004";
 
 describe("Graduation plans (Req 103)", () => {
     let app: Express;
@@ -115,6 +116,37 @@ describe("Graduation plans (Req 103)", () => {
             { student: student._id, course: passedOnRepeat._id, term: current._id, status: "completed", grade: "C" },
         ]);
 
+        // An 8th-semester student whose only failed course can be placed, so
+        // their plan can be completed and submitted (Req 107).
+        const ready = await User.create({
+            email: "plan.ready@student.guc.edu.eg",
+            password,
+            fullName: "Ready Student",
+            role: "Advising Student",
+            student: {
+                studentId: READY_ID,
+                studentType: "Advising",
+                major: "DMET",
+                currentSemester: 8,
+                academicStanding: "Good Academic Standing",
+                gpa: 2.0,
+                assignedAdvisorId: ownAdvisor!._id,
+                workflow: { status: "Processed", pendingRequestTypes: [] },
+            },
+        });
+        // Passed everything else, so DMET 801 is the only course in the plan.
+        const passedByReady = await Course.find({ courseCode: { $ne: "DMET 801" } });
+        await AcademicRecord.create([
+            { student: ready._id, course: failed[0]!._id, term: current._id, status: "failed", grade: "F" },
+            ...passedByReady.map((course) => ({
+                student: ready._id,
+                course: course._id,
+                term: current._id,
+                status: "completed" as const,
+                grade: "B",
+            })),
+        ]);
+
         // Only 8th-semester students get a graduation plan.
         await User.create({
             email: "plan.junior@student.guc.edu.eg",
@@ -169,7 +201,7 @@ describe("Graduation plans (Req 103)", () => {
         const res = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
 
         expect(res.status).toBe(200);
-        expect(res.body.draft).toBeNull();
+        expect(res.body.saved).toBeNull();
         const { plan } = res.body;
         expect(
             plan.terms.map((t: { courses: { courseCode: string }[] }) =>
@@ -251,10 +283,13 @@ describe("Graduation plans (Req 103)", () => {
             .post(`/api/graduation-plans/students/${STUDENT_ID}/preview`)
             .send({ placements: [{ courseCode: "DMET 1001", termKey: "Spring 2027/2028" }] });
 
+        // DMET 901 is not assigned yet: the plan is unfinished, not broken.
         expect(res.status).toBe(200);
-        expect(res.body.plan.violations.map((v: { message: string }) => v.message)).toEqual([
-            "DMET 1001 needs DMET 901 in an earlier term.",
-        ]);
+        expect(res.body.plan.violations).toEqual([]);
+        expect(res.body.plan.unassigned.map((c: { courseCode: string }) => c.courseCode)).toContain(
+            "DMET 901",
+        );
+        expect(res.body.plan.complete).toBe(false);
         expect(await GraduationPlan.countDocuments()).toBe(0);
 
         const bad = await advisor
@@ -281,10 +316,10 @@ describe("Graduation plans (Req 103)", () => {
             ],
         });
         expect(saved.status).toBe(200);
-        expect(saved.body.draft.savedAt).toBeTruthy();
+        expect(saved.body.saved.savedAt).toBeTruthy();
 
         const reopened = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
-        expect(reopened.body.draft).not.toBeNull();
+        expect(reopened.body.saved).toMatchObject({ status: "draft" });
         expect(reopened.body.plan.summary.assignedCourses).toBe(2);
         expect(await GraduationPlan.countDocuments()).toBe(1);
     });
@@ -313,7 +348,7 @@ describe("Graduation plans (Req 103)", () => {
             const agent = await login("plan.advisor2@guc.edu.eg");
             const res = await agent.get(`/api/graduation-plans/students/${STUDENT_ID}`);
             expect(res.status).toBe(200);
-            expect(res.body.draft).toBeNull();
+            expect(res.body.saved).toBeNull();
         } finally {
             const own = await User.findOne({ email: "plan.advisor@guc.edu.eg" });
             await User.updateOne(
@@ -365,5 +400,103 @@ describe("Graduation plans (Req 103)", () => {
         } finally {
             await AcademicTerm.updateOne({ name: "Winter 2026" }, { $set: { isActive: true } });
         }
+    });
+
+    describe("drafts and submission (Req 104-107)", () => {
+        const base = `/api/graduation-plans/students/${READY_ID}`;
+        const inSummer = [{ courseCode: "DMET 801", termKey: "Summer 2026/2027" }];
+        const unassigned = [{ courseCode: "DMET 801", termKey: null }];
+
+        it("saves an unfinished plan as a private draft and updates it (Req 104, 106)", async () => {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+
+            const first = await advisor.put(base).send({ placements: unassigned });
+            expect(first.status).toBe(200);
+            expect(first.body.saved).toMatchObject({ status: "draft", submittedAt: null });
+            expect(first.body.plan.complete).toBe(false);
+
+            const updated = await advisor.put(base).send({ placements: inSummer });
+            expect(updated.status).toBe(200);
+            expect(updated.body.plan.summary.assignedCourses).toBe(1);
+
+            const reopened = await advisor.get(base);
+            expect(reopened.body.saved.status).toBe("draft");
+            expect(reopened.body.plan.terms[0].courses.map((c: { courseCode: string }) => c.courseCode)).toEqual([
+                "DMET 801",
+            ]);
+            const ready = await User.findOne({ "student.studentId": READY_ID });
+            expect(await GraduationPlan.countDocuments({ studentId: ready!._id })).toBe(1);
+        });
+
+        it("deletes a draft (Req 105)", async () => {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            const deleted = await advisor.delete(base);
+            expect(deleted.status).toBe(200);
+
+            const reopened = await advisor.get(base);
+            expect(reopened.body.saved).toBeNull();
+            expect(reopened.body.plan.summary.assignedCourses).toBe(0);
+
+            expect((await advisor.delete(base)).status).toBe(404);
+        });
+
+        it("refuses to submit while a failed course is unassigned (Req 107)", async () => {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            const res = await advisor.post(`${base}/submit`).send({ placements: unassigned });
+
+            expect(res.status).toBe(422);
+            expect(res.body.error).toBe("Assign every failed course to a valid term before submitting.");
+            const ready = await User.findOne({ "student.studentId": READY_ID });
+            expect(await GraduationPlan.countDocuments({ studentId: ready!._id })).toBe(0);
+        });
+
+        it("submits a complete plan, which is then read-only (Req 104, 105, 107)", async () => {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            await advisor.put(base).send({ placements: unassigned });
+
+            const submitted = await advisor.post(`${base}/submit`).send({ placements: inSummer });
+            expect(submitted.status).toBe(200);
+            expect(submitted.body.saved.status).toBe("submitted");
+            expect(submitted.body.saved.submittedAt).toBeTruthy();
+            expect(submitted.body.plan.complete).toBe(true);
+
+            const reopened = await advisor.get(base);
+            expect(reopened.body.saved.status).toBe("submitted");
+            expect(reopened.body.plan.terms[0].courses.map((c: { courseCode: string }) => c.courseCode)).toEqual([
+                "DMET 801",
+            ]);
+
+            const update = await advisor.put(base).send({ placements: unassigned });
+            expect(update.status).toBe(409);
+            expect(update.body.error).toBe("A submitted plan cannot be updated.");
+
+            const remove = await advisor.delete(base);
+            expect(remove.status).toBe(409);
+            expect(remove.body.error).toBe("A submitted plan cannot be deleted.");
+
+            const again = await advisor.post(`${base}/submit`).send({ placements: inSummer });
+            expect(again.status).toBe(409);
+
+            const stored = await GraduationPlan.findOne({ status: "submitted" });
+            expect(stored!.placements.map((p) => [p.courseCode, p.termKey])).toEqual([
+                ["DMET 801", "Summer 2026/2027"],
+            ]);
+
+            // The student shows up under the "Graduation Plan Approval" filter.
+            const ready = await User.findOne({ "student.studentId": READY_ID });
+            expect(ready!.student!.workflow.pendingRequestTypes).toContain("Graduation Plan Approval");
+        });
+
+        it("keeps a submitted plan as it was submitted, even if the data changes", async () => {
+            // The offering it relied on disappears after submission.
+            const summer = await AcademicTerm.findOne({ name: "Summer 2027" });
+            const course = await Course.findOne({ courseCode: "DMET 801" });
+            await CourseOffering.deleteMany({ term: summer!._id, course: course!._id });
+
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            const res = await advisor.get(base);
+            expect(res.body.plan.complete).toBe(true);
+            expect(res.body.plan.violations).toEqual([]);
+        });
     });
 });
