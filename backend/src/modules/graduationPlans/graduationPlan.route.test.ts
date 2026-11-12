@@ -1,0 +1,280 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import request from "supertest";
+import type { Express } from "express";
+import type { MongoMemoryReplSet } from "mongodb-memory-server";
+import { startTestServer, stopTestServer } from "../../test/testServer.js";
+import { hashSecret } from "../../utils/hash.js";
+import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { Course } from "../courses/Course.js";
+import { CourseOffering } from "../offerings/CourseOffering.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import { User } from "../users/User.js";
+import { GraduationPlan } from "./GraduationPlan.js";
+
+const PASSWORD = "Password123!";
+const STUDENT_ID = "61-77001";
+
+describe("Graduation plans (Req 103)", () => {
+    let app: Express;
+    let replSet: MongoMemoryReplSet;
+
+    async function login(email: string) {
+        const agent = request.agent(app);
+        const res = await agent.post("/api/auth/login").send({ email, password: PASSWORD });
+        expect(res.status).toBe(200);
+        return agent;
+    }
+
+    async function makeCourse(
+        courseCode: string,
+        offeringSeason: "Winter" | "Spring",
+        creditHours: number,
+        prerequisites: string[] = [],
+        faculty = "DMET",
+    ) {
+        return Course.create({
+            courseCode,
+            courseName: `${courseCode} course`,
+            creditHours,
+            courseType: "core",
+            faculty,
+            recommendedSemester: 9,
+            offeringSeason,
+            prerequisites,
+        });
+    }
+
+    beforeAll(async () => {
+        ({ app, replSet } = await startTestServer());
+        const password = await hashSecret(PASSWORD);
+
+        const current = await AcademicTerm.create({
+            name: "Winter 2026",
+            academicYear: "2026/2027",
+            season: "Winter",
+            isActive: true,
+        });
+
+        const [ownAdvisor] = await Promise.all(
+            ["plan.advisor@guc.edu.eg", "plan.advisor2@guc.edu.eg"].map((email) =>
+                User.create({ email, password, fullName: email, role: "Advisor" }),
+            ),
+        );
+
+        // DMET student in semester 8 with GPA 2.0: a 24-hour standard limit.
+        const student = await User.create({
+            email: "plan.student@student.guc.edu.eg",
+            password,
+            fullName: "Plan Student",
+            role: "Advising Student",
+            student: {
+                studentId: STUDENT_ID,
+                studentType: "Advising",
+                major: "DMET",
+                currentSemester: 8,
+                academicStanding: "Good Academic Standing",
+                gpa: 2.0,
+                assignedAdvisorId: ownAdvisor!._id,
+                workflow: { status: "Processed" },
+            },
+        });
+        await User.create({
+            email: "plan.coordinator@guc.edu.eg",
+            password,
+            fullName: "Coordinator",
+            role: "Coordinator",
+        });
+
+        const done = await makeCourse("DMET 800", "Winter", 4);
+        const failedOnce = await makeCourse("DMET 801", "Spring", 4);
+        await makeCourse("DMET 901", "Winter", 4, ["DMET 800"]);
+        await makeCourse("DMET 1001", "Spring", 4, ["DMET 901"]);
+        await makeCourse("DMET 1002", "Spring", 4);
+        // Another major's course and an elective are not "remaining".
+        await makeCourse("CSEN 999", "Spring", 4, [], "CSEN");
+        await Course.create({
+            courseCode: "ELEC 9",
+            courseName: "Elective",
+            creditHours: 4,
+            courseType: "elective",
+            faculty: "CSEN/DMET",
+            recommendedSemester: 9,
+            offeringSeason: "Winter",
+            prerequisites: [],
+        });
+
+        await AcademicRecord.create([
+            { student: student._id, course: done._id, term: current._id, status: "completed", grade: "B" },
+            { student: student._id, course: failedOnce._id, term: current._id, status: "failed", grade: "F" },
+        ]);
+
+        // Spring has published offerings that leave DMET 1002 out.
+        const spring = await AcademicTerm.create({
+            name: "Spring 2027",
+            academicYear: "2026/2027",
+            season: "Spring",
+        });
+        for (const code of ["DMET 801", "DMET 1001"]) {
+            const course = await Course.findOne({ courseCode: code });
+            await CourseOffering.create({
+                course: course!._id,
+                term: spring._id,
+                assignedInstructors: [],
+                eligibleGroups: [],
+                isPublished: true,
+                slots: [],
+            });
+        }
+    });
+
+    afterAll(async () => {
+        await stopTestServer(replSet);
+    });
+
+    it("proposes a plan over the next Spring, Summer and Winter from live data", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const res = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+
+        expect(res.status).toBe(200);
+        expect(res.body.draft).toBeNull();
+        expect(res.body.student).toMatchObject({ studentId: STUDENT_ID, major: "DMET" });
+
+        const { plan } = res.body;
+        expect(plan.terms.map((t: { key: string }) => t.key)).toEqual([
+            "Spring 2026/2027",
+            "Summer 2026/2027",
+            "Winter 2027/2028",
+        ]);
+        expect(plan.terms.map((t: { creditLimit: number }) => t.creditLimit)).toEqual([24, 24, 24]);
+        expect(plan.terms[0].offeringsSource).toBe("offerings");
+        expect(plan.terms[2].offeringsSource).toBe("catalogue");
+
+        const placedIn = (key: string) =>
+            plan.terms
+                .find((t: { key: string }) => t.key === key)
+                .courses.map((c: { courseCode: string }) => c.courseCode);
+        expect(placedIn("Spring 2026/2027")).toEqual(["DMET 801"]);
+        expect(placedIn("Winter 2027/2028")).toEqual(["DMET 901"]);
+
+        // DMET 1001 needs DMET 901 first, and Spring's offerings leave out DMET 1002.
+        expect(
+            plan.unassigned.map((c: { courseCode: string; reason: string }) => [c.courseCode, c.reason]),
+        ).toEqual([
+            ["DMET 1001", "Needs DMET 901 first, which cannot be finished before Spring 2026/2027."],
+            ["DMET 1002", "Not offered in Spring 2026/2027, Summer 2026/2027 or Winter 2027/2028."],
+        ]);
+        expect(plan.terms[0].courses[0].failed).toBe(true);
+
+        expect(plan.academicYears).toEqual({
+            "2026/2027": expect.objectContaining({ Winter: [], Summer: [] }),
+            "2027/2028": expect.objectContaining({ Spring: [], Summer: [] }),
+        });
+        expect(plan.ux_warnings).toEqual(
+            expect.arrayContaining([
+                "2 remaining courses could not be assigned to the next Winter, Spring or Summer term.",
+            ]),
+        );
+        expect(plan.complete).toBe(false);
+    });
+
+    it("checks the advisor's edits without saving them", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const res = await advisor
+            .post(`/api/graduation-plans/students/${STUDENT_ID}/preview`)
+            .send({ placements: [{ courseCode: "DMET 1001", termKey: "Spring 2026/2027" }] });
+
+        expect(res.status).toBe(200);
+        expect(res.body.plan.violations.map((v: { message: string }) => v.message)).toEqual([
+            "DMET 1001 needs DMET 901 in an earlier term.",
+        ]);
+        expect(await GraduationPlan.countDocuments()).toBe(0);
+
+        const bad = await advisor
+            .post(`/api/graduation-plans/students/${STUDENT_ID}/preview`)
+            .send({ placements: "nope" });
+        expect(bad.status).toBe(400);
+    });
+
+    it("refuses to save a draft that breaks a rule, and saves a valid one", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const invalid = await advisor
+            .put(`/api/graduation-plans/students/${STUDENT_ID}`)
+            .send({ placements: [{ courseCode: "DMET 901", termKey: "Spring 2026/2027" }] });
+        expect(invalid.status).toBe(422);
+        expect(invalid.body.plan.violations[0].message).toBe(
+            "DMET 901 is not offered in Spring 2026/2027.",
+        );
+        expect(await GraduationPlan.countDocuments()).toBe(0);
+
+        const saved = await advisor.put(`/api/graduation-plans/students/${STUDENT_ID}`).send({
+            placements: [
+                { courseCode: "DMET 801", termKey: "Spring 2026/2027" },
+                { courseCode: "DMET 901", termKey: "Winter 2027/2028" },
+            ],
+        });
+        expect(saved.status).toBe(200);
+        expect(saved.body.draft.savedAt).toBeTruthy();
+
+        const reopened = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+        expect(reopened.body.draft).not.toBeNull();
+        expect(reopened.body.plan.summary.assignedCourses).toBe(2);
+        expect(await GraduationPlan.countDocuments()).toBe(1);
+    });
+
+    it("refuses advisors the student is not assigned to", async () => {
+        const other = await login("plan.advisor2@guc.edu.eg");
+        const base = `/api/graduation-plans/students/${STUDENT_ID}`;
+
+        const viewed = await other.get(base);
+        expect(viewed.status).toBe(403);
+        expect(viewed.body.error).toBe(
+            "You can only create graduation plans for students assigned to you",
+        );
+        expect((await other.post(`${base}/preview`).send({})).status).toBe(403);
+        expect((await other.put(base).send({ placements: [] })).status).toBe(403);
+        expect(await GraduationPlan.countDocuments()).toBe(1);
+    });
+
+    it("keeps a draft private to the advisor who made it after a reassignment", async () => {
+        const other = await User.findOne({ email: "plan.advisor2@guc.edu.eg" });
+        await User.updateOne(
+            { "student.studentId": STUDENT_ID },
+            { $set: { "student.assignedAdvisorId": other!._id } },
+        );
+        try {
+            const agent = await login("plan.advisor2@guc.edu.eg");
+            const res = await agent.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+            expect(res.status).toBe(200);
+            expect(res.body.draft).toBeNull();
+        } finally {
+            const own = await User.findOne({ email: "plan.advisor@guc.edu.eg" });
+            await User.updateOne(
+                { "student.studentId": STUDENT_ID },
+                { $set: { "student.assignedAdvisorId": own!._id } },
+            );
+        }
+    });
+
+    it("is for advisors only, about advising students only", async () => {
+        const coordinator = await login("plan.coordinator@guc.edu.eg");
+        expect((await coordinator.get(`/api/graduation-plans/students/${STUDENT_ID}`)).status).toBe(403);
+
+        const student = await login("plan.student@student.guc.edu.eg");
+        expect((await student.get(`/api/graduation-plans/students/${STUDENT_ID}`)).status).toBe(403);
+
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        expect((await advisor.get("/api/graduation-plans/students/00-00000")).status).toBe(404);
+        expect((await request(app).get(`/api/graduation-plans/students/${STUDENT_ID}`)).status).toBe(401);
+    });
+
+    it("refuses when there is no active Winter, Spring or Summer term", async () => {
+        await AcademicTerm.updateMany({}, { $set: { isActive: false } });
+        try {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            const res = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+            expect(res.status).toBe(409);
+        } finally {
+            await AcademicTerm.updateOne({ name: "Winter 2026" }, { $set: { isActive: true } });
+        }
+    });
+});

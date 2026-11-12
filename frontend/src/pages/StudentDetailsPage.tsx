@@ -193,6 +193,19 @@ export function StudentDetailsPage() {
             >
                 Transcript
             </Button>
+
+            {/* Req 103: only the student's own advisor creates their graduation plan */}
+            {currentUser?.role === "Advisor" &&
+                student.assignedAdvisor?.id === currentUser.id && (
+                <Button
+                    variant="light"
+                    color="brand"
+                    leftSection={<IconSchool size={18} />}
+                    onClick={() => navigate(`${studentPath}/graduation-plan`)}
+                >
+                    Graduation plan
+                </Button>
+            )}
         </Group>
 
         {(currentUser?.role === "Advisor" ||
