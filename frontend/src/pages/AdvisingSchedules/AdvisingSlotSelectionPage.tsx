@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { useParams, useSearchParams } from "react-router";
+import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
     Alert,
+    ActionIcon,
     Badge,
     Box,
     Button,
-    Checkbox,
     Group,
     Loader,
     Modal,
@@ -18,8 +18,9 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconRefresh, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowRight, IconSearch, IconTrash } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
+import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
 import {
     assignAdvisingSlot,
@@ -42,6 +43,7 @@ const id = (value: unknown) => String(value ?? "");
 export function AdvisingSlotSelectionPage() {
     const { studentId } = useParams<{ studentId: string }>();
     const [params] = useSearchParams();
+    const navigate = useNavigate();
     const narrow = useMediaQuery("(max-width: 75em)");
     const [data, setData] = useState<Data | null>(null);
     const [catalogue, setCatalogue] = useState<Record<string, AdvisingCourseSlots>>({});
@@ -57,6 +59,9 @@ export function AdvisingSlotSelectionPage() {
     const [refresh, setRefresh] = useState(0);
     const [query, setQuery] = useState("");
     const requestedTermId = params.get("termId");
+    const termId = data?.schedule.termId ?? requestedTermId ?? "";
+    const workflowBase = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule`;
+    const workflowQuery = termId ? `?termId=${encodeURIComponent(termId)}` : "";
     useEffect(() => {
         let cancelled = false;
         async function load() {
@@ -122,19 +127,36 @@ export function AdvisingSlotSelectionPage() {
     const reload = () => setRefresh((value) => value + 1);
     function chooseCourse(courseId: string) {
         if (busy) return;
-        setFocused(courseId);
+        setFocused((current) => (current === courseId ? null : courseId));
         setChanging(null);
         setMessage(null);
         setSuccess(null);
     }
-    function chooseSaved(slotId: string) {
-        const entry = data?.schedule.selectedSlots.find((item) => id(item.slotId) === slotId);
-        if (!entry || busy) return;
-        setFocused(id(entry.course));
-        setChanging(slotId);
+    async function deselectSlot(slotId: string) {
+        if (!data || busy) return;
+        const entry = data.schedule.selectedSlots.find((item) => id(item.slotId) === slotId);
+        if (!entry) return;
+        setBusy(true);
         setMessage(null);
         setSuccess(null);
-        //setRemoveSlotOpen(true);
+        try {
+            const schedule = await removeAdvisingSlot(
+                data.student.studentId,
+                slotId,
+                data.schedule.termId,
+                entry.course,
+            );
+            setData((current) => (current ? { ...current, schedule } : current));
+            setChanging(null);
+            setSuccess("Session deselected successfully.");
+            reload();
+        } catch (reason) {
+            setMessage(
+                reason instanceof Error ? reason.message : "Could not deselect the session.",
+            );
+        } finally {
+            setBusy(false);
+        }
     }
     async function chooseSlot(slot: AdvisingOfferingSlot) {
         if (!data || !selected || busy) return;
@@ -232,6 +254,16 @@ export function AdvisingSlotSelectionPage() {
                 </Alert>
             ) : (
                 data && (
+                    <>
+                    <AdvisingScheduleWorkflowHeader
+                        studentId={data.student.studentId}
+                        studentName={data.student.fullName}
+                        major={data.student.major}
+                        semester={data.student.currentSemester}
+                        termName={data.termName}
+                        step={2}
+                        backTo={`${workflowBase}/courses${workflowQuery}`}
+                    />
                     <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
                         <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
                             <Group justify="space-between" align="flex-end" wrap="wrap">
@@ -239,42 +271,8 @@ export function AdvisingSlotSelectionPage() {
                                     <Title order={1} size="h2">
                                         Schedule draft
                                     </Title>
-                                    <Text c="dimmed" mt={3}>
-                                        {data.student.fullName}
-                                    </Text>
                                 </Box>
                                 <Group gap="sm" align="flex-end" wrap="wrap">
-                                    <Box>
-                                        <Text size="xs" c="dimmed" mb={4}>
-                                            Academic term
-                                        </Text>
-                                        <Box
-                                            px="sm"
-                                            py={7}
-                                            style={{
-                                                minWidth: 180,
-                                                border: "1px solid #D8DEE7",
-                                                borderRadius: 8,
-                                                background: "#F9FAFB",
-                                            }}
-                                        >
-                                            <Text size="sm" fw={600}>
-                                                {data.termName}
-                                            </Text>
-                                        </Box>
-                                    </Box>
-                                    <Text size="sm" c="dimmed">
-                                        All changes saved
-                                    </Text>
-                                    <Button
-                                        variant="subtle"
-                                        color="dark"
-                                        leftSection={<IconRefresh size={16} />}
-                                        onClick={reload}
-                                        loading={loading}
-                                    >
-                                        Reload
-                                    </Button>
                                     <Button color="dark" onClick={reload} loading={loading}>
                                         Save draft
                                     </Button>
@@ -296,7 +294,7 @@ export function AdvisingSlotSelectionPage() {
                                     courses={courses}
                                     activeCourse={selected}
                                     onSlotClick={chooseSlot}
-                                    onAssignedClick={chooseSaved}
+                                    onAssignedClick={deselectSlot}
                                     changingSlotId={changing}
                                     busy={busy}
                                     message={message}
@@ -346,9 +344,17 @@ export function AdvisingSlotSelectionPage() {
                                             Courses
                                         </Title>
                                         <Badge variant="light" color="gray">
-                                            {courses.length} selected
+                                            {courses.length} Chosen
                                         </Badge>
                                     </Group>
+                                    <Text
+                                        size="10px"
+                                        c="dimmed"
+                                        mt={2}
+                                        style={{ whiteSpace: "nowrap" }}
+                                    >
+                                        Select a course to reveal its available groups.
+                                    </Text>
                                     <TextInput
                                         aria-label="Search selected courses"
                                         placeholder="Search courses"
@@ -376,8 +382,7 @@ export function AdvisingSlotSelectionPage() {
                                                     key={courseId}
                                                     style={{
                                                         padding: 10,
-                                                        border: `1px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
-                                                        borderLeft: `4px solid ${color.border}`,
+                                                        border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
                                                         borderRadius: 10,
                                                         background:
                                                             focused === courseId
@@ -390,18 +395,21 @@ export function AdvisingSlotSelectionPage() {
                                                         align="flex-start"
                                                         wrap="nowrap"
                                                     >
-                                                        <Checkbox
-                                                            aria-label={`${course.courseCode}, ${mandatory ? "mandatory" : "additional"} course`}
-                                                            checked
-                                                            disabled={mandatory || busy}
-                                                            onChange={() => setRemoveCourse(course)}
-                                                            onClick={(event) =>
-                                                                event.stopPropagation()
-                                                            }
-                                                        />
                                                         <Box
-                                                            style={{ flex: 1, cursor: "pointer" }}
+                                                            role="button"
+                                                            tabIndex={0}
+                                                            aria-pressed={focused === courseId}
                                                             onClick={() => chooseCourse(courseId)}
+                                                            onKeyDown={(event) => {
+                                                                if (
+                                                                    event.key === "Enter" ||
+                                                                    event.key === " "
+                                                                ) {
+                                                                    event.preventDefault();
+                                                                    chooseCourse(courseId);
+                                                                }
+                                                            }}
+                                                            style={{ flex: 1, cursor: "pointer" }}
                                                         >
                                                             <Group justify="space-between" gap={4}>
                                                                 <Text
@@ -425,6 +433,19 @@ export function AdvisingSlotSelectionPage() {
                                                                 · {sessions} sessions selected
                                                             </Text>
                                                         </Box>
+                                                        {!mandatory && (
+                                                            <ActionIcon
+                                                                variant="subtle"
+                                                                color="red"
+                                                                aria-label={`Remove ${course.courseCode}`}
+                                                                onClick={() =>
+                                                                    setRemoveCourse(course)
+                                                                }
+                                                                disabled={busy}
+                                                            >
+                                                                <IconTrash size={16} />
+                                                            </ActionIcon>
+                                                        )}
                                                     </Group>
                                                     {mandatory ? (
                                                         <Tooltip label="Coming soon" withArrow>
@@ -438,19 +459,7 @@ export function AdvisingSlotSelectionPage() {
                                                                 Request removal
                                                             </Button>
                                                         </Tooltip>
-                                                    ) : (
-                                                        <Button
-                                                            mt="sm"
-                                                            size="compact-xs"
-                                                            variant="subtle"
-                                                            color="red"
-                                                            leftSection={<IconTrash size={13} />}
-                                                            onClick={() => setRemoveCourse(course)}
-                                                            disabled={busy}
-                                                        >
-                                                            Remove course
-                                                        </Button>
-                                                    )}
+                                                    ) : null}
                                                 </Box>
                                             );
                                         })}
@@ -487,7 +496,28 @@ export function AdvisingSlotSelectionPage() {
                                 </Stack>
                             </Box>
                         </Box>
+                        <Group
+                            justify="space-between"
+                            p="lg"
+                            style={{ borderTop: "1px solid #E5E7EB" }}
+                        >
+                            <Button
+                                variant="default"
+                                leftSection={<IconArrowLeft size={16} />}
+                                onClick={() => navigate(`${workflowBase}/courses${workflowQuery}`)}
+                            >
+                                Back to course selection
+                            </Button>
+                            <Button
+                                color="dark"
+                                rightSection={<IconArrowRight size={16} />}
+                                onClick={() => navigate(`${workflowBase}/review${workflowQuery}`)}
+                            >
+                                Continue to review
+                            </Button>
+                        </Group>
                     </Paper>
+                    </>
                 )
             )}
             <Modal

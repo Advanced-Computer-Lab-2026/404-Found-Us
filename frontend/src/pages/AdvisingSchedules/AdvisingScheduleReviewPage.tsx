@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams } from "react-router";
-import { Alert, Button, Group, Loader, Paper, Stack, Title } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
+import { useParams, useSearchParams } from "react-router";
+import { Alert, Group, Loader, Paper, Stack, Title } from "@mantine/core";
 import { AppHeader } from "../../components/AppHeader.tsx";
+import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import {
     getAdvisingScheduleDetails,
     type AdvisingValidationIssue,
@@ -50,21 +50,7 @@ export function AdvisingScheduleReviewPage() {
     const slotsPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots${termId ? `?termId=${encodeURIComponent(termId)}` : ""}`;
     return (
         <Stack gap="lg">
-            <Button
-                component={Link}
-                to={slotsPath}
-                variant="subtle"
-                color="gray"
-                size="compact-sm"
-                leftSection={<IconArrowLeft size={16} />}
-                style={{ alignSelf: "flex-start" }}
-            >
-                Back to slots
-            </Button>
-            <AppHeader
-                title="Review advising schedule."
-                subtitle="Resolve blocking validation issues before processing."
-            />
+            <AdvisingScheduleWorkflowHeader studentId={studentId ?? ""} step={3} backTo={slotsPath} />
             {error ? (
                 <Alert color="red">{error}</Alert>
             ) : issues === null ? (

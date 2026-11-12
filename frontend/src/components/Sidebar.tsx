@@ -143,10 +143,10 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
 ];
 
 /*
- * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
- * reserves space for. Hovering the rail expands the full menu on top of the
- * page (overlay, nothing shifts). The pin button keeps it open and pushes
- * the content like a normal sidebar.
+ * Collapsed = a slim icon rail (RAIL_WIDTH).  The width is part of the normal
+ * page layout, so expanding and collapsing always gives the page content the
+ * corresponding amount of room; it is not an overlay that depends on the
+ * page's stacking context.
  */
 const RAIL_WIDTH = 72;
 const FULL_WIDTH = 248;
@@ -173,10 +173,10 @@ export function Sidebar() {
     const navigate = useNavigate();
     const { user, logout } = useAuth();
 
-    const [pinned, setPinned] = useState<boolean>(readPinned);
-    const [hovered, setHovered] = useState(false);
-
-    const expanded = pinned || hovered;
+    // Keep the existing persisted value for people who already chose a
+    // preference: `sidebar-pinned=true` means the full sidebar is shown.
+    const [collapsed, setCollapsed] = useState(() => !readPinned());
+    const expanded = !collapsed;
 
     const menuItems =
         user?.role === "Advisor"
@@ -203,10 +203,10 @@ export function Sidebar() {
         navigate("/login");
     }
 
-    function togglePinned() {
-        setPinned((current) => {
+    function toggleCollapsed() {
+        setCollapsed((current) => {
             const next = !current;
-            savePinned(next);
+            savePinned(!next);
             return next;
         });
     }
@@ -220,21 +220,15 @@ export function Sidebar() {
     };
 
     return (
-        // This wrapper is what the page layout sees: 72px collapsed,
-        // 248px only when pinned. The visible panel inside is absolutely
-        // positioned so hover-expanding overlays the page instead of
-        // pushing it.
         <Box
             className="print-hidden"
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
             style={{
                 position: "sticky",
                 top: 24,
                 alignSelf: "flex-start",
                 height: "calc(100vh - 48px)",
                 flexShrink: 0,
-                width: pinned ? FULL_WIDTH : RAIL_WIDTH,
+                width: expanded ? FULL_WIDTH : RAIL_WIDTH,
                 transition: "width 200ms ease",
             }}
         >
@@ -244,22 +238,26 @@ export function Sidebar() {
                 px={16}
                 py={20}
                 style={{
-                    position: "absolute",
-                    top: 0,
-                    bottom: 0,
-                    left: 0,
-                    width: expanded ? FULL_WIDTH : RAIL_WIDTH,
+                    height: "100%",
+                    width: "100%",
                     overflow: "hidden",
                     borderRadius: 24,
-                    zIndex: 200,
-                    transition: "width 200ms ease, box-shadow 200ms ease",
-                    boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
+                    transition: "width 200ms ease",
                 }}
             >
-                <Flex align="center" gap={12} pb={20} pl={expanded ? 8 : 0} wrap="nowrap">
-                    <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
-                        <IconSchool size={20} />
-                    </ThemeIcon>
+                <Flex
+                    align="center"
+                    gap={12}
+                    pb={20}
+                    pl={expanded ? 8 : 0}
+                    justify={expanded ? "flex-start" : "center"}
+                    wrap="nowrap"
+                >
+                    {expanded && (
+                        <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
+                            <IconSchool size={20} />
+                        </ThemeIcon>
+                    )}
 
                     <Box style={{ ...fadeStyle, flex: 1, minWidth: 0 }}>
                         <Text fz={16} fw={600} lh={1.3}>
@@ -271,26 +269,25 @@ export function Sidebar() {
                         </Text>
                     </Box>
 
-                    {expanded && (
-                        <Tooltip
-                            label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
-                            position="bottom"
+                    <Tooltip
+                        label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+                        position="bottom"
+                    >
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size={28}
+                            aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+                            onClick={toggleCollapsed}
+                            style={{ flexShrink: 0 }}
                         >
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size={28}
-                                aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
-                                onClick={togglePinned}
-                            >
-                                {pinned ? (
-                                    <IconLayoutSidebarLeftCollapse size={18} />
-                                ) : (
-                                    <IconLayoutSidebarLeftExpand size={18} />
-                                )}
-                            </ActionIcon>
-                        </Tooltip>
-                    )}
+                            {expanded ? (
+                                <IconLayoutSidebarLeftCollapse size={18} />
+                            ) : (
+                                <IconLayoutSidebarLeftExpand size={18} />
+                            )}
+                        </ActionIcon>
+                    </Tooltip>
                 </Flex>
 
                 <Text
