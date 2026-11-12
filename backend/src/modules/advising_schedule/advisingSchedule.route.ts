@@ -17,6 +17,7 @@ import {
     assertNoClash,
     releaseSlot,
     requiredSlotTypes,
+    requiredSlotCounts,
     reserveSlot,
     scheduleSlotCompleteness,
     selectedOfferingSlots,
@@ -1226,7 +1227,7 @@ advisingScheduleRouter.get<{ studentId: string }>("/:studentId/slots", requireAu
             CourseOffering.findOne({ course: courseId, term: termId, isPublished: true }).lean(),
         ]);
         if (!course || !offering) return void res.status(404).json({ error: "No published offering exists for this course and term" });
-        res.json({ course: { _id: course._id, courseCode: course.courseCode, courseName: course.courseName, requiredSessionTypes: requiredSlotTypes(course) }, offering: { _id: offering._id, slots: offering.slots.map((slot) => ({ ...slot, remainingCapacity: slot.maxCapacity - slot.assignedCount })) } });
+        res.json({ course: { _id: course._id, courseCode: course.courseCode, courseName: course.courseName, requiredSessionTypes: requiredSlotTypes(course), requiredSessionCounts: requiredSlotCounts(course) }, offering: { _id: offering._id, slots: offering.slots.map((slot) => ({ ...slot, remainingCapacity: slot.maxCapacity - slot.assignedCount })) } });
     } catch (error) { next(error); }
 });
 
@@ -1261,7 +1262,9 @@ async function mutateSlot(req: any, mode: "assign" | "replace" | "remove") {
                     selected.course.equals(courseId) && slot.type === candidate.type &&
                     !(old && selected.offering.equals(old.offering) && selected.slotId.equals(old.slotId)),
                 );
-                if (sameSessionAlreadyAssigned) throw new AdvisingSlotError(`A ${candidate.type.toLowerCase()} is already assigned for this course. Change it instead.`);
+                const requiredForType = requiredSlotCounts(course)[candidate.type];
+                const assignedForType = (await selectedOfferingSlots(schedule, session)).filter(({ selected, slot }) => selected.course.equals(courseId) && slot.type === candidate.type && !(old && selected.offering.equals(old.offering) && selected.slotId.equals(old.slotId))).length;
+                if (sameSessionAlreadyAssigned && assignedForType >= requiredForType) throw new AdvisingSlotError(`All required ${candidate.type.toLowerCase()} sessions are already assigned for this course. Change one instead.`);
                 await assertNoClash(schedule, candidate, old ? { offering: old.offering, slotId: old.slotId } : undefined, session);
                 await reserveSlot(offering._id, targetSlotId, session);
                 if (old) {

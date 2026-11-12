@@ -2,7 +2,10 @@ import { env } from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 
+console.log("STEP 1: Starting backend");
 const mongooseConnection = await connectDB();
+console.log("STEP 2: MongoDB connected");
+
 const app = createApp(mongooseConnection);
 
 const server = app.listen(env.PORT, () => {

@@ -12,11 +12,17 @@ export class AdvisingSlotError extends Error {
 }
 
 export function requiredSlotTypes(course: { lectureHours: number; tutorialHours: number; labHours: number }): SlotType[] {
+    return Object.entries(requiredSlotCounts(course)).filter(([, count]) => count > 0).map(([type]) => type as SlotType);
+}
+
+/** Curriculum hours are expressed in two-hour weekly sessions in the existing
+ * schedule seed and StudentSchedule rules. */
+export function requiredSlotCounts(course: { lectureHours: number; tutorialHours: number; labHours: number }): Record<SlotType, number> {
     return ([
-        ["Lecture", course.lectureHours],
-        ["Tutorial", course.tutorialHours],
-        ["Lab", course.labHours],
-    ] as const).filter(([, hours]) => hours > 0).map(([type]) => type);
+        ["Lecture", Math.ceil(course.lectureHours / 2)],
+        ["Tutorial", Math.ceil(course.tutorialHours / 2)],
+        ["Lab", Math.ceil(course.labHours / 2)],
+    ] as const).reduce((counts, [type, count]) => ({ ...counts, [type]: count }), {} as Record<SlotType, number>);
 }
 
 export function slotsOverlap(left: Pick<ICourseOfferingSlot, "day" | "startTime" | "endTime">, right: Pick<ICourseOfferingSlot, "day" | "startTime" | "endTime">): boolean {
@@ -71,5 +77,8 @@ export async function assertNoClash(schedule: AdvisingScheduleDocument, candidat
 export async function scheduleSlotCompleteness(schedule: AdvisingScheduleDocument) {
     const courses = await Course.find({ _id: { $in: [...schedule.mandatoryCourses, ...schedule.additionalCourses].map((entry) => entry.course) } }).lean();
     const offerings = await CourseOffering.find({ _id: { $in: schedule.selectedSlots.map((entry) => entry.offering) } }).lean();
-    return courses.flatMap((course) => requiredSlotTypes(course).filter((type) => !schedule.selectedSlots.some((entry) => entry.course.equals(course._id) && offerings.find((offering) => offering._id.equals(entry.offering))?.slots.find((slot) => slot.id.equals(entry.slotId))?.type === type)).map((type) => ({ course, type })));
+    return courses.flatMap((course) => Object.entries(requiredSlotCounts(course)).flatMap(([type, required]) => {
+        const assigned = schedule.selectedSlots.filter((entry) => entry.course.equals(course._id) && offerings.find((offering) => offering._id.equals(entry.offering))?.slots.find((slot) => slot.id.equals(entry.slotId))?.type === type).length;
+        return Array.from({ length: Math.max(0, required - assigned) }, () => ({ course, type: type as SlotType }));
+    }));
 }

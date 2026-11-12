@@ -72,7 +72,7 @@ Normal and advising students can connect a Google account and sync their process
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
 2. Configure the OAuth consent screen and add the scopes `openid`, `email` and `https://www.googleapis.com/auth/calendar.app.created`. While the app is in Testing, add each test student's Google account as a test user.
-3. Create an OAuth client of type **Web application** with the authorized redirect URI `http://localhost:5001/api/calendar/google/callback` (adjust for your port or host).
+3. Create an OAuth client of type **Web application** with the authorized redirect URI `http://localhost:5002/api/calendar/google/callback` (adjust for your port or host).
 4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CALENDAR_TOKEN_KEY` in `.env` as described in `.env.example`, then restart the server.
 
 `calendar.app.created` only reaches calendars this app created, so schedules go to a dedicated "University schedule" calendar and personal events stay private. Passwords never reach the platform. Tokens are stored encrypted with AES-256-GCM and removed on disconnect.

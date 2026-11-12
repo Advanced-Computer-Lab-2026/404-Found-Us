@@ -24,11 +24,11 @@ Run from the repo root (npm workspaces install `backend`, `frontend` and `shared
 
 ```bash
 npm install
-cp frontend/.env.example frontend/.env   # VITE_API_URL, defaults to http://localhost:5001/api
-npm run dev -w frontend
+cp backend/.env.example backend/.env
+npm run dev
 ```
 
-Needs the backend running (`npm run dev -w backend`) to actually log in / load data — or just `npm run dev` from the repo root to start both together.
+Set a valid `MONGODB_URI` and `SESSION_SECRET` in `backend/.env` before starting the app. `npm run dev` starts both the backend and frontend. To run only the frontend, use `npm run dev -w frontend`; no frontend `.env` file is needed because Vite proxies `/api` to the backend on port 5002.
 
 ## Environment Variables
 

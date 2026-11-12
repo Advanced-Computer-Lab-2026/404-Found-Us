@@ -179,7 +179,7 @@ export interface AdvisingOfferingSlot {
 }
 
 export interface AdvisingCourseSlots {
-    course: { _id: string; courseCode: string; courseName: string; requiredSessionTypes: string[] };
+    course: { _id: string; courseCode: string; courseName: string; requiredSessionTypes: string[]; requiredSessionCounts?: Record<"Lecture" | "Tutorial" | "Lab", number> };
     offering: { _id: string; slots: AdvisingOfferingSlot[] };
 }
 
