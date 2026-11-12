@@ -14,6 +14,7 @@ import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
 import { TranscriptPage } from "./pages/TranscriptPage.tsx";
+import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
@@ -69,6 +70,10 @@ export function App() {
                     <Route
                         path="/advising-students/:studentId/transcript"
                         element={<TranscriptPage />}
+                    />
+                    <Route
+                        path="/advising-students/:studentId/graduation-plan"
+                        element={<GraduationPlanPage />}
                     />
                     <Route path="/schedule" element={<SchedulePage />} />
                     <Route
