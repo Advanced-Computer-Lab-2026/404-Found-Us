@@ -13,12 +13,16 @@ export interface PlannedCourse {
     failed: boolean;
     /** Term keys this course can be moved to. */
     offeredIn: string[];
+    /** A regular course of that semester; only failed courses can be moved. */
+    fixed: boolean;
 }
 
 export interface PlanTerm {
     key: string;
     season: PlanSeason;
     academicYear: string;
+    /** The student's semester then; the Summer is the one after semester 8. */
+    semester: number;
     termId: string | null;
     offeringsSource: "offerings" | "catalogue";
     creditLimit: number;
@@ -97,11 +101,16 @@ export function saveGraduationPlan(
     return apiRequest(path(studentId), { method: "PUT", body: { placements } });
 }
 
-/** Every remaining course with the term it is in now, or null. */
+/**
+ * Every failed course with the term it is in now, or null. Regular semester
+ * courses are not placements; the server adds them itself.
+ */
 export function placementsOf(plan: GraduationPlan): Placement[] {
     return [
         ...plan.terms.flatMap((term) =>
-            term.courses.map((course) => ({ courseCode: course.courseCode, termKey: term.key })),
+            term.courses
+                .filter((course) => !course.fixed)
+                .map((course) => ({ courseCode: course.courseCode, termKey: term.key })),
         ),
         ...plan.unassigned.map((course) => ({ courseCode: course.courseCode, termKey: null })),
     ];

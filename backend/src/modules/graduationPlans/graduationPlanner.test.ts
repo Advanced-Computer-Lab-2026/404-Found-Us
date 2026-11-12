@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     evaluatePlan,
-    nextPlanningSlots,
+    graduationPlanningSlots,
     proposePlacements,
     type PlanCourse,
     type PlanTermSlot,
@@ -29,9 +29,11 @@ const SPRING: PlanTermSlot = {
     key: "Spring 2026/2027",
     season: "Spring",
     academicYear: "2026/2027",
+    semester: 9,
     termId: null,
     offeredCodes: null,
     creditLimit: 12,
+    fixedCourses: [],
 };
 const SUMMER: PlanTermSlot = { ...SPRING, key: "Summer 2026/2027", season: "Summer" };
 const WINTER: PlanTermSlot = {
@@ -51,17 +53,12 @@ function input(remaining: PlanCourse[], overrides: Partial<PlanningInput> = {}):
     };
 }
 
-describe("next planning terms", () => {
-    it("follows Winter, Spring, Summer and rolls into the next academic year", () => {
-        expect(nextPlanningSlots("Winter", "2026/2027")).toEqual([
-            { season: "Spring", academicYear: "2026/2027" },
-            { season: "Summer", academicYear: "2026/2027" },
-            { season: "Winter", academicYear: "2027/2028" },
-        ]);
-        expect(nextPlanningSlots("Summer", "2026/2027")).toEqual([
-            { season: "Winter", academicYear: "2027/2028" },
-            { season: "Spring", academicYear: "2027/2028" },
-            { season: "Summer", academicYear: "2027/2028" },
+describe("planning terms", () => {
+    it("skips the thesis semester: the Summer after semester 8, then semesters 9 and 10", () => {
+        expect(graduationPlanningSlots("2026/2027")).toEqual([
+            { season: "Summer", academicYear: "2026/2027", semester: 8 },
+            { season: "Winter", academicYear: "2027/2028", semester: 9 },
+            { season: "Spring", academicYear: "2027/2028", semester: 10 },
         ]);
     });
 });
@@ -73,11 +70,33 @@ describe("proposed placements", () => {
             proposePlacements(input([course("W 1"), course("S 1", { offeringSeason: "Spring" })])),
         );
 
+        // A Summer term without offerings repeats Winter and Spring courses,
+        // so the Winter course does not have to wait for the next Winter.
         expect(plan.complete).toBe(true);
         expect(plan.terms.map((t) => t.courses.map((c) => c.courseCode))).toEqual([
             ["S 1"],
-            [],
             ["W 1"],
+            [],
+        ]);
+    });
+
+    it("lets Summer repeat Winter and Spring courses unless it has published offerings", () => {
+        const winter = course("W 1");
+        const spring = course("S 1", { offeringSeason: "Spring" });
+        const summerTerm = evaluatePlan(input([winter, spring]), new Map());
+        expect(summerTerm.unassigned.map((c) => c.offeredIn)).toEqual([
+            ["Spring 2026/2027", "Summer 2026/2027"],
+            ["Summer 2026/2027", "Winter 2027/2028"],
+        ]);
+
+        const withOfferings = input([winter, spring], {
+            terms: [SPRING, { ...SUMMER, offeredCodes: new Set(["S 1"]) }, WINTER],
+        });
+        expect(
+            evaluatePlan(withOfferings, new Map()).unassigned.map((c) => c.offeredIn),
+        ).toEqual([
+            ["Spring 2026/2027", "Summer 2026/2027"],
+            ["Winter 2027/2028"],
         ]);
     });
 
@@ -91,15 +110,20 @@ describe("proposed placements", () => {
         });
         const plan = evaluatePlan(springAndSpring, proposePlacements(springAndSpring));
 
+        // B goes in the very next term that offers it, never next to A.
         expect(plan.terms[0]!.courses.map((c) => c.courseCode)).toEqual(["A"]);
-        expect(plan.terms[2]!.courses.map((c) => c.courseCode)).toEqual(["B"]);
+        expect(plan.terms[1]!.courses.map((c) => c.courseCode)).toEqual(["B"]);
         expect(plan.violations).toEqual([]);
     });
 
     it("never goes over a term's credit-hour limit", () => {
-        const courses = [course("W 1"), course("W 2"), course("W 3"), course("W 4")];
+        // Seven 4-hour Winter courses: three fit in Summer, three in Winter.
+        const courses = ["W 1", "W 2", "W 3", "W 4", "W 5", "W 6", "W 7"].map((code) =>
+            course(code),
+        );
         const plan = evaluatePlan(input(courses), proposePlacements(input(courses)));
 
+        expect(plan.terms[1]!.totalCredits).toBe(12);
         expect(plan.terms[2]!.totalCredits).toBe(12);
         expect(plan.unassigned).toEqual([
             expect.objectContaining({
@@ -249,5 +273,84 @@ describe("plan shape for the UI", () => {
         expect(plan.ux_warnings).toContain(
             "Prerequisite chain forces a heavily loaded Summer term (11/12 credit hours).",
         );
+    });
+});
+
+describe("regular semester courses", () => {
+    const regular = course("REG 901", { creditHours: 8 });
+
+    it("sit in their semester, use its allowance and are listed first", () => {
+        const withShell = input([course("F 1", { failed: true }), course("F 2", { failed: true })], {
+            terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [regular] }],
+        });
+        // Summer is full so both failed Winter courses compete for Winter's
+        // 4 free hours.
+        const fullSummer = {
+            ...withShell,
+            terms: [SPRING, { ...SUMMER, offeredCodes: new Set<string>() }, withShell.terms[2]!],
+        };
+        const plan = evaluatePlan(fullSummer, proposePlacements(fullSummer));
+        const winter = plan.terms[2]!;
+
+        expect(winter.courses.map((c) => [c.courseCode, c.fixed])).toEqual([
+            ["REG 901", true],
+            ["F 1", false],
+        ]);
+        expect(winter.totalCredits).toBe(12);
+        expect(plan.unassigned.map((c) => [c.courseCode, c.reason])).toEqual([
+            ["F 2", "No room left within the credit-hour limits."],
+        ]);
+        // The summary is about the failed courses only.
+        expect(plan.summary).toEqual({
+            remainingCourses: 2,
+            remainingCredits: 8,
+            assignedCourses: 1,
+            assignedCredits: 4,
+        });
+    });
+
+    it("puts a failed prerequisite of a regular course in an earlier term", () => {
+        const needsFailed = { ...regular, prerequisites: ["F 1"] };
+        const shell = input([course("F 1", { failed: true }), course("F 2", { failed: true })], {
+            terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [needsFailed] }],
+        });
+        const proposed = evaluatePlan(shell, proposePlacements(shell));
+        expect(proposed.terms[1]!.courses.map((c) => c.courseCode)).toContain("F 1");
+        expect(proposed.violations).toEqual([]);
+
+        const leftOut = evaluatePlan(shell, new Map([["F 1", null], ["F 2", null]]));
+        expect(leftOut.violations.map((v) => v.message)).toEqual([
+            "REG 901 needs F 1 in an earlier term.",
+        ]);
+    });
+
+    it("count as done for prerequisites in later terms only", () => {
+        const after = course("F 1", { failed: true, prerequisites: ["REG 901"] });
+        const shell = input([after], {
+            terms: [{ ...SPRING, fixedCourses: [regular] }, SUMMER, WINTER],
+        });
+        const plan = evaluatePlan(shell, proposePlacements(shell));
+        expect(plan.terms[1]!.courses.map((c) => c.courseCode)).toEqual(["F 1"]);
+
+        const sameTerm = evaluatePlan(
+            input([{ ...after, offeringSeason: "Spring" }], {
+                terms: [{ ...SPRING, fixedCourses: [regular] }, SUMMER, WINTER],
+                catalogueCodes: new Set(["F 1", "REG 901"]),
+            }),
+            new Map([["F 1", "Spring 2026/2027"]]),
+        );
+        expect(sameTerm.violations.map((v) => v.message)).toEqual([
+            "F 1 needs REG 901 in an earlier term.",
+        ]);
+    });
+
+    it("report a prerequisite the student never passed", () => {
+        const shell = input([], {
+            terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [{ ...regular, prerequisites: ["GAP 1"] }] }],
+            catalogueCodes: new Set(["GAP 1"]),
+        });
+        expect(evaluatePlan(shell, new Map()).violations.map((v) => v.message)).toEqual([
+            "REG 901 needs GAP 1, which the student has not passed.",
+        ]);
     });
 });

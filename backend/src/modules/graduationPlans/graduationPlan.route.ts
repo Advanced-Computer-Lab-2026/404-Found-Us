@@ -63,8 +63,9 @@ function respondRefusal(error: unknown, res: Response): boolean {
 /**
  * GET /api/graduation-plans/students/:studentId
  *
- * The advisor's saved draft for this student, recomputed against live data,
- * or a fresh proposal when they have not saved one.
+ * The advisor's saved draft for this student, recomputed against live data.
+ * Without a draft the regular semester courses are in place and every failed
+ * course is unassigned, for the advisor to assign.
  */
 graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, next) => {
     try {
@@ -90,7 +91,7 @@ graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, n
                 }
             }
         } else {
-            placements = proposePlacements(context.input);
+            placements = withEveryRemainingCourse(context, new Map());
         }
 
         res.json({

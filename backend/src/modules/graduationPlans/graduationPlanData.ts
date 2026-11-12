@@ -7,7 +7,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { User, type UserDocument } from "../users/User.js";
 import {
     PLAN_SEASONS,
-    nextPlanningSlots,
+    graduationPlanningSlots,
     termKey,
     type PlanCourse,
     type PlanSeason,
@@ -17,6 +17,30 @@ import {
 
 // Graduation plans are made in the student's 8th semester.
 const GRADUATION_PLAN_SEMESTER = 8;
+
+/**
+ * Course.faculty says which curriculum a course belongs to. "Common" courses
+ * are shared by both majors; "CSEN" courses are Computer Science only.
+ */
+const FACULTIES_BY_MAJOR: Record<"CS" | "DMET", string[]> = {
+    CS: ["Common", "CS", "CSEN", "CSEN/DMET"],
+    DMET: ["Common", "DMET", "CSEN/DMET"],
+};
+
+type CatalogueCourse = Awaited<ReturnType<typeof Course.find>>[number];
+
+function toPlanCourse(course: CatalogueCourse, failed: boolean): PlanCourse {
+    return {
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours,
+        courseType: course.courseType,
+        prerequisites: course.prerequisites ?? [],
+        recommendedSemester: course.recommendedSemester,
+        offeringSeason: course.offeringSeason,
+        failed,
+    };
+}
 
 export class PlanningRefusal extends Error {
     constructor(
@@ -40,10 +64,7 @@ interface PopulatedCourse {
     courseCode: string;
 }
 
-/**
- * The per-term limit from the student's standard allowance (Req 83). Summer
- * does not start a new semester, so it uses the semester before it.
- */
+/** The per-term limit from the student's standard allowance for that semester (Req 83). */
 function creditLimit(
     student: UserDocument,
     semester: number,
@@ -95,7 +116,7 @@ export async function loadPlanningContext(
         );
     }
 
-    const slots = nextPlanningSlots(active.season as PlanSeason, active.academicYear);
+    const slots = graduationPlanningSlots(active.academicYear);
     const configuredTerms = await AcademicTerm.find({
         $or: slots.map((slot) => ({ season: slot.season, academicYear: slot.academicYear })),
     });
@@ -113,41 +134,6 @@ export async function loadPlanningContext(
         offeredCodesByTerm.set(key, codes);
     }
 
-    const notes: string[] = [];
-    let semester = student.student.currentSemester;
-    let gpaMissing = false;
-
-    const terms: PlanTermSlot[] = slots.map((slot) => {
-        if (slot.season !== "Summer") semester += 1;
-
-        // Duplicates are possible in the term list; prefer the one with offerings.
-        const matches = configuredTerms
-            .filter((term) => term.season === slot.season && term.academicYear === slot.academicYear)
-            .sort(
-                (a, b) =>
-                    (offeredCodesByTerm.get(b._id.toString())?.size ?? 0) -
-                    (offeredCodesByTerm.get(a._id.toString())?.size ?? 0),
-            );
-        const term = matches[0];
-        const offered = term ? offeredCodesByTerm.get(term._id.toString()) : undefined;
-
-        const { limit, gpaMissing: missing } = creditLimit(student, semester);
-        gpaMissing ||= missing;
-
-        return {
-            key: termKey(slot.season, slot.academicYear),
-            season: slot.season,
-            academicYear: slot.academicYear,
-            termId: term ? term._id.toString() : null,
-            offeredCodes: offered && offered.size > 0 ? offered : null,
-            creditLimit: limit,
-        };
-    });
-
-    if (gpaMissing) {
-        notes.push("The student's GPA is missing, so the standard credit-hour limit was used.");
-    }
-
     const records = await AcademicRecord.find({ student: student._id }).populate<{
         course: PopulatedCourse | null;
     }>("course", "courseCode");
@@ -162,24 +148,74 @@ export async function loadPlanningContext(
             everFailed.add(record.course.courseCode);
         }
     }
+    const outstandingFailed = (code: string) => everFailed.has(code) && !satisfied.has(code);
 
-    // The plan places the courses the student failed and has not passed since,
-    // each in the next Winter, Spring or Summer term that offers it.
     const catalogue = await Course.find();
+    const faculties = FACULTIES_BY_MAJOR[student.student.major] ?? [];
+
+    const notes: string[] = [];
+    let gpaMissing = false;
+
+    const terms: PlanTermSlot[] = slots.map((slot) => {
+        // The shell: the student's regular courses for this semester. The
+        // Summer after semester 8 has none.
+        const fixedCourses =
+            slot.season === "Summer"
+                ? []
+                : catalogue
+                      .filter(
+                          (course) =>
+                              course.recommendedSemester === slot.semester &&
+                              faculties.includes(course.faculty) &&
+                              !satisfied.has(course.courseCode) &&
+                              !outstandingFailed(course.courseCode),
+                      )
+                      .map((course) => toPlanCourse(course, false))
+                      .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+        const fixedCredits = fixedCourses.reduce((sum, course) => sum + course.creditHours, 0);
+
+        // Duplicates are possible in the term list; prefer the one with offerings.
+        const matches = configuredTerms
+            .filter((term) => term.season === slot.season && term.academicYear === slot.academicYear)
+            .sort(
+                (a, b) =>
+                    (offeredCodesByTerm.get(b._id.toString())?.size ?? 0) -
+                    (offeredCodesByTerm.get(a._id.toString())?.size ?? 0),
+            );
+        const term = matches[0];
+        const offered = term ? offeredCodesByTerm.get(term._id.toString()) : undefined;
+
+        // Each term gets the allowance of the semester the student is in then,
+        // and never less than that semester's own regular load.
+        const { limit: allowance, gpaMissing: missing } = creditLimit(student, slot.semester);
+        gpaMissing ||= missing;
+        const limit = Math.max(allowance, fixedCredits);
+        if (fixedCredits > allowance) {
+            notes.push(
+                `Semester ${slot.semester}'s regular courses add up to ${fixedCredits} credit hours, above the ${allowance}-hour allowance, so its limit is ${fixedCredits}.`,
+            );
+        }
+
+        return {
+            key: termKey(slot.season, slot.academicYear),
+            season: slot.season,
+            academicYear: slot.academicYear,
+            semester: slot.semester,
+            termId: term ? term._id.toString() : null,
+            offeredCodes: offered && offered.size > 0 ? offered : null,
+            creditLimit: limit,
+            fixedCourses,
+        };
+    });
+
+    if (gpaMissing) {
+        notes.push("The student's GPA is missing, so the standard credit-hour limit was used.");
+    }
+
+    // The courses the advisor places: failed and not passed since.
     const remaining: PlanCourse[] = catalogue
-        .filter(
-            (course) => everFailed.has(course.courseCode) && !satisfied.has(course.courseCode),
-        )
-        .map((course) => ({
-            courseCode: course.courseCode,
-            courseName: course.courseName,
-            creditHours: course.creditHours,
-            courseType: course.courseType,
-            prerequisites: course.prerequisites ?? [],
-            recommendedSemester: course.recommendedSemester,
-            offeringSeason: course.offeringSeason,
-            failed: everFailed.has(course.courseCode),
-        }))
+        .filter((course) => outstandingFailed(course.courseCode))
+        .map((course) => toPlanCourse(course, true))
         .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
     return {

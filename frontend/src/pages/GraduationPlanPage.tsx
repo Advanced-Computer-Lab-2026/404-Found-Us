@@ -20,7 +20,6 @@ import {
     IconAlertTriangle,
     IconArrowsExchange,
     IconChevronLeft,
-    IconDownload,
     IconRefresh,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -33,13 +32,13 @@ import {
     saveGraduationPlan,
     type GraduationPlan,
     type GraduationPlanResponse,
-    type PlanStudent,
     type PlanTerm,
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
 
-const TOAST_MS = 8000;
+// Long enough to read a few warnings; each one can still be closed sooner.
+const TOAST_MS = 15000;
 
 interface Toast {
     id: number;
@@ -57,6 +56,14 @@ function formatDateTime(value: string): string {
         hour: "numeric",
         minute: "2-digit",
     });
+}
+
+/** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
+function termTitle(term: PlanTerm): string {
+    if (typeof term.semester !== "number") return term.season;
+    return term.season === "Summer"
+        ? `Summer · after semester ${term.semester}`
+        : `Semester ${term.semester} · ${term.season}`;
 }
 
 function loadColor(term: PlanTerm): string {
@@ -133,7 +140,7 @@ function CourseLine({
     reason,
 }: {
     course: PlannedCourse;
-    children: React.ReactNode;
+    children?: React.ReactNode;
     reason?: string;
 }) {
     return (
@@ -146,6 +153,15 @@ function CourseLine({
                     <Text fz={14} c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} h
                     </Text>
+                    {course.fixed ? (
+                        <Badge color="gray" variant="light" size="md">
+                            Regular
+                        </Badge>
+                    ) : (
+                        <Badge color="red" variant="light" size="md">
+                            Failed
+                        </Badge>
+                    )}
                 </Group>
                 <Text fz={14} c="dimmed" truncate>
                     {course.courseName}
@@ -180,7 +196,7 @@ function TermColumn({
                 <Box>
                     <Group justify="space-between" align="baseline">
                         <Text fz={20} fw={700}>
-                            {term.season}
+                            {termTitle(term)}
                         </Text>
                         <Text fz={15} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
                             {term.totalCredits} / {term.creditLimit} h
@@ -207,14 +223,17 @@ function TermColumn({
                     <Stack gap={0}>
                         {term.courses.map((course) => (
                             <CourseLine key={course.courseCode} course={course}>
-                                <MoveMenu
-                                    course={course}
-                                    currentTerm={term.key}
-                                    terms={terms}
-                                    disabled={busy}
-                                    label="Move"
-                                    onMove={(key) => onMove(course.courseCode, key)}
-                                />
+                                {/* Regular semester courses stay where they are. */}
+                                {!course.fixed && (
+                                    <MoveMenu
+                                        course={course}
+                                        currentTerm={term.key}
+                                        terms={terms}
+                                        disabled={busy}
+                                        label="Move"
+                                        onMove={(key) => onMove(course.courseCode, key)}
+                                    />
+                                )}
                             </CourseLine>
                         ))}
                     </Stack>
@@ -256,18 +275,6 @@ function UnassignedPanel({
             </SimpleGrid>
         </Paper>
     );
-}
-
-function exportPlan(student: PlanStudent, plan: GraduationPlan) {
-    const blob = new Blob([JSON.stringify({ student, ...plan }, null, 2)], {
-        type: "application/json",
-    });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `graduation-plan-${student.studentId}.json`;
-    link.click();
-    URL.revokeObjectURL(url);
 }
 
 /** Req 103: an advisor places every remaining course in the next three terms. */
@@ -351,9 +358,12 @@ export function GraduationPlanPage() {
         });
     }
 
-    function handleRegenerate() {
+    // Takes every failed course back out of the terms, for the advisor to assign again.
+    function handleClearAll() {
+        if (!data) return;
+        const placements = placementsOf(data.plan).map((p) => ({ ...p, termKey: null }));
         void run(async () => {
-            apply(await previewGraduationPlan(studentId));
+            apply(await previewGraduationPlan(studentId, placements));
             setDirty(true);
         });
     }
@@ -407,7 +417,7 @@ export function GraduationPlanPage() {
                 subtitle={
                     data
                         ? `${data.student.fullName} · ${data.student.studentId} · ${data.student.major} semester ${data.student.currentSemester}`
-                        : "Failed courses in the next Winter, Spring and Summer terms"
+                        : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
@@ -470,20 +480,12 @@ export function GraduationPlanPage() {
                                           : "Not saved"}
                                 </Text>
                                 <Button
-                                    variant="subtle"
-                                    color="gray"
-                                    leftSection={<IconDownload size={18} />}
-                                    onClick={() => exportPlan(data.student, plan)}
-                                >
-                                    JSON
-                                </Button>
-                                <Button
                                     variant="light"
                                     leftSection={<IconRefresh size={18} />}
-                                    disabled={busy}
-                                    onClick={handleRegenerate}
+                                    disabled={busy || plan.summary.assignedCourses === 0}
+                                    onClick={handleClearAll}
                                 >
-                                    Regenerate
+                                    Clear all
                                 </Button>
                                 <Button
                                     color="brand"

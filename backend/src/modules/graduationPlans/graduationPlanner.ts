@@ -1,6 +1,8 @@
 /**
- * Req 103: place every remaining course in the next Winter, Spring or Summer
- * term. Pure functions only; graduationPlanData.ts loads the inputs.
+ * Req 103: the graduation plan of an 8th-semester student. Each term already
+ * holds the student's regular courses for that semester; the plan places the
+ * failed courses around them. Pure functions only; graduationPlanData.ts loads
+ * the inputs.
  */
 
 export const PLAN_SEASONS = ["Winter", "Spring", "Summer"] as const;
@@ -22,6 +24,7 @@ export interface PlanTermSlot {
     key: string;
     season: PlanSeason;
     academicYear: string;
+    semester: number;
     termId: string | null;
     /**
      * Codes with a published offering in this term, or null when the term has
@@ -29,6 +32,8 @@ export interface PlanTermSlot {
      */
     offeredCodes: Set<string> | null;
     creditLimit: number;
+    /** The student's regular courses for this semester. They are not moved. */
+    fixedCourses: PlanCourse[];
 }
 
 export interface PlanningInput {
@@ -45,12 +50,15 @@ export type Placements = Map<string, string | null>;
 export interface PlannedCourse extends PlanCourse {
     /** Term keys this course could go in, for the advisor's "move to" menu. */
     offeredIn: string[];
+    /** A regular course of that semester rather than a failed course to place. */
+    fixed: boolean;
 }
 
 export interface PlanTermResult {
     key: string;
     season: PlanSeason;
     academicYear: string;
+    semester: number;
     termId: string | null;
     offeringsSource: "offerings" | "catalogue";
     creditLimit: number;
@@ -89,43 +97,49 @@ function nextAcademicYear(academicYear: string): string {
     return `${start! + 1}/${start! + 2}`;
 }
 
-/**
- * The next Winter, Spring and Summer terms after the active one, in order.
- * An academic year runs Winter, then Spring, then Summer.
- */
-export function nextPlanningSlots(
-    activeSeason: PlanSeason,
-    activeAcademicYear: string,
-): { season: PlanSeason; academicYear: string }[] {
-    const slots: { season: PlanSeason; academicYear: string }[] = [];
-    let index = PLAN_SEASONS.indexOf(activeSeason);
-    let academicYear = activeAcademicYear;
+export interface PlanningSlot {
+    season: PlanSeason;
+    academicYear: string;
+    /** The student's semester in that term; the Summer counts as after semester 8. */
+    semester: number;
+}
 
-    while (slots.length < PLAN_SEASONS.length) {
-        index += 1;
-        if (index === PLAN_SEASONS.length) {
-            index = 0;
-            academicYear = nextAcademicYear(academicYear);
-        }
-        slots.push({ season: PLAN_SEASONS[index]!, academicYear });
-    }
-    return slots;
+/**
+ * Semester 8 is the bachelor thesis and offers no courses, so a graduation
+ * plan uses the Summer after it, then semester 9 (Winter) and semester 10
+ * (Spring). An academic year runs Winter, then Spring, then Summer, so that
+ * Summer closes the active academic year.
+ */
+export function graduationPlanningSlots(activeAcademicYear: string): PlanningSlot[] {
+    const following = nextAcademicYear(activeAcademicYear);
+    return [
+        { season: "Summer", academicYear: activeAcademicYear, semester: 8 },
+        { season: "Winter", academicYear: following, semester: 9 },
+        { season: "Spring", academicYear: following, semester: 10 },
+    ];
 }
 
 export function termKey(season: string, academicYear: string): string {
     return `${season} ${academicYear}`;
 }
 
+/**
+ * A term's published offerings decide when it has any. Otherwise the
+ * catalogue season does, and a Summer term repeats the courses of its academic
+ * year's Winter and Spring semesters, for every year's students.
+ */
 export function isOffered(course: PlanCourse, term: PlanTermSlot): boolean {
-    return term.offeredCodes
-        ? term.offeredCodes.has(course.courseCode)
-        : course.offeringSeason === term.season;
+    if (term.offeredCodes) return term.offeredCodes.has(course.courseCode);
+    if (term.season === "Summer") {
+        return ["Winter", "Spring", "Summer"].includes(course.offeringSeason);
+    }
+    return course.offeringSeason === term.season;
 }
 
-/** How many remaining courses wait on this one, directly or further down the chain. */
-function chainDepths(remaining: PlanCourse[]): Map<string, number> {
+/** How many planned courses wait on this one, directly or further down the chain. */
+function chainDepths(remaining: PlanCourse[], fixed: PlanCourse[]): Map<string, number> {
     const dependents = new Map<string, string[]>();
-    for (const course of remaining) {
+    for (const course of [...remaining, ...fixed]) {
         for (const prerequisite of course.prerequisites) {
             const list = dependents.get(prerequisite) ?? [];
             list.push(course.courseCode);
@@ -158,7 +172,10 @@ function chainDepths(remaining: PlanCourse[]): Map<string, number> {
  * the curriculum order.
  */
 export function proposePlacements(input: PlanningInput): Placements {
-    const depths = chainDepths(input.remaining);
+    const depths = chainDepths(
+        input.remaining,
+        input.terms.flatMap((term) => term.fixedCourses),
+    );
     const ordered = [...input.remaining].sort(
         (a, b) =>
             (depths.get(b.courseCode) ?? 0) - (depths.get(a.courseCode) ?? 0) ||
@@ -172,8 +189,9 @@ export function proposePlacements(input: PlanningInput): Placements {
     const done = new Set(input.satisfied);
 
     for (const term of input.terms) {
-        let credits = 0;
-        const placedHere: string[] = [];
+        // The term's regular courses take their share of the allowance first.
+        let credits = term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0);
+        const placedHere = term.fixedCourses.map((c) => c.courseCode);
 
         for (const course of ordered) {
             if (placements.get(course.courseCode) !== null) continue;
@@ -193,6 +211,27 @@ export function proposePlacements(input: PlanningInput): Placements {
     return placements;
 }
 
+/** Where each regular course sits, by term index. */
+function fixedIndexes(input: PlanningInput): Map<string, number> {
+    const indexes = new Map<string, number>();
+    input.terms.forEach((term, index) => {
+        for (const course of term.fixedCourses) indexes.set(course.courseCode, index);
+    });
+    return indexes;
+}
+
+function availableBefore(
+    code: string,
+    index: number,
+    input: PlanningInput,
+    placementIndex: Map<string, number>,
+    fixedIndex: Map<string, number>,
+): boolean {
+    if (input.satisfied.has(code)) return true;
+    const at = placementIndex.get(code) ?? fixedIndex.get(code);
+    return at !== undefined && at < index;
+}
+
 function listTerms(keys: string[]): string {
     if (keys.length <= 1) return keys.join("");
     return `${keys.slice(0, -1).join(", ")} or ${keys[keys.length - 1]}`;
@@ -203,6 +242,7 @@ function unassignedReason(
     course: PlanCourse,
     input: PlanningInput,
     placementIndex: Map<string, number>,
+    fixedIndex: Map<string, number>,
     termCredits: Map<string, number>,
 ): string {
     const missing = course.prerequisites.find(
@@ -218,11 +258,9 @@ function unassignedReason(
     }
 
     const readyIndexes = offeredIndexes.filter((index) =>
-        course.prerequisites.every((code) => {
-            if (input.satisfied.has(code)) return true;
-            const placed = placementIndex.get(code);
-            return placed !== undefined && placed < index;
-        }),
+        course.prerequisites.every((code) =>
+            availableBefore(code, index, input, placementIndex, fixedIndex),
+        ),
     );
     if (readyIndexes.length === 0) {
         const blocking = course.prerequisites.find((code) => !input.satisfied.has(code))!;
@@ -266,6 +304,7 @@ export function evaluatePlan(
         placementIndex.set(code, index);
     }
 
+    const fixedIndex = fixedIndexes(input);
     const byCode = new Map(input.remaining.map((course) => [course.courseCode, course]));
     for (const code of placements.keys()) {
         if (!byCode.has(code)) {
@@ -284,19 +323,43 @@ export function evaluatePlan(
         key: term.key,
         season: term.season,
         academicYear: term.academicYear,
+        semester: term.semester,
         termId: term.termId,
         offeringsSource: term.offeredCodes ? "offerings" : "catalogue",
         creditLimit: term.creditLimit,
-        totalCredits: 0,
-        courses: [],
+        totalCredits: term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0),
+        courses: term.fixedCourses.map((course) => ({
+            ...course,
+            offeredIn: [term.key],
+            fixed: true,
+        })),
     }));
+
+    // A regular course still needs its prerequisites before its semester; a
+    // failed one has to be placed in an earlier term.
+    input.terms.forEach((term, index) => {
+        for (const course of term.fixedCourses) {
+            for (const prerequisite of course.prerequisites) {
+                if (availableBefore(prerequisite, index, input, placementIndex, fixedIndex)) {
+                    continue;
+                }
+                violations.push({
+                    courseCode: course.courseCode,
+                    termKey: term.key,
+                    message: byCode.has(prerequisite)
+                        ? `${course.courseCode} needs ${prerequisite} in an earlier term.`
+                        : `${course.courseCode} needs ${prerequisite}, which the student has not passed.`,
+                });
+            }
+        }
+    });
 
     for (const course of input.remaining) {
         const index = placementIndex.get(course.courseCode);
         if (index === undefined) continue;
         const term = input.terms[index]!;
         const result = terms[index]!;
-        result.courses.push({ ...course, offeredIn: offeredIn(course) });
+        result.courses.push({ ...course, offeredIn: offeredIn(course), fixed: false });
         result.totalCredits += course.creditHours;
 
         if (!isOffered(course, term)) {
@@ -308,9 +371,7 @@ export function evaluatePlan(
         }
 
         for (const prerequisite of course.prerequisites) {
-            if (input.satisfied.has(prerequisite)) continue;
-            const prerequisiteIndex = placementIndex.get(prerequisite);
-            if (prerequisiteIndex === undefined || prerequisiteIndex >= index) {
+            if (!availableBefore(prerequisite, index, input, placementIndex, fixedIndex)) {
                 violations.push({
                     courseCode: course.courseCode,
                     termKey: term.key,
@@ -323,7 +384,9 @@ export function evaluatePlan(
     }
 
     for (const term of terms) {
-        term.courses.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+        term.courses.sort(
+            (a, b) => Number(b.fixed) - Number(a.fixed) || a.courseCode.localeCompare(b.courseCode),
+        );
         if (term.totalCredits > term.creditLimit) {
             violations.push({
                 courseCode: null,
@@ -339,7 +402,8 @@ export function evaluatePlan(
         .map((course) => ({
             ...course,
             offeredIn: offeredIn(course),
-            reason: unassignedReason(course, input, placementIndex, termCredits),
+            fixed: false,
+            reason: unassignedReason(course, input, placementIndex, fixedIndex, termCredits),
         }))
         .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
@@ -349,7 +413,8 @@ export function evaluatePlan(
         academicYears[term.academicYear]![term.season] = term.courses;
     }
 
-    const assigned = terms.flatMap((term) => term.courses);
+    // The summary is about the failed courses; regular courses are always there.
+    const assigned = terms.flatMap((term) => term.courses).filter((course) => !course.fixed);
     return {
         terms,
         academicYears,
