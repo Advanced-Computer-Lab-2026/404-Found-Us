@@ -194,9 +194,10 @@ export function StudentDetailsPage() {
                 Transcript
             </Button>
 
-            {/* Req 103: only the student's own advisor creates their graduation plan */}
+            {/* Req 103: the student's own advisor plans it, in the 8th semester */}
             {currentUser?.role === "Advisor" &&
-                student.assignedAdvisor?.id === currentUser.id && (
+                student.assignedAdvisor?.id === currentUser.id &&
+                student.currentSemester === 8 && (
                 <Button
                     variant="light"
                     color="brand"

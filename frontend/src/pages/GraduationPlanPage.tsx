@@ -146,11 +146,6 @@ function CourseLine({
                     <Text fz={14} c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} h
                     </Text>
-                    {course.failed && (
-                        <Badge color="red" variant="light" size="md">
-                            Repeat
-                        </Badge>
-                    )}
                 </Group>
                 <Text fz={14} c="dimmed" truncate>
                     {course.courseName}
@@ -412,7 +407,7 @@ export function GraduationPlanPage() {
                 subtitle={
                     data
                         ? `${data.student.fullName} · ${data.student.studentId} · ${data.student.major} semester ${data.student.currentSemester}`
-                        : "Next Winter, Spring and Summer terms"
+                        : "Failed courses in the next Winter, Spring and Summer terms"
                 }
             />
 
@@ -442,13 +437,10 @@ export function GraduationPlanPage() {
                             <Group gap={28} wrap="wrap">
                                 <Box>
                                     <Text fz={14} c="dimmed">
-                                        Assigned
+                                        Failed courses placed
                                     </Text>
                                     <Text fz={22} fw={700}>
-                                        {plan.summary.assignedCourses} / {plan.summary.remainingCourses}{" "}
-                                        <Text span fz={15} fw={500} c="dimmed">
-                                            courses
-                                        </Text>
+                                        {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
                                     </Text>
                                 </Box>
                                 <Box>

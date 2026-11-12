@@ -86,27 +86,52 @@ describe("Graduation plans (Req 103)", () => {
         });
 
         const done = await makeCourse("DMET 800", "Winter", 4);
-        const failedOnce = await makeCourse("DMET 801", "Spring", 4);
-        await makeCourse("DMET 901", "Winter", 4, ["DMET 800"]);
-        await makeCourse("DMET 1001", "Spring", 4, ["DMET 901"]);
-        await makeCourse("DMET 1002", "Spring", 4);
-        // Another major's course and an elective are not "remaining".
-        await makeCourse("CSEN 999", "Spring", 4, [], "CSEN");
-        await Course.create({
-            courseCode: "ELEC 9",
-            courseName: "Elective",
-            creditHours: 4,
-            courseType: "elective",
-            faculty: "CSEN/DMET",
-            recommendedSemester: 9,
-            offeringSeason: "Winter",
-            prerequisites: [],
-        });
+        const failed = await Promise.all([
+            makeCourse("DMET 801", "Spring", 4),
+            makeCourse("DMET 901", "Winter", 4, ["DMET 800"]),
+            makeCourse("DMET 1001", "Spring", 4, ["DMET 901"]),
+            makeCourse("DMET 1002", "Spring", 4),
+        ]);
+        // Failed once but passed since, so it no longer needs a place.
+        const passedOnRepeat = await makeCourse("DMET 802", "Spring", 4);
+        // Never taken: the plan only covers failed courses.
+        await makeCourse("DMET 1003", "Spring", 4);
 
+        const previous = await AcademicTerm.create({
+            name: "Winter 2025",
+            academicYear: "2025/2026",
+            season: "Winter",
+        });
         await AcademicRecord.create([
             { student: student._id, course: done._id, term: current._id, status: "completed", grade: "B" },
-            { student: student._id, course: failedOnce._id, term: current._id, status: "failed", grade: "F" },
+            ...failed.map((course) => ({
+                student: student._id,
+                course: course._id,
+                term: current._id,
+                status: "failed" as const,
+                grade: "F",
+            })),
+            { student: student._id, course: passedOnRepeat._id, term: previous._id, status: "failed", grade: "F" },
+            { student: student._id, course: passedOnRepeat._id, term: current._id, status: "completed", grade: "C" },
         ]);
+
+        // Only 8th-semester students get a graduation plan.
+        await User.create({
+            email: "plan.junior@student.guc.edu.eg",
+            password,
+            fullName: "Junior Student",
+            role: "Advising Student",
+            student: {
+                studentId: "61-77002",
+                studentType: "Advising",
+                major: "DMET",
+                currentSemester: 7,
+                academicStanding: "Good Academic Standing",
+                gpa: 2.0,
+                assignedAdvisorId: ownAdvisor!._id,
+                workflow: { status: "Processed" },
+            },
+        });
 
         // Spring has published offerings that leave DMET 1002 out.
         const spring = await AcademicTerm.create({
@@ -265,6 +290,25 @@ describe("Graduation plans (Req 103)", () => {
         const advisor = await login("plan.advisor@guc.edu.eg");
         expect((await advisor.get("/api/graduation-plans/students/00-00000")).status).toBe(404);
         expect((await request(app).get(`/api/graduation-plans/students/${STUDENT_ID}`)).status).toBe(401);
+    });
+
+    it("plans only the courses the student failed and has not passed since", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const res = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+
+        const planned = [
+            ...res.body.plan.terms.flatMap((t: { courses: { courseCode: string }[] }) => t.courses),
+            ...res.body.plan.unassigned,
+        ].map((c: { courseCode: string }) => c.courseCode);
+        expect(planned.sort()).toEqual(["DMET 1001", "DMET 1002", "DMET 801", "DMET 901"]);
+        expect(res.body.plan.summary.remainingCourses).toBe(4);
+    });
+
+    it("is only for students in their 8th semester", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const res = await advisor.get("/api/graduation-plans/students/61-77002");
+        expect(res.status).toBe(409);
+        expect(res.body.error).toBe("Graduation plans are only for students in their 8th semester");
     });
 
     it("refuses when there is no active Winter, Spring or Summer term", async () => {

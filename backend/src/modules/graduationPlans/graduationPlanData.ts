@@ -15,17 +15,8 @@ import {
     type PlanningInput,
 } from "./graduationPlanner.js";
 
-/**
- * Course.faculty says which curriculum a course belongs to. "Common" courses
- * are shared by both majors; "CSEN" courses are Computer Science only.
- */
-const FACULTIES_BY_MAJOR: Record<"CS" | "DMET", string[]> = {
-    CS: ["Common", "CS", "CSEN", "CSEN/DMET"],
-    DMET: ["Common", "DMET", "CSEN/DMET"],
-};
-
-// Students pick electives from a pool, so they are not "remaining" courses.
-const EXCLUDED_COURSE_TYPES = new Set(["elective"]);
+// Graduation plans are made in the student's 8th semester.
+const GRADUATION_PLAN_SEMESTER = 8;
 
 export class PlanningRefusal extends Error {
     constructor(
@@ -83,6 +74,13 @@ export async function loadPlanningContext(
         throw new PlanningRefusal(
             403,
             "You can only create graduation plans for students assigned to you",
+        );
+    }
+
+    if (student.student.currentSemester !== GRADUATION_PLAN_SEMESTER) {
+        throw new PlanningRefusal(
+            409,
+            "Graduation plans are only for students in their 8th semester",
         );
     }
 
@@ -165,14 +163,12 @@ export async function loadPlanningContext(
         }
     }
 
+    // The plan places the courses the student failed and has not passed since,
+    // each in the next Winter, Spring or Summer term that offers it.
     const catalogue = await Course.find();
-    const faculties = FACULTIES_BY_MAJOR[student.student.major] ?? [];
     const remaining: PlanCourse[] = catalogue
         .filter(
-            (course) =>
-                faculties.includes(course.faculty) &&
-                !EXCLUDED_COURSE_TYPES.has(course.courseType) &&
-                !satisfied.has(course.courseCode),
+            (course) => everFailed.has(course.courseCode) && !satisfied.has(course.courseCode),
         )
         .map((course) => ({
             courseCode: course.courseCode,
