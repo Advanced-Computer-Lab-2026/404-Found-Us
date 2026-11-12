@@ -16,7 +16,8 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconEdit, IconPlus } from "@tabler/icons-react";
+import { IconArrowLeft, IconEdit, IconPlus } from "@tabler/icons-react";
+import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { createTerm, listTerms, updateTerm, type Term, type TermInput, TERM_SEASONS } from "../api/terms.ts";
 import { ApiError } from "../api/client.ts";
@@ -107,6 +108,7 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 export function TermManagementPage() {
+    const navigate = useNavigate();
     const [terms, setTerms] = useState<Term[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
@@ -207,10 +209,21 @@ export function TermManagementPage() {
     }
 
     const header = (
-        <AppHeader
-            title="Academic terms"
-            subtitle="Manage term dates, teaching periods and deadlines"
-        />
+        <>
+            <AppHeader
+                title="Academic terms"
+                subtitle="Manage term dates, teaching periods and deadlines"
+            />
+            <Button
+                variant="subtle"
+                color="gray"
+                leftSection={<IconArrowLeft size={16} />}
+                w="fit-content"
+                onClick={() => navigate(-1)}
+            >
+                Back
+            </Button>
+        </>
     );
 
     if (!terms) {

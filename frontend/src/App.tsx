@@ -30,6 +30,7 @@ import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
+import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -88,6 +89,7 @@ export function App() {
                         element={<AdvisorAssignmentPage />}
                     />
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                    <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
                     <Route

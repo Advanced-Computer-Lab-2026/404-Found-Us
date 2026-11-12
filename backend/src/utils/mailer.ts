@@ -100,6 +100,70 @@ function escapeHtml(value: string): string {
         .replaceAll(">", "&gt;");
 }
 
+function advisingDeadlineReminderEmailHtml(
+    fullName: string,
+    intro: string,
+    students: readonly string[],
+    more: number,
+): string {
+    const items = students
+        .map((line) => `<li style="margin:0 0 6px;">${escapeHtml(line)}</li>`)
+        .join("");
+    const moreLine =
+        more > 0
+            ? `<p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#555;">and ${more} more. Open the portal to see the full list.</p>`
+            : "";
+
+    return `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="496" cellspacing="0" cellpadding="0" style="max-width:496px;width:100%;background:#ffffff;border-radius:24px;padding:48px;">
+          <tr>
+            <td>
+              <p style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:0.66px;text-transform:uppercase;color:#d6563a;">Reminder</p>
+              <p style="margin:0 0 6px;font-size:28px;font-weight:600;line-height:1.2;color:#151515;">The advising deadline is approaching</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#555;">Dear ${escapeHtml(fullName)},</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#555;">${escapeHtml(intro)}</p>
+              <ul style="margin:0 0 16px;padding-left:20px;font-size:14px;line-height:1.5;color:#555;">${items}</ul>
+              ${moreLine}
+            </td>
+          </tr>
+        </table>
+        <p style="margin:24px 0 0;font-size:12px;color:#80858e;">German University in Cairo</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`;
+}
+
+/** Req 121: the email half of the advising deadline reminder. */
+export async function sendAdvisingDeadlineReminderEmail(input: {
+    to: string;
+    fullName: string;
+    intro: string;
+    students: readonly string[];
+    more: number;
+}): Promise<void> {
+    const list = input.students.map((line) => `- ${line}`).join("\n");
+    const moreText = input.more > 0 ? `\n...and ${input.more} more.` : "";
+
+    await sendMail({
+        to: input.to,
+        subject: "Reminder: the advising deadline is approaching",
+        text: `Dear ${input.fullName},\n\n${input.intro}\n\n${list}${moreText}`,
+        html: advisingDeadlineReminderEmailHtml(
+            input.fullName,
+            input.intro,
+            input.students,
+            input.more,
+        ),
+    });
+}
+
 function advisorStatusEmailHtml(
     fullName: string,
     added: boolean,
