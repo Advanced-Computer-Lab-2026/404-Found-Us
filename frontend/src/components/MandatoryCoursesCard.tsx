@@ -114,7 +114,7 @@ export function MandatoryCoursesCard({
                     No mandatory-course candidates
                 </Text>
                 <Text size="sm" c="dimmed">
-                    No outstanding failed or unattended courses remain after approved removals.
+                    Mandatory courses have been taken or an approved removal request was made.
                 </Text>
             </Stack>
         );
@@ -168,13 +168,17 @@ export function MandatoryCoursesCard({
                     (addingCourseId !== null && addingCourseId !== course.courseId)
                 }
                 styles={{
-                    root: selected
-                        ? {
-                              backgroundColor: "#eaf2ff",
-                              color: "#527cb5",
-                              opacity: 1,
-                          }
-                        : undefined,
+                    root: {
+                        minWidth: 96,
+                        justifyContent: "center",
+                        ...(selected
+                            ? {
+                                  backgroundColor: "#eaf2ff",
+                                  color: "#527cb5",
+                                  opacity: 1,
+                              }
+                            : {}),
+                    },
                 }}
                 onClick={() => onAdd(course.courseId)}
                 aria-label={

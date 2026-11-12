@@ -52,12 +52,21 @@ export function AdvisingScheduleWorkflowHeader({
             <Title order={1} size="h2" mt={8}>
                 Create advising schedule.
             </Title>
-            <Text c="dimmed" size="sm">
-                Build this student&apos;s schedule in three quick steps.
-            </Text>
-            <Group justify="space-between" mt="lg" gap="md" wrap="wrap">
+            <Group
+                justify="space-between"
+                mt="lg"
+                gap="md"
+                wrap="wrap"
+                px="md"
+                py="sm"
+                style={{
+                    background: "var(--mantine-color-brand-0)",
+                    border: "1px solid var(--mantine-color-brand-2)",
+                    borderRadius: 12,
+                }}
+            >
                 <Group gap="sm" wrap="nowrap">
-                    <Avatar color="brand" radius="xl" size={46}>
+                    <Avatar color="brand" radius="xl" size={40}>
                         {initials}
                     </Avatar>
                     <Box>

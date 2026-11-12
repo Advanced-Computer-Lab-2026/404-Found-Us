@@ -28,9 +28,6 @@ function layoutHeader(path: string): { title: string; subtitle: string } | undef
     if (/^\/advising-students\/[^/]+\/draft-schedule$/.test(path)) {
         return { title: "Advising Draft Builder", subtitle: "Build a student's draft schedule" };
     }
-    if (/^\/advising-students\/[^/]+\/advising-schedule\/slots$/.test(path)) {
-        return { title: "Select Schedule Slots", subtitle: "Assign meeting times to selected courses" };
-    }
 }
 
 export function AppLayout() {

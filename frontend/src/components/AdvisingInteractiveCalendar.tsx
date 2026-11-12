@@ -224,9 +224,6 @@ export function AdvisingInteractiveCalendar({
     }
     return (
         <Box>
-            <Text size="sm" fw={700} mb={6}>
-                Weekly timetable
-            </Text>
             {unmatched.length > 0 && (
                 <Alert
                     color="yellow"

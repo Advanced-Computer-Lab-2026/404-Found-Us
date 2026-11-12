@@ -26,7 +26,6 @@ import {
     IconX,
     IconDeviceFloppy,
     IconArrowRight,
-    IconCircleCheck,
     IconAlertTriangle,
 } from "@tabler/icons-react";
 
@@ -58,31 +57,6 @@ const statusLabels = {
     ready_for_review: "Ready for Student Review",
     processed: "Processed",
 };
-
-function formatSavedTime(value: string): string {
-    const date = new Date(value);
-
-    if (Number.isNaN(date.getTime())) {
-        return "Saved time unavailable";
-    }
-
-    const time = date.toLocaleTimeString([], {
-        hour: "numeric",
-        minute: "2-digit",
-    });
-
-    if (date.toDateString() === new Date().toDateString()) {
-        return `Saved at ${time}`;
-    }
-
-    const day = date.toLocaleDateString([], {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-
-    return `Saved ${day} at ${time}`;
-}
 
 interface AdvisingCourseSelectionPageProps {
     // Supply the actual slot-selection path from the router when it is available.
@@ -523,12 +497,6 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                 ? "Choose additional courses"
                                                 : "Start with mandatory courses"}
                                         </Title>
-
-                                        <Text size="sm" c="dimmed" mt={4}>
-                                            {activeTab === "additional"
-                                                ? "Add eligible courses within the remaining credit allowance."
-                                                : "Failed and unattended courses must be addressed first."}
-                                        </Text>
                                     </Box>
 
                                     {isReadOnly ? (
@@ -895,14 +863,18 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                                                                                     null
                                                                                                             }
                                                                                                             styles={{
-                                                                                                                root: course.isAdded
-                                                                                                                    ? {
-                                                                                                                          backgroundColor:
-                                                                                                                              "#eaf2ff",
-                                                                                                                          color: "#527cb5",
-                                                                                                                          opacity: 1,
-                                                                                                                      }
-                                                                                                                    : undefined,
+                                                                                                                root: {
+                                                                                                                    minWidth: 96,
+                                                                                                                    justifyContent: "center",
+                                                                                                                    ...(course.isAdded
+                                                                                                                        ? {
+                                                                                                                              backgroundColor:
+                                                                                                                                  "#eaf2ff",
+                                                                                                                              color: "#527cb5",
+                                                                                                                              opacity: 1,
+                                                                                                                          }
+                                                                                                                        : {}),
+                                                                                                                },
                                                                                                             }}
                                                                                                             onClick={() => {
                                                                                                                 void handleAddCourse(
@@ -1006,7 +978,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                         tt="uppercase"
                                                         style={{ letterSpacing: "0.6px" }}
                                                     >
-                                                        Credit allowance
+                                                        Credit hours
                                                     </Text>
                                                 </Group>
 
@@ -1148,9 +1120,9 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                             <Text size="sm" fw={700} lh={1.35}>
                                                                 {course.courseCode}
                                                             </Text>
-                                                            <Text size="xs" c="dimmed" lh={1.35}>
+                                                            <Badge size="sm" variant="light" color="gray">
                                                                 {course.category}
-                                                            </Text>
+                                                            </Badge>
                                                         </Group>
                                                         <Text
                                                             size="sm"
@@ -1236,43 +1208,33 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
 
                                     <Divider />
 
-                                    {!isReadOnly && (
-                                        <>
-                                            <Group gap={8} align="flex-start" wrap="nowrap">
-                                                {additionalLoading ? (
-                                                    <Loader size={16} color="brand" />
-                                                ) : mandatoryOutstanding ||
-                                                  additionalError ||
-                                                  !additionalOptions ? (
-                                                    <IconAlertTriangle
-                                                        size={18}
-                                                        color="var(--mantine-color-orange-7)"
-                                                        style={{ flexShrink: 0, marginTop: 2 }}
-                                                    />
-                                                ) : (
-                                                    <IconCircleCheck
-                                                        size={18}
-                                                        color="var(--mantine-color-green-7)"
-                                                        style={{ flexShrink: 0, marginTop: 2 }}
-                                                    />
-                                                )}
-                                                <Text size="sm" c="dimmed">
-                                                    {additionalLoading
-                                                        ? "Checking mandatory courses…"
-                                                        : additionalError || !additionalOptions
-                                                          ? "Mandatory-course checks are unavailable."
-                                                          : mandatoryOutstanding
-                                                            ? "Address the remaining mandatory courses before continuing."
-                                                            : "All mandatory courses are included or have an approved removal."}
-                                                </Text>
-                                            </Group>
-                                            <Divider />
-                                        </>
-                                    )}
-
-                                    <Text size="xs" c="dimmed">
-                                        {formatSavedTime(data.schedule.updatedAt)}
-                                    </Text>
+                                    {!isReadOnly &&
+                                        (additionalLoading ||
+                                            mandatoryOutstanding ||
+                                            additionalError ||
+                                            !additionalOptions) && (
+                                            <>
+                                                <Group gap={8} align="flex-start" wrap="nowrap">
+                                                    {additionalLoading ? (
+                                                        <Loader size={16} color="brand" />
+                                                    ) : (
+                                                        <IconAlertTriangle
+                                                            size={18}
+                                                            color="var(--mantine-color-orange-7)"
+                                                            style={{ flexShrink: 0, marginTop: 2 }}
+                                                        />
+                                                    )}
+                                                    <Text size="sm" c="dimmed">
+                                                        {additionalLoading
+                                                            ? "Checking mandatory courses…"
+                                                            : additionalError || !additionalOptions
+                                                              ? "Mandatory-course checks are unavailable."
+                                                              : "Address the remaining mandatory courses before continuing."}
+                                                    </Text>
+                                                </Group>
+                                                <Divider />
+                                            </>
+                                        )}
 
                                     {!isReadOnly && (
                                         <Stack gap={12}>
@@ -1358,11 +1320,6 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                     {draftError}
                                                 </Alert>
                                             )}
-                                            <Text size="xs" c="dimmed" ta="center">
-                                                {resolvedSlotsPath
-                                                    ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
-                                                    : "Course changes are saved automatically."}
-                                            </Text>
                                         </Stack>
                                     )}
                                 </Stack>

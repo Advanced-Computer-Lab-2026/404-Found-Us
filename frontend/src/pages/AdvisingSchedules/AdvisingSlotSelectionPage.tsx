@@ -18,7 +18,7 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowLeft, IconArrowRight, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconArrowRight, IconSearch, IconTrash } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
@@ -266,7 +266,8 @@ export function AdvisingSlotSelectionPage() {
                         />
                         <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
                             <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
-                                <Group justify="flex-end">
+                                <Group justify="space-between" align="center">
+                                    <Text fw={700}>Advising Students Timetable Creation</Text>
                                     <Button color="dark" onClick={reload} loading={loading}>
                                         Save draft
                                     </Button>
@@ -508,19 +509,10 @@ export function AdvisingSlotSelectionPage() {
                                 </Box>
                             </Box>
                             <Group
-                                justify="space-between"
+                                justify="flex-end"
                                 p="lg"
                                 style={{ borderTop: "1px solid #E5E7EB" }}
                             >
-                                <Button
-                                    variant="default"
-                                    leftSection={<IconArrowLeft size={16} />}
-                                    onClick={() =>
-                                        navigate(`${workflowBase}/courses${workflowQuery}`)
-                                    }
-                                >
-                                    Back to course selection
-                                </Button>
                                 <Button
                                     color="dark"
                                     rightSection={<IconArrowRight size={16} />}
