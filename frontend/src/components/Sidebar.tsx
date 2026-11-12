@@ -1,3 +1,4 @@
+
 import { useState, type ComponentType } from "react";
 import { NavLink as RouterNavLink, useLocation, useNavigate } from "react-router";
 import {
@@ -59,78 +60,39 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
 ];
 
-
-
-
-
 const ADMIN_MENU_ITEMS: NavItem[] = [
     {
         label: "Term Management",
         to: "/academicterm",
         icon: IconCalendar,
     },
-    
-        {
+    {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
     },
-
     { label: "Student Directory", to: "/students", icon: IconList },
     {
-    label: "User Management",
-    to: "/user-management",
-    icon: IconUsers,
-},
-
+        label: "User Management",
+        to: "/user-management",
+        icon: IconUsers,
+    },
     {
         label: "Course Offerings",
         to: "/course-offerings",
         icon: IconBook,
     },
-    // {
-    //     label: "Import Courses (CSV)",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    // {
-    //     label: "Duplicate Offerings",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    /*{
-        label: "User Management",
-        to: "/404",
-        icon: IconUsers,
-    },
-
     {
-        label: "Advising Requests",
-        to: "/404",
-        icon: IconArrowsLeftRight,
-    },*/
-
-    {
-         label: "Schedules",
-         to: "/schedule",
-         icon: IconCalendar,
+        label: "Schedules",
+        to: "/schedule",
+        icon: IconCalendar,
     },
-    // {
-    //     label: "Academic Records",
-    //     to: "/404",
-    //     icon: IconCertificate,
-    // },
     {
         label: "Notifications",
         to: "/notifications",
         icon: IconBell,
     },
-    
-
-   
 ];
-
-
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Dashboard", icon: IconLayoutDashboard },
@@ -148,7 +110,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
@@ -156,6 +117,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
@@ -239,10 +201,6 @@ export function Sidebar() {
     };
 
     return (
-        // This wrapper is what the page layout sees: 72px collapsed,
-        // 248px only when pinned. The visible panel inside is absolutely
-        // positioned so hover-expanding overlays the page instead of
-        // pushing it.
         <Box
             className="print-hidden"
             onMouseEnter={() => setHovered(true)}

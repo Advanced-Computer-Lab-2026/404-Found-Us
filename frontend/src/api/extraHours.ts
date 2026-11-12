@@ -1,0 +1,201 @@
+
+import { apiRequest } from "./client.ts";
+
+export type ExtraHoursStatus =
+    | "Pending"
+    | "Approved"
+    | "Rejected"
+    | "Withdrawn";
+
+export interface ExtraHoursCourseLine {
+    course: string;
+    hours: number;
+    isRepeated: boolean;
+    pricePerHour: number;
+    subtotal: number;
+}
+
+export interface ExtraHoursRequest {
+    id: string;
+    status: ExtraHoursStatus;
+    term: string;
+    courses: ExtraHoursCourseLine[];
+    totalHours: number;
+    totalCost: number;
+    eligibilityChecks: {
+        allowance: number;
+        totalAfterRequest: number;
+        graduatingWithinYear: boolean;
+        passed: boolean;
+    };
+    createdAt: string;
+    updatedAt: string;
+}
+
+export interface ExtraHoursInput {
+    studentId: string;
+    termId?: string;
+    graduatingWithinYear: boolean;
+    courses: { courseId: string; hours: number }[];
+}
+
+// Populated information returned to the Coordinator.
+export interface ExtraHoursPerson {
+    _id: string;
+    fullName: string;
+    email: string;
+    student?: {
+        studentId?: string;
+    };
+}
+
+export interface ExtraHoursCourseDetails {
+    _id: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+}
+
+export interface ExtraHoursTermDetails {
+    _id: string;
+    name: string;
+    season?: string;
+    academicYear?: string;
+}
+
+export interface CoordinatorExtraHoursCourse {
+    course: ExtraHoursCourseDetails | string;
+    hours: number;
+    isRepeated: boolean;
+    pricePerHour: number;
+    subtotal: number;
+}
+
+export interface CoordinatorExtraHoursRequest {
+    _id: string;
+    student: ExtraHoursPerson | string;
+    advisor: ExtraHoursPerson | string;
+    term: ExtraHoursTermDetails | string;
+    courses: CoordinatorExtraHoursCourse[];
+    totalHours: number;
+    totalCost: number;
+    eligibilityChecks: {
+        allowance: number;
+        totalAfterRequest: number;
+        graduatingWithinYear: boolean;
+        passed: boolean;
+    };
+    status: ExtraHoursStatus;
+    responseNote?: string;
+    decidedAt?: string;
+    settlementOption?: string;
+    settlementStatus?: string;
+    createdAt: string;
+    updatedAt: string;
+}
+
+// Req 86: Filters available to the Coordinator.
+export interface ExtraHoursRequestFilters {
+    studentId?: string;
+    advisorId?: string;
+    status?: ExtraHoursStatus | "";
+    settlementOption?: string;
+    settlementStatus?: string;
+}
+
+// Req 87: Coordinator's decision input.
+export interface ExtraHoursDecisionInput {
+    decision: "Approved" | "Rejected";
+    responseNote: string;
+}
+
+export const EXTRA_HOURS_STATUS_BADGES: Record<
+    ExtraHoursStatus,
+    { color: string; label: string }
+> = {
+    Pending: { color: "orange", label: "Pending" },
+    Approved: { color: "green", label: "Approved" },
+    Rejected: { color: "red", label: "Rejected" },
+    Withdrawn: { color: "gray", label: "Withdrawn" },
+};
+
+// Req 83: Advisor submits an extra-hours request.
+export function requestExtraHours(
+    input: ExtraHoursInput,
+): Promise<{ request: ExtraHoursRequest }> {
+    return apiRequest("/extra-hours", {
+        method: "POST",
+        body: input,
+    });
+}
+
+// Req 84: Coordinator views all extra-hours requests.
+// Req 85: Coordinator searches requests using Student ID.
+// Req 86: Coordinator filters by Advisor, decision,
+// settlement option, and settlement status.
+export function getExtraHoursRequests(
+    filters: ExtraHoursRequestFilters | string = {},
+): Promise<{ requests: CoordinatorExtraHoursRequest[] }> {
+    // Keep compatibility with older calls that pass only a student ID.
+    const normalizedFilters: ExtraHoursRequestFilters =
+        typeof filters === "string"
+            ? { studentId: filters }
+            : filters;
+
+    const params = new URLSearchParams();
+
+    if (normalizedFilters.studentId?.trim()) {
+        params.set("studentId", normalizedFilters.studentId.trim());
+    }
+
+    if (normalizedFilters.advisorId?.trim()) {
+        params.set("advisorId", normalizedFilters.advisorId.trim());
+    }
+
+    if (normalizedFilters.status) {
+        params.set("status", normalizedFilters.status);
+    }
+
+    if (normalizedFilters.settlementOption) {
+        params.set(
+            "settlementOption",
+            normalizedFilters.settlementOption,
+        );
+    }
+
+    if (normalizedFilters.settlementStatus) {
+        params.set(
+            "settlementStatus",
+            normalizedFilters.settlementStatus,
+        );
+    }
+
+    const query = params.toString();
+    const url = query ? `/extra-hours?${query}` : "/extra-hours";
+
+    return apiRequest(url);
+}
+
+// Req 84: Coordinator views the complete details of one request.
+export function getExtraHoursRequestById(
+    id: string,
+): Promise<{ request: CoordinatorExtraHoursRequest }> {
+    return apiRequest(`/extra-hours/${encodeURIComponent(id)}`);
+}
+
+// Req 87: Coordinator approves or rejects a request with a response note.
+export function decideExtraHoursRequest(
+    id: string,
+    input: ExtraHoursDecisionInput,
+): Promise<{
+    message: string;
+    request: CoordinatorExtraHoursRequest;
+}> {
+    return apiRequest(
+        `/extra-hours/${encodeURIComponent(id)}/decision`,
+        {
+            method: "PATCH",
+            body: input,
+        },
+    );
+}
