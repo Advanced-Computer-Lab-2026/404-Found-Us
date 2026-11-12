@@ -35,10 +35,14 @@ export function getMyExtraHours(id: string): Promise<MyExtraHoursRequest> {
     return apiRequest(`/my-extra-hours/${encodeURIComponent(id)}`);
 }
 
+export function deferMyExtraHours(id: string): Promise<{ reference: string; amount: number }> {
+    return apiRequest(`/my-extra-hours/${encodeURIComponent(id)}/defer`, { method: "POST" });
+}
+
 const STATUS_COLORS: Record<string, string> = {
     "Awaiting Payment Choice": "orange",
     Paid: "green",
-    Deferred: "teal",
+    "Deferred to Next Installment": "teal",
     Pending: "yellow",
     Rejected: "red",
     Withdrawn: "gray",

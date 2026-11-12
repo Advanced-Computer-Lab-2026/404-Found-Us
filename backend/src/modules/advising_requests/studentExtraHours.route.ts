@@ -3,6 +3,8 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
+import { randomUUID } from "node:crypto";
+import { DeferredCharge } from "../payments/DeferredCharge.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
 
 // Student-facing reads for Req 88/95. Kept apart from extraHours.route.ts, which is
@@ -37,6 +39,8 @@ function displayStatus(request: PopulatedRequest): string {
     }
     return request.status;
 }
+
+const DEFERRED_STATUS = "Deferred to Next Installment";
 
 function present(request: PopulatedRequest) {
     const status = displayStatus(request);
@@ -106,6 +110,57 @@ studentExtraHoursRouter.get("/:id", requireAuth, validate({ params: idParams }),
             return;
         }
         res.json(present(request));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 92: confirm that the approved amount goes onto the next installment. This
+// creates an outstanding deferred charge and settles the request; it must never also
+// be charged to the wallet or gateway, so only an unsettled Approved request qualifies.
+studentExtraHoursRouter.post("/:id/defer", requireAuth, validate({ params: idParams }), async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (viewer.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can defer extra-hours payments" });
+            return;
+        }
+        const id = pathParam(req.params, "id");
+
+        // Atomic claim: only one caller can move an unsettled request to deferred.
+        const claimed = await ExtraHoursRequest.findOneAndUpdate(
+            {
+                _id: id,
+                student: viewer._id,
+                status: "Approved",
+                settlementStatus: { $in: [null, ""] },
+            },
+            { settlementOption: "Deferred", settlementStatus: DEFERRED_STATUS },
+            { new: true },
+        );
+        if (!claimed) {
+            res.status(409).json({ error: "This request is not awaiting a payment choice" });
+            return;
+        }
+
+        try {
+            const charge = await DeferredCharge.create({
+                userId: viewer._id,
+                requestId: claimed._id,
+                amount: claimed.totalCost,
+                currency: "EGP",
+                reference: `DEF-${randomUUID()}`,
+            });
+            // INTEGRATION POINT: activate the approved hours and courses here (Req 92).
+            res.status(201).json({ reference: charge.reference, amount: charge.amount });
+        } catch (error) {
+            // Roll the claim back so the student can choose again.
+            await ExtraHoursRequest.updateOne(
+                { _id: id },
+                { $unset: { settlementOption: "", settlementStatus: "" } },
+            );
+            throw error;
+        }
     } catch (error) {
         next(error);
     }

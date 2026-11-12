@@ -1,11 +1,25 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
-import { Alert, Badge, Box, Button, Center, Group, Loader, Paper, Stack, Text } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
+import { useNavigate, useParams, useSearchParams } from "react-router";
+import {
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+    UnstyledButton,
+} from "@mantine/core";
+import { IconArrowLeft, IconCalendarDollar, IconCreditCard } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
+import { startCheckout } from "../api/payments.ts";
 import {
+    deferMyExtraHours,
     extraHoursStatusColor,
     formatDate,
     formatMoney,
@@ -30,15 +44,28 @@ export function ExtraHoursDetailPage() {
     const navigate = useNavigate();
     const { id } = useParams<{ id: string }>();
     const allowed = user?.role === "Advising Student";
+    const [searchParams, setSearchParams] = useSearchParams();
+    const returned = searchParams.get("payment");
     const [request, setRequest] = useState<MyExtraHoursRequest | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [choice, setChoice] = useState<"now" | "defer" | null>(null);
+    const [busy, setBusy] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
+    const [deferred, setDeferred] = useState(false);
+    const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
         if (!allowed || !id) return;
         let cancelled = false;
         getMyExtraHours(id)
             .then((result) => {
-                if (!cancelled) setRequest(result);
+                if (cancelled) return;
+                setRequest(result);
+                // Stripe confirms through a webhook, so right after paying the status can
+                // lag a moment behind the redirect; check a few more times.
+                if (returned === "success" && result.payable && reloadKey < 5) {
+                    setTimeout(() => setReloadKey((k) => k + 1), 2000);
+                }
             })
             .catch((err: unknown) => {
                 if (!cancelled) {
@@ -48,7 +75,37 @@ export function ExtraHoursDetailPage() {
         return () => {
             cancelled = true;
         };
-    }, [allowed, id]);
+    }, [allowed, id, reloadKey, returned]);
+
+    async function payNow() {
+        if (!request) return;
+        setBusy(true);
+        setActionError(null);
+        try {
+            const started = await startCheckout(request.id);
+            if (!started.checkoutUrl) throw new Error("No checkout link was returned");
+            window.location.assign(started.checkoutUrl);
+        } catch (err) {
+            setActionError(err instanceof ApiError ? err.message : "Could not start the payment");
+            setBusy(false);
+        }
+    }
+
+    async function confirmDeferral() {
+        if (!request) return;
+        setBusy(true);
+        setActionError(null);
+        try {
+            await deferMyExtraHours(request.id);
+            setDeferred(true);
+            setChoice(null);
+            setReloadKey((k) => k + 1);
+        } catch (err) {
+            setActionError(err instanceof ApiError ? err.message : "Could not confirm the deferral");
+        } finally {
+            setBusy(false);
+        }
+    }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -120,6 +177,134 @@ export function ExtraHoursDetailPage() {
                             </Alert>
                         )}
                     </Paper>
+
+
+                    {returned === "success" && (
+                        <Alert color={request.payable ? "yellow" : "green"} title="Payment received">
+                            {request.payable
+                                ? "Waiting for the payment to be confirmed. This page updates on its own."
+                                : "Your payment was confirmed."}
+                        </Alert>
+                    )}
+                    {returned === "cancelled" && (
+                        <Alert
+                            color="yellow"
+                            title="Payment cancelled"
+                            withCloseButton
+                            onClose={() => setSearchParams({})}
+                        >
+                            You were not charged. You can choose how to settle this request again below.
+                        </Alert>
+                    )}
+                    {deferred && !request.payable && (
+                        <Alert color="teal" title="Added to your next installment">
+                            The amount was added to your next university installment and the approved
+                            hours are now activated.
+                        </Alert>
+                    )}
+
+                    {request.payable && (
+                        <Paper radius="xl" p={24}>
+                            <Stack gap={16}>
+                                <Box>
+                                    <Text fz={16} fw={600}>
+                                        How would you like to settle this?
+                                    </Text>
+                                    <Text fz={13} c="dimmed">
+                                        The request stays in Awaiting Payment Choice until you confirm
+                                        one option.
+                                    </Text>
+                                </Box>
+
+                                <Group grow align="stretch">
+                                    {(
+                                        [
+                                            {
+                                                key: "now",
+                                                title: "Pay now",
+                                                text: "Pay the full amount today by card.",
+                                                icon: <IconCreditCard size={22} />,
+                                            },
+                                            {
+                                                key: "defer",
+                                                title: "Add to next installment",
+                                                text: "Pay it with your next university installment.",
+                                                icon: <IconCalendarDollar size={22} />,
+                                            },
+                                        ] as const
+                                    ).map((option) => (
+                                        <UnstyledButton
+                                            key={option.key}
+                                            onClick={() => {
+                                                setChoice(option.key);
+                                                setActionError(null);
+                                            }}
+                                        >
+                                            <Paper
+                                                radius="lg"
+                                                p={18}
+                                                withBorder
+                                                style={{
+                                                    height: "100%",
+                                                    borderWidth: 2,
+                                                    borderColor:
+                                                        choice === option.key
+                                                            ? "var(--mantine-color-brand-6)"
+                                                            : undefined,
+                                                }}
+                                            >
+                                                <Group gap={12} wrap="nowrap" align="flex-start">
+                                                    {option.icon}
+                                                    <Box>
+                                                        <Text fz={15} fw={600}>
+                                                            {option.title}
+                                                        </Text>
+                                                        <Text fz={13} c="dimmed">
+                                                            {option.text}
+                                                        </Text>
+                                                    </Box>
+                                                </Group>
+                                            </Paper>
+                                        </UnstyledButton>
+                                    ))}
+                                </Group>
+
+                                {actionError && <Alert color="red">{actionError}</Alert>}
+
+                                {choice === "now" && (
+                                    <Stack gap={10}>
+                                        <Text fz={14}>
+                                            You will pay {formatMoney(request.totalCost, request.currency)} on
+                                            Stripe's secure page in sandbox mode. No card details are
+                                            stored here, and the approved hours activate only after the
+                                            payment succeeds.
+                                        </Text>
+                                        <Group>
+                                            <Button onClick={() => void payNow()} loading={busy}>
+                                                Pay {formatMoney(request.totalCost, request.currency)} by card
+                                            </Button>
+                                        </Group>
+                                    </Stack>
+                                )}
+
+                                {choice === "defer" && (
+                                    <Stack gap={10}>
+                                        <Text fz={14}>
+                                            {formatMoney(request.totalCost, request.currency)} will be added
+                                            to your next university installment as an outstanding charge and
+                                            the approved hours and courses activate immediately. It will not
+                                            also be charged to your wallet or card.
+                                        </Text>
+                                        <Group>
+                                            <Button onClick={() => void confirmDeferral()} loading={busy}>
+                                                Confirm and add to next installment
+                                            </Button>
+                                        </Group>
+                                    </Stack>
+                                )}
+                            </Stack>
+                        </Paper>
+                    )}
 
                     <Paper radius="xl" p={24}>
                         <Stack gap={16}>

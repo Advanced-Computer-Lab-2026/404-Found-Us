@@ -23,3 +23,15 @@ export interface PaymentsPage {
 export function getPayments(page = 1, pageSize = 8): Promise<PaymentsPage> {
     return apiRequest(`/payments?page=${page}&pageSize=${pageSize}`);
 }
+
+export interface CheckoutStart {
+    paymentId: string;
+    transactionReference: string;
+    checkoutUrl: string | null;
+}
+
+// Starts a Stripe Checkout session for an approved request; the amount is decided
+// by the server from the stored request.
+export function startCheckout(requestId: string): Promise<CheckoutStart> {
+    return apiRequest("/payments/checkout", { method: "POST", body: { requestId } });
+}

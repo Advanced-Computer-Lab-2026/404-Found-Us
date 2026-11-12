@@ -40,8 +40,8 @@ async function startGatewayPayment(userId: Parameters<typeof resolvePayableReque
         ],
         client_reference_id: String(payment._id),
         metadata: { paymentId: String(payment._id) },
-        success_url: `${clientUrl()}/wallet?payment=success&ref=${payment.transactionReference}`,
-        cancel_url: `${clientUrl()}/wallet?payment=cancelled&ref=${payment.transactionReference}`,
+        success_url: `${clientUrl()}/extra-hours/${payable.id}?payment=success`,
+        cancel_url: `${clientUrl()}/extra-hours/${payable.id}?payment=cancelled`,
     });
 
     payment.stripeSessionId = session.id;

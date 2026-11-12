@@ -1,5 +1,6 @@
 import type { Types } from "mongoose";
 import ExtraHoursRequest from "../modules/advising_requests/ExtraHoursRequest.js";
+import { DeferredCharge } from "../modules/payments/DeferredCharge.js";
 import { Payment } from "../modules/payments/Payment.js";
 
 interface SeedCourse {
@@ -40,6 +41,7 @@ export async function seedExtraHoursRequests(input: {
 }): Promise<void> {
     const { studentId, advisorId, termId, courses } = input;
 
+    await DeferredCharge.deleteMany({ userId: studentId });
     await Payment.deleteMany({ userId: studentId });
     await ExtraHoursRequest.deleteMany({ student: studentId });
 
