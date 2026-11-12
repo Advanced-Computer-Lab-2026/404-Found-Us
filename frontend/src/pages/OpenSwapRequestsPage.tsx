@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
     Alert,
     Badge,
@@ -10,12 +10,16 @@ import {
     Modal,
     Paper,
     Stack,
-    Table,
     Text,
 } from "@mantine/core";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    WeeklyScheduleGrid,
+    type ScheduleCalendarMeeting,
+} from "../components/WeeklySchedule.tsx";
 import { ApiError } from "../api/client.ts";
+import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import {
     completeScheduleSwap,
     getOpenSwapRequests,
@@ -25,6 +29,17 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 
 const DAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+const REQUEST_WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+const SESSION_TYPE_BY_LABEL = {
+    Lecture: "lecture",
+    Tutorial: "tutorial",
+    Lab: "lab",
+} as const;
+
+type ResolvedSlot = {
+    course: CourseOfferingWithCourse["course"];
+    slot: CourseOfferingWithCourse["slots"][number];
+};
 
 function errorMessage(error: unknown): string {
     return error instanceof ApiError ? error.message : "Something went wrong";
@@ -35,25 +50,57 @@ function formatCreatedAt(value: string): string {
     return Number.isNaN(date.getTime()) ? "Recently" : date.toLocaleString();
 }
 
-function sortMeetings(meetings: OpenSwapRequest["schedule"]["meetings"]) {
-    return [...meetings].sort((a, b) => {
+function sortSlots(slots: ResolvedSlot[]) {
+    return [...slots].sort((a, b) => {
         const dayDifference =
-            DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day);
+            DAY_ORDER.indexOf(a.slot.day) - DAY_ORDER.indexOf(b.slot.day);
         if (dayDifference !== 0) return dayDifference;
-        return a.startTime.localeCompare(b.startTime);
+        return a.slot.startTime.localeCompare(b.slot.startTime);
     });
 }
 
 function OpenSwapRequestCard({
     request,
+    offeringsById,
     completing,
     onComplete,
 }: {
     request: OpenSwapRequest;
+    offeringsById: Map<string, CourseOfferingWithCourse>;
     completing: boolean;
     onComplete: () => void;
 }) {
-    const meetings = sortMeetings(request.schedule.meetings);
+    const resolvedSlots = sortSlots(
+        request.schedule.allocatedSlots.flatMap(({ offeringId, slotId }) => {
+            const offering = offeringsById.get(offeringId);
+            const slot = offering?.slots.find((candidate) => candidate.id === slotId);
+            return offering && slot ? [{ course: offering.course, slot }] : [];
+        }),
+    );
+    const unavailableSlotCount =
+        request.schedule.allocatedSlots.length - resolvedSlots.length;
+    const meetings: ScheduleCalendarMeeting[] = resolvedSlots.map(({ course, slot }) => ({
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        sessionType: SESSION_TYPE_BY_LABEL[slot.type],
+        groupNumber: slot.groupNumber,
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        location: slot.room,
+    }));
+    const weekDays = [
+        ...REQUEST_WEEK_DAYS,
+        ...DAY_ORDER.filter(
+            (day) =>
+                !REQUEST_WEEK_DAYS.includes(day) &&
+                meetings.some((meeting) => meeting.day === day),
+        ),
+    ];
+    const week = weekDays.map((day) => ({
+        day,
+        isDayOff: !meetings.some((meeting) => meeting.day === day),
+    }));
 
     return (
         <Paper radius="xl" p={24} withBorder>
@@ -92,78 +139,20 @@ function OpenSwapRequestCard({
 
                 <Box>
                     <Text fz={14} fw={600} mb={8}>
-                        Registered courses
-                    </Text>
-                    <Stack gap={6}>
-                        {request.schedule.registeredCourses.map((course) => (
-                            <Group
-                                key={course.courseCode}
-                                justify="space-between"
-                                wrap="wrap"
-                                gap={4}
-                            >
-                                <Group gap={8}>
-                                    <Badge color="brand" variant="outline">
-                                        {course.courseCode}
-                                    </Badge>
-                                    <Text fz={13}>{course.courseName}</Text>
-                                </Group>
-                                <Text fz={12} c="dimmed">
-                                    {course.creditHours} credits
-                                </Text>
-                            </Group>
-                        ))}
-                    </Stack>
-                </Box>
-
-                <Box>
-                    <Text fz={14} fw={600} mb={8}>
                         Schedule
                     </Text>
-                    {meetings.length === 0 ? (
+                    {resolvedSlots.length === 0 ? (
                         <Text fz={13} c="dimmed">
-                            No timetable sessions are available for this schedule.
+                            No timetable slots are available for this schedule.
                         </Text>
                     ) : (
-                        <Box style={{ overflowX: "auto" }}>
-                            <Table miw={680} striped highlightOnHover>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Day</Table.Th>
-                                        <Table.Th>Time</Table.Th>
-                                        <Table.Th>Course</Table.Th>
-                                        <Table.Th>Session</Table.Th>
-                                        <Table.Th>Group</Table.Th>
-                                        <Table.Th>Location</Table.Th>
-                                        <Table.Th>Instructor</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {meetings.map((meeting, index) => (
-                                        <Table.Tr
-                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.day}-${meeting.startTime}-${index}`}
-                                        >
-                                            <Table.Td>{meeting.day}</Table.Td>
-                                            <Table.Td>
-                                                {meeting.startTime}–{meeting.endTime}
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fw={600}>{meeting.courseCode}</Text>
-                                                <Text fz={12} c="dimmed">
-                                                    {meeting.courseName}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text tt="capitalize">{meeting.sessionType}</Text>
-                                            </Table.Td>
-                                            <Table.Td>{meeting.groupNumber}</Table.Td>
-                                            <Table.Td>{meeting.location}</Table.Td>
-                                            <Table.Td>{meeting.instructor ?? "—"}</Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Box>
+                        <WeeklyScheduleGrid week={week} meetings={meetings} />
+                    )}
+                    {unavailableSlotCount > 0 && (
+                        <Text fz={12} c="dimmed" mt={8}>
+                            Details for {unavailableSlotCount} timetable{" "}
+                            {unavailableSlotCount === 1 ? "slot are" : "slots are"} unavailable.
+                        </Text>
                     )}
                 </Box>
 
@@ -184,6 +173,7 @@ function OpenSwapRequestCard({
 export function OpenSwapRequestsPage() {
     const { user } = useAuth();
     const [requests, setRequests] = useState<OpenSwapRequest[] | null>(null);
+    const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [selectedRequest, setSelectedRequest] = useState<OpenSwapRequest | null>(null);
     const [completingId, setCompletingId] = useState<string | null>(null);
@@ -194,9 +184,15 @@ export function OpenSwapRequestsPage() {
         if (user?.role !== "Normal Student") return;
         let cancelled = false;
 
-        getOpenSwapRequests()
-            .then((result) => {
-                if (!cancelled) setRequests(result.requests);
+        Promise.all([
+            getOpenSwapRequests(),
+            getOfferings({ populateCourse: true }),
+        ])
+            .then(([result, availableOfferings]) => {
+                if (!cancelled) {
+                    setRequests(result.requests);
+                    setOfferings(availableOfferings);
+                }
             })
             .catch((err: unknown) => {
                 if (!cancelled) setError(errorMessage(err));
@@ -206,6 +202,11 @@ export function OpenSwapRequestsPage() {
             cancelled = true;
         };
     }, [user?.role]);
+
+    const offeringsById = useMemo(
+        () => new Map(offerings.map((offering) => [offering._id, offering])),
+        [offerings],
+    );
 
     async function handleCompleteSwap() {
         if (!selectedRequest || completingId) return;
@@ -301,6 +302,7 @@ export function OpenSwapRequestsPage() {
                             <OpenSwapRequestCard
                                 key={request.id}
                                 request={request}
+                                offeringsById={offeringsById}
                                 completing={completingId === request.id}
                                 onComplete={() => {
                                     setCompletionError(null);

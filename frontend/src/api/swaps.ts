@@ -1,4 +1,5 @@
 import { apiRequest } from "./client.ts";
+import type { AllocatedSlot } from "./scheduleTemplates.ts";
 import type { ScheduleTerm } from "./scheduleCourses.ts";
 import type { ScheduleMeeting, SessionType } from "./schedules.ts";
 
@@ -56,12 +57,8 @@ export interface OpenSwapRequest {
     currentGroup: string;
     desiredGroups: string[];
     schedule: {
-        registeredCourses: {
-            courseCode: string;
-            courseName: string;
-            creditHours: number;
-        }[];
-        meetings: ScheduleMeeting[];
+        registeredCourses: string[];
+        allocatedSlots: AllocatedSlot[];
     };
     createdAt: string;
 }

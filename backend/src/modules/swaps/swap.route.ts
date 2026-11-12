@@ -382,115 +382,165 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
  * - Never reveal the requester's identity (name, email, student ID, etc.).
  * - Do not return the viewer's own request.
  * - Do not return requests that are not Open (status !== "pending").
- */
-swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, next) => {
-    try {
-        const viewer = req.user!;
-        if (viewer.role !== "Normal Student" || !viewer.student) {
-            res.status(403).json({
-                error: "Only normal students can view eligible swap requests",
-            });
-            return;
-        }
+ */    
+swapRouter.get(
+    "/whole-schedule/open-requests",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const viewer = req.user!;
 
-        const context = await resolveStudentSwapContext(viewer);
-        if (!context) {
-            res.status(404).json({
-                error: "You need a processed schedule before you can view swap requests",
-            });
-            return;
-        }
-
-        const { termId, currentStudyGroup, studentCourseCodes } = context;
-
-        if (!currentStudyGroup) {
-            res.json({ requests: [] });
-            return;
-        }
-
-        // Find candidate open (pending) swap requests in the same term, excluding viewer's own
-        const candidateRequests = await ScheduleSwapRequest.find({
-            termId,
-            status: "pending",
-            studentId: { $ne: viewer._id },
-            desiredGroups: currentStudyGroup,
-        }).sort({ createdAt: -1 });
-
-        if (candidateRequests.length === 0) {
-            res.json({ requests: [] });
-            return;
-        }
-
-        // Fetch requester processed schedules to verify condition 4 and condition 2
-        const requesterStudentIds = candidateRequests.map((r) => r.studentId);
-        const requesterSchedules = await StudentSchedule.find({
-            studentId: { $in: requesterStudentIds },
-            termId,
-            kind: "standard",
-            status: "processed",
-        });
-        const schedulesByStudentId = new Map<string, (typeof requesterSchedules)[0]>();
-        for (const s of requesterSchedules) {
-            schedulesByStudentId.set(s.studentId.toString(), s);
-        }
-
-        const eligibleRequests = [];
-
-        for (const request of candidateRequests) {
-            const requesterSchedule = schedulesByStudentId.get(request.studentId.toString());
-            // Condition 4: requester must have a processed schedule
-            if (!requesterSchedule) {
-                continue;
+            if (viewer.role !== "Normal Student" || !viewer.student) {
+                res.status(403).json({
+                    error: "Only normal students can view eligible swap requests",
+                });
+                return;
             }
 
-            // Condition 2: requester's schedule courses must exactly match viewer's course codes
-            const requesterCourses = normaliseCourseCodes(
-                registeredCourses(requesterSchedule).map((c) => c.courseCode),
+            // Resolve viewer using their assigned StandardSchedule template
+            const context = await resolveStudentSwapContext(viewer);
+
+            if (!context) {
+                res.status(404).json({
+                    error: "You need an assigned schedule before you can view swap requests",
+                });
+                return;
+            }
+
+            const { termId, currentStudyGroup, studentCourseCodes } = context;
+
+            if (!currentStudyGroup) {
+                res.json({ requests: [] });
+                return;
+            }
+
+            // Find pending requests targeting the viewer's current group
+            const candidateRequests = await ScheduleSwapRequest.find({
+                termId,
+                status: "pending",
+                studentId: { $ne: viewer._id },
+                desiredGroups: currentStudyGroup,
+            }).sort({ createdAt: -1 });
+
+            if (candidateRequests.length === 0) {
+                res.json({ requests: [] });
+                return;
+            }
+
+            // Fetch requester accounts
+            const requesterIds = candidateRequests.map(
+                request => request.studentId
             );
-            if (!isExactCourseSetMatch(studentCourseCodes, requesterCourses)) {
-                continue;
-            }
 
-            // Condition 1: viewer's current study group must be in desiredGroups
-            const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
-            if (!desiredGroups.includes(currentStudyGroup)) {
-                continue;
-            }
-
-            // Format requester's complete schedule without exposing private user fields
-            const meetings = (requesterSchedule.meetings ?? []).map((m) => ({
-                courseCode: m.courseCode,
-                courseName: m.courseName,
-                sessionType: m.sessionType,
-                groupNumber: m.groupNumber,
-                day: m.day,
-                startTime: m.startTime,
-                endTime: m.endTime,
-                location: m.location,
-                instructor: m.instructor ?? null,
-            }));
-
-            eligibleRequests.push({
-                id: request._id,
-                currentGroup: request.fromGroup,
-                desiredGroups,
-                schedule: {
-                    registeredCourses: requesterSchedule.registeredCourses.map((c) => ({
-                        courseCode: c.courseCode,
-                        courseName: c.courseName,
-                        creditHours: c.creditHours,
-                    })),
-                    meetings,
-                },
-                createdAt: request.createdAt,
+            const requesters = await User.find({
+                _id: { $in: requesterIds },
+                role: "Normal Student",
+                isActive: true,
             });
-        }
 
-        res.json({ requests: eligibleRequests });
-    } catch (error) {
-        next(error);
+            const requestersById = new Map(
+                requesters.map(student => [
+                    student._id.toString(),
+                    student,
+                ])
+            );
+
+            const eligibleRequests = [];
+
+            for (const request of candidateRequests) {
+                const requester = requestersById.get(
+                    request.studentId.toString()
+                );
+
+                if (!requester?.student?.assignedScheduleId) {
+                    continue;
+                }
+
+                // Resolve requester's assigned schedule and registered courses
+                const requesterContext =
+                    await resolveStudentSwapContext(requester);
+
+                if (!requesterContext) {
+                    continue;
+                }
+
+                // Condition 3: Both students must belong to the same term
+                if (
+                    requesterContext.termId.toString() !== termId.toString()
+                ) {
+                    continue;
+                }
+
+                // Condition 4: Both students must have assigned schedules
+                // resolveStudentSwapContext supports StandardSchedule assignments
+                const requesterTemplate = await StandardSchedule.findById(
+                    requester.student.assignedScheduleId
+                );
+
+                if (!requesterTemplate) {
+                    continue;
+                }
+
+                // Ensure the requester is still in the group's recorded
+                // when the request was created
+                if (
+                    requesterContext.currentStudyGroup !== request.fromGroup
+                ) {
+                    continue;
+                }
+
+                // Condition 2: Exact registered course-code match
+                const requesterCourses = normaliseCourseCodes(
+                    requesterContext.studentCourseCodes
+                );
+
+                const requestCourses = normaliseCourseCodes(
+                    request.courseCodes ?? []
+                );
+
+                if (
+                    !isExactCourseSetMatch(
+                        studentCourseCodes,
+                        requesterCourses
+                    ) ||
+                    !isExactCourseSetMatch(
+                        studentCourseCodes,
+                        requestCourses
+                    )
+                ) {
+                    continue;
+                }
+
+                // Condition 1: Viewer must belong to a desired group
+                const desiredGroups = Array.isArray(request.desiredGroups)
+                    ? request.desiredGroups
+                    : [];
+
+                if (!desiredGroups.includes(currentStudyGroup)) {
+                    continue;
+                }
+
+                // Return schedule information without exposing requester identity
+                eligibleRequests.push({
+                    id: request._id,
+                    currentGroup: request.fromGroup,
+                    desiredGroups,
+                    schedule: {
+                        registeredCourses: request.courseCodes,
+                        allocatedSlots: requesterTemplate.allocatedSlots,
+                    },
+                    createdAt: request.createdAt,
+                });
+            }
+
+            res.json({ requests: eligibleRequests });
+
+        } catch (error) {
+            next(error);
+        }
     }
-});
+);
+
 
 /**
  * Req 37: Complete an eligible open whole-schedule swap request and exchange groups and meetings.
