@@ -469,7 +469,7 @@ export function AdvisingCourseSelectionPage({
     styles={{ title: { fontWeight: 600, fontSize: 20 } }}
 >
     <Stack gap="lg">
-        <Text size="sm" c="dimmed" lh={1.6}>
+        <Text size="sm" c="#667085" lh={1.6}>
             Your course selection has unsaved changes.
             Save your draft before leaving?
         </Text>
@@ -563,7 +563,7 @@ export function AdvisingCourseSelectionPage({
                         <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
                             {data.student.fullName}
                         </Text>
-                        <Text size="sm" c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                        <Text size="sm" c="#667085" style={{ overflowWrap: "anywhere" }}>
                             {data.student.studentId}
                             {"major" in data.student &&
                                 typeof data.student.major === "string" && (
@@ -586,7 +586,7 @@ export function AdvisingCourseSelectionPage({
                 <Group justify="center" py={60}>
                     <Loader color="brand" />
 
-                    <Text size="sm" c="dimmed">
+                    <Text size="sm" c="#667085">
                         Loading advising schedule…
                     </Text>
                 </Group>
@@ -631,13 +631,13 @@ export function AdvisingCourseSelectionPage({
 
                         <IconChevronRight size={14} color="gray" />
 
-                        <Text size="sm" c="dimmed">
+                        <Text size="sm" c="#667085">
                             2 · Slots
                         </Text>
 
                         <IconChevronRight size={14} color="gray" />
 
-                        <Text size="sm" c="dimmed">
+                        <Text size="sm" c="#667085">
                             3 · Review
                         </Text>
                     </Group>
@@ -688,26 +688,10 @@ export function AdvisingCourseSelectionPage({
                                 }}
                             >
                                 <Stack gap={12}>
-                                    <Box>
-                                        <Title order={3}>
-                                            {activeTab === "additional"
-                                                ? "Choose additional courses"
-                                                : "Start with mandatory courses"}
-                                        </Title>
-
-                                        <Text
-                                            size="sm"
-                                            c="dimmed"
-                                            mt={4}
-                                        >
-                                            {activeTab === "additional"
-                                                ? "Add eligible courses within the remaining credit allowance."
-                                                : "Failed and unattended courses must be addressed first."}
-                                        </Text>
-                                    </Box>
+                                    <Title order={3}>Course selection</Title>
 
                                {isReadOnly ? (
-    <Text size="sm" c="dimmed">
+    <Text size="sm" c="#667085">
         View the saved courses in Selected Courses.
         Course selection is unavailable for this schedule.
     </Text>
@@ -746,11 +730,11 @@ export function AdvisingCourseSelectionPage({
                     {additionalLoading && courseOptions === null ? (
                         <Group justify="center" py={40}>
                             <Loader size="sm" color="brand" />
-                            <Text size="sm" c="dimmed">Loading eligible courses…</Text>
+                            <Text size="sm" c="#667085">Loading eligible courses…</Text>
                         </Group>
                     ) : additionalError ? (
                         <Alert color="red" title="Unable to load courses">
-                            <Text size="sm">{additionalError}</Text>
+                            <Text size="sm" c="#667085">{additionalError}</Text>
                             <Button mt="sm" size="compact-sm" variant="light"
                                 onClick={() => setAdditionalAttempt((value) => value + 1)}
                             >Retry</Button>
@@ -758,15 +742,16 @@ export function AdvisingCourseSelectionPage({
                     ) : (
                         <>
                             {mandatoryOutstanding && (
-                                <Alert
-                                    variant="light"
-                                    color="brand"
-                                    icon={<IconLock size={17} />}
-                                    title="Mandatory courses come first"
-                                >
-                                    Select the remaining mandatory courses to enable adding
-                                    additional courses.
-                                </Alert>
+                                <Group gap={7} wrap="nowrap" role="status">
+                                    <IconLock
+                                        size={15}
+                                        color="#667085"
+                                        style={{ flexShrink: 0 }}
+                                    />
+                                    <Text size="xs" c="#667085" lh={1.5}>
+                                        Add all mandatory courses to unlock additions.
+                                    </Text>
+                                </Group>
                             )}
                             <TextInput
                                 aria-label="Search additional courses"
@@ -784,10 +769,21 @@ export function AdvisingCourseSelectionPage({
                                 style={{ overflowX: "auto" }}
                             >
                                 <Table miw={440} verticalSpacing="lg" horizontalSpacing="md"
-                                    styles={{ th: { color: "#8894a8", fontSize: 11,
-                                        textTransform: "uppercase", letterSpacing: 1,
-                                        background: "#f7f9fc", paddingTop: 10, paddingBottom: 10 },
-                                        td: { borderColor: "#edf0f5" } }}
+                                   styles={{
+    th: {
+        color: "#667085",
+        fontSize: 12,
+        fontWeight: 600,
+        textTransform: "uppercase",
+        letterSpacing: 0.4,
+        background: "#f7f9fc",
+        paddingTop: 12,
+        paddingBottom: 12,
+    },
+    td: {
+        borderColor: "#edf0f5",
+    },
+}}
                                 >
                                     <Table.Thead><Table.Tr>
                                         <Table.Th>Course</Table.Th>
@@ -811,9 +807,9 @@ export function AdvisingCourseSelectionPage({
                                                 style={{ backgroundColor: course.isAdded ? "#f7f9fc" : undefined, }}>
                                                     <Table.Td>
                                                         <Text size="sm" fw={700}>{course.courseCode}</Text>
-                                                        <Text size="sm" c="dimmed" mt={4}>{course.courseName}</Text>
+                                                        <Text size="sm" c="#667085" mt={4}>{course.courseName}</Text>
                                                       {course.recommendedSemester !== null && (
-                                                        <Text size="xs" c="dimmed" mt={5}>
+                                                        <Text size="xs" c="#667085" mt={5}>
                                                             Semester {course.recommendedSemester}
                                                         </Text>
                                                     )}
@@ -854,7 +850,7 @@ export function AdvisingCourseSelectionPage({
                                 <Stack gap={4} py="xl" align="center">
                                     <Text size="sm" fw={600}>{additionalSearch.trim()
                                         ? "No matching courses" : "No eligible additional courses"}</Text>
-                                    <Text size="sm" c="dimmed">
+                                    <Text size="sm" c="#667085">
                                         {additionalSearch.trim()
                                             ? "Try another course name or code."
                                             : "No additional courses are available for this student and term."}
@@ -892,7 +888,7 @@ export function AdvisingCourseSelectionPage({
                                         <Group gap={8} align="baseline">
                                             <Title order={4}>Selected courses</Title>
                                             {selectedCourses.length > 0 && (
-                                                <Text size="xs" c="dimmed">
+                                                <Text size="xs" c="#667085">
                                                     {selectedCourses.length} selected
                                                 </Text>
                                             )}
@@ -931,13 +927,13 @@ export function AdvisingCourseSelectionPage({
                                     >
                                         <Stack gap={4}>
                                             <Text size="xs" fw={600} c={exceedsBase ? "orange.8" : "brand.8"}>
-                                                Credit allowance
+                                                Credit Allowance
                                             </Text>
                                             <Group gap={4} align="baseline">
                                                 <Text fz={24} fw={700} lh={1}>
                                                     {selectedHours}
                                                 </Text>
-                                                <Text size="sm" c="dimmed">
+                                                <Text size="sm" c="#667085">
                                                     / {baseAllowedHours ?? "—"} credit hrs
                                                 </Text>
                                             </Group>
@@ -972,7 +968,7 @@ export function AdvisingCourseSelectionPage({
                                     <Divider />
 
                                     {selectedCourses.length === 0 ? (
-                                        <Text size="sm" c="dimmed" py={4}>
+                                        <Text size="sm" c="#667085" py={4}>
                                             No courses selected.
                                         </Text>
                                     ) : (
@@ -1007,16 +1003,23 @@ export function AdvisingCourseSelectionPage({
                                                     }}
                                                 >
                                                     <Box style={{ minWidth: 0 }}>
-                                                        <Group gap={8} align="baseline">
+                                                        <Group gap={8} align="center">
                                                             <Text size="sm" fw={700} lh={1.35}>
                                                                 {course.courseCode}
                                                             </Text>
-                                                            <Text size="xs" c="dimmed" lh={1.35}>
-                                                                {course.category}
-                                                            </Text>
+                                                            <Badge
+    size="sm"
+    variant="light"
+    color={course.category === "Mandatory" ? "brand" : "gray"}
+    radius="sm"
+    tt="none"
+    fw={500}
+>
+    {course.category}
+</Badge>
                                                         </Group>
-                                                        <Text size="sm" c="dimmed" mt={3} lh={1.4}
-                                                            style={{ overflowWrap: "anywhere" }}>
+                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}
+                                                          style={{ overflowWrap: "break-word" }}>
                                                             {course.courseName}
                                                         </Text>
 
@@ -1031,7 +1034,7 @@ export function AdvisingCourseSelectionPage({
                                                         <Text size="sm" fw={600} lh={1.35}
                                                             style={{ whiteSpace: "nowrap" }}>
                                                             {course.creditHours}
-                                                            <Text component="span" size="xs" c="dimmed" fw={400}> hrs</Text>
+                                                            <Text component="span" size="xs" c="#667085" fw={400}> hrs</Text>
                                                         </Text>
                                                         {!isReadOnly && (
                                                             <Tooltip label="Remove from draft" withArrow>
@@ -1059,29 +1062,59 @@ export function AdvisingCourseSelectionPage({
 
                                     <Divider />
 
-                                    {!isReadOnly && (additionalLoading || additionalError || !courseOptions || mandatoryOutstanding) && (
-                                        <Group gap={8} align="flex-start" wrap="nowrap" role="status">
-                                            {additionalLoading ? (
-                                                <Loader size={14} color="brand" />
-                                            ) : (
-                                                <IconAlertTriangle
-                                                    size={16}
-                                                    color="var(--mantine-color-orange-7)"
-                                                    style={{ flexShrink: 0, marginTop: 1 }}
-                                                />
-                                            )}
-                                            <Text size="xs" c="dimmed">
-                                                {additionalLoading
-                                                    ? "Checking mandatory courses…"
-                                                    : additionalError || !courseOptions
-                                                      ? "Mandatory-course checks are unavailable."
-                                                      : `${missingMandatoryCount} mandatory ${missingMandatoryCount === 1 ? "course remains" : "courses remain"} to be added before student review.`}
-                                            </Text>
-                                        </Group>
-                                    )}
+                                  
+{!isReadOnly && (
+    <Box aria-live="polite">
+        {additionalLoading ? (
+            <Text size="xs" c="#667085">
+                Checking mandatory courses…
+            </Text>
+        ) : additionalError || !courseOptions ? (
+            <Group justify="space-between" gap="xs">
+                <Text size="xs" c="red.7">
+                    Mandatory courses couldn’t be checked.
+                </Text>
+                <Button
+                    variant="subtle"
+                    color="red"
+                    size="compact-xs"
+                    onClick={() => setAdditionalAttempt((value) => value + 1)}
+                >
+                    Retry
+                </Button>
+            </Group>
+        ) : mandatoryOutstanding ? (
+            <Group
+                justify="space-between"
+                wrap="nowrap"
+                gap="xs"
+                px={12}
+                py={8}
+                style={{
+                    background: "#fff8eb",
+                    borderRadius: 10,
+                }}
+            >
+                <Group gap={7} wrap="nowrap">
+                    <IconAlertTriangle
+                        size={15}
+                        color="#9a6700"
+                        style={{ flexShrink: 0 }}
+                    />
+                    <Text size="xs" c="#795b22" lh={1.4}>
+                        {missingMandatoryCount} mandatory{" "}
+                        {missingMandatoryCount === 1 ? "course" : "courses"} remaining
+                    </Text>
+                </Group>
 
-                                    <Text size="xs" c={hasUnsavedChanges ? "orange.8" : "dimmed"} role="status">
-                                        {hasUnsavedChanges ? "Unsaved course changes" : formatSavedTime(data.schedule.updatedAt)}
+               
+            </Group>
+        ) : null}
+    </Box>
+)}
+
+                                    <Text size="xs" c="#667085" role="status">
+                                        {hasUnsavedChanges ? "Unsaved changes" : formatSavedTime(data.schedule.updatedAt)}
                                     </Text>
 
                                     {!isReadOnly && (
