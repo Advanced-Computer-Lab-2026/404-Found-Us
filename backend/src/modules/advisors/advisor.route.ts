@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -5,16 +6,22 @@ import { User, type UserDocument } from "../users/User.js";
 import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
-import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";import { TERM_SEASONS, type TermSeason } from "../terms/AcademicTerm.js";
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import { calculate } from "./Calculations.js";
+import {
+    TERM_SEASONS,
+    type TermSeason,
+    AcademicTerm,
+} from "../terms/AcademicTerm.js";
 import {
     StudentSchedule,
-    type ScheduleStatus,
 } from "../schedules/StudentSchedule.js";
-import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
 import {
     renderTranscriptPdf,
     type TranscriptData,
 } from "./transcriptPdf.js";
+
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -28,8 +35,8 @@ function isAdvisorOrCoordinator(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator";
 }
 
-// Staff who can read an advising student's records. Administrators
-// only read them (Req 59).
+// Staff who can read an advising student's records.
+// Administrators only read them (Req 59).
 function canViewAdvisingStudentRecords(role: string | undefined): boolean {
     return isAdvisorOrCoordinator(role) || role === "Administrator";
 }
@@ -60,7 +67,9 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         const advisingReason = req.query.advisingReason?.toString().trim();
         const scheduleStatus = req.query.scheduleStatus?.toString().trim();
         const pendingRequestType = req.query.pendingRequestType?.toString().trim();
-        const filter: any = {
+
+        // Build the MongoDB filter dynamically.
+        const filter: Record<string, unknown> = {
             role: "Advising Student",
         };
 
@@ -77,8 +86,6 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
 
         // Req 52: Filter by advisor
         if (advisor) {
-            // An id that cannot match anything returns an empty list
-            // instead of a 500 from Mongoose
             if (!mongoose.isValidObjectId(advisor)) {
                 res.json([]);
                 return;
@@ -97,47 +104,30 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
             filter["student.advisingReasons"] = advisingReason;
         }
 
-        // Req 52: Filter by schedule status
-        
-       
-if (scheduleStatus) {
-   const statusMap: Record<string, ScheduleStatus> = {
-    Draft: "draft",
-    "Ready for Student Review": "ready_for_review",
-    Processed: "processed",
-};
+        // Req 52: Filter by schedule/workflow status
+        if (scheduleStatus) {
+            const allowedStatuses = [
+                "Not Started",
+                "Draft",
+                "Ready for Student Review",
+                "Change Request Pending",
+                "Pending Approval",
+                "Awaiting Payment Choice",
+                "Deferred to Next Installment",
+                "Ready to Process",
+                "Processed",
+                "Reopened",
+            ];
 
-    const mappedStatus = statusMap[scheduleStatus];
+            if (!allowedStatuses.includes(scheduleStatus)) {
+                res.status(400).json({ error: "Invalid schedule status" });
+                return;
+            }
 
-    if (!mappedStatus) {
-        res.status(400).json({ error: "Invalid schedule status" });
-        return;
-    }
+            filter["student.workflow.status"] = scheduleStatus;
+        }
 
-    const term = await AcademicTerm.findOne({ isActive: true });
-
-    if (!term) {
-        res.status(404).json({
-            error: "No current academic term is configured",
-        });
-        return;
-    }
-
-    const matchingSchedules = await StudentSchedule.find({
-        termId: term._id,
-        kind: "advising",
-        status: mappedStatus,
-    }).select("studentId");
-
-    const matchingStudentIds = matchingSchedules.map(
-        (schedule) => schedule.studentId,
-    );
-
-    filter._id = { $in: matchingStudentIds };
-}
-
-               
-                // Req 52: Filter by pending-request type
+        // Req 52: Filter by pending-request type
         if (pendingRequestType === "None") {
             filter["student.workflow.pendingRequestTypes"] = {
                 $size: 0,
@@ -146,10 +136,11 @@ if (scheduleStatus) {
             filter["student.workflow.pendingRequestTypes"] =
                 pendingRequestType;
         }
-        const students = await User.find(filter).populate(
-            "student.assignedAdvisorId",
-            "fullName email",
-        );
+
+        // "never" is used here because this Mongoose version does not expose RootFilterQuery.
+        const students = await User.find(
+            filter as never,
+        ).populate("student.assignedAdvisorId", "fullName email");
 
         res.json(
             students.map((student) => ({
@@ -166,13 +157,9 @@ if (scheduleStatus) {
         next(error);
     }
 });
-advisorRouter.get("/", requireAuth, async (req, res, next) => {
-    try {
-        if (req.user?.role !== "Advisor") {
-            res.status(403).json({ error: "Forbidden" });
-            return;
-        }
 
+advisorRouter.get("/", requireAuth, async (_req, res, next) => {
+    try {
         const advisors = await User.find(
             { role: "Advisor" },
             "fullName email",
@@ -189,13 +176,14 @@ advisorRouter.get("/", requireAuth, async (req, res, next) => {
         next(error);
     }
 });
-// Req 53: Open an advising student's details
+
+// Req 59: View an advising student's details
 advisorRouter.get(
     "/advising-students/:studentId",
     requireAuth,
     async (req, res, next) => {
         try {
-            if (req.user?.role !== "Advisor") {
+            if (!canViewAdvisingStudentRecords(req.user?.role)) {
                 res.status(403).json({ error: "Forbidden" });
                 return;
             }
@@ -210,37 +198,103 @@ advisorRouter.get(
                 "fullName email",
             );
 
-            if (!student) {
+            if (!student || !student.student) {
                 res.status(404).json({
                     error: "Advising student not found",
                 });
                 return;
             }
 
+            const profile = student.student;
+
+            // Calculate advising reasons and bachelor-project eligibility.
+            const details = await calculate(
+                student._id,
+                {
+                    major: profile.major,
+                    majorDeclared: profile.majorDeclared,
+                    isTransferStudent: profile.isTransferStudent,
+                    currentSemester: profile.currentSemester,
+                    gpa: profile.gpa,
+                },
+            );
+
+            // Calculate the student's credit-hour allowance.
+            let creditAllowance = null;
+            let creditAllowanceError: string | null = null;
+
+            try {
+                creditAllowance = calculateCreditAllowance(
+                    profile.currentSemester,
+                    profile.gpa ?? NaN,
+                );
+            } catch (error) {
+                creditAllowanceError =
+                    error instanceof Error
+                        ? error.message
+                        : "Unable to calculate credit allowance.";
+            }
+
+            // Get the current active academic term.
+            const currentTerm = await AcademicTerm.findOne({
+                isActive: true,
+            });
+
+            // Get the student's advising schedule for the current term.
+            const schedule = currentTerm
+                ? await StudentSchedule.findOne({
+                    studentId: student._id,
+                    termId: currentTerm._id,
+                    kind: "advising",
+                })
+                : null;
+
+            // Schedule status is calculated from the actual schedule.
+            // It is not manually selected by the advisor.
+            const scheduleStatus = schedule
+                ? schedule.status === "ready_for_review"
+                    ? "Ready for Student Review"
+                    : schedule.status === "processed"
+                        ? "Processed"
+                        : "Draft"
+                : "Not Started";
+
             res.json({
-                studentId: student.student?.studentId,
+                studentId: profile.studentId,
                 fullName: student.fullName,
                 email: student.email,
-                major: student.student?.major,
-                currentSemester: student.student?.currentSemester,
-                academicStanding: student.student?.academicStanding,
-                assignedAdvisor: student.student?.assignedAdvisorId,
-                advisingReasons: student.student?.advisingReasons,
+                major: profile.major,
+                currentSemester: profile.currentSemester,
+                academicStanding: profile.academicStanding,
+                assignedAdvisor: profile.assignedAdvisorId,
+
+                // Req 59: calculated advising reasons
+                advisingReasons: details.advisingReasons,
+
                 pendingRequestTypes:
-                    student.student?.workflow.pendingRequestTypes ?? [],
-                workflowStatus: student.student?.workflow.status,
-                blockingStep: student.student?.workflow.blockingStep,
-                lastUpdated: student.student?.workflow.updatedAt,
+                    profile.workflow.pendingRequestTypes ?? [],
+                workflowStatus: profile.workflow.status,
+                blockingStep: profile.workflow.blockingStep,
+                lastUpdated: profile.workflow.updatedAt,
+
+                // Req 59: calculated credit-hour allowance
+                creditAllowance,
+                creditAllowanceError,
+
+                // Req 59: automatically derived schedule status
+                scheduleStatus,
+
+                // Req 59: bachelor-project eligibility
+                bachelorProjectEligibility:
+                    details.bachelorProjectEligibility,
             });
         } catch (error) {
             next(error);
         }
     },
-    
 );
 
-
-// Req 58 (Advisor or Coordinator): latest submitted scheduling preferences for an advising student
+// Req 58 (Advisor or Coordinator): latest submitted scheduling preferences
 advisorRouter.get(
     "/advising-students/:studentId/preferences",
     requireAuth,
@@ -269,7 +323,6 @@ advisorRouter.get(
                 student: student._id,
             }).sort({ updatedAt: -1 });
 
-            // A student with no preferences is a normal case, not an error
             if (!preferences) {
                 res.json(null);
                 return;
@@ -292,8 +345,8 @@ advisorRouter.get(
     },
 );
 
-// Req 61 (Advisor or Coordinator): failed and unattended courses as
-// mandatory-course candidates
+// Req 61 (Advisor or Coordinator): failed and unattended courses
+// as mandatory-course candidates
 advisorRouter.get(
     "/advising-students/:studentId/mandatory-courses",
     requireAuth,
@@ -321,16 +374,18 @@ advisorRouter.get(
             const records = await AcademicRecord.find({
                 student: student._id,
             });
+
             const approvedRemovals = await MandatoryCourseRemovalRequest.find({
-            student: student._id,
-            status: "Approved",
-        }).select("course");
+                student: student._id,
+                status: "Approved",
+            }).select("course");
 
             const removedCourseIds = new Set(
-                approvedRemovals.map((request) => request.course.toString())
+                approvedRemovals.map((request) => request.course.toString()),
             );
-            // A course the student later passed (or is taking now) is no
-            // longer a candidate.
+
+            // A course the student later passed or is taking now
+            // is no longer a candidate.
             const resolvedCourseIds = new Set(
                 records
                     .filter(
@@ -353,12 +408,14 @@ advisorRouter.get(
 
                 const courseId = record.course.toString();
 
-                if (resolvedCourseIds.has(courseId)||
-    removedCourseIds.has(courseId)) {
+                if (
+                    resolvedCourseIds.has(courseId) ||
+                    removedCourseIds.has(courseId)
+                ) {
                     continue;
                 }
 
-                // "failed" wins if the course has both kinds of records
+                // "failed" wins if the course has both kinds of records.
                 if (record.status === "failed" || !candidates.has(courseId)) {
                     candidates.set(courseId, record.status);
                 }
@@ -368,10 +425,8 @@ advisorRouter.get(
                 _id: { $in: [...candidates.keys()] },
             }).sort({ courseCode: 1 });
 
-            // Approved removals (Sprint 2) will be filtered out here later
             res.json(
                 courses.map((course) => ({
-                    courseId: course._id.toString(),
                     courseCode: course.courseCode,
                     courseName: course.courseName,
                     creditHours: course.creditHours,
@@ -385,7 +440,6 @@ advisorRouter.get(
 );
 
 // Req 54: academic history — completed, current, and remaining courses
-
 advisorRouter.get(
     "/advising-history",
     requireAuth,
@@ -414,11 +468,9 @@ advisorRouter.get(
                     studentId: student.student!.studentId,
                     fullName: student.fullName,
                     major: student.student!.major,
-                    currentSemester:
-                        student.student!.currentSemester,
+                    currentSemester: student.student!.currentSemester,
                     gpa: student.student!.gpa ?? null,
-                    completedHours:
-                        student.student!.completedHours ?? null,
+                    completedHours: student.student!.completedHours ?? null,
                 }));
 
             res.json(result);
@@ -450,7 +502,7 @@ advisorRouter.get<{ studentId: string }>(
                 role: "Advising Student",
                 "student.studentId": studentId,
             }).populate("student.assignedAdvisorId", "fullName email");
-           
+
             if (!student || !student.student) {
                 res.status(404).json({
                     error: "Advising student not found",
@@ -506,12 +558,10 @@ advisorRouter.get<{ studentId: string }>(
                 }))
                 .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
-            // Catalogue courses for this major (Course.faculty stores major per requirements)
+            // Catalogue courses for this major
             const catalogueCourses = await Course.find({
                 faculty: student.student.major,
             }).sort({ courseCode: 1 });
-
-           
 
             const remainingCourses = catalogueCourses
                 .filter(
@@ -547,8 +597,7 @@ type TranscriptResult =
     | { ok: false; status: 403 | 404 | 400; error: string }
     | { ok: true; transcript: TranscriptData };
 
-// Req 55 and 56: the JSON transcript and its PDF share this data.
-// Without an academic year only the attended years are returned.
+// Req 55 and 56: JSON transcript and PDF share this data.
 async function loadTranscript(
     viewer: UserDocument | undefined,
     studentId: string,
@@ -648,12 +697,12 @@ async function loadTranscript(
         (record) => record.term && record.term.academicYear === academicYear,
     );
 
-    // Req 55: Winter, Spring, Summer, then first and second
-    // makeup results where applicable.
+    // Req 55: Winter, Spring, Summer, then makeup results where applicable.
     const terms = TERM_SEASONS.map((season) => {
         const termRecords = yearRecords.filter(
             (record) => record.term.season === season,
         );
+
         const firstRecord = termRecords[0];
 
         if (!firstRecord) {
@@ -710,7 +759,7 @@ advisorRouter.get<{ studentId: string }>(
     },
 );
 
-// Req 56: download the displayed transcript (one academic year) as a PDF
+// Req 56: Download the displayed transcript as a PDF
 advisorRouter.get<{ studentId: string }>(
     "/advising-students/:studentId/transcript/pdf",
     requireAuth,
@@ -750,3 +799,4 @@ advisorRouter.get<{ studentId: string }>(
         }
     },
 );
+

@@ -1,3 +1,4 @@
+
 import { API_BASE_URL, ApiError, apiRequest } from "./client.ts";
 
 export interface AssignedAdvisor {
@@ -16,13 +17,40 @@ export interface AdvisingStudent {
     lastUpdated: string;
 }
 
+// Req 59: Credit-hour allowance returned by the backend
+export interface CreditAllowance {
+    standardHours: number;
+    allowedHours: number;
+    isOnProbation: boolean;
+}
+export interface BachelorProjectEligibility {
+    eligible: boolean;
+    completedRequiredCourses: boolean;
+    englishCoursesCompleted: boolean;
+    unresolvedFailedCourses: number;
+    missingCourses: string[];
+    missingEnglishCourses: string[];
+    reason: string;
+}
+
 export interface AdvisingStudentDetails extends AdvisingStudent {
     major: "CS" | "DMET";
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     advisingReasons: string[];
     pendingRequestTypes: string[];
+
+    // Req 59: Credit-hour allowance
+    creditAllowance: CreditAllowance | null;
+    creditAllowanceError: string | null;
+
+    // Req 59: Schedule status
+    scheduleStatus: string;
+
+    // Req 59: Bachelor Project Eligibility
+    bachelorProjectEligibility: BachelorProjectEligibility;
 }
+
 
 export interface AdvisingStudentFilters {
     search?: string;
@@ -76,6 +104,7 @@ export function getAdvisingStudent(
         `/advisors/advising-students/${encodeURIComponent(studentId)}`,
     );
 }
+
 export interface Advisor {
     id: string;
     fullName: string;
@@ -106,6 +135,7 @@ export function getAdvisingStudentPreferences(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
     );
 }
+
 export interface MandatoryCourseCandidate {
     courseId: string;
     courseCode: string;
@@ -113,7 +143,7 @@ export interface MandatoryCourseCandidate {
     creditHours: number;
     status: "failed" | "unattended";
 }
- 
+
 // Req 61: failed and unattended courses as mandatory-course candidates
 export function getMandatoryCourseCandidates(
     studentId: string,
@@ -158,7 +188,6 @@ export interface AdvisingStudentAcademicHistory {
     remainingCourses: AcademicHistoryRemainingCourse[];
 }
 
-
 // Req 54: completed, current, and remaining courses for an advising student
 export function getAdvisingStudentAcademicHistory(
     studentId: string,
@@ -167,7 +196,6 @@ export function getAdvisingStudentAcademicHistory(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/academic-history`,
     );
 }
-
 
 export interface AdvisingStudentHistoryListItem {
     studentId: string;

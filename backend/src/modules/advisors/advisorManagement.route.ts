@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
@@ -44,13 +45,15 @@ advisorManagementRouter.get("/lookup", requireAuth, async (req, res, next) => {
             return;
         }
 
-                const advisor = await User.findOne({
+        const advisor = await User.findOne({
             email,
             role: { $in: ["Instructor", "Advisor"] },
         });
 
         if (!advisor) {
-            res.status(404).json({ error: "No instructor or advisor found with this email" });
+            res.status(404).json({
+                error: "No instructor or advisor found with this email",
+            });
             return;
         }
 
@@ -87,16 +90,13 @@ advisorManagementRouter.post("/", requireAuth, async (req, res, next) => {
             return;
         }
 
-        if (advisor.role === "Advisor") {
-            res.status(409).json({ error: "This person is already an advisor" });
-            return;
-        }
-
-        if (advisor.role !== "Instructor") {
+        // Allow existing Advisors and Instructors, but not other roles.
+        if (advisor.role !== "Instructor" && advisor.role !== "Advisor") {
             res.status(404).json({ error: "No instructor found with this email" });
             return;
         }
 
+        // Only reject if they are already in the advising system.
         if (advisor.advisor?.inAdvisingSystem) {
             res.status(409).json({
                 error: "Advisor is already in the advising system",
@@ -107,6 +107,7 @@ advisorManagementRouter.post("/", requireAuth, async (req, res, next) => {
         // Each add creates a new membership entry, so earlier
         // add/remove periods stay in the history.
         advisor.role = "Advisor";
+
         const profile = advisor.advisor ?? {
             inAdvisingSystem: false,
             membership: [],
@@ -151,6 +152,7 @@ advisorManagementRouter.post("/remove", requireAuth, async (req, res, next) => {
             res.status(400).json({ error: "Enter a valid @guc.edu.eg email" });
             return;
         }
+
         const advisor = await User.findOne({ email, role: "Advisor" });
 
         if (!advisor) {
@@ -169,7 +171,7 @@ advisorManagementRouter.post("/remove", requireAuth, async (req, res, next) => {
 
         const now = new Date();
 
-        // Close the current membership period instead of deleting anything
+        // Close the current membership period instead of deleting anything.
         profile.inAdvisingSystem = false;
         advisor.role = "Instructor";
 

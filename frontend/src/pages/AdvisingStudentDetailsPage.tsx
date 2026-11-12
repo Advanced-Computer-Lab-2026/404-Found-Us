@@ -1,3 +1,4 @@
+
 import { useEffect, useState } from "react";
 import type { ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
@@ -13,7 +14,6 @@ import {
     Paper,
     Stack,
     Text,
-    Tooltip,
 } from "@mantine/core";
 
 import {
@@ -175,6 +175,9 @@ export function AdvisingStudentDetailsPage() {
                         }
                     />
 
+                    {/* Req 59: Bachelor Project Eligibility */}
+                    <BachelorProjectEligibilityCard student={student} />
+
                     <Box
                         style={{
                             display: "grid",
@@ -192,11 +195,6 @@ export function AdvisingStudentDetailsPage() {
                             />
                         </Box>
                     </Box>
-
-                    {/*
-                     * Later requirements add their cards here:
-                     * transcript (55, 56).
-                     */}
                 </>
             )}
         </Stack>
@@ -210,7 +208,6 @@ export function AdvisingStudentDetailsPage() {
 function ProfileCard({
     student,
     onCreateSchedule,
-    onViewAcademicHistory,
 }: {
     student: AdvisingStudentDetails;
     onCreateSchedule: () => void;
@@ -224,6 +221,7 @@ function ProfileCard({
         .join("");
 
     const workflowStatus = student.workflowStatus ?? "Not Started";
+    const scheduleStatus = student.scheduleStatus ?? "Not Started";
 
     return (
         <Paper
@@ -244,8 +242,7 @@ function ProfileCard({
                         justify="center"
                         style={{
                             borderRadius: "50%",
-                            background:
-                                "var(--mantine-color-brand-0)",
+                            background: "var(--mantine-color-brand-0)",
                             flexShrink: 0,
                         }}
                     >
@@ -265,16 +262,15 @@ function ProfileCard({
                     </div>
 
                     <Stack gap={8} align="flex-end" ml="auto">
-                
-                       <Button
-    color="brand"
-    radius="md"
-    size="md"
-    leftSection={<IconCalendarPlus size={18} />}
-    onClick={onCreateSchedule}
->
-    View schedule
-</Button>
+                        <Button
+                            color="brand"
+                            radius="md"
+                            size="md"
+                            leftSection={<IconCalendarPlus size={18} />}
+                            onClick={onCreateSchedule}
+                        >
+                            View schedule
+                        </Button>
 
                         <Text fz={12} c="dimmed">
                             Last updated{" "}
@@ -302,8 +298,7 @@ function ProfileCard({
 
                     <Field label="Major · Semester">
                         <Text fz={14} fw={600}>
-                            {student.major} · Sem{" "}
-                            {student.currentSemester}
+                            {student.major} · Sem {student.currentSemester}
                         </Text>
                     </Field>
 
@@ -311,8 +306,7 @@ function ProfileCard({
                         <StatusPill
                             label={student.academicStanding}
                             color={
-                                student.academicStanding ===
-                                "Probation"
+                                student.academicStanding === "Probation"
                                     ? "orange"
                                     : "green"
                             }
@@ -326,6 +320,45 @@ function ProfileCard({
                         </Text>
                     </Field>
 
+                    {/* Req 59: Credit-hour allowance */}
+                    <Field label="Credit-hour allowance">
+                        {student.creditAllowance ? (
+                            <Stack gap={4}>
+                                <Text fz={20} fw={700} c="brand">
+                                    {student.creditAllowance.allowedHours} hours
+                                </Text>
+
+                                <Text fz={12} c="dimmed">
+                                    Standard allowance:{" "}
+                                    {student.creditAllowance.standardHours} hours
+                                </Text>
+
+                                {student.creditAllowance.isOnProbation && (
+                                    <StatusPill
+                                        label="25% probation reduction"
+                                        color="orange"
+                                    />
+                                )}
+                            </Stack>
+                        ) : (
+                            <Text fz={13} c="red">
+                                {student.creditAllowanceError ??
+                                    "Allowance unavailable"}
+                            </Text>
+                        )}
+                    </Field>
+
+                    {/* Req 59: Automatically calculated schedule status */}
+                    <Field label="Schedule status">
+                        <StatusPill
+                            label={scheduleStatus}
+                            color={getScheduleColor(scheduleStatus)}
+                        />
+                        <Text fz={11} c="dimmed" mt={4}>
+                            Calculated from the student's schedule
+                        </Text>
+                    </Field>
+
                     <Field label="Workflow status">
                         <StatusPill
                             label={workflowStatus}
@@ -333,80 +366,284 @@ function ProfileCard({
                         />
 
                         <Text
-        fz={12}
-        mt={4}
-        c={student.blockingStep ? "red.7" : "dimmed"}
-        style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-        }}
-        lineClamp={2}
-    >
-        {student.blockingStep ? (
-            <>
-                <IconAlertCircle
-                    size={13}
-                    style={{ flexShrink: 0 }}
-                />
-                Blocked · {student.blockingStep}
-            </>
-        ) : (
-            <>
-                <IconCircleCheck
-                    size={13}
-                    style={{ flexShrink: 0 }}
-                />
-                No blocking issues
-            </>
-        )}
-    </Text>
-</Field>
+                            fz={12}
+                            mt={4}
+                            c={student.blockingStep ? "red.7" : "dimmed"}
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 4,
+                            }}
+                            lineClamp={2}
+                        >
+                            {student.blockingStep ? (
+                                <>
+                                    <IconAlertCircle
+                                        size={13}
+                                        style={{ flexShrink: 0 }}
+                                    />
+                                    Blocked · {student.blockingStep}
+                                </>
+                            ) : (
+                                <>
+                                    <IconCircleCheck
+                                        size={13}
+                                        style={{ flexShrink: 0 }}
+                                    />
+                                    No blocking issues
+                                </>
+                            )}
+                        </Text>
+                    </Field>
 
                     <Field label="Advising reason">
-                        {(student.advisingReasons ?? []).length ===
-                        0 ? (
+                        {(student.advisingReasons ?? []).length === 0 ? (
                             <Text fz={14} c="dimmed">
                                 None recorded
                             </Text>
                         ) : (
                             <Flex gap={6} wrap="wrap">
-                                {student.advisingReasons.map(
-                                    (reason) => (
-                                        <StatusPill
-                                            key={reason}
-                                            label={reason}
-                                            color="gray"
-                                        />
-                                    ),
-                                )}
+                                {student.advisingReasons.map((reason) => (
+                                    <StatusPill
+                                        key={reason}
+                                        label={reason}
+                                        color="gray"
+                                    />
+                                ))}
                             </Flex>
                         )}
                     </Field>
 
                     <Field label="Pending requests">
-                        {(student.pendingRequestTypes ?? []).length ===
-                        0 ? (
+                        {(student.pendingRequestTypes ?? []).length === 0 ? (
                             <Text fz={14} c="dimmed">
                                 No pending requests
                             </Text>
                         ) : (
                             <Flex gap={6} wrap="wrap">
-                                {student.pendingRequestTypes.map(
-                                    (request) => (
-                                        <StatusPill
-                                            key={request}
-                                            label={request}
-                                            color="yellow"
-                                        />
-                                    ),
-                                )}
+                                {student.pendingRequestTypes.map((request) => (
+                                    <StatusPill
+                                        key={request}
+                                        label={request}
+                                        color="yellow"
+                                    />
+                                ))}
                             </Flex>
                         )}
                     </Field>
                 </Box>
             </Stack>
         </Paper>
+    );
+}
+
+/* -------------------------------------------------------------------------- */
+/* Req 59: Bachelor Project Eligibility                                       */
+/* -------------------------------------------------------------------------- */
+
+function BachelorProjectEligibilityCard({
+    student,
+}: {
+    student: AdvisingStudentDetails;
+}) {
+    const eligibility = student.bachelorProjectEligibility;
+
+    if (!eligibility) {
+        return (
+            <Alert
+                color="yellow"
+                title="Bachelor Project Eligibility"
+                icon={<IconAlertCircle size={18} />}
+            >
+                Eligibility information is currently unavailable.
+            </Alert>
+        );
+    }
+
+    return (
+        <Paper
+            bg="white"
+            radius={24}
+            p="lg"
+            withBorder
+            style={{
+                borderColor: "var(--mantine-color-gray-1)",
+            }}
+        >
+            <Stack gap="lg">
+                <Flex justify="space-between" align="center" wrap="wrap">
+                    <div>
+                        <Text fw={700} fz={18}>
+                            Bachelor Project Eligibility
+                        </Text>
+                        <Text c="dimmed" fz={13} mt={4}>
+                            Automatically calculated from the student's academic records
+                        </Text>
+                    </div>
+
+                    <Badge
+                        size="xl"
+                        radius="xl"
+                        color={eligibility.eligible ? "green" : "red"}
+                        variant="light"
+                    >
+                        {eligibility.eligible
+                            ? "Eligible"
+                            : "Not Eligible"}
+                    </Badge>
+                </Flex>
+
+                <Box
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns:
+                            "repeat(auto-fit, minmax(220px, 1fr))",
+                        gap: 16,
+                    }}
+                >
+                    <EligibilityCheck
+                        label="Semester 1–6 required courses"
+                        completed={eligibility.completedRequiredCourses}
+                    />
+
+                    <EligibilityCheck
+                        label="All English courses, including RPW"
+                        completed={eligibility.englishCoursesCompleted}
+                    />
+                </Box>
+
+                <DividerLine />
+
+                <Stack gap={8}>
+                    <Text fw={600} fz={14}>
+                        Failed courses
+                    </Text>
+
+                    <Text fz={13} c="dimmed">
+                        Unresolved failed courses from semesters 1–6:{" "}
+                        <Text span fw={700} c="dark">
+                            {eligibility.unresolvedFailedCourses}
+                        </Text>
+                    </Text>
+
+                    {eligibility.unresolvedFailedCourses > 0 &&
+                        eligibility.unresolvedFailedCourses <= 2 && (
+                            <Alert
+                                color="blue"
+                                icon={<IconCircleCheck size={18} />}
+                                title="Failed-course exception"
+                            >
+                                The student has one or two failed courses from
+                                semesters 1–6. This does not prevent eligibility
+                                if all English courses, including RPW, are completed.
+                            </Alert>
+                        )}
+                </Stack>
+
+                {eligibility.missingCourses.length > 0 && (
+                    <Stack gap={8}>
+                        <Text fw={600} fz={14}>
+                            Missing required courses
+                        </Text>
+
+                        <Flex gap={8} wrap="wrap">
+                            {eligibility.missingCourses.map((course) => (
+                                <StatusPill
+                                    key={course}
+                                    label={course}
+                                    color="red"
+                                />
+                            ))}
+                        </Flex>
+                    </Stack>
+                )}
+
+                {eligibility.missingEnglishCourses.length > 0 && (
+                    <Stack gap={8}>
+                        <Text fw={600} fz={14}>
+                            Missing English courses
+                        </Text>
+
+                        <Flex gap={8} wrap="wrap">
+                            {eligibility.missingEnglishCourses.map((course) => (
+                                <StatusPill
+                                    key={course}
+                                    label={course}
+                                    color="red"
+                                />
+                            ))}
+                        </Flex>
+                    </Stack>
+                )}
+
+                <Alert
+                    color={eligibility.eligible ? "green" : "orange"}
+                    icon={
+                        eligibility.eligible
+                            ? <IconCircleCheck size={18} />
+                            : <IconAlertCircle size={18} />
+                    }
+                    title="Eligibility explanation"
+                >
+                    {eligibility.reason}
+                </Alert>
+            </Stack>
+        </Paper>
+    );
+}
+
+function EligibilityCheck({
+    label,
+    completed,
+}: {
+    label: string;
+    completed: boolean;
+}) {
+    return (
+        <Flex
+            align="center"
+            gap={10}
+            p="sm"
+            style={{
+                border: "1px solid var(--mantine-color-gray-2)",
+                borderRadius: 12,
+            }}
+        >
+            {completed ? (
+                <IconCircleCheck
+                    color="var(--mantine-color-green-6)"
+                    size={22}
+                />
+            ) : (
+                <IconAlertCircle
+                    color="var(--mantine-color-red-6)"
+                    size={22}
+                />
+            )}
+
+            <div>
+                <Text fw={600} fz={13}>
+                    {label}
+                </Text>
+                <Text
+                    fz={12}
+                    c={completed ? "green.7" : "red.7"}
+                >
+                    {completed ? "Completed" : "Not completed"}
+                </Text>
+            </div>
+        </Flex>
+    );
+}
+
+function DividerLine() {
+    return (
+        <Box
+            style={{
+                height: 1,
+                background: "var(--mantine-color-gray-2)",
+            }}
+        />
     );
 }
 
@@ -429,7 +666,7 @@ function Field({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Helpers (same rules as the list page)                                      */
+/* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
 
 function StatusPill({
@@ -458,6 +695,25 @@ function StatusPill({
             {label}
         </Badge>
     );
+}
+
+function getScheduleColor(status: string): string {
+    switch (status) {
+        case "Not Started":
+            return "gray";
+
+        case "Draft":
+            return "blue";
+
+        case "Ready for Student Review":
+            return "orange";
+
+        case "Processed":
+            return "green";
+
+        default:
+            return "blue";
+    }
 }
 
 function getWorkflowColor(status: string): string {

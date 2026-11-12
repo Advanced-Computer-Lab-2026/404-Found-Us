@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import type { Types } from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -19,7 +20,12 @@ import { loadStandardGroups } from "./swapQueries.js";
 
 export const swapRouter = Router();
 
-function presentSwapRequest(request: ScheduleSwapRequestDocument) {
+function presentSwapRequest(
+    request: Pick<
+        ScheduleSwapRequestDocument,
+        "_id" | "status" | "fromGroup" | "toGroup" | "courseCodes" | "createdAt"
+    >,
+) {
     return {
         id: request._id,
         status: request.status,

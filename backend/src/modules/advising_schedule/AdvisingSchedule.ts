@@ -1,3 +1,4 @@
+
 import mongoose, { Schema, Types, type HydratedDocument } from "mongoose";
 
 // draft: staff are building the schedule; it is hidden from the student.
@@ -15,11 +16,15 @@ export type AdvisingScheduleStatus =
 export const MANDATORY_REASONS = ["failed", "unattended"] as const;
 export type MandatoryReason = (typeof MANDATORY_REASONS)[number];
 
+// Bachelor Project can only be scheduled in Winter or Spring.
+export const BACHELOR_PROJECT_SEASONS = ["Winter", "Spring"] as const;
+export type BachelorProjectSeason =
+    (typeof BACHELOR_PROJECT_SEASONS)[number];
+
 interface IAdvisingScheduleCourseBase {
     course: Types.ObjectId;
     courseCode: string;
     courseName: string;
-    // Copy this from Course on the server when adding the course.
     creditHours: number;
     addedBy: Types.ObjectId;
     addedAt: Date;
@@ -32,16 +37,18 @@ export interface IAdvisingMandatoryCourse
 
 export type IAdvisingAdditionalCourse = IAdvisingScheduleCourseBase;
 
+export interface IAdvisingBachelorProject
+    extends IAdvisingScheduleCourseBase {
+    season: BachelorProjectSeason;
+}
+
 // slotId refers to CourseOffering.slots[].id in the uploaded project.
-// Multiple lecture/tutorial/lab slots may be required for one course.
 export interface IAdvisingScheduleSlot {
     course: Types.ObjectId;
     offering: Types.ObjectId;
     slotId: Types.ObjectId;
 }
 
-// Optional comments retained for compatibility with the existing model.
-// Structured student slot-change requests belong in their own model.
 export interface IAdvisingRevisionComment {
     body: string;
     createdAt: Date;
@@ -51,14 +58,13 @@ export interface IAdvisingSchedule {
     studentId: Types.ObjectId;
     termId: Types.ObjectId;
     status: AdvisingScheduleStatus;
-    // Business revision number, separate from Mongoose's internal __v.
-    // Increment when starting a new revision of a processed schedule.
     version: number;
     createdBy: Types.ObjectId;
     lastEditedBy?: Types.ObjectId;
     mandatoryConfirmedAt?: Date;
     mandatoryCourses: IAdvisingMandatoryCourse[];
     additionalCourses: IAdvisingAdditionalCourse[];
+    bachelorProject?: IAdvisingBachelorProject | null;
     selectedSlots: IAdvisingScheduleSlot[];
     revisionComments: IAdvisingRevisionComment[];
     createdAt: Date;
@@ -99,6 +105,18 @@ const mandatoryCourseSchema = new Schema<IAdvisingMandatoryCourse>(
 
 const additionalCourseSchema = new Schema<IAdvisingAdditionalCourse>(
     courseFields,
+    { _id: false },
+);
+
+const bachelorProjectSchema = new Schema<IAdvisingBachelorProject>(
+    {
+        ...courseFields,
+        season: {
+            type: String,
+            required: true,
+            enum: BACHELOR_PROJECT_SEASONS,
+        },
+    },
     { _id: false },
 );
 
@@ -160,19 +178,21 @@ const advisingScheduleSchema = new Schema<IAdvisingSchedule>(
         mandatoryConfirmedAt: { type: Date },
         mandatoryCourses: { type: [mandatoryCourseSchema], default: [] },
         additionalCourses: { type: [additionalCourseSchema], default: [] },
+        bachelorProject: {
+            type: bachelorProjectSchema,
+            default: null,
+        },
         selectedSlots: { type: [slotSchema], default: [] },
         revisionComments: { type: [revisionCommentSchema], default: [] },
     },
     { timestamps: true },
 );
 
-// One current schedule per student and term. Store previous versions and
-// processing/reopening events separately to preserve history (Req 123).
+// One current schedule per student and term.
 advisingScheduleSchema.index({ studentId: 1, termId: 1 }, { unique: true });
 
 advisingScheduleSchema.pre("validate", function () {
-    // A changed mandatory selection needs confirmation again, unless the
-    // service explicitly reconfirms it in this same operation.
+    // A changed mandatory selection needs confirmation again.
     if (
         !this.isNew &&
         this.isModified("mandatoryCourses") &&
@@ -181,10 +201,23 @@ advisingScheduleSchema.pre("validate", function () {
         this.mandatoryConfirmedAt = undefined;
     }
 
-    const courseIds = [...this.mandatoryCourses, ...this.additionalCourses].map(
-        (entry) => String(entry.course),
-    );
+    const courseIds = [
+        ...this.mandatoryCourses,
+        ...this.additionalCourses,
+    ].map((entry) => String(entry.course));
+
     const selectedCourseIds = new Set(courseIds);
+
+    if (this.bachelorProject?.course) {
+        const projectId = String(this.bachelorProject.course);
+
+        if (selectedCourseIds.has(projectId)) {
+            this.invalidate(
+                "bachelorProject",
+                "The Bachelor Project cannot also be selected as a regular course",
+            );
+        }
+    }
 
     if (selectedCourseIds.size !== courseIds.length) {
         this.invalidate(
@@ -220,12 +253,12 @@ advisingScheduleSchema.pre("validate", function () {
 // - Enforce required session counts, prerequisites, clashes and atomic capacity.
 // - Clear associated slots and release seats when removing a selected course.
 // - Validate visibility/status transitions, deadlines and permissions.
-// - Increment business versions and record processing/reopening history,
-//   including the required reopening reason and historical schedule details.
+// - Increment business versions and record processing/reopening history.
+// - Enforce Bachelor Project eligibility, selected season and project rules.
+// - Enforce Bachelor Project course limits and extra-hours workflow.
+//
 // These document hooks run through validate()/save(); query updates need
 // equivalent explicit checks in the service.
-// Bachelor projects can use the existing project Course type and termId;
-// the service must enforce Winter/Spring choice and the project-specific rules.
 
 export const AdvisingSchedule = mongoose.model<IAdvisingSchedule>(
     "AdvisingSchedule",

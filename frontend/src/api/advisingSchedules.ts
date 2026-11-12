@@ -1,3 +1,4 @@
+
 import { ApiError, apiRequest } from "./client.ts";
 
 export type AdvisingScheduleStatus =
@@ -14,6 +15,16 @@ export interface ScheduleCourse {
     addedAt: string;
 }
 
+export interface BachelorProject {
+    course: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    season: "Winter" | "Spring";
+    addedBy: string;
+    addedAt: string;
+}
+
 export interface AdvisingSchedule {
     _id: string;
     studentId: string;
@@ -26,6 +37,7 @@ export interface AdvisingSchedule {
         }
     )[];
     additionalCourses: ScheduleCourse[];
+    bachelorProject?: BachelorProject | null;
     selectedSlots: {
         course: string;
         offering: string;
@@ -34,6 +46,7 @@ export interface AdvisingSchedule {
     createdAt: string;
     updatedAt: string;
 }
+
 export interface CreditSummary {
     selectedHours: number;
     standardHours: number | null;
@@ -46,6 +59,7 @@ export interface AdvisingScheduleDetails {
     creditSummary: CreditSummary;
     creditAllowanceError: string | null;
 }
+
 interface ScheduleResponse {
     schedule: AdvisingSchedule;
 }
@@ -75,6 +89,7 @@ export async function getAdvisingScheduleDetails(
         throw error;
     }
 }
+
 export async function getAdvisingSchedule(
     studentId: string,
     termId?: string,
@@ -83,6 +98,7 @@ export async function getAdvisingSchedule(
 
     return details?.schedule ?? null;
 }
+
 export async function createAdvisingDraft(
     studentId: string,
     termId: string,
@@ -152,6 +168,7 @@ export async function addAdditionalCourse(
 
     return data.schedule;
 }
+
 export async function removeAdditionalCourse(
     studentId: string,
     termId: string,
@@ -159,6 +176,35 @@ export async function removeAdditionalCourse(
 ): Promise<AdvisingSchedule> {
     const data = await apiRequest<ScheduleResponse>(
         `/advising-schedules/${encodeURIComponent(studentId)}/additional-courses/${encodeURIComponent(courseId)}?termId=${encodeURIComponent(termId)}`,
+        { method: "DELETE" },
+    );
+
+    return data.schedule;
+}
+
+export async function addBachelorProject(
+    studentId: string,
+    termId: string,
+    courseId: string,
+    season: "Winter" | "Spring",
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/bachelor-project`,
+        {
+            method: "POST",
+            body: { termId, courseId, season },
+        },
+    );
+
+    return data.schedule;
+}
+
+export async function removeBachelorProject(
+    studentId: string,
+    termId: string,
+): Promise<AdvisingSchedule> {
+    const data = await apiRequest<ScheduleResponse>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/bachelor-project?termId=${encodeURIComponent(termId)}`,
         { method: "DELETE" },
     );
 

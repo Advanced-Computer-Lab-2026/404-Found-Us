@@ -1,5 +1,5 @@
+
 import { z } from "zod";
-import { SlotType, Day } from "./CourseOffering.js";
 
 const timeRegex = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
