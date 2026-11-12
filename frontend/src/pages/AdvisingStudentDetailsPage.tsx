@@ -188,8 +188,12 @@ export function AdvisingStudentDetailsPage() {
                             }}
                         >
                             <MandatoryCoursesCard
-                                studentId={student.studentId}
-                            />
+    studentId={student.studentId}
+    layout="card"
+    addingCourseId={null}
+    selectionDisabled={true}
+    onAdd={() => {}}
+/>
                         </Box>
                     </Box>
 
