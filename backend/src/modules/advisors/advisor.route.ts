@@ -431,6 +431,7 @@ advisorRouter.get(
                     courseName: course.courseName,
                     creditHours: course.creditHours,
                     status: candidates.get(course._id.toString()),
+                    courseId: course._id.toString(),
                 })),
             );
         } catch (error) {

@@ -1168,12 +1168,14 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
 
         // Sorted by course code
         expect(res.body[0]).toEqual({
+            courseId: expect.any(String),
             courseCode: "CSEN 501",
             courseName: "Database I",
             creditHours: 6,
             status: "failed",
         });
         expect(res.body[1]).toEqual({
+            courseId: expect.any(String),
             courseCode: "MATH 501",
             courseName: "Mathematics V",
             creditHours: 6,

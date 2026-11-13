@@ -35,8 +35,34 @@ export interface ExtraHoursRequest {
 export interface ExtraHoursInput {
     studentId: string;
     termId?: string;
+    courses: { courseId: string }[];
+}
+
+export interface ExtraHoursOptions {
+    studentId: string;
+    selectedHours: number;
+    allowance: number;
+    maximum: number;
     graduatingWithinYear: boolean;
-    courses: { courseId: string; hours: number }[];
+    courses: { _id: string; courseCode: string; courseName: string; creditHours: number; status: string }[];
+}
+
+export interface DraftExtraHoursRequest {
+    id: string;
+    status: "Pending" | "Approved";
+    extraHours: number;
+    totalCost: number;
+    proposedTotal: number | null;
+    settlementStatus: string | null;
+    courses: { id: string; courseCode: string; courseName: string; creditHours: number | null; extraHours: number }[];
+}
+
+export function getDraftExtraHoursRequest(studentId: string, termId: string): Promise<{ request: DraftExtraHoursRequest | null }> {
+    return apiRequest(`/extra-hours/draft-status/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(termId)}`);
+}
+
+export function getExtraHoursOptions(studentId: string, termId: string): Promise<ExtraHoursOptions> {
+    return apiRequest(`/extra-hours/options/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(termId)}`);
 }
 
 // Populated information returned to the Coordinator.
@@ -134,39 +160,33 @@ export function requestExtraHours(
 // Req 86: Coordinator filters by Advisor, decision,
 // settlement option, and settlement status.
 export function getExtraHoursRequests(
-    filters: ExtraHoursRequestFilters | string = {},
+    filters: ExtraHoursRequestFilters = {},
 ): Promise<{ requests: CoordinatorExtraHoursRequest[] }> {
-    // Keep compatibility with older calls that pass only a student ID.
-    const normalizedFilters: ExtraHoursRequestFilters =
-        typeof filters === "string"
-            ? { studentId: filters }
-            : filters;
-
     const params = new URLSearchParams();
 
-    if (normalizedFilters.studentId?.trim()) {
-        params.set("studentId", normalizedFilters.studentId.trim());
+    if (filters.studentId?.trim()) {
+        params.set("studentId", filters.studentId.trim());
     }
 
-    if (normalizedFilters.advisorId?.trim()) {
-        params.set("advisorId", normalizedFilters.advisorId.trim());
+    if (filters.advisorId?.trim()) {
+        params.set("advisorId", filters.advisorId.trim());
     }
 
-    if (normalizedFilters.status) {
-        params.set("status", normalizedFilters.status);
+    if (filters.status) {
+        params.set("status", filters.status);
     }
 
-    if (normalizedFilters.settlementOption) {
+    if (filters.settlementOption) {
         params.set(
             "settlementOption",
-            normalizedFilters.settlementOption,
+            filters.settlementOption,
         );
     }
 
-    if (normalizedFilters.settlementStatus) {
+    if (filters.settlementStatus) {
         params.set(
             "settlementStatus",
-            normalizedFilters.settlementStatus,
+            filters.settlementStatus,
         );
     }
 

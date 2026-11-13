@@ -84,7 +84,7 @@ export function isEligibleAdditionalCourse(
     );
 }
 
-async function getAdditionalCourseOptions(
+export async function getAdditionalCourseOptions(
     studentId: mongoose.Types.ObjectId,
     profile: EligibilityStudent,
     termId: mongoose.Types.ObjectId,

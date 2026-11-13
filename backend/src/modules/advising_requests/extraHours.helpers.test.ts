@@ -1,13 +1,51 @@
-
 import { describe, expect, it } from "vitest";
 import {
     getStandardAllowance,
     isProbationStudent,
     checkExtraHours,
     priceLine,
+    projectsGraduationWithinYear,
 } from "./extraHours.helpers.js";
 
 describe("Req83 - Extra Hours Helpers", () => {
+    describe("one-year curriculum projection", () => {
+        const courses = [
+            {
+                courseCode: "A",
+                creditHours: 6,
+                recommendedSemester: 9,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            },
+            {
+                courseCode: "B",
+                creditHours: 6,
+                recommendedSemester: 10,
+                offeringSeason: "Spring",
+                prerequisites: ["A"],
+            },
+        ];
+        it("respects prerequisites across the next three seasons", () => {
+            expect(projectsGraduationWithinYear(courses, new Set(), "Winter")).toBe(true);
+            expect(projectsGraduationWithinYear(courses, new Set(), "Spring")).toBe(false);
+            expect(projectsGraduationWithinYear(courses, new Set(["A"]), "Spring")).toBe(true);
+        });
+        it("does not infer eligibility from incomplete curriculum data", () => {
+            expect(projectsGraduationWithinYear([], new Set(), "Winter")).toBe(false);
+            expect(projectsGraduationWithinYear(courses.slice(0, 1), new Set(), "Winter")).toBe(
+                false,
+            );
+        });
+        it("does not project a term above the absolute credit cap", () => {
+            expect(
+                projectsGraduationWithinYear(
+                    [{ ...courses[1]!, creditHours: 35, prerequisites: [] }],
+                    new Set(),
+                    "Winter",
+                ),
+            ).toBe(false);
+        });
+    });
     describe("getStandardAllowance", () => {
         it("returns 34 hours for semesters 3 and 4", () => {
             expect(getStandardAllowance(3)).toBe(34);
@@ -41,6 +79,24 @@ describe("Req83 - Extra Hours Helpers", () => {
     });
 
     describe("checkExtraHours", () => {
+        it.each([3, 4])(
+            "enforces the 34-hour cap for non-graduating semester %i students",
+            (semester) => {
+                const input = {
+                    semester,
+                    isProbation: false,
+                    graduatingWithinYear: false,
+                    currentHours: 33,
+                    extraHours: 1,
+                };
+                expect(checkExtraHours(input).ok).toBe(true);
+                expect(checkExtraHours({ ...input, extraHours: 2 })).toMatchObject({
+                    ok: false,
+                    reason: "Total hours cannot exceed 34.",
+                });
+            },
+        );
+
         it("rejects probation students", () => {
             const result = checkExtraHours({
                 semester: 5,

@@ -25,6 +25,7 @@ import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
 import { MyAdvisorPage } from "./pages/MyAdvisorPage.tsx";
 import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
 import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
+import { StudentDetailsPage as AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 import { UserManagement } from "./components/UserManagement.tsx";
 import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
@@ -60,7 +61,7 @@ export function App() {
 
                     <Route
                         path="/advising-students/:studentId"
-                        element={<StudentDetailsPage />}
+                        element={<AdvisingStudentDetailsPage />}
                     />
                     <Route
                         path="/advising-students/:studentId/academic-history"
@@ -116,6 +117,7 @@ export function App() {
                         path="/advising-students/:studentId/advising-schedule/courses"
                         element={<AdvisingCourseSelectionPage />}
                     />
+                    <Route path="/advising-students/:studentId/advising-schedule/slots" element={<SchedulePage slotSelection />} />
                 </Route>
 
                 <Route path="*" element={<Navigate to="/login" replace />} />

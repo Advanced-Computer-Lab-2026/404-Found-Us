@@ -30,6 +30,10 @@ interface MandatoryCoursesCardProps {
     selectionDisabled: boolean;
     onAdd: (courseId: string) => void;
     layout?: "card" | "table";
+    extraHoursCourseIds?: string[];
+    requestedCourseIds?: string[];
+    extraHoursRequestStatus?: "Pending" | "Approved";
+    onRequestExtraHours?: (courseId: string) => void;
 }
 
 export function MandatoryCoursesCard({
@@ -39,6 +43,10 @@ export function MandatoryCoursesCard({
     selectionDisabled,
     onAdd,
     layout = "card",
+    extraHoursCourseIds = [],
+    requestedCourseIds = [],
+    extraHoursRequestStatus = "Pending",
+    onRequestExtraHours,
 }: MandatoryCoursesCardProps) {
     const [courses, setCourses] =
         useState<MandatoryCourseCandidate[]>([]);
@@ -162,6 +170,12 @@ export function MandatoryCoursesCard({
 
     function courseAction(course: MandatoryCourseCandidate) {
         const selected = selectedIds.has(course.courseId);
+        if (!selected && requestedCourseIds.includes(course.courseId)) {
+            return <Badge variant="light" color="orange" tt="none" role="status">
+                {extraHoursRequestStatus === "Pending" ? "Pending approval" : "Approved · not active"}
+            </Badge>;
+        }
+        const requestExtra = !selected && extraHoursCourseIds.includes(course.courseId) && onRequestExtraHours;
 
         return (
             <Button
@@ -194,14 +208,14 @@ export function MandatoryCoursesCard({
                           }
                         : undefined,
                 }}
-                onClick={() => onAdd(course.courseId)}
+                onClick={() => requestExtra ? onRequestExtraHours?.(course.courseId) : onAdd(course.courseId)}
                 aria-label={
                     selected
                         ? `${course.courseCode} already added to draft`
-                        : `Add ${course.courseCode} to draft`
+                        : requestExtra ? `Request extra hours for ${course.courseCode}` : `Add ${course.courseCode} to draft`
                 }
             >
-                {selected ? "Added" : "Add"}
+                {selected ? "Added" : requestExtra ? "Request extra hours" : "Add"}
             </Button>
         );
     }

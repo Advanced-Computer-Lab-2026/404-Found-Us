@@ -2,6 +2,7 @@
 import {
     useEffect,
     useState,
+    type ComponentType,
 } from "react";
 import {
     useNavigate,
@@ -41,6 +42,7 @@ import {
 } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import "./advisingWorkspace.css";
 
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
@@ -55,17 +57,17 @@ function InfoField({
 }: {
     label: string;
     value: string | number | null;
-    icon?: any;
+    icon?: ComponentType<{ size?: number; color?: string }>;
 }) {
     return (
-        <Box>
+        <Box className="student-info-field">
             <Text fz={12} c="dimmed" fw={500} mb={4}>
                 {label}
             </Text>
             <Flex align="center" gap={8}>
                 {Icon && <Icon size={16} color="var(--mantine-color-dimmed)" />}
                 <Text fz={14} fw={600}>
-                    {value || "-"}
+                    {value ?? "—"}
                 </Text>
             </Flex>
         </Box>
@@ -109,7 +111,7 @@ export function StudentDetailsPage() {
         }
 
         loadStudent();
-    }, [studentId]);
+    }, [studentId, currentUser?.role, currentUser?.id]);
 
     async function handleToggleStatus() {
         if (!student) return;
@@ -182,10 +184,10 @@ export function StudentDetailsPage() {
     const pendingRequests = student.pendingRequestTypes ?? [];
 
     return (
-        <Stack gap={24}>
+        <Stack gap={24} className="student-details-page">
             <AppHeader
-                title={student.fullName}
-                subtitle={`Student Profile • ${student.studentId}`}
+                title="Student overview"
+                subtitle="Academic information, advising progress and schedule management"
             />
 
             <Button
@@ -200,11 +202,17 @@ export function StudentDetailsPage() {
 
             {isAdvising && (
                 <Flex
+                    className="student-actions"
                     justify="space-between"
                     align="flex-start"
                     gap="md"
                     wrap="wrap"
                 >
+                    <Stack gap={12}>
+                        <Box>
+                            <Text fw={600} fz={16}>Advising workspace</Text>
+                            <Text fz={13} c="dimmed">Review academic records or continue building the student’s schedule.</Text>
+                        </Box>
                     <Group gap="sm">
                         <Button
                             variant="light"
@@ -228,18 +236,11 @@ export function StudentDetailsPage() {
                             Transcript
                         </Button>
 
-                        {currentUser?.role === "Advisor" && (
-                            <Button
-                                variant="light"
-                                color="brand"
-                                onClick={() =>
-                                    navigate(`${studentPath}/extra-hours`)
-                                }
-                            >
-                                Request Extra Hours
-                            </Button>
-                        )}
                     </Group>
+                    {student.academicStanding === "Probation" && (
+                        <Text fz={13} c="orange.8">Extra hours are unavailable for students on probation.</Text>
+                    )}
+                    </Stack>
 
                     {(currentUser?.role === "Advisor" ||
                         currentUser?.role === "Coordinator") && (
@@ -250,9 +251,10 @@ export function StudentDetailsPage() {
                 </Flex>
             )}
 
-            <Grid>
-                <Grid.Col span={{ base: 12, md: 4 }}>
+            <Grid align="flex-start">
+                <Grid.Col span={{ base: 12, md: 4, xl: 3 }}>
                     <Paper
+                        className="student-identity"
                         radius={24}
                         p="xl"
                         withBorder
@@ -317,8 +319,8 @@ export function StudentDetailsPage() {
                     </Paper>
                 </Grid.Col>
 
-                <Grid.Col span={{ base: 12, md: 8 }}>
-                    <Stack gap="lg">
+                <Grid.Col span={{ base: 12, md: 8, xl: 9 }}>
+                    <Stack gap="lg" className="student-detail-cards">
                         <Paper
                             radius={24}
                             p="xl"
@@ -328,7 +330,7 @@ export function StudentDetailsPage() {
                             }}
                         >
                             <Title order={4} mb="lg">
-                                Academic & Workflow Status
+                                Academic & advising status
                             </Title>
 
                             <Grid>

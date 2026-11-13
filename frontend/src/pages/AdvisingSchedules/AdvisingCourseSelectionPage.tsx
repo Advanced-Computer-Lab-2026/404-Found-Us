@@ -27,8 +27,6 @@ import {
     IconSearch,
     IconLock,
     IconX,
-    IconInfoCircle,
-    IconDeviceFloppy,
     IconArrowRight,
     IconCircleCheck,
     IconAlertTriangle,
@@ -55,6 +53,10 @@ import {
     removeAdditionalCourse,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
+import "../advisingWorkspace.css";
+import { useAuth } from "../../context/AuthContext.tsx";
+import { getExtraHoursOptions, getDraftExtraHoursRequest, type DraftExtraHoursRequest, type ExtraHoursOptions } from "../../api/extraHours.ts";
+import { continueCourseDraftToSlots } from "../../api/schedules.ts";
 
 interface PageData {
     student: StudentDetails;
@@ -96,24 +98,21 @@ function formatSavedTime(value: string): string {
     return `Saved ${day} at ${time}`;
 }
 
-interface AdvisingCourseSelectionPageProps {
-    // Supply the actual slot-selection path from the router when it is available.
-    slotsPath?: string;
-}
-
-export function AdvisingCourseSelectionPage({
-    slotsPath,
-}: AdvisingCourseSelectionPageProps = {}) {
+export function AdvisingCourseSelectionPage() {
     const theme = useMantineTheme();
     const navigate = useNavigate();
-    const [draftAction, setDraftAction] = useState<"save" | "continue" | null>(null);
-    const [draftMessage, setDraftMessage] = useState<string | null>(null);
+    const [draftAction, setDraftAction] = useState<"continue" | null>(null);
     const [draftError, setDraftError] = useState<string | null>(null);
     const { studentId } = useParams<{ studentId: string }>();
+    const slotsPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots`;
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
 
     const [activeTab, setActiveTab] = useState<string | null>("mandatory");
+    const { user } = useAuth();
+    const [extraHoursOptions, setExtraHoursOptions] = useState<ExtraHoursOptions | null>(null);
+    const [draftExtraHoursRequest, setDraftExtraHoursRequest] = useState<DraftExtraHoursRequest | null>(null);
+    const [requestStatusError, setRequestStatusError] = useState<string | null>(null);
     const [data, setData] = useState<PageData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -202,6 +201,7 @@ if (!cancelled) {
 
     useEffect(() => {
     let cancelled = false;
+        async function loadOptions() {
     setAdditionalError(null);
 
     if (!loadedStudentId || !loadedTermId) {
@@ -212,10 +212,18 @@ if (!cancelled) {
         const targetStudent = loadedStudentId;
         const targetTerm = loadedTermId;
         setAdditionalLoading(true);
-        async function loadOptions() {
             try {
-                const options = await getEligibleAdditionalCourses(targetStudent, targetTerm);
-                if (!cancelled) setAdditionalOptions(options);
+                const [options, extra, requestStatus] = await Promise.all([
+                    getEligibleAdditionalCourses(targetStudent, targetTerm),
+                    user?.role === "Advisor" ? getExtraHoursOptions(targetStudent, targetTerm).catch(() => null) : Promise.resolve(null),
+                    getDraftExtraHoursRequest(targetStudent, targetTerm)
+                        .then((result) => ({ ...result, error: null }))
+                        .catch((err: unknown) => ({ request: null, error: err instanceof Error ? err.message : "Unable to load extra-hours request status." })),
+                ]);
+                if (!cancelled) {
+                    setAdditionalOptions(options); setExtraHoursOptions(extra);
+                    setDraftExtraHoursRequest(requestStatus.request); setRequestStatusError(requestStatus.error);
+                }
             } catch (err) {
                 if (!cancelled) setAdditionalError(
                     err instanceof Error ? err.message : "Unable to load additional courses.",
@@ -226,7 +234,13 @@ if (!cancelled) {
         }
         void loadOptions();
         return () => { cancelled = true; };
-    }, [loadedStudentId, loadedTermId, scheduleUpdatedAt, additionalAttempt]);
+    }, [loadedStudentId, loadedTermId, scheduleUpdatedAt, additionalAttempt, user?.role]);
+
+    useEffect(() => {
+        const refreshRequest = () => setAdditionalAttempt((value) => value + 1);
+        window.addEventListener("focus", refreshRequest);
+        return () => window.removeEventListener("focus", refreshRequest);
+    }, []);
 
     const mandatoryOutstanding =
         (additionalOptions?.unselectedMandatoryCourseIds.length ?? 0) > 0;
@@ -272,7 +286,7 @@ const filteredAdditionalCourses = additionalCourseRows.filter((course) => {
           ]
         : [];
 
-    
+
 
     const isReadOnly =
         data !== null &&
@@ -299,7 +313,7 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
 
     setAddingCourseId(courseId);
     setAddError(null);
-    setDraftMessage(null);
+
     setDraftError(null);
 
     try {
@@ -353,7 +367,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
     setRemovingCourseId(courseId);
     setAddError(null);
-    setDraftMessage(null);
+
     setDraftError(null);
 
     try {
@@ -396,15 +410,14 @@ async function handleRemoveAdditionalCourse(courseId: string) {
         setRemovingCourseId(null);
     }
 }
-    async function handleDraftAction(action: "save" | "continue") {
+    async function handleContinueToSlots() {
         if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) return;
-        if (action === "continue" && !slotsPath) return;
 
         const targetStudentId = data.student.studentId;
         const targetTermId = data.term._id;
-        setDraftAction(action);
+        setDraftAction("continue");
         setDraftError(null);
-        setDraftMessage(null);
+
 
         try {
             // Add and Remove persist immediately. Verify the saved draft rather
@@ -421,10 +434,6 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 ? { ...current, ...details }
                 : current);
 
-            if (action === "save") {
-                setDraftMessage("All course changes are saved. You can return to this draft later.");
-                return;
-            }
 
             const options = await getEligibleAdditionalCourses(targetStudentId, targetTermId);
             setAdditionalOptions(options);
@@ -443,10 +452,8 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 throw new Error("The selected courses exceed the current base credit allowance.");
             }
 
-            const [path, query = ""] = slotsPath!.split("?");
-            const params = new URLSearchParams(query);
-            params.set("termId", targetTermId);
-            navigate(`${path}?${params.toString()}`);
+            await continueCourseDraftToSlots(targetStudentId, targetTermId);
+            navigate(`${slotsPath}?termId=${encodeURIComponent(targetTermId)}`);
         } catch (err) {
             setDraftError(err instanceof Error ? err.message : "Unable to verify the saved draft.");
         } finally {
@@ -455,7 +462,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
     }
 
     return (
-        <Stack gap={24}>
+        <Stack gap={24} className="course-selection-page">
             {/* Keep back navigation close to the page heading. */}
             <Stack gap={8}>
                 <Button
@@ -475,12 +482,13 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
                 <Stack gap={4}>
                     <AppHeader
-                        title="Create advising schedule."
-                        subtitle="Select the courses for this student’s schedule"
+                        title="Build advising schedule"
+                        subtitle="Start with mandatory courses, then use the remaining allowance for additional courses"
                     />
 
                     {data ? (
                         <Group
+                            className="schedule-student-summary"
                             justify="space-between"
                             align="center"
                             gap="md"
@@ -562,18 +570,14 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 <>
                     {/* Stage indicator */}
                     <Group
+                        className="schedule-stages"
                         gap="sm"
-                        pb="md"
-                        style={{
-                            borderBottom:
-                                "1px solid var(--mantine-color-gray-3)",
-                        }}
                     >
                         <Badge
                             color="brand"
                             variant="light"
                             size="lg"
-                            radius="sm"
+                            radius="xl"
                             tt="none"
                         >
                             1 · Courses
@@ -629,6 +633,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                         {/* Available courses */}
                         <Grid.Col span={{ base: 12, lg: 7 }}>
                             <Paper
+                                className="schedule-course-picker"
                                 radius={24}
                                 p="xl"
                                 withBorder
@@ -655,7 +660,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         >
                                             {activeTab === "additional"
                                                 ? "Add eligible courses within the remaining credit allowance."
-                                                : "Failed and unattended courses must be addressed first."}
+                                                : "Add failed and unattended courses to the draft before selecting additional courses."}
                                         </Text>
                                     </Box>
 
@@ -709,6 +714,10 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             onAdd={(courseId) => {
                 void handleAddCourse(courseId, "mandatory");
             }}
+            extraHoursCourseIds={draftExtraHoursRequest || requestStatusError || additionalLoading ? [] : extraHoursOptions?.courses.map((c) => c._id)}
+            requestedCourseIds={draftExtraHoursRequest?.courses.map((c) => c.id)}
+            extraHoursRequestStatus={draftExtraHoursRequest?.status}
+            onRequestExtraHours={(courseId) => navigate(`/advising-students/${encodeURIComponent(data.student.studentId)}/extra-hours?termId=${encodeURIComponent(data.term._id)}&courseId=${encodeURIComponent(courseId)}`)}
         />
                 </Box>
             </Tabs.Panel>
@@ -790,13 +799,15 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                     </Table.Tr></Table.Thead>
                                     <Table.Tbody>
                                         {filteredAdditionalCourses.map((course) => {
+                                           const requested = !course.isAdded && draftExtraHoursRequest?.courses.some((c) => c.id === course._id);
+                                           const requestExtra = !draftExtraHoursRequest && !requestStatusError && !additionalLoading && extraHoursOptions?.courses.some((c) => c._id === course._id);
                                            const reason = course.isAdded
                                             ? null
                                             : mandatoryOutstanding
                                             ? "Address mandatory courses first."
                                             : baseAllowedHours === null
                                                 ? "Credit allowance is unavailable."
-                                                : selectedHours + course.creditHours > baseAllowedHours
+                                                : selectedHours + course.creditHours > baseAllowedHours && !requestExtra
                                                 ? "This course exceeds the remaining base allowance."
                                                 : null;
                                                                                     return (
@@ -814,6 +825,11 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                     </Table.Td>
                                                     <Table.Td ta="right"><Text fw={600}>{course.creditHours}</Text></Table.Td>
                                                     <Table.Td ta="right">
+                                                        {requested ? (
+                                                            <Badge color="orange" variant="light" tt="none" role="status">
+                                                                {draftExtraHoursRequest?.status === "Pending" ? "Pending approval" : "Approved · not active"}
+                                                            </Badge>
+                                                        ) : (
                                                         <Tooltip label={reason ?? ""} disabled={!reason} withArrow>
                                                             <span style={{ display: "inline-block" }}>
                                                                                                                         <Button
@@ -838,13 +854,15 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                                     : undefined,
                                                             }}
                                                             onClick={() => {
-                                                                void handleAddCourse(course._id, "additional");
+                                                                if (requestExtra) navigate(`/advising-students/${encodeURIComponent(data.student.studentId)}/extra-hours?termId=${encodeURIComponent(data.term._id)}&courseId=${encodeURIComponent(course._id)}`);
+                                                                else void handleAddCourse(course._id, "additional");
                                                             }}
                                                         >
-                                                            {course.isAdded ? "✓ Added" : "Add"}
+                                                            {course.isAdded ? "✓ Added" : requestExtra ? "Request extra hours" : "Add"}
                                                         </Button>
                                                             </span>
                                                         </Tooltip>
+                                                        )}
                                                     </Table.Td>
                                                 </Table.Tr>
                                             );
@@ -877,6 +895,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                         {/* Selected courses */}
                         <Grid.Col span={{ base: 12, lg: 5 }}>
                             <Paper
+                                className="schedule-selection-summary"
                                 radius={24}
                                 p={24}
                                 withBorder
@@ -892,7 +911,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         gap="sm"
                                     >
                                         <Title order={4}>
-                                            Draft courses
+                                            Selected courses
                                         </Title>
 
                                         <Badge
@@ -936,7 +955,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     style={{ letterSpacing: "0.6px" }}>
                     Credit allowance
                 </Text>
-                
+
             </Group>
 
             <Group justify="space-between" align="baseline" gap="sm">
@@ -994,6 +1013,28 @@ async function handleRemoveAdditionalCourse(courseId: string) {
         </Stack>
     </Box>
 
+    {requestStatusError && <Alert color="orange" title="Extra-hours status unavailable">{requestStatusError}</Alert>}
+    {draftExtraHoursRequest && (
+        <Paper p={18} radius="md" bg="orange.0" withBorder style={{ borderColor: "var(--mantine-color-orange-2)" }}>
+            <Stack gap={12}>
+                <Group justify="space-between" gap={8}>
+                    <Text fw={600} size="sm">Extra hours requested</Text>
+                    <Badge color="orange" variant="light" tt="none">{draftExtraHoursRequest.status === "Pending" ? "Pending coordinator review" : "Approved"}</Badge>
+                </Group>
+                <Text fw={700} fz={24}>+{draftExtraHoursRequest.extraHours} credit hours</Text>
+                {draftExtraHoursRequest.courses.map((course) => (
+                    <Box key={course.id}>
+                        <Text fw={600} size="sm">{course.courseCode} · {course.creditHours ?? "—"} course hours</Text>
+                        <Text size="xs" c="dimmed">{course.courseName} · {course.extraHours} extra hours requested</Text>
+                    </Box>
+                ))}
+                <Text size="sm">Proposed total: <b>{draftExtraHoursRequest.proposedTotal ?? "—"} hours</b> · EGP {draftExtraHoursRequest.totalCost.toLocaleString()}</Text>
+                <Text size="xs" c="dimmed">{draftExtraHoursRequest.status === "Pending"
+                    ? "Awaiting coordinator approval. These hours are not included in the active allowance."
+                    : `Settlement: ${draftExtraHoursRequest.settlementStatus ?? "Awaiting payment or confirmed deferral"}. Approval alone does not activate these hours.`}</Text>
+            </Stack>
+        </Paper>
+    )}
     {data.creditSummary.isOnProbation === true && (
         <Text size="xs" c="orange.8">
             Probation · Allowance reduced by 25% and rounded up. No increases permitted.
@@ -1144,27 +1185,10 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
                                     {!isReadOnly && (
                                         <Stack gap={12}>
-                                            <Box style={{
-                                                display: "grid",
-                                                gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1.5fr)",
-                                                gap: 10,
-                                            }}>
-                                                <Button
-                                                    variant="default"
-                                                    radius="md"
-                                                    size="md"
-                                                    leftSection={<IconDeviceFloppy size={18} />}
-                                                    loading={draftAction === "save"}
-                                                    disabled={addingCourseId !== null || removingCourseId !== null || draftAction !== null}
-                                                    onClick={() => { void handleDraftAction("save"); }}
-                                                >
-                                                    Save draft
-                                                </Button>
+                                            <Box className="schedule-draft-actions">
                                                 <Tooltip
-                                                    label={!slotsPath
-                                                        ? "Slot selection is not connected yet."
-                                                        : "Address mandatory courses and stay within the credit allowance first."}
-                                                    disabled={Boolean(slotsPath) && !mandatoryOutstanding && !exceedsBase && baseAllowedHours !== null}
+                                                    label="Address mandatory courses and stay within the credit allowance first."
+                                                    disabled={!mandatoryOutstanding && !exceedsBase && baseAllowedHours !== null}
                                                     withArrow
                                                 >
                                                     <span style={{ display: "flex", minWidth: 0 }}>
@@ -1175,13 +1199,13 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                             size="md"
                                                             rightSection={<IconArrowRight size={18} />}
                                                             loading={draftAction === "continue"}
-                                                            disabled={!slotsPath || selectedCourses.length === 0 ||
+                                                            disabled={selectedCourses.length === 0 ||
                                                                 mandatoryOutstanding || additionalLoading ||
                                                                 Boolean(additionalError) || !additionalOptions ||
                                                                 baseAllowedHours === null || exceedsBase ||
                                                                 addingCourseId !== null || removingCourseId !== null ||
                                                                 draftAction !== null}
-                                                            onClick={() => { void handleDraftAction("continue"); }}
+                                                            onClick={() => { void handleContinueToSlots(); }}
                                                         >
                                                             Continue to slots
                                                         </Button>
@@ -1189,12 +1213,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                                 </Tooltip>
                                             </Box>
 
-                                            {draftMessage && <Text size="sm" c="green.8" role="status">{draftMessage}</Text>}
                                             {draftError && <Alert color="red" title="Unable to continue">{draftError}</Alert>}
                                             <Text size="xs" c="dimmed" ta="center">
-                                                {slotsPath
-                                                    ? "Course changes are saved automatically. Continue to choose slots; you can return to edit courses."
-                                                    : "Course changes are saved automatically."}
+                                                Course changes are saved automatically. Continue to choose slots; you can return to edit courses.
                                             </Text>
                                         </Stack>
                                     )}

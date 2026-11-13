@@ -1,4 +1,6 @@
 import { Router } from "express";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { DraftTransferError, transferCourseDraft, validateSelectedDraft } from "./advisingDraftTransfer.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
@@ -812,6 +814,18 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
     }
 });
 
+scheduleRouter.post("/students/:studentId/from-course-draft", requireAuth, validate({ params: studentIdParamsSchema }), async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") { res.status(403).json({ error: "Only advisors and coordinators can edit drafts" }); return; }
+        const student = await User.findOne({ "student.studentId": pathParam(req.params, "studentId"), role: "Advising Student", isActive: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
+        if (!student || !term) { res.status(404).json({ error: "Student or active term not found" }); return; }
+        if (String(term._id) !== req.body?.termId) { res.status(409).json({ error: "The selected term is not the active slot-editing term" }); return; }
+        const schedule = await transferCourseDraft(student, term);
+        res.json(await presentStaffSchedule(schedule, student, term, req.user.role));
+    } catch (error) { if (error instanceof DraftTransferError) res.status(409).json({ error: error.message }); else next(error); }
+});
+
 scheduleRouter.get(
     "/students/:studentId",
     requireAuth,
@@ -1289,8 +1303,13 @@ scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
         }
 
         const { term, schedule } = loaded;
+        if (await AdvisingSchedule.exists({ studentId: viewer._id, termId: term._id })) {
+            try { await validateSelectedDraft(viewer, term, schedule); }
+            catch (error) { if (error instanceof DraftTransferError) { res.status(409).json({ error: error.message }); return; } throw error; }
+        }
         schedule.status = "processed";
         await schedule.save();
+        await AdvisingSchedule.updateOne({ studentId: viewer._id, termId: term._id }, { $set: { status: "processed" } });
 
         viewer.student!.workflow.status = "Processed";
         viewer.student!.workflow.updatedAt = new Date();
@@ -1322,6 +1341,7 @@ scheduleRouter.post(
             schedule.revisionComments.push({ body: comment, createdAt: new Date() });
             schedule.status = "draft";
             await schedule.save();
+            await AdvisingSchedule.updateOne({ studentId: viewer._id, termId: schedule.termId }, { $set: { status: "draft" } });
 
             viewer.student!.workflow.status = "Change Request Pending";
             viewer.student!.workflow.updatedAt = new Date();
@@ -1387,6 +1407,10 @@ scheduleRouter.patch(
                 return;
             }
 
+            if (await AdvisingSchedule.exists({ studentId: student._id, termId: term._id })) {
+                try { await validateSelectedDraft(student, term, schedule); }
+                catch (error) { if (error instanceof DraftTransferError) { res.status(409).json({ error: error.message }); return; } throw error; }
+            }
             const blockingIssues = persistValidation(schedule);
             const missingSessions = missingRequiredSessions(schedule);
             if (blockingIssues.length > 0 || missingSessions.length > 0) {
@@ -1408,6 +1432,7 @@ scheduleRouter.patch(
 
             schedule.status = "ready_for_review";
             await schedule.save();
+            await AdvisingSchedule.updateOne({ studentId: student._id, termId: term._id }, { $set: { status: "ready_for_review" } });
 
             student.student.workflow.status = "Ready for Student Review";
             student.student.workflow.updatedAt = new Date();

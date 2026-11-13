@@ -1,3 +1,4 @@
+import { ExtraHoursRequestDetails } from '../components/ExtraHoursRequestDetails.tsx';
 
 import { useEffect, useState } from "react";
 import {
@@ -5,27 +6,23 @@ import {
     Badge,
     Button,
     Center,
-    Divider,
     Group,
     Loader,
-    Modal,
     Paper,
     Select,
     Stack,
     Table,
     Text,
     TextInput,
-    Textarea,
 } from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { IconSearch, IconAdjustmentsHorizontal, IconChevronDown } from "@tabler/icons-react";
+import "./extraHoursRequests.css";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     EXTRA_HOURS_STATUS_BADGES,
     getExtraHoursRequests,
-    getExtraHoursRequestById,
-    decideExtraHoursRequest,
     type CoordinatorExtraHoursRequest,
     type ExtraHoursPerson,
     type ExtraHoursRequestFilters,
@@ -54,28 +51,10 @@ function getStudentId(
     return person.student?.studentId || "Not available";
 }
 
-function getTermName(
-    term: CoordinatorExtraHoursRequest["term"],
-): string {
-    if (typeof term === "string") return term;
-
-    return [
-        term.name,
-        term.season,
-        term.academicYear,
-    ]
-        .filter(Boolean)
-        .join(" ");
-}
-
 function formatDate(date: string): string {
     if (!date) return "Not available";
 
     return new Date(date).toLocaleDateString();
-}
-
-function getSettlementValue(value?: string): string {
-    return value?.trim() || "Not set";
 }
 
 function getStatusBadge(status: ExtraHoursStatus) {
@@ -85,363 +64,6 @@ function getStatusBadge(status: ExtraHoursStatus) {
         <Badge color={badge.color} variant="light">
             {badge.label}
         </Badge>
-    );
-}
-
-// Req 84: Coordinator views complete request details.
-// Req 87: Coordinator approves or rejects a pending request.
-function ExtraHoursDetails({
-    requestId,
-    onClose,
-    onDecisionSaved,
-}: {
-    requestId: string | null;
-    onClose: () => void;
-    onDecisionSaved: () => void;
-}) {
-    const [request, setRequest] =
-        useState<CoordinatorExtraHoursRequest | null>(null);
-
-    const [loading, setLoading] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-    const [decisionError, setDecisionError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
-
-    const [responseNote, setResponseNote] = useState("");
-    const [savingDecision, setSavingDecision] = useState(false);
-
-    useEffect(() => {
-        if (!requestId) {
-            setRequest(null);
-            return;
-        }
-
-        let cancelled = false;
-
-        async function loadDetails() {
-            setLoading(true);
-            setError(null);
-            setDecisionError(null);
-            setSuccess(null);
-            setResponseNote("");
-            setRequest(null);
-
-            try {
-                const result =
-                    await getExtraHoursRequestById(requestId!);
-
-                if (!cancelled) {
-                    setRequest(result.request);
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    setError(errorMessage(err));
-                }
-            } finally {
-                if (!cancelled) {
-                    setLoading(false);
-                }
-            }
-        }
-
-        void loadDetails();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [requestId]);
-
-    async function handleDecision(
-        decision: "Approved" | "Rejected",
-    ) {
-        const trimmedNote = responseNote.trim();
-
-        setDecisionError(null);
-        setSuccess(null);
-
-        if (!trimmedNote) {
-            setDecisionError(
-                "Please enter a response note before making a decision.",
-            );
-            return;
-        }
-
-        if (!request || request.status !== "Pending") {
-            setDecisionError(
-                "Only pending requests can be approved or rejected.",
-            );
-            return;
-        }
-
-        setSavingDecision(true);
-
-        try {
-            const result = await decideExtraHoursRequest(
-                request._id,
-                {
-                    decision,
-                    responseNote: trimmedNote,
-                },
-            );
-
-            setRequest(result.request);
-            setResponseNote("");
-
-            setSuccess(
-                decision === "Approved"
-                    ? "The request has been approved successfully. It is now available for settlement."
-                    : "The request has been rejected successfully.",
-            );
-
-            onDecisionSaved();
-        } catch (err) {
-            setDecisionError(errorMessage(err));
-        } finally {
-            setSavingDecision(false);
-        }
-    }
-
-    return (
-        <Modal
-            opened={Boolean(requestId)}
-            onClose={onClose}
-            title="Extra-hours request details"
-            size="lg"
-            centered
-        >
-            {loading && (
-                <Center p="xl">
-                    <Loader />
-                </Center>
-            )}
-
-            {error && <Alert color="red">{error}</Alert>}
-
-            {request && (
-                <Stack gap="md">
-                    {success && (
-                        <Alert color="green">
-                            {success}
-                        </Alert>
-                    )}
-
-                    {decisionError && (
-                        <Alert color="red">
-                            {decisionError}
-                        </Alert>
-                    )}
-
-                    <Group justify="space-between">
-                        <Text fw={600}>Request decision</Text>
-                        {getStatusBadge(request.status)}
-                    </Group>
-
-                    <Divider />
-
-                    <Text fw={600}>Student information</Text>
-                    <Text>
-                        Student: {getPersonName(request.student)}
-                    </Text>
-                    <Text>
-                        Student ID: {getStudentId(request.student)}
-                    </Text>
-
-                    <Divider />
-
-                    <Text fw={600}>Advisor information</Text>
-                    <Text>
-                        Advisor: {getPersonName(request.advisor)}
-                    </Text>
-
-                    <Divider />
-
-                    <Text fw={600}>Academic information</Text>
-                    <Text>Term: {getTermName(request.term)}</Text>
-                    <Text>
-                        Submitted: {formatDate(request.createdAt)}
-                    </Text>
-
-                    <Divider />
-
-                    <Text fw={600}>Requested courses and costs</Text>
-
-                    {request.courses.map((line, index) => {
-                        const course =
-                            typeof line.course === "string"
-                                ? null
-                                : line.course;
-
-                        return (
-                            <Paper
-                                key={`${course?._id ?? line.course}-${index}`}
-                                withBorder
-                                radius="md"
-                                p="sm"
-                            >
-                                <Text fw={600}>
-                                    {course
-                                        ? `${course.courseCode} - ${course.courseName}`
-                                        : String(line.course)}
-                                </Text>
-
-                                <Text size="sm">
-                                    Hours: {line.hours}
-                                </Text>
-
-                                <Text size="sm">
-                                    Course type:{" "}
-                                    {line.isRepeated
-                                        ? "Repeated"
-                                        : "New"}
-                                </Text>
-
-                                <Text size="sm">
-                                    Price per hour: EGP{" "}
-                                    {line.pricePerHour}
-                                </Text>
-
-                                <Text size="sm">
-                                    Subtotal: EGP {line.subtotal}
-                                </Text>
-                            </Paper>
-                        );
-                    })}
-
-                    <Divider />
-
-                    <Text fw={600}>
-                        Total hours: {request.totalHours}
-                    </Text>
-
-                    <Text fw={600}>
-                        Total cost: EGP {request.totalCost}
-                    </Text>
-
-                    <Divider />
-
-                    <Text fw={600}>Eligibility checks</Text>
-
-                    <Text>
-                        Allowance:{" "}
-                        {request.eligibilityChecks.allowance} hours
-                    </Text>
-
-                    <Text>
-                        Total after request:{" "}
-                        {request.eligibilityChecks.totalAfterRequest} hours
-                    </Text>
-
-                    <Text>
-                        Graduating within one year:{" "}
-                        {request.eligibilityChecks.graduatingWithinYear
-                            ? "Yes"
-                            : "No"}
-                    </Text>
-
-                    <Text>
-                        Eligibility passed:{" "}
-                        {request.eligibilityChecks.passed
-                            ? "Yes"
-                            : "No"}
-                    </Text>
-
-                    <Divider />
-
-                    <Text fw={600}>Coordinator decision</Text>
-
-                    <Text>
-                        Decision: {request.status}
-                    </Text>
-
-                    <Text>
-                        Response note:{" "}
-                        {request.responseNote || "No response note"}
-                    </Text>
-
-                    <Text>
-                        Decision date:{" "}
-                        {request.decidedAt
-                            ? formatDate(request.decidedAt)
-                            : "Not decided"}
-                    </Text>
-
-                    {request.status === "Pending" && (
-                        <>
-                            <Divider />
-
-                            <Text fw={600}>
-                                Make a decision
-                            </Text>
-
-                            <Textarea
-                                label="Response note"
-                                placeholder="Explain the reason for approving or rejecting this request..."
-                                description="A response note is required for both decisions."
-                                minRows={3}
-                                value={responseNote}
-                                onChange={(event) =>
-                                    setResponseNote(event.currentTarget.value)
-                                }
-                                required
-                            />
-
-                            <Group grow>
-                                <Button
-                                    color="green"
-                                    loading={savingDecision}
-                                    disabled={
-                                        !responseNote.trim() ||
-                                        savingDecision
-                                    }
-                                    onClick={() =>
-                                        void handleDecision("Approved")
-                                    }
-                                >
-                                    Approve request
-                                </Button>
-
-                                <Button
-                                    color="red"
-                                    variant="light"
-                                    loading={savingDecision}
-                                    disabled={
-                                        !responseNote.trim() ||
-                                        savingDecision
-                                    }
-                                    onClick={() =>
-                                        void handleDecision("Rejected")
-                                    }
-                                >
-                                    Reject request
-                                </Button>
-                            </Group>
-                        </>
-                    )}
-
-                    <Divider />
-
-                    <Text fw={600}>Settlement information</Text>
-
-                    <Text>
-                        Settlement option:{" "}
-                        {getSettlementValue(request.settlementOption)}
-                    </Text>
-
-                    <Text>
-                        Settlement status:{" "}
-                        {getSettlementValue(request.settlementStatus)}
-                    </Text>
-
-                    <Button
-                        onClick={onClose}
-                        variant="light"
-                        fullWidth
-                    >
-                        Close
-                    </Button>
-                </Stack>
-            )}
-        </Modal>
     );
 }
 
@@ -461,6 +83,7 @@ export function CoordinatorExtraHoursRequestsPage() {
     >([]);
 
     const [studentId, setStudentId] = useState("");
+    const [moreFiltersOpened, setMoreFiltersOpened] = useState(false);
     const [advisorId, setAdvisorId] = useState<string | null>(null);
     const [status, setStatus] = useState<string | null>(null);
 
@@ -519,14 +142,8 @@ export function CoordinatorExtraHoursRequestsPage() {
                 studentId,
                 advisorId: advisorId ?? "",
                 status: (status ?? "") as ExtraHoursStatus | "",
-                settlementOption:
-                    settlementOption === "__empty__"
-                        ? ""
-                        : settlementOption ?? "",
-                settlementStatus:
-                    settlementStatus === "__empty__"
-                        ? ""
-                        : settlementStatus ?? "",
+                settlementOption: settlementOption ?? "",
+                settlementStatus: settlementStatus ?? "",
             };
 
             try {
@@ -546,10 +163,11 @@ export function CoordinatorExtraHoursRequestsPage() {
             }
         }
 
-        void loadRequests();
+        const timeout = window.setTimeout(() => { void loadRequests(); }, 250);
 
         return () => {
             cancelled = true;
+            window.clearTimeout(timeout);
         };
     }, [
         user?.role,
@@ -646,21 +264,37 @@ export function CoordinatorExtraHoursRequestsPage() {
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
+        <Stack gap={24} style={{ flex: 1 }} className="extra-hours-requests-page">
             <AppHeader
-                title="Extra Hours Requests"
-                subtitle="View, search, and filter extra-hours requests submitted by Advisors"
+                title="Extra-hours requests"
+                subtitle="Review advisor requests and manage extra-credit approvals"
             />
 
             {error && <Alert color="red">{error}</Alert>}
 
-            <Paper radius="xl" p="lg">
+            <Paper radius="xl" p={24}>
                 <Stack gap="md">
-                    <Text fw={600}>Search and filters</Text>
+                    <Group justify="space-between" gap="sm">
+                        <Text fw={600}>Find requests</Text>
+                        <Group gap="xs">
+                            {(studentId || advisorId || status || settlementOption || settlementStatus) && (
+                                <Button variant="subtle" color="gray" size="compact-sm" onClick={clearFilters}>Clear filters</Button>
+                            )}
+                            <Button variant={moreFiltersOpened ? "light" : "default"} color="brand" size="compact-sm"
+                                leftSection={<IconAdjustmentsHorizontal size={16} />}
+                                rightSection={<IconChevronDown size={14} style={{ transform: moreFiltersOpened ? "rotate(180deg)" : undefined }} />}
+                                aria-expanded={moreFiltersOpened} aria-controls="extra-hours-settlement-filters"
+                                onClick={() => setMoreFiltersOpened((opened) => !opened)}>
+                                More filters{settlementOption || settlementStatus ? ` (${[settlementOption, settlementStatus].filter(Boolean).length})` : ""}
+                            </Button>
+                        </Group>
+                    </Group>
 
+                    <div className="extra-hours-primary-filters">
                     <TextInput
-                        label="Search by Student ID"
-                        placeholder="Enter student ID"
+                        label="Student ID"
+                        placeholder="Search student ID…"
+                        radius="md"
                         leftSection={<IconSearch size={16} />}
                         value={studentId}
                         onChange={(event) =>
@@ -669,8 +303,9 @@ export function CoordinatorExtraHoursRequestsPage() {
                     />
 
                     <Select
-                        label="Requesting Advisor"
-                        placeholder="All Advisors"
+                        label="Advisor"
+                        placeholder="All advisors"
+                        radius="md"
                         data={advisorOptions}
                         searchable
                         clearable
@@ -680,6 +315,7 @@ export function CoordinatorExtraHoursRequestsPage() {
 
                     <Select
                         label="Coordinator decision"
+                        radius="md"
                         placeholder="All decisions"
                         data={[
                             { value: "Pending", label: "Pending" },
@@ -691,7 +327,10 @@ export function CoordinatorExtraHoursRequestsPage() {
                         value={status}
                         onChange={setStatus}
                     />
+                    </div>
 
+                    <div hidden={!moreFiltersOpened} id="extra-hours-settlement-filters">
+                    <div className="extra-hours-settlement-filters">
                     <Select
                         label="Settlement option"
                         placeholder="All settlement options"
@@ -699,6 +338,7 @@ export function CoordinatorExtraHoursRequestsPage() {
                         clearable
                         value={settlementOption}
                         onChange={setSettlementOption}
+                        radius="md"
                     />
 
                     <Select
@@ -708,16 +348,10 @@ export function CoordinatorExtraHoursRequestsPage() {
                         clearable
                         value={settlementStatus}
                         onChange={setSettlementStatus}
+                        radius="md"
                     />
-
-                    <Button
-                        variant="light"
-                        color="gray"
-                        onClick={clearFilters}
-                        w="fit-content"
-                    >
-                        Clear filters
-                    </Button>
+                    </div>
+                    </div>
                 </Stack>
             </Paper>
 
@@ -741,13 +375,13 @@ export function CoordinatorExtraHoursRequestsPage() {
                         </Text>
                     ) : (
                         <Table.ScrollContainer minWidth={750}>
-                            <Table striped highlightOnHover>
+                            <Table highlightOnHover verticalSpacing={16} horizontalSpacing={14}>
                                 <Table.Thead>
                                     <Table.Tr>
                                         <Table.Th>Student</Table.Th>
                                         <Table.Th>Student ID</Table.Th>
                                         <Table.Th>Advisor</Table.Th>
-                                        <Table.Th>Total hours</Table.Th>
+                                        <Table.Th>Extra hours</Table.Th>
                                         <Table.Th>Total cost</Table.Th>
                                         <Table.Th>Decision</Table.Th>
                                         <Table.Th>Submitted</Table.Th>
@@ -808,7 +442,8 @@ export function CoordinatorExtraHoursRequestsPage() {
                 </Stack>
             </Paper>
 
-            <ExtraHoursDetails
+            <ExtraHoursRequestDetails
+                key={selectedRequestId ?? "closed"}
                 requestId={selectedRequestId}
                 onClose={() => setSelectedRequestId(null)}
                 onDecisionSaved={() =>

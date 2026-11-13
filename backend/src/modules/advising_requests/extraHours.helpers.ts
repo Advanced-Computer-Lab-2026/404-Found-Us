@@ -3,6 +3,46 @@ export const PRICE_NEW = 800;
 export const MAX_TOTAL_HOURS = 34;
 export const MAX_EXTRA_NOT_GRADUATING = 3;
 
+interface GraduationCourse {
+    courseCode: string;
+    creditHours: number;
+    recommendedSemester: number;
+    offeringSeason: string;
+    prerequisites: readonly string[];
+}
+
+// A feasible curriculum projection, not an inference from the major's name.
+// Incomplete curriculum data never grants the graduating-student exception.
+export function projectsGraduationWithinYear(
+    curriculum: readonly GraduationCourse[],
+    completedCodes: ReadonlySet<string>,
+    currentSeason: string,
+): boolean {
+    if (!curriculum.some((c) => c.recommendedSemester === 10)) return false;
+    const seasons = ["Winter", "Spring", "Summer"];
+    const offset = seasons.indexOf(currentSeason);
+    if (offset < 0) return false;
+    const passed = new Set(completedCodes);
+    let remaining = curriculum.filter((c) => !passed.has(c.courseCode));
+    for (let i = 0; i < 3; i++) {
+        const season = seasons[(offset + i) % 3];
+        let hours = 0;
+        const planned = remaining.filter((course) => {
+            if (
+                course.offeringSeason !== season ||
+                !course.prerequisites.every((p) => passed.has(p)) ||
+                hours + course.creditHours > 34
+            )
+                return false;
+            hours += course.creditHours;
+            return true;
+        });
+        planned.forEach((c) => passed.add(c.courseCode));
+        remaining = remaining.filter((c) => !passed.has(c.courseCode));
+    }
+    return remaining.length === 0;
+}
+
 export function getStandardAllowance(semester: number): number {
     if (!Number.isInteger(semester) || semester < 3 || semester > 10) {
         throw new Error("Credit allowance is only defined for semesters 3–10.");
@@ -14,7 +54,7 @@ export function getStandardAllowance(semester: number): number {
     return 24;
 }
 
-export function isProbationStudent(gpa?: number, _standing?: string): boolean {
+export function isProbationStudent(gpa?: number): boolean {
     return gpa !== undefined && gpa >= 3.7;
 }
 
@@ -51,16 +91,15 @@ export function checkExtraHours(input: {
         };
     }
 
-    if (input.graduatingWithinYear) {
-        if (total > MAX_TOTAL_HOURS) {
-            return {
-                ok: false,
-                reason: `Total hours cannot exceed ${MAX_TOTAL_HOURS}.`,
-                allowance,
-                total,
-            };
-        }
-    } else if (total > allowance + MAX_EXTRA_NOT_GRADUATING) {
+    if (total > MAX_TOTAL_HOURS) {
+        return {
+            ok: false,
+            reason: `Total hours cannot exceed ${MAX_TOTAL_HOURS}.`,
+            allowance,
+            total,
+        };
+    }
+    if (!input.graduatingWithinYear && total > allowance + MAX_EXTRA_NOT_GRADUATING) {
         return {
             ok: false,
             reason: `Students not graduating within one year may take at most ${MAX_EXTRA_NOT_GRADUATING} hours above their standard allowance.`,

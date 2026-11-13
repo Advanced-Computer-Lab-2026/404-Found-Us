@@ -106,6 +106,12 @@ export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
 }
 
+export function continueCourseDraftToSlots(studentId: string, termId: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/from-course-draft`, {
+        method: "POST", body: { termId },
+    });
+}
+
 export function createAdvisingSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`, { method: "POST" });
 }

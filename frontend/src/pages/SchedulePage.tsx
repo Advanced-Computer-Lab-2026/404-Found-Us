@@ -58,11 +58,14 @@ import {
 
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
-import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
+}
+
+function MandatoryCoursesLink({ studentId }: { studentId: string }) {
+    return <Button component={Link} to={`/advising-students/${encodeURIComponent(studentId)}/advising-schedule/courses`} variant="light">Review mandatory courses</Button>;
 }
 
 function errorMessage(err: unknown): string {
@@ -282,7 +285,7 @@ function ScheduleResult({
         return (
             <Stack gap={24}>
                 {showMandatoryCourses && studentId && (
-                    <MandatoryCoursesCard studentId={studentId} compact />
+                    <MandatoryCoursesLink studentId={studentId} />
                 )}
 
                 <Paper radius="xl" p={32}>
@@ -353,7 +356,7 @@ function ScheduleResult({
 
     const calendarCard = (
         <Stack gap={24}>
-            {studentId && schedule.canEdit && (
+            {studentId && schedule.canEdit && canCreate && (
                 <ScheduleRecommendations
                     studentId={studentId}
                     scheduledCodes={[
@@ -506,7 +509,7 @@ function ScheduleResult({
                         <Box id="printable-schedule">
                             <Stack gap={24}>
                                 {showMandatoryCourses && studentId && (
-                                    <MandatoryCoursesCard studentId={studentId} compact />
+                                    <MandatoryCoursesLink studentId={studentId} />
                                 )}
 
                                 {calendarCard}
@@ -538,7 +541,7 @@ function ScheduleResult({
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
                                     {showMandatoryCourses && studentId && (
-                                        <MandatoryCoursesCard studentId={studentId} compact />
+                                        <MandatoryCoursesLink studentId={studentId} />
                                     )}
                                 </Grid.Col>
 
@@ -731,7 +734,7 @@ function AdvisingStudentSchedule() {
     );
 }
 
-export function SchedulePage() {
+export function SchedulePage({ slotSelection = false }: { slotSelection?: boolean }) {
     const { user } = useAuth();
 
     const navigate = useNavigate();
@@ -746,13 +749,13 @@ export function SchedulePage() {
 
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
-    const canViewMandatoryCourses = user?.role === "Advisor" || user?.role === "Coordinator";
+    const canViewMandatoryCourses = !slotSelection && (user?.role === "Advisor" || user?.role === "Coordinator");
 
     const canCreateSchedule = canViewMandatoryCourses;
 
-    const title = staff ? "Schedules" : "My schedule";
+    const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
 
-    const subtitle = staff
+    const subtitle = slotSelection ? "Assign and review every required session, then mark the schedule ready for student review" : staff
         ? user?.role === "Administrator"
             ? "Read-only weekly schedules for students"
             : "Weekly schedules for advising students"
@@ -770,13 +773,13 @@ export function SchedulePage() {
                     w="fit-content"
                     onClick={() => {
                         if (routeStudentId) {
-                            navigate(`/advising-students/${encodeURIComponent(routeStudentId)}`);
+                            navigate(`/advising-students/${encodeURIComponent(routeStudentId)}${slotSelection ? `/advising-schedule/courses${params.get("termId") ? `?termId=${encodeURIComponent(params.get("termId")!)}` : ""}` : ""}`);
                         } else {
                             setParams({});
                         }
                     }}
                 >
-                    {routeStudentId ? "Back to student" : "Back to students"}
+                    {slotSelection ? "Back to courses" : routeStudentId ? "Back to student" : "Back to students"}
                 </Button>
             )}
 

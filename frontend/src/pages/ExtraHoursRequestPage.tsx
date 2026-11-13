@@ -1,249 +1,232 @@
 import { useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams, useSearchParams } from "react-router";
 import {
     Alert,
     Badge,
     Button,
-    Checkbox,
     Group,
-    NumberInput,
+    Loader,
     Paper,
-    Select,
+    MultiSelect,
     Stack,
     Text,
 } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { ApiError } from "../api/client.ts";
-import { listCourses, type Course } from "../api/courses.ts";
-import { getActiveTerm, type Term } from "../api/terms.ts";
+import { getActiveTerm } from "../api/terms.ts";
 import {
-    EXTRA_HOURS_STATUS_BADGES,
+    getExtraHoursOptions,
+    getDraftExtraHoursRequest,
+    type DraftExtraHoursRequest,
     requestExtraHours,
+    type ExtraHoursOptions,
     type ExtraHoursRequest,
 } from "../api/extraHours.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
-interface CourseLine {
-    courseId: string | null;
-    hours: number | string;
-}
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-// Req 83: an advisor requests extra credit hours for an advising student.
 export function ExtraHoursRequestPage() {
+    const { studentId } = useParams();
+    const [params] = useSearchParams();
+    const termParam = params.get("termId");
+    const courseParam = params.get("courseId");
     const { user } = useAuth();
-    const { studentId } = useParams<{ studentId: string }>();
-
-    const [courses, setCourses] = useState<Course[]>([]);
-    const [term, setTerm] = useState<Term | null>(null);
-    const [lines, setLines] = useState<CourseLine[]>([{ courseId: null, hours: 1 }]);
-    const [graduatingWithinYear, setGraduatingWithinYear] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
+    const [options, setOptions] = useState<ExtraHoursOptions | null>(null);
+    const [pendingRequest, setPendingRequest] = useState<DraftExtraHoursRequest | null>(null);
+    const [termId, setTermId] = useState<string | null>(null);
+    const [ids, setIds] = useState<string[]>(courseParam ? [courseParam] : []);
     const [error, setError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
     const [result, setResult] = useState<ExtraHoursRequest | null>(null);
 
     useEffect(() => {
         let cancelled = false;
-        listCourses()
-            .then((list) => {
-                if (!cancelled) setCourses(list);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
-            });
-        getActiveTerm()
-            .then((active) => {
-                if (!cancelled) setTerm(active);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
-            });
+        async function load() {
+            try {
+                const term = termParam || (await getActiveTerm())?._id;
+                if (!term || !studentId)
+                    throw new Error("An active term and student are required.");
+                const [data, status] = await Promise.all([
+                    getExtraHoursOptions(studentId, term),
+                    getDraftExtraHoursRequest(studentId, term),
+                ]);
+                if (!cancelled) {
+                    setOptions(data);
+                    setPendingRequest(status.request);
+                    setTermId(term);
+                }
+            } catch (err) {
+                if (!cancelled)
+                    setError(
+                        err instanceof Error ? err.message : "Unable to load request options.",
+                    );
+            }
+        }
+        if (user?.role === "Advisor") void load();
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [studentId, termParam, user?.role]);
 
-    function updateLine(index: number, change: Partial<CourseLine>) {
-        setLines((current) =>
-            current.map((line, i) => (i === index ? { ...line, ...change } : line)),
-        );
-    }
-
-    function removeLine(index: number) {
-        setLines((current) => current.filter((_, i) => i !== index));
-    }
-
-    function courseOptions(index: number) {
-        const chosen = lines
-            .filter((_, i) => i !== index)
-            .map((line) => line.courseId);
-        return courses
-            .filter((course) => !chosen.includes(course._id))
-            .map((course) => ({
-                value: course._id,
-                label: `${course.courseCode} - ${course.courseName} (${course.creditHours} h)`,
-            }));
-    }
-
-    async function handleSubmit() {
-        setError(null);
-        setResult(null);
-
-        if (!studentId) {
-            setError("No student selected");
+    const selected = options?.courses.filter((c) => ids.includes(c._id)) ?? [];
+    const addedHours = selected.reduce((s, c) => s + c.creditHours, 0);
+    const total = (options?.selectedHours ?? 0) + addedHours;
+    const availableHours = Math.max(0, (options?.allowance ?? 0) - (options?.selectedHours ?? 0));
+    const lines = selected.map((course, index) => {
+        const previousHours = selected.slice(0, index).reduce((sum, c) => sum + c.creditHours, 0);
+        const extra = Math.max(0, course.creditHours - Math.max(0, availableHours - previousHours));
+        const rate = course.status === "Failed" ? 1000 : 800;
+        return { ...course, extra, rate, cost: extra * rate };
+    });
+    const extraHours = lines.reduce((s, c) => s + c.extra, 0);
+    const cost = lines.reduce((s, c) => s + c.cost, 0);
+    const schedulePath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/courses${termId ? `?termId=${encodeURIComponent(termId)}` : ""}`;
+    async function submit() {
+        if (
+            !options ||
+            !termId ||
+            !selected.length ||
+            total > options.maximum ||
+            pendingRequest
+        )
             return;
-        }
-        if (!term) {
-            setError("There is no active academic term");
-            return;
-        }
-
-        const payload: { courseId: string; hours: number }[] = [];
-        for (const line of lines) {
-            const hours = Number(line.hours);
-            if (!line.courseId || !Number.isInteger(hours) || hours < 1) {
-                setError("Each line needs a course and a whole number of hours (1 or more)");
-                return;
-            }
-            payload.push({ courseId: line.courseId, hours });
-        }
-
         setSubmitting(true);
+        setError(null);
         try {
-            const { request } = await requestExtraHours({
-                studentId,
-                termId: term._id,
-                graduatingWithinYear,
-                courses: payload,
+            const response = await requestExtraHours({
+                studentId: options.studentId,
+                termId,
+                courses: selected.map((c) => ({ courseId: c._id })),
             });
-            setResult(request);
+            setResult(response.request);
         } catch (err) {
-            setError(errorMessage(err));
+            setError(err instanceof Error ? err.message : "Unable to submit request.");
         } finally {
             setSubmitting(false);
         }
     }
-
-    if (user?.role !== "Advisor") {
-        return <Alert color="red">Only advisors can request extra hours.</Alert>;
-    }
-
-    const badge = result ? EXTRA_HOURS_STATUS_BADGES[result.status] : null;
-
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
+        <Stack gap={24}>
             <AppHeader
                 title="Request extra hours"
-                subtitle="Choose the courses and hours to request above the student's allowance"
+                subtitle="Request approval for courses that exceed this draft’s credit allowance"
             />
-
-            {error && <Alert color="red">{error}</Alert>}
-
-            {!result && (
-                <Paper radius="xl" p={24}>
-                    <Stack gap={16}>
-                        <Text fz={14} c="dimmed">
-                            Term: {term ? term.name : "loading..."}
-                        </Text>
-
-                        <Checkbox
-                            label="Student is graduating within one year"
-                            checked={graduatingWithinYear}
-                            onChange={(event) => setGraduatingWithinYear(event.currentTarget.checked)}
-                        />
-
-                        {lines.map((line, index) => (
-                            <Group key={index} align="flex-end" wrap="nowrap">
-                                <Select
-                                    label="Course"
-                                    placeholder="Select a course"
-                                    searchable
-                                    style={{ flex: 1 }}
-                                    data={courseOptions(index)}
-                                    value={line.courseId}
-                                    onChange={(value) => updateLine(index, { courseId: value })}
-                                />
-                                <NumberInput
-                                    label="Hours"
-                                    min={1}
-                                    allowDecimal={false}
-                                    w={110}
-                                    value={line.hours}
-                                    onChange={(value) => updateLine(index, { hours: value })}
-                                />
-                                {lines.length > 1 && (
-                                    <Button
-                                        variant="light"
-                                        color="red"
-                                        onClick={() => removeLine(index)}
-                                    >
-                                        Remove
-                                    </Button>
-                                )}
-                            </Group>
-                        ))}
-
-                        <Group>
-                            <Button
-                                variant="light"
-                                onClick={() =>
-                                    setLines((current) => [...current, { courseId: null, hours: 1 }])
-                                }
-                            >
-                                Add another course
-                            </Button>
-                            <Button loading={submitting} onClick={() => void handleSubmit()}>
-                                Submit request
-                            </Button>
-                        </Group>
-                    </Stack>
-                </Paper>
-            )}
-
-            {result && badge && (
-                <Paper radius="xl" p={24}>
-                    <Stack gap={10}>
-                        <Group justify="space-between">
-                            <Text fw={600}>Request sent to the Coordinator</Text>
-                            <Badge variant="light" color={badge.color}>
-                                {badge.label}
-                            </Badge>
-                        </Group>
-
-                        {result.courses.map((line) => {
-                            const course = courses.find((c) => c._id === line.course);
-                            return (
-                                <Text key={line.course} fz={14}>
-                                    {course?.courseCode ?? line.course}: {line.hours} h ·{" "}
-                                    {line.isRepeated ? "repeated" : "new"} course · EGP{" "}
-                                    {line.pricePerHour} per hour = EGP {line.subtotal}
+            <Button component={Link} to={schedulePath} variant="subtle" w="fit-content">
+                Back to course selection
+            </Button>
+            {user?.role !== "Advisor" ? (
+                <Alert color="red">Only the assigned advisor can request extra hours.</Alert>
+            ) : (
+                <>
+                    {error && (
+                        <Alert color="red" title="Request unavailable">
+                            {error}
+                        </Alert>
+                    )}
+                    {result ? (
+                        <Paper p={24} radius="xl">
+                            <Stack>
+                                <Badge color="orange" w="fit-content">
+                                    Pending coordinator review
+                                </Badge>
+                                <Text fw={600}>
+                                    Request submitted: {result.totalHours} extra hours · EGP{" "}
+                                    {result.totalCost}
                                 </Text>
-                            );
-                        })}
-
-                        <Text fw={600}>
-                            Total: {result.totalHours} extra hours · EGP {result.totalCost}
-                        </Text>
-                        <Text fz={13} c="dimmed">
-                            Student allowance {result.eligibilityChecks.allowance} h, total after
-                            request {result.eligibilityChecks.totalAfterRequest} h.
-                        </Text>
-
-                        <Button
-                            variant="light"
-                            w="fit-content"
-                            onClick={() => {
-                                setResult(null);
-                                setLines([{ courseId: null, hours: 1 }]);
-                            }}
-                        >
-                            Send another request
-                        </Button>
-                    </Stack>
-                </Paper>
+                                <Text c="dimmed">
+                                    These courses have not been added to the draft. Approval and
+                                    payment or confirmed deferral are required before they can
+                                    become active.
+                                </Text>
+                                <Button component={Link} to={schedulePath} w="fit-content">
+                                    Return to draft
+                                </Button>
+                            </Stack>
+                        </Paper>
+                    ) : options ? (
+                        <Paper p={24} radius="xl">
+                            <Stack gap={20}>
+                                <Group gap={30}>
+                                    <Text>
+                                        Draft: <b>{options.selectedHours} h</b>
+                                    </Text>
+                                    <Text>
+                                        Standard allowance: <b>{options.allowance} h</b>
+                                    </Text>
+                                    <Text>
+                                        Maximum: <b>{options.maximum} h</b>
+                                    </Text>
+                                </Group>
+                                <Text fz={13} c="dimmed">
+                                    {options.graduatingWithinYear
+                                        ? "Curriculum projection: remaining courses fit within one year, based on prerequisites and offering seasons. Maximum 34 hours."
+                                        : "Graduation within one year is not established by the curriculum projection. The limit is the standard allowance plus 3 hours, capped at 34."}
+                                </Text>
+                                {pendingRequest ? (
+                                    <Alert color="blue">
+                                        An extra-hours request for this term is already{" "}
+                                        {pendingRequest.status.toLowerCase()}. You cannot
+                                        submit another request.
+                                    </Alert>
+                                ) : (
+                                    <>
+                                        <MultiSelect
+                                            label="Courses requiring extra hours"
+                                            description="Already selected courses are excluded. Course hours and the excess above your allowance are calculated automatically."
+                                            placeholder={
+                                                options.courses.length
+                                                    ? "Select an eligible course"
+                                                    : "No courses fit the extra-hours limit"
+                                            }
+                                            searchable
+                                            clearable
+                                            value={ids}
+                                            onChange={setIds}
+                                            data={options.courses.map((c) => ({
+                                                value: c._id,
+                                                label: `${c.courseCode} — ${c.courseName} (${c.creditHours} h) · ${c.status}`,
+                                            }))}
+                                        />
+                                        {lines.map((line) => (
+                                            <Paper key={line._id} p={18} radius="md" bg="brand.0">
+                                                <Stack gap={6}>
+                                                    <Text fw={600}>
+                                                        {line.courseCode} · {line.creditHours}{" "}
+                                                        course hours
+                                                    </Text>
+                                                    <Text fz={14}>
+                                                        {line.creditHours - line.extra} h within
+                                                        allowance + {line.extra} extra h × EGP{" "}
+                                                        {line.rate} = EGP {line.cost}
+                                                    </Text>
+                                                </Stack>
+                                            </Paper>
+                                        ))}
+                                        {!!selected.length && (
+                                            <Text fw={600}>
+                                                Total after request: {total} h · Extra hours:{" "}
+                                                {extraHours} · EGP {cost}
+                                            </Text>
+                                        )}
+                                        <Text fz={13} c="dimmed">
+                                            Only hours above the standard allowance are charged.
+                                            Submitting sends a request to the coordinator; it does
+                                            not add the course or take payment.
+                                        </Text>
+                                        <Button
+                                            w="fit-content"
+                                            loading={submitting}
+                                            disabled={!selected.length || total > options.maximum}
+                                            onClick={() => void submit()}
+                                        >
+                                            Submit for coordinator review
+                                        </Button>
+                                    </>
+                                )}
+                            </Stack>
+                        </Paper>
+                    ) : (
+                        !error && <Loader color="brand" />
+                    )}
+                </>
             )}
         </Stack>
     );

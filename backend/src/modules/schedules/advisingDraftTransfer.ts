@@ -1,0 +1,172 @@
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { getAdditionalCourseOptions } from "../advising_schedule/advisingSchedule.route.js";
+import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
+import { Course } from "../courses/Course.js";
+import { CourseOffering } from "../offerings/CourseOffering.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import { AcademicTerm } from "../terms/AcademicTerm.js";
+import type { UserDocument } from "../users/User.js";
+import {
+    StudentSchedule,
+    type IRequiredSession,
+    type StudentScheduleDocument,
+} from "./StudentSchedule.js";
+import {
+    placementForCourse,
+    type RecommendationCourse,
+    type RecommendationOffering,
+} from "./recommendAdvisingSchedule.js";
+
+export class DraftTransferError extends Error {}
+
+export async function validateSelectedDraft(
+    student: UserDocument,
+    term: InstanceType<typeof AcademicTerm>,
+    weekly?: StudentScheduleDocument,
+) {
+    const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId: term._id });
+    if (!draft) throw new DraftTransferError("Create a course-selection draft first");
+    const profile = student.student!;
+    const selected = [
+        ...draft.mandatoryCourses,
+        ...draft.additionalCourses,
+        ...(draft.bachelorProject ? [draft.bachelorProject] : []),
+    ];
+    if (!selected.length) throw new DraftTransferError("Select courses before continuing to slots");
+    const allowance = calculateCreditAllowance(profile.currentSemester, profile.gpa ?? NaN);
+    if (selected.reduce((sum, c) => sum + c.creditHours, 0) > allowance.allowedHours)
+        throw new DraftTransferError("Selected courses exceed the active credit allowance");
+    const options = await getAdditionalCourseOptions(
+        student._id,
+        profile,
+        term._id,
+        term.season!,
+        selected,
+    );
+    if (options.unselectedMandatoryCourseIds.length)
+        throw new DraftTransferError("Handle all mandatory courses before continuing");
+    const offerings = await CourseOffering.find({
+        term: term._id,
+        course: { $in: selected.map((c) => c.course) },
+        isPublished: true,
+    });
+    const courses = await Course.find({ _id: { $in: selected.map((c) => c.course) } });
+    const passedRecords = await AcademicRecord.find({ student: student._id, status: "completed" });
+    const passedCourses = await Course.find({ _id: { $in: passedRecords.map((r) => r.course) } }).select("courseCode");
+    const completedCodes = new Set(passedCourses.map((c) => c.courseCode));
+    for (const entry of selected) {
+        const course = courses.find((c) => String(c._id) === String(entry.course));
+        if (course && !course.prerequisites.every((code) => completedCodes.has(code))) throw new DraftTransferError(`${entry.courseCode}: prerequisites are not complete`);
+        const offering = offerings.find(
+            (o) =>
+                String(o.course) === String(entry.course) &&
+                o.eligibleGroups.some(
+                    ([major, semester]) =>
+                        major === profile.major && semester === profile.currentSemester,
+                ),
+        );
+        if (!course || !offering || course.offeringSeason !== term.season)
+            throw new DraftTransferError(
+                `${entry.courseCode}: no eligible published offering for this student and term`,
+            );
+    }
+    if (weekly) {
+        const codes = new Set(selected.map((c) => c.courseCode));
+        if (
+            weekly.registeredCourses.length !== codes.size ||
+            weekly.registeredCourses.some((c) => !codes.has(c.courseCode))
+        )
+            throw new DraftTransferError(
+                "Course selection changed. Return to courses and continue to slots again",
+            );
+        const pending = await ExtraHoursRequest.exists({
+            student: student._id,
+            term: term._id,
+            status: { $in: ["Pending", "Approved"] },
+        });
+        if (pending)
+            throw new DraftTransferError(
+                "Resolve the extra-hours request and settlement before releasing this schedule",
+            );
+        for (const meeting of weekly.meetings) {
+            const course = courses.find((c) => c.courseCode === meeting.courseCode);
+            const offering = offerings.find((o) => String(o.course) === String(course?._id));
+            const slot = offering?.slots.find((s) => {
+                const section = Number(/(\d+)\s*$/.exec(s.groupNumber)?.[1] ?? 1);
+                return (
+                    s.type.toLowerCase() === meeting.sessionType &&
+                    s.day === meeting.day &&
+                    s.startTime === meeting.startTime &&
+                    s.endTime === meeting.endTime &&
+                    s.room === meeting.location &&
+                    section === meeting.groupNumber
+                );
+            });
+            if (!slot)
+                throw new DraftTransferError(
+                    `${meeting.courseCode}: choose a slot from its published offering`,
+                );
+            if (slot.assignedCount >= slot.maxCapacity)
+                throw new DraftTransferError(`${meeting.courseCode}: the selected slot is full`);
+        }
+    }
+    return { draft, selected, courses, offerings };
+}
+
+export async function transferCourseDraft(
+    student: UserDocument,
+    term: InstanceType<typeof AcademicTerm>,
+) {
+    const { draft, selected, courses, offerings } = await validateSelectedDraft(student, term);
+    if (draft.status !== "draft")
+        throw new DraftTransferError("Only an editable course draft can continue to slots");
+    let weekly = await StudentSchedule.findOne({ studentId: student._id, termId: term._id });
+    if (weekly?.status === "processed")
+        throw new DraftTransferError("A processed schedule cannot be overwritten");
+    const slices = selected.map((entry) => {
+        const course = courses.find((c) => String(c._id) === String(entry.course))!;
+        const offering = offerings.find((o) => String(o.course) === String(entry.course))!;
+        const courseData: RecommendationCourse = { ...course.toObject(), id: String(course._id) };
+        const offeringData: RecommendationOffering = {
+            courseId: String(course._id),
+            isPublished: true,
+            slots: offering.toObject().slots.map((slot) => ({ ...slot })),
+        };
+        const slice = placementForCourse(courseData, offeringData);
+        // Weekly teaching hours define the required number of sessions, even if
+        // a published offering omits a required session type.
+        const requiredSessions: IRequiredSession[] = (
+            [
+                ["lecture", course.lectureHours],
+                ["tutorial", course.tutorialHours],
+                ["lab", course.labHours],
+            ] as const
+        )
+            .filter(([, hours]) => hours > 0)
+            .map(([sessionType, hours]) => ({
+                courseCode: course.courseCode,
+                courseName: course.courseName,
+                sessionType,
+                slotCount: Math.ceil(hours / 2),
+            }));
+        return { ...slice, requiredSessions };
+    });
+    const existingMeetings = weekly?.meetings ?? [];
+    const data = {
+        status: "draft",
+        kind: "advising",
+        meetingsSourcedFromOfferings: true,
+        registeredCourses: slices.flatMap((s) => s.registeredCourses),
+        requiredSessions: slices.flatMap((s) => s.requiredSessions),
+        meetings: slices.flatMap((slice) => {
+            const code = slice.registeredCourses[0]!.courseCode;
+            const saved = existingMeetings.filter((m) => m.courseCode === code);
+            return saved.length ? saved : slice.meetings;
+        }),
+    };
+    if (!weekly) weekly = new StudentSchedule({ studentId: student._id, termId: term._id });
+    weekly.set(data);
+    await weekly.save();
+    return weekly;
+}
