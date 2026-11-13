@@ -19,9 +19,7 @@ export function MyAdvisorCard() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error ? err.message : "Failed to load your advisor.",
-                    );
+                    setError(err instanceof Error ? err.message : "Failed to load your advisor.");
                 }
             }
         }

@@ -86,7 +86,9 @@ export function ProfilePage() {
     useEffect(() => {
         getProfile()
             .then(setProfile)
-            .catch((err) => setError(err instanceof ApiError ? err.message : "Something went wrong"));
+            .catch((err) =>
+                setError(err instanceof ApiError ? err.message : "Something went wrong"),
+            );
     }, []);
 
     if (error) {
@@ -95,7 +97,6 @@ export function ProfilePage() {
     if (!profile) {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
-                <AppHeader title="My profile" subtitle="Your account and academic information" />
                 <Center style={{ flex: 1 }}>
                     <Loader color="brand" />
                 </Center>
@@ -116,8 +117,6 @@ export function ProfilePage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader title="My profile" subtitle="Your account and academic information" />
-
             {profile.role === "Advising Student" && <ExtraHoursWalletBanner showWalletLink />}
 
             <Paper radius="xl" p={40} h={240} pos="relative" style={{ overflow: "hidden" }}>
@@ -160,7 +159,11 @@ export function ProfilePage() {
             </Paper>
 
             <Flex gap={24} align="stretch">
-                <Paper radius="xl" p={24} style={{ flex: 1, display: "flex", flexDirection: "column" }}>
+                <Paper
+                    radius="xl"
+                    p={24}
+                    style={{ flex: 1, display: "flex", flexDirection: "column" }}
+                >
                     <Stack gap={20} justify="space-between" style={{ flex: 1 }}>
                         <Box>
                             <Text fz={16} fw={600} mb={20}>
@@ -179,7 +182,11 @@ export function ProfilePage() {
                                     <Flex gap={24}>
                                         <FieldValue
                                             label="Major"
-                                            value={MAJOR_NAMES[profile.major ?? ""] ?? profile.major ?? "—"}
+                                            value={
+                                                MAJOR_NAMES[profile.major ?? ""] ??
+                                                profile.major ??
+                                                "—"
+                                            }
                                         />
                                         <FieldValue
                                             label="Current semester"
@@ -193,7 +200,9 @@ export function ProfilePage() {
                                             </Text>
                                             <Badge
                                                 variant="light"
-                                                color={academicStandingColor(profile.academicStanding ?? "")}
+                                                color={academicStandingColor(
+                                                    profile.academicStanding ?? "",
+                                                )}
                                                 radius="xl"
                                             >
                                                 {profile.academicStanding}
@@ -201,7 +210,10 @@ export function ProfilePage() {
                                         </Box>
                                         <FieldValue
                                             label="Assigned advisor"
-                                            value={profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
+                                            value={
+                                                profile.assignedAdvisor?.fullName ??
+                                                "Not yet assigned"
+                                            }
                                         />
                                     </Flex>
                                     <Flex gap={24}>
@@ -220,7 +232,9 @@ export function ProfilePage() {
                                             </Text>
                                             <Badge
                                                 variant="light"
-                                                color={scheduleStatusColor(profile.scheduleStatus ?? "")}
+                                                color={scheduleStatusColor(
+                                                    profile.scheduleStatus ?? "",
+                                                )}
                                                 radius="xl"
                                             >
                                                 {profile.scheduleStatus}
@@ -235,11 +249,19 @@ export function ProfilePage() {
                             )}
                         </Box>
 
-                        <Flex gap={10} p={16} bg="var(--mantine-color-brand-light)" style={{ borderRadius: 16 }}>
-                            <IconInfoCircle size={20} color="var(--mantine-color-brand-light-color)" />
+                        <Flex
+                            gap={10}
+                            p={16}
+                            bg="var(--mantine-color-brand-light)"
+                            style={{ borderRadius: 16 }}
+                        >
+                            <IconInfoCircle
+                                size={20}
+                                color="var(--mantine-color-brand-light-color)"
+                            />
                             <Text fz={12} c="gray.6" lh={1.35}>
-                                Profile details come from the university records. Only you can see this
-                                page. Contact the administrator to correct anything.
+                                Profile details come from the university records. Only you can see
+                                this page. Contact the administrator to correct anything.
                             </Text>
                         </Flex>
                     </Stack>
@@ -263,7 +285,11 @@ export function ProfilePage() {
                                 <Text fz={13} c="dimmed">
                                     Account status
                                 </Text>
-                                <Badge variant="light" color={profile.isActive ? "green" : "red"} radius="xl">
+                                <Badge
+                                    variant="light"
+                                    color={profile.isActive ? "green" : "red"}
+                                    radius="xl"
+                                >
                                     {profile.isActive ? "Active" : "Inactive"}
                                 </Badge>
                             </Flex>
@@ -284,8 +310,8 @@ export function ProfilePage() {
                                 Calendar sync
                             </Text>
                             <Text fz={12} c="gray.6" lh={1.35}>
-                                Sync your processed schedule to your own calendar. We never see or store
-                                your calendar password.
+                                Sync your processed schedule to your own calendar. We never see or
+                                store your calendar password.
                             </Text>
                             <Divider />
                             <Flex align="center" gap={12}>
@@ -342,7 +368,9 @@ export function ProfilePage() {
                         <Button variant="default" onClick={() => setConfirmOpen(false)}>
                             Cancel
                         </Button>
-                        <Button onClick={() => void handleChangePassword()}>Log out and continue</Button>
+                        <Button onClick={() => void handleChangePassword()}>
+                            Log out and continue
+                        </Button>
                     </Group>
                 </Stack>
             </Modal>

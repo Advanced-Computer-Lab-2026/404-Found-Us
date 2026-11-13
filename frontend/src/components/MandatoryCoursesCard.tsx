@@ -15,12 +15,7 @@ import {
     Textarea,
     TextInput,
 } from "@mantine/core";
-import {
-    IconCheck,
-    IconAlertCircle,
-    IconPlus,
-    IconSearch,
-} from "@tabler/icons-react";
+import { IconCheck, IconAlertCircle, IconPlus, IconSearch } from "@tabler/icons-react";
 
 import {
     getMandatoryCourseCandidates,
@@ -73,8 +68,7 @@ export function MandatoryCoursesCard({
     layout = "card",
     canRequestRemoval = false,
 }: MandatoryCoursesCardProps) {
-    const [courses, setCourses] =
-        useState<CourseWithSemester[]>([]);
+    const [courses, setCourses] = useState<MandatoryCourseCandidate[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -103,8 +97,7 @@ export function MandatoryCoursesCard({
             setSearch("");
 
             try {
-                const result =
-                    await getMandatoryCourseCandidates(studentId);
+                const result = await getMandatoryCourseCandidates(studentId);
 
                 if (!cancelled) {
                     setCourses(result);
@@ -112,9 +105,7 @@ export function MandatoryCoursesCard({
             } catch (err) {
                 if (!cancelled) {
                     setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load mandatory courses.",
+                        err instanceof Error ? err.message : "Failed to load mandatory courses.",
                     );
                 }
             } finally {
@@ -261,17 +252,14 @@ export function MandatoryCoursesCard({
                     No mandatory-course candidates
                 </Text>
                 <Text size="sm" c="dimmed">
-                    No outstanding failed or unattended courses
-                    remain after approved removals.
+                    Mandatory courses have been taken or an approved removal request was made.
                 </Text>
             </Stack>
         );
     }
 
     const selectedIds = new Set(selectedCourseIds);
-    const selectedCount = courses.filter((course) =>
-        selectedIds.has(course.courseId),
-    ).length;
+    const selectedCount = courses.filter((course) => selectedIds.has(course.courseId)).length;
 
     const query = search.trim().toLowerCase();
     const filteredCourses = courses.filter(
@@ -317,19 +305,20 @@ export function MandatoryCoursesCard({
                 disabled={
                     selected ||
                     selectionDisabled ||
-                    (
-                        addingCourseId !== null &&
-                        addingCourseId !== course.courseId
-                    )
+                    (addingCourseId !== null && addingCourseId !== course.courseId)
                 }
                 styles={{
-                    root: selected
-                        ? {
-                              backgroundColor: "#eaf2ff",
-                              color: "#527cb5",
-                              opacity: 1,
-                          }
-                        : undefined,
+                    root: {
+                        minWidth: 96,
+                        justifyContent: "center",
+                        ...(selected
+                            ? {
+                                  backgroundColor: "#eaf2ff",
+                                  color: "#527cb5",
+                                  opacity: 1,
+                              }
+                            : {}),
+                    },
                 }}
                 onClick={() => onAdd(course.courseId)}
                 aria-label={
@@ -448,9 +437,7 @@ export function MandatoryCoursesCard({
                     placeholder="Search course name or code"
                     leftSection={<IconSearch size={17} />}
                     value={search}
-                    onChange={(event) =>
-                        setSearch(event.currentTarget.value)
-                    }
+                    onChange={(event) => setSearch(event.currentTarget.value)}
                     radius="md"
                     size="md"
                 />
@@ -618,11 +605,7 @@ export function MandatoryCoursesCard({
                         </Text>
                     </Box>
 
-                    <Text
-                        size="sm"
-                        fw={500}
-                        style={{ whiteSpace: "nowrap" }}
-                    >
+                    <Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} credit hrs
                     </Text>
 
@@ -631,8 +614,7 @@ export function MandatoryCoursesCard({
             ))}
 
             <Text size="xs" c="dimmed">
-                A mandatory course remains required unless its
-                removal is approved.
+                A mandatory course remains required unless its removal is approved.
             </Text>
         </Stack>
     );

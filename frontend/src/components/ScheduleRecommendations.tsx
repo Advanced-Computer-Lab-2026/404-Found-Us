@@ -88,13 +88,21 @@ export function ScheduleRecommendations({
                     const note = notes.join(" ");
 
                     return (
-                        <Group key={course.courseCode} justify="space-between" align="flex-start" wrap="nowrap">
+                        <Group
+                            key={course.courseCode}
+                            justify="space-between"
+                            align="flex-start"
+                            wrap="nowrap"
+                        >
                             <Stack gap={4} style={{ flex: 1 }}>
                                 <Group gap={8}>
                                     <Text fw={600}>
                                         {course.courseCode} {course.courseName}
                                     </Text>
-                                    <Badge color={course.priority === "failed" ? "red" : "gray"} variant="light">
+                                    <Badge
+                                        color={course.priority === "failed" ? "red" : "gray"}
+                                        variant="light"
+                                    >
                                         {course.priority === "failed" ? "Failed" : "Not taken"}
                                     </Badge>
                                 </Group>

@@ -25,17 +25,13 @@ import {
 
 import { AppHeader } from "../components/AppHeader.tsx";
 
-import {
-    getAdvisingStudent,
-    type AdvisingStudentDetails,
-} from "../api/advisors.ts";
+import { getAdvisingStudent, type AdvisingStudentDetails } from "../api/advisors.ts";
 
 export function AdvisingStudentDetailsPage() {
     const navigate = useNavigate();
     const { studentId } = useParams<{ studentId: string }>();
 
-    const [student, setStudent] =
-        useState<AdvisingStudentDetails | null>(null);
+    const [student, setStudent] = useState<AdvisingStudentDetails | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -60,9 +56,7 @@ export function AdvisingStudentDetailsPage() {
             } catch (err) {
                 if (!cancelled) {
                     setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load student details.",
+                        err instanceof Error ? err.message : "Failed to load student details.",
                     );
                 }
             } finally {
@@ -238,8 +232,7 @@ function ProfileCard({
                         justify="center"
                         style={{
                             borderRadius: "50%",
-                            background:
-                                "var(--mantine-color-brand-0)",
+                            background: "var(--mantine-color-brand-0)",
                             flexShrink: 0,
                         }}
                     >
@@ -259,20 +252,18 @@ function ProfileCard({
                     </div>
 
                     <Stack gap={8} align="flex-end" ml="auto">
-                
-                       <Button
-    color="brand"
-    radius="md"
-    size="md"
-    leftSection={<IconCalendarPlus size={18} />}
-    onClick={onCreateSchedule}
->
-    View schedule
-</Button>
+                        <Button
+                            color="brand"
+                            radius="md"
+                            size="md"
+                            leftSection={<IconCalendarPlus size={18} />}
+                            onClick={onCreateSchedule}
+                        >
+                            View schedule
+                        </Button>
 
                         <Text fz={12} c="dimmed">
-                            Last updated{" "}
-                            {formatRelativeTime(student.lastUpdated)}
+                            Last updated {formatRelativeTime(student.lastUpdated)}
                         </Text>
                     </Stack>
                 </Flex>
@@ -281,11 +272,9 @@ function ProfileCard({
                     pt={20}
                     style={{
                         display: "grid",
-                        gridTemplateColumns:
-                            "repeat(auto-fit, minmax(160px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
                         gap: 20,
-                        borderTop:
-                            "1px solid var(--mantine-color-gray-2)",
+                        borderTop: "1px solid var(--mantine-color-gray-2)",
                     }}
                 >
                     <Field label="Student ID">
@@ -296,27 +285,20 @@ function ProfileCard({
 
                     <Field label="Major · Semester">
                         <Text fz={14} fw={600}>
-                            {student.major} · Sem{" "}
-                            {student.currentSemester}
+                            {student.major} · Sem {student.currentSemester}
                         </Text>
                     </Field>
 
                     <Field label="Academic standing">
                         <StatusPill
                             label={student.academicStanding}
-                            color={
-                                student.academicStanding ===
-                                "Probation"
-                                    ? "orange"
-                                    : "green"
-                            }
+                            color={student.academicStanding === "Probation" ? "orange" : "green"}
                         />
                     </Field>
 
                     <Field label="Assigned advisor">
                         <Text fz={14} fw={600}>
-                            {student.assignedAdvisor?.fullName ??
-                                "Unassigned"}
+                            {student.assignedAdvisor?.fullName ?? "Unassigned"}
                         </Text>
                     </Field>
 
@@ -327,74 +309,54 @@ function ProfileCard({
                         />
 
                         <Text
-        fz={12}
-        mt={4}
-        c={student.blockingStep ? "red.7" : "dimmed"}
-        style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-        }}
-        lineClamp={2}
-    >
-        {student.blockingStep ? (
-            <>
-                <IconAlertCircle
-                    size={13}
-                    style={{ flexShrink: 0 }}
-                />
-                Blocked · {student.blockingStep}
-            </>
-        ) : (
-            <>
-                <IconCircleCheck
-                    size={13}
-                    style={{ flexShrink: 0 }}
-                />
-                No blocking issues
-            </>
-        )}
-    </Text>
-</Field>
+                            fz={12}
+                            mt={4}
+                            c={student.blockingStep ? "red.7" : "dimmed"}
+                            style={{
+                                display: "flex",
+                                alignItems: "center",
+                                gap: 4,
+                            }}
+                            lineClamp={2}
+                        >
+                            {student.blockingStep ? (
+                                <>
+                                    <IconAlertCircle size={13} style={{ flexShrink: 0 }} />
+                                    Blocked · {student.blockingStep}
+                                </>
+                            ) : (
+                                <>
+                                    <IconCircleCheck size={13} style={{ flexShrink: 0 }} />
+                                    No blocking issues
+                                </>
+                            )}
+                        </Text>
+                    </Field>
 
                     <Field label="Advising reason">
-                        {(student.advisingReasons ?? []).length ===
-                        0 ? (
+                        {(student.advisingReasons ?? []).length === 0 ? (
                             <Text fz={14} c="dimmed">
                                 None recorded
                             </Text>
                         ) : (
                             <Flex gap={6} wrap="wrap">
-                                {student.advisingReasons.map(
-                                    (reason) => (
-                                        <StatusPill
-                                            key={reason}
-                                            label={reason}
-                                            color="gray"
-                                        />
-                                    ),
-                                )}
+                                {student.advisingReasons.map((reason) => (
+                                    <StatusPill key={reason} label={reason} color="gray" />
+                                ))}
                             </Flex>
                         )}
                     </Field>
 
                     <Field label="Pending requests">
-                        {(student.pendingRequestTypes ?? []).length ===
-                        0 ? (
+                        {(student.pendingRequestTypes ?? []).length === 0 ? (
                             <Text fz={14} c="dimmed">
                                 No pending requests
                             </Text>
                         ) : (
                             <Flex gap={6} wrap="wrap">
-                                {student.pendingRequestTypes.map(
-                                    (request) => (
-                                        <StatusPill
-                                            key={request}
-                                            label={request}
-                                            color="yellow"
-                                        />
-                                    ),
-                                )}
+                                {student.pendingRequestTypes.map((request) => (
+                                    <StatusPill key={request} label={request} color="yellow" />
+                                ))}
                             </Flex>
                         )}
                     </Field>
@@ -404,13 +366,7 @@ function ProfileCard({
     );
 }
 
-function Field({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
+function Field({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
             <Text fz={12} c="dimmed" mb={6}>
@@ -426,13 +382,7 @@ function Field({
 /* Helpers (same rules as the list page)                                      */
 /* -------------------------------------------------------------------------- */
 
-function StatusPill({
-    label,
-    color,
-}: {
-    label: string;
-    color: string;
-}) {
+function StatusPill({ label, color }: { label: string; color: string }) {
     return (
         <Badge
             variant="light"
