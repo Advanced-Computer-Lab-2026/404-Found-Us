@@ -93,6 +93,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -122,7 +123,9 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
+    ];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout

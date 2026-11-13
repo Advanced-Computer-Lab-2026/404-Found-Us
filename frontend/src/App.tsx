@@ -34,6 +34,8 @@ import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
 import { ExtraHoursRequestPage } from "./pages/ExtraHoursRequestPage.tsx";
 import { CoordinatorExtraHoursRequestsPage } from "./pages/CoordinatorExtraHoursRequestsPage.tsx";
+import { FinancialRecordsPage } from "./pages/FinancialRecordsPage.tsx";
+import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -89,6 +91,7 @@ export function App() {
                         path="/advising-students/:studentId/extra-hours"
                         element={<ExtraHoursRequestPage />}
                     />
+                    <Route path="/financial-records" element={<FinancialRecordsPage />} />
                     {/* Req 84, 85 and 86: Coordinator views, searches and filters requests */}
 <Route
     path="/extra-hours-requests"
@@ -118,7 +121,9 @@ export function App() {
                         element={<AdvisingCourseSelectionPage />}
                     />
                     <Route path="/advising-students/:studentId/advising-schedule/slots" element={<SchedulePage slotSelection />} />
+                    <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                 </Route>
+                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
