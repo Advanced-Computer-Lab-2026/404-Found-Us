@@ -24,9 +24,6 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <MantineProvider theme={theme}>
-            <BrowserRouter>
-                <App />
-            </BrowserRouter>
             <RouterProvider router={router} />
         </MantineProvider>
     </StrictMode>,

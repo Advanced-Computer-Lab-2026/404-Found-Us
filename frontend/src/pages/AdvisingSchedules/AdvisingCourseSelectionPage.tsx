@@ -1,11 +1,8 @@
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import {
-    Link,
+import {Link,useBlocker} from "react-router";
+import { AppHeader } from "../../components/AppHeader.tsx";
 
-
-    useBlocker,
-} from "react-router";
 import {
     Alert,
     ActionIcon,
@@ -35,6 +32,8 @@ import {
     IconDeviceFloppy,
     IconArrowRight,
     IconAlertTriangle,
+    IconChevronRight,
+    IconArrowLeft,
 } from "@tabler/icons-react";
 
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
@@ -103,7 +102,30 @@ interface AdvisingCourseSelectionPageProps {
     // Supply the actual slot-selection path from the router when it is available.
     slotsPath?: string;
 }
+function formatSavedTime(value: string): string {
+    const date = new Date(value);
 
+    if (Number.isNaN(date.getTime())) {
+        return "Saved time unavailable";
+    }
+
+    const time = date.toLocaleTimeString([], {
+        hour: "numeric",
+        minute: "2-digit",
+    });
+
+    if (date.toDateString() === new Date().toDateString()) {
+        return `Saved at ${time}`;
+    }
+
+    const day = date.toLocaleDateString([], {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
+
+    return `Saved ${day} at ${time}`;
+}
 export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelectionPageProps = {}) {
     const theme = useMantineTheme();
     const navigate = useNavigate();
@@ -398,7 +420,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
         }
     }
 
-    const slotsDisabledReason = !slotsPath
+    const slotsDisabledReason = !resolvedSlotsPath
         ? "Slot selection is not connected yet."
         : selectedCourses.length === 0
           ? "Select at least one course to continue."
@@ -409,14 +431,13 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
               : null;
 
     function continueToSlots() {
-        if (!data || !slotsPath || slotsDisabledReason || savingDraft) return;
+        if (!data || !resolvedSlotsPath || slotsDisabledReason || savingDraft) return;
 
-        const [path, query = ""] = slotsPath.split("?");
+        const [path, query = ""] = resolvedSlotsPath.split("?");
         const params = new URLSearchParams(query);
         params.set("termId", data.term._id);
         navigate(`${path}?${params.toString()}`);
     }
-
 
 
 
@@ -1027,34 +1048,10 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                                         disabled={savingDraft}
                                                                         onClick={() => handleRemoveCourse(course.course)}
                                                                     >
-                                                                        <ActionIcon
-                                                                            className="draft-remove-action"
-                                                                            variant="subtle"
-                                                                            color="gray"
-                                                                            size={32}
-                                                                            radius="md"
-                                                                            aria-label={`Remove ${course.courseCode} from draft`}
-                                                                            loading={
-                                                                                removingCourseId ===
-                                                                                course.course
-                                                                            }
-                                                                            disabled={
-                                                                                addingCourseId !==
-                                                                                    null ||
-                                                                                removingCourseId !==
-                                                                                    null ||
-                                                                                draftAction !== null
-                                                                            }
-                                                                            onClick={() => {
-                                                                                void handleRemoveAdditionalCourse(
-                                                                                    course.course,
-                                                                                );
-                                                                            }}
-                                                                        >
-                                                                            <IconX size={16} />
-                                                                        </ActionIcon>
-                                                                    </span>
-                                                                </Tooltip>
+                                                                        <IconX size={16} />
+                                                                    </ActionIcon>
+                                                                </span>
+                                                            </Tooltip>
                                                             )}
                                                     </Box>
                                                 </Box>
