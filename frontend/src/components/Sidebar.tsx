@@ -269,25 +269,20 @@ export function Sidebar() {
                         </Text>
                     </Box>
 
-                    <Tooltip
-                        label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-                        position="bottom"
+                    <ActionIcon
+                        variant="subtle"
+                        color="gray"
+                        size={28}
+                        aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
+                        onClick={toggleCollapsed}
+                        style={{ flexShrink: 0 }}
                     >
-                        <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            size={28}
-                            aria-label={expanded ? "Collapse sidebar" : "Expand sidebar"}
-                            onClick={toggleCollapsed}
-                            style={{ flexShrink: 0 }}
-                        >
-                            {expanded ? (
-                                <IconLayoutSidebarLeftCollapse size={18} />
-                            ) : (
-                                <IconLayoutSidebarLeftExpand size={18} />
-                            )}
-                        </ActionIcon>
-                    </Tooltip>
+                        {expanded ? (
+                            <IconLayoutSidebarLeftCollapse size={18} />
+                        ) : (
+                            <IconLayoutSidebarLeftExpand size={18} />
+                        )}
+                    </ActionIcon>
                 </Flex>
 
                 <Text

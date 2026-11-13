@@ -2,12 +2,13 @@ import { env } from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 
-console.log("STEP 1: Starting backend");
+console.log("1. INDEX MODULE STARTED");
+console.log("STEP 2: Starting backend");
 const mongooseConnection = await connectDB();
-console.log("STEP 2: MongoDB connected");
-
+console.log("STEP 3: MongoDB connected");
+console.log("4. Creating Express app...");
 const app = createApp(mongooseConnection);
-
+console.log("5.Express app created ...");
 const server = app.listen(env.PORT, () => {
     console.log(`Backend listening on port ${env.PORT} (${env.NODE_ENV})`);
 });

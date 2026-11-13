@@ -1,7 +1,7 @@
 import { useMemo, useState } from "react";
 import { Alert, Box, Button, Group, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconAlertTriangle, IconCheck } from "@tabler/icons-react";
+import { IconArrowsShuffle, IconCheck } from "@tabler/icons-react";
 import type {
     AdvisingCourseSlots,
     AdvisingOfferingSlot,
@@ -48,8 +48,19 @@ export function AdvisingInteractiveCalendar({
     successMessage?: string | null;
 }) {
     const desktopTimetable = useMediaQuery("(min-width: 80em)");
-    const [expandedConflicts, setExpandedConflicts] = useState<Record<string, boolean>>({});
-    const { cells, conflicts, unmatched } = useMemo(() => {
+    const [shuffleState, setShuffleState] = useState<{
+        context: string;
+        indexes: Record<string, number>;
+    }>({ context: "", indexes: {} });
+    const [shuffling, setShuffling] = useState<{ context: string; key: string } | null>(null);
+    const courseColorOrder = courses.map((course) => course.courseCode || id(course.course));
+    const selectedSlotKey = schedule.selectedSlots
+        .map((slot) => `${id(slot.course)}:${id(slot.slotId)}`)
+        .sort()
+        .join("|");
+
+    const shuffleContext = `${id(activeCourse?.course)}|${selectedSlotKey}`;
+    const { cells, conflicts, selectedConflictCounts, unmatched } = useMemo(() => {
         const selectedIds = new Set(schedule.selectedSlots.map((entry) => id(entry.slotId)));
         const selectedSlots = schedule.selectedSlots.flatMap((entry) => {
             const slot = catalogue[id(entry.course)]?.offering.slots.find(
@@ -59,6 +70,7 @@ export function AdvisingInteractiveCalendar({
         });
         const cellsByKey = new Map<string, CourseCell>();
         const conflictsByGridKey = new Map<string, CourseCell[]>();
+        const selectedConflictCountsByGridKey = new Map<string, number>();
         const bad: BadSession[] = [];
         courses.forEach((course) =>
             catalogue[id(course.course)]?.offering.slots.forEach((slot) => {
@@ -70,13 +82,11 @@ export function AdvisingInteractiveCalendar({
                 }
                 const active = id(activeCourse?.course) === id(course.course);
                 if (!selected && !active) return;
-                const hasConflict =
-                    !selected &&
-                    selectedSlots.some(
-                        (assigned) =>
-                            assigned.courseId !== id(course.course) &&
-                            overlaps(assigned.slot, slot),
-                    );
+                const matchingSelectedSlots = selectedSlots.filter(
+                    (assigned) =>
+                        id(assigned.slot.id) !== id(slot.id) && overlaps(assigned.slot, slot),
+                );
+                const hasConflict = !selected && matchingSelectedSlots.length > 0;
                 const key = `${id(course.course)}|${slot.day}|${matchingSlot.label}`;
                 const newCell = (): CourseCell => ({
                     key,
@@ -98,6 +108,16 @@ export function AdvisingInteractiveCalendar({
                 const cell = cellsByKey.get(key) ?? newCell();
                 cell.groups.push({ slot, selected });
                 cellsByKey.set(key, cell);
+                if (selected && matchingSelectedSlots.length > 0) {
+                    const cellKey = gridKey(slot.day, newCell().time);
+                    selectedConflictCountsByGridKey.set(
+                        cellKey,
+                        Math.max(
+                            selectedConflictCountsByGridKey.get(cellKey) ?? 0,
+                            matchingSelectedSlots.length,
+                        ),
+                    );
+                }
             }),
         );
         return {
@@ -107,11 +127,15 @@ export function AdvisingInteractiveCalendar({
                     Number(first.groups.some((group) => group.selected)),
             ),
             conflicts: conflictsByGridKey,
+            selectedConflictCounts: selectedConflictCountsByGridKey,
             unmatched: bad,
         };
     }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
     function groupCard(cell: CourseCell, choice: GroupChoice) {
-        const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
+        const color = advisingScheduleColor(
+            cell.course.courseCode || id(cell.course.course),
+            courseColorOrder,
+        );
         const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
         const seats = Math.max(0, choice.slot.remainingCapacity);
         const full = seats === 0;
@@ -126,7 +150,7 @@ export function AdvisingInteractiveCalendar({
         const status = full ? "Full" : `${seats} ${seats === 1 ? "seat" : "seats"} left`;
         const label = `${cell.course.courseCode}, ${choice.slot.type}, group ${choice.slot.groupNumber}, room ${choice.slot.room}, ${state}, ${status}`;
         return (
-            <Tooltip key={id(choice.slot.id)} label={label} withArrow>
+            <Tooltip key={id(choice.slot.id)} label={`Room: ${choice.slot.room}`} withArrow>
                 <button
                     type="button"
                     aria-label={label}
@@ -136,22 +160,32 @@ export function AdvisingInteractiveCalendar({
                     }
                     style={{
                         minWidth: 0,
-                        padding: "3px 4px",
+                        width: "100%",
+                        height: 50,
+                        padding: "2px 4px",
                         borderRadius: 5,
                         border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
                         background: selected
-                            ? "var(--mantine-color-brand-1)"
+                            ? color.selectedBg
                             : full
                               ? "var(--mantine-color-gray-1)"
-                              : low
-                                ? "var(--mantine-color-orange-0)"
-                                : "rgba(255,255,255,.72)",
-                        color: full ? "var(--mantine-color-gray-6)" : "inherit",
+                              : "rgba(255,255,255,.72)",
+                        color: full
+                            ? "var(--mantine-color-gray-6)"
+                            : selected
+                              ? color.text
+                              : "inherit",
                         cursor: busy || (!selected && full) ? "not-allowed" : "pointer",
                         opacity: full ? 0.7 : 1,
                         outlineOffset: 2,
-                        textAlign: "left",
-                        boxShadow: selected ? "0 0 0 1px var(--mantine-color-brand-4)" : undefined,
+                        textAlign: "center",
+                        boxShadow: selected
+                            ? `0 0 0 2px ${color.border}, var(--mantine-shadow-xs)`
+                            : undefined,
+                        display: "flex",
+                        flexDirection: "column",
+                        alignItems: "center",
+                        justifyContent: "center",
                     }}
                 >
                     <Text
@@ -160,13 +194,12 @@ export function AdvisingInteractiveCalendar({
                         fw={700}
                         style={{ display: "block", lineHeight: 1.15 }}
                     >
-                        {selected && "✓ "}
                         {sessionLabel(choice.slot.type)} · G{choice.slot.groupNumber}
                     </Text>
                     <Text
                         component="span"
                         size="xs"
-                        c={full ? "dimmed" : low ? "orange.8" : "dimmed"}
+                        c="dimmed"
                         style={{ display: "block", lineHeight: 1.15 }}
                     >
                         {status}
@@ -177,20 +210,25 @@ export function AdvisingInteractiveCalendar({
     }
     function courseCard(
         cell: CourseCell,
+        choice: GroupChoice,
         conflictCount = 0,
-        onToggleConflicts?: () => void,
-        conflictsExpanded = false,
+        onShuffle?: () => void,
+        animate = false,
     ) {
-        const color = advisingScheduleColor(cell.course.courseCode || id(cell.course.course));
+        const color = advisingScheduleColor(
+            cell.course.courseCode || id(cell.course.course),
+            courseColorOrder,
+        );
         return (
             <Box
-                key={cell.key}
+                key={`${cell.key}|${id(choice.slot.id)}`}
                 style={{
                     padding: 4,
                     border: `1px solid ${color.border}`,
                     borderRadius: 7,
                     background: color.bg,
                     minWidth: 0,
+                    animation: animate ? "advising-conflict-shuffle 280ms ease" : undefined,
                 }}
             >
                 <Group justify="space-between" gap={3} wrap="nowrap">
@@ -198,32 +236,26 @@ export function AdvisingInteractiveCalendar({
                         {cell.course.courseCode}
                     </Text>
                     {conflictCount > 0 && (
-                        <Button
-                            size="compact-xs"
-                            variant="light"
-                            color="orange"
-                            onClick={onToggleConflicts}
-                            aria-label={`${conflictsExpanded ? "Hide" : "Show"} ${conflictCount} conflicting slot${conflictCount === 1 ? "" : "s"}`}
-                        >
-                            <IconAlertTriangle size={14} />
-                        </Button>
+                        <Tooltip label="Show next option" withArrow>
+                            <Button
+                                size="compact-xs"
+                                variant="light"
+                                color="brand"
+                                onClick={onShuffle}
+                                aria-label={`Show next option (${conflictCount} more available)`}
+                            >
+                                <IconArrowsShuffle size={14} />
+                            </Button>
+                        </Tooltip>
                     )}
                 </Group>
-                <Box
-                    mt={3}
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: `repeat(${Math.min(cell.groups.length, 2)}, minmax(0, 1fr))`,
-                        gap: 3,
-                    }}
-                >
-                    {cell.groups.map((choice) => groupCard(cell, choice))}
-                </Box>
+                <Box mt={3}>{groupCard(cell, choice)}</Box>
             </Box>
         );
     }
     return (
         <Box>
+            <style>{`@keyframes advising-conflict-shuffle { from { opacity: .25; transform: translateX(18px) rotate(1deg); } to { opacity: 1; transform: translateX(0); } }`}</style>
             {unmatched.length > 0 && (
                 <Alert
                     color="yellow"
@@ -261,7 +293,7 @@ export function AdvisingInteractiveCalendar({
                         width: "100%",
                         minWidth: desktopTimetable ? 0 : 980,
                         display: "grid",
-                        gridTemplateColumns: "68px repeat(6, minmax(0, 1fr))",
+                        gridTemplateColumns: "92px repeat(6, minmax(0, 1fr))",
                     }}
                 >
                     <Box
@@ -299,11 +331,8 @@ export function AdvisingInteractiveCalendar({
                             <Text size="xs" fw={700}>
                                 {slot.label}
                             </Text>
-                            <Text size="10px" c="dimmed">
-                                {slot.startTime}
-                            </Text>
-                            <Text size="10px" c="dimmed">
-                                {slot.endTime}
+                            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                {slot.startTime} – {slot.endTime}
                             </Text>
                         </Box>,
                         ...DAYS.map((day) => (
@@ -321,35 +350,67 @@ export function AdvisingInteractiveCalendar({
                                         const time = `${slot.startTime} to ${slot.endTime}`;
                                         const key = gridKey(day, time);
                                         const conflictCards = conflicts.get(key) ?? [];
+                                        const savedConflictCount =
+                                            selectedConflictCounts.get(key) ?? 0;
+                                        const totalConflictCount =
+                                            conflictCards.length + savedConflictCount;
                                         const visibleCards = cells.filter(
                                             (cell) => cell.day === day && cell.time === time,
                                         );
-                                        const toggle = () =>
-                                            setExpandedConflicts((current) => ({
-                                                ...current,
-                                                [key]: !current[key],
+                                        const candidates = [
+                                            ...visibleCards.flatMap((cell) =>
+                                                cell.groups.map((choice) => ({ cell, choice })),
+                                            ),
+                                            ...conflictCards.flatMap((cell) =>
+                                                cell.groups.map((choice) => ({ cell, choice })),
+                                            ),
+                                        ].sort(
+                                            (first, second) =>
+                                                Number(second.choice.selected) -
+                                                Number(first.choice.selected),
+                                        );
+                                        const index =
+                                            shuffleState.context === shuffleContext
+                                                ? (shuffleState.indexes[key] ?? 0)
+                                                : 0;
+                                        const shuffle = () => {
+                                            setShuffleState((current) => ({
+                                                context: shuffleContext,
+                                                indexes: {
+                                                    ...(current.context === shuffleContext
+                                                        ? current.indexes
+                                                        : {}),
+                                                    [key]: (index + 1) % candidates.length,
+                                                },
                                             }));
+                                            setShuffling({ context: shuffleContext, key });
+                                            window.setTimeout(() => {
+                                                setShuffling(null);
+                                            }, 280);
+                                        };
+                                        const shouldShuffle = candidates.length > 1;
+                                        const shuffleCount = Math.max(
+                                            totalConflictCount,
+                                            candidates.length - 1,
+                                        );
                                         return (
                                             <>
-                                                {visibleCards.map((cell) =>
-                                                    courseCard(
-                                                        cell,
-                                                        cell.groups.some((group) => group.selected)
-                                                            ? conflictCards.length
-                                                            : 0,
-                                                        toggle,
-                                                        expandedConflicts[key] ?? false,
-                                                    ),
-                                                )}
-                                                {expandedConflicts[key] &&
-                                                    conflictCards.map((cell) => (
-                                                        <Box
-                                                            key={`conflict-${cell.key}`}
-                                                            style={{ opacity: 0.72 }}
-                                                        >
-                                                            {courseCard(cell)}
-                                                        </Box>
-                                                    ))}
+                                                {shouldShuffle && candidates.length > 0
+                                                    ? courseCard(
+                                                          candidates[index % candidates.length]
+                                                              .cell,
+                                                          candidates[index % candidates.length]
+                                                              .choice,
+                                                          shuffleCount,
+                                                          shuffle,
+                                                          shuffling?.context === shuffleContext &&
+                                                              shuffling.key === key,
+                                                      )
+                                                    : visibleCards.flatMap((cell) =>
+                                                          cell.groups.map((choice) =>
+                                                              courseCard(cell, choice, 0),
+                                                          ),
+                                                      )}
                                             </>
                                         );
                                     })()}

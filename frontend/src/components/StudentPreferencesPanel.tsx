@@ -124,7 +124,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 mt={2}
             >
                 <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                    {rankedRows.length > 0 ? "In priority order" : "Submitted preferences"}
+                    {rankedRows.length > 0 ? "In priority order" : ""}
                 </Text>
 
                 {preferences?.updatedAt && (
@@ -197,7 +197,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
             </Stack>
 
             <Text fz={12} c="dimmed" mt={12}>
-                Preferences are optional and never override academic or scheduling rules.
+                    {rankedRows.length > 0 ? "Preferences are optional and never override academic or scheduling rules." : ""}
             </Text>
         </Paper>
     );
