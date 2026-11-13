@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { Alert, Box, Button, Group, Text, Tooltip } from "@mantine/core";
+import { Alert, Box, Button, Group, Loader, Text, Tooltip } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
 import { IconArrowsShuffle, IconCheck } from "@tabler/icons-react";
 import type {
@@ -33,6 +33,7 @@ export function AdvisingInteractiveCalendar({
     onAssignedClick,
     changingSlotId,
     busy = false,
+    loading = false,
     message,
     successMessage,
 }: {
@@ -44,6 +45,7 @@ export function AdvisingInteractiveCalendar({
     onAssignedClick(slotId: string): void;
     changingSlotId?: string | null;
     busy?: boolean;
+    loading?: boolean;
     message?: string | null;
     successMessage?: string | null;
 }) {
@@ -271,12 +273,17 @@ export function AdvisingInteractiveCalendar({
                     ))}
                 </Alert>
             )}
-            {message && (
+            {loading && (
+                <Alert color="brand" p="xs" mb={6} icon={<Loader size={14} />}>
+                    Updating schedule…
+                </Alert>
+            )}
+            {!loading && message && (
                 <Alert color="red" p="xs" mb={6}>
                     {message}
                 </Alert>
             )}
-            {successMessage && (
+            {!loading && successMessage && (
                 <Alert color="teal" p="xs" mb={6} icon={<IconCheck size={14} />}>
                     {successMessage}
                 </Alert>

@@ -204,15 +204,13 @@ export function AdvisingScheduleReviewPage() {
                         {actionError && <Alert color="red">{actionError}</Alert>}
 
                         <Group justify="flex-end" mt="xs">
-                            {!canSend && (
-                                <Button
-                                    variant="default"
-                                    leftSection={<IconArrowLeft size={16} />}
-                                    onClick={() => navigate(slotsPath)}
-                                >
-                                    Return to slots
-                                </Button>
-                            )}
+                            <Button
+                                variant="default"
+                                leftSection={<IconArrowLeft size={16} />}
+                                onClick={() => navigate(slotsPath)}
+                            >
+                                Return to slots
+                            </Button>
                             <Button
                                 color="brand"
                                 size="md"

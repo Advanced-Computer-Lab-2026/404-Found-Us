@@ -1,10 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
-    Alert,
     Badge,
     Box,
     Button,
+    Center,
     Group,
     Loader,
     Modal,
@@ -12,10 +12,11 @@ import {
     Stack,
     Text,
     TextInput,
+    ThemeIcon,
     Title,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowRight, IconSearch } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowRight, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import { AdvisingSlotSelectionGuide } from "../../components/AdvisingSlotSelectionGuide.tsx";
@@ -233,12 +234,40 @@ export function AdvisingSlotSelectionPage() {
                     <Text>Loading schedule draft…</Text>
                 </Group>
             ) : error && !data ? (
-                <Alert color="red" title="Could not open the schedule">
-                    {error}
-                    <Button mt="sm" color="red" variant="light" size="xs" onClick={reload}>
-                        Retry
-                    </Button>
-                </Alert>
+                <Center py={80}>
+                    <Paper withBorder p="xl" radius="lg" style={{ width: "min(100%, 540px)" }}>
+                        <Stack gap="md">
+                            <Group gap="sm" wrap="nowrap">
+                                <ThemeIcon size={42} radius="xl" color="red" variant="light">
+                                    <IconAlertCircle size={23} />
+                                </ThemeIcon>
+                                <Box>
+                                    <Title order={2} size="h3">
+                                        Could not open the schedule
+                                    </Title>
+                                    <Text size="sm" c="dimmed" mt={2}>
+                                        {error}
+                                    </Text>
+                                </Box>
+                            </Group>
+                            <Group>
+                                <Button
+                                    color="brand"
+                                    leftSection={<IconRefresh size={16} />}
+                                    onClick={reload}
+                                >
+                                    Try again
+                                </Button>
+                                <Button
+                                    variant="default"
+                                    onClick={() => navigate("/advising-students")}
+                                >
+                                    Back to students
+                                </Button>
+                            </Group>
+                        </Stack>
+                    </Paper>
+                </Center>
             ) : (
                 data && (
                     <>
@@ -264,9 +293,6 @@ export function AdvisingSlotSelectionPage() {
                                         >
                                             Student preferences
                                         </Button>
-                                        <Button color="brand" onClick={reload} loading={loading}>
-                                            Save draft
-                                        </Button>
                                     </Group>
                                 </Group>
                             </Box>
@@ -288,6 +314,7 @@ export function AdvisingSlotSelectionPage() {
                                         onAssignedClick={deselectSlot}
                                         changingSlotId={changing}
                                         busy={busy}
+                                        loading={busy || loading}
                                         message={message}
                                         successMessage={success}
                                     />
