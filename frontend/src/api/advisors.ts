@@ -286,3 +286,30 @@ export async function downloadAdvisingStudentTranscriptPdf(
     link.remove();
     URL.revokeObjectURL(url);
 }
+export interface MandatoryCourseRemovalRequestDetails {
+    id: string;
+    course: {
+        courseId: string;
+        courseCode: string;
+        courseName: string;
+    };
+    reason:
+        | "FIRST_MAKEUP_ELIGIBILITY"
+        | "SECOND_MAKEUP_ELIGIBILITY"
+        | "CREDIT_HOUR_DEFERRAL"
+        | "RESTRICTED_COURSE_PAIR"
+        | "OTHER";
+    explanation: string;
+    status: "Pending" | "Approved" | "Rejected";
+    createdAt: string;
+}
+
+export function getMandatoryCourseRemovalRequest(
+    studentId: string,
+    courseId: string,
+): Promise<MandatoryCourseRemovalRequestDetails> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}` +
+        `/mandatory-course-removal-requests/${encodeURIComponent(courseId)}`,
+    );
+}
