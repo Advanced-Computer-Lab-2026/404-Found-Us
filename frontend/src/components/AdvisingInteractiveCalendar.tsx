@@ -221,22 +221,32 @@ export function AdvisingInteractiveCalendar({
             cell.course.courseCode || id(cell.course.course),
             courseColorOrder,
         );
+        const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
         return (
             <Box
                 key={`${cell.key}|${id(choice.slot.id)}`}
                 style={{
                     padding: 4,
-                    border: `1px solid ${color.border}`,
-                    borderRadius: 7,
+                    boxSizing: "border-box",
+                    border: "1px solid var(--mantine-color-gray-3)",
+                    borderLeft: `5px solid ${color.border}`,
+                    borderRadius: 10,
                     background: color.bg,
                     minWidth: 0,
+                    boxShadow:
+                        conflictCount > 0
+                            ? `3px 3px 0 color-mix(in srgb, ${color.border} 68%, transparent)`
+                            : undefined,
                     animation: animate ? "advising-conflict-shuffle 280ms ease" : undefined,
                 }}
             >
                 <Group justify="space-between" gap={3} wrap="nowrap">
-                    <Text size="xs" fw={750} truncate style={{ color: color.text }}>
-                        {cell.course.courseCode}
-                    </Text>
+                    <Group gap={3} wrap="nowrap">
+                        <Text size="xs" fw={750} truncate style={{ color: color.text }}>
+                            {cell.course.courseCode}
+                        </Text>
+                        {selected && <IconCheck size={13} stroke={3} color={color.text} aria-hidden />}
+                    </Group>
                     {conflictCount > 0 && (
                         <Tooltip label="Show next option" withArrow>
                             <Button
@@ -306,10 +316,15 @@ export function AdvisingInteractiveCalendar({
                     <Box
                         style={{
                             padding: 6,
+                            textAlign: "center",
                             background: "var(--mantine-color-gray-0)",
                             borderBottom: "1px solid var(--mantine-color-gray-3)",
                         }}
-                    />
+                    >
+                        <Text size="sm" fw={700}>
+                            Slot
+                        </Text>
+                    </Box>
                     {DAYS.map((day) => (
                         <Box
                             key={day}
@@ -333,12 +348,28 @@ export function AdvisingInteractiveCalendar({
                                 padding: "6px 4px",
                                 background: "var(--mantine-color-gray-0)",
                                 borderBottom: "1px solid var(--mantine-color-gray-3)",
+                                display: "flex",
+                                flexDirection: "column",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                textAlign: "center",
+                                position: "relative",
                             }}
                         >
-                            <Text size="xs" fw={700}>
-                                {slot.label}
+                            <Text size="xl" fw={800} style={{ lineHeight: 1.1 }}>
+                                {slot.label.replace("Slot ", "")}
                             </Text>
-                            <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                            <Text
+                                size="xs"
+                                fw={600}
+                                c="gray.7"
+                                style={{
+                                    position: "absolute",
+                                    bottom: 3,
+                                    whiteSpace: "nowrap",
+                                    lineHeight: 1.2,
+                                }}
+                            >
                                 {slot.startTime} – {slot.endTime}
                             </Text>
                         </Box>,
