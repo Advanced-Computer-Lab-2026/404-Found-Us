@@ -17,6 +17,7 @@ import { IconArrowLeft, IconCircleCheck, IconSend, IconAlertTriangle } from "@ta
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import {
     getAdvisingScheduleDetails,
+    markAdvisingScheduleReadyForReview,
     type AdvisingValidationIssue,
     validateAdvisingSchedule,
 } from "../../api/advisingSchedules.ts";
@@ -39,6 +40,8 @@ export function AdvisingScheduleReviewPage() {
     const [termId, setTermId] = useState<string | null>(null);
     const [issues, setIssues] = useState<AdvisingValidationIssue[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [markingReady, setMarkingReady] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
     const [workflowContext, setWorkflowContext] = useState<{
         student: StudentDetails;
         termName: string;
@@ -82,6 +85,23 @@ export function AdvisingScheduleReviewPage() {
     const studentPath = `/advising-students/${encodeURIComponent(studentId ?? "")}`;
     const blockingIssueCount = issues?.filter((issue) => issue.severity === "blocking").length ?? 0;
     const canSend = issues !== null && blockingIssueCount === 0;
+    async function markReadyForStudentReview() {
+        if (!studentId || !resolvedTermId || !canSend || markingReady) return;
+        setMarkingReady(true);
+        setActionError(null);
+        try {
+            await markAdvisingScheduleReadyForReview(studentId, resolvedTermId);
+            navigate(studentPath);
+        } catch (reason) {
+            setActionError(
+                reason instanceof Error
+                    ? reason.message
+                    : "Unable to mark the schedule ready for student review.",
+            );
+        } finally {
+            setMarkingReady(false);
+        }
+    }
     return (
         <Stack gap="lg">
             <AdvisingScheduleWorkflowHeader
@@ -181,6 +201,8 @@ export function AdvisingScheduleReviewPage() {
                             </Stack>
                         )}
 
+                        {actionError && <Alert color="red">{actionError}</Alert>}
+
                         <Group justify="flex-end" mt="xs">
                             {!canSend && (
                                 <Button
@@ -196,9 +218,10 @@ export function AdvisingScheduleReviewPage() {
                                 size="md"
                                 leftSection={<IconSend size={17} />}
                                 disabled={!canSend}
-                                onClick={() => navigate(studentPath)}
+                                loading={markingReady}
+                                onClick={() => void markReadyForStudentReview()}
                             >
-                                Send schedule to student
+                                Mark ready for student review
                             </Button>
                         </Group>
                     </Stack>
