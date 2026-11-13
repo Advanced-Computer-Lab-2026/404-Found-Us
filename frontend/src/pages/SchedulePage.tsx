@@ -282,7 +282,7 @@ function ScheduleResult({
         return (
             <Stack gap={24}>
                 {showMandatoryCourses && studentId && (
-                    <MandatoryCoursesCard studentId={studentId} compact />
+                    <MandatoryCoursesCard studentId={studentId} layout="table" />
                 )}
 
                 <Paper radius="xl" p={32}>
@@ -506,7 +506,7 @@ function ScheduleResult({
                         <Box id="printable-schedule">
                             <Stack gap={24}>
                                 {showMandatoryCourses && studentId && (
-                                    <MandatoryCoursesCard studentId={studentId} compact />
+                                    <MandatoryCoursesCard studentId={studentId} layout="table" />
                                 )}
 
                                 {calendarCard}
@@ -538,7 +538,7 @@ function ScheduleResult({
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
                                     {showMandatoryCourses && studentId && (
-                                        <MandatoryCoursesCard studentId={studentId} compact />
+                                        <MandatoryCoursesCard studentId={studentId} layout="table" />
                                     )}
                                 </Grid.Col>
 

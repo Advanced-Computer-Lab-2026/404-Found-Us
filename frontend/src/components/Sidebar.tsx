@@ -1,5 +1,5 @@
 import { useState, type ComponentType } from "react";
-import { NavLink as RouterNavLink, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
     ActionIcon,
     Box,
@@ -12,7 +12,6 @@ import {
 } from "@mantine/core";
 import {
     IconSchool,
-    IconLayoutDashboard,
     IconCalendar,
     IconCalendarShare,
     IconBook,
@@ -26,7 +25,6 @@ import {
     IconUserPlus,
     IconUserCheck,
     IconList,
-    IconUserCog,
     IconTemplate,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
@@ -48,6 +46,12 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Academic History", to: "/academic-history", icon: IconBook }
+];
+
+const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
+    ...STUDENT_MENU_ITEMS,
+    { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
+    { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
 ];
 
 // Req 55: only Advising Students have a transcript page
@@ -206,6 +210,8 @@ export function Sidebar() {
                 ? ADMIN_MENU_ITEMS
                 : user?.role === "Advising Student"
                   ? ADVISING_STUDENT_MENU_ITEMS
+                  : user?.role === "Normal Student"
+                    ? NORMAL_STUDENT_MENU_ITEMS
                   : STUDENT_MENU_ITEMS;
 
     const portalLabel =
@@ -341,11 +347,12 @@ export function Sidebar() {
                 <Stack gap={4}>
                     {menuItems.map((item) => {
                         const Icon = item.icon;
+                        const destination = item.to;
 
                         const isActive =
-                            item.to != null &&
-                            (location.pathname === item.to ||
-                                location.pathname.startsWith(`${item.to}/`));
+                            destination != null &&
+                            (location.pathname === destination ||
+                                location.pathname.startsWith(`${destination}/`));
 
                         const sharedProps = {
                             label: item.label,
@@ -358,11 +365,12 @@ export function Sidebar() {
                             style: { borderRadius: 12 },
                         };
 
-                        return item.to ? (
+                        return destination ? (
                             <NavLink
                                 key={item.label}
-                                component={RouterNavLink}
-                                to={item.to}
+                                component="button"
+                                type="button"
+                                onClick={() => navigate(destination)}
                                 {...sharedProps}
                             />
                         ) : (
@@ -375,8 +383,9 @@ export function Sidebar() {
 
                 <Stack gap={4}>
                     <NavLink
-                        component={RouterNavLink}
-                        to="/profile"
+                        component="button"
+                        type="button"
+                        onClick={() => navigate("/profile")}
                         label="My profile"
                         leftSection={<IconUser size={20} />}
                         active={location.pathname === "/profile"}

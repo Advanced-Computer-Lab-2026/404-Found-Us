@@ -27,7 +27,6 @@ import {
     IconSearch,
     IconLock,
     IconX,
-    IconInfoCircle,
     IconDeviceFloppy,
     IconArrowRight,
     IconCircleCheck,

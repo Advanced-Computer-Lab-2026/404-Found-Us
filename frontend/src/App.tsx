@@ -19,6 +19,8 @@ import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
+import { OpenSwapRequestsPage } from "./pages/OpenSwapRequestsPage.tsx";
+import { MySwapRequestsPage } from "./pages/MySwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -81,6 +83,8 @@ export function App() {
                         element={<SchedulePage />}
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
+                    <Route path="/available-swaps" element={<OpenSwapRequestsPage />} />
+                    <Route path="/my-swap-requests" element={<MySwapRequestsPage />} />
                     <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />

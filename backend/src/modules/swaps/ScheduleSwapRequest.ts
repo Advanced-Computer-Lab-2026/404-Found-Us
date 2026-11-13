@@ -1,15 +1,25 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
-export const SWAP_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
+export const SWAP_REQUEST_STATUSES = [
+    "pending",
+    "approved",
+    "rejected",
+    "completed",
+    "withdrawn",
+    "expired",
+] as const;
 export type SwapRequestStatus = (typeof SWAP_REQUEST_STATUSES)[number];
 
 export interface IScheduleSwapRequest {
     studentId: mongoose.Types.ObjectId;
     termId: mongoose.Types.ObjectId;
     fromGroup: string;
-    toGroup: string;
+    desiredGroups: string[];
     courseCodes: string[];
     status: SwapRequestStatus;
+    completedBy?: mongoose.Types.ObjectId;
+    completedAt?: Date;
+    withdrawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -30,7 +40,7 @@ const scheduleSwapRequestSchema = new mongoose.Schema<IScheduleSwapRequest>(
             required: true,
         },
         fromGroup: { type: String, required: true, trim: true },
-        toGroup: { type: String, required: true, trim: true },
+        desiredGroups: { type: [String], required: true },
         courseCodes: { type: [String], required: true },
         status: {
             type: String,
@@ -38,6 +48,12 @@ const scheduleSwapRequestSchema = new mongoose.Schema<IScheduleSwapRequest>(
             default: "pending",
             required: true,
         },
+        completedBy: {
+            type: mongoose.Schema.Types.ObjectId,
+            ref: "User",
+        },
+        completedAt: { type: Date },
+        withdrawnAt: { type: Date },
     },
     { timestamps: true },
 );

@@ -3,6 +3,7 @@ import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
     MissingSession,
     ScheduleMeeting,
+    ScheduleWeekDay,
     SessionType,
     WeeklySchedule,
 } from "../api/schedules.ts";
@@ -27,6 +28,17 @@ const SESSION_STYLE: Record<SessionType, { bg: string; border: string; label: st
     },
 };
 
+export interface ScheduleCalendarMeeting {
+    courseCode: string;
+    courseName: string;
+    sessionType: SessionType;
+    groupNumber: string | number;
+    day: string;
+    startTime: string;
+    endTime: string;
+    location: string;
+}
+
 function minutes(value: string): number {
     const [hours, mins] = value.split(":").map(Number);
     return hours * 60 + mins;
@@ -36,10 +48,14 @@ function hourLabel(hour: number): string {
     return `${String(hour).padStart(2, "0")}:00`;
 }
 
-function layoutMeetings(meetings: ScheduleMeeting[]) {
+function layoutMeetings(meetings: ScheduleCalendarMeeting[]) {
     const sorted = [...meetings].sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const columns: ScheduleMeeting[][] = [];
-    const placed: { meeting: ScheduleMeeting; column: number; columnCount: number }[] = [];
+    const columns: ScheduleCalendarMeeting[][] = [];
+    const placed: {
+        meeting: ScheduleCalendarMeeting;
+        column: number;
+        columnCount: number;
+    }[] = [];
 
     for (const meeting of sorted) {
         const start = minutes(meeting.startTime);
@@ -58,7 +74,7 @@ function layoutMeetings(meetings: ScheduleMeeting[]) {
     return placed.map((item) => ({ ...item, columnCount }));
 }
 
-function bounds(meetings: ScheduleMeeting[]) {
+function bounds(meetings: ScheduleCalendarMeeting[]) {
     if (meetings.length === 0) return { start: 8, end: 16 };
     const start = Math.min(
         8,
@@ -66,6 +82,197 @@ function bounds(meetings: ScheduleMeeting[]) {
     );
     const end = Math.max(16, Math.ceil(Math.max(...meetings.map((m) => minutes(m.endTime))) / 60));
     return { start, end };
+}
+
+function formatGroup(groupNumber: string | number): string {
+    const group = String(groupNumber);
+    return /^g/i.test(group) ? group : `G${group}`;
+}
+
+export function WeeklyScheduleGrid({
+    week,
+    meetings,
+    canEdit = false,
+    onEditMeeting,
+}: {
+    week: ScheduleWeekDay[];
+    meetings: ScheduleCalendarMeeting[];
+    canEdit?: boolean;
+    onEditMeeting?: (index: number) => void;
+}) {
+    const { start, end } = bounds(meetings);
+    const height = (end - start) * PX_PER_HOUR;
+    const hours = Array.from({ length: end - start }, (_, index) => start + index);
+
+    return (
+        <Stack gap={16}>
+            <Group gap={16}>
+                {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
+                    <Group key={type} gap={6}>
+                        <Box
+                            w={10}
+                            h={10}
+                            style={{
+                                borderRadius: 3,
+                                background: SESSION_STYLE[type].border,
+                            }}
+                        />
+                        <Text fz={12} c="dimmed">
+                            {SESSION_STYLE[type].label}
+                        </Text>
+                    </Group>
+                ))}
+            </Group>
+
+            <Box style={{ overflowX: "auto" }}>
+                <Box
+                    style={{
+                        display: "grid",
+                        gridTemplateColumns: `72px repeat(${week.length}, minmax(168px, 1fr))`,
+                        minWidth: 72 + week.length * 168,
+                    }}
+                >
+                    <Box />
+                    {week.map((day) => (
+                        <Stack key={day.day} gap={4} align="center" pb={10}>
+                            <Text fz={14} fw={600}>
+                                {day.day}
+                            </Text>
+                            {day.isDayOff && (
+                                <Badge color="gray" variant="light" size="sm">
+                                    Day off
+                                </Badge>
+                            )}
+                        </Stack>
+                    ))}
+
+                    <Box pos="relative" h={height}>
+                        {hours.map((hour, index) => (
+                            <Text
+                                key={hour}
+                                fz={11}
+                                c="dimmed"
+                                pos="absolute"
+                                top={index * PX_PER_HOUR - 7}
+                                right={8}
+                            >
+                                {hourLabel(hour)}
+                            </Text>
+                        ))}
+                    </Box>
+
+                    {week.map((day) => {
+                        const dayMeetings = meetings.filter(
+                            (meeting) => meeting.day === day.day,
+                        );
+                        const placed = layoutMeetings(dayMeetings);
+
+                        return (
+                            <Box
+                                key={`${day.day}-grid`}
+                                pos="relative"
+                                h={height}
+                                style={{
+                                    background: day.isDayOff
+                                        ? "var(--mantine-color-gray-0)"
+                                        : "white",
+                                    borderLeft: "1px solid var(--mantine-color-gray-2)",
+                                    borderTop: "1px solid var(--mantine-color-gray-2)",
+                                    borderRadius: 12,
+                                }}
+                            >
+                                {hours.map((hour, index) => (
+                                    <Box
+                                        key={hour}
+                                        pos="absolute"
+                                        top={index * PX_PER_HOUR}
+                                        left={0}
+                                        right={0}
+                                        h={1}
+                                        bg="gray.1"
+                                    />
+                                ))}
+
+                                {day.isDayOff && (
+                                    <Flex align="center" justify="center" h="100%">
+                                        <Text fz={13} c="dimmed" fw={500}>
+                                            Day off
+                                        </Text>
+                                    </Flex>
+                                )}
+
+                                {placed.map(({ meeting, column, columnCount }) => {
+                                    const style = SESSION_STYLE[meeting.sessionType];
+                                    const meetingIndex = meetings.indexOf(meeting);
+                                    const top =
+                                        ((minutes(meeting.startTime) - start * 60) / 60) *
+                                        PX_PER_HOUR;
+                                    const blockHeight = Math.max(
+                                        ((minutes(meeting.endTime) - minutes(meeting.startTime)) /
+                                            60) *
+                                            PX_PER_HOUR -
+                                            4,
+                                        56,
+                                    );
+                                    const width = `calc(${100 / columnCount}% - 8px)`;
+                                    const left = `calc(${(100 / columnCount) * column}% + 4px)`;
+
+                                    return (
+                                        <Box
+                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.day}-${meeting.startTime}`}
+                                            pos="absolute"
+                                            top={top + 2}
+                                            h={blockHeight}
+                                            style={{
+                                                left,
+                                                width,
+                                                background: style.bg,
+                                                borderLeft: `3px solid ${style.border}`,
+                                                borderRadius: 10,
+                                                padding: "6px 8px",
+                                                overflow: "hidden",
+                                            }}
+                                        >
+                                            <Group justify="space-between" wrap="nowrap" gap={4}>
+                                                <Text fz={12} fw={600} lh={1.25}>
+                                                    {meeting.courseCode}
+                                                </Text>
+                                                {canEdit && onEditMeeting && (
+                                                    <ActionIcon
+                                                        size="xs"
+                                                        variant="subtle"
+                                                        color="gray"
+                                                        aria-label={`Edit ${meeting.courseCode} ${meeting.sessionType}`}
+                                                        onClick={() =>
+                                                            onEditMeeting(meetingIndex)
+                                                        }
+                                                    >
+                                                        <IconPencil size={12} />
+                                                    </ActionIcon>
+                                                )}
+                                            </Group>
+                                            <Text fz={11} lh={1.3} lineClamp={2}>
+                                                {meeting.courseName}
+                                            </Text>
+                                            <Text fz={11} c="dimmed" lh={1.3}>
+                                                {style.label} · {formatGroup(meeting.groupNumber)}
+                                            </Text>
+                                            <Text fz={11} lh={1.3}>
+                                                {meeting.startTime}–{meeting.endTime}
+                                            </Text>
+                                            <Text fz={11} fw={500} lh={1.3}>
+                                                {meeting.location}
+                                            </Text>
+                                        </Box>
+                                    );
+                                })}
+                            </Box>
+                        );
+                    })}
+                </Box>
+            </Box>
+        </Stack>
+    );
 }
 
 export function WeeklyScheduleCalendar({
@@ -77,10 +284,6 @@ export function WeeklyScheduleCalendar({
     onEditMeeting?: (index: number, meeting: ScheduleMeeting) => void;
     onAssignSession?: (session: MissingSession) => void;
 }) {
-    const { start, end } = bounds(schedule.meetings);
-    const height = (end - start) * PX_PER_HOUR;
-    const hours = Array.from({ length: end - start }, (_, index) => start + index);
-
     return (
         <Stack gap={16}>
             <Flex justify="space-between" align="flex-end" gap={16} wrap="wrap">
@@ -117,24 +320,6 @@ export function WeeklyScheduleCalendar({
                     Administrators can view this schedule and cannot change it.
                 </Text>
             )}
-
-            <Group gap={16}>
-                {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
-                    <Group key={type} gap={6}>
-                        <Box
-                            w={10}
-                            h={10}
-                            style={{
-                                borderRadius: 3,
-                                background: SESSION_STYLE[type].border,
-                            }}
-                        />
-                        <Text fz={12} c="dimmed">
-                            {SESSION_STYLE[type].label}
-                        </Text>
-                    </Group>
-                ))}
-            </Group>
 
             {schedule.canEdit && (
                 <Text fz={13} c="dimmed">
@@ -188,153 +373,19 @@ export function WeeklyScheduleCalendar({
                 </Paper>
             )}
 
-            <Box style={{ overflowX: "auto" }}>
-                <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: `72px repeat(${schedule.week.length}, minmax(168px, 1fr))`,
-                        minWidth: 72 + schedule.week.length * 168,
-                    }}
-                >
-                    <Box />
-                    {schedule.week.map((day) => (
-                        <Stack key={day.day} gap={4} align="center" pb={10}>
-                            <Text fz={14} fw={600}>
-                                {day.day}
-                            </Text>
-                            {day.isDayOff && (
-                                <Badge color="gray" variant="light" size="sm">
-                                    Day off
-                                </Badge>
-                            )}
-                        </Stack>
-                    ))}
-
-                    <Box pos="relative" h={height}>
-                        {hours.map((hour, index) => (
-                            <Text
-                                key={hour}
-                                fz={11}
-                                c="dimmed"
-                                pos="absolute"
-                                top={index * PX_PER_HOUR - 7}
-                                right={8}
-                            >
-                                {hourLabel(hour)}
-                            </Text>
-                        ))}
-                    </Box>
-
-                    {schedule.week.map((day) => {
-                        const dayMeetings = schedule.meetings.filter(
-                            (meeting) => meeting.day === day.day,
-                        );
-                        const placed = layoutMeetings(dayMeetings);
-
-                        return (
-                            <Box
-                                key={`${day.day}-grid`}
-                                pos="relative"
-                                h={height}
-                                style={{
-                                    background: day.isDayOff
-                                        ? "var(--mantine-color-gray-0)"
-                                        : "white",
-                                    borderLeft: "1px solid var(--mantine-color-gray-2)",
-                                    borderTop: "1px solid var(--mantine-color-gray-2)",
-                                    borderRadius: 12,
-                                }}
-                            >
-                                {hours.map((hour, index) => (
-                                    <Box
-                                        key={hour}
-                                        pos="absolute"
-                                        top={index * PX_PER_HOUR}
-                                        left={0}
-                                        right={0}
-                                        h={1}
-                                        bg="gray.1"
-                                    />
-                                ))}
-
-                                {day.isDayOff && (
-                                    <Flex align="center" justify="center" h="100%">
-                                        <Text fz={13} c="dimmed" fw={500}>
-                                            Day off
-                                        </Text>
-                                    </Flex>
-                                )}
-
-                                {placed.map(({ meeting, column, columnCount }) => {
-                                    const style = SESSION_STYLE[meeting.sessionType];
-                                    const meetingIndex = schedule.meetings.indexOf(meeting);
-                                    const top =
-                                        ((minutes(meeting.startTime) - start * 60) / 60) *
-                                        PX_PER_HOUR;
-                                    const blockHeight = Math.max(
-                                        ((minutes(meeting.endTime) - minutes(meeting.startTime)) /
-                                            60) *
-                                            PX_PER_HOUR -
-                                            4,
-                                        56,
-                                    );
-                                    const width = `calc(${100 / columnCount}% - 8px)`;
-                                    const left = `calc(${(100 / columnCount) * column}% + 4px)`;
-
-                                    return (
-                                        <Box
-                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.day}-${meeting.startTime}`}
-                                            pos="absolute"
-                                            top={top + 2}
-                                            h={blockHeight}
-                                            style={{
-                                                left,
-                                                width,
-                                                background: style.bg,
-                                                borderLeft: `3px solid ${style.border}`,
-                                                borderRadius: 10,
-                                                padding: "6px 8px",
-                                                overflow: "hidden",
-                                            }}
-                                        >
-                                            <Group justify="space-between" wrap="nowrap" gap={4}>
-                                                <Text fz={12} fw={600} lh={1.25}>
-                                                    {meeting.courseCode}
-                                                </Text>
-                                                {schedule.canEdit && onEditMeeting && (
-                                                    <ActionIcon
-                                                        size="xs"
-                                                        variant="subtle"
-                                                        color="gray"
-                                                        aria-label={`Edit ${meeting.courseCode} ${meeting.sessionType}`}
-                                                        onClick={() =>
-                                                            onEditMeeting(meetingIndex, meeting)
-                                                        }
-                                                    >
-                                                        <IconPencil size={12} />
-                                                    </ActionIcon>
-                                                )}
-                                            </Group>
-                                            <Text fz={11} lh={1.3} lineClamp={2}>
-                                                {meeting.courseName}
-                                            </Text>
-                                            <Text fz={11} c="dimmed" lh={1.3}>
-                                                {style.label} · G{meeting.groupNumber}
-                                            </Text>
-                                            <Text fz={11} lh={1.3}>
-                                                {meeting.startTime}–{meeting.endTime}
-                                            </Text>
-                                            <Text fz={11} fw={500} lh={1.3}>
-                                                {meeting.location}
-                                            </Text>
-                                        </Box>
-                                    );
-                                })}
-                            </Box>
-                        );
-                    })}
-                </Box>
-            </Box>
+            <WeeklyScheduleGrid
+                week={schedule.week}
+                meetings={schedule.meetings}
+                canEdit={schedule.canEdit}
+                onEditMeeting={
+                    onEditMeeting
+                        ? (index) => {
+                              const meeting = schedule.meetings[index];
+                              if (meeting) onEditMeeting(index, meeting);
+                          }
+                        : undefined
+                }
+            />
         </Stack>
     );
 }
