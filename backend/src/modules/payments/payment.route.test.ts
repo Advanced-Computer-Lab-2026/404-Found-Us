@@ -19,6 +19,8 @@ import {
     StudentInstallment,
 } from "./PaymentRecord.js";
 import { callbackSignature } from "./paymob.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { settledExtraHours } from "./settledAllowance.js";
 
 describe("extra-hours settlement", () => {
     let app: Express;
@@ -220,6 +222,106 @@ describe("extra-hours settlement", () => {
         request(app)
             .post(`/api/payments/paymob/callback?hmac=${callbackSignature(tx, "fixture-hmac")}`)
             .send({ type: "TRANSACTION", obj: tx });
+
+    async function reversalAgent(role: "Coordinator" | "Administrator") {
+        const user = await User.create({
+            fullName: "Reversal Staff",
+            email: `reversal${++sequence}@guc.edu.eg`,
+            password,
+            role,
+        });
+        const agent = request.agent(app);
+        await agent
+            .post("/api/auth/login")
+            .send({ email: user.email, password: "Password123!" })
+            .expect(200);
+        return agent;
+    }
+    it.each(["Wallet", "Paymob"] as const)(
+        "refunds %s payments to the wallet exactly once, revoking draft and weekly additions",
+        async (method) => {
+            const f = await fixture();
+            await f.agent
+                .post(f.path)
+                .send(method === "Wallet" ? { method } : { method, phone: "+201000000000" })
+                .expect(200);
+            const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+            if (method === "Paymob")
+                await callback(transaction(payment!.gatewayOrderId!, 9800 + sequence)).expect(200);
+            await StudentSchedule.create({
+                studentId: f.student._id,
+                termId: term._id,
+                kind: "advising",
+                status: "ready_for_review",
+                registeredCourses: [
+                    { courseCode: extra.courseCode, courseName: extra.courseName, creditHours: 3 },
+                ],
+                meetings: [],
+                requiredSessions: [],
+            });
+            const staff = await reversalAgent("Coordinator");
+            const path = `/api/extra-hours/${f.approvedRequest._id}/reversal`;
+            await f.agent.post(path).send({ confirm: true, reason: "Cancelled" }).expect(403);
+            const results = await Promise.all([
+                staff.post(path).send({ confirm: true, reason: "Student cancelled" }),
+                staff.post(path).send({ confirm: true, reason: "Student cancelled" }),
+            ]);
+            expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+            expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(
+                method === "Wallet" ? 5000 : 7400,
+            );
+            expect(
+                await WalletTransaction.countDocuments({ userId: f.student._id, source: "refund" }),
+            ).toBe(1);
+            expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(
+                4,
+            );
+            expect(
+                (await StudentSchedule.findOne({ studentId: f.student._id }))?.registeredCourses,
+            ).toHaveLength(0);
+            expect(await settledExtraHours(f.student._id, term._id)).toBe(0);
+            expect((await PaymentRecord.findById(payment!._id))?.reversal?.kind).toBe(
+                "Wallet Refund",
+            );
+            if (method === "Paymob")
+                await callback(transaction(payment!.gatewayOrderId!, 9900 + sequence)).expect(200);
+            expect(
+                await WalletTransaction.countDocuments({ userId: f.student._id, source: "refund" }),
+            ).toBe(1);
+        },
+    );
+    it("cancels outstanding deferral without crediting wallet and blocks paid installments and processed schedules", async () => {
+        const f = await fixture();
+        const installment = await StudentInstallment.create({
+            student: f.student._id,
+            label: "Next",
+            dueAt: new Date(Date.now() + 86400000),
+        });
+        await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(200);
+        const staff = await reversalAgent("Administrator");
+        const path = `/api/extra-hours/${f.approvedRequest._id}/reversal`;
+        await staff.post(path).send({ confirm: true }).expect(400);
+        await StudentInstallment.updateOne({ _id: installment._id }, { $set: { status: "Paid" } });
+        await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(409);
+        await StudentInstallment.updateOne(
+            { _id: installment._id },
+            { $set: { status: "Unpaid" } },
+        );
+        await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "processed" } });
+        await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(409);
+        await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "draft" } });
+        await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(200);
+        await staff.post(path).send({ confirm: true, reason: "Again" }).expect(409);
+        expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(5000);
+        expect(await WalletTransaction.countDocuments({ userId: f.student._id })).toBe(0);
+        expect((await DeferredCharge.findOne({ request: f.approvedRequest._id }))?.status).toBe(
+            "Cancelled",
+        );
+        const history = await f.agent.get("/api/payments/me").expect(200);
+        expect(history.body.nextInstallment.outstandingExtraHoursCents).toBe(0);
+        expect(history.body.records[0].reversal.kind).toBe("Deferred Cancellation");
+        await staff.get(`/api/extra-hours/${f.approvedRequest._id}`).expect(200);
+    });
 
     it("debits the wallet and activates approved hours exactly once", async () => {
         const f = await fixture();

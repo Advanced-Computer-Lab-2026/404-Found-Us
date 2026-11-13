@@ -6,14 +6,43 @@ import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
+import { reverseExtraHours } from "../payments/paymentReversal.js";
+import { PaymentRecord } from "../payments/PaymentRecord.js";
 
 export const extraHoursRouter = Router();
+extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
+    try {
+        if (!["Coordinator", "Administrator"].includes(req.user!.role)) {
+            res.status(403).json({
+                error: "Only coordinators and administrators can reverse charges",
+            });
+            return;
+        }
+        const { reason, confirm } = req.body ?? {};
+        if (
+            confirm !== true ||
+            typeof reason !== "string" ||
+            !reason.trim() ||
+            reason.length > 1000
+        ) {
+            res.status(400).json({
+                error: "Confirm cancellation and provide a reason (maximum 1000 characters)",
+            });
+            return;
+        }
+        res.json(
+            await reverseExtraHours(String(req.params.id), String(req.user!._id), reason.trim()),
+        );
+    } catch (error) {
+        next(error);
+    }
+});
 
 // Req 84, Req 85, and Req 86:
 // Coordinator views, searches, and filters extra-hours requests.
 extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
     try {
-        if (req.user?.role !== "Coordinator") {
+        if (!["Coordinator", "Administrator"].includes(req.user!.role)) {
             res.status(403).json({
                 error: "Only coordinators can view extra-hours requests",
             });
@@ -60,7 +89,7 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
 
         // Req 86: Filter by Coordinator decision.
         if (status) {
-            const allowedStatuses = ["Pending", "Approved", "Rejected", "Withdrawn"];
+            const allowedStatuses = ["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"];
 
             if (!allowedStatuses.includes(status)) {
                 res.status(400).json({
@@ -101,7 +130,7 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
 // Coordinator views the complete details of one extra-hours request.
 extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
     try {
-        if (req.user?.role !== "Coordinator") {
+        if (!["Coordinator", "Administrator"].includes(req.user!.role)) {
             res.status(403).json({
                 error: "Only coordinators can view extra-hours requests",
             });
@@ -130,7 +159,10 @@ extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
             return;
         }
 
-        res.json({ request });
+        const payment = request.paymentId
+            ? await PaymentRecord.findById(request.paymentId).select("reversal")
+            : null;
+        res.json({ request: { ...request.toObject(), reversal: payment?.reversal } });
     } catch (error) {
         next(error);
     }
@@ -268,7 +300,9 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
             {
                 $set: {
                     status: decision,
-                            ...(decision === "Approved" ? { settlementStatus: "Awaiting Payment Choice" } : {}),
+                    ...(decision === "Approved"
+                        ? { settlementStatus: "Awaiting Payment Choice" }
+                        : {}),
                     responseNote: responseNote.trim(),
                     decidedAt: new Date(),
                 },

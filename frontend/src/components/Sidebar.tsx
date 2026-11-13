@@ -61,6 +61,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     {
         label: "Term Management",
         to: "/academicterm",

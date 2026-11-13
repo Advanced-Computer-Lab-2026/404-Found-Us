@@ -39,6 +39,7 @@ export interface ApprovedPaymentRequest {
     }[];
 }
 export interface FinancialRecord {
+    reversal?: { kind: string; amountCents: number; reason: string; reversedAt: string };
     _id: string;
     request: string;
     method: "Wallet" | "Paymob" | "Deferred";

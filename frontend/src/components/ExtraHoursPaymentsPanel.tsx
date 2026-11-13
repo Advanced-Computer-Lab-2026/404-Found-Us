@@ -395,21 +395,33 @@ export function ExtraHoursPaymentsPanel({ onSettled }: { onSettled: () => void }
                                                     variant="light"
                                                     tt="none"
                                                 >
-                                                    {record.status === "Deferred"
-                                                        ? "Deferral confirmed"
-                                                        : record.status}
+                                                    {record.reversal?.reversedAt
+                                                        ? record.reversal.kind
+                                                        : record.status === "Deferred"
+                                                          ? "Deferral confirmed"
+                                                          : record.status}
                                                 </Badge>
-                                                {record.status === "Deferred" && (
-                                                    <Text size="xs" c="dimmed" mt={5}>
-                                                        Outstanding · not paid
-                                                        {record.settledAt &&
-                                                            ` · Confirmed ${date(record.settledAt)}`}
+                                                {record.reversal?.reversedAt && (
+                                                    <Text size="xs" c="dimmed">
+                                                        {money(record.reversal.amountCents / 100)} ·{" "}
+                                                        {date(record.reversal.reversedAt)}
+                                                        <br />
+                                                        {record.reversal.reason}
                                                     </Text>
                                                 )}
+                                                {record.status === "Deferred" &&
+                                                    !record.reversal?.reversedAt && (
+                                                        <Text size="xs" c="dimmed" mt={5}>
+                                                            Outstanding · not paid
+                                                            {record.settledAt &&
+                                                                ` · Confirmed ${date(record.settledAt)}`}
+                                                        </Text>
+                                                    )}
                                             </Table.Td>
                                             <Table.Td>
                                                 {record.status === "Paid" ||
-                                                record.status === "Deferred" ? (
+                                                (record.status === "Deferred" &&
+                                                    !record.reversal?.reversedAt) ? (
                                                     <Button
                                                         variant="light"
                                                         size="compact-sm"

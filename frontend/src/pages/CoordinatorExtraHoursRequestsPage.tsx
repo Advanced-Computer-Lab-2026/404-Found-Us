@@ -1,4 +1,4 @@
-import { ExtraHoursRequestDetails } from '../components/ExtraHoursRequestDetails.tsx';
+import { ExtraHoursRequestDetails } from "../components/ExtraHoursRequestDetails.tsx";
 
 import { useEffect, useState } from "react";
 import {
@@ -31,22 +31,14 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 
 function errorMessage(err: unknown): string {
-    return err instanceof ApiError
-        ? err.message
-        : "Something went wrong. Please try again.";
+    return err instanceof ApiError ? err.message : "Something went wrong. Please try again.";
 }
 
-function getPersonName(
-    person: ExtraHoursPerson | string,
-): string {
-    return typeof person === "string"
-        ? person
-        : person.fullName || "Unknown";
+function getPersonName(person: ExtraHoursPerson | string): string {
+    return typeof person === "string" ? person : person.fullName || "Unknown";
 }
 
-function getStudentId(
-    person: ExtraHoursPerson | string,
-): string {
+function getStudentId(person: ExtraHoursPerson | string): string {
     if (typeof person === "string") return "Not available";
     return person.student?.studentId || "Not available";
 }
@@ -74,36 +66,29 @@ function getStatusBadge(status: ExtraHoursStatus) {
 export function CoordinatorExtraHoursRequestsPage() {
     const { user } = useAuth();
 
-    const [requests, setRequests] = useState<
-        CoordinatorExtraHoursRequest[]
-    >([]);
+    const [requests, setRequests] = useState<CoordinatorExtraHoursRequest[]>([]);
 
-    const [allRequests, setAllRequests] = useState<
-        CoordinatorExtraHoursRequest[]
-    >([]);
+    const [allRequests, setAllRequests] = useState<CoordinatorExtraHoursRequest[]>([]);
 
     const [studentId, setStudentId] = useState("");
     const [moreFiltersOpened, setMoreFiltersOpened] = useState(false);
     const [advisorId, setAdvisorId] = useState<string | null>(null);
     const [status, setStatus] = useState<string | null>(null);
 
-    const [settlementOption, setSettlementOption] =
-        useState<string | null>(null);
+    const [settlementOption, setSettlementOption] = useState<string | null>(null);
 
-    const [settlementStatus, setSettlementStatus] =
-        useState<string | null>(null);
+    const [settlementStatus, setSettlementStatus] = useState<string | null>(null);
 
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [selectedRequestId, setSelectedRequestId] =
-        useState<string | null>(null);
+    const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
 
     const [refreshCounter, setRefreshCounter] = useState(0);
 
     // Load all requests to populate the filter dropdowns.
     useEffect(() => {
-        if (user?.role !== "Coordinator") return;
+        if (!["Coordinator", "Administrator"].includes(user?.role ?? "")) return;
 
         let cancelled = false;
 
@@ -130,7 +115,7 @@ export function CoordinatorExtraHoursRequestsPage() {
 
     // Req 85 and Req 86: Search and filter through the backend API.
     useEffect(() => {
-        if (user?.role !== "Coordinator") return;
+        if (!["Coordinator", "Administrator"].includes(user?.role ?? "")) return;
 
         let cancelled = false;
 
@@ -163,7 +148,9 @@ export function CoordinatorExtraHoursRequestsPage() {
             }
         }
 
-        const timeout = window.setTimeout(() => { void loadRequests(); }, 250);
+        const timeout = window.setTimeout(() => {
+            void loadRequests();
+        }, 250);
 
         return () => {
             cancelled = true;
@@ -179,25 +166,17 @@ export function CoordinatorExtraHoursRequestsPage() {
         refreshCounter,
     ]);
 
-    if (user?.role !== "Coordinator") {
-        return (
-            <Alert color="red">
-                Only coordinators can view extra-hours requests.
-            </Alert>
-        );
+    if (!["Coordinator", "Administrator"].includes(user?.role ?? "")) {
+        return <Alert color="red">Only coordinators can view extra-hours requests.</Alert>;
     }
 
     // Build Advisor dropdown options from the unfiltered requests.
     const advisorOptions = Array.from(
         new Map(
             allRequests
-                .filter(
-                    (request) =>
-                        typeof request.advisor !== "string",
-                )
+                .filter((request) => typeof request.advisor !== "string")
                 .map((request) => {
-                    const advisor =
-                        request.advisor as ExtraHoursPerson;
+                    const advisor = request.advisor as ExtraHoursPerson;
 
                     return [
                         advisor._id,
@@ -227,22 +206,16 @@ export function CoordinatorExtraHoursRequestsPage() {
         ),
     );
 
-    const hasUnsetOption = allRequests.some(
-        (request) => !request.settlementOption?.trim(),
-    );
+    const hasUnsetOption = allRequests.some((request) => !request.settlementOption?.trim());
 
-    const hasUnsetStatus = allRequests.some(
-        (request) => !request.settlementStatus?.trim(),
-    );
+    const hasUnsetStatus = allRequests.some((request) => !request.settlementStatus?.trim());
 
     const settlementOptionOptions = [
         ...settlementOptionValues.map((value) => ({
             value,
             label: value,
         })),
-        ...(hasUnsetOption
-            ? [{ value: "__empty__", label: "Not set" }]
-            : []),
+        ...(hasUnsetOption ? [{ value: "__empty__", label: "Not set" }] : []),
     ];
 
     const settlementStatusOptions = [
@@ -250,9 +223,7 @@ export function CoordinatorExtraHoursRequestsPage() {
             value,
             label: value,
         })),
-        ...(hasUnsetStatus
-            ? [{ value: "__empty__", label: "Not set" }]
-            : []),
+        ...(hasUnsetStatus ? [{ value: "__empty__", label: "Not set" }] : []),
     ];
 
     function clearFilters() {
@@ -277,80 +248,107 @@ export function CoordinatorExtraHoursRequestsPage() {
                     <Group justify="space-between" gap="sm">
                         <Text fw={600}>Find requests</Text>
                         <Group gap="xs">
-                            {(studentId || advisorId || status || settlementOption || settlementStatus) && (
-                                <Button variant="subtle" color="gray" size="compact-sm" onClick={clearFilters}>Clear filters</Button>
+                            {(studentId ||
+                                advisorId ||
+                                status ||
+                                settlementOption ||
+                                settlementStatus) && (
+                                <Button
+                                    variant="subtle"
+                                    color="gray"
+                                    size="compact-sm"
+                                    onClick={clearFilters}
+                                >
+                                    Clear filters
+                                </Button>
                             )}
-                            <Button variant={moreFiltersOpened ? "light" : "default"} color="brand" size="compact-sm"
+                            <Button
+                                variant={moreFiltersOpened ? "light" : "default"}
+                                color="brand"
+                                size="compact-sm"
                                 leftSection={<IconAdjustmentsHorizontal size={16} />}
-                                rightSection={<IconChevronDown size={14} style={{ transform: moreFiltersOpened ? "rotate(180deg)" : undefined }} />}
-                                aria-expanded={moreFiltersOpened} aria-controls="extra-hours-settlement-filters"
-                                onClick={() => setMoreFiltersOpened((opened) => !opened)}>
-                                More filters{settlementOption || settlementStatus ? ` (${[settlementOption, settlementStatus].filter(Boolean).length})` : ""}
+                                rightSection={
+                                    <IconChevronDown
+                                        size={14}
+                                        style={{
+                                            transform: moreFiltersOpened
+                                                ? "rotate(180deg)"
+                                                : undefined,
+                                        }}
+                                    />
+                                }
+                                aria-expanded={moreFiltersOpened}
+                                aria-controls="extra-hours-settlement-filters"
+                                onClick={() => setMoreFiltersOpened((opened) => !opened)}
+                            >
+                                More filters
+                                {settlementOption || settlementStatus
+                                    ? ` (${[settlementOption, settlementStatus].filter(Boolean).length})`
+                                    : ""}
                             </Button>
                         </Group>
                     </Group>
 
                     <div className="extra-hours-primary-filters">
-                    <TextInput
-                        label="Student ID"
-                        placeholder="Search student ID…"
-                        radius="md"
-                        leftSection={<IconSearch size={16} />}
-                        value={studentId}
-                        onChange={(event) =>
-                            setStudentId(event.currentTarget.value)
-                        }
-                    />
+                        <TextInput
+                            label="Student ID"
+                            placeholder="Search student ID…"
+                            radius="md"
+                            leftSection={<IconSearch size={16} />}
+                            value={studentId}
+                            onChange={(event) => setStudentId(event.currentTarget.value)}
+                        />
 
-                    <Select
-                        label="Advisor"
-                        placeholder="All advisors"
-                        radius="md"
-                        data={advisorOptions}
-                        searchable
-                        clearable
-                        value={advisorId}
-                        onChange={setAdvisorId}
-                    />
+                        <Select
+                            label="Advisor"
+                            placeholder="All advisors"
+                            radius="md"
+                            data={advisorOptions}
+                            searchable
+                            clearable
+                            value={advisorId}
+                            onChange={setAdvisorId}
+                        />
 
-                    <Select
-                        label="Coordinator decision"
-                        radius="md"
-                        placeholder="All decisions"
-                        data={[
-                            { value: "Pending", label: "Pending" },
-                            { value: "Approved", label: "Approved" },
-                            { value: "Rejected", label: "Rejected" },
-                            { value: "Withdrawn", label: "Withdrawn" },
-                        ]}
-                        clearable
-                        value={status}
-                        onChange={setStatus}
-                    />
+                        <Select
+                            label="Coordinator decision"
+                            radius="md"
+                            placeholder="All decisions"
+                            data={[
+                                { value: "Pending", label: "Pending" },
+                                { value: "Approved", label: "Approved" },
+                                { value: "Rejected", label: "Rejected" },
+                                { value: "Withdrawn", label: "Withdrawn" },
+                                { value: "Cancelled", label: "Cancelled" },
+                            ]}
+                            clearable
+                            value={status}
+                            onChange={setStatus}
+                        />
                     </div>
 
                     <div hidden={!moreFiltersOpened} id="extra-hours-settlement-filters">
-                    <div className="extra-hours-settlement-filters">
-                    <Select
-                        label="Settlement option"
-                        placeholder="All settlement options"
-                        data={settlementOptionOptions}
-                        clearable
-                        value={settlementOption}
-                        onChange={setSettlementOption}
-                        radius="md"
-                    />
+                        <div className="extra-hours-settlement-filters">
+                            <Select
+                                label="Settlement option"
+                                placeholder="All settlement options"
+                                data={settlementOptionOptions}
+                                clearable
+                                value={settlementOption}
+                                onChange={setSettlementOption}
+                                radius="md"
+                            />
 
-                    <Select
-                        label="Settlement status"
-                        placeholder="All settlement statuses"
-                        data={settlementStatusOptions}
-                        clearable
-                        value={settlementStatus}
-                        onChange={setSettlementStatus}
-                        radius="md"
-                    />
-                    </div>
+                            <Select
+                                label="Settlement status"
+                                placeholder="All settlement statuses"
+                                data={settlementStatusOptions}
+                                clearable
+                                value={settlementStatus}
+                                onChange={setSettlementStatus}
+                                radius="md"
+                            />
+                        </div>
                     </div>
                 </Stack>
             </Paper>
@@ -360,9 +358,7 @@ export function CoordinatorExtraHoursRequestsPage() {
                     <Group justify="space-between">
                         <Text fw={600}>Extra-hours requests</Text>
 
-                        <Badge variant="light">
-                            {requests.length} requests
-                        </Badge>
+                        <Badge variant="light">{requests.length} requests</Badge>
                     </Group>
 
                     {loading ? (
@@ -392,42 +388,26 @@ export function CoordinatorExtraHoursRequestsPage() {
                                 <Table.Tbody>
                                     {requests.map((request) => (
                                         <Table.Tr key={request._id}>
-                                            <Table.Td>
-                                                {getPersonName(request.student)}
-                                            </Table.Td>
+                                            <Table.Td>{getPersonName(request.student)}</Table.Td>
 
-                                            <Table.Td>
-                                                {getStudentId(request.student)}
-                                            </Table.Td>
+                                            <Table.Td>{getStudentId(request.student)}</Table.Td>
 
-                                            <Table.Td>
-                                                {getPersonName(request.advisor)}
-                                            </Table.Td>
+                                            <Table.Td>{getPersonName(request.advisor)}</Table.Td>
 
-                                            <Table.Td>
-                                                {request.totalHours}
-                                            </Table.Td>
+                                            <Table.Td>{request.totalHours}</Table.Td>
 
-                                            <Table.Td>
-                                                EGP {request.totalCost}
-                                            </Table.Td>
+                                            <Table.Td>EGP {request.totalCost}</Table.Td>
 
-                                            <Table.Td>
-                                                {getStatusBadge(request.status)}
-                                            </Table.Td>
+                                            <Table.Td>{getStatusBadge(request.status)}</Table.Td>
 
-                                            <Table.Td>
-                                                {formatDate(request.createdAt)}
-                                            </Table.Td>
+                                            <Table.Td>{formatDate(request.createdAt)}</Table.Td>
 
                                             <Table.Td>
                                                 <Button
                                                     size="xs"
                                                     variant="light"
                                                     onClick={() =>
-                                                        setSelectedRequestId(
-                                                            request._id,
-                                                        )
+                                                        setSelectedRequestId(request._id)
                                                     }
                                                 >
                                                     View details
@@ -446,9 +426,7 @@ export function CoordinatorExtraHoursRequestsPage() {
                 key={selectedRequestId ?? "closed"}
                 requestId={selectedRequestId}
                 onClose={() => setSelectedRequestId(null)}
-                onDecisionSaved={() =>
-                    setRefreshCounter((current) => current + 1)
-                }
+                onDecisionSaved={() => setRefreshCounter((current) => current + 1)}
             />
         </Stack>
     );

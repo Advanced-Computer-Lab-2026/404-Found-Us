@@ -17,10 +17,17 @@ const paymentSchema = new mongoose.Schema(
         gatewayOrderId: String,
         nextInquiryAt: Date,
         gatewayTransactionId: String,
-    reviewIssue: String,
+        reviewIssue: String,
         checkoutUrl: { type: String, select: false },
         installment: { type: mongoose.Schema.Types.ObjectId, ref: "StudentInstallment" },
         settledAt: Date,
+        reversal: {
+            kind: { type: String, enum: ["Wallet Refund", "Deferred Cancellation"] },
+            amountCents: Number,
+            reason: String,
+            actor: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+            reversedAt: Date,
+        },
     },
     { timestamps: true },
 );
@@ -74,7 +81,11 @@ const chargeSchema = new mongoose.Schema(
             required: true,
         },
         amountCents: { type: Number, required: true, min: 1 },
-        status: { type: String, enum: ["Outstanding", "Paid"], default: "Outstanding" },
+        status: {
+            type: String,
+            enum: ["Outstanding", "Paid", "Cancelled"],
+            default: "Outstanding",
+        },
     },
     { timestamps: true },
 );

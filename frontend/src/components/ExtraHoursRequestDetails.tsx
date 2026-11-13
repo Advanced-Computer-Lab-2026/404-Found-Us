@@ -13,15 +13,18 @@ import {
     Table,
     Text,
     Textarea,
+    Checkbox,
 } from "@mantine/core";
 import {
     EXTRA_HOURS_STATUS_BADGES,
     decideExtraHoursRequest,
+    reverseExtraHoursRequest,
     getExtraHoursRequestById,
     type CoordinatorExtraHoursRequest,
     type ExtraHoursPerson,
 } from "../api/extraHours.ts";
 import "../pages/extraHoursRequests.css";
+import { useAuth } from "../context/AuthContext.tsx";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -58,6 +61,7 @@ export function ExtraHoursRequestDetails({
     onClose: () => void;
     onDecisionSaved: () => void;
 }) {
+    const { user } = useAuth();
     const [request, setRequest] = useState<CoordinatorExtraHoursRequest | null>(null);
     const [loading, setLoading] = useState(Boolean(requestId));
     const [error, setError] = useState<string | null>(null);
@@ -66,6 +70,26 @@ export function ExtraHoursRequestDetails({
     const [responseNote, setResponseNote] = useState("");
     const [saving, setSaving] = useState<"Approved" | "Rejected" | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const [reason, setReason] = useState("");
+    const [confirmed, setConfirmed] = useState(false);
+    const [reversing, setReversing] = useState(false);
+    async function reverse() {
+        if (!request) return;
+        setReversing(true);
+        setDecisionError(null);
+        try {
+            const result = await reverseExtraHoursRequest(request._id, reason);
+            setSuccess(result.message);
+            setConfirmed(false);
+            setReason("");
+            setAttempt((value) => value + 1);
+            onDecisionSaved();
+        } catch (err) {
+            setDecisionError(err instanceof Error ? err.message : "Reversal failed");
+        } finally {
+            setReversing(false);
+        }
+    }
 
     useEffect(() => {
         if (!requestId) return;
@@ -357,7 +381,7 @@ export function ExtraHoursRequestDetails({
                                 <Text fw={600} mb={8}>
                                     Coordinator decision
                                 </Text>
-                                {request.status === "Pending" ? (
+                                {request.status === "Pending" && user?.role === "Coordinator" ? (
                                     <Stack gap={16}>
                                         <Text size="sm" c="dimmed">
                                             Review the requested hours and costs, then record your
@@ -448,6 +472,62 @@ export function ExtraHoursRequestDetails({
                                         label="Status"
                                         value={request.settlementStatus?.trim() || "Not started"}
                                     />
+                                    {request.reversal?.reversedAt ? (
+                                        <Alert color="blue" title={request.reversal.kind}>
+                                            {money(request.reversal.amountCents / 100)} ·{" "}
+                                            {date(request.reversal.reversedAt)}
+                                            <Text size="sm">{request.reversal.reason}</Text>
+                                        </Alert>
+                                    ) : (
+                                        request.status === "Approved" &&
+                                        ["Paid", "Deferred to Next Installment"].includes(
+                                            request.settlementStatus ?? "",
+                                        ) && (
+                                            <Stack>
+                                                <Text size="sm">
+                                                    Cancel this request and revoke its extra hours
+                                                    and unprocessed course additions. Processed
+                                                    schedules are ineligible.
+                                                </Text>
+                                                <Textarea
+                                                    label="Cancellation reason"
+                                                    value={reason}
+                                                    onChange={(event) =>
+                                                        setReason(event.currentTarget.value)
+                                                    }
+                                                    maxLength={1000}
+                                                    required
+                                                    disabled={reversing}
+                                                />
+                                                <Checkbox
+                                                    label={
+                                                        request.settlementStatus === "Paid"
+                                                            ? `Confirm cancellation and refund ${money(request.totalCost)} to the student's wallet.`
+                                                            : `Confirm cancellation and remove ${money(request.totalCost)} from the unpaid installment. No wallet credit.`
+                                                    }
+                                                    checked={confirmed}
+                                                    onChange={(event) =>
+                                                        setConfirmed(event.currentTarget.checked)
+                                                    }
+                                                    disabled={reversing}
+                                                />
+                                                {decisionError && (
+                                                    <Alert color="red">{decisionError}</Alert>
+                                                )}
+                                                <Button
+                                                    color="red"
+                                                    variant="light"
+                                                    loading={reversing}
+                                                    disabled={!reason.trim() || !confirmed}
+                                                    onClick={() => void reverse()}
+                                                >
+                                                    {request.settlementStatus === "Paid"
+                                                        ? "Cancel request & refund to wallet"
+                                                        : "Cancel request & deferred charge"}
+                                                </Button>
+                                            </Stack>
+                                        )
+                                    )}
                                 </Stack>
                             </Paper>
                         </Stack>

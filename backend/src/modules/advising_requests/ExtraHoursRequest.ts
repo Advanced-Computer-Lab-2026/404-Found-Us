@@ -49,7 +49,7 @@ const extraHoursRequestSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["Pending", "Approved", "Rejected", "Withdrawn"],
+      enum: ["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"],
       default: "Pending",
     },
 

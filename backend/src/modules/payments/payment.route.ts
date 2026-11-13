@@ -137,7 +137,9 @@ paymentRouter.get("/me", async (req, res, next) => {
                           )
                           .reduce((sum, charge) => sum + charge.amountCents, 0),
                       confirmedExtraHoursCharges: charges.filter(
-                          (charge) => String(charge.installment) === String(installment._id),
+                          (charge) =>
+                              String(charge.installment) === String(installment._id) &&
+                              charge.status !== "Cancelled",
                       ).length,
                   }
                 : null,
@@ -164,6 +166,7 @@ paymentRouter.get("/:paymentId/document", async (req, res, next) => {
         if (!mongoose.isValidObjectId(paymentId)) throw new PaymentError(400, "Invalid payment ID");
         const payment = await PaymentRecord.findOne({ _id: paymentId, student: req.user!._id });
         if (!payment) throw new PaymentError(404, "Payment record not found");
+        if (payment.status === "Deferred" && payment.reversal?.reversedAt) throw new PaymentError(409, "This deferred charge was cancelled. Its reversal remains in payment history.");
         if (!["Paid", "Deferred"].includes(payment.status))
             throw new PaymentError(
                 409,
