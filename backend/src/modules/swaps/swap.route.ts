@@ -21,7 +21,7 @@ export const swapRouter = Router();
 
 type PresentableSwapRequest = Pick<
     ScheduleSwapRequestDocument,
-    "_id" | "status" | "fromGroup" | "desiredGroups" | "courseCodes" | "createdAt"
+    "_id" | "fromGroup" | "desiredGroups" | "courseCodes" | "createdAt"
 >;
 
 function presentSwapRequest(request: PresentableSwapRequest) {
@@ -29,7 +29,7 @@ function presentSwapRequest(request: PresentableSwapRequest) {
 
     return {
         id: request._id,
-        status: request.status,
+        status: "Open" as const,
         fromGroup: request.fromGroup,
         desiredGroups,
         toGroup: desiredGroups[0] ?? "",
@@ -114,32 +114,80 @@ async function resolveStudentSwapContext(
 
     return { termId, currentStudyGroup, studentCourseCodes, groups };
 }
-
-async function notifySwapStaff(
-    student: UserDocument,
+async function notifyEligibleSwapStudents(
+    requester: UserDocument,
     request: ScheduleSwapRequestDocument,
 ): Promise<void> {
-    const staff = await User.find({
-        role: { $in: ["Advisor", "Coordinator"] },
+    const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
+    if (desiredGroups.length === 0) return;
+
+    if (!requester.student?.assignedScheduleId) return;
+    const requesterTemplate = await StandardSchedule.findById(
+        requester.student.assignedScheduleId,
+    );
+    const requesterContext = await resolveStudentSwapContext(requester);
+    if (
+        !requesterTemplate ||
+        !requesterContext ||
+        requesterContext.termId.toString() !== request.termId.toString() ||
+        requesterContext.currentStudyGroup !== request.fromGroup ||
+        !isExactCourseSetMatch(requesterContext.studentCourseCodes, request.courseCodes)
+    ) {
+        return;
+    }
+
+    const processedSchedules = await StudentSchedule.find({
+        studentId: { $ne: requester._id },
+        termId: request.termId,
+        kind: "standard",
+        status: "processed",
+        studyGroup: { $in: desiredGroups },
+    }).select("studentId");
+    const candidateIds = [
+        ...new Map(
+            processedSchedules.map((schedule) => [
+                schedule.studentId.toString(),
+                schedule.studentId,
+            ]),
+        ).values(),
+    ];
+    if (candidateIds.length === 0) return;
+
+    const candidates = await User.find({
+        _id: { $in: candidateIds },
+        role: "Normal Student",
         isActive: true,
     });
-    if (staff.length === 0) return;
 
-    const studentId = student.student?.studentId ?? "unknown";
-    const targets =
-        Array.isArray(request.desiredGroups) && request.desiredGroups.length > 0
-            ? request.desiredGroups.join(", ")
-            : "unknown group";
-    const body = `${student.fullName} (${studentId}) asked to move from group ${request.fromGroup} to group ${targets}.`;
+    const eligibleStudents: UserDocument[] = [];
+    for (const candidate of candidates) {
+        const context = await resolveStudentSwapContext(candidate);
+        if (
+            !context ||
+            context.termId.toString() !== request.termId.toString() ||
+            !context.currentStudyGroup ||
+            !desiredGroups.includes(context.currentStudyGroup) ||
+            !isExactCourseSetMatch(context.studentCourseCodes, request.courseCodes)
+        ) {
+            continue;
+        }
+
+        eligibleStudents.push(candidate);
+    }
+
+    if (eligibleStudents.length === 0) return;
+
+    const targets = desiredGroups.join(", ");
+    const body = `A student in Group ${request.fromGroup} is looking to move to Group ${targets}. This request may be compatible with your schedule.`;
 
     await Notification.insertMany(
-        staff.map((member) => ({
-            userId: member._id,
+        eligibleStudents.map((student) => ({
+            userId: student._id,
             type: "REQUEST" as const,
-            title: "Whole-schedule swap request",
+            title: "Open whole-schedule swap request",
             body,
             link: { kind: "swap-request", id: request._id.toString() },
-            dedupeKey: `swap-request:${request._id.toString()}:${member._id.toString()}`,
+            dedupeKey: `swap-request:${request._id.toString()}:${student._id.toString()}`,
         })),
     );
 }
@@ -185,10 +233,10 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
         const swapDeadlinePassed = Boolean(
             effectiveSwapDeadline && !isBeforeDeadline(effectiveSwapDeadline),
         );
-        const pending = await ScheduleSwapRequest.findOne({
+        const openRequest = await ScheduleSwapRequest.findOne({
             studentId: viewer._id,
             termId,
-            status: "pending",
+            status: "open",
         });
 
         const payload = {
@@ -205,7 +253,7 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
             swapDeadlinePassed,
             currentStudyGroup,
             registeredCourseCodes: studentCourseCodes,
-            pendingRequest: pending ? presentSwapRequest(pending) : null,
+            openRequest: openRequest ? presentSwapRequest(openRequest) : null,
         };
 
         if (studentCourseCodes.length === 0) {
@@ -230,9 +278,8 @@ swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => 
     }
 });
 
-// Req 35: The student picks one or more desired eligible groups. The request is sent
-// to every advisor and coordinator. Picking different groups updates the open request,
-// ensuring only ONE active swap request exists per student in that term.
+// Req 35: The student picks one or more desired eligible groups. Compatible students
+// are notified, and picking different groups updates the open request.
 swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
@@ -300,7 +347,7 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
         let request = await ScheduleSwapRequest.findOne({
             studentId: viewer._id,
             termId,
-            status: "pending",
+            status: "open",
         });
         const created = !request;
         if (!request) {
@@ -310,7 +357,7 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
                 fromGroup: currentStudyGroup ?? "",
                 desiredGroups: requestedGroups,
                 courseCodes: studentCourseCodes,
-                status: "pending",
+                status: "open",
             });
         } else {
             request.fromGroup = currentStudyGroup ?? "";
@@ -326,7 +373,7 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
         viewer.student.workflow.pendingRequestTypes = [...pendingTypes];
         await viewer.save();
 
-        await notifySwapStaff(viewer, request);
+        await notifyEligibleSwapStudents(viewer, request);
 
         res.status(created ? 201 : 200).json({ request: presentSwapRequest(request) });
     } catch (error) {
@@ -345,7 +392,7 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
             return;
         }
 
-        const requests = await ScheduleSwapRequest.find({ status: "pending" })
+        const requests = await ScheduleSwapRequest.find({ status: "open" })
             .sort({ createdAt: -1 })
             .populate<{ studentId: UserDocument | null }>("studentId");
 
@@ -381,7 +428,7 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
  * Privacy requirements:
  * - Never reveal the requester's identity (name, email, student ID, etc.).
  * - Do not return the viewer's own request.
- * - Do not return requests that are not Open (status !== "pending").
+ * - Do not return requests that are not Open (status !== "open").
  */    
 swapRouter.get(
     "/whole-schedule/open-requests",
@@ -414,10 +461,10 @@ swapRouter.get(
                 return;
             }
 
-            // Find pending requests targeting the viewer's current group
+            // Find open requests targeting the viewer's current group
             const candidateRequests = await ScheduleSwapRequest.find({
                 termId,
-                status: "pending",
+                status: "open",
                 studentId: { $ne: viewer._id },
                 desiredGroups: currentStudyGroup,
             }).sort({ createdAt: -1 });
@@ -547,7 +594,7 @@ swapRouter.get(
  *
  * Preconditions immediately before completion:
  * 1. The swap deadline has not passed.
- * 2. The request is in "pending" status.
+ * 2. The request is in "open" status.
  * 3. The viewer's current group is in the requester's desired groups.
  * 4. Exact registered subject/course match between both students.
  * 5. Matching academic term.
@@ -556,7 +603,7 @@ swapRouter.get(
  * Atomicity and Concurrency:
  * - Uses a MongoDB transaction session.
  * - Concurrently protects against race conditions via conditional update:
- *   ScheduleSwapRequest.findOneAndUpdate({ _id: requestId, status: "pending" }, { status: "completed", ... }, { session })
+ *   ScheduleSwapRequest.findOneAndUpdate({ _id: requestId, status: "open" }, { status: "completed", ... }, { session })
  *   ensuring only the first concurrent valid completion can succeed.
  * - Exchanges group numbers, assignedScheduleIds, and every meeting (lecture, tutorial, lab).
  * - Leaves registeredCourses and creditHours intact.
@@ -581,10 +628,10 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
         let completedResult: unknown = null;
 
         await session.withTransaction(async () => {
-            // 1. Fetch the request inside the transaction with conditional lock on "pending" status
+            // 1. Fetch the request inside the transaction with conditional lock on "open" status
             const swapRequest = await ScheduleSwapRequest.findOne({
                 _id: requestId,
-                status: "pending",
+                status: "open",
             }).session(session);
 
             if (!swapRequest) {
@@ -681,7 +728,7 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
 
             // Atomic condition update on the request to prevent duplicate/concurrent completion
             const lockedRequest = await ScheduleSwapRequest.findOneAndUpdate(
-                { _id: swapRequest._id, status: "pending" },
+                { _id: swapRequest._id, status: "open" },
                 {
                     $set: {
                         status: "completed",
@@ -701,14 +748,14 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
 
             // Cancel any open swap request of the viewer in this term
             await ScheduleSwapRequest.updateMany(
-                { studentId: freshViewer._id, termId, status: "pending" },
+                { studentId: freshViewer._id, termId, status: "open" },
                 { $set: { status: "rejected" } },
                 { session },
             );
 
             // Cancel any other open swap requests of the requester in this term
             await ScheduleSwapRequest.updateMany(
-                { _id: { $ne: swapRequest._id }, studentId: requester._id, termId, status: "pending" },
+                { _id: { $ne: swapRequest._id }, studentId: requester._id, termId, status: "open" },
                 { $set: { status: "rejected" } },
                 { session },
             );
@@ -863,7 +910,7 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
                 displayStatus = "Completed";
             } else if (request.status === "withdrawn" || request.status === "rejected") {
                 displayStatus = "Withdrawn";
-            } else if (request.status === "expired" || (request.status === "pending" && deadlinePassed)) {
+            } else if (request.status === "expired" || (request.status === "open" && deadlinePassed)) {
                 displayStatus = "Expired";
             }
 
@@ -924,14 +971,14 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
  *
  * Rules:
  * 1. A student can only withdraw their own request.
- * 2. Only requests with Open (pending) status can be withdrawn.
+ * 2. Only requests with Open status can be withdrawn.
  * 3. Completed requests cannot be withdrawn (409 Conflict).
  * 4. Withdrawn requests cannot be withdrawn again (409 Conflict).
  * 5. Expired requests cannot be withdrawn (409 Conflict).
  * 6. Successfully withdrawn requests have their status updated to "withdrawn".
  *
  * Concurrency & Atomicity:
- * - Uses a transaction and atomic findOneAndUpdate({ _id: requestId, status: "pending", studentId: viewer._id })
+ * - Uses a transaction and atomic findOneAndUpdate({ _id: requestId, status: "open", studentId: viewer._id })
  * - Prevents race conditions with concurrent completion.
  */
 swapRouter.post("/whole-schedule/requests/:requestId/withdraw", requireAuth, async (req, res, next) => {
@@ -978,23 +1025,23 @@ swapRouter.post("/whole-schedule/requests/:requestId/withdraw", requireAuth, asy
             // Rule 5: Expired requests cannot be withdrawn
             const term = await AcademicTerm.findById(existing.termId).session(session);
             const deadlinePassed = Boolean(term?.swapDeadline && !isBeforeDeadline(term.swapDeadline));
-            if (existing.status === "expired" || (existing.status === "pending" && deadlinePassed)) {
-                // If deadline passed while status was pending, update status to expired inside transaction
-                if (existing.status === "pending") {
+            if (existing.status === "expired" || (existing.status === "open" && deadlinePassed)) {
+                // If deadline passed while status was open, update status to expired inside transaction
+                if (existing.status === "open") {
                     existing.status = "expired";
                     await existing.save({ session });
                 }
                 throw { status: 409, message: "An expired swap request cannot be withdrawn" };
             }
 
-            // Rule 2: Only requests with Open (pending) status can be withdrawn
-            if (existing.status !== "pending") {
+            // Rule 2: Only requests with open status can be withdrawn
+            if (existing.status !== "open") {
                 throw { status: 409, message: `A ${existing.status} swap request cannot be withdrawn` };
             }
 
             // Atomic conditional update to prevent concurrent completion from winning at the same time
             const withdrawnRequest = await ScheduleSwapRequest.findOneAndUpdate(
-                { _id: existing._id, status: "pending", studentId: viewer._id },
+                { _id: existing._id, status: "open", studentId: viewer._id },
                 {
                     $set: {
                         status: "withdrawn",
@@ -1015,7 +1062,7 @@ swapRouter.post("/whole-schedule/requests/:requestId/withdraw", requireAuth, asy
             const remainingSwaps = await ScheduleSwapRequest.countDocuments({
                 _id: { $ne: withdrawnRequest._id },
                 studentId: viewer._id,
-                status: "pending",
+                status: "open",
             }).session(session);
 
             if (remainingSwaps === 0) {

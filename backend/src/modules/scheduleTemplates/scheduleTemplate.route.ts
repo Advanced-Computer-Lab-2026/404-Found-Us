@@ -1,5 +1,5 @@
 import { Router, type Response } from "express";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
 import { validate } from "../../middleware/validate.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -16,6 +16,7 @@ import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { REQUIRED_CREDIT_HOURS_BY_SEMESTER } from "./semesterCreditRequirements.js";
+import type { IAllocatedSlot } from "./ScheduleTemplate.js";
 
 const router = Router();
 
@@ -34,6 +35,53 @@ class DomainError extends Error {
     constructor(message: string, status = 400) {
         super(message);
         this.status = status;
+    }
+}
+
+async function adjustAssignedSeatCounts(
+    allocatedSlots: readonly IAllocatedSlot[],
+    change: number,
+    session: ClientSession,
+): Promise<void> {
+    if (change === 0) return;
+
+    const allocationsByOffering = new Map<string, IAllocatedSlot[]>();
+    for (const allocation of allocatedSlots) {
+        const offeringId = allocation.offeringId.toString();
+        const allocations = allocationsByOffering.get(offeringId) ?? [];
+        allocations.push(allocation);
+        allocationsByOffering.set(offeringId, allocations);
+    }
+
+    for (const [offeringId, allocations] of allocationsByOffering) {
+        const offering = await CourseOffering.findById(offeringId).session(session);
+        if (!offering) {
+            throw new DomainError("An allocated course offering no longer exists", 409);
+        }
+
+        for (const allocation of allocations) {
+            const slot = offering.slots.find((item) => item.id.equals(allocation.slotId));
+            if (!slot) {
+                throw new DomainError("An allocated course slot no longer exists", 409);
+            }
+
+            if (change > 0 && slot.assignedCount + change > slot.maxCapacity) {
+                throw new DomainError(
+                    `Group ${slot.groupNumber} does not have enough remaining seats`,
+                    409,
+                );
+            }
+            if (change < 0 && slot.assignedCount < -change) {
+                throw new DomainError(
+                    `The assigned seat count for group ${slot.groupNumber} is inconsistent`,
+                    409,
+                );
+            }
+
+            slot.assignedCount += change;
+        }
+
+        await offering.save({ session });
     }
 }
 
@@ -240,30 +288,78 @@ router.put(
     "/:id",
     validate({ params: ScheduleIdParamSchema, body: UpdateStandardScheduleSchema }),
     async (req, res, next) => {
+        const session = await mongoose.startSession();
         try {
-            const template = await StandardSchedule.findById(req.params.id);
-            if (!template) {
-                return res.status(404).json({ error: "Schedule template not found" });
-            }
+            await session.withTransaction(async () => {
+                const template = await StandardSchedule.findById(req.params.id).session(session);
+                if (!template) {
+                    throw new DomainError("Schedule template not found", 404);
+                }
 
-            await validateTemplateConflicts(
-                req.body.allocatedSlots,
-                template.term.toString(),
-            );
-            if (template.isPublished) {
-                await validateTemplateCreditHours(template.semester, req.body.allocatedSlots);
-            }
+                await validateTemplateConflicts(
+                    req.body.allocatedSlots,
+                    template.term.toString(),
+                );
+                if (template.isPublished) {
+                    await validateTemplateCreditHours(template.semester, req.body.allocatedSlots);
+                }
 
-            template.allocatedSlots = req.body.allocatedSlots;
-            await template.save();
+                const assignedStudentCount = await User.countDocuments({
+                    "student.assignedScheduleId": template._id,
+                }).session(session);
+                const currentKeys = new Set(
+                    template.allocatedSlots.map(
+                        (allocation) =>
+                            `${allocation.offeringId.toString()}:${allocation.slotId.toString()}`,
+                    ),
+                );
+                const nextAllocations: IAllocatedSlot[] = req.body.allocatedSlots.map(
+                    (allocation: { offeringId: string; slotId: string }) => ({
+                        offeringId: new mongoose.Types.ObjectId(allocation.offeringId),
+                        slotId: new mongoose.Types.ObjectId(allocation.slotId),
+                    }),
+                );
+                const nextKeys = new Set(
+                    nextAllocations.map(
+                        (allocation) =>
+                            `${allocation.offeringId.toString()}:${allocation.slotId.toString()}`,
+                    ),
+                );
 
-            res.json(await template.populate("term"));
+                await adjustAssignedSeatCounts(
+                    template.allocatedSlots.filter(
+                        (allocation) =>
+                            !nextKeys.has(
+                                `${allocation.offeringId.toString()}:${allocation.slotId.toString()}`,
+                            ),
+                    ),
+                    -assignedStudentCount,
+                    session,
+                );
+                await adjustAssignedSeatCounts(
+                    nextAllocations.filter(
+                        (allocation) =>
+                            !currentKeys.has(
+                                `${allocation.offeringId.toString()}:${allocation.slotId.toString()}`,
+                            ),
+                    ),
+                    assignedStudentCount,
+                    session,
+                );
+
+                template.allocatedSlots = nextAllocations;
+                await template.save({ session });
+            });
+
+            res.json(await StandardSchedule.findById(req.params.id).populate("term"));
         } catch (error) {
             try {
                 handleError(error, res);
             } catch (rethrown) {
                 next(rethrown);
             }
+        } finally {
+            await session.endSession();
         }
     },
 );
@@ -299,6 +395,15 @@ router.patch(
                         return;
                     }
 
+                    const assignedStudentCount = await User.countDocuments({
+                        "student.assignedScheduleId": template._id,
+                    }).session(session);
+                    await adjustAssignedSeatCounts(
+                        template.allocatedSlots,
+                        -assignedStudentCount,
+                        session,
+                    );
+
                     template.isPublished = false;
                     await template.save({ session });
                     await User.updateMany(
@@ -332,70 +437,104 @@ router.patch(
     "/assign",
     validate({ body: AssignStudentToGroupSchema }),
     async (req, res, next) => {
+        const session = await mongoose.startSession();
         try {
             const { studentId, scheduleId } = req.body;
 
-            const template = await StandardSchedule.findById(scheduleId);
-            if (!template) {
-                return res.status(404).json({ error: "Schedule template not found" });
-            }
-            if (!template.isPublished) {
-                return res.status(400).json({
-                    error: "Only published schedule templates can be assigned to students",
-                });
-            }
+            let assignedStudentName = studentId;
+            let studyGroup = "";
 
-            const user = await User.findOne({ "student.studentId": studentId });
-            if (!user) {
-                return res
-                    .status(404)
-                    .json({ error: `No student found with ID ${studentId}` });
-            }
+            await session.withTransaction(async () => {
+                const template = await StandardSchedule.findById(scheduleId).session(session);
+                if (!template) {
+                    throw new DomainError("Schedule template not found", 404);
+                }
+                if (!template.isPublished) {
+                    throw new DomainError(
+                        "Only published schedule templates can be assigned to students",
+                    );
+                }
 
-            if (user.role !== "Normal Student") {
-                return res.status(400).json({
-                    error:
+                const user = await User.findOne({ "student.studentId": studentId }).session(session);
+                if (!user) {
+                    throw new DomainError(`No student found with ID ${studentId}`, 404);
+                }
+                if (user.role !== "Normal Student" || !user.student) {
+                    throw new DomainError(
                         "Only Normal Students can be assigned to standard schedule templates",
-                });
-            }
+                    );
+                }
+                if (
+                    user.student.major !== template.major ||
+                    user.student.currentSemester !== template.semester
+                ) {
+                    throw new DomainError(
+                        `Student is ${user.student.major} semester ${user.student.currentSemester}, but this template is ${template.major} semester ${template.semester}`,
+                    );
+                }
 
-            if (
-                user.student?.major !== template.major ||
-                user.student?.currentSemester !== template.semester
-            ) {
-                return res.status(400).json({
-                    error: `Student is ${user.student?.major} semester ${user.student?.currentSemester}, but this template is ${template.major} semester ${template.semester}`,
-                });
-            }
+                const previousTemplateId = user.student.assignedScheduleId;
+                if (!previousTemplateId?.equals(template._id)) {
+                    if (previousTemplateId) {
+                        const previousTemplate = await StandardSchedule.findById(
+                            previousTemplateId,
+                        ).session(session);
+                        if (!previousTemplate) {
+                            throw new DomainError(
+                                "The student's current schedule template no longer exists",
+                                409,
+                            );
+                        }
+                        await adjustAssignedSeatCounts(
+                            previousTemplate.allocatedSlots,
+                            -1,
+                            session,
+                        );
+                    }
 
-            await User.findByIdAndUpdate(user._id, {
-                $set: {
-                    "student.assignedScheduleId": template._id,
-                    "student.workflow.status": "Schedule Assigned",
-                    "student.workflow.termId": template.term,
-                    "student.workflow.updatedAt": new Date(),
-                },
-            });
+                    await adjustAssignedSeatCounts(template.allocatedSlots, 1, session);
+                }
 
-            await StudentSchedule.findOneAndUpdate(
-                { studentId: user._id, termId: template.term },
-                {
-                    $set: {
-                        studentId: user._id,
-                        termId: template.term,
-                        kind: "standard",
-                        status: "processed",
-                        studyGroup: template.studyGroup,
+                user.student.assignedScheduleId = template._id;
+                user.student.workflow.status = "Schedule Assigned";
+                user.student.workflow.termId = template.term;
+                user.student.workflow.updatedAt = new Date();
+                await user.save({ session });
+
+                await StudentSchedule.findOneAndUpdate(
+                    { studentId: user._id, termId: template.term },
+                    {
+                        $set: {
+                            studentId: user._id,
+                            termId: template.term,
+                            kind: "standard",
+                            status: "processed",
+                            studyGroup: template.studyGroup,
+                        },
                     },
-                },
-                { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
-            );
+                    {
+                        session,
+                        upsert: true,
+                        returnDocument: "after",
+                        setDefaultsOnInsert: true,
+                    },
+                );
+
+                assignedStudentName = user.fullName ?? studentId;
+                studyGroup = template.studyGroup;
+            });
 
             res.json({
-                message: `${user.fullName ?? studentId} assigned to ${template.studyGroup}`,
+                message: `${assignedStudentName} assigned to ${studyGroup}`,
             });
         } catch (error) {
-            next(error);
+            try {
+                handleError(error, res);
+            } catch (rethrown) {
+                next(rethrown);
+            }
+        } finally {
+            await session.endSession();
         }
     },
 );

@@ -36,7 +36,7 @@ export interface EligibleGroup {
 
 export interface SwapRequest {
     id: string;
-    status: "pending" | "approved" | "rejected" | "completed" | "withdrawn" | "expired";
+    status: "Open";
     fromGroup: string;
     toGroup: string;
     desiredGroups: string[];
@@ -73,7 +73,7 @@ export interface CompleteSwapResponse {
 export interface MySwapRequest {
     id: string;
     status: "Open" | "Completed" | "Withdrawn" | "Expired";
-    internalStatus: SwapRequest["status"];
+    internalStatus: "open" | "approved" | "rejected" | "completed" | "withdrawn" | "expired";
     originalGroup: string;
     currentGroup: string;
     desiredGroups: string[];
@@ -119,7 +119,7 @@ export interface EligibleGroupsResponse {
     registeredCourseCodes: string[];
     groups: EligibleGroup[];
     emptyReason: string | null;
-    pendingRequest: SwapRequest | null;
+    openRequest: SwapRequest | null;
 }
 
 export function getEligibleSwapGroups(): Promise<EligibleGroupsResponse> {

@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
     ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
+    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, Tooltip,
 } from "@mantine/core";
 import { IconAlertTriangle, IconEdit, IconPlus, IconTrash, IconUserPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -12,6 +12,7 @@ import {
 } from "../api/scheduleTemplates.ts";
 import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
+import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import { ApiError } from "../api/client.ts";
 
 const MAJORS = ["CS", "DMET"];
@@ -83,7 +84,9 @@ export function ScheduleTemplatesPage() {
 
     // assign modal
     const [assignTemplate, setAssignTemplate] = useState<ScheduleTemplate | null>(null);
-    const [universityId, setUniversityId] = useState("");
+    const [selectedStudentId, setSelectedStudentId] = useState<string | null>(null);
+    const [assignableStudents, setAssignableStudents] = useState<StudentDirectoryEntry[]>([]);
+    const [loadingAssignableStudents, setLoadingAssignableStudents] = useState(false);
     const [assignSaving, setAssignSaving] = useState(false);
     const [assignError, setAssignError] = useState<string | null>(null);
 
@@ -103,6 +106,41 @@ export function ScheduleTemplatesPage() {
         const timeout = window.setTimeout(() => setSuccess(null), 3000);
         return () => window.clearTimeout(timeout);
     }, [success]);
+
+    useEffect(() => {
+        if (!assignTemplate) {
+            setAssignableStudents([]);
+            return;
+        }
+
+        let cancelled = false;
+        setLoadingAssignableStudents(true);
+        getStudents(undefined, {
+            studentType: "Normal",
+            major: assignTemplate.major,
+            currentSemester: assignTemplate.semester,
+            accountStatus: "active",
+        })
+            .then((students) => {
+                if (!cancelled) {
+                    setAssignableStudents(
+                        students.sort((a, b) => a.fullName.localeCompare(b.fullName)),
+                    );
+                }
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) {
+                    setAssignError(errorMessage(err, "Unable to load matching students"));
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setLoadingAssignableStudents(false);
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [assignTemplate]);
 
     const offeringById = useMemo(() => new Map(offerings.map((o) => [o._id, o])), [offerings]);
     const termOptions = terms.map((t) => ({ value: t._id, label: t.name }));
@@ -247,12 +285,12 @@ export function ScheduleTemplatesPage() {
     }
 
     async function handleAssign() {
-        if (!assignTemplate) return;
+        if (!assignTemplate || !selectedStudentId) return;
         setAssignSaving(true);
         setAssignError(null);
         try {
             const res = await assignStudentToTemplate({
-                studentId: universityId.trim(),
+                studentId: selectedStudentId,
                 scheduleId: assignTemplate._id,
             });
             setSuccess(res.message);
@@ -400,7 +438,12 @@ export function ScheduleTemplatesPage() {
                                                         <ActionIcon
                                                             variant="subtle" color="blue"
                                                             disabled={!t.isPublished}
-                                                            onClick={() => { setUniversityId(""); setAssignError(null); setAssignTemplate(t); }}
+                                                            onClick={() => {
+                                                                setSelectedStudentId(null);
+                                                                setAssignableStudents([]);
+                                                                setAssignError(null);
+                                                                setAssignTemplate(t);
+                                                            }}
                                                         >
                                                             <IconUserPlus size={16} />
                                                         </ActionIcon>
@@ -568,15 +611,37 @@ export function ScheduleTemplatesPage() {
                             {assignTemplate.major} – {assignTemplate.studyGroup} · Semester {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
                         </Text>
                     )}
-                    <TextInput
-                        label="University student ID" placeholder="e.g. 58-1234" data-autofocus
-                        value={universityId}
-                        onChange={(e) => setUniversityId(e.currentTarget.value)}
+                    <Select
+                        label="Student"
+                        placeholder={
+                            loadingAssignableStudents
+                                ? "Loading students..."
+                                : "Search by student name"
+                        }
+                        description={
+                            assignTemplate
+                                ? `Active Normal Students in ${assignTemplate.major}, semester ${assignTemplate.semester}`
+                                : undefined
+                        }
+                        data={assignableStudents.map((student) => ({
+                            value: student.studentId,
+                            label: `${student.fullName} · ${student.studentId}`,
+                        }))}
+                        value={selectedStudentId}
+                        onChange={setSelectedStudentId}
+                        searchable
+                        nothingFoundMessage="No matching students"
+                        disabled={loadingAssignableStudents || assignableStudents.length === 0}
+                        data-autofocus
                     />
                     {assignError && <Alert color="red" style={{ whiteSpace: "pre-line" }}>{assignError}</Alert>}
                     <Group justify="flex-end" mt={8}>
                         <Button variant="subtle" onClick={() => setAssignTemplate(null)}>Cancel</Button>
-                        <Button loading={assignSaving} disabled={!universityId.trim()} onClick={() => void handleAssign()}>
+                        <Button
+                            loading={assignSaving}
+                            disabled={!selectedStudentId || loadingAssignableStudents}
+                            onClick={() => void handleAssign()}
+                        >
                             Assign student
                         </Button>
                     </Group>

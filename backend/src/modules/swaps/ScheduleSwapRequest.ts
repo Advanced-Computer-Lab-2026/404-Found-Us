@@ -1,7 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
 export const SWAP_REQUEST_STATUSES = [
-    "pending",
+    "open",
     "approved",
     "rejected",
     "completed",
@@ -45,7 +45,7 @@ const scheduleSwapRequestSchema = new mongoose.Schema<IScheduleSwapRequest>(
         status: {
             type: String,
             enum: SWAP_REQUEST_STATUSES,
-            default: "pending",
+            default: "open",
             required: true,
         },
         completedBy: {
@@ -64,3 +64,14 @@ export const ScheduleSwapRequest = mongoose.model<IScheduleSwapRequest>(
     "ScheduleSwapRequest",
     scheduleSwapRequestSchema,
 );
+
+export async function migrateLegacyPendingSwapRequests(): Promise<void> {
+    const result = await ScheduleSwapRequest.collection.updateMany(
+        { status: "pending" },
+        { $set: { status: "open" } },
+    );
+
+    if (result.modifiedCount > 0) {
+        console.log(`Migrated ${result.modifiedCount} swap request(s) from pending to open`);
+    }
+}

@@ -10,7 +10,6 @@ import {
     Modal,
     Paper,
     Stack,
-    Table,
     Text,
 } from "@mantine/core";
 import { Link } from "react-router";
@@ -30,8 +29,6 @@ const STATUS_COLORS: Record<MySwapRequest["status"], string> = {
     Expired: "orange",
 };
 
-const DAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 function errorMessage(error: unknown): string {
     return error instanceof ApiError ? error.message : "Something went wrong";
 }
@@ -40,91 +37,6 @@ function formatDate(value: string | null): string {
     if (!value) return "—";
     const date = new Date(value);
     return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
-}
-
-function RequestSchedule({ request }: { request: MySwapRequest }) {
-    if (!request.schedule) {
-        return (
-            <Text fz={13} c="dimmed">
-                Schedule details are no longer available for this term.
-            </Text>
-        );
-    }
-
-    const meetings = [...request.schedule.meetings].sort((a, b) => {
-        const dayDifference = DAY_ORDER.indexOf(a.day) - DAY_ORDER.indexOf(b.day);
-        return dayDifference === 0 ? a.startTime.localeCompare(b.startTime) : dayDifference;
-    });
-
-    return (
-        <Stack gap={12}>
-            <Box>
-                <Text fz={14} fw={600} mb={8}>
-                    Registered courses
-                </Text>
-                {request.schedule.registeredCourses.length === 0 ? (
-                    <Text fz={13} c="dimmed">
-                        No registered courses are listed.
-                    </Text>
-                ) : (
-                    <Group gap={8}>
-                        {request.schedule.registeredCourses.map((course) => (
-                            <Badge key={course.courseCode} color="brand" variant="outline">
-                                {course.courseCode}
-                            </Badge>
-                        ))}
-                    </Group>
-                )}
-            </Box>
-
-            <Box>
-                <Text fz={14} fw={600} mb={8}>
-                    Schedule sessions
-                </Text>
-                {meetings.length === 0 ? (
-                    <Text fz={13} c="dimmed">
-                        No timetable sessions are available.
-                    </Text>
-                ) : (
-                    <Box style={{ overflowX: "auto" }}>
-                        <Table miw={560} striped>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Day</Table.Th>
-                                    <Table.Th>Time</Table.Th>
-                                    <Table.Th>Course</Table.Th>
-                                    <Table.Th>Session</Table.Th>
-                                    <Table.Th>Location</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {meetings.map((meeting, index) => (
-                                    <Table.Tr
-                                        key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.day}-${meeting.startTime}-${index}`}
-                                    >
-                                        <Table.Td>{meeting.day}</Table.Td>
-                                        <Table.Td>
-                                            {meeting.startTime}–{meeting.endTime}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text fw={600}>{meeting.courseCode}</Text>
-                                            <Text fz={12} c="dimmed">
-                                                {meeting.courseName}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text tt="capitalize">{meeting.sessionType}</Text>
-                                        </Table.Td>
-                                        <Table.Td>{meeting.location}</Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </Box>
-                )}
-            </Box>
-        </Stack>
-    );
 }
 
 function SwapRequestCard({
@@ -192,8 +104,6 @@ function SwapRequestCard({
                         Completed {formatDate(request.completedAt)}
                     </Text>
                 )}
-
-                <RequestSchedule request={request} />
 
                 {request.status === "Open" && (
                     <Group justify="flex-end">
@@ -288,7 +198,7 @@ export function MySwapRequestsPage() {
         <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader
                 title="My swap requests"
-                subtitle="Track the status and schedule details of your whole-schedule swap requests"
+                subtitle="Track the status of your whole-schedule swap requests"
             />
 
             {successMessage && <Alert color="green">{successMessage}</Alert>}
