@@ -1,4 +1,3 @@
-
 import { apiRequest } from "./client.ts";
 
 export interface CourseOfferingSlot {
@@ -36,6 +35,7 @@ export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
 
 interface GetOfferingsParams {
     isPublished?: boolean;
+    termId?: string;
     populateCourse?: boolean;
 }
 
@@ -48,6 +48,7 @@ export async function getOfferings(
 ): Promise<CourseOffering[] | CourseOfferingWithCourse[]> {
     const query = new URLSearchParams();
     if (params.isPublished !== undefined) query.set("isPublished", String(params.isPublished));
+    if (params.termId) query.set("termId", params.termId);
     if (params.populateCourse) query.set("populateCourse", "true");
     const queryString = query.toString();
     return apiRequest<CourseOffering[] | CourseOfferingWithCourse[]>(
@@ -66,7 +67,10 @@ export async function createOffering(data: Omit<CourseOffering, "_id">): Promise
     });
 }
 
-export async function updateOffering(id: string, data: Partial<CourseOffering>): Promise<CourseOffering> {
+export async function updateOffering(
+    id: string,
+    data: Partial<CourseOffering>,
+): Promise<CourseOffering> {
     return apiRequest<CourseOffering>(`/course-offerings/${id}`, {
         method: "PUT",
         body: data,
@@ -86,3 +90,25 @@ export async function setPublishStatus(id: string, isPublished: boolean): Promis
     });
 }
 
+export interface DuplicateOfferingsRequest {
+    sourceAcademicYear: string;
+    sourceSeason: string;
+    targetTermId: string;
+}
+
+export interface DuplicateOfferingsResponse {
+    sourceCount: number;
+    copied: number;
+    skipped: Array<{ course: string; reason: string }>;
+    conflicts: Array<{ course: string; reason: string }>;
+}
+
+export async function duplicateOfferings(
+    data: DuplicateOfferingsRequest,
+): Promise<DuplicateOfferingsResponse> {
+    return apiRequest<DuplicateOfferingsResponse>("/course-offerings/duplicate", {
+        method: "POST",
+        body: data,
+        timeoutMs: 60_000,
+    });
+}

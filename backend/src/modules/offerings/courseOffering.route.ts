@@ -18,8 +18,12 @@ router.use(requireAuth);
 
 router.get("/", async (req, res, next) => {
     try {
-        const { isPublished } = req.query;
-        const filter: any = {};
+        const { isPublished, termId } = req.query;
+        const filter: { term?: string; isPublished?: boolean } = {};
+
+        if (typeof termId === "string" && termId) {
+            filter.term = termId;
+        }
 
         // Students can only see published offerings.
         if (

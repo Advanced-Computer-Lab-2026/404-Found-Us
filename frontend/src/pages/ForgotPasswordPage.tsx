@@ -90,7 +90,8 @@ export function ForgotPasswordPage() {
     }
 
     const passwordsMismatch = confirmPassword.length > 0 && confirmPassword !== newPassword;
-    const verifyDisabled = otp.length !== 6 || !passwordSchema.safeParse(newPassword).success || passwordsMismatch;
+    const verifyDisabled =
+        otp.length !== 6 || !passwordSchema.safeParse(newPassword).success || passwordsMismatch;
 
     return (
         <AuthLayout>
@@ -103,10 +104,7 @@ export function ForgotPasswordPage() {
                         "0px 3px 10px 0px rgba(31,71,140,0.07), 0px 24px 60px -14px rgba(31,71,140,0.14)",
                 }}
             >
-                <Box
-                    component="form"
-                    onSubmit={step === "request" ? handleRequest : handleVerify}
-                >
+                <Box component="form" onSubmit={step === "request" ? handleRequest : handleVerify}>
                     <Stack gap={20}>
                         <Anchor component={Link} to="/login" fz={13} fw={500}>
                             <Group gap={6} wrap="nowrap">
@@ -120,7 +118,9 @@ export function ForgotPasswordPage() {
                                 {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
                             </Text>
                             <Text fz={28} fw={600} lh={1.2}>
-                                {step === "request" ? "Forgot your password?" : "Reset your password"}
+                                {step === "request"
+                                    ? "Forgot your password?"
+                                    : "Reset your password"}
                             </Text>
                             <Text fz={13} c="dimmed" lh={1.45}>
                                 {step === "request"
@@ -187,7 +187,12 @@ export function ForgotPasswordPage() {
                                                 Resend in {formatCountdown(resendIn)}
                                             </Text>
                                         ) : (
-                                            <Anchor component="button" type="button" fz={12} onClick={handleResend}>
+                                            <Anchor
+                                                component="button"
+                                                type="button"
+                                                fz={12}
+                                                onClick={handleResend}
+                                            >
                                                 Resend code
                                             </Anchor>
                                         )}

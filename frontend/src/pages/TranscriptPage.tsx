@@ -13,11 +13,7 @@ import {
     Table,
     Text,
 } from "@mantine/core";
-import {
-    IconAlertCircle,
-    IconChevronLeft,
-    IconDownload,
-} from "@tabler/icons-react";
+import { IconAlertCircle, IconChevronLeft, IconDownload } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -65,15 +61,12 @@ export function TranscriptPage() {
     const { user } = useAuth();
 
     const resolvedStudentId =
-        routeStudentId ??
-        (user?.role === "Advising Student" ? user.studentId : undefined);
+        routeStudentId ?? (user?.role === "Advising Student" ? user.studentId : undefined);
 
-    const isStaffView =
-        user?.role === "Advisor" || user?.role === "Coordinator";
+    const isStaffView = user?.role === "Advisor" || user?.role === "Coordinator";
 
     // Student summary and attended years (first request)
-    const [summary, setSummary] =
-        useState<AdvisingStudentTranscript | null>(null);
+    const [summary, setSummary] = useState<AdvisingStudentTranscript | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -110,11 +103,7 @@ export function TranscriptPage() {
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load transcript.",
-                    );
+                    setError(err instanceof Error ? err.message : "Failed to load transcript.");
                 }
             } finally {
                 if (!cancelled) {
@@ -154,9 +143,7 @@ export function TranscriptPage() {
                 if (!cancelled) {
                     setTerms([]);
                     setYearError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load the selected year.",
+                        err instanceof Error ? err.message : "Failed to load the selected year.",
                     );
                 }
             } finally {
@@ -182,15 +169,10 @@ export function TranscriptPage() {
             setDownloading(true);
             setDownloadError(null);
 
-            await downloadAdvisingStudentTranscriptPdf(
-                resolvedStudentId,
-                selectedYear,
-            );
+            await downloadAdvisingStudentTranscriptPdf(resolvedStudentId, selectedYear);
         } catch (err) {
             setDownloadError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to download the transcript.",
+                err instanceof Error ? err.message : "Failed to download the transcript.",
             );
         } finally {
             setDownloading(false);
@@ -266,12 +248,7 @@ export function TranscriptPage() {
                                 No attended academic years found.
                             </Text>
                         ) : (
-                            <Flex
-                                justify="space-between"
-                                align="flex-end"
-                                gap="md"
-                                wrap="wrap"
-                            >
+                            <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap">
                                 <Select
                                     label="Academic year"
                                     data={summary.academicYears}
@@ -291,11 +268,7 @@ export function TranscriptPage() {
                                     leftSection={<IconDownload size={18} />}
                                     onClick={() => void handleDownload()}
                                     loading={downloading}
-                                    disabled={
-                                        !selectedYear ||
-                                        yearLoading ||
-                                        Boolean(yearError)
-                                    }
+                                    disabled={!selectedYear || yearLoading || Boolean(yearError)}
                                 >
                                     Download PDF
                                 </Button>
@@ -330,22 +303,16 @@ export function TranscriptPage() {
                         </Alert>
                     )}
 
-                    {!yearLoading &&
-                        !yearError &&
-                        selectedYear &&
-                        terms.length === 0 && (
-                            <Text fz={14} c="dimmed">
-                                No transcript records found for {selectedYear}.
-                            </Text>
-                        )}
+                    {!yearLoading && !yearError && selectedYear && terms.length === 0 && (
+                        <Text fz={14} c="dimmed">
+                            No transcript records found for {selectedYear}.
+                        </Text>
+                    )}
 
                     {!yearLoading &&
                         !yearError &&
                         terms.map((term) => (
-                            <TermCard
-                                key={`${selectedYear}-${term.season}`}
-                                term={term}
-                            />
+                            <TermCard key={`${selectedYear}-${term.season}`} term={term} />
                         ))}
                 </>
             )}
@@ -375,8 +342,7 @@ function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
                 <Box
                     style={{
                         display: "grid",
-                        gridTemplateColumns:
-                            "repeat(auto-fit, minmax(160px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
                         gap: 20,
                         borderTop: "1px solid var(--mantine-color-gray-2)",
                         paddingTop: 20,
@@ -388,9 +354,7 @@ function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
 
                     <SummaryField label="Major">{summary.major}</SummaryField>
 
-                    <SummaryField label="GPA">
-                        {formatGpa(summary.gpa)}
-                    </SummaryField>
+                    <SummaryField label="GPA">{formatGpa(summary.gpa)}</SummaryField>
 
                     <SummaryField label="Completed hours">
                         {formatOptionalNumber(summary.completedHours)}
@@ -405,13 +369,7 @@ function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
     );
 }
 
-function SummaryField({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
+function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
             <Text fz={12} c="dimmed" mb={6}>

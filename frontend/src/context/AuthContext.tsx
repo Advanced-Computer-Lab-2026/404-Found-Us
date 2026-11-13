@@ -12,6 +12,15 @@ interface AuthContextValue {
 }
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+const AUTH_SYNC_KEY = "auth-session-changed";
+
+function notifyOtherTabs() {
+    try {
+        localStorage.setItem(AUTH_SYNC_KEY, String(Date.now()));
+    } catch {
+        // Authentication still works when storage is unavailable; only cross-tab sync is skipped.
+    }
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<Profile | null>(null);
@@ -41,17 +50,38 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         void refreshProfile().finally(() => setIsLoading(false));
     }, [refreshProfile]);
 
+    useEffect(() => {
+        function syncSession(event: StorageEvent) {
+            if (event.key === AUTH_SYNC_KEY) {
+                void refreshProfile().catch(() => setUser(null));
+            }
+        }
+
+        function clearExpiredSession() {
+            setUser(null);
+        }
+
+        window.addEventListener("storage", syncSession);
+        window.addEventListener("auth:unauthenticated", clearExpiredSession);
+        return () => {
+            window.removeEventListener("storage", syncSession);
+            window.removeEventListener("auth:unauthenticated", clearExpiredSession);
+        };
+    }, [refreshProfile]);
+
     const login = useCallback(
         async (input: LoginInput) => {
             await authApi.login(input);
             await refreshProfile();
+            notifyOtherTabs();
         },
         [refreshProfile],
     );
 
     const logout = useCallback(async () => {
-        await authApi.logout();
+        await authApi.logout().catch(() => undefined);
         setUser(null);
+        notifyOtherTabs();
     }, []);
 
     return (

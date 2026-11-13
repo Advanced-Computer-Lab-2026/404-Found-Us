@@ -74,7 +74,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/academicterm",
         icon: IconCalendar,
     },
-    
+
         {
         label: "Course Catalogue",
         to: "/courses",
@@ -130,9 +130,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
-    
 
-   
+
+
 ];
 
 

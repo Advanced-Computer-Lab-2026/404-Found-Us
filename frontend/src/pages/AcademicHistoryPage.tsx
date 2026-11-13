@@ -13,11 +13,7 @@ import {
     Stack,
     Text,
 } from "@mantine/core";
-import {
-    IconAlertCircle,
-    IconChevronLeft,
-    IconFileText,
-} from "@tabler/icons-react";
+import { IconAlertCircle, IconChevronLeft, IconFileText } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -63,8 +59,7 @@ export function AcademicHistoryPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const isStaffView =
-        user?.role === "Advisor" || user?.role === "Coordinator";
+    const isStaffView = user?.role === "Advisor" || user?.role === "Coordinator";
 
     useEffect(() => {
         if (!resolvedStudentId) {
@@ -89,9 +84,7 @@ export function AcademicHistoryPage() {
             } catch (err) {
                 if (!cancelled) {
                     setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load academic history.",
+                        err instanceof Error ? err.message : "Failed to load academic history.",
                     );
                 }
             } finally {
@@ -110,9 +103,7 @@ export function AcademicHistoryPage() {
 
     function handleBack() {
         if (user?.role === "Advisor" && resolvedStudentId) {
-            navigate(
-                `/advising-students/${encodeURIComponent(resolvedStudentId)}`,
-            );
+            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}`);
             return;
         }
 
@@ -127,9 +118,7 @@ export function AcademicHistoryPage() {
     // Req 55: open this student's transcript
     function handleViewTranscript() {
         if (isStaffView && resolvedStudentId) {
-            navigate(
-                `/advising-students/${encodeURIComponent(resolvedStudentId)}/transcript`,
-            );
+            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}/transcript`);
             return;
         }
 
@@ -162,13 +151,7 @@ export function AcademicHistoryPage() {
                     {backLabel()}
                 </Button>
 
-                <Flex
-                    justify="space-between"
-                    align="flex-end"
-                    gap="md"
-                    wrap="wrap"
-                    w="100%"
-                >
+                <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap" w="100%">
                     <AppHeader
                         title="Academic History"
                         subtitle="Completed, current, and remaining curriculum courses"
@@ -221,12 +204,7 @@ export function AcademicHistoryPage() {
                                 secondary={`${course.courseName} · ${course.creditHours} credit hrs${course.termName ? ` · ${course.termName}` : ""}`}
                                 trailing={
                                     course.grade ? (
-                                        <Badge
-                                            variant="light"
-                                            radius="xl"
-                                            size="lg"
-                                            color="blue"
-                                        >
+                                        <Badge variant="light" radius="xl" size="lg" color="blue">
                                             {course.grade}
                                         </Badge>
                                     ) : undefined
@@ -263,14 +241,8 @@ export function AcademicHistoryPage() {
                                 secondary={`${course.courseName} · ${course.creditHours} credit hrs · ${course.offeringSeason}`}
                                 trailing={
                                     course.prerequisites.length > 0 ? (
-                                        <Text
-                                            fz={12}
-                                            c="dimmed"
-                                            ta="right"
-                                            maw={220}
-                                        >
-                                            Prerequisites:{" "}
-                                            {course.prerequisites.join(", ")}
+                                        <Text fz={12} c="dimmed" ta="right" maw={220}>
+                                            Prerequisites: {course.prerequisites.join(", ")}
                                         </Text>
                                     ) : (
                                         <Text fz={12} c="dimmed">
@@ -287,11 +259,7 @@ export function AcademicHistoryPage() {
     );
 }
 
-function SummaryCard({
-    history,
-}: {
-    history: AdvisingStudentAcademicHistory;
-}) {
+function SummaryCard({ history }: { history: AdvisingStudentAcademicHistory }) {
     return (
         <Paper
             bg="white"
@@ -313,8 +281,7 @@ function SummaryCard({
                 <Box
                     style={{
                         display: "grid",
-                        gridTemplateColumns:
-                            "repeat(auto-fit, minmax(160px, 1fr))",
+                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
                         gap: 20,
                         borderTop: "1px solid var(--mantine-color-gray-2)",
                         paddingTop: 20,
@@ -324,13 +291,9 @@ function SummaryCard({
                         {history.assignedAdvisor?.fullName ?? "Unassigned"}
                     </SummaryField>
 
-                    <SummaryField label="Major">
-                        {history.major}
-                    </SummaryField>
+                    <SummaryField label="Major">{history.major}</SummaryField>
 
-                    <SummaryField label="GPA">
-                        {formatGpa(history.gpa)}
-                    </SummaryField>
+                    <SummaryField label="GPA">{formatGpa(history.gpa)}</SummaryField>
 
                     <SummaryField label="Completed hours">
                         {formatOptionalNumber(history.completedHours)}
@@ -345,13 +308,7 @@ function SummaryCard({
     );
 }
 
-function SummaryField({
-    label,
-    children,
-}: {
-    label: string;
-    children: ReactNode;
-}) {
+function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
             <Text fz={12} c="dimmed" mb={6}>

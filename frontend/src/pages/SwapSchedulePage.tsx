@@ -23,6 +23,7 @@ import {
     type EligibleGroupsResponse,
     type SwapRequest,
 } from "../api/swaps.ts";
+import { BackNavigation } from "../components/BackNavigation.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 
 function errorMessage(err: unknown): string {
@@ -203,6 +204,7 @@ export function SwapSchedulePage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
+            <BackNavigation label="My Schedule" to="/schedule" />
             <AppHeader
                 title="Whole-schedule swap"
                 subtitle="Request to move your complete processed schedule to an eligible group"

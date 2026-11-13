@@ -1,12 +1,8 @@
+import { useParams, useSearchParams, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import {
-    Link,
+import {Link,useBlocker} from "react-router";
+import { AppHeader } from "../../components/AppHeader.tsx";
 
-    useNavigate,
-    useParams,
-    useSearchParams,
-    useBlocker,
-} from "react-router";
 import {
     Alert,
     ActionIcon,
@@ -29,26 +25,18 @@ import {
     Flex,
 } from "@mantine/core";
 import {
-    IconArrowLeft,
-    IconChevronRight,
     IconSearch,
     IconLock,
     IconX,
     IconDeviceFloppy,
     IconArrowRight,
     IconAlertTriangle,
+    IconChevronRight,
+    IconArrowLeft,
 } from "@tabler/icons-react";
 
-import { AppHeader } from "../../components/AppHeader.tsx";
-import {
-    getStudentById,
-    type StudentDetails,
-} from "../../api/students.ts";
-import {
-    getActiveTerm,
-    getTerm,
-    type Term,
-} from "../../api/terms.ts";
+import { getStudentById, type StudentDetails } from "../../api/students.ts";
+import { getActiveTerm, getTerm, type Term } from "../../api/terms.ts";
 import {
     getAdvisingScheduleDetails,
     type AdvisingSchedule,
@@ -62,6 +50,8 @@ import {
     type MandatoryCourseCandidate,
 } from "../../api/advisors.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
+import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
+
 import { useAuth } from "../../context/AuthContext.tsx";
 interface PageData {
     student: StudentDetails;
@@ -107,7 +97,10 @@ const statusLabels = {
     processed: "Processed",
 };
 
-
+interface AdvisingCourseSelectionPageProps {
+    // Supply the actual slot-selection path from the router when it is available.
+    slotsPath?: string;
+}
 function formatSavedTime(value: string): string {
     const date = new Date(value);
 
@@ -200,12 +193,22 @@ export function AdvisingCourseSelectionPage({
     const { studentId } = useParams<{ studentId: string }>();
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
+    const resolvedSlotsPath =
+        slotsPath ??
+        (studentId
+            ? `/advising-students/${encodeURIComponent(studentId)}/advising-schedule/slots`
+            : undefined);
 
     const [activeTab, setActiveTab] = useState<string | null>("mandatory");
     const [data, setData] = useState<PageData | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
+    const [addingCourseId, setAddingCourseId] = useState<string | null>(null);
+    const [removingCourseId, setRemovingCourseId] = useState<string | null>(null);
+    const [addError, setAddError] = useState<string | null>(null);
+    const [additionalOptions, setAdditionalOptions] =
+        useState<EligibleAdditionalCoursesResponse | null>(null);
     const [courseOptions, setCourseOptions] = useState<{
         additional: EligibleAdditionalCoursesResponse;
         mandatory: MandatoryCourseCandidate[];
@@ -218,7 +221,6 @@ export function AdvisingCourseSelectionPage({
     const loadedStudentId = data?.student.studentId;
     const loadedTermId = data?.term._id;
     const scheduleUpdatedAt = data?.schedule.updatedAt;
-
     useEffect(() => {
         let cancelled = false;
 
@@ -237,15 +239,11 @@ export function AdvisingCourseSelectionPage({
 
                 const [student, term] = await Promise.all([
                     getStudentById(studentId),
-                    termId !== null
-                        ? getTerm(termId)
-                        : getActiveTerm(),
+                    termId !== null ? getTerm(termId) : getActiveTerm(),
                 ]);
 
                 if (!term) {
-                    throw new Error(
-                        "No active academic term is configured.",
-                    );
+                    throw new Error("No active academic term is configured.");
                 }
 
                 const details = await getAdvisingScheduleDetails(studentId, term._id);
@@ -313,7 +311,9 @@ export function AdvisingCourseSelectionPage({
         }
 
         void loadOptions();
-        return () => { cancelled = true; };
+        return () => {
+            cancelled = true;
+        };
     }, [loadedStudentId, loadedTermId, scheduleUpdatedAt, additionalAttempt]);
 
     const savedCourses = data ? getSavedCourses(data.schedule) : [];
@@ -475,7 +475,7 @@ export function AdvisingCourseSelectionPage({
         }
     }
 
-    const slotsDisabledReason = !slotsPath
+    const slotsDisabledReason = !resolvedSlotsPath
         ? "Slot selection is not connected yet."
         : selectedCourses.length === 0
           ? "Select at least one course to continue."
@@ -486,14 +486,13 @@ export function AdvisingCourseSelectionPage({
               : null;
 
     function continueToSlots() {
-        if (!data || !slotsPath || slotsDisabledReason || savingDraft) return;
+        if (!data || !resolvedSlotsPath || slotsDisabledReason || savingDraft) return;
 
-        const [path, query = ""] = slotsPath.split("?");
+        const [path, query = ""] = resolvedSlotsPath.split("?");
         const params = new URLSearchParams(query);
         params.set("termId", data.term._id);
         navigate(`${path}?${params.toString()}`);
     }
-
 
 
 
@@ -647,9 +646,7 @@ export function AdvisingCourseSelectionPage({
                             variant="light"
                             color="red"
                             size="compact-sm"
-                            onClick={() =>
-                                setAttempt((value) => value + 1)
-                            }
+                            onClick={() => setAttempt((value) => value + 1)}
                             style={{ alignSelf: "flex-start" }}
                         >
                             Retry
@@ -658,6 +655,15 @@ export function AdvisingCourseSelectionPage({
                 </Alert>
             ) : data ? (
                 <>
+                    <AdvisingScheduleWorkflowHeader
+                        studentId={data.student.studentId}
+                        studentName={data.student.fullName}
+                        major={data.student.major}
+                        semester={data.student.currentSemester}
+                        termName={data.term.name}
+                        step={1}
+                        backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
+                    />
                     {/* Stage indicator */}
                     <Group
                         gap="sm"
@@ -748,8 +754,7 @@ export function AdvisingCourseSelectionPage({
                                 p={22}
                                 withBorder
                                 style={{
-                                    borderColor:
-                                        "var(--mantine-color-gray-2)",
+                                    borderColor: "var(--mantine-color-gray-2)",
                                 }}
                             >
                                 <Stack gap={12}>
@@ -960,8 +965,7 @@ export function AdvisingCourseSelectionPage({
                                 p={22}
                                 withBorder
                                 style={{
-                                    borderColor:
-                                        "var(--mantine-color-gray-2)",
+                                    borderColor: "var(--mantine-color-gray-2)",
                                 }}
                             >
                                 <Stack gap={12}>
@@ -982,18 +986,13 @@ export function AdvisingCourseSelectionPage({
                                         <Badge
                                             variant="light"
                                             color={
-                                                data.schedule.status ===
-                                                "processed"
+                                                data.schedule.status === "processed"
                                                     ? "green"
                                                     : "brand"
                                             }
                                             tt="none"
                                         >
-                                            {
-                                                statusLabels[
-                                                    data.schedule.status
-                                                ]
-                                            }
+                                            {statusLabels[data.schedule.status]}
                                         </Badge>
                                     </Group>
 
@@ -1109,17 +1108,22 @@ export function AdvisingCourseSelectionPage({
                                                           style={{ overflowWrap: "break-word" }}>
                                                             {course.courseName}
                                                         </Text>
-
                                                     </Box>
 
-                                                    <Box style={{
-                                                        display: "flex",
-                                                        flexDirection: "row",
-                                                        alignItems: "center",
-                                                        gap: 8,
-                                                    }}>
-                                                        <Text size="sm" fw={600} lh={1.35}
-                                                            style={{ whiteSpace: "nowrap" }}>
+                                                    <Box
+                                                        style={{
+                                                            display: "flex",
+                                                            flexDirection: "row",
+                                                            alignItems: "center",
+                                                            gap: 8,
+                                                        }}
+                                                    >
+                                                        <Text
+                                                            size="sm"
+                                                            fw={600}
+                                                            lh={1.35}
+                                                            style={{ whiteSpace: "nowrap" }}
+                                                        >
                                                             {course.creditHours}
                                                             <Text component="span" size="xs" c="#667085" fw={400}> hrs</Text>
                                                         </Text>
@@ -1140,7 +1144,7 @@ export function AdvisingCourseSelectionPage({
                                                                     </ActionIcon>
                                                                 </span>
                                                             </Tooltip>
-                                                        )}
+                                                            )}
                                                     </Box>
                                                 </Box>
                                             ))}
