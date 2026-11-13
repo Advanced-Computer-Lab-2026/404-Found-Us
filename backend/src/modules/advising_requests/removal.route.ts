@@ -4,9 +4,10 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireCoordinator } from "../../middleware/requireCoordinator.js";
 import MandatoryCourseRemovalRequest from "./MandatoryCourseRemoval.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { User } from "../users/User.js";
 
 export const removalRouter = Router();
-
+const REMOVAL_BLOCKING_STEP = "Awaiting Removal Decision";
 // Req 65-67: list, search, filter
 removalRouter.get("/", requireAuth, requireCoordinator, async (req, res, next) => {
     try {
@@ -164,7 +165,28 @@ removalRouter.patch("/:id/:decision", requireAuth, requireCoordinator, async (re
                         `This request is already ${String(existing.status).toLowerCase()}`,
                     );
                 }
+                const stillPending = await MandatoryCourseRemovalRequest.exists({
+    student: updated.student,
+    status: "Pending",
+}).session(session);
 
+if (!stillPending) {
+    await User.updateOne(
+        { _id: updated.student },
+        {
+            $pull: { "student.workflow.pendingRequestTypes": "Mandatory Course Removal" },
+            $set: { "student.workflow.updatedAt": new Date() },
+        },
+        { session },
+    );
+
+    // Only clear the blocking step if it is the removal one.
+    await User.updateOne(
+        { _id: updated.student, "student.workflow.blockingStep": REMOVAL_BLOCKING_STEP },
+        { $unset: { "student.workflow.blockingStep": 1 } },
+        { session },
+    );
+}
                 // Approval also removes the course from unprocessed draft schedules.
                 if (decision === "approve") {
                     await AdvisingSchedule.updateMany(
