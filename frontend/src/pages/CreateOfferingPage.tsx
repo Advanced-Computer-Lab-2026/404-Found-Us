@@ -7,16 +7,7 @@ import {
     Loader,
     Center,
 } from "@mantine/core";
-import {
-    Box,
-    Button,
-    Group,
-    Paper,
-    Stack,
-    Text,
-    ThemeIcon,
-    Title,
-} from "@mantine/core";
+
 import {
     IconAlertCircle,
     IconArrowLeft,
