@@ -51,6 +51,8 @@ export interface CreditSummary {
     selectedHours: number;
     standardHours: number | null;
     baseAllowedHours: number | null;
+    approvedExtraHours?: number;
+    effectiveAllowedHours?: number | null;
     isOnProbation: boolean | null;
 }
 

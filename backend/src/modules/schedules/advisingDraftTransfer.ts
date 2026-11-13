@@ -5,6 +5,7 @@ import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
+import { settledExtraHours } from "../payments/settledAllowance.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import type { UserDocument } from "../users/User.js";
 import {
@@ -35,6 +36,7 @@ export async function validateSelectedDraft(
     ];
     if (!selected.length) throw new DraftTransferError("Select courses before continuing to slots");
     const allowance = calculateCreditAllowance(profile.currentSemester, profile.gpa ?? NaN);
+    allowance.allowedHours = Math.min(34, allowance.allowedHours + await settledExtraHours(student._id, term._id));
     if (selected.reduce((sum, c) => sum + c.creditHours, 0) > allowance.allowedHours)
         throw new DraftTransferError("Selected courses exceed the active credit allowance");
     const options = await getAdditionalCourseOptions(
@@ -84,6 +86,7 @@ export async function validateSelectedDraft(
             student: student._id,
             term: term._id,
             status: { $in: ["Pending", "Approved"] },
+            activatedAt: { $exists: false },
         });
         if (pending)
             throw new DraftTransferError(

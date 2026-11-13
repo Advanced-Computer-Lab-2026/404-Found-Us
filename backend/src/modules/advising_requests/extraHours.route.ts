@@ -268,6 +268,7 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
             {
                 $set: {
                     status: decision,
+                            ...(decision === "Approved" ? { settlementStatus: "Awaiting Payment Choice" } : {}),
                     responseNote: responseNote.trim(),
                     decidedAt: new Date(),
                 },

@@ -79,6 +79,26 @@ Normal and advising students can connect a Google account and sync their process
 
 ## Tests
 
+### Extra-hours payments: manual scenarios
+
+From `backend/`, run `npx tsx --env-file=.env src/seed/seedPaymentScenarios.ts` to create isolated development scenarios based on the advising slots fixture. This requires sandbox Paymob keys and refuses production. Existing settled scenarios are preserved when rerun.
+
+All three test accounts use `Password123!`:
+
+| Email | Scenario in Wallet & payments |
+| --- | --- |
+| `extra-hours-deferred@student.guc.edu.eg` | Confirmed EGP 2,400 extra-hours charge on the next installment; outstanding total and downloadable deferral confirmation |
+| `extra-hours-failed@student.guc.edu.eg` | Synthetic failed gateway attempt; click Retry payment, choose Paymob, enter a billing phone, and continue to a fresh sandbox checkout |
+| `extra-hours-cancelled@student.guc.edu.eg` | Synthetic cancelled gateway attempt; use the same retry flow |
+
+The failed/cancelled seed records are explicitly marked as synthetic. They do not simulate Paymob's own decline behavior. Retry creates a real sandbox checkout; course activation requires provider verification. Closing a checkout tab leaves an unconfirmed attempt pending rather than proving cancellation. For gateway-level decline simulation, obtain supported instructions from Paymob; do not invent test cards.
+
+Deferral confirmation means the charge is linked to the installment and still outstanding, not paid. The installment card shows only the extra-hours charges; tuition amounts are not configured here. Payment tests verify signed failed/cancelled callbacks, fresh checkout attempts, exact-once activation and duplicate deferral prevention:
+
+```bash
+npm run test -w backend -- src/modules/payments/payment.route.test.ts src/modules/payments/paymob.test.ts
+```
+
 ```bash
 npm run test -w backend
 ```

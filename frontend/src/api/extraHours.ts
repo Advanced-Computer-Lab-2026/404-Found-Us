@@ -54,6 +54,7 @@ export interface DraftExtraHoursRequest {
     totalCost: number;
     proposedTotal: number | null;
     settlementStatus: string | null;
+    activated: boolean;
     courses: { id: string; courseCode: string; courseName: string; creditHours: number | null; extraHours: number }[];
 }
 

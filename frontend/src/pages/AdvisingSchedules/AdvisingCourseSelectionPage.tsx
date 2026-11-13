@@ -295,7 +295,7 @@ const filteredAdditionalCourses = additionalCourseRows.filter((course) => {
             !data.term.isActive
         );
         const selectedHours = data?.creditSummary.selectedHours ?? 0;
-const baseAllowedHours = data?.creditSummary.baseAllowedHours ?? null;
+const baseAllowedHours = data?.creditSummary.effectiveAllowedHours ?? data?.creditSummary.baseAllowedHours ?? null;
 
 const creditProgress =
     baseAllowedHours !== null && baseAllowedHours > 0
@@ -448,7 +448,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 details.creditSummary.baseAllowedHours === null) {
                 throw new Error("A valid credit allowance is required before continuing.");
             }
-            if (details.creditSummary.selectedHours > details.creditSummary.baseAllowedHours) {
+            if (details.creditSummary.selectedHours > (details.creditSummary.effectiveAllowedHours ?? details.creditSummary.baseAllowedHours)) {
                 throw new Error("The selected courses exceed the current base credit allowance.");
             }
 
@@ -808,7 +808,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                             : baseAllowedHours === null
                                                 ? "Credit allowance is unavailable."
                                                 : selectedHours + course.creditHours > baseAllowedHours && !requestExtra
-                                                ? "This course exceeds the remaining base allowance."
+                                                ? "This course exceeds the remaining active allowance."
                                                 : null;
                                                                                     return (
                                                 <Table.Tr
@@ -953,7 +953,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             <Group gap={4}>
                 <Text size="xs" fw={600} c="dimmed" tt="uppercase"
                     style={{ letterSpacing: "0.6px" }}>
-                    Credit allowance
+                    Active credit allowance
                 </Text>
 
             </Group>
@@ -973,9 +973,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     <Text size="xs" fw={500}
                         c={exceedsBase ? "orange.8" : "brand.8"}>
                         {exceedsBase
-                            ? `${selectedHours - baseAllowedHours} hrs over base`
+                            ? `${selectedHours - baseAllowedHours} hrs over allowance`
                             : selectedHours === baseAllowedHours
-                              ? "Base allowance reached"
+                              ? "Active allowance reached"
                               : `${baseAllowedHours - selectedHours} hrs remaining`}
                     </Text>
                 )}
@@ -984,11 +984,11 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             {baseAllowedHours !== null && (
                 <Box
                     role="progressbar"
-                    aria-label="Selected credits against base allowance"
+                    aria-label="Selected credits against active allowance"
                     aria-valuemin={0}
                     aria-valuemax={baseAllowedHours}
                     aria-valuenow={Math.min(selectedHours, baseAllowedHours)}
-                    aria-valuetext={`${selectedHours} selected out of ${baseAllowedHours} base allowed credit hours`}
+                    aria-valuetext={`${selectedHours} selected out of ${baseAllowedHours} active allowed credit hours`}
                     mt={2}
                     style={{
                         height: 5,
@@ -1019,7 +1019,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             <Stack gap={12}>
                 <Group justify="space-between" gap={8}>
                     <Text fw={600} size="sm">Extra hours requested</Text>
-                    <Badge color="orange" variant="light" tt="none">{draftExtraHoursRequest.status === "Pending" ? "Pending coordinator review" : "Approved"}</Badge>
+                    <Badge color={draftExtraHoursRequest.activated ? "green" : "orange"} variant="light" tt="none">{draftExtraHoursRequest.activated ? "Active" : draftExtraHoursRequest.status === "Pending" ? "Pending coordinator review" : "Approved"}</Badge>
                 </Group>
                 <Text fw={700} fz={24}>+{draftExtraHoursRequest.extraHours} credit hours</Text>
                 {draftExtraHoursRequest.courses.map((course) => (
@@ -1029,7 +1029,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     </Box>
                 ))}
                 <Text size="sm">Proposed total: <b>{draftExtraHoursRequest.proposedTotal ?? "—"} hours</b> · EGP {draftExtraHoursRequest.totalCost.toLocaleString()}</Text>
-                <Text size="xs" c="dimmed">{draftExtraHoursRequest.status === "Pending"
+                <Text size="xs" c="dimmed">{draftExtraHoursRequest.activated ? `${draftExtraHoursRequest.settlementStatus}. These hours and courses are included in the active draft.` : draftExtraHoursRequest.status === "Pending"
                     ? "Awaiting coordinator approval. These hours are not included in the active allowance."
                     : `Settlement: ${draftExtraHoursRequest.settlementStatus ?? "Awaiting payment or confirmed deferral"}. Approval alone does not activate these hours.`}</Text>
             </Stack>

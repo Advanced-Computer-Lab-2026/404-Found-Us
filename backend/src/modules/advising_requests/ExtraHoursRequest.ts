@@ -56,9 +56,11 @@ const extraHoursRequestSchema = new mongoose.Schema(
     responseNote: { type: String, trim: true },
     decidedAt: Date,
 
-    // Filled in later by the payment requirements (90-94)
     settlementOption: String,
     settlementStatus: String,
+    paymentId: mongoose.Schema.Types.ObjectId,
+    activatedAt: Date,
+    activationIssue: String,
   },
   {
     timestamps: true,

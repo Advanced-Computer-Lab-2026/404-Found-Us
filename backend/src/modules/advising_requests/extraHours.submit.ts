@@ -20,6 +20,7 @@ export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
             id: request._id, status: request.status, extraHours: request.totalHours, totalCost: request.totalCost,
             proposedTotal: request.eligibilityChecks?.totalAfterRequest ?? null,
             settlementStatus: request.settlementStatus ?? null,
+            activated: Boolean(request.activatedAt),
             courses: request.courses.map((line) => {
                 const course = courses.find((c) => String(c._id) === String(line.course));
                 return { id: String(line.course), courseCode: course?.courseCode ?? "Unavailable course", courseName: course?.courseName ?? "", creditHours: course?.creditHours ?? null, extraHours: line.hours };

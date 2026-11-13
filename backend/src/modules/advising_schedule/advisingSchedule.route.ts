@@ -12,7 +12,22 @@ import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
+import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 export const advisingScheduleRouter = Router();
+
+advisingScheduleRouter.use("/:studentId", requireAuth, async (req, res, next) => {
+    try {
+        if (!["POST", "PATCH", "DELETE", "PUT"].includes(req.method) || !req.user || !["Advisor", "Coordinator"].includes(req.user.role)) { next(); return; }
+        const student = await User.findOne({ "student.studentId": String(req.params.studentId) }).select("_id");
+        const key = req.body?.termId ?? req.query.termId;
+        if (key && !mongoose.isValidObjectId(String(key))) { next(); return; }
+        const term = await AcademicTerm.findOne(key ? { _id: key } : { isActive: true }).select("_id");
+        if (student && term && await hasUnsettledApproval(student._id, term._id)) {
+            res.status(409).json({ error: "This approved request is awaiting settlement. Course selection is locked until settlement completes." }); return;
+        }
+        next();
+    } catch (error) { next(error); }
+});
 
 
 interface EligibilityStudent {
@@ -414,12 +429,15 @@ if (
     creditAllowance = calculateCreditAllowance(semester, gpa);
 }
 
+const approvedExtraHours = await settledExtraHours(student._id, term._id);
 res.json({
     schedule,
     creditSummary: {
         selectedHours,
         standardHours: creditAllowance?.standardHours ?? null,
         baseAllowedHours: creditAllowance?.allowedHours ?? null,
+        approvedExtraHours,
+        effectiveAllowedHours: creditAllowance ? Math.min(34, creditAllowance.allowedHours + approvedExtraHours) : null,
         isOnProbation: creditAllowance?.isOnProbation ?? null,
     },
     creditAllowanceError,
@@ -604,6 +622,7 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 currentSemester,
                 gpa,
             );
+            allowance.allowedHours = Math.min(34, allowance.allowedHours + await settledExtraHours(student._id, term._id));
 
             const selectedHours = [
                 ...schedule.mandatoryCourses,
@@ -947,6 +966,7 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 currentSemester,
                 gpa,
             );
+            allowance.allowedHours = Math.min(34, allowance.allowedHours + await settledExtraHours(student._id, term._id));
 
             const selectedHours = selectedCourses.reduce(
                 (total, entry) => total + entry.creditHours,
