@@ -587,47 +587,7 @@ export function AdvisingCourseSelectionPage({
         </Flex>
     </Stack>
 </Modal>
-            <Stack gap={6}>
-                <Button
-                    component={Link}
-                    to={`/advising-students/${encodeURIComponent(
-                        studentId ?? "",
-                    )}`}
-                    variant="subtle"
-                    color="gray"
-                    size="compact-sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    styles={{ root: { paddingLeft: 0 } }}
-                    style={{ alignSelf: "flex-start" }}
-                >
-                    Back to Student
-                </Button>
-
-                <AppHeader title="Advising schedule" subtitle="" />
-
-                {data && (
-                    <Group gap={8} align="baseline" style={{ rowGap: 2 }}>
-                        <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
-                            {data.student.fullName}
-                        </Text>
-                        <Text size="sm" c="#667085" style={{ overflowWrap: "anywhere" }}>
-                            {data.student.studentId}
-                            {"major" in data.student &&
-                                typeof data.student.major === "string" && (
-                                    <> · {data.student.major === "CS"
-                                        ? "Computer Science"
-                                        : data.student.major === "DMET"
-                                          ? "Digital Media Engineering"
-                                          : data.student.major}</>
-                                )}
-                            {" · "}<span style={{ whiteSpace: "nowrap" }}>
-                                Semester {data.student.currentSemester}
-                            </span>
-                            {" · "}{data.term.name}
-                        </Text>
-                    </Group>
-                )}
-            </Stack>
+            
 
             {loading ? (
                 <Group justify="center" py={60}>
@@ -664,37 +624,7 @@ export function AdvisingCourseSelectionPage({
                         step={1}
                         backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
                     />
-                    {/* Stage indicator */}
-                    <Group
-                        gap="sm"
-                        pb={10}
-                        style={{
-                            borderBottom:
-                                "1px solid var(--mantine-color-gray-3)",
-                        }}
-                    >
-                        <Badge
-                            color="brand"
-                            variant="light"
-                            size="lg"
-                            radius="sm"
-                            tt="none"
-                        >
-                            1 · Courses
-                        </Badge>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="#667085">
-                            2 · Slots
-                        </Text>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="#667085">
-                            3 · Review
-                        </Text>
-                    </Group>
+                    
 
                     {isReadOnly && (
                         <Alert color="blue" title="Read-only schedule">

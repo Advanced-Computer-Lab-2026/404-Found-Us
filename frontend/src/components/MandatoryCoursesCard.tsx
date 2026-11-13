@@ -97,7 +97,7 @@ export function MandatoryCoursesCard({
     layout = "card",
     canRequestRemoval = false,
 }: MandatoryCoursesCardProps) {
-    const [courses, setCourses] = useState<MandatoryCourseCandidate[]>([]);
+   const [courses, setCourses] = useState<CourseWithSemester[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
