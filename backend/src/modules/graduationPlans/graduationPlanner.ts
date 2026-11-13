@@ -237,6 +237,9 @@ function listTerms(keys: string[]): string {
     return `${keys.slice(0, -1).join(", ")} or ${keys[keys.length - 1]}`;
 }
 
+/** The reason for a course that can still be placed; the advisor just has not yet. */
+const NOT_ASSIGNED_YET = "Not assigned yet.";
+
 /** Why a course ended up without a term, most fundamental reason first. */
 function unassignedReason(
     course: PlanCourse,
@@ -273,7 +276,7 @@ function unassignedReason(
         const term = input.terms[index]!;
         return (termCredits.get(term.key) ?? 0) + course.creditHours <= term.creditLimit;
     });
-    return hasRoom ? "Not assigned yet." : "No room left within the credit-hour limits.";
+    return hasRoom ? NOT_ASSIGNED_YET : "No room left within the credit-hour limits.";
 }
 
 /**
@@ -447,17 +450,9 @@ function uxWarnings(
     unassigned: UnassignedCourse[],
     placementIndex: Map<string, number>,
 ): string[] {
+    // A term without published offerings is labelled "catalogue season" on its
+    // column, so that needs no toast either.
     const warnings: string[] = [];
-
-    const withoutOfferings = terms.filter((term) => term.offeringsSource === "catalogue");
-    if (withoutOfferings.length > 0) {
-        const keys = withoutOfferings.map((term) => term.key);
-        const list =
-            keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
-        warnings.push(
-            `${list} ${keys.length === 1 ? "has" : "have"} no published offerings yet, so courses follow their catalogue season.`,
-        );
-    }
 
     terms.forEach((term, index) => {
         if (term.courses.length === 0 || term.totalCredits > term.creditLimit) return;
@@ -477,16 +472,20 @@ function uxWarnings(
         }
     });
 
-    if (unassigned.length > 0) {
+    // Failed courses start unassigned for the advisor to place, so only the
+    // ones that cannot go anywhere (not offered, prerequisites, no room) are
+    // worth a warning.
+    const stuck = unassigned.filter((course) => course.reason !== NOT_ASSIGNED_YET);
+    if (stuck.length > 0) {
         warnings.push(
-            `${unassigned.length} remaining ${unassigned.length === 1 ? "course" : "courses"} could not be assigned to the next Winter, Spring or Summer term.`,
+            `${stuck.length} remaining ${stuck.length === 1 ? "course" : "courses"} could not be assigned to the next Winter, Spring or Summer term.`,
         );
     }
 
     // Req 108: an exit exam is only possible for exactly one remaining failed course.
     const failed = input.remaining.filter((course) => course.failed);
     const onlyFailed = failed[0];
-    if (failed.length === 1 && onlyFailed && unassigned.some((c) => c.courseCode === onlyFailed.courseCode)) {
+    if (failed.length === 1 && onlyFailed && stuck.some((c) => c.courseCode === onlyFailed.courseCode)) {
         warnings.push(
             `${onlyFailed.courseCode} is the only failed course and cannot be placed. An exit-exam request could cover it.`,
         );

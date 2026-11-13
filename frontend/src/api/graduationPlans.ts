@@ -82,6 +82,20 @@ export interface Placement {
     termKey: string | null;
 }
 
+/** One of the advisor's 8th-semester students, as listed on the Graduation plans page. */
+export interface PlanListStudent {
+    studentId: string;
+    fullName: string;
+    email: string;
+    major: string;
+    currentSemester: number;
+    saved: SavedPlan | null;
+}
+
+export function getGraduationPlanStudents(): Promise<PlanListStudent[]> {
+    return apiRequest("/graduation-plans/students");
+}
+
 function path(studentId: string): string {
     return `/graduation-plans/students/${encodeURIComponent(studentId)}`;
 }

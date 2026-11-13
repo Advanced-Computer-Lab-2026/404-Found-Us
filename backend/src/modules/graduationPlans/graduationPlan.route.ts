@@ -2,7 +2,12 @@ import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
 import { GraduationPlan, type GraduationPlanDocument } from "./GraduationPlan.js";
-import { PlanningRefusal, loadPlanningContext, type PlanningContext } from "./graduationPlanData.js";
+import {
+    GRADUATION_PLAN_SEMESTER,
+    PlanningRefusal,
+    loadPlanningContext,
+    type PlanningContext,
+} from "./graduationPlanData.js";
 import { evaluatePlan, proposePlacements, type Placements } from "./graduationPlanner.js";
 
 export const graduationPlanRouter = Router();
@@ -80,6 +85,48 @@ function findOwnPlan(context: PlanningContext, req: Request) {
         advisorId: req.user!._id,
     });
 }
+
+/**
+ * GET /api/graduation-plans/students
+ *
+ * The signed-in advisor's assigned advising students in their 8th semester
+ * (the only ones a plan is made for), with the state of the advisor's plan:
+ * none, draft or submitted.
+ */
+graduationPlanRouter.get("/students", requireAuth, async (req, res, next) => {
+    try {
+        if (rejectUnlessAdvisor(req, res)) return;
+        const advisorId = req.user!._id;
+
+        const students = await User.find({
+            role: "Advising Student",
+            "student.assignedAdvisorId": advisorId,
+            "student.currentSemester": GRADUATION_PLAN_SEMESTER,
+        }).sort({ fullName: 1 });
+
+        const plans = await GraduationPlan.find({
+            advisorId,
+            studentId: { $in: students.map((student) => student._id) },
+        });
+        const planByStudent = new Map(plans.map((plan) => [plan.studentId.toString(), plan]));
+
+        res.json(
+            students.map((student) => {
+                const plan = planByStudent.get(student._id.toString()) ?? null;
+                return {
+                    studentId: student.student!.studentId,
+                    fullName: student.fullName,
+                    email: student.email,
+                    major: student.student!.major,
+                    currentSemester: student.student!.currentSemester,
+                    saved: presentSaved(plan),
+                };
+            }),
+        );
+    } catch (error) {
+        next(error);
+    }
+});
 
 /**
  * GET /api/graduation-plans/students/:studentId

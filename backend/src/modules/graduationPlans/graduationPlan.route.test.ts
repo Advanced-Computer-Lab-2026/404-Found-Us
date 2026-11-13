@@ -499,4 +499,28 @@ describe("Graduation plans (Req 103)", () => {
             expect(res.body.plan.violations).toEqual([]);
         });
     });
+
+    it("lists the advisor's own 8th-semester students with their plan status", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const res = await advisor.get("/api/graduation-plans/students");
+
+        // The 7th-semester student (61-77002) is left out.
+        expect(res.status).toBe(200);
+        expect(
+            res.body.map((s: { studentId: string; saved: { status: string } | null }) => [
+                s.studentId,
+                s.saved?.status ?? null,
+            ]),
+        ).toEqual([
+            [STUDENT_ID, "draft"],
+            [READY_ID, "submitted"],
+        ]);
+
+        // Another advisor sees none of them.
+        const other = await login("plan.advisor2@guc.edu.eg");
+        expect((await other.get("/api/graduation-plans/students")).body).toEqual([]);
+
+        const coordinator = await login("plan.coordinator@guc.edu.eg");
+        expect((await coordinator.get("/api/graduation-plans/students")).status).toBe(403);
+    });
 });

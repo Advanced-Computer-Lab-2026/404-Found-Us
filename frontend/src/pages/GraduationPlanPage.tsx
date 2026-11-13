@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
     Alert,
@@ -11,6 +11,7 @@ import {
     Menu,
     Modal,
     Notification,
+    Pagination,
     Paper,
     Progress,
     SimpleGrid,
@@ -46,6 +47,20 @@ import {
 
 // Long enough to read a few warnings; each one can still be closed sooner.
 const TOAST_MS = 15000;
+
+/*
+ * Term columns page their courses so the whole plan fits the window, like
+ * the students list. Course rows have a fixed height, so the number that fit
+ * is known before they render.
+ */
+const COURSE_ROW = 64;
+// A column's padding, title, year, credit bar and pager around its course rows.
+const COLUMN_CHROME = 176;
+// Space kept under the plan for the page margin.
+const PAGE_BOTTOM = 24;
+// Gap between the term columns and the "Not assigned" panel (the Stack's gap).
+const SECTION_GAP = 20;
+const MIN_ROWS = 3;
 
 interface Toast {
     id: number;
@@ -145,13 +160,22 @@ function CourseLine({
     course,
     children,
     reason,
+    fixedHeight,
 }: {
     course: PlannedCourse;
     children?: React.ReactNode;
     reason?: string;
+    /** Term columns use one row height so their pages can be worked out. */
+    fixedHeight?: number;
 }) {
     return (
-        <Group justify="space-between" wrap="nowrap" gap={10} py={10}>
+        <Group
+            justify="space-between"
+            wrap="nowrap"
+            gap={10}
+            py={fixedHeight ? 0 : 10}
+            h={fixedHeight}
+        >
             <Box style={{ minWidth: 0 }}>
                 <Group gap={8} wrap="nowrap">
                     <Text fz={16} fw={600}>
@@ -189,15 +213,32 @@ function TermColumn({
     terms,
     busy,
     readOnly,
+    rowsPerPage,
+    listRows,
     onMove,
 }: {
     term: PlanTerm;
     terms: PlanTerm[];
     busy: boolean;
     readOnly: boolean;
+    /** How many course rows fit on screen. */
+    rowsPerPage: number;
+    /** Rows of space every column keeps, so the columns and their pagers line up. */
+    listRows: number;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     const percent = Math.min(100, (term.totalCredits / term.creditLimit) * 100);
+
+    // Failed courses first: they are the ones the advisor works with, so a
+    // course moved here shows on the first page.
+    const ordered = [
+        ...term.courses.filter((course) => !course.fixed),
+        ...term.courses.filter((course) => course.fixed),
+    ];
+    const [page, setPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(ordered.length / rowsPerPage));
+    const currentPage = Math.min(page, totalPages);
+    const pageCourses = ordered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
     return (
         <Paper radius="xl" p={20}>
@@ -225,13 +266,17 @@ function TermColumn({
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz={15} c="dimmed" ta="center" py={16}>
+                    <Text fz={15} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
-                    <Stack gap={0}>
-                        {term.courses.map((course) => (
-                            <CourseLine key={course.courseCode} course={course}>
+                    <Stack gap={0} mih={listRows * COURSE_ROW}>
+                        {pageCourses.map((course) => (
+                            <CourseLine
+                                key={course.courseCode}
+                                course={course}
+                                fixedHeight={COURSE_ROW}
+                            >
                                 {/* Regular semester courses stay where they are. */}
                                 {!course.fixed && !readOnly && (
                                     <MoveMenu
@@ -246,6 +291,22 @@ function TermColumn({
                             </CourseLine>
                         ))}
                     </Stack>
+                )}
+
+                {totalPages > 1 && (
+                    <Group justify="center">
+                        <Pagination
+                            value={currentPage}
+                            onChange={setPage}
+                            total={totalPages}
+                            siblings={1}
+                            boundaries={1}
+                            size="md"
+                            radius="md"
+                            color="brand"
+                            aria-label={`${term.key} course pages`}
+                        />
+                    </Group>
                 )}
             </Stack>
         </Paper>
@@ -305,6 +366,38 @@ export function GraduationPlanPage() {
     const [saved, setSaved] = useState<SavedPlan | null>(null);
     const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
     const [toasts, setToasts] = useState<Toast[]>([]);
+
+    // How many course rows fit between the top of the term columns and the
+    // bottom of the window, leaving room for the "Not assigned" panel.
+    const pageRef = useRef<HTMLDivElement>(null);
+    const termsRef = useRef<HTMLDivElement>(null);
+    const unassignedRef = useRef<HTMLDivElement>(null);
+    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const hasPlan = data !== null;
+
+    useLayoutEffect(() => {
+        function measure() {
+            const grid = termsRef.current;
+            if (!grid) return;
+            const top = grid.getBoundingClientRect().top + window.scrollY;
+            const below = unassignedRef.current
+                ? unassignedRef.current.offsetHeight + SECTION_GAP
+                : 0;
+            const available = window.innerHeight - top - COLUMN_CHROME - below - PAGE_BOTTOM;
+            setRowsPerPage(Math.max(MIN_ROWS, Math.floor(available / COURSE_ROW)));
+        }
+
+        measure();
+        // Alerts, the toolbar wrapping and the "Not assigned" panel coming and
+        // going all change the page's own height (the body keeps the window's).
+        const observer = new ResizeObserver(measure);
+        if (pageRef.current) observer.observe(pageRef.current);
+        window.addEventListener("resize", measure);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    }, [hasPlan]);
 
     // Warnings already shown, so an edit only toasts what is new.
     const shownWarnings = useRef(new Set<string>());
@@ -451,17 +544,17 @@ export function GraduationPlanPage() {
             : { label: "Incomplete", color: "orange" };
 
     return (
-        <Stack gap={20}>
+        <Stack gap={20} ref={pageRef}>
             <Box>
                 <Button
                     variant="subtle"
                     color="brand"
                     size="compact-md"
                     leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate(`/advising-students/${encodeURIComponent(studentId)}`)}
+                    onClick={() => navigate("/graduation-plans")}
                     styles={{ root: { paddingLeft: 0 } }}
                 >
-                    Student details
+                    Graduation plans
                 </Button>
             </Box>
 
@@ -604,7 +697,7 @@ export function GraduationPlanPage() {
                         </Alert>
                     )}
 
-                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing={16}>
+                    <SimpleGrid ref={termsRef} cols={{ base: 1, md: 3 }} spacing={16}>
                         {plan.terms.map((term) => (
                             <TermColumn
                                 key={term.key}
@@ -612,19 +705,26 @@ export function GraduationPlanPage() {
                                 terms={plan.terms}
                                 busy={busy}
                                 readOnly={readOnly}
+                                rowsPerPage={rowsPerPage}
+                                listRows={Math.min(
+                                    rowsPerPage,
+                                    Math.max(1, ...plan.terms.map((t) => t.courses.length)),
+                                )}
                                 onMove={handleMove}
                             />
                         ))}
                     </SimpleGrid>
 
                     {plan.unassigned.length > 0 && (
-                        <UnassignedPanel
-                            courses={plan.unassigned}
-                            terms={plan.terms}
-                            busy={busy}
-                            readOnly={readOnly}
-                            onMove={handleMove}
-                        />
+                        <Box ref={unassignedRef}>
+                            <UnassignedPanel
+                                courses={plan.unassigned}
+                                terms={plan.terms}
+                                busy={busy}
+                                readOnly={readOnly}
+                                onMove={handleMove}
+                            />
+                        </Box>
                     )}
                 </>
             )}

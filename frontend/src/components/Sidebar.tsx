@@ -1,5 +1,10 @@
 import { useState, type ComponentType } from "react";
-import { NavLink as RouterNavLink, useLocation, useNavigate } from "react-router";
+import {
+    Link as RouterLink,
+    NavLink as RouterNavLink,
+    useLocation,
+    useNavigate,
+} from "react-router";
 import {
     ActionIcon,
     Box,
@@ -139,6 +144,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         to: "/advising-students",
         icon: IconUsers,
     },
+    // Req 103-107: straight to the advisor's students and their graduation plans
+    { label: "Graduation plans", to: "/graduation-plans", icon: IconCertificate },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
@@ -342,10 +349,16 @@ export function Sidebar() {
                     {menuItems.map((item) => {
                         const Icon = item.icon;
 
+                        // A student's graduation plan lives under
+                        // /advising-students/:id but belongs to "Graduation plans".
+                        const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
                         const isActive =
-                            item.to != null &&
-                            (location.pathname === item.to ||
-                                location.pathname.startsWith(`${item.to}/`));
+                            item.to === "/graduation-plans"
+                                ? location.pathname === item.to || onGraduationPlan
+                                : item.to != null &&
+                                  !(onGraduationPlan && item.to === "/advising-students") &&
+                                  (location.pathname === item.to ||
+                                      location.pathname.startsWith(`${item.to}/`));
 
                         const sharedProps = {
                             label: item.label,
@@ -358,11 +371,15 @@ export function Sidebar() {
                             style: { borderRadius: 12 },
                         };
 
+                        // A plain Link: react-router's NavLink would also mark
+                        // "Advising students" current on every /advising-students/...
+                        // page (aria-current), which Mantine highlights too.
                         return item.to ? (
                             <NavLink
                                 key={item.label}
-                                component={RouterNavLink}
+                                component={RouterLink}
                                 to={item.to}
+                                aria-current={isActive ? "page" : undefined}
                                 {...sharedProps}
                             />
                         ) : (
