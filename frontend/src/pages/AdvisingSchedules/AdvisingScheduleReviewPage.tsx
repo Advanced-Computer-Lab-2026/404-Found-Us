@@ -21,6 +21,7 @@ import {
     validateAdvisingSchedule,
 } from "../../api/advisingSchedules.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
+import { getStudentById, type StudentDetails } from "../../api/students.ts";
 
 function issueTitle(issue: AdvisingValidationIssue) {
     if (issue.code === "MISSING_REQUIRED_SLOT") return "Session still needed";
@@ -38,6 +39,10 @@ export function AdvisingScheduleReviewPage() {
     const [termId, setTermId] = useState<string | null>(null);
     const [issues, setIssues] = useState<AdvisingValidationIssue[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [workflowContext, setWorkflowContext] = useState<{
+        student: StudentDetails;
+        termName: string;
+    } | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -48,13 +53,17 @@ export function AdvisingScheduleReviewPage() {
                     ? await getTerm(requestedTermId)
                     : await getActiveTerm();
                 if (!term) throw new Error("No active academic term is configured.");
-                const details = await getAdvisingScheduleDetails(studentId, term._id);
+                const [details, student] = await Promise.all([
+                    getAdvisingScheduleDetails(studentId, term._id),
+                    getStudentById(studentId),
+                ]);
                 if (!details)
                     throw new Error("No advising draft exists for this student and term.");
                 const result = await validateAdvisingSchedule(studentId, term._id);
                 if (!cancelled) {
                     setTermId(term._id);
                     setIssues(result.issues);
+                    setWorkflowContext({ student, termName: term.name });
                 }
             } catch (reason) {
                 if (!cancelled)
@@ -77,6 +86,10 @@ export function AdvisingScheduleReviewPage() {
         <Stack gap="lg">
             <AdvisingScheduleWorkflowHeader
                 studentId={studentId ?? ""}
+                studentName={workflowContext?.student.fullName}
+                major={workflowContext?.student.major}
+                semester={workflowContext?.student.currentSemester}
+                termName={workflowContext?.termName}
                 step={3}
                 backTo={slotsPath}
             />
