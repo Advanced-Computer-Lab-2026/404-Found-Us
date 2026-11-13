@@ -18,17 +18,17 @@ import { getMandatoryCourseCandidates, type MandatoryCourseCandidate } from "../
 interface MandatoryCoursesCardProps {
     studentId: string;
     selectedCourseIds?: string[];
-    addingCourseId: string | null;
-    selectionDisabled: boolean;
-    onAdd: (courseId: string) => void;
+    addingCourseId?: string | null;
+    selectionDisabled?: boolean;
+    onAdd?: (courseId: string) => void;
     layout?: "card" | "table";
 }
 
 export function MandatoryCoursesCard({
     studentId,
     selectedCourseIds = [],
-    addingCourseId,
-    selectionDisabled,
+    addingCourseId = null,
+    selectionDisabled = true,
     onAdd,
     layout = "card",
 }: MandatoryCoursesCardProps) {
@@ -146,6 +146,8 @@ export function MandatoryCoursesCard({
     }
 
     function courseAction(course: MandatoryCourseCandidate) {
+        if (!onAdd) return null;
+
         const selected = selectedIds.has(course.courseId);
 
         return (
@@ -227,8 +229,10 @@ export function MandatoryCoursesCard({
                         <Table.Thead>
                             <Table.Tr>
                                 <Table.Th>Course</Table.Th>
-                                <Table.Th ta="right">Credit hrs</Table.Th>
-                                <Table.Th ta="right">Action</Table.Th>
+                                <Table.Th ta="right">
+                                    Credit hrs
+                                </Table.Th>
+                                {onAdd && <Table.Th ta="right">Action</Table.Th>}
                             </Table.Tr>
                         </Table.Thead>
 
@@ -259,7 +263,11 @@ export function MandatoryCoursesCard({
                                         <Text fw={600}>{course.creditHours}</Text>
                                     </Table.Td>
 
-                                    <Table.Td ta="right">{courseAction(course)}</Table.Td>
+                                    {onAdd && (
+                                        <Table.Td ta="right">
+                                            {courseAction(course)}
+                                        </Table.Td>
+                                    )}
                                 </Table.Tr>
                             ))}
                         </Table.Tbody>

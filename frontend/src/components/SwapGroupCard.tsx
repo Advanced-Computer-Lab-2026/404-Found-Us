@@ -111,16 +111,16 @@ function plural(count: number, noun: string): string {
 /** One eligible destination group: its identity, capacity, and full week. */
 export function SwapGroupCard({
     group,
-    requested,
-    requesting,
+    selected,
+    selecting,
     deadlinePassed = false,
-    onRequest,
+    onToggle,
 }: {
     group: EligibleGroup;
-    requested: boolean;
-    requesting: boolean;
+    selected: boolean;
+    selecting?: boolean;
     deadlinePassed?: boolean;
-    onRequest: () => void;
+    onToggle: () => void;
 }) {
     const { lecture, tutorial, lab } = group.sessionCounts;
 
@@ -154,16 +154,16 @@ export function SwapGroupCard({
                         </Badge>
                         <Button
                             color="brand"
-                            variant={requested ? "light" : "filled"}
-                            loading={requesting}
-                            disabled={requested || !group.hasSpace || deadlinePassed}
-                            onClick={onRequest}
+                            variant={selected ? "light" : "filled"}
+                            loading={selecting}
+                            disabled={!group.hasSpace || deadlinePassed}
+                            onClick={onToggle}
                         >
-                            {requested
-                                ? "Request sent"
+                            {selected
+                                ? "Selected"
                                 : deadlinePassed
                                   ? "Swap deadline passed"
-                                  : "Request this group"}
+                                  : "Select group"}
                         </Button>
                     </Group>
                 </Group>

@@ -1,6 +1,13 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+    useCallback,
+    useEffect,
+    useLayoutEffect,
+    useMemo,
+    useRef,
+    useState,
+} from "react";
 
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 import { useNavigate } from "react-router";
 
@@ -16,7 +23,6 @@ import {
     Pagination,
     Paper,
     Select,
-    SimpleGrid,
     Stack,
     Text,
     TextInput,
@@ -29,10 +35,7 @@ import {
     IconChevronDown,
     IconChevronRight,
     IconCircleCheck,
-    IconClock,
-    IconHourglass,
     IconSearch,
-    IconUsers,
 } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -54,15 +57,33 @@ interface StudentRowData extends AdvisingStudent {
     advisingReasons?: AdvisingStudentDetails["advisingReasons"];
 }
 
-type QuickFilter = "all" | "needs" | "progress";
+// Which students the list shows: only those assigned to me, or everyone.
+type StudentScope = "mine" | "all";
+
+// The list endpoint sends the populated advisor as { _id, ... } rather than
+// the { id, ... } its type declares, so accept either.
+function advisorIdOf(student: StudentRowData): string | undefined {
+    const advisor = student.assignedAdvisor as
+        | (StudentRowData["assignedAdvisor"] & { _id?: string })
+        | null;
+    return advisor?.id ?? advisor?._id;
+}
 
 /*
  * Shared columns for BOTH the header and student rows.
  */
 const studentTableColumns =
-    "minmax(210px, 2fr) 100px 120px minmax(120px, 1.2fr) minmax(130px, 1.1fr) 220px 100px 24px";
+    "minmax(220px, 2fr) 110px 130px minmax(130px, 1.2fr) minmax(140px, 1.1fr) 250px 110px 24px";
 
-const ROWS_PER_PAGE_OPTIONS = ["8", "16", "24", "50"];
+/*
+ * Rows and the header have fixed heights, so the number of rows that fit
+ * on screen can be worked out before they render and never jumps around.
+ */
+const HEADER_HEIGHT = 48;
+const ROW_HEIGHT = 78;
+// Room kept under the table for the pager, the card padding and the page margin.
+const FOOTER_RESERVE = 112;
+const MIN_ROWS = 3;
 
 /*
  * TODO: replace with the real pending-request types once the backend
@@ -102,9 +123,6 @@ export function AdvisingStudentsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const [myStudentsCount, setMyStudentsCount] = useState(0);
-    const [myStudentsLoading, setMyStudentsLoading] = useState(true);
-
     const [search, setSearch] = useState("");
     const [advisor, setAdvisor] = useState<string | null>(null);
     const [major, setMajor] = useState<string | null>(null);
@@ -118,8 +136,34 @@ export function AdvisingStudentsPage() {
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
 
     // New: quick-filter pills + pagination (client side)
-    const [quickFilter, setQuickFilter] = useState<QuickFilter>("all");
-    const [rowsPerPage, setRowsPerPage] = useState("8");
+    const [scope, setScope] = useState<StudentScope>("mine");
+
+    // How many rows fit between the top of the table and the bottom of the
+    // window, so the whole page (pager included) is visible without scrolling.
+    const tableRef = useRef<HTMLDivElement>(null);
+    const [fitRows, setFitRows] = useState(8);
+
+    useLayoutEffect(() => {
+        function measure() {
+            const table = tableRef.current;
+            if (!table) return;
+            const tableTop = table.getBoundingClientRect().top + window.scrollY;
+            const available =
+                window.innerHeight - tableTop - HEADER_HEIGHT - FOOTER_RESERVE;
+            setFitRows(Math.max(MIN_ROWS, Math.floor(available / ROW_HEIGHT)));
+        }
+
+        measure();
+        // The filters above the table can change height (wrapping, the
+        // "Clear filters" button), which moves the table down.
+        const observer = new ResizeObserver(measure);
+        observer.observe(document.body);
+        window.addEventListener("resize", measure);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    }, []);
 
     // Page resets to 1 automatically whenever any filter changes: the
     // stored page only counts while the filters are the same as when it
@@ -131,8 +175,7 @@ export function AdvisingStudentsPage() {
         advisingReason,
         scheduleStatus,
         pendingRequestType,
-        quickFilter,
-        rowsPerPage,
+        scope,
     ]);
     const [pageState, setPageState] = useState({ key: "", page: 1 });
     const page = pageState.key === filterKey ? pageState.page : 1;
@@ -252,19 +295,18 @@ export function AdvisingStudentsPage() {
         }));
     }, [advisors, myId]);
 
-    /* Quick filter pills + pagination */
-    const quickFilteredStudents = useMemo(() => {
-        switch (quickFilter) {
-            case "needs":
-                return students.filter(isNeedsAction);
-            case "progress":
-                return students.filter(isInProgress);
-            default:
-                return students;
-        }
-    }, [students, quickFilter]);
+    /* My students / all students + pagination */
+    const myStudents = useMemo(
+        () =>
+            myId
+                ? students.filter((student) => advisorIdOf(student) === myId)
+                : [],
+        [students, myId],
+    );
+    const quickFilteredStudents = scope === "mine" ? myStudents : students;
 
-    const perPage = Number(rowsPerPage);
+    // Always as many rows as fit on screen; the rest go to the next pages.
+    const perPage = fitRows;
     const totalRows = quickFilteredStudents.length;
     const totalPages = Math.max(1, Math.ceil(totalRows / perPage));
     const currentPage = Math.min(page, totalPages);
@@ -284,7 +326,7 @@ export function AdvisingStudentsPage() {
         setAdvisingReason(null);
         setScheduleStatus(null);
         setPendingRequestType(null);
-        setQuickFilter("all");
+        setScope("mine");
     }
 
     const hasFilters =
@@ -294,7 +336,7 @@ export function AdvisingStudentsPage() {
         advisingReason !== null ||
         scheduleStatus !== null ||
         pendingRequestType !== null ||
-        quickFilter !== "all";
+        scope !== "mine";
 
     return (
         <Stack gap={24}>
@@ -446,9 +488,9 @@ export function AdvisingStudentsPage() {
                     <Flex justify="space-between" align="flex-start" gap={12} wrap="wrap">
                         <Group gap={10}>
                             <FilterPill
-                                label={`All (${students.length})`}
-                                active={quickFilter === "all"}
-                                onClick={() => setQuickFilter("all")}
+                                label={`My students (${myStudents.length})`}
+                                active={scope === "mine"}
+                                onClick={() => setScope("mine")}
                             />
                             <FilterPill
                                 label={`Needs My Action (${needsActionCount})`}
@@ -459,6 +501,9 @@ export function AdvisingStudentsPage() {
                                 label={`In Progress (${inProgressCount})`}
                                 active={quickFilter === "progress"}
                                 onClick={() => setQuickFilter("progress")}
+                                label={`All students (${students.length})`}
+                                active={scope === "all"}
+                                onClick={() => setScope("all")}
                             />
                         </Group>
 
@@ -489,6 +534,7 @@ export function AdvisingStudentsPage() {
 
                     {/* Inner table */}
                     <Box
+                        ref={tableRef}
                         style={{
                             border: "1px solid var(--mantine-color-gray-2)",
                             borderRadius: 18,
@@ -728,7 +774,7 @@ function FilterSelect({
 }
 
 /* -------------------------------------------------------------------------- */
-/* Quick filter pill                                                          */
+/* Scope pill                                                                 */
 /* -------------------------------------------------------------------------- */
 
 function FilterPill({
@@ -768,7 +814,7 @@ function StudentsTableHeader() {
     return (
         <Box
             px="lg"
-            py={14}
+            h={HEADER_HEIGHT}
             bg="gray.0"
             style={{
                 borderBottom: "1px solid var(--mantine-color-gray-2)",
@@ -827,7 +873,7 @@ function StudentRow({
     return (
         <Box
             px="lg"
-            py={13}
+            h={ROW_HEIGHT}
             style={{
                 borderBottom: last ? undefined : "1px solid var(--mantine-color-gray-2)",
                 cursor: "pointer",
@@ -841,8 +887,8 @@ function StudentRow({
             {/* Student */}
             <Flex align="center" gap={12} style={{ minWidth: 0 }}>
                 <Flex
-                    w={42}
-                    h={42}
+                    w={44}
+                    h={44}
                     align="center"
                     justify="center"
                     style={{
@@ -851,24 +897,24 @@ function StudentRow({
                         flexShrink: 0,
                     }}
                 >
-                    <Text fw={500} fz={14} c="brand">
+                    <Text fw={600} fz={15} c="brand">
                         {initials}
                     </Text>
                 </Flex>
 
                 <Box miw={0} style={{ overflow: "hidden" }}>
-                    <Text fw={600} fz={14} truncate>
+                    <Text fw={600} fz={16} truncate>
                         {student.fullName}
                     </Text>
 
-                    <Text fz={12} c="dimmed" mt={2} truncate>
+                    <Text fz={14} c="dimmed" mt={2} truncate>
                         {student.email}
                     </Text>
                 </Box>
             </Flex>
 
             {/* Student ID */}
-            <Text fz={13} fw={500}>
+            <Text fz={15} fw={500}>
                 {student.studentId}
             </Text>
 
@@ -878,10 +924,10 @@ function StudentRow({
             </Text>
 
             {/* Advising reason */}
-            <Text fz={13} c="dark.6" truncate>
+            <Text fz={15} c="dark.6" truncate>
                 {reasons[0] ?? "—"}
                 {reasons.length > 1 && (
-                    <Text component="span" fz={12} c="dimmed">
+                    <Text component="span" fz={14} c="dimmed">
                         {" "}
                         +{reasons.length - 1}
                     </Text>
@@ -889,7 +935,7 @@ function StudentRow({
             </Text>
 
             {/* Advisor */}
-            <Text fz={13} c="dimmed" truncate>
+            <Text fz={15} c="dimmed" truncate>
                 {student.assignedAdvisor?.fullName ?? "Unassigned"}
             </Text>
 

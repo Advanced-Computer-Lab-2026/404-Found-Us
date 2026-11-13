@@ -66,7 +66,7 @@ const rows: Row[] = [
     ["CSEN 503", "Introduction to Communication Networks", 4, "core", "Common", 5, "Winter", ["CSEN 301"], [2, 2, 0]],
     ["CSEN 605", "Digital System Design", 4, "core", "Common", 5, "Winter", [], [2, 2, 0]],
     ["CSEN 502", "Theory of Computation", 6, "core", "CSEN", 5, "Winter", ["CSEN 202"], [4, 2, 0]],
-    ["DMET 502", "Computer Graphics", 6, "core", "DMET", 5, "Winter", ["CSEN 202", "CSEN 301"], [2, 2, 2]],
+    ["DMET 502", "Computer Graphics", 6, "core", "Common", 5, "Winter", ["CSEN 202", "CSEN 301"], [2, 2, 2]],
     // 6th semester
     ["CSEN 601", "Computer System Architecture", 6, "core", "Common", 6, "Spring", ["ELCT 201", "CSIS 402"], [2, 2, 2]],
     ["CSEN 602", "Operating Systems", 4, "core", "Common", 6, "Spring", ["CSEN 301"], [2, 2, 0]],
@@ -86,7 +86,7 @@ const rows: Row[] = [
     ["DMET 704", "Multimedia & Networking", 4, "core", "DMET", 7, "Winter", ["CSEN 503"], [2, 2, 0]],
     ["DMET 706", "Advanced Media Lab", 4, "core", "DMET", 7, "Winter", [], [0, 0, 4]],
     // 9th semester
-    ["DMET 901", "Computer Vision", 4, "core", "DMET", 9, "Winter", ["DMET 502"], [2, 2, 0]],
+    ["DMET 901", "Computer Vision", 4, "core", "Common", 9, "Winter", ["DMET 502"], [2, 2, 0]],
     ["CSEN 901", "Artificial Intelligence", 4, "core", "CSEN", 9, "Winter", ["CSEN 301"], [2, 2, 0]],
     ["CSEN 903", "Advanced Computer Lab", 4, "core", "CSEN", 9, "Winter", [], [0, 0, 4]],
     ["ELEC 9-I", "Elective I", 4, "elective", "CSEN/DMET", 9, "Winter", [], [2, 2, 0]],

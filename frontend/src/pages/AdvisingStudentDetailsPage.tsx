@@ -13,7 +13,6 @@ import {
     Paper,
     Stack,
     Text,
-    Tooltip,
 } from "@mantine/core";
 
 import {
@@ -160,13 +159,6 @@ export function AdvisingStudentDetailsPage() {
                                 )}/schedule`,
                             )
                         }
-                        onViewAcademicHistory={() =>
-                            navigate(
-                                `/advising-students/${encodeURIComponent(
-                                    student.studentId,
-                                )}/academic-history`,
-                            )
-                        }
                     />
 
                     <Box
@@ -202,11 +194,9 @@ export function AdvisingStudentDetailsPage() {
 function ProfileCard({
     student,
     onCreateSchedule,
-    onViewAcademicHistory,
 }: {
     student: AdvisingStudentDetails;
     onCreateSchedule: () => void;
-    onViewAcademicHistory: () => void;
 }) {
     const initials = student.fullName
         .trim()

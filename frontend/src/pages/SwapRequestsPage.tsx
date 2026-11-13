@@ -56,7 +56,7 @@ export function SwapRequestsPage() {
                             <Table.Tr>
                                 <Table.Th>Student</Table.Th>
                                 <Table.Th>From</Table.Th>
-                                <Table.Th>To</Table.Th>
+                                <Table.Th>Requested groups</Table.Th>
                                 <Table.Th>Courses</Table.Th>
                             </Table.Tr>
                         </Table.Thead>
@@ -72,7 +72,16 @@ export function SwapRequestsPage() {
                                         </Text>
                                     </Table.Td>
                                     <Table.Td>{request.fromGroup}</Table.Td>
-                                    <Table.Td>{request.toGroup}</Table.Td>
+                                    <Table.Td>
+                                        {(request.desiredGroups?.length
+                                            ? request.desiredGroups
+                                            : [request.toGroup]
+                                        ).map((group) => (
+                                            <Badge key={group} variant="light" color="brand" mr={6}>
+                                                {group}
+                                            </Badge>
+                                        ))}
+                                    </Table.Td>
                                     <Table.Td>
                                         {request.courseCodes.map((code) => (
                                             <Badge key={code} variant="light" mr={6}>
