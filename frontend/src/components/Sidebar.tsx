@@ -14,6 +14,7 @@ import {
     IconSchool,
     IconCalendar,
     IconCalendarShare,
+    IconLayoutDashboard,
     IconBook,
     IconArrowsLeftRight,
     IconCertificate,
