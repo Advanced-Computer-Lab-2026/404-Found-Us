@@ -103,26 +103,18 @@ async function getAdditionalCourseOptions(
     selectedCourses: readonly {
         course: mongoose.Types.ObjectId;
     }[],
+    session?: mongoose.ClientSession,
 ) {
-    const [records, approvedRemovals, offerings] = await Promise.all([
-        AcademicRecord.find({ student: studentId })
-            .select("course status")
-            .lean(),
-
-        MandatoryCourseRemovalRequest.find({
-            student: studentId,
-            status: "Approved",
-        })
-            .select("course")
-            .lean(),
-
-        CourseOffering.find({
-            term: termId,
-            isPublished: true,
-        })
-            .select("course isPublished eligibleGroups")
-            .lean(),
-    ]);
+    const records = await AcademicRecord.find({ student: studentId })
+        .select("course status").session(session ?? null).lean();
+    const approvedRemovals = await MandatoryCourseRemovalRequest.find({
+        student: studentId,
+        status: "Approved",
+    }).select("course").session(session ?? null).lean();
+    const offerings = await CourseOffering.find({
+        term: termId,
+        isPublished: true,
+    }).select("course isPublished eligibleGroups").session(session ?? null).lean();
 
     const resolvedIds = new Set(
         records
@@ -152,6 +144,17 @@ async function getAdditionalCourseOptions(
             .map((record) => record.course.toString()),
     );
 
+    const mandatoryReasons = new Map<string, "failed" | "unattended">();
+    for (const record of records) {
+        const id = record.course.toString();
+        if (!mandatoryCandidateIds.has(id)) continue;
+        if (record.status === "failed") {
+            mandatoryReasons.set(id, "failed");
+        } else if (record.status === "unattended" && !mandatoryReasons.has(id)) {
+            mandatoryReasons.set(id, "unattended");
+        }
+    }
+
     const completedCourses = await Course.find({
         _id: {
             $in: records
@@ -160,6 +163,7 @@ async function getAdditionalCourseOptions(
         },
     })
         .select("courseCode")
+        .session(session ?? null)
         .lean();
 
     const selectedIds = new Set(
@@ -179,6 +183,7 @@ async function getAdditionalCourseOptions(
     _id: { $in: offerings.map((offering) => offering.course) },
 })
     .sort({ recommendedSemester: 1, courseCode: 1 })
+    .session(session ?? null)
     .lean();
 
     const context: EligibilityContext = {
@@ -205,6 +210,45 @@ async function getAdditionalCourseOptions(
     return {
         eligibleCourses,
         unselectedMandatoryCourseIds,
+        mandatoryReasons,
+    };
+}
+
+class DraftSaveError extends Error {
+    readonly status: number;
+
+    constructor(status: number, message: string) {
+        super(message);
+        this.status = status;
+    }
+}
+
+function isCourseIdList(value: unknown): value is string[] {
+    return Array.isArray(value) && value.every(
+        (id) => typeof id === "string" && mongoose.isObjectIdOrHexString(id),
+    );
+}
+
+function getCreditDetails(
+    courses: readonly { creditHours: number }[],
+    semester: number | undefined,
+    gpa: number | undefined,
+) {
+    const selectedHours = courses.reduce((total, course) => total + course.creditHours, 0);
+    const validProfile = semester !== undefined && gpa !== undefined &&
+        Number.isInteger(semester) && semester >= 3 && semester <= 10 &&
+        Number.isFinite(gpa) && gpa >= 0.7 && gpa <= 5;
+    const allowance = validProfile ? calculateCreditAllowance(semester, gpa) : null;
+
+    return {
+        creditSummary: {
+            selectedHours,
+            standardHours: allowance?.standardHours ?? null,
+            baseAllowedHours: allowance?.allowedHours ?? null,
+            isOnProbation: allowance?.isOnProbation ?? null,
+        },
+        creditAllowanceError: validProfile ? null :
+            "A valid semester and GPA are required to calculate the credit allowance.",
     };
 }
 
@@ -398,44 +442,241 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 return;
             }
 
-            const selectedHours = [
-    ...schedule.mandatoryCourses,
-    ...schedule.additionalCourses,
-].reduce((total, course) => total + course.creditHours, 0);
-
-const semester = student.student?.currentSemester;
-const gpa = student.student?.gpa;
-
-let creditAllowance = null;
-let creditAllowanceError: string | null = null;
-
-if (
-    semester === undefined ||
-    gpa === undefined ||
-    !Number.isInteger(semester) ||
-    semester < 3 ||
-    semester > 10 ||
-    !Number.isFinite(gpa) ||
-    gpa < 0.7 ||
-    gpa > 5
-) {
-    creditAllowanceError =
-        "A valid semester and GPA are required to calculate the credit allowance.";
-} else {
-    creditAllowance = calculateCreditAllowance(semester, gpa);
-}
-
-res.json({
-    schedule,
-    creditSummary: {
-        selectedHours,
-        standardHours: creditAllowance?.standardHours ?? null,
-        baseAllowedHours: creditAllowance?.allowedHours ?? null,
-        isOnProbation: creditAllowance?.isOnProbation ?? null,
-    },
-    creditAllowanceError,
-});
+            res.json({
+                schedule,
+                ...getCreditDetails(
+                    [...schedule.mandatoryCourses, ...schedule.additionalCourses],
+                    student.student?.currentSemester,
+                    student.student?.gpa,
+                ),
+            });
         } catch (error) {
+            next(error);
+        }
+    },
+);
+
+// Req 74: Explicitly save the complete course selection in one transaction.
+advisingScheduleRouter.post<{ studentId: string }>(
+    "/:studentId/draft-courses",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const staff = req.user;
+            if (!staff || (staff.role !== "Advisor" && staff.role !== "Coordinator")) {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { termId, expectedUpdatedAt, mandatoryCourseIds, additionalCourseIds } = req.body ?? {};
+            if (
+                typeof termId !== "string" || !mongoose.isObjectIdOrHexString(termId) ||
+                typeof expectedUpdatedAt !== "string" ||
+                !Number.isFinite(Date.parse(expectedUpdatedAt)) ||
+                !isCourseIdList(mandatoryCourseIds) || !isCourseIdList(additionalCourseIds)
+            ) {
+                res.status(400).json({
+                    error: "A valid termId, expectedUpdatedAt and both course-ID arrays are required",
+                });
+                return;
+            }
+
+            const mandatoryIds = mandatoryCourseIds.map((id) => new mongoose.Types.ObjectId(id).toHexString());
+            const additionalIds = additionalCourseIds.map((id) => new mongoose.Types.ObjectId(id).toHexString());
+            const selectedIds = new Set([...mandatoryIds, ...additionalIds]);
+            if (selectedIds.size !== mandatoryIds.length + additionalIds.length) {
+                res.status(400).json({ error: "Each course can be selected only once" });
+                return;
+            }
+
+            const result = await mongoose.connection.transaction(async (session) => {
+                const student = await User.findOne({
+                    role: "Advising Student",
+                    "student.studentId": req.params.studentId.trim(),
+                }).select("_id student.major student.currentSemester student.gpa").session(session);
+                if (!student?.student) {
+                    throw new DraftSaveError(404, "Advising student not found");
+                }
+
+                const term = await AcademicTerm.findById(termId)
+                    .select("_id season isActive").session(session);
+                if (!term) throw new DraftSaveError(404, "Academic term not found");
+                if (!term.isActive) {
+                    throw new DraftSaveError(409, "Only schedules for the active term can be edited");
+                }
+                if (!term.season) {
+                    throw new DraftSaveError(409, "The selected term has no season configured");
+                }
+
+                const schedule = await AdvisingSchedule.findOne({
+                    studentId: student._id,
+                    termId: term._id,
+                }).session(session);
+                if (!schedule) throw new DraftSaveError(404, "Create a draft schedule first");
+                if (schedule.status !== "draft") {
+                    throw new DraftSaveError(409, "Only draft schedules can be edited");
+                }
+                if (schedule.updatedAt.getTime() !== Date.parse(expectedUpdatedAt)) {
+                    throw new DraftSaveError(409,
+                        "This draft changed since you opened it. Refresh the page before saving again.");
+                }
+
+                const snapshot = schedule.toObject();
+                // Pass no selected courses so eligibility includes courses being retained.
+                const options = await getAdditionalCourseOptions(
+                    student._id, student.student, term._id, term.season, [], session,
+                );
+                const selectedMandatoryIds = new Set(mandatoryIds);
+                const missingMandatoryIds = [...options.mandatoryReasons.keys()]
+                    .filter((id) => !selectedMandatoryIds.has(id));
+                const previousAdditionalIds = new Set(
+                    snapshot.additionalCourses.map((course) => course.course.toString()),
+                );
+                const newAdditionalIds = additionalIds.filter((id) => !previousAdditionalIds.has(id));
+                // An incomplete draft may keep its existing additional courses.
+                // Only newly added additional courses require all mandatory courses.
+                if (newAdditionalIds.length > 0 && missingMandatoryIds.length > 0) {
+                    throw new DraftSaveError(409,
+                        "Select all mandatory courses before adding additional courses");
+                }
+
+                const eligibleAdditionalIds = new Set(
+                    options.eligibleCourses.map((course) => course._id.toString()),
+                );
+                if (newAdditionalIds.some((id) => !eligibleAdditionalIds.has(id))) {
+                    throw new DraftSaveError(400,
+                        "An additional course is no longer eligible for this student and term");
+                }
+                // Reclassification cannot turn a mandatory obligation into an additional course.
+                if (additionalIds.some((id) => options.mandatoryReasons.has(id))) {
+                    throw new DraftSaveError(400,
+                        "A mandatory course must be selected in the mandatory list");
+                }
+
+                const courses = await Course.find({ _id: { $in: [...selectedIds] } }).session(session);
+                const coursesById = new Map(courses.map((course) => [course._id.toString(), course]));
+                if (courses.length !== selectedIds.size) {
+                    throw new DraftSaveError(400, "A selected course no longer exists");
+                }
+
+                const now = new Date();
+                const mandatoryCourses = mandatoryIds.map((id) => {
+                    const course = coursesById.get(id);
+                    const mandatoryReason = options.mandatoryReasons.get(id);
+                    if (!course || !mandatoryReason) {
+                        throw new DraftSaveError(400,
+                            "A selected course is no longer a mandatory-course candidate");
+                    }
+                    const previous = snapshot.mandatoryCourses.find((entry) => entry.course.toString() === id);
+                    return {
+                        ...(previous ?? {
+                            course: course._id,
+                            courseCode: course.courseCode,
+                            courseName: course.courseName,
+                            creditHours: course.creditHours,
+                            addedBy: staff._id,
+                            addedAt: now,
+                        }),
+                        mandatoryReason,
+                    };
+                });
+                const additionalCourses = additionalIds.map((id) => {
+                    const course = coursesById.get(id);
+                    if (!course) throw new DraftSaveError(400, "Course not found");
+                    const previous = snapshot.additionalCourses.find((entry) => entry.course.toString() === id);
+                    return previous ?? {
+                        course: course._id,
+                        courseCode: course.courseCode,
+                        courseName: course.courseName,
+                        creditHours: course.creditHours,
+                        addedBy: staff._id,
+                        addedAt: now,
+                    };
+                });
+                const selectedCourses = [...mandatoryCourses, ...additionalCourses];
+                if (selectedCourses.some((course) => !Number.isFinite(course.creditHours) || course.creditHours < 0)) {
+                    throw new DraftSaveError(409, "A selected course has invalid credit hours");
+                }
+                const creditDetails = getCreditDetails(
+                    selectedCourses, student.student.currentSemester, student.student.gpa,
+                );
+                const previousIds = new Set([
+                    ...snapshot.mandatoryCourses, ...snapshot.additionalCourses,
+                ].map((course) => course.course.toString()));
+                const hasNewCourses = [...selectedIds].some((id) => !previousIds.has(id));
+                const allowedHours = creditDetails.creditSummary.baseAllowedHours;
+                if (hasNewCourses && (allowedHours === null || creditDetails.creditAllowanceError)) {
+                    throw new DraftSaveError(409,
+                        "A valid semester and GPA are required before adding courses");
+                }
+                if (hasNewCourses && allowedHours !== null && creditDetails.creditSummary.selectedHours > allowedHours) {
+                    throw new DraftSaveError(409,
+                        "The selected courses exceed the student's base credit allowance");
+                }
+
+                const removedSlots = snapshot.selectedSlots.filter(
+                    (slot) => !selectedIds.has(slot.course.toString()),
+                );
+                const selectedSlots = snapshot.selectedSlots.filter(
+                    (slot) => selectedIds.has(slot.course.toString()),
+                );
+                schedule.set({ mandatoryCourses, additionalCourses, selectedSlots });
+                await schedule.validate();
+
+                // Release each removed reservation once, in the same transaction as the draft.
+                const releasedSlots = new Set<string>();
+                for (const slot of removedSlots) {
+                    const key = `${slot.offering}:${slot.slotId}`;
+                    if (releasedSlots.has(key)) continue;
+                    const release = await CourseOffering.updateOne(
+                        {
+                            _id: slot.offering,
+                            term: term._id,
+                            course: slot.course,
+                            slots: { $elemMatch: { id: slot.slotId, assignedCount: { $gte: 1 } } },
+                        },
+                        { $inc: { "slots.$.assignedCount": -1 } },
+                        { session },
+                    );
+                    if (release.modifiedCount !== 1) {
+                        throw new DraftSaveError(409,
+                            "A removed course's seat reservation could not be released. Refresh and try again.");
+                    }
+                    releasedSlots.add(key);
+                }
+
+                const mandatoryChanged = snapshot.mandatoryCourses.length !== mandatoryIds.length ||
+                    snapshot.mandatoryCourses.some((course) => !selectedMandatoryIds.has(course.course.toString()));
+                const updatedSchedule = await AdvisingSchedule.findOneAndUpdate(
+                    {
+                        _id: schedule._id,
+                        status: "draft",
+                        updatedAt: snapshot.updatedAt,
+                        __v: snapshot.__v,
+                        mandatoryCourses: snapshot.mandatoryCourses,
+                        additionalCourses: snapshot.additionalCourses,
+                        selectedSlots: snapshot.selectedSlots,
+                    },
+                    {
+                        $set: { mandatoryCourses, additionalCourses, selectedSlots, lastEditedBy: staff._id },
+                        ...(mandatoryChanged ? { $unset: { mandatoryConfirmedAt: 1 } } : {}),
+                        $inc: { __v: 1 },
+                    },
+                    { new: true, runValidators: true, session },
+                );
+                if (!updatedSchedule) {
+                    throw new DraftSaveError(409,
+                        "The draft changed while saving. Refresh the page and try again.");
+                }
+                return { schedule: updatedSchedule, ...creditDetails };
+            });
+
+            res.json(result);
+        } catch (error) {
+            if (error instanceof DraftSaveError) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
             next(error);
         }
     },

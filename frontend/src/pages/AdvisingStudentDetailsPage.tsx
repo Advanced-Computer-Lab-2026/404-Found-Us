@@ -173,7 +173,13 @@ export function AdvisingStudentDetailsPage() {
                                 gridColumn: "9 / 13",
                             }}
                         >
-                            <MandatoryCoursesCard studentId={student.studentId} />
+                            <MandatoryCoursesCard
+    studentId={student.studentId}
+    layout="card"
+    addingCourseId={null}
+    selectionDisabled={true}
+    onAdd={() => {}}
+/>
                         </Box>
                     </Box>
 

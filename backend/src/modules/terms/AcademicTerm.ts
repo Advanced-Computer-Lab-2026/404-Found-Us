@@ -4,7 +4,6 @@ import { Term as TermData, TERM_SEASONS, type TermSeason } from "@404-found-us/s
 export { TERM_SEASONS, type TermSeason };
 
 export interface ITerm extends TermData {
-    isCurrent?: boolean;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -24,16 +23,11 @@ const TermSchema = new Schema<ITerm>({
     advisingDeadline: { type: Date },
     swapDeadline: { type: Date },
     isActive: { type: Boolean, default: false },
-    isCurrent: { type: Boolean, default: false },
 }, { timestamps: true });
 
 TermSchema.index(
     { isActive: 1 },
     { unique: true, partialFilterExpression: { isActive: true } }
-);
-TermSchema.index(
-    { isCurrent: 1 },
-    { unique: true, partialFilterExpression: { isCurrent: true } }
 );
 TermSchema.index({ academicYear: 1, season: 1 }, { unique: true, sparse: true });
 
@@ -54,12 +48,11 @@ TermSchema.pre("validate", function (this: HydratedDocument<ITerm>) {
 });
 
 TermSchema.pre("save", async function (this: HydratedDocument<ITerm>) {
-    if (this.isActive || this.isCurrent) {
-        this.isActive = true;
-        this.isCurrent = true;
+    // Only one term can be active at a time.
+    if (this.isActive) {
         await mongoose.model<ITerm>("AcademicTerm").updateMany(
-            { _id: { $ne: this._id }, $or: [{ isActive: true }, { isCurrent: true }] },
-            { $set: { isActive: false, isCurrent: false } }
+            { _id: { $ne: this._id }, isActive: true },
+            { $set: { isActive: false } }
         );
     }
 });

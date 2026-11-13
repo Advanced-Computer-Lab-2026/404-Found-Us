@@ -24,6 +24,8 @@ export interface INotification {
     isRead: boolean;
     readAt?: Date;
     dedupeKey?: string;
+    // Set when the same reminder was also sent by email (Req 121), so it is emailed once.
+    emailedAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -75,6 +77,9 @@ const notificationSchema = new mongoose.Schema<INotification>(
             type: String,
             sparse: true,
             index: true,
+        },
+        emailedAt: {
+            type: Date,
         },
     },
     { timestamps: true },
