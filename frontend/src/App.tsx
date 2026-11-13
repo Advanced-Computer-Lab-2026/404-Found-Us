@@ -14,10 +14,13 @@ import { SchedulePage } from "./pages/SchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
 import { TranscriptPage } from "./pages/TranscriptPage.tsx";
+import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
+import { OpenSwapRequestsPage } from "./pages/OpenSwapRequestsPage.tsx";
+import { MySwapRequestsPage } from "./pages/MySwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -30,6 +33,7 @@ import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
 import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
+import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -70,12 +74,18 @@ export function App() {
                         path="/advising-students/:studentId/transcript"
                         element={<TranscriptPage />}
                     />
+                    <Route
+                        path="/advising-students/:studentId/graduation-plan"
+                        element={<GraduationPlanPage />}
+                    />
                     <Route path="/schedule" element={<SchedulePage />} />
                     <Route
                         path="/advising-students/:studentId/schedule"
                         element={<SchedulePage />}
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
+                    <Route path="/available-swaps" element={<OpenSwapRequestsPage />} />
+                    <Route path="/my-swap-requests" element={<MySwapRequestsPage />} />
                     <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
@@ -88,6 +98,7 @@ export function App() {
                         element={<AdvisorAssignmentPage />}
                     />
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                    <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
                     <Route

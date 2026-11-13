@@ -141,14 +141,14 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
             name: "Winter 2025",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: false,
+            isActive: false,
         });
 
         const currentTerm = await AcademicTerm.create({
             name: "Winter 2026",
             academicYear: "2026/2027",
             season: "Winter",
-            isCurrent: true,
+            isActive: true,
         });
 
         // Older preferences: should NOT be returned
@@ -287,7 +287,7 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
                 name,
                 academicYear: "2024/2025",
                 season,
-                isCurrent: false,
+                isActive: false,
             });
 
         // Created out of order so the response order is checked

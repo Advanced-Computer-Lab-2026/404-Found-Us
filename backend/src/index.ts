@@ -1,6 +1,7 @@
 import { env } from "./config/env.js";
 import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
+import { sendAdvisingDeadlineEmails } from "./modules/notifications/notification.route.js";
 
 const mongooseConnection = await connectDB();
 const app = createApp(mongooseConnection);
@@ -9,8 +10,18 @@ const server = app.listen(env.PORT, () => {
     console.log(`Backend listening on port ${env.PORT} (${env.NODE_ENV})`);
 });
 
+// Req 121: check every 12 hours (and once now) whether advising deadline
+// reminder emails are due. Each person is emailed only once per deadline.
+const checkDeadlineEmails = () =>
+    sendAdvisingDeadlineEmails().catch((error) =>
+        console.error("[reminders] Advising deadline check failed", error),
+    );
+void checkDeadlineEmails();
+const reminderTimer = setInterval(checkDeadlineEmails, 12 * 60 * 60_000);
+
 async function shutdown(signal: string) {
     console.log(`${signal} received, shutting down`);
+    clearInterval(reminderTimer);
     server.close();
     await disconnectDB();
     process.exit(0);

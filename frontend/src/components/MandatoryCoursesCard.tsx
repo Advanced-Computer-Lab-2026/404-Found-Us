@@ -57,9 +57,9 @@ const removalTextLimit = 1000;
 interface MandatoryCoursesCardProps {
     studentId: string;
     selectedCourseIds?: string[];
-    addingCourseId: string | null;
-    selectionDisabled: boolean;
-    onAdd: (courseId: string) => void;
+    addingCourseId?: string | null;
+    selectionDisabled?: boolean;
+    onAdd?: (courseId: string) => void;
     layout?: "card" | "table";
     canRequestRemoval?: boolean;
 }
@@ -67,8 +67,8 @@ interface MandatoryCoursesCardProps {
 export function MandatoryCoursesCard({
     studentId,
     selectedCourseIds = [],
-    addingCourseId,
-    selectionDisabled,
+    addingCourseId = null,
+    selectionDisabled = true,
     onAdd,
     layout = "card",
     canRequestRemoval = false,
@@ -296,6 +296,8 @@ export function MandatoryCoursesCard({
     }
 
     function courseAction(course: MandatoryCourseCandidate) {
+        if (!onAdd) return null;
+
         const selected = selectedIds.has(course.courseId);
 
         return (
