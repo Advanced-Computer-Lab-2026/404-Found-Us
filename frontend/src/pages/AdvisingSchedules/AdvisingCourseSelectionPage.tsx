@@ -22,7 +22,6 @@ import {
     Tabs,
     Table,
     TextInput,
-    useMantineTheme,
     Flex,
 } from "@mantine/core";
 import {
@@ -126,8 +125,64 @@ function formatSavedTime(value: string): string {
 
     return `Saved ${day} at ${time}`;
 }
-export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelectionPageProps = {}) {
-    const theme = useMantineTheme();
+
+// Keep short lists natural and scroll after the first four rendered rows.
+function useFourCourseRows(rowSelector: string) {
+    const ref = useRef<HTMLDivElement>(null);
+
+    useEffect(() => {
+        const container = ref.current;
+        if (!container) return;
+
+        const resizeObserver = new ResizeObserver(measure);
+        function measure() {
+            if (!container) return;
+            const rows = Array.from(container.querySelectorAll<HTMLElement>(rowSelector));
+            const header = container.querySelector("thead");
+            const height = rows.slice(0, 4).reduce(
+                (total, row) => total + row.getBoundingClientRect().height, 0,
+            ) + (header?.getBoundingClientRect().height ?? 0);
+
+            if (height > 0) {
+                container.style.setProperty("--course-list-height", `${Math.ceil(height) + 1}px`);
+            }
+        }
+
+        function observeRows() {
+            if (!container) return;
+            resizeObserver.disconnect();
+            resizeObserver.observe(container);
+            container.querySelectorAll<HTMLElement>(rowSelector).forEach((row, index) => {
+                if (index < 4) resizeObserver.observe(row);
+            });
+            const header = container.querySelector("thead");
+            if (header) resizeObserver.observe(header);
+            measure();
+        }
+
+        const mutationObserver = new MutationObserver(observeRows);
+        mutationObserver.observe(container, { childList: true, subtree: true, characterData: true });
+        observeRows();
+        return () => {
+            resizeObserver.disconnect();
+            mutationObserver.disconnect();
+        };
+    });
+
+    return ref;
+}
+
+interface AdvisingCourseSelectionPageProps {
+    // Supply the actual slot-selection path from the router when it is available.
+    slotsPath?: string;
+}
+
+export function AdvisingCourseSelectionPage({
+    slotsPath,
+}: AdvisingCourseSelectionPageProps = {}) {
+    const availableListRef = useFourCourseRows("tbody > tr");
+    const mandatoryListRef = useFourCourseRows("tbody > tr");
+    const selectedListRef = useFourCourseRows(".selected-course-row");
     const navigate = useNavigate();
     const { user } = useAuth();
     const [savingDraft, setSavingDraft] = useState(false);
@@ -532,47 +587,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
         </Flex>
     </Stack>
 </Modal>
-            <Stack gap={6}>
-                <Button
-                    component={Link}
-                    to={`/advising-students/${encodeURIComponent(
-                        studentId ?? "",
-                    )}`}
-                    variant="subtle"
-                    color="gray"
-                    size="compact-sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    styles={{ root: { paddingLeft: 0 } }}
-                    style={{ alignSelf: "flex-start" }}
-                >
-                    Back to Student
-                </Button>
-
-                <AppHeader title="Advising schedule" subtitle="" />
-
-                {data && (
-                    <Group gap={8} align="baseline" style={{ rowGap: 2 }}>
-                        <Text fw={600} size="sm" style={{ overflowWrap: "anywhere" }}>
-                            {data.student.fullName}
-                        </Text>
-                        <Text size="sm" c="#667085" style={{ overflowWrap: "anywhere" }}>
-                            {data.student.studentId}
-                            {"major" in data.student &&
-                                typeof data.student.major === "string" && (
-                                    <> · {data.student.major === "CS"
-                                        ? "Computer Science"
-                                        : data.student.major === "DMET"
-                                          ? "Digital Media Engineering"
-                                          : data.student.major}</>
-                                )}
-                            {" · "}<span style={{ whiteSpace: "nowrap" }}>
-                                Semester {data.student.currentSemester}
-                            </span>
-                            {" · "}{data.term.name}
-                        </Text>
-                    </Group>
-                )}
-            </Stack>
+            
 
             {loading ? (
                 <Group justify="center" py={60}>
@@ -609,37 +624,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                         step={1}
                         backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
                     />
-                    {/* Stage indicator */}
-                    <Group
-                        gap="sm"
-                        pb={10}
-                        style={{
-                            borderBottom:
-                                "1px solid var(--mantine-color-gray-3)",
-                        }}
-                    >
-                        <Badge
-                            color="brand"
-                            variant="light"
-                            size="lg"
-                            radius="sm"
-                            tt="none"
-                        >
-                            1 · Courses
-                        </Badge>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="#667085">
-                            2 · Slots
-                        </Text>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="#667085">
-                            3 · Review
-                        </Text>
-                    </Group>
+                    
 
                     {isReadOnly && (
                         <Alert color="blue" title="Read-only schedule">
@@ -650,28 +635,45 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                     )}
 
                     <style>{`
-                        /* Cap only the lists, leaving controls outside their scroll areas.
-                           The mandatory table lives in MandatoryCoursesCard, so scope
-                           its table wrapper here without changing that component. */
-                        @media (min-width: ${theme.breakpoints.lg}) {
-                            .advising-course-selection .available-course-scroll,
-                            .advising-course-selection .mandatory-course-list div:has(> table) {
-                                max-height: min(420px, 50dvh);
-                                overflow-y: auto;
-                                scrollbar-gutter: stable;
-                            }
-                            .advising-course-selection .selected-course-scroll {
-                                max-height: min(300px, 35dvh);
-                                overflow-y: auto;
-                                scrollbar-gutter: stable;
-                            }
-                            .advising-course-selection .available-course-scroll thead,
-                            .advising-course-selection .mandatory-course-list thead {
-                                position: sticky;
-                                top: 0;
-                                z-index: 1;
-                                background: #f7f9fc;
-                            }
+                        .advising-course-selection .available-course-scroll,
+                        .advising-course-selection .mandatory-course-list div:has(> table),
+                        .advising-course-selection .selected-course-scroll {
+                            max-height: var(--course-list-height, 352px);
+                            overflow-y: auto;
+                            scrollbar-gutter: stable;
+                            /* Let the explicit WebKit styling draw a persistent bar in Chrome/Safari. */
+                            scrollbar-width: auto;
+                            scrollbar-color: auto;
+                        }
+                        .advising-course-selection .available-course-scroll::-webkit-scrollbar,
+                        .advising-course-selection .mandatory-course-list div:has(> table)::-webkit-scrollbar,
+                        .advising-course-selection .selected-course-scroll::-webkit-scrollbar {
+                            width: 6px;
+                            height: 6px;
+                            -webkit-appearance: none;
+                            background: transparent;
+                            border-radius: 8px;
+                        }
+                        .advising-course-selection .available-course-scroll::-webkit-scrollbar-thumb,
+                        .advising-course-selection .mandatory-course-list div:has(> table)::-webkit-scrollbar-thumb,
+                        .advising-course-selection .selected-course-scroll::-webkit-scrollbar-thumb {
+                            background: #c4cdd9;
+                            border-radius: 8px;
+                            min-height: 32px;
+                        }
+                        .advising-course-selection .available-course-scroll thead,
+                        .advising-course-selection .mandatory-course-list thead {
+                            position: sticky;
+                            top: 0;
+                            z-index: 1;
+                            background: #f7f9fc;
+                        }
+                        .advising-course-selection .mandatory-course-list th,
+                        .advising-course-selection .mandatory-course-list td {
+                            padding: 12px 8px;
+                        }
+                        .advising-course-selection .mandatory-course-list td {
+                            font-size: var(--mantine-font-size-sm);
                         }
                     `}</style>
                     <Grid align="flex-start" className="advising-course-selection">
@@ -686,7 +688,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                 }}
                             >
                                 <Stack gap={12}>
-                                    <Title order={3}>Course selection</Title>
+                                    <Title order={4} fz={20} fw={600}>Course selection</Title>
 
                                {isReadOnly ? (
     <Text size="sm" c="#667085">
@@ -711,7 +713,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                 >Additional courses</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="mandatory">
-                <Box className="mandatory-course-list" role="region" aria-label="Mandatory courses">
+                <Box ref={mandatoryListRef} className="mandatory-course-list" role="region" aria-label="Mandatory courses" tabIndex={0}>
         <MandatoryCoursesCard
 
          layout="table"
@@ -724,6 +726,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
             onAdd={(courseId) => handleAddCourse(courseId, "Mandatory")}
         />
                 </Box>
+
             </Tabs.Panel>
             <Tabs.Panel value="additional">
                 <Stack gap="md">
@@ -742,14 +745,28 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                     ) : (
                         <>
                             {mandatoryOutstanding && (
-                                <Group gap={7} wrap="nowrap" role="status">
+                                <Group
+                                    gap={8}
+                                    wrap="nowrap"
+                                    role="status"
+                                    px={10}
+                                    py={8}
+                                    style={{
+                                        background: "#fff8eb",
+                                        borderLeft: "3px solid #e7bf70",
+                                        borderRadius: 6,
+                                    }}
+                                >
                                     <IconLock
-                                        size={15}
-                                        color="#667085"
+                                        size={16}
+                                        color="#94651f"
                                         style={{ flexShrink: 0 }}
                                     />
-                                    <Text size="xs" c="#667085" lh={1.5}>
-                                        Add all mandatory courses to unlock additions.
+                                    <Text size="sm" c="#795b22" lh={1.5}>
+                                        <Text component="span" inherit fw={600}>
+                                            Add all mandatory courses first
+                                        </Text>
+                                        {" to unlock additional courses."}
                                     </Text>
                                 </Group>
                             )}
@@ -759,16 +776,17 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                 leftSection={<IconSearch size={17} />}
                                 value={additionalSearch}
                                 onChange={(event) => setAdditionalSearch(event.currentTarget.value)}
-                                radius="md" size="md"
+                                radius="md" size="sm"
                             />
                             <Box
+                                ref={availableListRef}
                                 className="available-course-scroll"
                                 role="region"
                                 aria-label="Available additional courses"
                                 tabIndex={0}
                                 style={{ overflowX: "auto" }}
                             >
-                                <Table miw={440} verticalSpacing="lg" horizontalSpacing="md"
+                                <Table miw={440} verticalSpacing={12} horizontalSpacing={8}
                                    styles={{
     th: {
         color: "#667085",
@@ -787,8 +805,8 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                 >
                                     <Table.Thead><Table.Tr>
                                         <Table.Th>Course</Table.Th>
-                                        <Table.Th ta="right">Credit hrs</Table.Th>
-                                        <Table.Th ta="right">Action</Table.Th>
+                                        <Table.Th ta="center" w={120}>Credit hrs</Table.Th>
+                                        <Table.Th ta="center" w={120}>Action</Table.Th>
                                     </Table.Tr></Table.Thead>
                                     <Table.Tbody>
                                         {filteredAdditionalCourses.map((course) => {
@@ -804,18 +822,18 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                                                     return (
                                                 <Table.Tr
                                                 key={course._id}
-                                                style={{ backgroundColor: course.isAdded ? "#f7f9fc" : undefined, }}>
+                                                style={{ backgroundColor: "white" }}>
                                                     <Table.Td>
-                                                        <Text size="sm" fw={700}>{course.courseCode}</Text>
-                                                        <Text size="sm" c="#667085" mt={4}>{course.courseName}</Text>
+                                                        <Text size="sm" fw={600} lh={1.35}>{course.courseCode}</Text>
+                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}>{course.courseName}</Text>
                                                       {course.recommendedSemester !== null && (
                                                         <Text size="xs" c="#667085" mt={5}>
                                                             Semester {course.recommendedSemester}
                                                         </Text>
                                                     )}
                                                     </Table.Td>
-                                                    <Table.Td ta="right"><Text fw={600}>{course.creditHours}</Text></Table.Td>
-                                                    <Table.Td ta="right">
+                                                    <Table.Td ta="center"><Text size="sm" fw={600}>{course.creditHours}</Text></Table.Td>
+                                                    <Table.Td ta="center">
                                                         <Tooltip label={reason ?? ""} disabled={!reason} withArrow>
                                                             <span style={{ display: "inline-block" }}>
                                                                                                                         <Button
@@ -823,6 +841,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                             color="brand"
                                                             radius="md"
                                                             size="compact-sm"
+                                                            w={84}
                                                             disabled={course.isAdded || reason !== null || savingDraft}
                                                             styles={{
                                                                 root: course.isAdded
@@ -846,6 +865,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                     </Table.Tbody>
                                 </Table>
                             </Box>
+
                             {filteredAdditionalCourses.length === 0 && (
                                 <Stack gap={4} py="xl" align="center">
                                     <Text size="sm" fw={600}>{additionalSearch.trim()
@@ -885,7 +905,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                         gap="sm"
                                     >
                                         <Group gap={8} align="baseline">
-                                            <Title order={4}>Selected courses</Title>
+                                            <Title order={4} fz={20} fw={600}>Selected courses</Title>
                                             {selectedCourses.length > 0 && (
                                                 <Text size="xs" c="#667085">
                                                     {selectedCourses.length} selected
@@ -967,6 +987,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                         </Text>
                                     ) : (
                                         <Box
+                                            ref={selectedListRef}
                                             className="selected-course-scroll"
                                             role="region"
                                             aria-label="Selected draft courses"
@@ -985,12 +1006,13 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                             {selectedCourses.map((course, index) => (
                                                 <Box
                                                     key={course.course}
+                                                    className="selected-course-row"
                                                     style={{
                                                         display: "grid",
                                                         gridTemplateColumns: "minmax(0, 1fr) auto",
                                                         columnGap: 16,
                                                         alignItems: "start",
-                                                        padding: "8px 0",
+                                                        padding: "12px 0",
                                                         borderBottom: index < selectedCourses.length - 1
                                                             ? "1px solid var(--mantine-color-gray-2)"
                                                             : undefined,
@@ -998,7 +1020,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
                                                 >
                                                     <Box style={{ minWidth: 0 }}>
                                                         <Group gap={8} align="center">
-                                                            <Text size="sm" fw={700} lh={1.35}>
+                                                            <Text size="sm" fw={600} lh={1.35}>
                                                                 {course.courseCode}
                                                             </Text>
                                                             <Badge

@@ -115,7 +115,9 @@ async function getAdditionalCourseOptions(
         term: termId,
         isPublished: true,
     }).select("course isPublished eligibleGroups").session(session ?? null).lean();
-
+    const publishedCourseIds = new Set(
+    offerings.map((offering) => offering.course.toString()),
+);
     const resolvedIds = new Set(
         records
             .filter(
@@ -130,19 +132,20 @@ async function getAdditionalCourseOptions(
         approvedRemovals.map((entry) => entry.course.toString()),
     );
 
-    const mandatoryCandidateIds = new Set(
-        records
-            .filter(
-                (record) =>
-                    (
-                        record.status === "failed" ||
-                        record.status === "unattended"
-                    ) &&
-                    !resolvedIds.has(record.course.toString()) &&
-                    !approvedRemovalIds.has(record.course.toString()),
-            )
-            .map((record) => record.course.toString()),
-    );
+   const mandatoryCandidateIds = new Set(
+    records
+        .filter(
+            (record) =>
+                (
+                    record.status === "failed" ||
+                    record.status === "unattended"
+                ) &&
+                !resolvedIds.has(record.course.toString()) &&
+                !approvedRemovalIds.has(record.course.toString()) &&
+                publishedCourseIds.has(record.course.toString()),
+        )
+        .map((record) => record.course.toString()),
+);
 
     const mandatoryReasons = new Map<string, "failed" | "unattended">();
     for (const record of records) {
@@ -775,7 +778,19 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 });
                 return;
             }
+            const publishedOffering = await CourseOffering.exists({
+    course: course._id,
+    term: term._id,
+    isPublished: true,
+});
 
+if (!publishedOffering) {
+    res.status(409).json({
+        error:
+            "This mandatory course has no published offering in the active term",
+    });
+    return;
+}
             const alreadySelected = [
                 ...schedule.mandatoryCourses,
                 ...schedule.additionalCourses,

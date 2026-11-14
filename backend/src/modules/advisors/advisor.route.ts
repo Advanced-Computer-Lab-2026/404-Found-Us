@@ -15,6 +15,7 @@ import {
     renderTranscriptPdf,
     type TranscriptData,
 } from "./transcriptPdf.js";
+import { CourseOffering } from "../offerings/CourseOffering.js";
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -372,9 +373,34 @@ const pendingCourseIds = new Set(
                 }
             }
 
-            const courses = await Course.find({
-                _id: { $in: [...candidates.keys()] },
-            }).sort({ courseCode: 1 });
+           const activeTerm = await AcademicTerm.findOne({
+    isActive: true,
+}).select("_id");
+
+if (!activeTerm) {
+    res.status(409).json({
+        error: "No active academic term is configured",
+    });
+    return;
+}
+
+const publishedCourseIds = await CourseOffering.distinct("course", {
+    term: activeTerm._id,
+    isPublished: true,
+});
+
+const publishedIds = new Set(
+    publishedCourseIds.map((id) => id.toString()),
+);
+
+const courses = await Course.find({
+    _id: {
+        $in: [...candidates.keys()].filter((id) =>
+            publishedIds.has(id),
+        ),
+    },
+}).sort({ courseCode: 1 });
+
 res.json(
     courses.map((course) => {
         const courseId = course._id.toString();
@@ -577,6 +603,96 @@ if (!reasonText || reasonText.length > 1000) {
         }
     }
 );
+
+advisorRouter.get<{
+    studentId: string;
+    courseId: string;
+}>(
+    "/advising-students/:studentId/mandatory-course-removal-requests/:courseId",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            if (
+                req.user?.role !== "Advisor" &&
+                req.user?.role !== "Coordinator"
+            ) {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const studentId = req.params.studentId.trim();
+            const { courseId } = req.params;
+
+            if (!mongoose.isObjectIdOrHexString(courseId)) {
+                res.status(400).json({ error: "Invalid course ID" });
+                return;
+            }
+
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            }).select("_id");
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            const request =
+                await MandatoryCourseRemovalRequest.findOne({
+                    student: student._id,
+                    course: courseId,
+                })
+                    .sort({ createdAt: -1, _id: -1 })
+                    .select(
+                        "course reason explanation otherReason status createdAt",
+                    )
+                    .lean();
+
+            if (!request) {
+                res.status(404).json({
+                    error: "No removal request was found for this course",
+                });
+                return;
+            }
+
+            const course = await Course.findById(request.course)
+                .select("courseCode courseName")
+                .lean();
+
+            if (!course) {
+                res.status(404).json({ error: "Course not found" });
+                return;
+            }
+
+            res.json({
+                id: request._id.toString(),
+                course: {
+                    courseId: course._id.toString(),
+                    courseCode: course.courseCode,
+                    courseName: course.courseName,
+                },
+                reason: request.reason,
+                explanation:
+                    request.reason === "OTHER"
+                        ? request.otherReason ?? ""
+                        : request.explanation ?? "",
+                status: request.status,
+                createdAt: request.createdAt.toISOString(),
+            });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+
+
+
+
+
 
 // Req 54: academic history — completed, current, and remaining courses
 
