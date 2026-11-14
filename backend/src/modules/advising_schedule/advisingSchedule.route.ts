@@ -1601,7 +1601,10 @@ advisingScheduleRouter.get<{ studentId: string }>(
     },
 );
 
-async function mutateSlot(req: Request, mode: "assign" | "replace" | "remove") {
+async function mutateSlot(
+    req: Request<{ studentId: string; slotId?: string }>,
+    mode: "assign" | "replace" | "remove",
+) {
     if (!staffCanEdit(req)) throw new AdvisingSlotError("Forbidden", 403);
     const termId = requiredStringId(req.body?.termId ?? req.query.termId, "termId");
     const courseId = requiredStringId(req.body?.courseId ?? req.query.courseId, "courseId");

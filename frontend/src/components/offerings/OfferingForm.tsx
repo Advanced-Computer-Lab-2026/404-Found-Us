@@ -57,9 +57,17 @@ type FormSlot = {
     assignedCount: number;
 };
 
+type SlotField = "room" | "startTime" | "endTime" | "maxCapacity" | "assignedCount";
+type SlotErrors = Record<string, Partial<Record<SlotField, string>>>;
+
 const HOURS_PER_SLOT = 2;
 
 const DAYS: SlotDay[] = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+const ELIGIBLE_MAJORS = ["MET", "DMET"] as const;
+
+function isEligibleMajor(major: string): boolean {
+    return major === "MET" || major === "DMET";
+}
 
 function createSlot(type: SlotType, groupNumber: string): FormSlot {
     return {
@@ -152,7 +160,15 @@ export default function OfferingForm({
 
     const [loadingOptions, setLoadingOptions] = useState(true);
     const [optionsError, setOptionsError] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [courseError, setCourseError] = useState<string | null>(null);
+    const [termError, setTermError] = useState<string | null>(null);
+    const [instructorsError, setInstructorsError] = useState<string | null>(null);
+    const [eligibleGroupsError, setEligibleGroupsError] = useState<string | null>(null);
+    const [slotsError, setSlotsError] = useState<string | null>(null);
+    const [majorError, setMajorError] = useState<string | null>(null);
+    const [semesterError, setSemesterError] = useState<string | null>(null);
+    const [slotErrors, setSlotErrors] = useState<SlotErrors>({});
+    const [groupNumberError, setGroupNumberError] = useState<string | null>(null);
 
     const [course, setCourse] = useState(initialData?.course ?? "");
     const [term, setTerm] = useState(initialData?.term ?? "");
@@ -162,9 +178,9 @@ export default function OfferingForm({
     const [eligibleGroups, setEligibleGroups] = useState<[string, number][]>(
         initialData?.eligibleGroups ?? [],
     );
-    const [newMajor, setNewMajor] = useState("");
+    const [newMajor, setNewMajor] = useState<string | null>(null);
     const [newSemester, setNewSemester] = useState<string | number>("");
-    const [isPublished, setIsPublished] = useState(initialData?.isPublished ?? false);
+    const [isPublished] = useState(initialData?.isPublished ?? false);
     const [instructorsOptions, setInstructorsOptions] = useState<
         { value: string; label: string }[]
     >([]);
@@ -256,17 +272,32 @@ export default function OfferingForm({
         );
     };
 
+    const setSlotError = (slotId: string, field: SlotField, message: string | null) => {
+        setSlotErrors((current) => {
+            const updated = { ...current };
+            const fields = { ...(updated[slotId] ?? {}) };
+
+            if (message) fields[field] = message;
+            else delete fields[field];
+
+            if (Object.keys(fields).length === 0) delete updated[slotId];
+            else updated[slotId] = fields;
+
+            return updated;
+        });
+    };
+
     const handleAddEligibleGroup = () => {
-        const major = newMajor.trim();
+        const major = newMajor?.trim() ?? "";
         const semester = Number(newSemester);
 
-        if (!major) {
-            setError("Please enter a major.");
+        if (!isEligibleMajor(major)) {
+            setMajorError("Select either MET or DMET.");
             return;
         }
 
         if (newSemester === "" || !Number.isInteger(semester) || semester < 1 || semester > 10) {
-            setError("Please enter a valid positive semester number.");
+            setSemesterError("Enter a number from 1 to 10.");
             return;
         }
 
@@ -277,47 +308,47 @@ export default function OfferingForm({
         );
 
         if (alreadyExists) {
-            setError("This major and semester combination already exists.");
+            setSemesterError("This major and semester combination already exists.");
             return;
         }
 
-        setError(null);
+        setMajorError(null);
+        setSemesterError(null);
+        setEligibleGroupsError(null);
         setEligibleGroups((current) => [...current, [major, semester]]);
-        setNewMajor("");
+        setNewMajor(null);
         setNewSemester("");
     };
 
     const openAddSlotModal = () => {
-        setError(null);
-
         if (!course) {
-            setError("Please select a course before adding a group.");
+            setCourseError("Select a course before adding a group.");
             return;
         }
 
+        setCourseError(null);
+        setGroupNumberError(null);
         setNewGroupNumber("");
         setAddSlotModalOpened(true);
     };
 
     const handleGenerateSlots = () => {
-        setError(null);
-
         if (!selectedCourse) {
-            setError("Please select a valid course first.");
+            setCourseError("Select a valid course first.");
             return;
         }
 
         const groupNumber = String(newGroupNumber).trim();
 
         if (!groupNumber || !/^\d+$/.test(groupNumber) || Number(groupNumber) < 1) {
-            setError("Enter a valid positive group number.");
+            setGroupNumberError("Enter a positive group number.");
             return;
         }
 
         const groupAlreadyExists = slots.some((slot) => slot.groupNumber === groupNumber);
 
         if (groupAlreadyExists) {
-            setError(`Group ${groupNumber} already has slots. Choose a different group number.`);
+            setGroupNumberError(`Group ${groupNumber} already has slots. Choose another number.`);
             return;
         }
 
@@ -328,9 +359,7 @@ export default function OfferingForm({
         const totalSlots = lectureCount + tutorialCount + labCount;
 
         if (totalSlots === 0) {
-            setError(
-                "This course has no lecture, tutorial, or lab hours configured. Update the course before adding a group.",
-            );
+            setGroupNumberError("This course has no configured lecture, tutorial, or lab hours.");
             return;
         }
 
@@ -343,6 +372,7 @@ export default function OfferingForm({
         setGeneratingSlots(true);
 
         setSlots((current) => [...current, ...generatedSlots]);
+        setSlotsError(null);
 
         setGeneratingSlots(false);
         setAddSlotModalOpened(false);
@@ -350,88 +380,113 @@ export default function OfferingForm({
     };
 
     const handleSubmit = async () => {
-        setError(null);
+        setCourseError(null);
+        setTermError(null);
+        setInstructorsError(null);
+        setEligibleGroupsError(null);
+        setSlotsError(null);
+        setSlotErrors({});
+        setMajorError(null);
+        setSemesterError(null);
+
+        let isValid = true;
 
         if (!course) {
-            setError("Please select a course.");
-            return;
+            setCourseError("Select a course.");
+            isValid = false;
         }
 
         if (!term) {
-            setError("Please select an academic term.");
-            return;
+            setTermError("Select an academic term.");
+            isValid = false;
         }
 
         if (assignedInstructors.length === 0) {
-            setError("Please add at least one assigned instructor.");
-            return;
+            setInstructorsError("Add at least one instructor.");
+            isValid = false;
         }
 
         if (eligibleGroups.length === 0) {
-            setError("Please add at least one eligible major and semester.");
-            return;
+            setMajorError("Add a major and semester.");
+            setSemesterError("Add a major and semester.");
+            isValid = false;
         }
 
         if (
             eligibleGroups.some(
                 ([major, semester]) =>
-                    !major.trim() || !Number.isInteger(semester) || semester < 1 || semester > 10,
+                    !isEligibleMajor(major) ||
+                    !Number.isInteger(semester) ||
+                    semester < 1 ||
+                    semester > 10,
             )
         ) {
-            setError("Every eligible group must have a valid major and semester.");
-            return;
+            setEligibleGroupsError("Each entry must use MET or DMET and a semester from 1 to 10.");
+            isValid = false;
         }
 
         if (slots.length === 0) {
-            setError("Add at least one group before creating the offering.");
-            return;
+            setSlotsError("Add at least one group of slots.");
+            isValid = false;
         }
 
-        for (let i = 0; i < slots.length; i++) {
+        const nextSlotErrors: SlotErrors = {};
+
+        for (let i = 0; i < slots.length; i += 1) {
             const slot = slots[i];
+            const errors: Partial<Record<SlotField, string>> = {};
 
             if (!slot.groupNumber.trim()) {
-                setError(`Slot #${i + 1} is missing its group number.`);
-                return;
+                setSlotsError(`Slot #${i + 1} is missing its group number.`);
+                isValid = false;
             }
 
             if (!slot.room.trim()) {
-                setError(`Please enter a room for Slot #${i + 1}.`);
-                return;
+                errors.room = "Enter a room.";
+                isValid = false;
             }
 
-            if (!slot.startTime || !slot.endTime) {
-                setError(`Please enter both start and end times for Slot #${i + 1}.`);
-                return;
+            if (!slot.startTime) {
+                errors.startTime = "Enter a start time.";
+                isValid = false;
             }
 
-            if (slot.startTime >= slot.endTime) {
-                setError(`End time must be after start time for Slot #${i + 1}.`);
-                return;
+            if (!slot.endTime) {
+                errors.endTime = "Enter an end time.";
+                isValid = false;
+            }
+
+            if (slot.startTime && slot.endTime && slot.startTime >= slot.endTime) {
+                errors.endTime = "End time must be after the start time.";
+                isValid = false;
             }
 
             if (slot.maxCapacity < 0) {
-                setError(`Maximum capacity cannot be negative for Slot #${i + 1}.`);
-                return;
+                errors.maxCapacity = "Cannot be negative.";
+                isValid = false;
             }
 
             if (slot.assignedCount < 0) {
-                setError(`Assigned count cannot be negative for Slot #${i + 1}.`);
-                return;
+                errors.assignedCount = "Cannot be negative.";
+                isValid = false;
+            } else if (slot.assignedCount > slot.maxCapacity) {
+                errors.assignedCount = "Cannot exceed maximum capacity.";
+                isValid = false;
             }
 
-            if (slot.assignedCount > slot.maxCapacity) {
-                setError(`Assigned count cannot exceed maximum capacity for Slot #${i + 1}.`);
-                return;
-            }
+            if (Object.keys(errors).length > 0) nextSlotErrors[slot.id] = errors;
         }
+
+        setSlotErrors(nextSlotErrors);
 
         const sharedCapacityError = validateSharedSlotCapacity(slots);
 
         if (sharedCapacityError) {
-            setError(sharedCapacityError);
-            return;
+            setSlotsError(sharedCapacityError);
+            isValid = false;
         }
+
+        if (!isValid) return;
 
         const data: OfferingFormData = {
             course,
@@ -468,25 +523,11 @@ export default function OfferingForm({
                 </Alert>
             )}
 
-            {error && (
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Please check the form"
-                    withCloseButton
-                    onClose={() => setError(null)}
-                >
-                    {error}
-                </Alert>
-            )}
-
             <Box>
                 <Text fw={600} size="md">
                     General Information
                 </Text>
-                <Text size="sm" c="dimmed" mt={2}>
-                    Select the catalogue course and academic term for this offering.
-                </Text>
+                <Text size="sm" c="dimmed" mt={2}></Text>
             </Box>
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
@@ -494,26 +535,34 @@ export default function OfferingForm({
                     label="Course"
                     placeholder="Select a course"
                     searchable
-                    clearable
+                    clearable={Boolean(course)}
                     required
                     value={course}
-                    onChange={(value) => setCourse(value ?? "")}
+                    onChange={(value) => {
+                        setCourse(value ?? "");
+                        setCourseError(null);
+                    }}
                     data={courseOptions}
                     disabled={isLoading || slots.length > 0}
                     nothingFoundMessage="No courses found"
+                    error={courseError}
                 />
 
                 <Select
                     label="Academic Term"
                     placeholder="Select an academic term"
                     searchable
-                    clearable
+                    clearable={Boolean(term)}
                     required
                     value={term}
-                    onChange={(value) => setTerm(value ?? "")}
+                    onChange={(value) => {
+                        setTerm(value ?? "");
+                        setTermError(null);
+                    }}
                     data={termOptions}
                     disabled={isLoading}
                     nothingFoundMessage="No academic terms found"
+                    error={termError}
                 />
             </SimpleGrid>
 
@@ -527,29 +576,35 @@ export default function OfferingForm({
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <MultiSelect
                     label="Assigned Instructors"
-                    placeholder="Select instructors"
+                    placeholder={assignedInstructors.length > 0 ? undefined : "Select instructors"}
                     required
-                    searchable
+                    searchable={assignedInstructors.length === 0}
                     clearable
                     value={assignedInstructors}
-                    onChange={setAssignedInstructors}
+                    onChange={(values) => {
+                        setAssignedInstructors(values);
+                        setInstructorsError(null);
+                    }}
                     data={instructorsOptions}
                     disabled={isLoading}
+                    error={instructorsError}
                 />
 
                 <Stack gap="xs">
-                    <Text fw={500} size="sm">
-                        Eligible Major / Semester
-                    </Text>
-
-                    <Group align="flex-end" grow>
-                        <TextInput
+                    <Group align="flex-start" wrap="nowrap">
+                        <Select
                             label="Major"
-                            placeholder="e.g. MET"
+                            placeholder="Select a major"
                             required
                             value={newMajor}
-                            onChange={(event) => setNewMajor(event.currentTarget.value)}
+                            onChange={(value) => {
+                                setNewMajor(value);
+                                setMajorError(null);
+                            }}
+                            data={ELIGIBLE_MAJORS}
                             disabled={isLoading}
+                            style={{ flex: 1 }}
+                            error={majorError}
                         />
 
                         <NumberInput
@@ -557,23 +612,38 @@ export default function OfferingForm({
                             placeholder="e.g. 7"
                             required
                             min={1}
+                            max={10}
                             allowDecimal={false}
                             allowNegative={false}
                             value={newSemester}
-                            onChange={setNewSemester}
+                            onChange={(value) => {
+                                setNewSemester(value);
+                                setSemesterError(null);
+                            }}
                             disabled={isLoading}
+                            style={{ flex: 1 }}
+                            error={semesterError}
                         />
 
-                        <Button onClick={handleAddEligibleGroup} disabled={isLoading}>
-                            Add
+                        <Button
+                            size="compact-sm"
+                            mt={32}
+                            aria-label="Add eligible major and semester"
+                            title="Add eligible major and semester"
+                            onClick={handleAddEligibleGroup}
+                            disabled={isLoading}
+                        >
+                            <IconPlus size={16} />
                         </Button>
                     </Group>
 
-                    {eligibleGroups.length === 0 ? (
-                        <Text size="sm" c="dimmed">
-                            No eligible major/semester combinations added.
+                    {eligibleGroupsError && (
+                        <Text size="sm" c="red">
+                            {eligibleGroupsError}
                         </Text>
-                    ) : (
+                    )}
+
+                    {eligibleGroups.length > 0 && (
                         <Stack gap="xs">
                             {eligibleGroups.map(([major, semester], index) => (
                                 <Group key={`${major}-${semester}`} justify="space-between">
@@ -615,15 +685,27 @@ export default function OfferingForm({
                         </Text>
                     </Box>
 
-                    <Button
-                        variant="light"
-                        leftSection={<IconPlus size={16} />}
-                        onClick={openAddSlotModal}
-                        disabled={isLoading || !!optionsError}
-                    >
-                        Add Slot
-                    </Button>
+                    <Group gap="xs">
+                        <Button
+                            variant="light"
+                            leftSection={<IconPlus size={16} />}
+                            onClick={openAddSlotModal}
+                            disabled={isLoading || !!optionsError}
+                        >
+                            Add Slot
+                        </Button>
+
+                        <Button onClick={openAddSlotModal} disabled={isLoading || !!optionsError}>
+                            Generate Slots
+                        </Button>
+                    </Group>
                 </Group>
+
+                {slotsError && (
+                    <Text size="sm" c="red">
+                        {slotsError}
+                    </Text>
+                )}
             </Box>
 
             {slots.length === 0 ? (
@@ -679,12 +761,14 @@ export default function OfferingForm({
                                         placeholder="e.g. H3"
                                         required
                                         value={slot.room}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             updateSlot(index, {
                                                 room: event.currentTarget.value,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "room", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.room}
                                     />
 
                                     <TextInput
@@ -692,12 +776,14 @@ export default function OfferingForm({
                                         type="time"
                                         required
                                         value={slot.startTime}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             updateSlot(index, {
                                                 startTime: event.currentTarget.value,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "startTime", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.startTime}
                                     />
 
                                     <TextInput
@@ -705,12 +791,14 @@ export default function OfferingForm({
                                         type="time"
                                         required
                                         value={slot.endTime}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             updateSlot(index, {
                                                 endTime: event.currentTarget.value,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "endTime", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.endTime}
                                     />
                                 </SimpleGrid>
 
@@ -720,12 +808,14 @@ export default function OfferingForm({
                                         required
                                         min={0}
                                         value={slot.maxCapacity}
-                                        onChange={(value) =>
+                                        onChange={(value) => {
                                             updateSlot(index, {
                                                 maxCapacity: typeof value === "number" ? value : 0,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "maxCapacity", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.maxCapacity}
                                     />
 
                                     <NumberInput
@@ -733,13 +823,15 @@ export default function OfferingForm({
                                         required
                                         min={0}
                                         value={slot.assignedCount}
-                                        onChange={(value) =>
+                                        onChange={(value) => {
                                             updateSlot(index, {
                                                 assignedCount:
                                                     typeof value === "number" ? value : 0,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "assignedCount", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.assignedCount}
                                     />
                                 </SimpleGrid>
                             </Stack>
@@ -779,7 +871,11 @@ export default function OfferingForm({
                         allowNegative={false}
                         required
                         value={newGroupNumber}
-                        onChange={setNewGroupNumber}
+                        onChange={(value) => {
+                            setNewGroupNumber(value);
+                            setGroupNumberError(null);
+                        }}
+                        error={groupNumberError}
                     />
 
                     {selectedCourse && (
