@@ -1,15 +1,6 @@
 import { useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
-import {
-    ActionIcon,
-    Box,
-    Flex,
-    NavLink,
-    Stack,
-    Text,
-    ThemeIcon,
-    Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
     IconSchool,
     IconCalendar,
@@ -46,7 +37,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Academic History", to: "/academic-history", icon: IconBook }
+    { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -64,10 +55,6 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
 ];
 
-
-
-
-
 const ADMIN_MENU_ITEMS: NavItem[] = [
     {
         label: "Term Management",
@@ -75,7 +62,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconCalendar,
     },
 
-        {
+    {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
@@ -83,10 +70,10 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
 
     { label: "Student Directory", to: "/students", icon: IconList },
     {
-    label: "User Management",
-    to: "/user-management",
-    icon: IconUsers,
-},
+        label: "User Management",
+        to: "/user-management",
+        icon: IconUsers,
+    },
 
     {
         label: "Course Offerings",
@@ -116,9 +103,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
     },*/
 
     {
-         label: "Schedules",
-         to: "/schedule",
-         icon: IconCalendar,
+        label: "Schedules",
+        to: "/schedule",
+        icon: IconCalendar,
     },
     // {
     //     label: "Academic Records",
@@ -130,12 +117,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
-
-
-
 ];
-
-
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Dashboard", icon: IconLayoutDashboard },
@@ -152,7 +134,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
-
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Advisors", to: "/advisors", icon: IconUsers },
@@ -214,7 +195,7 @@ export function Sidebar() {
                   ? ADVISING_STUDENT_MENU_ITEMS
                   : user?.role === "Normal Student"
                     ? NORMAL_STUDENT_MENU_ITEMS
-                  : STUDENT_MENU_ITEMS;
+                    : STUDENT_MENU_ITEMS;
 
     const portalLabel =
         user?.role === "Advisor"
@@ -256,9 +237,12 @@ export function Sidebar() {
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                position: "relative",
+                position: "sticky",
+                top: 24,
+                alignSelf: "flex-start",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
+                height: "calc(100vh - 48px)",
                 transition: "width 200ms ease",
             }}
         >
@@ -277,25 +261,11 @@ export function Sidebar() {
                     borderRadius: 24,
                     zIndex: 200,
                     transition: "width 200ms ease, box-shadow 200ms ease",
-                    boxShadow:
-                        expanded && !pinned
-                            ? "0 12px 32px rgba(15, 23, 42, 0.18)"
-                            : "none",
+                    boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
                 }}
             >
-                <Flex
-                    align="center"
-                    gap={12}
-                    pb={20}
-                    pl={expanded ? 8 : 0}
-                    wrap="nowrap"
-                >
-                    <ThemeIcon
-                        size={40}
-                        radius="md"
-                        color="brand"
-                        style={{ flexShrink: 0 }}
-                    >
+                <Flex align="center" gap={12} pb={20} pl={expanded ? 8 : 0} wrap="nowrap">
+                    <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
                         <IconSchool size={20} />
                     </ThemeIcon>
 
@@ -318,9 +288,7 @@ export function Sidebar() {
                                 variant="subtle"
                                 color="gray"
                                 size={28}
-                                aria-label={
-                                    pinned ? "Unpin sidebar" : "Pin sidebar open"
-                                }
+                                aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
                                 onClick={togglePinned}
                             >
                                 {pinned ? (

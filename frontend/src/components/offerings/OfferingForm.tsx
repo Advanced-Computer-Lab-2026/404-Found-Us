@@ -15,8 +15,9 @@ import {
     Stack,
     Text,
     TextInput,
+    Tooltip,
 } from "@mantine/core";
-import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
+import { IconAlertCircle, IconLock, IconPlus } from "@tabler/icons-react";
 
 import { listCourses, type Course } from "../../api/courses";
 
@@ -25,6 +26,7 @@ import { listTerms, type Term } from "../../api/terms";
 import { getInstructors, type UserRow } from "../../api/students";
 
 import type { CourseOffering } from "../../api/offerings";
+import { ADVISING_SCHEDULE_SLOTS, findAdvisingScheduleSlot } from "../advisingScheduleSlots.ts";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
 
@@ -290,16 +292,23 @@ export default function OfferingForm({
     const handleAddEligibleGroup = () => {
         const major = newMajor?.trim() ?? "";
         const semester = Number(newSemester);
+        let isValid = true;
 
         if (!isEligibleMajor(major)) {
             setMajorError("Select either MET or DMET.");
-            return;
+            isValid = false;
+        } else {
+            setMajorError(null);
         }
 
         if (newSemester === "" || !Number.isInteger(semester) || semester < 1 || semester > 10) {
             setSemesterError("Enter a number from 1 to 10.");
-            return;
+            isValid = false;
+        } else {
+            setSemesterError(null);
         }
+
+        if (!isValid) return;
 
         const alreadyExists = eligibleGroups.some(
             ([existingMajor, existingSemester]) =>
@@ -407,8 +416,26 @@ export default function OfferingForm({
         }
 
         if (eligibleGroups.length === 0) {
-            setMajorError("Add a major and semester.");
-            setSemesterError("Add a major and semester.");
+            const draftMajor = newMajor?.trim() ?? "";
+            const draftSemester = Number(newSemester);
+            const hasValidMajor = isEligibleMajor(draftMajor);
+            const hasValidSemester =
+                newSemester !== "" &&
+                Number.isInteger(draftSemester) &&
+                draftSemester >= 1 &&
+                draftSemester <= 10;
+
+            if (!hasValidMajor) {
+                setMajorError("Select either MET or DMET.");
+            }
+
+            if (!hasValidSemester) {
+                setSemesterError("Enter a number from 1 to 10.");
+            }
+
+            if (hasValidMajor && hasValidSemester) {
+                setEligibleGroupsError("Click + to add the selected major and semester.");
+            }
             isValid = false;
         }
 
@@ -447,27 +474,31 @@ export default function OfferingForm({
             }
 
             if (!slot.startTime) {
-                errors.startTime = "Enter a start time.";
+                errors.startTime = "Select a slot from 1 to 5.";
                 isValid = false;
             }
 
             if (!slot.endTime) {
-                errors.endTime = "Enter an end time.";
+                errors.startTime = "Select a slot from 1 to 5.";
                 isValid = false;
             }
 
-            if (slot.startTime && slot.endTime && slot.startTime >= slot.endTime) {
-                errors.endTime = "End time must be after the start time.";
+            if (
+                slot.startTime &&
+                slot.endTime &&
+                !findAdvisingScheduleSlot(slot.startTime, slot.endTime)
+            ) {
+                errors.startTime = "Select a valid slot from 1 to 5.";
                 isValid = false;
             }
 
-            if (slot.maxCapacity < 0) {
-                errors.maxCapacity = "Cannot be negative.";
+            if (!Number.isInteger(slot.maxCapacity) || slot.maxCapacity < 1) {
+                errors.maxCapacity = "Enter a whole number of at least 1.";
                 isValid = false;
             }
 
-            if (slot.assignedCount < 0) {
-                errors.assignedCount = "Cannot be negative.";
+            if (!Number.isInteger(slot.assignedCount) || slot.assignedCount < 0) {
+                errors.assignedCount = "Enter a non-negative whole number.";
                 isValid = false;
             } else if (slot.assignedCount > slot.maxCapacity) {
                 errors.assignedCount = "Cannot exceed maximum capacity.";
@@ -531,22 +562,33 @@ export default function OfferingForm({
             </Box>
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Select
-                    label="Course"
-                    placeholder="Select a course"
-                    searchable
-                    clearable={Boolean(course)}
-                    required
-                    value={course}
-                    onChange={(value) => {
-                        setCourse(value ?? "");
-                        setCourseError(null);
-                    }}
-                    data={courseOptions}
-                    disabled={isLoading || slots.length > 0}
-                    nothingFoundMessage="No courses found"
-                    error={courseError}
-                />
+                <Tooltip
+                    label="The course cannot be changed after slots have been generated, because the required slot types and counts depend on the selected course."
+                    disabled={slots.length === 0}
+                    multiline
+                    w={360}
+                    position="top-start"
+                    withArrow
+                >
+                    <Box style={{ cursor: slots.length > 0 ? "help" : undefined }}>
+                        <Select
+                            label="Course"
+                            placeholder="Select a course"
+                            searchable
+                            clearable={Boolean(course)}
+                            required
+                            value={course}
+                            onChange={(value) => {
+                                setCourse(value ?? "");
+                                setCourseError(null);
+                            }}
+                            data={courseOptions}
+                            disabled={isLoading || slots.length > 0}
+                            nothingFoundMessage="No courses found"
+                            error={courseError}
+                        />
+                    </Box>
+                </Tooltip>
 
                 <Select
                     label="Academic Term"
@@ -565,13 +607,6 @@ export default function OfferingForm({
                     error={termError}
                 />
             </SimpleGrid>
-
-            {slots.length > 0 && (
-                <Text size="xs" c="dimmed">
-                    The course cannot be changed after slots have been generated, because the
-                    required slot types and counts depend on the selected course.
-                </Text>
-            )}
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <MultiSelect
@@ -692,11 +727,7 @@ export default function OfferingForm({
                             onClick={openAddSlotModal}
                             disabled={isLoading || !!optionsError}
                         >
-                            Add Slot
-                        </Button>
-
-                        <Button onClick={openAddSlotModal} disabled={isLoading || !!optionsError}>
-                            Generate Slots
+                            Add Slot(s)
                         </Button>
                     </Group>
                 </Group>
@@ -711,36 +742,31 @@ export default function OfferingForm({
             {slots.length === 0 ? (
                 <Paper withBorder radius="md" p="lg">
                     <Text size="sm" c="dimmed" ta="center">
-                        No slots have been added. Click Add Slot to choose a group number and
+                        No slots have been added. Click Add Slot(s) to choose a group number and
                         generate its slots.
                     </Text>
                 </Paper>
             ) : (
                 <Stack gap="md">
                     {slots.map((slot, index) => (
-                        <Paper key={slot.id} withBorder radius="md" p="md">
+                        <Paper
+                            key={slot.id}
+                            withBorder
+                            radius="md"
+                            p="md"
+                            style={{
+                                backgroundColor: "var(--mantine-primary-color-light)",
+                                borderColor: "var(--mantine-primary-color-light-hover)",
+                            }}
+                        >
                             <Stack gap="md">
-                                <Group justify="space-between">
-                                    <Box>
-                                        <Text fw={600}>
-                                            {slot.type} — Group {slot.groupNumber}
-                                        </Text>
-                                        <Text size="xs" c="dimmed">
-                                            Slot #{index + 1}
-                                        </Text>
-                                    </Box>
+                                <Group>
+                                    <Text fw={600}>
+                                        {slot.type} — Group {slot.groupNumber}
+                                    </Text>
                                 </Group>
 
-                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                                    <TextInput label="Type" value={slot.type} readOnly disabled />
-
-                                    <TextInput
-                                        label="Group"
-                                        value={slot.groupNumber}
-                                        readOnly
-                                        disabled
-                                    />
-
+                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
                                     <Select
                                         label="Day"
                                         data={DAYS}
@@ -753,9 +779,72 @@ export default function OfferingForm({
                                         }
                                         disabled={isLoading}
                                     />
+
+                                    <Select
+                                        label="Slot"
+                                        placeholder="Select 1 to 5"
+                                        data={ADVISING_SCHEDULE_SLOTS.map((time, slotIndex) => ({
+                                            value: String(slotIndex + 1),
+                                            label: String(slotIndex + 1),
+                                        }))}
+                                        required
+                                        allowDeselect={false}
+                                        value={(() => {
+                                            const selectedIndex = ADVISING_SCHEDULE_SLOTS.findIndex(
+                                                (time) =>
+                                                    time.startTime === slot.startTime &&
+                                                    time.endTime === slot.endTime,
+                                            );
+                                            return selectedIndex >= 0
+                                                ? String(selectedIndex + 1)
+                                                : null;
+                                        })()}
+                                        onChange={(value) => {
+                                            const selectedTime = value
+                                                ? ADVISING_SCHEDULE_SLOTS[Number(value) - 1]
+                                                : undefined;
+                                            if (!selectedTime) return;
+
+                                            updateSlot(index, {
+                                                startTime: selectedTime.startTime,
+                                                endTime: selectedTime.endTime,
+                                            });
+                                            setSlotError(slot.id, "startTime", null);
+                                            setSlotError(slot.id, "endTime", null);
+                                        }}
+                                        disabled={isLoading}
+                                        error={
+                                            slotErrors[slot.id]?.startTime ??
+                                            slotErrors[slot.id]?.endTime
+                                        }
+                                    />
+
+                                    <TextInput
+                                        label="Start Time (read-only)"
+                                        type="time"
+                                        required
+                                        value={slot.startTime}
+                                        readOnly
+                                        aria-readonly="true"
+                                        rightSection={<IconLock size={15} />}
+                                        rightSectionPointerEvents="none"
+                                        disabled={isLoading}
+                                    />
+
+                                    <TextInput
+                                        label="End Time (read-only)"
+                                        type="time"
+                                        required
+                                        value={slot.endTime}
+                                        readOnly
+                                        aria-readonly="true"
+                                        rightSection={<IconLock size={15} />}
+                                        rightSectionPointerEvents="none"
+                                        disabled={isLoading}
+                                    />
                                 </SimpleGrid>
 
-                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
                                     <TextInput
                                         label="Room"
                                         placeholder="e.g. H3"
@@ -771,48 +860,33 @@ export default function OfferingForm({
                                         error={slotErrors[slot.id]?.room}
                                     />
 
-                                    <TextInput
-                                        label="Start Time"
-                                        type="time"
-                                        required
-                                        value={slot.startTime}
-                                        onChange={(event) => {
-                                            updateSlot(index, {
-                                                startTime: event.currentTarget.value,
-                                            });
-                                            setSlotError(slot.id, "startTime", null);
-                                        }}
-                                        disabled={isLoading}
-                                        error={slotErrors[slot.id]?.startTime}
-                                    />
-
-                                    <TextInput
-                                        label="End Time"
-                                        type="time"
-                                        required
-                                        value={slot.endTime}
-                                        onChange={(event) => {
-                                            updateSlot(index, {
-                                                endTime: event.currentTarget.value,
-                                            });
-                                            setSlotError(slot.id, "endTime", null);
-                                        }}
-                                        disabled={isLoading}
-                                        error={slotErrors[slot.id]?.endTime}
-                                    />
-                                </SimpleGrid>
-
-                                <SimpleGrid cols={{ base: 1, sm: 2 }}>
                                     <NumberInput
                                         label="Maximum Capacity"
                                         required
-                                        min={0}
+                                        min={1}
+                                        allowDecimal={false}
+                                        allowNegative={false}
                                         value={slot.maxCapacity}
                                         onChange={(value) => {
+                                            const maxCapacity =
+                                                typeof value === "number" ? value : 0;
                                             updateSlot(index, {
-                                                maxCapacity: typeof value === "number" ? value : 0,
+                                                maxCapacity,
                                             });
-                                            setSlotError(slot.id, "maxCapacity", null);
+                                            setSlotError(
+                                                slot.id,
+                                                "maxCapacity",
+                                                Number.isInteger(maxCapacity) && maxCapacity >= 1
+                                                    ? null
+                                                    : "Enter a whole number of at least 1.",
+                                            );
+                                            setSlotError(
+                                                slot.id,
+                                                "assignedCount",
+                                                slot.assignedCount > maxCapacity
+                                                    ? "Cannot exceed maximum capacity."
+                                                    : null,
+                                            );
                                         }}
                                         disabled={isLoading}
                                         error={slotErrors[slot.id]?.maxCapacity}
@@ -822,13 +896,25 @@ export default function OfferingForm({
                                         label="Assigned Count"
                                         required
                                         min={0}
+                                        allowDecimal={false}
+                                        allowNegative={false}
                                         value={slot.assignedCount}
                                         onChange={(value) => {
+                                            const assignedCount =
+                                                typeof value === "number" ? value : 0;
                                             updateSlot(index, {
-                                                assignedCount:
-                                                    typeof value === "number" ? value : 0,
+                                                assignedCount,
                                             });
-                                            setSlotError(slot.id, "assignedCount", null);
+                                            setSlotError(
+                                                slot.id,
+                                                "assignedCount",
+                                                !Number.isInteger(assignedCount) ||
+                                                    assignedCount < 0
+                                                    ? "Enter a non-negative whole number."
+                                                    : assignedCount > slot.maxCapacity
+                                                      ? "Cannot exceed maximum capacity."
+                                                      : null,
+                                            );
                                         }}
                                         disabled={isLoading}
                                         error={slotErrors[slot.id]?.assignedCount}
