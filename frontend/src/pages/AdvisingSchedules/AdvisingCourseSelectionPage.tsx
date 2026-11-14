@@ -1,7 +1,6 @@
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import {Link,useBlocker} from "react-router";
-import { AppHeader } from "../../components/AppHeader.tsx";
+import {useBlocker} from "react-router";
 
 import {
     Alert,
@@ -31,8 +30,6 @@ import {
     IconDeviceFloppy,
     IconArrowRight,
     IconAlertTriangle,
-    IconChevronRight,
-    IconArrowLeft,
 } from "@tabler/icons-react";
 
 import { getStudentById, type StudentDetails } from "../../api/students.ts";

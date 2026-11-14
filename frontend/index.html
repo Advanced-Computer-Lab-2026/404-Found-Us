@@ -7,10 +7,9 @@
         <script>
             try {
                 const palette = localStorage.getItem("ui.palette") || "sky";
-                const mode = localStorage.getItem("ui.mode") || "auto";
-                const dark = mode === "dark" || (mode === "auto" && matchMedia("(prefers-color-scheme: dark)").matches);
                 document.documentElement.dataset.palette = palette;
-                document.documentElement.dataset.mantineColorScheme = dark ? "dark" : "light";
+                // Always light, whatever the system setting is.
+                document.documentElement.dataset.mantineColorScheme = "light";
             } catch (_) {}
         </script>
     </head>

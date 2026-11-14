@@ -439,7 +439,8 @@ export function ProfilePage() {
             </Paper>
             {summary && (
                 <Grid gap={{ base: "md", sm: "xl" }} className="profile-stats-grid">
-                    <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                    {/* Advisors have 3 cards (4 columns each); students and coordinators have 4 (3 each). */}
+                    <Grid.Col span={{ base: 12, xs: 6, md: summary.advisor ? 4 : 3 }}>
                         <StatCard
                             icon={<IconBell size={20} />}
                             label="Notifications"
@@ -502,7 +503,7 @@ export function ProfilePage() {
                     )}
                     {summary.advisor && (
                         <>
-                            <Grid.Col span={{ base: 12, md: 6 }}>
+                            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
                                 <StatCard
                                     icon={<IconUsers size={20} />}
                                     label="Assigned students"
@@ -515,7 +516,7 @@ export function ProfilePage() {
                                     }
                                 />
                             </Grid.Col>
-                            <Grid.Col span={{ base: 12, md: 6 }}>
+                            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
                                 <StatCard
                                     icon={<IconBriefcase size={20} />}
                                     label="Advising membership"
@@ -533,7 +534,7 @@ export function ProfilePage() {
                     )}
                     {summary.operations && (
                         <>
-                            <Grid.Col span={{ base: 12, md: 4 }}>
+                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
                                 <StatCard
                                     icon={<IconUsers size={20} />}
                                     label="Active advisors"
@@ -546,7 +547,7 @@ export function ProfilePage() {
                                     }
                                 />
                             </Grid.Col>
-                            <Grid.Col span={{ base: 12, md: 4 }}>
+                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
                                 <StatCard
                                     icon={<IconBuildingCommunity size={20} />}
                                     label="Advising students"
@@ -560,7 +561,7 @@ export function ProfilePage() {
                                     }
                                 />
                             </Grid.Col>
-                            <Grid.Col span={{ base: 12, md: 4 }}>
+                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
                                 <StatCard
                                     icon={<IconAlertCircle size={20} />}
                                     label="Unassigned students"
@@ -581,6 +582,8 @@ export function ProfilePage() {
                 </Grid>
             )}
             <Grid gap={{ base: "md", sm: "xl" }} className="profile-lower-grid">
+                {/* The left column only has student cards, so staff skip it. */}
+                {isStudent && (
                 <Grid.Col span={{ base: 12, md: 7 }} className="profile-grid-column">
                     <Stack gap="xl" className="profile-column">
                         {isStudent && (
@@ -673,7 +676,8 @@ export function ProfilePage() {
                         )}
                     </Stack>
                 </Grid.Col>
-                <Grid.Col span={{ base: 12, md: 5 }} className="profile-grid-column">
+                )}
+                <Grid.Col span={{ base: 12, md: isStudent ? 5 : 12 }} className="profile-grid-column">
                     <Stack gap="xl" className="profile-column">
                         <SectionCard
                             title="Recent activity"

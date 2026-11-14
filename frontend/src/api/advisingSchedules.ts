@@ -257,6 +257,8 @@ export async function markAdvisingScheduleReadyForReview(
             { method: "PATCH", body: { termId } },
         )
     ).schedule;
+}
+
 export function saveDraftCourses(
     studentId: string,
     termId: string,

@@ -34,7 +34,8 @@ function stored<T extends string>(key: string, fallback: T): T {
 }
 export function ThemePreferencesProvider({ children }: { children: ReactNode }) {
     const [palette, setPaletteState] = useState<PaletteId>(() => stored(PALETTE_KEY, "sky"));
-    const [mode, setModeState] = useState<ThemeMode>(() => stored(MODE_KEY, "auto"));
+    // Always light: a previously stored "auto" or "dark" is ignored.
+    const [mode, setModeState] = useState<ThemeMode>("light");
     const { setColorScheme } = useMantineColorScheme();
     useEffect(() => {
         document.documentElement.dataset.palette = palette;
@@ -57,7 +58,7 @@ export function ThemePreferencesProvider({ children }: { children: ReactNode }) 
     const setMode = (next: ThemeMode) => setModeState(next);
     const reset = () => {
         setPaletteState("sky");
-        setModeState("auto");
+        setModeState("light");
     };
     return (
         <ThemePreferencesContext.Provider value={{ palette, mode, setPalette, setMode, reset }}>
