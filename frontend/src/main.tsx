@@ -13,6 +13,7 @@ import "./index.css";
 
 import { theme } from "./theme.ts";
 import { App } from "./App.tsx";
+import { ThemePreferencesProvider } from "./context/ThemePreferencesContext.tsx";
 
 const router = createBrowserRouter([
     {
@@ -24,7 +25,9 @@ const router = createBrowserRouter([
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <MantineProvider theme={theme}>
-            <RouterProvider router={router} />
+            <ThemePreferencesProvider>
+                <RouterProvider router={router} />
+            </ThemePreferencesProvider>
         </MantineProvider>
     </StrictMode>,
 );

@@ -50,7 +50,7 @@ export function AdvisingScheduleWorkflowHeader({
                 Back
             </Button>
             <Title order={1} size="h2" mt={8}>
-                Create advising schedule.
+                Create an advising schedule
             </Title>
             <Group
                 justify="space-between"

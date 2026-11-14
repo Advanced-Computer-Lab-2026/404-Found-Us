@@ -4,6 +4,14 @@
         <meta charset="UTF-8" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0" />
         <title>University Schedule Management System</title>
+        <script>
+            try {
+                const palette = localStorage.getItem("ui.palette") || "sky";
+                document.documentElement.dataset.palette = palette;
+                // Always light, whatever the system setting is.
+                document.documentElement.dataset.mantineColorScheme = "light";
+            } catch (_) {}
+        </script>
     </head>
     <body>
         <div id="root"></div>

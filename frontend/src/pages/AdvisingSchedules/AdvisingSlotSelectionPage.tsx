@@ -1,44 +1,43 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import {
-    Alert,
-    ActionIcon,
     Badge,
     Box,
     Button,
+    Center,
     Group,
     Loader,
     Modal,
     Paper,
-    Progress,
     Stack,
     Text,
     TextInput,
+    ThemeIcon,
     Title,
-    Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowRight, IconSearch, IconTrash } from "@tabler/icons-react";
+import { IconAlertCircle, IconArrowRight, IconRefresh, IconSearch } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
+import { AdvisingSlotSelectionGuide } from "../../components/AdvisingSlotSelectionGuide.tsx";
+import { StudentPreferencesPanel } from "../../components/StudentPreferencesPanel.tsx";
 import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
 import {
     assignAdvisingSlot,
     changeAdvisingSlot,
     getAdvisingCourseSlots,
     getAdvisingScheduleDetails,
-    removeAdditionalCourse,
     removeAdvisingSlot,
     type AdvisingCourseSlots,
     type AdvisingOfferingSlot,
     type AdvisingScheduleDetails,
-    type ScheduleCourse,
 } from "../../api/advisingSchedules.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
 
 type Data = AdvisingScheduleDetails & { student: StudentDetails; termName: string };
 const id = (value: unknown) => String(value ?? "");
+const SESSION_TYPES = ["Lecture", "Tutorial", "Lab"] as const;
 
 export function AdvisingSlotSelectionPage() {
     const { studentId } = useParams<{ studentId: string }>();
@@ -55,7 +54,7 @@ export function AdvisingSlotSelectionPage() {
     const [focused, setFocused] = useState<string | null>(null);
     const [changing, setChanging] = useState<string | null>(null);
     const [removeSlotOpen, setRemoveSlotOpen] = useState(false);
-    const [removeCourse, setRemoveCourse] = useState<ScheduleCourse | null>(null);
+    const [preferencesOpen, setPreferencesOpen] = useState(false);
     const [refresh, setRefresh] = useState(0);
     const [query, setQuery] = useState("");
     const requestedTermId = params.get("termId");
@@ -122,8 +121,23 @@ export function AdvisingSlotSelectionPage() {
         () => courses.find((course) => id(course.course) === focused) ?? null,
         [courses, focused],
     );
-    const count = (courseId: string) =>
-        data?.schedule.selectedSlots.filter((entry) => id(entry.course) === courseId).length ?? 0;
+    const requiredSessionsLabel = (courseId: string) => {
+        const course = catalogue[courseId]?.course;
+        if (!course) return "Session requirements unavailable";
+        const counts = course.requiredSessionCounts;
+        const requirements = SESSION_TYPES.map((type) => ({
+            type,
+            count: counts?.[type] ?? (course.requiredSessionTypes.includes(type) ? 1 : 0),
+        })).filter((requirement) => requirement.count > 0);
+        return requirements.length
+            ? `${requirements
+                  .map(
+                      ({ type, count: required }) =>
+                          `${required} ${type.toLowerCase()}${required === 1 ? "" : "s"}`,
+                  )
+                  .join(" · ")} needed`
+            : "No sessions required";
+    };
     const reload = () => setRefresh((value) => value + 1);
     function chooseCourse(courseId: string) {
         if (busy) return;
@@ -212,32 +226,6 @@ export function AdvisingSlotSelectionPage() {
             setBusy(false);
         }
     }
-    async function removeAdditional() {
-        if (!data || !removeCourse || busy) return;
-        setBusy(true);
-        setMessage(null);
-        try {
-            await removeAdditionalCourse(
-                data.student.studentId,
-                data.schedule.termId,
-                removeCourse.course,
-            );
-            setRemoveCourse(null);
-            setFocused(null);
-            setSuccess("Additional course removed and its seats released.");
-            reload();
-        } catch (reason) {
-            setMessage(
-                reason instanceof Error
-                    ? reason.message
-                    : "Could not remove the additional course.",
-            );
-        } finally {
-            setBusy(false);
-        }
-    }
-    const cap = data?.creditSummary.baseAllowedHours ?? data?.creditSummary.standardHours ?? 0;
-    const used = data?.creditSummary.selectedHours ?? 0;
     return (
         <Stack gap="md" style={{ maxWidth: "100%" }}>
             {loading && !data ? (
@@ -246,12 +234,40 @@ export function AdvisingSlotSelectionPage() {
                     <Text>Loading schedule draft…</Text>
                 </Group>
             ) : error && !data ? (
-                <Alert color="red" title="Could not open the schedule">
-                    {error}
-                    <Button mt="sm" color="red" variant="light" size="xs" onClick={reload}>
-                        Retry
-                    </Button>
-                </Alert>
+                <Center py={80}>
+                    <Paper withBorder p="xl" radius="lg" style={{ width: "min(100%, 540px)" }}>
+                        <Stack gap="md">
+                            <Group gap="sm" wrap="nowrap">
+                                <ThemeIcon size={42} radius="xl" color="red" variant="light">
+                                    <IconAlertCircle size={23} />
+                                </ThemeIcon>
+                                <Box>
+                                    <Title order={2} size="h3">
+                                        Could not open the schedule
+                                    </Title>
+                                    <Text size="sm" c="dimmed" mt={2}>
+                                        {error}
+                                    </Text>
+                                </Box>
+                            </Group>
+                            <Group>
+                                <Button
+                                    color="brand"
+                                    leftSection={<IconRefresh size={16} />}
+                                    onClick={reload}
+                                >
+                                    Try again
+                                </Button>
+                                <Button
+                                    variant="default"
+                                    onClick={() => navigate("/advising-students")}
+                                >
+                                    Back to students
+                                </Button>
+                            </Group>
+                        </Stack>
+                    </Paper>
+                </Center>
             ) : (
                 data && (
                     <>
@@ -268,9 +284,16 @@ export function AdvisingSlotSelectionPage() {
                             <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
                                 <Group justify="space-between" align="center">
                                     <Text fw={700}>Advising Students Timetable Creation</Text>
-                                    <Button color="dark" onClick={reload} loading={loading}>
-                                        Save draft
-                                    </Button>
+                                    <Group gap="sm">
+                                        <AdvisingSlotSelectionGuide />
+                                        <Button
+                                            variant="light"
+                                            color="brand"
+                                            onClick={() => setPreferencesOpen(true)}
+                                        >
+                                            Student preferences
+                                        </Button>
+                                    </Group>
                                 </Group>
                             </Box>
                             <Box
@@ -291,6 +314,7 @@ export function AdvisingSlotSelectionPage() {
                                         onAssignedClick={deselectSlot}
                                         changingSlotId={changing}
                                         busy={busy}
+                                        loading={busy || loading}
                                         message={message}
                                         successMessage={success}
                                     />
@@ -304,40 +328,6 @@ export function AdvisingSlotSelectionPage() {
                                     }}
                                 >
                                     <Stack gap="md">
-                                        <Box
-                                            p="sm"
-                                            style={{
-                                                border: "1px solid #E3E8EE",
-                                                borderRadius: 10,
-                                            }}
-                                        >
-                                            <Group justify="space-between">
-                                                <Text fw={700}>Credit hours</Text>
-                                                <Badge color="gray" variant="light">
-                                                    Draft
-                                                </Badge>
-                                            </Group>
-                                            <Group justify="space-between" mt={8}>
-                                                <Text size="xl" fw={750}>
-                                                    {used} / {cap || "—"}
-                                                </Text>
-                                                <Text size="xs" c="dimmed">
-                                                    hours
-                                                </Text>
-                                            </Group>
-                                            <Progress
-                                                value={
-                                                    cap > 0 ? Math.min(100, (used / cap) * 100) : 0
-                                                }
-                                                color="dark"
-                                                mt={7}
-                                            />
-                                            <Text size="xs" c="dimmed" mt={6}>
-                                                {cap > 0
-                                                    ? `${Math.max(0, cap - used)} hours available`
-                                                    : "Credit cap is not available"}
-                                            </Text>
-                                        </Box>
                                         <Group justify="space-between">
                                             <Title order={2} size="h4">
                                                 Courses
@@ -347,12 +337,12 @@ export function AdvisingSlotSelectionPage() {
                                             </Badge>
                                         </Group>
                                         <Text
-                                            size="10px"
+                                            size="12px"
                                             c="dimmed"
                                             mt={2}
                                             style={{ whiteSpace: "nowrap" }}
                                         >
-                                            Select a course to reveal its available groups.
+                                            Select a course to reveal its available slots.
                                         </Text>
                                         <TextInput
                                             aria-label="Search selected courses"
@@ -363,118 +353,113 @@ export function AdvisingSlotSelectionPage() {
                                                 setQuery(event.currentTarget.value)
                                             }
                                         />
-                                        {courses
-                                            .filter((course) =>
-                                                `${course.courseCode} ${course.courseName}`
-                                                    .toLowerCase()
-                                                    .includes(query.toLowerCase()),
-                                            )
-                                            .map((course) => {
-                                                const courseId = id(course.course);
-                                                const mandatory =
-                                                    data.schedule.mandatoryCourses.some(
-                                                        (item) => id(item.course) === courseId,
+                                        <Box
+                                            style={{
+                                                display: "grid",
+                                                gap: 8,
+                                                maxHeight: 400,
+                                                overflowY: "scroll",
+                                                scrollbarGutter: "stable",
+                                                paddingRight: 4,
+                                            }}
+                                        >
+                                            {courses
+                                                .filter((course) =>
+                                                    `${course.courseCode} ${course.courseName}`
+                                                        .toLowerCase()
+                                                        .includes(query.toLowerCase()),
+                                                )
+                                                .map((course) => {
+                                                    const courseId = id(course.course);
+                                                    const color = advisingScheduleColor(
+                                                        course.courseCode || courseId,
+                                                        courses.map(
+                                                            (item) =>
+                                                                item.courseCode || id(item.course),
+                                                        ),
                                                     );
-                                                const color = advisingScheduleColor(
-                                                    course.courseCode || courseId,
-                                                );
-                                                const sessions = count(courseId);
-                                                return (
-                                                    <Box
-                                                        key={courseId}
-                                                        style={{
-                                                            padding: 10,
-                                                            border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "#E0E5EB"}`,
-                                                            borderRadius: 10,
-                                                            background:
-                                                                focused === courseId
-                                                                    ? color.bg
-                                                                    : "white",
-                                                        }}
-                                                    >
-                                                        <Group
-                                                            justify="space-between"
-                                                            align="flex-start"
-                                                            wrap="nowrap"
+                                                    return (
+                                                        <Box
+                                                            key={courseId}
+                                                            style={{
+                                                                padding: 10,
+                                                                border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "var(--mantine-color-gray-3)"}`,
+                                                                borderRadius: 10,
+                                                                background:
+                                                                    focused === courseId
+                                                                        ? `color-mix(in srgb, ${color.bg} 88%, var(--mantine-color-white))`
+                                                                        : `color-mix(in srgb, ${color.bg} 42%, var(--mantine-color-white))`,
+                                                                boxShadow:
+                                                                    focused === courseId
+                                                                        ? "var(--mantine-shadow-xs)"
+                                                                        : undefined,
+                                                                transition:
+                                                                    "background 160ms ease, box-shadow 160ms ease, border-color 160ms ease, border-width 160ms ease",
+                                                            }}
                                                         >
-                                                            <Box
-                                                                role="button"
-                                                                tabIndex={0}
-                                                                aria-pressed={focused === courseId}
-                                                                onClick={() =>
-                                                                    chooseCourse(courseId)
-                                                                }
-                                                                onKeyDown={(event) => {
-                                                                    if (
-                                                                        event.key === "Enter" ||
-                                                                        event.key === " "
-                                                                    ) {
-                                                                        event.preventDefault();
-                                                                        chooseCourse(courseId);
-                                                                    }
-                                                                }}
-                                                                style={{
-                                                                    flex: 1,
-                                                                    cursor: "pointer",
-                                                                }}
+                                                            <Group
+                                                                justify="space-between"
+                                                                align="flex-start"
+                                                                wrap="nowrap"
                                                             >
-                                                                <Group
-                                                                    justify="space-between"
-                                                                    gap={4}
-                                                                >
-                                                                    <Text
-                                                                        fw={750}
-                                                                        size="sm"
-                                                                        style={{
-                                                                            color: color.text,
-                                                                        }}
-                                                                    >
-                                                                        {course.courseCode}
-                                                                    </Text>
-                                                                    <Text size="xs" c="dimmed">
-                                                                        {course.creditHours} hr
-                                                                    </Text>
-                                                                </Group>
-                                                                <Text size="xs" lineClamp={2}>
-                                                                    {course.courseName}
-                                                                </Text>
-                                                                <Text size="10px" c="dimmed" mt={4}>
-                                                                    {mandatory
-                                                                        ? "Mandatory"
-                                                                        : "Additional"}{" "}
-                                                                    · {sessions} sessions selected
-                                                                </Text>
-                                                            </Box>
-                                                            {!mandatory && (
-                                                                <ActionIcon
-                                                                    variant="subtle"
-                                                                    color="red"
-                                                                    aria-label={`Remove ${course.courseCode}`}
-                                                                    onClick={() =>
-                                                                        setRemoveCourse(course)
+                                                                <Box
+                                                                    role="button"
+                                                                    tabIndex={0}
+                                                                    aria-pressed={
+                                                                        focused === courseId
                                                                     }
-                                                                    disabled={busy}
+                                                                    onClick={() =>
+                                                                        chooseCourse(courseId)
+                                                                    }
+                                                                    onKeyDown={(event) => {
+                                                                        if (
+                                                                            event.key === "Enter" ||
+                                                                            event.key === " "
+                                                                        ) {
+                                                                            event.preventDefault();
+                                                                            chooseCourse(courseId);
+                                                                        }
+                                                                    }}
+                                                                    style={{
+                                                                        flex: 1,
+                                                                        cursor: "pointer",
+                                                                    }}
                                                                 >
-                                                                    <IconTrash size={16} />
-                                                                </ActionIcon>
-                                                            )}
-                                                        </Group>
-                                                        {mandatory ? (
-                                                            <Tooltip label="Coming soon" withArrow>
-                                                                <Button
-                                                                    mt="sm"
-                                                                    size="compact-xs"
-                                                                    variant="subtle"
-                                                                    color="gray"
-                                                                    disabled
-                                                                >
-                                                                    Request removal
-                                                                </Button>
-                                                            </Tooltip>
-                                                        ) : null}
-                                                    </Box>
-                                                );
-                                            })}
+                                                                    <Group
+                                                                        justify="space-between"
+                                                                        gap={4}
+                                                                    >
+                                                                        <Text
+                                                                            fw={750}
+                                                                            size="sm"
+                                                                            style={{
+                                                                                color: color.text,
+                                                                            }}
+                                                                        >
+                                                                            {course.courseCode}
+                                                                        </Text>
+                                                                        <Text size="xs" c="dimmed">
+                                                                            {course.creditHours} hr
+                                                                        </Text>
+                                                                    </Group>
+                                                                    <Text size="xs" lineClamp={2}>
+                                                                        {course.courseName}
+                                                                    </Text>
+                                                                    <Text
+                                                                        size="10px"
+                                                                        c="dimmed"
+                                                                        mt={4}
+                                                                    >
+                                                                        {requiredSessionsLabel(
+                                                                            courseId,
+                                                                        )}
+                                                                    </Text>
+                                                                </Box>
+                                                            </Group>
+                                                        </Box>
+                                                    );
+                                                })}
+                                        </Box>
                                         {selected && changing && (
                                             <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
                                                 <Text size="sm" fw={700}>
@@ -514,7 +499,7 @@ export function AdvisingSlotSelectionPage() {
                                 style={{ borderTop: "1px solid #E5E7EB" }}
                             >
                                 <Button
-                                    color="dark"
+                                    color="brand"
                                     rightSection={<IconArrowRight size={16} />}
                                     onClick={() =>
                                         navigate(`${workflowBase}/review${workflowQuery}`)
@@ -547,24 +532,17 @@ export function AdvisingSlotSelectionPage() {
                     </Button>
                 </Group>
             </Modal>
-            <Modal
-                opened={!!removeCourse}
-                onClose={() => !busy && setRemoveCourse(null)}
-                title="Remove additional course?"
-                centered
-            >
-                <Text size="sm">
-                    Its selected sessions will be cleared and their seats released.
-                </Text>
-                <Group justify="flex-end" mt="md">
-                    <Button variant="default" onClick={() => setRemoveCourse(null)} disabled={busy}>
-                        Cancel
-                    </Button>
-                    <Button color="red" loading={busy} onClick={() => void removeAdditional()}>
-                        Remove course
-                    </Button>
-                </Group>
-            </Modal>
+            {data && (
+                <Modal
+                    opened={preferencesOpen}
+                    onClose={() => setPreferencesOpen(false)}
+                    title="Student preferences"
+                    centered
+                    size="lg"
+                >
+                    <StudentPreferencesPanel studentId={data.student.studentId} />
+                </Modal>
+            )}
         </Stack>
     );
 }
