@@ -2,25 +2,19 @@ import { useState } from "react";
 import { useNavigate } from "react-router";
 import {
     Alert,
-    Box,
-    Button,
-    Group,
     Paper,
     Stack,
-    Text,
-    ThemeIcon,
-    Title,
+    Loader,
+    Center,
 } from "@mantine/core";
+
 import {
     IconAlertCircle,
     IconArrowLeft,
     IconBook,
 } from "@tabler/icons-react";
-
-import {
-    createOffering,
-    type CourseOffering,
-} from "../api/offerings";
+import { BackNavigation } from "../components/BackNavigation.tsx";
+import { createOffering, type CourseOffering } from "../api/offerings";
 import OfferingForm from "../components/offerings/OfferingForm";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
@@ -40,11 +34,7 @@ export default function CreateOfferingPage() {
 
             navigate(`/course-offerings/${offering._id}`);
         } catch (err: unknown) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to create course offering",
-            );
+            setError(err instanceof Error ? err.message : "Failed to create course offering");
         } finally {
             setLoading(false);
         }
@@ -52,58 +42,9 @@ export default function CreateOfferingPage() {
 
     return (
         <Stack gap="lg">
+            <BackNavigation label="Course Offerings" to="/course-offerings" />
 
-            {/* ================= HEADER ================= */}
-
-            <Group
-                justify="space-between"
-                align="flex-start"
-                wrap="wrap"
-                gap="md"
-            >
-                <Stack gap={4}>
-                    <Button
-                        variant="subtle"
-                        size="sm"
-                        leftSection={<IconArrowLeft size={16} />}
-                        onClick={() => navigate("/course-offerings")}
-                        px={0}
-                        w="fit-content"
-                    >
-                        Course Offerings
-                    </Button>
-
-                    <Group gap="sm" align="center">
-                        <ThemeIcon
-                            size={42}
-                            radius="md"
-                            variant="light"
-                            color="blue"
-                        >
-                            <IconBook size={22} />
-                        </ThemeIcon>
-
-                        <Box>
-                            <Title order={2}>
-                                Create Course Offering
-                            </Title>
-
-                            <Text size="sm" c="dimmed">
-                                Create an offering and define its scheduled
-                                lecture, tutorial, and lab groups
-                            </Text>
-                        </Box>
-                    </Group>
-                </Stack>
-
-                <Button
-                    variant="light"
-                    onClick={() => navigate("/course-offerings")}
-                    disabled={loading}
-                >
-                    Cancel
-                </Button>
-            </Group>
+            {/* ================= ERROR ================= */}
 
             {/* ================= ERROR ================= */}
 
@@ -119,19 +60,17 @@ export default function CreateOfferingPage() {
                 </Alert>
             )}
 
+            {loading && (
+                <Center py={50}>
+                    <Loader color="brand" />
+                </Center>
+            )}
+
             {/* ================= COURSE + TERM + SLOTS ================= */}
 
-            <Paper
-                withBorder
-                radius="lg"
-                p="xl"
-            >
-                <OfferingForm
-                    onSubmit={handleCreate}
-                    isLoading={loading}
-                />
+            <Paper withBorder radius="lg" p="xl">
+                <OfferingForm onSubmit={handleCreate} isLoading={loading} />
             </Paper>
-
         </Stack>
     );
 }

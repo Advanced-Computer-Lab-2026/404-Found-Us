@@ -321,14 +321,22 @@ advisorRouter.get(
             const records = await AcademicRecord.find({
                 student: student._id,
             });
-            const approvedRemovals = await MandatoryCourseRemovalRequest.find({
-            student: student._id,
-            status: "Approved",
-        }).select("course");
+           const removalRequests = await MandatoryCourseRemovalRequest.find({
+    student: student._id,
+    status: { $in: ["Approved", "Pending"] },
+}).select("course status");
 
-            const removedCourseIds = new Set(
-                approvedRemovals.map((request) => request.course.toString())
-            );
+const removedCourseIds = new Set(
+    removalRequests
+        .filter((request) => request.status === "Approved")
+        .map((request) => request.course.toString()),
+);
+
+const pendingCourseIds = new Set(
+    removalRequests
+        .filter((request) => request.status === "Pending")
+        .map((request) => request.course.toString()),
+);
             // A course the student later passed (or is taking now) is no
             // longer a candidate.
             const resolvedCourseIds = new Set(
@@ -367,21 +375,207 @@ advisorRouter.get(
             const courses = await Course.find({
                 _id: { $in: [...candidates.keys()] },
             }).sort({ courseCode: 1 });
+res.json(
+    courses.map((course) => {
+        const courseId = course._id.toString();
 
-            // Approved removals (Sprint 2) will be filtered out here later
-            res.json(
-                courses.map((course) => ({
-                    courseId: course._id.toString(),
-                    courseCode: course.courseCode,
-                    courseName: course.courseName,
-                    creditHours: course.creditHours,
-                    status: candidates.get(course._id.toString()),
-                })),
-            );
+        return {
+            courseId,
+            courseCode: course.courseCode,
+            courseName: course.courseName,
+            creditHours: course.creditHours,
+            recommendedSemester: course.recommendedSemester ?? null,
+            status: candidates.get(courseId),
+            hasPendingRemovalRequest: pendingCourseIds.has(courseId),
+        };
+    }),
+);
         } catch (error) {
             next(error);
         }
     },
+);
+const allowedReasons = [
+    "FIRST_MAKEUP_ELIGIBILITY",
+    "SECOND_MAKEUP_ELIGIBILITY",
+    "CREDIT_HOUR_DEFERRAL",
+    "RESTRICTED_COURSE_PAIR",
+    "OTHER",
+] as const;
+
+type RemovalReason = (typeof allowedReasons)[number];
+
+function isRemovalReason(value: unknown): value is RemovalReason {
+    return (
+        typeof value === "string" &&
+        (allowedReasons as readonly string[]).includes(value)
+    );
+}
+// Req 64: Advisor requests removal of a mandatory course
+advisorRouter.post(
+    "/advising-students/:studentId/mandatory-course-removal-requests",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const advisor = req.user!;
+
+            if (advisor.role !== "Advisor") {
+                res.status(403).json({ error: "Forbidden" });
+                return;
+            }
+
+            const { studentId } = req.params;
+          
+           const { courseId, explanation, otherReason } = req.body ?? {};
+const reason: unknown = req.body?.reason;
+
+if (
+    typeof courseId !== "string" ||
+    !mongoose.isValidObjectId(courseId) ||
+    !isRemovalReason(reason)
+) {
+    res.status(400).json({ error: "Invalid course or reason" });
+    return;
+}
+
+const isOther = (reason === "OTHER");
+const rawText: unknown = isOther ? otherReason : explanation;
+const reasonText = typeof rawText === "string" ? rawText.trim() : "";
+
+if (!reasonText || reasonText.length > 1000) {
+    const field = isOther ? "Other reason" : "Explanation";
+    res.status(400).json({
+        error: `${field} must be between 1 and 1000 characters`,
+    });
+    return;
+}
+            // Find advising student
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentId,
+            });
+
+            if (!student) {
+                res.status(404).json({
+                    error: "Advising student not found",
+                });
+                return;
+            }
+
+            
+
+            // Confirm course exists
+            const course = await Course.findById(courseId);
+
+            if (!course) {
+                res.status(404).json({
+                    error: "Course not found",
+                });
+                return;
+            }
+
+            // Determine mandatory candidates using Req 61 logic
+            const records = await AcademicRecord.find({
+                student: student._id,
+            });
+
+            const approvedRemovals =
+                await MandatoryCourseRemovalRequest.find({
+                    student: student._id,
+                    status: "Approved",
+                }).select("course");
+
+            const removedCourseIds = new Set(
+                approvedRemovals.map((request) =>
+                    request.course.toString()
+                )
+            );
+
+            const resolvedCourseIds = new Set(
+                records
+                    .filter(
+                        (record) =>
+                            record.status === "completed" ||
+                            record.status === "current"
+                    )
+                    .map((record) => record.course.toString())
+            );
+
+            const candidates = new Set<string>();
+
+            for (const record of records) {
+                if (
+                    record.status !== "failed" &&
+                    record.status !== "unattended"
+                ) {
+                    continue;
+                }
+
+                const id = record.course.toString();
+
+                if (
+                    resolvedCourseIds.has(id) ||
+                    removedCourseIds.has(id)
+                ) {
+                    continue;
+                }
+
+                candidates.add(id);
+            }
+
+            // Selected course must be a mandatory candidate
+            if (!candidates.has(course._id.toString())) {
+                res.status(400).json({
+                    error: "Course is not a mandatory-course candidate",
+                });
+                return;
+            }
+
+            // Prevent duplicate pending requests
+            const existingRequest =
+                await MandatoryCourseRemovalRequest.findOne({
+                    student: student._id,
+                    course: course._id,
+                    status: "Pending",
+                });
+
+            if (existingRequest) {
+                res.status(409).json({
+                    error: "A pending removal request already exists for this course",
+                });
+                return;
+            }
+            if (reason === "CREDIT_HOUR_DEFERRAL") {
+             const completedHours = student.student?.completedHours ?? 0;
+
+            if (completedHours <= 157) {
+                res.status(400).json({
+                    error: "Credit-hour deferral requires more than 157 completed credit hours.",
+                });
+                return;
+            }
+        }
+            // Create pending removal request
+           const removalRequest = await MandatoryCourseRemovalRequest.create({
+    student: student._id,
+    advisor: advisor._id,
+    course: course._id,
+    reason,
+    ...(isOther
+        ? { otherReason: reasonText }
+        : { explanation: reasonText }),
+    status: "Pending",
+});
+
+            res.status(201).json({
+                message: "Mandatory course removal request created successfully",
+                request: removalRequest,
+            });
+
+        } catch (error) {
+            next(error);
+        }
+    }
 );
 
 // Req 54: academic history — completed, current, and remaining courses

@@ -14,6 +14,7 @@ import {
     IconSchool,
     IconCalendar,
     IconCalendarShare,
+    IconLayoutDashboard,
     IconBook,
     IconArrowsLeftRight,
     IconCertificate,
@@ -73,7 +74,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/academicterm",
         icon: IconCalendar,
     },
-    
+
         {
         label: "Course Catalogue",
         to: "/courses",
@@ -129,9 +130,9 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/notifications",
         icon: IconBell,
     },
-    
 
-   
+
+
 ];
 
 
@@ -161,6 +162,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
+    { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];

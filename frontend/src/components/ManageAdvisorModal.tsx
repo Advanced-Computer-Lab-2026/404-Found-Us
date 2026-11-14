@@ -33,8 +33,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
     const advisor = lookup.advisor;
 
     // Add needs an advisor who is out of the system; remove needs one who is in
-    const canSubmit =
-        advisor !== null && !submitting && advisor.inAdvisingSystem !== adding;
+    const canSubmit = advisor !== null && !submitting && advisor.inAdvisingSystem !== adding;
 
     const hint =
         advisor && advisor.inAdvisingSystem === adding && !success
@@ -72,9 +71,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                     result.unassignedStudents > 0
                         ? ` ${result.unassignedStudents} student(s) now need a new advisor.`
                         : "";
-                setSuccess(
-                    `${advisor.fullName} was removed from the advising system.${students}`,
-                );
+                setSuccess(`${advisor.fullName} was removed from the advising system.${students}`);
             }
 
             lookup.markStatus(adding);

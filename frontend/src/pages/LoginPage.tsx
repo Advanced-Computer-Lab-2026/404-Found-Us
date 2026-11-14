@@ -78,7 +78,9 @@ export function LoginPage() {
                                 radius="lg"
                                 color="brand"
                                 variant="light"
-                                onDoubleClick={() => import.meta.env.DEV && setShowTestAccounts(true)}
+                                onDoubleClick={() =>
+                                    import.meta.env.DEV && setShowTestAccounts(true)
+                                }
                             >
                                 <IconLock size={24} />
                             </ThemeIcon>

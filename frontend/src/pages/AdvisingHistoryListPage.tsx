@@ -28,11 +28,7 @@ export function AdvisingHistoryListPage() {
                 const data = await getAdvisingStudentsForHistory();
                 setStudents(data);
             } catch (err) {
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Failed to load advising students",
-                );
+                setError(err instanceof Error ? err.message : "Failed to load advising students");
             } finally {
                 setLoading(false);
             }
@@ -56,9 +52,7 @@ export function AdvisingHistoryListPage() {
     });
 
     function openAcademicHistory(studentId: string) {
-        navigate(
-            `/advising-history/${encodeURIComponent(studentId)}`,
-        );
+        navigate(`/advising-history/${encodeURIComponent(studentId)}`);
     }
 
     if (loading) {
@@ -83,10 +77,7 @@ export function AdvisingHistoryListPage() {
         <main style={{ padding: "2rem" }}>
             <h1>Advising Students Academic History</h1>
 
-            <p>
-                Select an advising student to view their academic
-                history.
-            </p>
+            <p>Select an advising student to view their academic history.</p>
 
             <div style={{ marginBottom: "1.5rem" }}>
                 <input
@@ -183,25 +174,17 @@ export function AdvisingHistoryListPage() {
                         <tbody>
                             {filteredStudents.map((student) => (
                                 <tr key={student.studentId}>
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.studentId}
-                                    </td>
+                                    <td style={{ padding: "0.75rem" }}>{student.studentId}</td>
 
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.fullName}
-                                    </td>
+                                    <td style={{ padding: "0.75rem" }}>{student.fullName}</td>
 
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.major}
-                                    </td>
+                                    <td style={{ padding: "0.75rem" }}>{student.major}</td>
 
                                     <td style={{ padding: "0.75rem" }}>
                                         {student.currentSemester}
                                     </td>
 
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.gpa ?? "—"}
-                                    </td>
+                                    <td style={{ padding: "0.75rem" }}>{student.gpa ?? "—"}</td>
 
                                     <td style={{ padding: "0.75rem" }}>
                                         {student.completedHours ?? "—"}
@@ -210,11 +193,7 @@ export function AdvisingHistoryListPage() {
                                     <td style={{ padding: "0.75rem" }}>
                                         <button
                                             type="button"
-                                            onClick={() =>
-                                                openAcademicHistory(
-                                                    student.studentId,
-                                                )
-                                            }
+                                            onClick={() => openAcademicHistory(student.studentId)}
                                         >
                                             View Academic History
                                         </button>

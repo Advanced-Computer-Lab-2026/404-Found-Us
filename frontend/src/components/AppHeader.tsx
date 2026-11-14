@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
 import { ActionIcon, Avatar, Box, Flex, Indicator, Text } from "@mantine/core";
-import { IconBell, IconSearch } from "@tabler/icons-react";
+import { IconBell } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 import { listNotifications } from "../api/notifications.ts";
 
@@ -34,10 +34,6 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle: string
                     {subtitle}
                 </Text>
             </Box>
-
-            <ActionIcon variant="subtle" color="gray" size={36} radius="md" disabled>
-                <IconSearch size={20} />
-            </ActionIcon>
 
             <Indicator disabled={!hasUnread} size={8} offset={4} color="brand">
                 <ActionIcon

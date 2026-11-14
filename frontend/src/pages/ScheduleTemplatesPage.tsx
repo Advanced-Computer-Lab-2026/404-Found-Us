@@ -1,14 +1,26 @@
 import { useEffect, useMemo, useState } from "react";
 import {
     ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, Tooltip,
+    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
 } from "@mantine/core";
-import { IconAlertTriangle, IconEdit, IconPlus, IconTrash, IconUserPlus } from "@tabler/icons-react";
+import {
+    IconAlertTriangle,
+    IconEdit,
+    IconPlus,
+    IconTrash,
+    IconUserPlus,
+} from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
-    assignStudentToTemplate, createScheduleTemplate, getScheduleTemplates,
-    setScheduleTemplatePublished, termIdOf, termNameOf, updateScheduleTemplate,
-    type ScheduleTemplate, type ScheduleTemplateRequest,
+    assignStudentToTemplate,
+    createScheduleTemplate,
+    getScheduleTemplates,
+    setScheduleTemplatePublished,
+    termIdOf,
+    termNameOf,
+    updateScheduleTemplate,
+    type ScheduleTemplate,
+    type ScheduleTemplateRequest,
 } from "../api/scheduleTemplates.ts";
 import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
@@ -23,7 +35,13 @@ type Draft = Omit<ScheduleTemplateRequest, "allocatedSlots" | "semester"> & {
     allocatedSlots: DraftSlot[];
 };
 
-const emptyDraft = (): Draft => ({ term: "", major: "", semester: 1, studyGroup: "", allocatedSlots: [] });
+const emptyDraft = (): Draft => ({
+    term: "",
+    major: "",
+    semester: 1,
+    studyGroup: "",
+    allocatedSlots: [],
+});
 
 function errorMessage(err: unknown, fallback: string) {
     return err instanceof ApiError ? err.message : fallback;
@@ -33,7 +51,10 @@ function errorMessage(err: unknown, fallback: string) {
 /* Small helpers for reading offering / course data                    */
 /* ------------------------------------------------------------------ */
 
-const toMin = (t: string) => { const [h, m] = t.split(":").map(Number); return h * 60 + m; };
+const toMin = (t: string) => {
+    const [h, m] = t.split(":").map(Number);
+    return h * 60 + m;
+};
 
 const isPublished = (o: unknown) => (o as any).isPublished === true;
 const courseOf = (o: unknown): any => (o as any).course ?? {};
@@ -58,7 +79,9 @@ function seasonOfTerm(term?: Term): string | null {
 
 /** "Common" courses belong to every major; otherwise the faculty must equal the major. */
 function facultyMatchesMajor(faculty: unknown, major: string) {
-    const f = String(faculty ?? "").trim().toLowerCase();
+    const f = String(faculty ?? "")
+        .trim()
+        .toLowerCase();
     return !f || f === "common" || f === major.toLowerCase();
 }
 
@@ -91,7 +114,9 @@ export function ScheduleTemplatesPage() {
     const [assignError, setAssignError] = useState<string | null>(null);
 
     const refresh = () =>
-        getScheduleTemplates().then(setTemplates).catch((e) => setError(errorMessage(e, "Something went wrong")));
+        getScheduleTemplates()
+            .then(setTemplates)
+            .catch((e) => setError(errorMessage(e, "Something went wrong")));
 
     useEffect(() => {
         void Promise.all([
@@ -147,21 +172,29 @@ export function ScheduleTemplatesPage() {
 
     /* ---------------- what the form currently describes ---------------- */
 
-    const semesterNum = typeof draft.semester === "number" && Number.isInteger(draft.semester) ? draft.semester : null;
+    const semesterNum =
+        typeof draft.semester === "number" && Number.isInteger(draft.semester)
+            ? draft.semester
+            : null;
     const selectedTerm = terms.find((t) => t._id === draft.term);
     const season = seasonOfTerm(selectedTerm);
-    const formReady = !!draft.term && !!draft.major && !!draft.studyGroup && semesterNum !== null
-        && semesterNum >= 1 && semesterNum <= 10;
+    const formReady =
+        !!draft.term &&
+        !!draft.major &&
+        !!draft.studyGroup &&
+        semesterNum !== null &&
+        semesterNum >= 1 &&
+        semesterNum <= 10;
 
     /** Study groups that exist in the chosen term (taken from published offerings' eligibleGroups). */
     const groupOptions = useMemo(() => {
-    const groups = new Set<string>();
-    offerings
-        .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
-        .forEach((o) => o.slots.forEach((s: any) => groups.add(String(s.groupNumber))));
-    if (draft.studyGroup) groups.add(draft.studyGroup);
-    return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-}, [offerings, draft.term, draft.studyGroup]);
+        const groups = new Set<string>();
+        offerings
+            .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
+            .forEach((o) => o.slots.forEach((s: any) => groups.add(String(s.groupNumber))));
+        if (draft.studyGroup) groups.add(draft.studyGroup);
+        return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }, [offerings, draft.term, draft.studyGroup]);
 
     /** Offerings the Coordinator is allowed to add right now. */
     const eligibleOfferings = useMemo(() => {
@@ -175,17 +208,29 @@ export function ScheduleTemplatesPage() {
                 !alreadyAdded.has(o._id) &&
                 c.recommendedSemester === semesterNum &&
                 facultyMatchesMajor(c.faculty, draft.major) &&
-                (!season || !c.offeringSeason || String(c.offeringSeason).toLowerCase().includes(season)) &&
+                (!season ||
+                    !c.offeringSeason ||
+                    String(c.offeringSeason).toLowerCase().includes(season)) &&
                 o.slots.some((s: any) => s.groupNumber === draft.studyGroup)
             );
         });
-    }, [offerings, formReady, draft.term, draft.major, draft.studyGroup, draft.allocatedSlots, semesterNum, season]);
+    }, [
+        offerings,
+        formReady,
+        draft.term,
+        draft.major,
+        draft.studyGroup,
+        draft.allocatedSlots,
+        semesterNum,
+        season,
+    ]);
 
     /** The slots in the draft, grouped by course so each course shows as one card. */
     const selectedCourses = useMemo(() => {
         const byOffering = new Map<string, string[]>();
         draft.allocatedSlots.forEach((s) =>
-            byOffering.set(s.offeringId, [...(byOffering.get(s.offeringId) ?? []), s.slotId]));
+            byOffering.set(s.offeringId, [...(byOffering.get(s.offeringId) ?? []), s.slotId]),
+        );
         return [...byOffering].map(([offeringId, slotIds]) => ({
             offeringId,
             slotIds,
@@ -199,18 +244,27 @@ export function ScheduleTemplatesPage() {
             .map((s) => offeringById.get(s.offeringId)?.slots.find((x) => x.id === s.slotId))
             .filter(Boolean) as any[];
         const found = new Set<string>();
-        resolved.forEach((a, i) => resolved.forEach((b, j) => {
-            if (j <= i || a.day !== b.day) return;
-            if (toMin(a.startTime) < toMin(b.endTime) && toMin(a.endTime) > toMin(b.startTime)) {
-                found.add(a.id); found.add(b.id);
-            }
-        }));
+        resolved.forEach((a, i) =>
+            resolved.forEach((b, j) => {
+                if (j <= i || a.day !== b.day) return;
+                if (
+                    toMin(a.startTime) < toMin(b.endTime) &&
+                    toMin(a.endTime) > toMin(b.startTime)
+                ) {
+                    found.add(a.id);
+                    found.add(b.id);
+                }
+            }),
+        );
         return found;
     }, [draft.allocatedSlots, offeringById]);
 
     /** Courses that were saved earlier but are no longer valid (unpublished, deleted, slot gone). */
     const problemCount = selectedCourses.filter(
-        (c) => !c.offering || !isPublished(c.offering) || c.slotIds.some((id) => !c.offering!.slots.some((s) => s.id === id)),
+        (c) =>
+            !c.offering ||
+            !isPublished(c.offering) ||
+            c.slotIds.some((id) => !c.offering!.slots.some((s) => s.id === id)),
     ).length;
 
     /* ---------------------------- actions ---------------------------- */
@@ -218,13 +272,17 @@ export function ScheduleTemplatesPage() {
     function openModal(template?: ScheduleTemplate) {
         setFormError(null);
         setEditing(template ?? null);
-        setDraft(template ? {
-            term: termIdOf(template.term),
-            major: template.major,
-            semester: template.semester,
-            studyGroup: template.studyGroup,
-            allocatedSlots: template.allocatedSlots.map((s) => ({ ...s })),
-        } : emptyDraft());
+        setDraft(
+            template
+                ? {
+                      term: termIdOf(template.term),
+                      major: template.major,
+                      semester: template.semester,
+                      studyGroup: template.studyGroup,
+                      allocatedSlots: template.allocatedSlots.map((s) => ({ ...s })),
+                  }
+                : emptyDraft(),
+        );
         setOpened(true);
     }
 
@@ -245,7 +303,10 @@ export function ScheduleTemplatesPage() {
     }
 
     function removeCourse(offeringId: string) {
-        setDraft((d) => ({ ...d, allocatedSlots: d.allocatedSlots.filter((s) => s.offeringId !== offeringId) }));
+        setDraft((d) => ({
+            ...d,
+            allocatedSlots: d.allocatedSlots.filter((s) => s.offeringId !== offeringId),
+        }));
     }
 
     async function handleSubmit() {
@@ -271,7 +332,10 @@ export function ScheduleTemplatesPage() {
                 await updateScheduleTemplate(editing._id, { allocatedSlots: draft.allocatedSlots });
                 setSuccess("Template updated");
             } else {
-                const request: ScheduleTemplateRequest = { ...draft, semester: semesterNum as number };
+                const request: ScheduleTemplateRequest = {
+                    ...draft,
+                    semester: semesterNum as number,
+                };
                 await createScheduleTemplate(request);
                 setSuccess("Template created");
             }
@@ -332,26 +396,37 @@ export function ScheduleTemplatesPage() {
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
                 <Box bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
-                    <Center style={{ flex: 1 }}><Loader color="brand" /></Center>
+                    <Center style={{ flex: 1 }}>
+                        <Loader color="brand" />
+                    </Center>
                 </Box>
             </Stack>
         );
     }
 
     const visible = templates.filter(
-        (t) => (!termFilter || termIdOf(t.term) === termFilter) && (!majorFilter || t.major === majorFilter),
+        (t) =>
+            (!termFilter || termIdOf(t.term) === termFilter) &&
+            (!majorFilter || t.major === majorFilter),
     );
 
-    const courseCount = (t: ScheduleTemplate) => new Set(t.allocatedSlots.map((s) => s.offeringId)).size;
+    const courseCount = (t: ScheduleTemplate) =>
+        new Set(t.allocatedSlots.map((s) => s.offeringId)).size;
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             {header}
 
-            <Box bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}>
+            <Box
+                bg="white"
+                p={24}
+                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+            >
                 <Stack gap={16} style={{ flex: 1 }}>
                     {success && (
-                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>{success}</Alert>
+                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
+                            {success}
+                        </Alert>
                     )}
                     {publishError && (
                         <Alert color="red" withCloseButton onClose={() => setPublishError(null)}>
@@ -362,12 +437,22 @@ export function ScheduleTemplatesPage() {
                     <Group justify="space-between" align="flex-end">
                         <Group gap={12}>
                             <Select
-                                label="Term" placeholder="All terms" clearable w={200}
-                                data={termOptions} value={termFilter} onChange={setTermFilter}
+                                label="Term"
+                                placeholder="All terms"
+                                clearable
+                                w={200}
+                                data={termOptions}
+                                value={termFilter}
+                                onChange={setTermFilter}
                             />
                             <Select
-                                label="Major" placeholder="All majors" clearable w={140}
-                                data={MAJORS} value={majorFilter} onChange={setMajorFilter}
+                                label="Major"
+                                placeholder="All majors"
+                                clearable
+                                w={140}
+                                data={MAJORS}
+                                value={majorFilter}
+                                onChange={setMajorFilter}
                             />
                         </Group>
                         <Button leftSection={<IconPlus size={16} />} onClick={() => openModal()}>
@@ -397,16 +482,24 @@ export function ScheduleTemplatesPage() {
                                     {visible.map((t) => (
                                         <Table.Tr key={t._id}>
                                             <Table.Td>
-                                                <Text fz={14} fw={500}>{t.major} – {t.studyGroup}</Text>
+                                                <Text fz={14} fw={500}>
+                                                    {t.major} – {t.studyGroup}
+                                                </Text>
                                             </Table.Td>
                                             <Table.Td>
                                                 <Text fz={13}>Semester {t.semester}</Text>
-                                                <Text fz={12} c="dimmed">{termNameOf(t.term)}</Text>
+                                                <Text fz={12} c="dimmed">
+                                                    {termNameOf(t.term)}
+                                                </Text>
                                             </Table.Td>
                                             <Table.Td>
                                                 <Group gap={6}>
-                                                    <Badge variant="light">{courseCount(t)} courses</Badge>
-                                                    <Badge variant="light" color="gray">{t.allocatedSlots.length} slots</Badge>
+                                                    <Badge variant="light">
+                                                        {courseCount(t)} courses
+                                                    </Badge>
+                                                    <Badge variant="light" color="gray">
+                                                        {t.allocatedSlots.length} slots
+                                                    </Badge>
                                                 </Group>
                                             </Table.Td>
                                             <Table.Td>
@@ -416,31 +509,43 @@ export function ScheduleTemplatesPage() {
                                                         variant="light"
                                                         w="fit-content"
                                                     >
-                                                        {t.isPublished ? "Published" : "Unpublished"}
+                                                        {t.isPublished
+                                                            ? "Published"
+                                                            : "Unpublished"}
                                                     </Badge>
                                                     <Switch
                                                         size="sm"
                                                         aria-label={`${t.isPublished ? "Unpublish" : "Publish"} ${t.major} ${t.studyGroup} template`}
                                                         checked={t.isPublished}
                                                         disabled={publishingTemplateId === t._id}
-                                                        onChange={(event) => void handlePublishToggle(t, event.currentTarget.checked)}
+                                                        onChange={(event) =>
+                                                            void handlePublishToggle(
+                                                                t,
+                                                                event.currentTarget.checked,
+                                                            )
+                                                        }
                                                     />
                                                 </Stack>
                                             </Table.Td>
                                             <Table.Td>
                                                 <Group gap={4}>
                                                     <Tooltip label="Edit courses">
-                                                        <ActionIcon variant="subtle" onClick={() => openModal(t)}>
+                                                        <ActionIcon
+                                                            variant="subtle"
+                                                            onClick={() => openModal(t)}
+                                                        >
                                                             <IconEdit size={16} />
                                                         </ActionIcon>
                                                     </Tooltip>
                                                     <Tooltip label="Assign a student">
                                                         <ActionIcon
-                                                            variant="subtle" color="blue"
+                                                            variant="subtle"
+                                                            color="blue"
                                                             disabled={!t.isPublished}
                                                             onClick={() => {
                                                                 setSelectedStudentId(null);
                                                                 setAssignableStudents([]);
+                                                                setUniversityId("");
                                                                 setAssignError(null);
                                                                 setAssignTemplate(t);
                                                             }}
@@ -461,39 +566,55 @@ export function ScheduleTemplatesPage() {
 
             {/* ---------- Create / edit ---------- */}
             <Modal
-                opened={opened} onClose={() => setOpened(false)} radius={24} centered size="xl"
+                opened={opened}
+                onClose={() => setOpened(false)}
+                radius={24}
+                centered
+                size="xl"
                 title={editing ? `Edit ${editing.major} – ${editing.studyGroup}` : "Add template"}
             >
                 <Stack gap={12}>
                     {editing && (
                         <Text fz={12} c="dimmed">
-                            Term, major, semester and study group identify this template and can't be changed.
-                            You can add or remove courses below.
+                            Term, major, semester and study group identify this template and can't
+                            be changed. You can add or remove courses below.
                         </Text>
                     )}
 
                     <Group grow align="flex-start">
                         <Select
-                            label="Academic term" placeholder="Pick one" data={termOptions} value={draft.term || null}
+                            label="Academic term"
+                            placeholder="Pick one"
+                            data={termOptions}
+                            value={draft.term || null}
                             disabled={!!editing}
                             onChange={(val) => changeIdentity({ term: val ?? "", studyGroup: "" })}
                         />
                         <Select
-                            label="Major" placeholder="Pick one" data={MAJORS} value={draft.major || null}
+                            label="Major"
+                            placeholder="Pick one"
+                            data={MAJORS}
+                            value={draft.major || null}
                             disabled={!!editing}
                             onChange={(val) => changeIdentity({ major: val ?? "" })}
                         />
                     </Group>
                     <Group grow align="flex-start">
                         <NumberInput
-                            label="Semester" min={1} max={10} clampBehavior="none" allowDecimal={false}
-                            value={draft.semester} disabled={!!editing}
+                            label="Semester"
+                            min={1}
+                            max={10}
+                            clampBehavior="none"
+                            allowDecimal={false}
+                            value={draft.semester}
+                            disabled={!!editing}
                             onChange={(value) => changeIdentity({ semester: value })}
                         />
                         <Select
                             label="Study group"
                             placeholder={draft.term ? "Pick a group" : "Pick a term first"}
-                            data={groupOptions} value={draft.studyGroup || null}
+                            data={groupOptions}
+                            value={draft.studyGroup || null}
                             disabled={!!editing || !draft.term}
                             nothingFoundMessage="No groups found in this term"
                             onChange={(val) => changeIdentity({ studyGroup: val ?? "" })}
@@ -507,20 +628,29 @@ export function ScheduleTemplatesPage() {
                     <Select
                         searchable
                         label="Add a course"
-                        placeholder={formReady ? "Search by course name or code" : "Fill in the fields above first"}
+                        placeholder={
+                            formReady
+                                ? "Search by course name or code"
+                                : "Fill in the fields above first"
+                        }
                         nothingFoundMessage="No matching course"
                         disabled={!formReady}
-                        data={eligibleOfferings.map((o) => ({ value: o._id, label: courseLabel(o) }))}
+                        data={eligibleOfferings.map((o) => ({
+                            value: o._id,
+                            label: courseLabel(o),
+                        }))}
                         value={null}
                         onChange={addCourse}
-                        description={formReady
-                            ? `Published ${draft.major} courses for semester ${semesterNum}${season ? `, ${season}` : ""}, with slots for ${draft.studyGroup}. Adding a course adds its lecture, tutorial and lab for that group.`
-                            : undefined}
+                        description={
+                            formReady
+                                ? `Published ${draft.major} courses for semester ${semesterNum}${season ? `, ${season}` : ""}, with slots for ${draft.studyGroup}. Adding a course adds its lecture, tutorial and lab for that group.`
+                                : undefined
+                        }
                     />
                     {formReady && eligibleOfferings.length === 0 && (
                         <Text fz={12} c="dimmed">
-                            No more courses to add: none are published for this term, major, semester and group
-                            (or they were all added already).
+                            No more courses to add: none are published for this term, major,
+                            semester and group (or they were all added already).
                         </Text>
                     )}
 
@@ -532,25 +662,45 @@ export function ScheduleTemplatesPage() {
                                 const unpublished = !!offering && !isPublished(offering);
                                 return (
                                     <Paper
-                                        key={offeringId} withBorder radius="lg" p={12}
-                                        style={hasConflict ? { borderColor: "var(--mantine-color-red-5)" } : undefined}
+                                        key={offeringId}
+                                        withBorder
+                                        radius="lg"
+                                        p={12}
+                                        style={
+                                            hasConflict
+                                                ? { borderColor: "var(--mantine-color-red-5)" }
+                                                : undefined
+                                        }
                                     >
-                                        <Group justify="space-between" wrap="nowrap" align="flex-start">
+                                        <Group
+                                            justify="space-between"
+                                            wrap="nowrap"
+                                            align="flex-start"
+                                        >
                                             <Box>
                                                 <Group gap={8}>
                                                     <Text fw={600} fz={14}>
-                                                        {offering ? courseLabel(offering) : "Offering no longer exists"}
+                                                        {offering
+                                                            ? courseLabel(offering)
+                                                            : "Offering no longer exists"}
                                                     </Text>
-                                                    {unpublished && <Badge color="red" variant="light">Unpublished</Badge>}
+                                                    {unpublished && (
+                                                        <Badge color="red" variant="light">
+                                                            Unpublished
+                                                        </Badge>
+                                                    )}
                                                 </Group>
                                                 {course && (
                                                     <Text fz={12} c="dimmed">
-                                                        {course.creditHours} credit hours · {course.courseType}
+                                                        {course.creditHours} credit hours ·{" "}
+                                                        {course.courseType}
                                                     </Text>
                                                 )}
                                             </Box>
                                             <ActionIcon
-                                                color="red" variant="subtle" aria-label="Remove course"
+                                                color="red"
+                                                variant="subtle"
+                                                aria-label="Remove course"
                                                 onClick={() => removeCourse(offeringId)}
                                             >
                                                 <IconTrash size={16} />
@@ -559,10 +709,22 @@ export function ScheduleTemplatesPage() {
 
                                         <Stack gap={2} mt={8}>
                                             {slotIds.map((id) => {
-                                                const slot = offering?.slots.find((s) => s.id === id);
+                                                const slot = offering?.slots.find(
+                                                    (s) => s.id === id,
+                                                );
                                                 return (
-                                                    <Text key={id} fz={12} c={!slot || conflictSlotIds.has(id) ? "red" : "dimmed"}>
-                                                        {slot ? slotText(slot) : "This slot no longer exists"}
+                                                    <Text
+                                                        key={id}
+                                                        fz={12}
+                                                        c={
+                                                            !slot || conflictSlotIds.has(id)
+                                                                ? "red"
+                                                                : "dimmed"
+                                                        }
+                                                    >
+                                                        {slot
+                                                            ? slotText(slot)
+                                                            : "This slot no longer exists"}
                                                     </Text>
                                                 );
                                             })}
@@ -570,8 +732,13 @@ export function ScheduleTemplatesPage() {
 
                                         {hasConflict && (
                                             <Group gap={6} mt={6}>
-                                                <IconAlertTriangle size={14} color="var(--mantine-color-red-6)" />
-                                                <Text fz={12} c="red">Overlaps another slot on the same day</Text>
+                                                <IconAlertTriangle
+                                                    size={14}
+                                                    color="var(--mantine-color-red-6)"
+                                                />
+                                                <Text fz={12} c="red">
+                                                    Overlaps another slot on the same day
+                                                </Text>
                                             </Group>
                                         )}
                                     </Paper>
@@ -582,13 +749,20 @@ export function ScheduleTemplatesPage() {
 
                     {problemCount > 0 && (
                         <Alert color="orange">
-                            {problemCount} course(s) are unpublished or no longer exist. Remove them to save.
+                            {problemCount} course(s) are unpublished or no longer exist. Remove them
+                            to save.
                         </Alert>
                     )}
-                    {formError && <Alert color="red" style={{ whiteSpace: "pre-line" }}>{formError}</Alert>}
+                    {formError && (
+                        <Alert color="red" style={{ whiteSpace: "pre-line" }}>
+                            {formError}
+                        </Alert>
+                    )}
 
                     <Group justify="flex-end" mt={8}>
-                        <Button variant="subtle" onClick={() => setOpened(false)}>Cancel</Button>
+                        <Button variant="subtle" onClick={() => setOpened(false)}>
+                            Cancel
+                        </Button>
                         <Button
                             loading={saving}
                             disabled={conflictSlotIds.size > 0 || problemCount > 0}
@@ -602,13 +776,17 @@ export function ScheduleTemplatesPage() {
 
             {/* ---------- Assign ---------- */}
             <Modal
-                opened={!!assignTemplate} onClose={() => setAssignTemplate(null)} radius={24} centered
+                opened={!!assignTemplate}
+                onClose={() => setAssignTemplate(null)}
+                radius={24}
+                centered
                 title="Assign student to template"
             >
                 <Stack gap={12}>
                     {assignTemplate && (
                         <Text fz={13} c="dimmed">
-                            {assignTemplate.major} – {assignTemplate.studyGroup} · Semester {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
+                            {assignTemplate.major} – {assignTemplate.studyGroup} · Semester{" "}
+                            {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
                         </Text>
                     )}
                     <Select
@@ -633,8 +811,18 @@ export function ScheduleTemplatesPage() {
                         nothingFoundMessage="No matching students"
                         disabled={loadingAssignableStudents || assignableStudents.length === 0}
                         data-autofocus
+                    <TextInput
+                        label="University student ID"
+                        placeholder="e.g. 58-1234"
+                        data-autofocus
+                        value={universityId}
+                        onChange={(e) => setUniversityId(e.currentTarget.value)}
                     />
-                    {assignError && <Alert color="red" style={{ whiteSpace: "pre-line" }}>{assignError}</Alert>}
+                    {assignError && (
+                        <Alert color="red" style={{ whiteSpace: "pre-line" }}>
+                            {assignError}
+                        </Alert>
+                    )}
                     <Group justify="flex-end" mt={8}>
                         <Button variant="subtle" onClick={() => setAssignTemplate(null)}>Cancel</Button>
                         <Button

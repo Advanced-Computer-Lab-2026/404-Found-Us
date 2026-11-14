@@ -40,7 +40,6 @@ export interface StudentDetails extends StudentDirectoryEntry {
     advisorHistory: AdvisorHistoryEntry[];
 }
 
-
 export interface StudentFilters {
     studentType?: string;
     assignedAdvisor?: string;
@@ -52,7 +51,10 @@ export interface StudentFilters {
     accountStatus?: "active" | "inactive";
 }
 
-export function getStudents(search?: string, filters: StudentFilters = {}): Promise<StudentDirectoryEntry[]> {
+export function getStudents(
+    search?: string,
+    filters: StudentFilters = {},
+): Promise<StudentDirectoryEntry[]> {
     const params = new URLSearchParams();
     if (search) params.set("search", search);
     Object.entries(filters).forEach(([key, value]) => {
@@ -67,7 +69,10 @@ export function getStudentById(studentId: string): Promise<StudentDetails> {
     return apiRequest(`/users/students/${encodeURIComponent(studentId)}`);
 }
 
-export async function updateAccountStatus(id: string, isActive: boolean): Promise<{ message: string }> {
+export async function updateAccountStatus(
+    id: string,
+    isActive: boolean,
+): Promise<{ message: string }> {
     return apiRequest(`/users/${id}/status`, {
         method: "PATCH",
         body: { isActive },
@@ -75,10 +80,10 @@ export async function updateAccountStatus(id: string, isActive: boolean): Promis
 }
 
 export function getAdvisorOptions(): Promise<AssignedAdvisor[]> {
-      return apiRequest(`/users/advisor-options`);
-  }
+    return apiRequest(`/users/advisor-options`);
+}
 
-  export interface UserRow {
+export interface UserRow {
     id: string;
     fullName: string;
     email: string;

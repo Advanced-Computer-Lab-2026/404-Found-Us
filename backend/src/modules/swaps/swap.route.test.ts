@@ -127,7 +127,7 @@ describe("Whole-schedule swap eligibility", () => {
             name: "Winter 2025/2026",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: true,
+            isActive: true,
         });
         termId = term._id;
 
@@ -135,7 +135,7 @@ describe("Whole-schedule swap eligibility", () => {
             name: "Spring 2025/2026",
             academicYear: "2025/2026",
             season: "Spring",
-            isCurrent: false,
+            isActive: false,
         });
         otherTermId = otherTerm._id;
 

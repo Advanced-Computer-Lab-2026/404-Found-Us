@@ -64,17 +64,11 @@ export function getAdvisingStudents(
 
     const query = params.toString();
 
-    return apiRequest(
-        `/advisors/advising-students${query ? `?${query}` : ""}`,
-    );
+    return apiRequest(`/advisors/advising-students${query ? `?${query}` : ""}`);
 }
 
-export function getAdvisingStudent(
-    studentId: string,
-): Promise<AdvisingStudentDetails> {
-    return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(studentId)}`,
-    );
+export function getAdvisingStudent(studentId: string): Promise<AdvisingStudentDetails> {
+    return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}`);
 }
 export interface Advisor {
     id: string;
@@ -102,9 +96,7 @@ export interface SchedulingPreferences {
 export function getAdvisingStudentPreferences(
     studentId: string,
 ): Promise<SchedulingPreferences | null> {
-    return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
-    );
+    return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`);
 }
 export interface MandatoryCourseCandidate {
     courseId: string;
@@ -112,8 +104,9 @@ export interface MandatoryCourseCandidate {
     courseName: string;
     creditHours: number;
     status: "failed" | "unattended";
+    hasPendingRemovalRequest?: boolean;
 }
- 
+
 // Req 61: failed and unattended courses as mandatory-course candidates
 export function getMandatoryCourseCandidates(
     studentId: string,
@@ -121,6 +114,24 @@ export function getMandatoryCourseCandidates(
     return apiRequest(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses`,
     );
+}
+
+export async function requestMandatoryCourseRemoval(
+    studentId: string,
+    payload: {
+        courseId: string;
+        reason: string;
+        explanation?: string;
+        otherReason?: string;
+    },
+): Promise<void> {
+   await apiRequest(
+    `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-course-removal-requests`,
+    {
+        method: "POST",
+        body: payload,
+    },
+);
 }
 
 export interface AcademicHistoryCompletedCourse {
@@ -158,7 +169,6 @@ export interface AdvisingStudentAcademicHistory {
     remainingCourses: AcademicHistoryRemainingCourse[];
 }
 
-
 // Req 54: completed, current, and remaining courses for an advising student
 export function getAdvisingStudentAcademicHistory(
     studentId: string,
@@ -167,7 +177,6 @@ export function getAdvisingStudentAcademicHistory(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/academic-history`,
     );
 }
-
 
 export interface AdvisingStudentHistoryListItem {
     studentId: string;
@@ -178,9 +187,7 @@ export interface AdvisingStudentHistoryListItem {
     completedHours: number | null;
 }
 
-export function getAdvisingStudentsForHistory(): Promise<
-    AdvisingStudentHistoryListItem[]
-> {
+export function getAdvisingStudentsForHistory(): Promise<AdvisingStudentHistoryListItem[]> {
     return apiRequest("/advisors/advising-history");
 }
 
@@ -221,14 +228,10 @@ export function getAdvisingStudentTranscript(
     studentId: string,
     academicYear?: string,
 ): Promise<AdvisingStudentTranscript> {
-    const query = academicYear
-        ? `?academicYear=${encodeURIComponent(academicYear)}`
-        : "";
+    const query = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : "";
 
     return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(
-            studentId,
-        )}/transcript${query}`,
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/transcript${query}`,
     );
 }
 

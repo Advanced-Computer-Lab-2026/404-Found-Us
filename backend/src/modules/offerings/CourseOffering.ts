@@ -155,6 +155,11 @@ const courseOfferingSchema = new mongoose.Schema<ICourseOffering>(
     },
 );
 
+// An offering is unique for a course within an academic term. Besides enforcing
+// the domain rule, this lets the duplicate operation safely handle concurrent
+// requests without creating duplicates.
+courseOfferingSchema.index({ term: 1, course: 1 }, { unique: true });
+
 export const CourseOffering = mongoose.model<ICourseOffering>(
     "CourseOffering",
     courseOfferingSchema,

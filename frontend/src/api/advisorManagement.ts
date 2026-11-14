@@ -52,10 +52,7 @@ export function getAssignments(search?: string): Promise<AssignmentRow[]> {
     return apiRequest(`/advisors/assignments${query}`);
 }
 
-export function assignAdvisor(
-    studentId: string,
-    advisorId: string,
-): Promise<AssignResult> {
+export function assignAdvisor(studentId: string, advisorId: string): Promise<AssignResult> {
     return apiRequest("/advisors/assign", {
         method: "POST",
         body: { studentId, advisorId },

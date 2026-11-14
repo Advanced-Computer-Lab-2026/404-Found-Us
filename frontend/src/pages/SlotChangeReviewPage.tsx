@@ -302,14 +302,16 @@ export function SlotChangeReviewPage() {
                                                 {request.student?.fullName ?? "Student"}
                                             </Text>
                                             <Text fz={13} c="dimmed">
-                                                {request.student?.studentId ?? request.student?.email}
+                                                {request.student?.studentId ??
+                                                    request.student?.email}
                                             </Text>
                                         </Table.Td>
                                         <Table.Td>
                                             {request.courseCode} {request.sessionType}
                                         </Table.Td>
                                         <Table.Td>
-                                            {request.currentSlot.day} {request.currentSlot.startTime}
+                                            {request.currentSlot.day}{" "}
+                                            {request.currentSlot.startTime}
                                         </Table.Td>
                                         <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
                                         <Table.Td>
