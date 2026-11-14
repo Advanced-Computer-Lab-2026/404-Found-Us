@@ -66,9 +66,21 @@ paymentRouter.post("/paymob/callback", async (req, res, next) => {
     }
 });
 
-paymentRouter.use(requireAuth, (req, res, next) => {
-    if (req.user?.role !== "Advising Student") {
+paymentRouter.use(requireAuth, async (req, res, next) => {
+    if (!req.user || !["Advising Student", "Normal Student"].includes(req.user.role)) {
         res.status(403).json({ error: "Extra-hours settlement is for advising students" });
+        return;
+    }
+    if (
+        req.user.role === "Normal Student" &&
+        !(await ExtraHoursRequest.exists({
+            student: req.user._id,
+            normalScheduleTemplate: { $exists: true },
+        }))
+    ) {
+        res.status(403).json({
+            error: "No bachelor-course payment records are available for this account",
+        });
         return;
     }
     next();
@@ -166,7 +178,11 @@ paymentRouter.get("/:paymentId/document", async (req, res, next) => {
         if (!mongoose.isValidObjectId(paymentId)) throw new PaymentError(400, "Invalid payment ID");
         const payment = await PaymentRecord.findOne({ _id: paymentId, student: req.user!._id });
         if (!payment) throw new PaymentError(404, "Payment record not found");
-        if (payment.status === "Deferred" && payment.reversal?.reversedAt) throw new PaymentError(409, "This deferred charge was cancelled. Its reversal remains in payment history.");
+        if (payment.status === "Deferred" && payment.reversal?.reversedAt)
+            throw new PaymentError(
+                409,
+                "This deferred charge was cancelled. Its reversal remains in payment history.",
+            );
         if (!["Paid", "Deferred"].includes(payment.status))
             throw new PaymentError(
                 409,
@@ -277,8 +293,12 @@ paymentRouter.post("/:requestId/settle", async (req, res, next) => {
             payment,
             message:
                 body.data.method === "Wallet"
-                    ? "Wallet payment completed. Approved courses are now active in the draft."
-                    : "Deferred charge confirmed. Approved courses are now active in the draft.",
+                    ? req.user!.role === "Normal Student"
+                        ? "Wallet payment completed. The bachelor standard schedule is now assigned."
+                        : "Wallet payment completed. Approved courses are now active in the draft."
+                    : req.user!.role === "Normal Student"
+                      ? "Deferred charge confirmed. The bachelor standard schedule is now assigned."
+                      : "Deferred charge confirmed. Approved courses are now active in the draft.",
         });
     } catch (error) {
         if (error && typeof error === "object" && "code" in error && error.code === 11000) {

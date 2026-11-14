@@ -16,6 +16,12 @@ import {
 } from "./PaymentRecord.js";
 import { createPaymobCheckout, PaymobCreationError, paymobConfigured } from "./paymob.js";
 import { checkExtraHours, priceLine } from "../advising_requests/extraHours.helpers.js";
+import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
+import { calculate } from "../advisors/Calculations.js";
+import {
+    validateNormalBachelorRequest,
+    applyNormalBachelor,
+} from "../scheduleTemplates/normalBachelor.js";
 
 export class PaymentError extends Error {
     constructor(
@@ -52,6 +58,22 @@ async function requestForPayment(requestId: string, studentId: string, session: 
 
 async function prepareActivation(request: RequestDocument, session: ClientSession) {
     const student = await User.findById(request.student).session(session);
+    if (request.normalScheduleTemplate) {
+        const { student: normalStudent, quote } = await validateNormalBachelorRequest(
+            request,
+            session,
+        );
+        return async () => {
+            await applyNormalBachelor(normalStudent, quote, session);
+            request.activatedAt = new Date();
+            request.activationIssue = undefined;
+        };
+    }
+    if (student?.role === "Normal Student")
+        throw new PaymentError(
+            403,
+            "Normal students may settle only their bachelor standard-schedule course charges",
+        );
     const draft = await AdvisingSchedule.findOne({
         studentId: request.student,
         termId: request.term,
@@ -93,19 +115,39 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
         );
     const currentHours = selected.reduce((sum, c) => sum + c.creditHours, 0);
     const newHours = courses.reduce((sum, c) => sum + c.creditHours, 0);
-    const check = checkExtraHours({
-        semester: student.student.currentSemester,
-        isProbation: student.student.gpa >= 3.7,
-        graduatingWithinYear: request.eligibilityChecks?.graduatingWithinYear === true,
-        currentHours,
-        extraHours: newHours,
-    });
+    const bachelor = request.purpose === "Bachelor Accompanying Courses";
+    if (bachelor) {
+        if (!draft.bachelorProject)
+            throw new PaymentError(409, "The approved bachelor project is no longer selected");
+        const eligibility = await calculate(student._id, student.student);
+        if (!eligibility.bachelorProjectEligibility.eligible)
+            throw new PaymentError(409, eligibility.bachelorProjectEligibility.reason);
+        const existing = await Course.find({
+            _id: {
+                $in: [...draft.mandatoryCourses, ...draft.additionalCourses].map((c) => c.course),
+            },
+        }).session(session);
+        try {
+            validateBachelorCourses([...existing, ...courses], draft.bachelorProject.creditHours);
+        } catch (error) {
+            throw new PaymentError(409, (error as Error).message);
+        }
+    }
+    const check = bachelor
+        ? { ok: currentHours + newHours <= 34, total: currentHours + newHours, allowance: 0 }
+        : checkExtraHours({
+              semester: student.student.currentSemester,
+              isProbation: student.student.gpa >= 3.7,
+              graduatingWithinYear: request.eligibilityChecks?.graduatingWithinYear === true,
+              currentHours,
+              extraHours: newHours,
+          });
     if (!check.ok || check.total !== request.eligibilityChecks?.totalAfterRequest)
         throw new PaymentError(
             409,
             "The draft no longer matches the approved request. Ask the advisor to review it before paying",
         );
-    const extra = Math.max(0, check.total - check.allowance);
+    const extra = bachelor ? newHours : Math.max(0, check.total - check.allowance);
     const sumHours = request.courses.reduce((sum, c) => sum + c.hours, 0);
     const sumCost = request.courses.reduce((sum, c) => sum + c.subtotal, 0);
     if (
@@ -412,10 +454,16 @@ export async function finishGatewayPayment(
             }).session(session);
             if (!request || payment.status !== "Pending") {
                 if (outcome !== "Paid") return;
-                await PaymentCallbackEvent.create([{ transactionId, payment: payment._id, status: outcome }], { session });
-                payment.status = "Paid"; payment.active = false;
-                payment.gatewayTransactionId = transactionId; payment.settledAt = new Date();
-                payment.reviewIssue = "A payment arrived for a superseded attempt. Contact the coordinator for reconciliation; do not pay again.";
+                await PaymentCallbackEvent.create(
+                    [{ transactionId, payment: payment._id, status: outcome }],
+                    { session },
+                );
+                payment.status = "Paid";
+                payment.active = false;
+                payment.gatewayTransactionId = transactionId;
+                payment.settledAt = new Date();
+                payment.reviewIssue =
+                    "A payment arrived for a superseded attempt. Contact the coordinator for reconciliation; do not pay again.";
                 await payment.save({ session });
                 return;
             }

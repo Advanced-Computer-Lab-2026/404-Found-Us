@@ -189,12 +189,13 @@ export async function addBachelorProject(
     termId: string,
     courseId: string,
     season: "Winter" | "Spring",
+    replacement?: {replaceCourses: true; expectedUpdatedAt: string},
 ): Promise<AdvisingSchedule> {
     const data = await apiRequest<ScheduleResponse>(
         `/advising-schedules/${encodeURIComponent(studentId)}/bachelor-project`,
         {
             method: "POST",
-            body: { termId, courseId, season },
+            body: { termId, courseId, season, ...replacement },
         },
     );
 

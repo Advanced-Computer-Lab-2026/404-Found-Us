@@ -6,7 +6,7 @@ export function AppLayout() {
     return (
         <Flex bg="var(--app-canvas)" mih="100vh" gap={24} p={24}>
             <Sidebar />
-            <Box style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
+            <Box style={{ flex: 1, minWidth: 0, position: "relative", zIndex: 0, display: "flex", flexDirection: "column" }}>
                 <Outlet />
             </Box>
         </Flex>

@@ -34,6 +34,7 @@ export interface ExtraHoursInput {
 }
 
 export interface ExtraHoursOptions {
+    bachelorProject?: boolean;
     studentId: string;
     selectedHours: number;
     allowance: number;
@@ -41,6 +42,7 @@ export interface ExtraHoursOptions {
     graduatingWithinYear: boolean;
     courses: {
         _id: string;
+        category?: "core" | "humanities" | null;
         courseCode: string;
         courseName: string;
         creditHours: number;
@@ -58,6 +60,7 @@ export interface DraftExtraHoursRequest {
     activated: boolean;
     courses: {
         id: string;
+        category?: "core" | "humanities" | null;
         courseCode: string;
         courseName: string;
         creditHours: number | null;

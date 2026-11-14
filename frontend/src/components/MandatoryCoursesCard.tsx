@@ -31,6 +31,7 @@ interface MandatoryCoursesCardProps {
     onAdd: (courseId: string) => void;
     layout?: "card" | "table";
     extraHoursCourseIds?: string[];
+    requireExtraHours?: boolean;
     requestedCourseIds?: string[];
     extraHoursRequestStatus?: "Pending" | "Approved";
     onRequestExtraHours?: (courseId: string) => void;
@@ -44,6 +45,7 @@ export function MandatoryCoursesCard({
     onAdd,
     layout = "card",
     extraHoursCourseIds = [],
+    requireExtraHours = false,
     requestedCourseIds = [],
     extraHoursRequestStatus = "Pending",
     onRequestExtraHours,
@@ -194,6 +196,7 @@ export function MandatoryCoursesCard({
                 disabled={
                     selected ||
                     selectionDisabled ||
+                    (requireExtraHours && !selected && !requestExtra) ||
                     (
                         addingCourseId !== null &&
                         addingCourseId !== course.courseId

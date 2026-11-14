@@ -146,23 +146,80 @@ describe("course selection through student review", () => {
             .expect(403);
     });
     it("blocks release when a meeting is not a published slot", async () => {
-        await StudentSchedule.updateOne({ studentId, termId }, { $set: { "meetings.0.location": "Invalid room" } });
+        await StudentSchedule.updateOne(
+            { studentId, termId },
+            { $set: { "meetings.0.location": "Invalid room" } },
+        );
         try {
-            const response = await advisorAgent.patch("/api/schedules/students/61-80001/ready-for-review");
+            const response = await advisorAgent.patch(
+                "/api/schedules/students/61-80001/ready-for-review",
+            );
             expect(response.status).toBe(409);
             expect(response.body.error).toContain("published offering");
-        } finally { await StudentSchedule.updateOne({ studentId, termId }, { $set: { "meetings.0.location": "C1" } }); }
+        } finally {
+            await StudentSchedule.updateOne(
+                { studentId, termId },
+                { $set: { "meetings.0.location": "C1" } },
+            );
+        }
     });
     it("blocks release while an extra-hours request is unresolved", async () => {
         const draft = await AdvisingSchedule.findOne({ studentId, termId });
-        const extra = await ExtraHoursRequest.create({ student: studentId, term: termId, advisor: draft!.createdBy,
-            courses: [{ course: draft!.additionalCourses[0]!.course, hours: 1, isRepeated: false, pricePerHour: 800, subtotal: 800 }],
-            totalHours: 1, totalCost: 800, eligibilityChecks: { allowance: 28, totalAfterRequest: 29, passed: true, graduatingWithinYear: false } });
+        const extra = await ExtraHoursRequest.create({
+            student: studentId,
+            term: termId,
+            advisor: draft!.createdBy,
+            courses: [
+                {
+                    course: draft!.additionalCourses[0]!.course,
+                    hours: 1,
+                    isRepeated: false,
+                    pricePerHour: 800,
+                    subtotal: 800,
+                },
+            ],
+            totalHours: 1,
+            totalCost: 800,
+            eligibilityChecks: {
+                allowance: 28,
+                totalAfterRequest: 29,
+                passed: true,
+                graduatingWithinYear: false,
+            },
+        });
         try {
-            const response = await advisorAgent.patch("/api/schedules/students/61-80001/ready-for-review");
+            for (const settlementStatus of [
+                undefined,
+                "Awaiting Payment Choice",
+                "Pending",
+                "Failed",
+                "Cancelled",
+            ]) {
+                extra.status = settlementStatus ? "Approved" : "Pending";
+                extra.settlementStatus = settlementStatus;
+                await extra.save();
+                const blocked = await advisorAgent
+                    .post("/api/schedules/students/61-80001/from-course-draft")
+                    .send({ termId });
+                expect(blocked.status).toBe(409);
+                expect(blocked.body.error).toContain("extra-hours request");
+            }
+            const response = await advisorAgent.patch(
+                "/api/schedules/students/61-80001/ready-for-review",
+            );
             expect(response.status).toBe(409);
             expect(response.body.error).toContain("extra-hours request");
-        } finally { await ExtraHoursRequest.deleteOne({ _id: extra._id }); }
+            for (const status of ["Rejected", "Cancelled"] as const) {
+                extra.status = status;
+                await extra.save();
+                await advisorAgent
+                    .post("/api/schedules/students/61-80001/from-course-draft")
+                    .send({ termId })
+                    .expect(200);
+            }
+        } finally {
+            await ExtraHoursRequest.deleteOne({ _id: extra._id });
+        }
     });
     it("keeps both records aligned through review, revision, and student acceptance", async () => {
         const ready = await advisorAgent.patch("/api/schedules/students/61-80001/ready-for-review");

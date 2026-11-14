@@ -38,6 +38,9 @@ const extraHoursRequestSchema = new mongoose.Schema(
     courses: { type: [courseLineSchema], required: true },
 
     totalHours: { type: Number, required: true },
+    purpose: { type: String, enum: ["Standard", "Bachelor Accompanying Courses"], default: "Standard" },
+    normalScheduleTemplate: { type: mongoose.Schema.Types.ObjectId, ref: "StandardSchedule" },
+    normalScheduleTemplateVersion: Date,
     totalCost: { type: Number, required: true },
 
     eligibilityChecks: {

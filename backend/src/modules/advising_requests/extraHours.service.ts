@@ -6,6 +6,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { getAdditionalCourseOptions } from "../advising_schedule/advisingSchedule.route.js";
+import { validateBachelorCourses, bachelorCategory } from "../advising_schedule/bachelorRules.js";
 import {
     checkExtraHours,
     getStandardAllowance,
@@ -32,7 +33,8 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
     if (!student?.student || student.role !== "Advising Student")
         throw new ExtraHoursError(404, "Advising student not found");
     const profile = student.student;
-    if (String(profile.assignedAdvisorId) !== advisorId)
+    const actor = await User.findById(advisorId).select("role");
+    if (actor?.role !== "Coordinator" && String(profile.assignedAdvisorId) !== advisorId)
         throw new ExtraHoursError(403, "Only the assigned advisor can request extra hours");
     if (profile.academicStanding === "Probation" || isProbationStudent(profile.gpa))
         throw new ExtraHoursError(409, "Probation students cannot receive extra hours");
@@ -86,7 +88,11 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
         completedCodes,
         term.season,
     );
-    const maximum = graduatingWithinYear ? 34 : Math.min(allowance + 3, 34);
+    const maximum = draft.bachelorProject
+        ? 34
+        : graduatingWithinYear
+          ? 34
+          : Math.min(allowance + 3, 34);
     const options = await getAdditionalCourseOptions(
         student._id,
         profile,
@@ -117,7 +123,9 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
             offered.has(String(c._id)) &&
             c.offeringSeason === term.season &&
             c.prerequisites.every((code) => completedCodes.has(code)) &&
-            selectedHours + c.creditHours > allowance &&
+            (draft.bachelorProject
+                ? bachelorCategory(c) !== null
+                : selectedHours + c.creditHours > allowance) &&
             selectedHours + c.creditHours <= maximum,
     );
     return {
@@ -129,10 +137,12 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
         maximum,
         graduatingWithinYear,
         repeated,
+        categories: new Map(curriculum.map((c) => [c.courseCode, c.courseType])),
         courses: candidates.map((c) => ({
             _id: String(c._id),
             courseCode: c.courseCode,
             courseName: c.courseName,
+            category: bachelorCategory(c),
             creditHours: c.creditHours,
             status: repeated.has(String(c._id))
                 ? "Failed"
@@ -149,6 +159,37 @@ export function quoteExtraHours(
 ) {
     if (!ids.length || new Set(ids).size !== ids.length)
         throw new ExtraHoursError(400, "Select distinct courses for this request");
+    if (context.draft.bachelorProject) {
+        const courses = ids.map((id) => context.courses.find((c) => c._id === id));
+        if (courses.some((c) => !c))
+            throw new ExtraHoursError(409, "An accompanying course is not eligible");
+        // Categories are loaded into the server context, never accepted from client input.
+        const selected = [...context.draft.mandatoryCourses, ...context.draft.additionalCourses];
+        const all = [...selected, ...courses.filter((c) => Boolean(c))].map((c) => ({
+            ...c!,
+            courseType: context.categories.get(c!.courseCode) ?? "",
+        }));
+        try {
+            validateBachelorCourses(all, context.draft.bachelorProject.creditHours);
+        } catch (error) {
+            throw new ExtraHoursError(409, (error as Error).message);
+        }
+        const lines = courses.map((c) => {
+            const isRepeated = context.repeated.has(c!._id);
+            return {
+                course: c!._id,
+                hours: c!.creditHours,
+                isRepeated,
+                ...priceLine(c!.creditHours, isRepeated),
+            };
+        });
+        return {
+            lines,
+            totalHours: lines.reduce((s, c) => s + c.hours, 0),
+            totalCost: lines.reduce((s, c) => s + c.subtotal, 0),
+            totalAfterRequest: context.selectedHours + lines.reduce((s, c) => s + c.hours, 0),
+        };
+    }
     let remainingAllowance = Math.max(0, context.allowance - context.selectedHours);
     let addedHours = 0;
     const lines = ids.map((id) => {

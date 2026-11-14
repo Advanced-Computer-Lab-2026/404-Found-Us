@@ -6,6 +6,8 @@ import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { settledExtraHours } from "../payments/settledAllowance.js";
+import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
+import { calculate } from "../advisors/Calculations.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import type { UserDocument } from "../users/User.js";
 import {
@@ -28,6 +30,20 @@ export async function validateSelectedDraft(
 ) {
     const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId: term._id });
     if (!draft) throw new DraftTransferError("Create a course-selection draft first");
+    const unresolved = await ExtraHoursRequest.exists({
+        student: student._id,
+        term: term._id,
+        status: { $in: ["Pending", "Approved"] },
+        $or: [
+            { status: "Pending" },
+            { activatedAt: null },
+            { settlementStatus: { $nin: ["Paid", "Deferred to Next Installment"] } },
+        ],
+    });
+    if (unresolved)
+        throw new DraftTransferError(
+            "Resolve the extra-hours request before continuing to slots: payment or confirmed deferral must activate the courses, or the request must be rejected or cancelled.",
+        );
     const profile = student.student!;
     const selected = [
         ...draft.mandatoryCourses,
@@ -36,7 +52,10 @@ export async function validateSelectedDraft(
     ];
     if (!selected.length) throw new DraftTransferError("Select courses before continuing to slots");
     const allowance = calculateCreditAllowance(profile.currentSemester, profile.gpa ?? NaN);
-    allowance.allowedHours = Math.min(34, allowance.allowedHours + await settledExtraHours(student._id, term._id));
+    allowance.allowedHours = Math.min(
+        34,
+        allowance.allowedHours + (await settledExtraHours(student._id, term._id)),
+    );
     if (selected.reduce((sum, c) => sum + c.creditHours, 0) > allowance.allowedHours)
         throw new DraftTransferError("Selected courses exceed the active credit allowance");
     const options = await getAdditionalCourseOptions(
@@ -54,12 +73,49 @@ export async function validateSelectedDraft(
         isPublished: true,
     });
     const courses = await Course.find({ _id: { $in: selected.map((c) => c.course) } });
+    if (draft.bachelorProject) {
+        const eligibility = await calculate(student._id, profile);
+        if (!eligibility.bachelorProjectEligibility.eligible)
+            throw new DraftTransferError(eligibility.bachelorProjectEligibility.reason);
+        if (draft.bachelorProject.season !== term.season)
+            throw new DraftTransferError(
+                "The bachelor-project season must match the academic term",
+            );
+        const accompanying = courses.filter(
+            (c) => String(c._id) !== String(draft.bachelorProject!.course),
+        );
+        try {
+            validateBachelorCourses(accompanying, draft.bachelorProject.creditHours);
+        } catch (error) {
+            throw new DraftTransferError((error as Error).message);
+        }
+        const settled = await ExtraHoursRequest.find({
+            student: student._id,
+            term: term._id,
+            status: "Approved",
+            purpose: "Bachelor Accompanying Courses",
+            activatedAt: { $exists: true },
+            settlementStatus: { $in: ["Paid", "Deferred to Next Installment"] },
+        });
+        const paidIds = new Set(settled.flatMap((r) => r.courses.map((c) => String(c.course))));
+        if (accompanying.some((c) => !paidIds.has(String(c._id))))
+            throw new DraftTransferError(
+                "Every accompanying course requires approved and settled extra hours",
+            );
+    }
     const passedRecords = await AcademicRecord.find({ student: student._id, status: "completed" });
-    const passedCourses = await Course.find({ _id: { $in: passedRecords.map((r) => r.course) } }).select("courseCode");
+    const passedCourses = await Course.find({
+        _id: { $in: passedRecords.map((r) => r.course) },
+    }).select("courseCode");
     const completedCodes = new Set(passedCourses.map((c) => c.courseCode));
     for (const entry of selected) {
         const course = courses.find((c) => String(c._id) === String(entry.course));
-        if (course && !course.prerequisites.every((code) => completedCodes.has(code))) throw new DraftTransferError(`${entry.courseCode}: prerequisites are not complete`);
+        if (
+            course &&
+            String(course._id) !== String(draft.bachelorProject?.course) &&
+            !course.prerequisites.every((code) => completedCodes.has(code))
+        )
+            throw new DraftTransferError(`${entry.courseCode}: prerequisites are not complete`);
         const offering = offerings.find(
             (o) =>
                 String(o.course) === String(entry.course) &&
@@ -81,16 +137,6 @@ export async function validateSelectedDraft(
         )
             throw new DraftTransferError(
                 "Course selection changed. Return to courses and continue to slots again",
-            );
-        const pending = await ExtraHoursRequest.exists({
-            student: student._id,
-            term: term._id,
-            status: { $in: ["Pending", "Approved"] },
-            activatedAt: { $exists: false },
-        });
-        if (pending)
-            throw new DraftTransferError(
-                "Resolve the extra-hours request and settlement before releasing this schedule",
             );
         for (const meeting of weekly.meetings) {
             const course = courses.find((c) => c.courseCode === meeting.courseCode);

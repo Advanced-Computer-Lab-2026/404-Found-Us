@@ -37,6 +37,7 @@ import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import { NormalBachelorAssignment } from "../components/NormalBachelorAssignment.tsx";
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
     if (status === "No request" || status === "Not applicable") return "gray";
@@ -202,6 +203,7 @@ export function StudentDetailsPage() {
     </Flex>
 )}
 
+            {student.studentType === "Normal" && currentUser?.role === "Coordinator" && <NormalBachelorAssignment studentId={student.studentId} />}
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
                     <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>

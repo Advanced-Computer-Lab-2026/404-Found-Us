@@ -29,6 +29,10 @@ export interface AdvisorHistoryEntry {
 }
 
 export interface StudentDetails extends StudentDirectoryEntry {
+    creditAllowance?: { standardHours: number; allowedHours: number; isOnProbation: boolean; approvedExtraHours: number; effectiveAllowedHours: number } | null;
+    creditAllowanceError?: string | null;
+    scheduleStatus?: string;
+    bachelorProjectEligibility?: { eligible: boolean; reason: string; missingCourses: string[]; missingEnglishCourses: string[]; unresolvedFailedCourses: number };
     academicStanding: string;
     advisingReasons: string[];
     isActive: boolean;

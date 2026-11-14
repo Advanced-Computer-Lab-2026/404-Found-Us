@@ -4,34 +4,70 @@ import { User } from "../users/User.js";
 import { Course } from "../courses/Course.js";
 import mongoose from "mongoose";
 import { extraHoursContext, ExtraHoursError, quoteExtraHours } from "./extraHours.service.js";
+import { bachelorCategory } from "../advising_schedule/bachelorRules.js";
 
 export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
     try {
         if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") {
-            res.status(403).json({ error: "Only advisors and coordinators can view draft requests" }); return;
+            res.status(403).json({
+                error: "Only advisors and coordinators can view draft requests",
+            });
+            return;
         }
-        const student = await User.findOne({ "student.studentId": String(req.params.studentId), role: "Advising Student" });
-        if (!student) { res.status(404).json({ error: "Advising student not found" }); return; }
-        if (!mongoose.isValidObjectId(String(req.query.termId))) { res.status(400).json({ error: "A valid term is required" }); return; }
-        const request = await ExtraHoursRequest.findOne({ student: student._id, term: String(req.query.termId), status: { $in: ["Pending", "Approved"] } }).sort({ createdAt: -1 });
-        if (!request) { res.json({ request: null }); return; }
-        const courses = await Course.find({ _id: { $in: request.courses.map((line) => line.course) } });
-        res.json({ request: {
-            id: request._id, status: request.status, extraHours: request.totalHours, totalCost: request.totalCost,
-            proposedTotal: request.eligibilityChecks?.totalAfterRequest ?? null,
-            settlementStatus: request.settlementStatus ?? null,
-            activated: Boolean(request.activatedAt),
-            courses: request.courses.map((line) => {
-                const course = courses.find((c) => String(c._id) === String(line.course));
-                return { id: String(line.course), courseCode: course?.courseCode ?? "Unavailable course", courseName: course?.courseName ?? "", creditHours: course?.creditHours ?? null, extraHours: line.hours };
-            }),
-        } });
-    } catch (error) { next(error); }
+        const student = await User.findOne({
+            "student.studentId": String(req.params.studentId),
+            role: "Advising Student",
+        });
+        if (!student) {
+            res.status(404).json({ error: "Advising student not found" });
+            return;
+        }
+        if (!mongoose.isValidObjectId(String(req.query.termId))) {
+            res.status(400).json({ error: "A valid term is required" });
+            return;
+        }
+        const request = await ExtraHoursRequest.findOne({
+            student: student._id,
+            term: String(req.query.termId),
+            status: { $in: ["Pending", "Approved"] },
+        }).sort({ createdAt: -1 });
+        if (!request) {
+            res.json({ request: null });
+            return;
+        }
+        const courses = await Course.find({
+            _id: { $in: request.courses.map((line) => line.course) },
+        });
+        res.json({
+            request: {
+                id: request._id,
+                status: request.status,
+                extraHours: request.totalHours,
+                totalCost: request.totalCost,
+                proposedTotal: request.eligibilityChecks?.totalAfterRequest ?? null,
+                settlementStatus: request.settlementStatus ?? null,
+                activated: Boolean(request.activatedAt),
+                courses: request.courses.map((line) => {
+                    const course = courses.find((c) => String(c._id) === String(line.course));
+                    return {
+                        id: String(line.course),
+                        category: course ? bachelorCategory(course) : null,
+                        courseCode: course?.courseCode ?? "Unavailable course",
+                        courseName: course?.courseName ?? "",
+                        creditHours: course?.creditHours ?? null,
+                        extraHours: line.hours,
+                    };
+                }),
+            },
+        });
+    } catch (error) {
+        next(error);
+    }
 };
 
 export const extraHoursOptions: RequestHandler = async (req, res, next) => {
     try {
-        if (req.user?.role !== "Advisor")
+        if (!req.user || !["Advisor", "Coordinator"].includes(req.user.role))
             throw new ExtraHoursError(403, "Only advisors can request extra hours");
         const context = await extraHoursContext(
             String(req.params.studentId),
@@ -43,6 +79,7 @@ export const extraHoursOptions: RequestHandler = async (req, res, next) => {
             selectedHours: context.selectedHours,
             allowance: context.allowance,
             maximum: context.maximum,
+            bachelorProject: Boolean(context.draft.bachelorProject),
             graduatingWithinYear: context.graduatingWithinYear,
             courses: context.courses,
         });
@@ -55,7 +92,7 @@ export const extraHoursOptions: RequestHandler = async (req, res, next) => {
 
 export const submitExtraHours: RequestHandler = async (req, res, next) => {
     try {
-        if (req.user?.role !== "Advisor")
+        if (!req.user || !["Advisor", "Coordinator"].includes(req.user.role))
             throw new ExtraHoursError(403, "Only advisors can request extra hours");
         const { studentId, termId, courses } = req.body ?? {};
         if (!Array.isArray(courses) || !courses.every((c) => typeof c?.courseId === "string"))
@@ -82,6 +119,7 @@ export const submitExtraHours: RequestHandler = async (req, res, next) => {
             term: context.term._id,
             courses: quote.lines,
             totalHours: quote.totalHours,
+            purpose: context.draft.bachelorProject ? "Bachelor Accompanying Courses" : "Standard",
             totalCost: quote.totalCost,
             eligibilityChecks: {
                 allowance: context.allowance,

@@ -13,7 +13,6 @@ import {
 } from "@mantine/core";
 import {
     IconSchool,
-    IconLayoutDashboard,
     IconCalendar,
     IconCalendarShare,
     IconBook,
@@ -27,7 +26,6 @@ import {
     IconUserPlus,
     IconUserCheck,
     IconList,
-    IconUserCog,
     IconTemplate,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
@@ -210,7 +208,11 @@ export function Sidebar() {
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                position: "relative",
+                position: "sticky",
+                top: 24,
+                height: "calc(100dvh - 48px)",
+                alignSelf: "flex-start",
+                zIndex: "var(--mantine-z-index-app, 100)",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
                 transition: "width 200ms ease",
@@ -227,9 +229,9 @@ export function Sidebar() {
                     bottom: 0,
                     left: 0,
                     width: expanded ? FULL_WIDTH : RAIL_WIDTH,
-                    overflow: "hidden",
+                    overflowX: "hidden",
+                    overflowY: "auto",
                     borderRadius: 24,
-                    zIndex: 200,
                     transition: "width 200ms ease, box-shadow 200ms ease",
                     boxShadow:
                         expanded && !pinned

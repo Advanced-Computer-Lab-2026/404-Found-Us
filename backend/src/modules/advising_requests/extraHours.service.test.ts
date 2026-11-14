@@ -4,6 +4,7 @@ import { quoteExtraHours } from "./extraHours.service.js";
 function context(selectedHours = 28) {
     return {
         student: { student: { currentSemester: 5 } },
+        draft: { bachelorProject: null },
         selectedHours,
         allowance: 30,
         graduatingWithinYear: false,

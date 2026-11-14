@@ -13,6 +13,7 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
+import { bachelorRouter } from "./bachelor.route.js";
 export const advisingScheduleRouter = Router();
 
 advisingScheduleRouter.use("/:studentId", requireAuth, async (req, res, next) => {
@@ -27,6 +28,14 @@ advisingScheduleRouter.use("/:studentId", requireAuth, async (req, res, next) =>
         }
         next();
     } catch (error) { next(error); }
+});
+advisingScheduleRouter.use("/:studentId/bachelor-project", bachelorRouter);
+advisingScheduleRouter.use("/:studentId", requireAuth, async(req,res,next)=>{
+    if(req.method!=="POST" || !/\/(mandatory-courses|additional-courses)/.test(req.path)) {next();return;}
+    if(mongoose.isValidObjectId(req.body?.courseId) && await Course.exists({_id:req.body.courseId,courseType:"project",courseName:/bachelor/i})) {res.status(409).json({error:"Use the bachelor-project controls to select the project and its season."});return;}
+    const student=await User.findOne({"student.studentId":String(req.params.studentId)}).select("_id");
+    if(student && await AdvisingSchedule.exists({studentId:student._id,termId:req.body?.termId,"bachelorProject.course":{$exists:true}})) {res.status(409).json({error:"Courses accompanying the bachelor project require extra-hours approval and settlement."});return;}
+    next();
 });
 
 
@@ -405,6 +414,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
             const selectedHours = [
     ...schedule.mandatoryCourses,
     ...schedule.additionalCourses,
+    ...(schedule.bachelorProject ? [schedule.bachelorProject] : []),
 ].reduce((total, course) => total + course.creditHours, 0);
 
 const semester = student.student?.currentSemester;

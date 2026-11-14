@@ -334,6 +334,23 @@ export function StudentDetailsPage() {
                             </Title>
 
                             <Grid>
+                                <Grid.Col span={12}>
+                                    <Group justify="space-between" mb="sm">
+                                        <InfoField label="Standard credit allowance" value={student.creditAllowance ? `${student.creditAllowance.standardHours} hours` : "Unavailable"} />
+                                        <InfoField label="Current credit allowance" value={student.creditAllowance ? `${student.creditAllowance.effectiveAllowedHours} hours` : "Unavailable"} />
+                                        <InfoField label="Schedule status" value={student.scheduleStatus ?? "Not Started"} />
+                                    </Group>
+                                    {student.creditAllowanceError && <Text size="sm" c="red">{student.creditAllowanceError}</Text>}
+                                    {student.creditAllowance?.isOnProbation && <Text size="sm" c="dimmed">Probation: 25% reduction, rounded up. Extra hours are not permitted.</Text>}
+                                    {Boolean(student.creditAllowance?.approvedExtraHours) && <Text size="sm" c="dimmed">Includes {student.creditAllowance?.approvedExtraHours} settled extra hours.</Text>}
+                                    {student.bachelorProjectEligibility && <Paper withBorder p="md" radius="md" mt="md">
+                                        <Group justify="space-between"><Text fw={600}>Bachelor-project eligibility</Text><Badge color={student.bachelorProjectEligibility.eligible ? "green" : "orange"}>{student.bachelorProjectEligibility.eligible ? "Eligible" : "Not eligible"}</Badge></Group>
+                                        <Text size="sm" mt="xs">{student.bachelorProjectEligibility.reason}</Text>
+                                        {student.bachelorProjectEligibility.missingEnglishCourses.length > 0 && <Text size="sm" mt="xs">Incomplete English / RPW: {student.bachelorProjectEligibility.missingEnglishCourses.join(", ")}</Text>}
+                                        {student.bachelorProjectEligibility.missingCourses.length > 0 && <Text size="sm" mt="xs">Incomplete semester 1–6 courses: {student.bachelorProjectEligibility.missingCourses.join(", ")}</Text>}
+                                        <Text size="sm" mt="xs">Unresolved failed courses from semesters 1–6: {student.bachelorProjectEligibility.unresolvedFailedCourses}</Text>
+                                    </Paper>}
+                                </Grid.Col>
                                 <Grid.Col span={6}>
                                     <InfoField
                                         label="Academic Standing"

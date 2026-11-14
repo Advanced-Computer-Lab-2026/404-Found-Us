@@ -21,6 +21,8 @@ import {
 import { callbackSignature } from "./paymob.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { settledExtraHours } from "./settledAllowance.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
 
 describe("extra-hours settlement", () => {
     let app: Express;
@@ -237,6 +239,162 @@ describe("extra-hours settlement", () => {
             .expect(200);
         return agent;
     }
+    it("adds an eligible project and charges full accompanying hours below the standard allowance", async () => {
+        const f = await fixture();
+        await ExtraHoursRequest.deleteOne({ _id: f.approvedRequest._id });
+        await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { additionalCourses: [] } });
+        for (const code of ["AS 102", "SM 101", "CPS 402", "RPW 401"]) {
+            const course = await Course.findOneAndUpdate(
+                { courseCode: code },
+                {
+                    $setOnInsert: {
+                        courseName: code,
+                        creditHours: 2,
+                        courseType: "huma",
+                        faculty: "Common",
+                        recommendedSemester: 4,
+                        offeringSeason: "Winter",
+                        prerequisites: [],
+                    },
+                },
+                { upsert: true, returnDocument: "after" },
+            );
+            await AcademicRecord.create({
+                student: f.student._id,
+                course: course!._id,
+                term: term._id,
+                status: "completed",
+            });
+        }
+        const project = await Course.create({
+            courseCode: "BACH-TEST",
+            courseName: "Bachelor Project",
+            creditHours: 16,
+            courseType: "project",
+            faculty: "CSEN",
+            recommendedSemester: 7,
+            offeringSeason: "Winter",
+            prerequisites: [],
+        });
+        const german = await Course.create({
+            courseCode: "DE-TEST",
+            courseName: "German 5",
+            creditHours: 3,
+            courseType: "huma",
+            faculty: "Common",
+            recommendedSemester: 7,
+            offeringSeason: "Winter",
+            prerequisites: [],
+        });
+        for (const course of [project, german])
+            await CourseOffering.create({
+                course: course._id,
+                term: term._id,
+                eligibleGroups: [["CS", 7]],
+                isPublished: true,
+                slots: [],
+            });
+        const path = `/api/advising-schedules/${f.student.student!.studentId}/bachelor-project`;
+        await f.agent
+            .post(path)
+            .send({ termId: String(term._id), courseId: String(project._id), season: "Winter" })
+            .expect(403);
+        await advisorAgent
+            .post(path)
+            .send({ termId: String(term._id), courseId: String(project._id), season: "Summer" })
+            .expect(400);
+        await AdvisingSchedule.updateOne(
+            { _id: f.draft._id },
+            { $set: { additionalCourses: f.draft.additionalCourses } },
+        );
+        await StudentSchedule.create({
+            studentId: f.student._id,
+            termId: term._id,
+            kind: "advising",
+            status: "draft",
+            registeredCourses: [
+                { courseCode: base.courseCode, courseName: base.courseName, creditHours: 7 },
+            ],
+            requiredSessions: [],
+            meetings: [],
+        });
+        await advisorAgent
+            .post(path)
+            .send({ termId: String(term._id), courseId: String(project._id), season: "Winter" })
+            .expect(409);
+        await advisorAgent
+            .post(path)
+            .send({
+                termId: String(term._id),
+                courseId: String(project._id),
+                season: "Winter",
+                replaceCourses: true,
+                expectedUpdatedAt: "stale",
+            })
+            .expect(409);
+        const existingDraft = await AdvisingSchedule.findById(f.draft._id);
+        await advisorAgent
+            .post(path)
+            .send({
+                termId: String(term._id),
+                courseId: String(project._id),
+                season: "Winter",
+                replaceCourses: true,
+                expectedUpdatedAt: existingDraft!.updatedAt.toISOString(),
+            })
+            .expect(200);
+        expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(0);
+        expect(
+            (await StudentSchedule.findOne({ studentId: f.student._id, termId: term._id }))
+                ?.registeredCourses,
+        ).toHaveLength(0);
+        await advisorAgent
+            .post(`/api/advising-schedules/${f.student.student!.studentId}/additional-courses`)
+            .send({ termId: String(term._id), courseId: String(extra._id) })
+            .expect(409);
+        const submitted = await advisorAgent
+            .post("/api/extra-hours")
+            .send({
+                studentId: String(f.student._id),
+                termId: String(term._id),
+                courses: [{ courseId: String(extra._id) }, { courseId: String(german._id) }],
+            })
+            .expect(201);
+        expect(submitted.body.request).toMatchObject({
+            purpose: "Bachelor Accompanying Courses",
+            totalHours: 6,
+            totalCost: 4800,
+        });
+        const requestStatus=await advisorAgent.get(`/api/extra-hours/draft-status/${f.student.student!.studentId}?termId=${term._id}`).expect(200);
+        expect(requestStatus.body.request.courses).toEqual(expect.arrayContaining([expect.objectContaining({id:String(extra._id),category:"core"}),expect.objectContaining({id:String(german._id),category:"humanities"})]));
+        const staff = await reversalAgent("Coordinator");
+        await staff
+            .patch(`/api/extra-hours/${submitted.body.request._id}/decision`)
+            .send({ decision: "Approved", responseNote: "Approved accompanying courses" })
+            .expect(200);
+        await f.agent
+            .post(`/api/payments/${submitted.body.request._id}/settle`)
+            .send({ method: "Wallet" })
+            .expect(200);
+        expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(2);
+        expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(200);
+        await advisorAgent
+            .post(`/api/schedules/students/${f.student.student!.studentId}/from-course-draft`)
+            .send({ termId: String(term._id) })
+            .expect(200);
+        await advisorAgent.delete(`${path}?termId=${term._id}`).expect(409);
+    });
+    it("enforces bachelor course category limits and the 34-hour cap", () => {
+        const core = { courseCode: "C", courseName: "Core", courseType: "core", creditHours: 3 };
+        const human = { ...core, courseName: "German 1", courseType: "huma" };
+        expect(() => validateBachelorCourses([core, core, human, human], 16)).not.toThrow();
+        expect(() => validateBachelorCourses([core, core, core], 16)).toThrow();
+        expect(() => validateBachelorCourses([human, human, human], 16)).toThrow();
+        expect(() =>
+            validateBachelorCourses([{ ...human, courseName: "Other humanities" }], 16),
+        ).toThrow();
+        expect(() => validateBachelorCourses([core, core, human, human], 24)).toThrow();
+    });
     it.each(["Wallet", "Paymob"] as const)(
         "refunds %s payments to the wallet exactly once, revoking draft and weekly additions",
         async (method) => {

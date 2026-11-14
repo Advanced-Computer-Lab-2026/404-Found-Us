@@ -34,14 +34,23 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
             );
         if (payment.reviewIssue)
             throw new PaymentError(409, "Reconcile the payment review issue before reversal");
-        const draft = await AdvisingSchedule.findOne({
-            studentId: request.student,
-            termId: request.term,
-        }).session(session);
-        const weekly = await StudentSchedule.findOne({
-            studentId: request.student,
-            termId: request.term,
-        }).session(session);
+        if (request.normalScheduleTemplate && request.activatedAt)
+            throw new PaymentError(
+                409,
+                "The normal student's bachelor schedule is already applied and is not eligible for reversal",
+            );
+        const draft = request.normalScheduleTemplate
+            ? null
+            : await AdvisingSchedule.findOne({
+                  studentId: request.student,
+                  termId: request.term,
+              }).session(session);
+        const weekly = request.normalScheduleTemplate
+            ? null
+            : await StudentSchedule.findOne({
+                  studentId: request.student,
+                  termId: request.term,
+              }).session(session);
         if (draft?.status === "processed" || weekly?.status === "processed")
             throw new PaymentError(409, "A processed schedule is not eligible for this reversal");
         const ids = request.courses.map((line) => String(line.course));
@@ -155,7 +164,9 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
             { _id: request.student },
             {
                 $set: {
-                    "student.workflow.status": "Draft",
+                    "student.workflow.status": request.normalScheduleTemplate
+                        ? "Schedule Assigned"
+                        : "Draft",
                     "student.workflow.updatedAt": new Date(),
                 },
             },

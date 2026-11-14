@@ -8,6 +8,7 @@ import { User } from "../users/User.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { reverseExtraHours } from "../payments/paymentReversal.js";
 import { PaymentRecord } from "../payments/PaymentRecord.js";
+import { validateNormalBachelorRequest } from "../scheduleTemplates/normalBachelor.js";
 
 export const extraHoursRouter = Router();
 extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
@@ -56,7 +57,7 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
         const settlementStatus = String(req.query.settlementStatus ?? "").trim();
 
         const studentFilter: Record<string, unknown> = {
-            role: "Advising Student",
+            role: { $in: ["Advising Student", "Normal Student"] },
         };
 
         // Req 85: Search by university student ID.
@@ -228,15 +229,19 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
         // Before approval, verify eligibility and cost details.
         if (decision === "Approved") {
             try {
-                const context = await extraHoursContext(
-                    String(existingRequest.student),
-                    String(existingRequest.term),
-                    String(existingRequest.advisor),
-                );
-                const quote = quoteExtraHours(
-                    context,
-                    existingRequest.courses.map((c) => String(c.course)),
-                );
+                const context = existingRequest.normalScheduleTemplate
+                    ? null
+                    : await extraHoursContext(
+                          String(existingRequest.student),
+                          String(existingRequest.term),
+                          String(existingRequest.advisor),
+                      );
+                const quote = existingRequest.normalScheduleTemplate
+                    ? (await validateNormalBachelorRequest(existingRequest)).quote
+                    : quoteExtraHours(
+                          context!,
+                          existingRequest.courses.map((c) => String(c.course)),
+                      );
                 if (
                     quote.totalHours !== existingRequest.totalHours ||
                     quote.totalCost !== existingRequest.totalCost ||
