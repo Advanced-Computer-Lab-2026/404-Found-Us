@@ -1,0 +1,497 @@
+{
+  "meta": {
+    "version": 1,
+    "description": "Motivational and support messages for the My Profile 'Daily boost' card. Messages are selected by student type, GPA band, and semester stage.",
+    "placeholders": {
+      "{firstName}": "Student's first name. If unavailable, drop the placeholder and the trailing comma/space around it.",
+      "{semester}": "Current semester number, e.g. 3",
+      "{gpa}": "Current GPA formatted to 2 decimals. Only used in celebratory messages."
+    },
+    "matching": "A message matches when each present tag contains the student's value. A missing tag means 'any'. Specificity score = 2 for types + 2 for gpaBands + 1 for stages. Pick from the highest-scoring matches.",
+    "tones": ["celebrate", "encourage", "support", "focus", "tip"]
+  },
+
+  "config": {
+    "studentTypes": ["normal", "advising"],
+
+    "gpaScale": {
+      "NOTE": "CONFIRM THIS SCALE. The German-style GUC scale is usually lower-is-better (1.0 best, 5.0 worst). If the app uses a 4.0 scale where higher is better, set direction to higher_is_better and edit the thresholds. Prefer reusing the app's existing 'Academic Standing' logic if it has one.",
+      "direction": "lower_is_better",
+      "bands": [
+        { "id": "excellent", "max": 1.5 },
+        { "id": "good", "max": 2.3 },
+        { "id": "fair", "max": 3.0 },
+        { "id": "struggling", "max": 5.0 }
+      ],
+      "noGpaBand": "none"
+    },
+
+    "semesterStages": [
+      { "id": "early", "semesters": [1, 2] },
+      { "id": "foundation", "semesters": [3, 4] },
+      { "id": "middle", "semesters": [5, 6] },
+      { "id": "advanced", "semesters": [7, 8] },
+      { "id": "final", "semesters": [9, 10, 11, 12] }
+    ]
+  },
+
+  "messages": [
+    {
+      "id": "gen-01",
+      "tone": "focus",
+      "title": "Small steps, every day",
+      "text": "Consistent effort beats last-minute pushes. Pick one thing to finish today and let that be your win."
+    },
+    {
+      "id": "gen-02",
+      "tone": "tip",
+      "title": "Check what's coming",
+      "text": "Take two minutes to look over this week's classes and deadlines. Knowing what's ahead lowers stress."
+    },
+    {
+      "id": "gen-03",
+      "tone": "support",
+      "title": "Your pace is valid",
+      "text": "Everyone moves at their own speed. What matters is that you keep showing up, {firstName}."
+    },
+    {
+      "id": "gen-04",
+      "tone": "encourage",
+      "title": "Ask early, ask often",
+      "text": "Great engineers ask questions all the time. Reaching out to a TA, professor, or classmate is a strength, not a weakness."
+    },
+    {
+      "id": "gen-05",
+      "tone": "tip",
+      "title": "Rest counts as studying",
+      "text": "Sleep, meals, and short breaks help what you learn actually stick. Look after yourself too."
+    },
+    {
+      "id": "gen-06",
+      "tone": "encourage",
+      "title": "Progress over perfection",
+      "text": "You don't need a perfect day. A focused hour and a clear next step are enough to move forward."
+    },
+    {
+      "id": "gen-07",
+      "tone": "tip",
+      "title": "Teach it to learn it",
+      "text": "Explaining a topic to a friend is one of the best ways to master it. Find one study partner this week."
+    },
+    {
+      "id": "gen-08",
+      "tone": "support",
+      "title": "Hard weeks pass",
+      "text": "A tough week doesn't define your semester. Take a breath, reset, and start with the next small task."
+    },
+
+    {
+      "id": "gpa-exc-01",
+      "gpaBands": ["excellent"],
+      "tone": "celebrate",
+      "title": "Outstanding work",
+      "text": "A GPA of {gpa} reflects real discipline, {firstName}. Be proud of it, and keep the habits that got you here."
+    },
+    {
+      "id": "gpa-exc-02",
+      "gpaBands": ["excellent"],
+      "tone": "encourage",
+      "title": "Aim higher, kindly",
+      "text": "You're doing great. Consider joining a project, a lab, or a student activity to stretch your skills beyond the classroom."
+    },
+    {
+      "id": "gpa-exc-03",
+      "gpaBands": ["excellent"],
+      "tone": "tip",
+      "title": "Lift others up",
+      "text": "Strong students become great teammates. Sharing how you study with a classmate helps them and deepens your own understanding."
+    },
+    {
+      "id": "gpa-exc-04",
+      "gpaBands": ["excellent"],
+      "tone": "support",
+      "title": "Protect your balance",
+      "text": "High results are wonderful, but so is rest. Keep time for friends, hobbies, and sleep so you can sustain this."
+    },
+
+    {
+      "id": "gpa-good-01",
+      "gpaBands": ["good"],
+      "tone": "celebrate",
+      "title": "You're in a strong place",
+      "text": "Your results show steady, solid work, {firstName}. Keep going, you're building something real."
+    },
+    {
+      "id": "gpa-good-02",
+      "gpaBands": ["good"],
+      "tone": "encourage",
+      "title": "One notch higher",
+      "text": "Pick one course where a little extra effort could pay off most, and give it an extra hour this week."
+    },
+    {
+      "id": "gpa-good-03",
+      "gpaBands": ["good"],
+      "tone": "tip",
+      "title": "Use office hours",
+      "text": "Even strong students gain a lot from office hours. A five-minute question can save you an hour of confusion."
+    },
+    {
+      "id": "gpa-good-04",
+      "gpaBands": ["good"],
+      "tone": "focus",
+      "title": "Stay consistent",
+      "text": "Your steady routine is working. Protect it during busy weeks and the results will keep following."
+    },
+
+    {
+      "id": "gpa-fair-01",
+      "gpaBands": ["fair"],
+      "tone": "encourage",
+      "title": "Room to grow",
+      "text": "There is real potential in your results, {firstName}. A few focused changes can lift them noticeably."
+    },
+    {
+      "id": "gpa-fair-02",
+      "gpaBands": ["fair"],
+      "tone": "tip",
+      "title": "Find your weakest link",
+      "text": "Look at the course that feels hardest and make it your priority this week. Improving one subject lifts everything."
+    },
+    {
+      "id": "gpa-fair-03",
+      "gpaBands": ["fair"],
+      "tone": "focus",
+      "title": "Build a routine",
+      "text": "Try fixed study blocks, even just 45 minutes a day. A routine you can keep beats a heroic effort you can't."
+    },
+    {
+      "id": "gpa-fair-04",
+      "gpaBands": ["fair"],
+      "tone": "support",
+      "title": "You can turn this around",
+      "text": "Your GPA is a snapshot, not a verdict. Each new term is a fresh chance to move it in the right direction."
+    },
+
+    {
+      "id": "gpa-low-01",
+      "gpaBands": ["struggling"],
+      "tone": "support",
+      "title": "You are not alone",
+      "text": "Hard semesters happen to many capable students. Asking for support is the first step, and it's a brave one."
+    },
+    {
+      "id": "gpa-low-02",
+      "gpaBands": ["struggling"],
+      "tone": "encourage",
+      "title": "This is recoverable",
+      "text": "Your future isn't decided by one result. Small, steady improvements add up faster than you expect."
+    },
+    {
+      "id": "gpa-low-03",
+      "gpaBands": ["struggling"],
+      "tone": "tip",
+      "title": "Talk to your academic advisor",
+      "text": "Your academic advisor can help you plan your next steps and find the right support. A short conversation can make things clearer."
+    },
+    {
+      "id": "gpa-low-04",
+      "gpaBands": ["struggling"],
+      "tone": "focus",
+      "title": "Pick one thing",
+      "text": "Don't try to fix everything at once. Choose one course and one habit to improve this week, and start there."
+    },
+    {
+      "id": "gpa-low-05",
+      "gpaBands": ["struggling"],
+      "tone": "support",
+      "title": "Be kind to yourself",
+      "text": "Struggling doesn't mean you're not capable. It means something needs to change, and that can be figured out together."
+    },
+
+    {
+      "id": "gpa-none-01",
+      "gpaBands": ["none"],
+      "tone": "encourage",
+      "title": "A fresh start",
+      "text": "Your journey is just beginning, {firstName}. Every great GPA starts with the first few weeks of good habits."
+    },
+    {
+      "id": "gpa-none-02",
+      "gpaBands": ["none"],
+      "tone": "tip",
+      "title": "Start strong",
+      "text": "Attend your first classes, meet your TAs, and keep notes organised. Early habits shape the whole semester."
+    },
+    {
+      "id": "gpa-none-03",
+      "gpaBands": ["none"],
+      "tone": "support",
+      "title": "Everyone starts somewhere",
+      "text": "It's normal to feel unsure at the start. Take it one class and one week at a time."
+    },
+
+    {
+      "id": "stage-early-01",
+      "stages": ["early"],
+      "tone": "encourage",
+      "title": "Welcome to university life",
+      "text": "Adjusting takes time. Be patient with yourself, {firstName}, you're learning how to learn here."
+    },
+    {
+      "id": "stage-early-02",
+      "stages": ["early"],
+      "tone": "tip",
+      "title": "Build habits now",
+      "text": "The study habits you set in your first semesters will carry you for years. Start small and stay consistent."
+    },
+    {
+      "id": "stage-early-03",
+      "stages": ["early"],
+      "tone": "tip",
+      "title": "Make connections",
+      "text": "Find a few classmates you can study with. Friends make hard courses easier and campus life more fun."
+    },
+
+    {
+      "id": "stage-found-01",
+      "stages": ["foundation"],
+      "tone": "encourage",
+      "title": "Foundations take time",
+      "text": "Semester {semester} is where core concepts click into place. Stick with the tricky topics, they'll pay off later."
+    },
+    {
+      "id": "stage-found-02",
+      "stages": ["foundation"],
+      "tone": "focus",
+      "title": "Master the basics",
+      "text": "Strong fundamentals make every later course easier. Review the core ideas from this term before moving on."
+    },
+    {
+      "id": "stage-found-03",
+      "stages": ["foundation"],
+      "tone": "tip",
+      "title": "Explore your interests",
+      "text": "Notice which topics excite you most. Those clues will help you choose your direction in the coming semesters."
+    },
+
+    {
+      "id": "stage-mid-01",
+      "stages": ["middle"],
+      "tone": "encourage",
+      "title": "You're past the halfway point",
+      "text": "You've already come a long way, {firstName}. Keep your momentum, the middle stretch is where skills really grow."
+    },
+    {
+      "id": "stage-mid-02",
+      "stages": ["middle"],
+      "tone": "tip",
+      "title": "Look for real projects",
+      "text": "Side projects, competitions, and internships turn course knowledge into experience. Start exploring one this term."
+    },
+    {
+      "id": "stage-mid-03",
+      "stages": ["middle"],
+      "tone": "support",
+      "title": "Middle-semester fatigue is real",
+      "text": "Feeling tired halfway through is normal. Rest, reset, and remember how much you've already completed."
+    },
+
+    {
+      "id": "stage-adv-01",
+      "stages": ["advanced"],
+      "tone": "encourage",
+      "title": "The finish line is in sight",
+      "text": "Semester {semester} and you're building serious expertise. Keep pushing, the best part is ahead."
+    },
+    {
+      "id": "stage-adv-02",
+      "stages": ["advanced"],
+      "tone": "tip",
+      "title": "Think about your next step",
+      "text": "Start shaping your plans: internships, graduate study, or your first job. Small steps now make decisions easier later."
+    },
+    {
+      "id": "stage-adv-03",
+      "stages": ["advanced"],
+      "tone": "focus",
+      "title": "Go deep, not just wide",
+      "text": "Choose a topic you enjoy and dig into it. Depth is what makes your profile stand out."
+    },
+
+    {
+      "id": "stage-final-01",
+      "stages": ["final"],
+      "tone": "celebrate",
+      "title": "Almost there",
+      "text": "Look how far you've come, {firstName}. The finish line is close, so keep going with the same determination."
+    },
+    {
+      "id": "stage-final-02",
+      "stages": ["final"],
+      "tone": "tip",
+      "title": "Plan your graduation steps",
+      "text": "Double check your remaining requirements with your academic advisor so nothing surprises you near the end."
+    },
+    {
+      "id": "stage-final-03",
+      "stages": ["final"],
+      "tone": "support",
+      "title": "The last stretch is the heaviest",
+      "text": "Final semesters can feel intense. Break the workload into weekly goals and celebrate each one you finish."
+    },
+
+    {
+      "id": "type-norm-01",
+      "types": ["normal"],
+      "tone": "tip",
+      "title": "Make your group work for you",
+      "text": "You share your schedule with a group. Use that to form study sessions, and share notes with people who attend the same lectures."
+    },
+    {
+      "id": "type-norm-02",
+      "types": ["normal"],
+      "tone": "focus",
+      "title": "Use your structure",
+      "text": "A set schedule is an advantage. Plan fixed study slots around your classes and stick to them."
+    },
+    {
+      "id": "type-norm-03",
+      "types": ["normal"],
+      "tone": "encourage",
+      "title": "Keep in step",
+      "text": "You're moving through your program on track, {firstName}. Staying consistent is the best way to keep it that way."
+    },
+    {
+      "id": "type-norm-04",
+      "types": ["normal"],
+      "tone": "tip",
+      "title": "Need a different group?",
+      "text": "If your schedule is hard to manage, the whole-schedule swap option may help. Check for compatible requests in your notifications."
+    },
+
+    {
+      "id": "type-adv-01",
+      "types": ["advising"],
+      "tone": "encourage",
+      "title": "You are in control of your plan",
+      "text": "As an advising student you shape your own path, {firstName}. That takes maturity, and you're doing it."
+    },
+    {
+      "id": "type-adv-02",
+      "types": ["advising"],
+      "tone": "tip",
+      "title": "Balance your course load",
+      "text": "Mix harder and lighter courses each term. A balanced load is easier to manage and gives better results."
+    },
+    {
+      "id": "type-adv-03",
+      "types": ["advising"],
+      "tone": "support",
+      "title": "Your path is your own",
+      "text": "Taking a different route doesn't make you behind. What counts is steady progress toward your degree."
+    },
+    {
+      "id": "type-adv-04",
+      "types": ["advising"],
+      "tone": "tip",
+      "title": "Check in with your advisor",
+      "text": "A quick check-in before registering for courses helps you avoid clashes and keep your plan on track."
+    },
+    {
+      "id": "type-adv-05",
+      "types": ["advising"],
+      "tone": "focus",
+      "title": "Plan ahead",
+      "text": "Look at which courses unlock others and prioritise them. A little planning now saves a lot of time later."
+    },
+    {
+      "id": "type-adv-06",
+      "types": ["advising"],
+      "tone": "encourage",
+      "title": "Retakes are a fresh chance",
+      "text": "Repeating a course isn't a failure. It's an opportunity to learn it properly and strengthen what comes next."
+    },
+
+    {
+      "id": "combo-adv-low-01",
+      "types": ["advising"],
+      "gpaBands": ["struggling"],
+      "tone": "support",
+      "title": "Lighten the load, keep the goal",
+      "text": "A smaller course load next term can help you do better in each course. Talk with your advisor about what feels realistic."
+    },
+    {
+      "id": "combo-adv-low-02",
+      "types": ["advising"],
+      "gpaBands": ["struggling"],
+      "tone": "encourage",
+      "title": "Your plan can change",
+      "text": "You can adjust your course choices to fit where you are now. Choose a mix that gives you room to succeed."
+    },
+    {
+      "id": "combo-adv-low-03",
+      "types": ["advising"],
+      "gpaBands": ["struggling"],
+      "tone": "support",
+      "title": "One course at a time",
+      "text": "You don't have to fix everything at once. Focus on doing well in the courses you're taking right now."
+    },
+    {
+      "id": "combo-adv-fair-01",
+      "types": ["advising"],
+      "gpaBands": ["fair"],
+      "tone": "tip",
+      "title": "Choose courses strategically",
+      "text": "Pair demanding courses with ones you feel confident in. It spreads the effort and protects your GPA."
+    },
+    {
+      "id": "combo-adv-exc-01",
+      "types": ["advising"],
+      "gpaBands": ["excellent", "good"],
+      "tone": "celebrate",
+      "title": "Strong and self-directed",
+      "text": "You're managing your own plan and getting great results, {firstName}. That's a powerful combination."
+    },
+    {
+      "id": "combo-adv-final-01",
+      "types": ["advising"],
+      "stages": ["advanced", "final"],
+      "tone": "tip",
+      "title": "Map your remaining courses",
+      "text": "List every requirement you still need and plan the terms to finish them. A clear map makes graduation feel close."
+    },
+
+    {
+      "id": "combo-norm-low-01",
+      "types": ["normal"],
+      "gpaBands": ["struggling"],
+      "tone": "support",
+      "title": "Lean on your group",
+      "text": "You're not studying alone. Classmates in your group may be facing the same challenges, so try studying together."
+    },
+    {
+      "id": "combo-norm-low-02",
+      "types": ["normal"],
+      "gpaBands": ["struggling"],
+      "tone": "encourage",
+      "title": "Reset with a plan",
+      "text": "Write down your courses, pick the one that needs the most attention, and schedule three study blocks for it this week."
+    },
+    {
+      "id": "combo-norm-exc-01",
+      "types": ["normal"],
+      "gpaBands": ["excellent"],
+      "tone": "celebrate",
+      "title": "Top of the class energy",
+      "text": "You're thriving on your schedule, {firstName}. Keep it up and consider helping a classmate who's finding things tough."
+    },
+    {
+      "id": "combo-norm-fair-01",
+      "types": ["normal"],
+      "gpaBands": ["fair", "good"],
+      "tone": "focus",
+      "title": "Use your fixed timetable",
+      "text": "Because your schedule is set, you can plan weekly study blocks in advance. Put them in your calendar like real classes."
+    }
+  ]
+}

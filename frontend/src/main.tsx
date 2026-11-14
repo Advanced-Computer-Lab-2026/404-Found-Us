@@ -12,13 +12,12 @@ import "./index.css";
 
 import { theme } from "./theme.ts";
 import { App } from "./App.tsx";
+import { ThemePreferencesProvider } from "./context/ThemePreferencesContext.tsx";
 
 createRoot(document.getElementById("root")!).render(
     <StrictMode>
         <MantineProvider theme={theme}>
-            <BrowserRouter>
-                <App />
-            </BrowserRouter>
+            <ThemePreferencesProvider><BrowserRouter><App /></BrowserRouter></ThemePreferencesProvider>
         </MantineProvider>
     </StrictMode>,
 );

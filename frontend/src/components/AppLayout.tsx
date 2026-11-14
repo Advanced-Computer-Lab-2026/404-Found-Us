@@ -5,7 +5,7 @@ import { AppHeader } from "./AppHeader.tsx";
 
 function layoutHeader(path: string): { title: string; subtitle: string } | undefined {
     if (path === "/profile") {
-        return { title: "My profile", subtitle: "Your account and academic information" };
+        return { title: "My profile", subtitle: "Manage your account information and security" };
     }
     if (path === "/user-management") {
         return { title: "User Management", subtitle: "Manage system users and roles" };
@@ -37,7 +37,9 @@ export function AppLayout() {
     return (
         <Flex bg="var(--app-canvas)" mih="100vh" gap={24} p={24}>
             <Sidebar />
-            <Box style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 24 }}>
+            <Box
+                style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 24 }}
+            >
                 {header && <AppHeader title={header.title} subtitle={header.subtitle} />}
                 <Outlet />
             </Box>

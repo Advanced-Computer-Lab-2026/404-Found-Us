@@ -241,7 +241,7 @@ export function AdvisingInteractiveCalendar({
                 }}
             >
                 <Group justify="space-between" gap={3} wrap="nowrap">
-                    <Group gap={3} wrap="nowrap">
+                    <Group gap={3} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
                         <Text size="xs" fw={750} truncate style={{ color: color.text }}>
                             {cell.course.courseCode}
                         </Text>
