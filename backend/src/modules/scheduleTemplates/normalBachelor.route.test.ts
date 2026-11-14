@@ -222,6 +222,11 @@ describe("Normal student bachelor assignment", () => {
         expect(await ExtraHoursRequest.countDocuments({ student: f.student._id })).toBe(0);
         const schedule = await f.agent.get("/api/schedules/me").expect(200);
         expect(JSON.stringify(schedule.body)).toContain("NORMAL-BP");
+        expect(schedule.body.projectOnly).toBe(true);
+        expect(schedule.body.meetings).toEqual([]);
+        expect(schedule.body.week).toEqual([]);
+        expect(schedule.body.daysOff).toEqual([]);
+        expect(schedule.body.bachelorProjects).toEqual([expect.objectContaining({courseCode:"NORMAL-BP",creditHours:16,season:"Spring"})]);
     });
     it("keeps the previous schedule until accompanying courses are approved and paid", async () => {
         const f = await fixture();
@@ -249,7 +254,11 @@ describe("Normal student bachelor assignment", () => {
             .post(`/api/extra-hours/${id}/reversal`)
             .send({ confirm: true, reason: "Already applied" })
             .expect(409);
-        await f.agent.get("/api/schedules/me").expect(200);
+        const timetable=await f.agent.get("/api/schedules/me").expect(200);
+        expect(timetable.body.projectOnly).toBe(false);
+        expect(timetable.body.meetings).toHaveLength(2);
+        expect(timetable.body.meetings.every((m:{courseCode:string})=>m.courseCode!=="NORMAL-BP")).toBe(true);
+        expect(timetable.body.week.find((day:{day:string})=>day.day==="Sunday").isDayOff).toBe(true);
     });
     it("supports confirmed deferral and does not credit or debit the wallet", async () => {
         const f = await fixture();

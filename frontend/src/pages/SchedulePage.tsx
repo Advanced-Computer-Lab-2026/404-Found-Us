@@ -759,7 +759,7 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         ? user?.role === "Administrator"
             ? "Read-only weekly schedules for students"
             : "Weekly schedules for advising students"
-        : "Your current weekly lectures, tutorials, and labs";
+        : "Your semester schedule, project arrangements, and registered courses";
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>

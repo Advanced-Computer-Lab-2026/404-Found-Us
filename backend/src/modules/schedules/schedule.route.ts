@@ -61,13 +61,18 @@ function escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function presentSchedule(
+async function presentSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
     term: { _id: unknown; name: string; academicYear: string; season: string },
     viewerRole: UserRole,
 ) {
-    const week = buildScheduleWeek(schedule.meetings);
+    const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
+    const projectCodes=new Set(projects.map(c=>c.courseCode));
+    const projectOfferings=projects.length?await CourseOffering.find({term:String(term._id),course:{$in:projects.map(c=>c._id)}}).populate<{assignedInstructors:{fullName:string;email:string}[]}>("assignedInstructors","fullName email"):[];
+    const taughtMeetings=schedule.toObject().meetings.map((meeting,sourceIndex)=>({...meeting,sourceIndex})).filter(meeting=>!projectCodes.has(meeting.courseCode));
+    const projectOnly=projects.length>0 && schedule.registeredCourses.every(c=>projectCodes.has(c.courseCode));
+    const week = projectOnly ? [] : buildScheduleWeek(taughtMeetings);
     const isStaff =
         viewerRole === "Advisor" || viewerRole === "Coordinator" || viewerRole === "Administrator";
     const blockingIssues = computeBlockingIssues(schedule);
@@ -101,8 +106,15 @@ function presentSchedule(
             createdAt: comment.createdAt.toISOString(),
         })),
         week,
+        bachelorProjects:projects.map(project=>{
+            const offering=projectOfferings.find(o=>String(o.course)===String(project._id));
+            const instructors=(offering?.assignedInstructors??[]) as unknown as {fullName:string;email:string}[];
+            return {courseCode:project.courseCode,courseName:project.courseName,creditHours:project.creditHours,season:term.season,instructors:instructors.map(i=>({fullName:i.fullName,email:i.email})),arrangement:"Arrange project meetings directly with your instructor. Weekly class slots and days off do not describe project work."};
+        }),
+        projectOnly,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
-        meetings: schedule.meetings.map((meeting) => ({
+        meetings: taughtMeetings.map((meeting) => ({
+            ...(projectCodes.size ? {sourceIndex:meeting.sourceIndex} : {}),
             courseCode: meeting.courseCode,
             courseName: meeting.courseName,
             sessionType: meeting.sessionType,
@@ -450,7 +462,7 @@ if (assignedMeetings !== null) {
   schedule.set("meetings", assignedMeetings);
 }
 
-res.json(presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
+res.json(await presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
         next(error);
     }
 });
@@ -578,7 +590,7 @@ async function presentStaffSchedule(
     term: InstanceType<typeof AcademicTerm>,
     viewerRole: UserRole,
 ) {
-    const view = presentSchedule(schedule, student, term, viewerRole);
+    const view = await presentSchedule(schedule, student, term, viewerRole);
 
     if (
         (viewerRole !== "Advisor" && viewerRole !== "Coordinator") ||
@@ -1315,7 +1327,7 @@ scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
         viewer.student!.workflow.updatedAt = new Date();
         await viewer.save();
 
-        res.json(presentSchedule(schedule, viewer, term, viewer.role));
+        res.json(await presentSchedule(schedule, viewer, term, viewer.role));
     } catch (error) {
         next(error);
     }
