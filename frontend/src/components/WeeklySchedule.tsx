@@ -327,7 +327,7 @@ export function WeeklyScheduleCalendar({
 
             {schedule.readOnly && (
                 <Text fz={13} c="dimmed">
-                    Administrators can view this schedule and cannot change it.
+                    This schedule is read-only.
                 </Text>
             )}
 

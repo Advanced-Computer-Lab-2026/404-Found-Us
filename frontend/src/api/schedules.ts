@@ -149,10 +149,15 @@ export function requestScheduleChange(comment: string): Promise<{
     });
 }
 
-export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {
-    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/ready-for-review`, {
-        method: "PATCH",
-    });
+export async function markScheduleReadyForReview(
+    studentId: string,
+    termId: string,
+): Promise<WeeklySchedule> {
+    await apiRequest(
+        `/advising-schedules/${encodeURIComponent(studentId)}/ready-for-review`,
+        { method: "PATCH", body: { termId } },
+    );
+    return getStudentSchedule(studentId);
 }
 
 export function updateScheduleMeeting(

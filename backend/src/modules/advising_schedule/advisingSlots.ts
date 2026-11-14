@@ -57,13 +57,16 @@ export async function releaseSlot(offeringId: mongoose.Types.ObjectId, slotId: m
     if (released.modifiedCount !== 1) throw new AdvisingSlotError("The slot reservation is inconsistent and could not be released.");
 }
 
-export async function selectedOfferingSlots(schedule: AdvisingScheduleDocument, session?: ClientSession) {
+export async function selectedOfferingSlots(
+    schedule: AdvisingScheduleDocument,
+    session?: ClientSession,
+) {
     const offeringIds = [...new Set(schedule.selectedSlots.map((slot) => String(slot.offering)))].map((id) => new mongoose.Types.ObjectId(id));
     const offerings = await CourseOffering.find({ _id: { $in: offeringIds } }).session(session ?? null).lean();
     return schedule.selectedSlots.flatMap((selected) => {
         const offering = offerings.find((entry) => entry._id.equals(selected.offering));
         const slot = offering?.slots.find((entry) => entry.id.equals(selected.slotId));
-        return slot ? [{ selected, slot }] : [];
+        return offering && slot ? [{ selected, offering, slot }] : [];
     });
 }
 
@@ -74,9 +77,24 @@ export async function assertNoClash(schedule: AdvisingScheduleDocument, candidat
     }
 }
 
-export async function scheduleSlotCompleteness(schedule: AdvisingScheduleDocument) {
-    const courses = await Course.find({ _id: { $in: [...schedule.mandatoryCourses, ...schedule.additionalCourses].map((entry) => entry.course) } }).lean();
-    const offerings = await CourseOffering.find({ _id: { $in: schedule.selectedSlots.map((entry) => entry.offering) } }).lean();
+export async function scheduleSlotCompleteness(
+    schedule: AdvisingScheduleDocument,
+    session?: ClientSession,
+) {
+    const courses = await Course.find({
+        _id: {
+            $in: [...schedule.mandatoryCourses, ...schedule.additionalCourses].map(
+                (entry) => entry.course,
+            ),
+        },
+    })
+        .session(session ?? null)
+        .lean();
+    const offerings = await CourseOffering.find({
+        _id: { $in: schedule.selectedSlots.map((entry) => entry.offering) },
+    })
+        .session(session ?? null)
+        .lean();
     return courses.flatMap((course) => Object.entries(requiredSlotCounts(course)).flatMap(([type, required]) => {
         const assigned = schedule.selectedSlots.filter((entry) => entry.course.equals(course._id) && offerings.find((offering) => offering._id.equals(entry.offering))?.slots.find((slot) => slot.id.equals(entry.slotId))?.type === type).length;
         return Array.from({ length: Math.max(0, required - assigned) }, () => ({ course, type: type as SlotType }));

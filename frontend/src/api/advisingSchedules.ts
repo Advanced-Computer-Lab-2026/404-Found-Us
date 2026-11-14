@@ -44,6 +44,14 @@ export interface AdvisingScheduleDetails {
 interface ScheduleResponse {
     schedule: AdvisingSchedule;
 }
+interface ProcessScheduleResponse {
+    message: string;
+    schedule: AdvisingSchedule;
+}
+interface ReopenScheduleResponse {
+    message: string;
+    schedule: AdvisingSchedule;
+}
 
 export async function getAdvisingScheduleDetails(
     studentId: string,
@@ -255,6 +263,31 @@ export async function markAdvisingScheduleReadyForReview(
         await apiRequest<ScheduleResponse>(
             `/advising-schedules/${encodeURIComponent(studentId)}/ready-for-review`,
             { method: "PATCH", body: { termId } },
+        )
+    ).schedule;
+}
+
+export async function processAdvisingSchedule(
+    studentId: string,
+    termId: string,
+): Promise<AdvisingSchedule> {
+    return (
+        await apiRequest<ProcessScheduleResponse>(
+            `/advising-schedules/${encodeURIComponent(studentId)}/process`,
+            { method: "PATCH", body: { termId } },
+        )
+    ).schedule;
+}
+
+export async function reopenAdvisingSchedule(
+    studentId: string,
+    termId: string,
+    reason: string,
+): Promise<AdvisingSchedule> {
+    return (
+        await apiRequest<ReopenScheduleResponse>(
+            `/advising-schedules/${encodeURIComponent(studentId)}/reopen`,
+            { method: "PATCH", body: { termId, reason } },
         )
     ).schedule;
 }
