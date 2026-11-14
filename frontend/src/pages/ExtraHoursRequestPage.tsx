@@ -22,6 +22,7 @@ import {
     type ExtraHoursRequest,
 } from "../api/extraHours.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { WithdrawExtraHoursButton } from "../components/WithdrawExtraHoursButton.tsx";
 
 export function ExtraHoursRequestPage() {
     const { studentId } = useParams();
@@ -136,9 +137,12 @@ export function ExtraHoursRequestPage() {
                                     payment or confirmed deferral are required before they can
                                     become active.
                                 </Text>
+                                <Group gap="sm" align="center">
                                 <Button component={Link} to={schedulePath} w="fit-content">
                                     Return to draft
                                 </Button>
+                                {user?.role === "Advisor" && (result._id || result.id) && <WithdrawExtraHoursButton requestId={result._id ?? result.id} onWithdrawn={async()=>{if(studentId && termId)setOptions(await getExtraHoursOptions(studentId,termId));setResult(null);setPendingRequest(null);setIds([]);}} />}
+                                </Group>
                             </Stack>
                         </Paper>
                     ) : options ? (
@@ -161,11 +165,15 @@ export function ExtraHoursRequestPage() {
                                         : "Graduation within one year is not established by the curriculum projection. The limit is the standard allowance plus 3 hours, capped at 34."}
                                 </Text>
                                 {pendingRequest ? (
-                                    <Alert color="blue">
-                                        An extra-hours request for this term is already{" "}
-                                        {pendingRequest.status.toLowerCase()}. You cannot
-                                        submit another request.
-                                    </Alert>
+                                    <Paper withBorder radius="lg" p={20} bg="brand.0" style={{borderColor:"var(--mantine-color-brand-1)"}}>
+                                        <Group justify="space-between" align="center" gap="lg">
+                                            <Stack gap={6} style={{flex:1,minWidth:220}}>
+                                                <Group gap="sm"><Text fw={600} size="sm">Extra-hours request</Text><Badge variant="light" color={pendingRequest.activated?"green":pendingRequest.status==="Pending"?"orange":"blue"} tt="none">{pendingRequest.activated?"Active":pendingRequest.status==="Pending"?"Pending coordinator review":"Approved · awaiting settlement"}</Badge></Group>
+                                                <Text size="sm" c="dimmed">{pendingRequest.canWithdraw?"You can withdraw this request before the Coordinator makes a decision.":"An existing request is recorded for this term. Return to the draft to view its current status."}</Text>
+                                            </Stack>
+                                            {pendingRequest.canWithdraw && <WithdrawExtraHoursButton requestId={pendingRequest.id} onWithdrawn={async()=>{if(studentId && termId)setOptions(await getExtraHoursOptions(studentId,termId));setPendingRequest(null);setIds([]);}} />}
+                                        </Group>
+                                    </Paper>
                                 ) : (
                                     <>
                                         <MultiSelect

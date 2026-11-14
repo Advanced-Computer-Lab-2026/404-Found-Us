@@ -55,6 +55,7 @@ import {
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 import { BachelorProjectCard } from "../../components/BachelorProjectCard.tsx";
 import { BachelorAccompanyingCourses } from "../../components/BachelorAccompanyingCourses.tsx";
+import { WithdrawExtraHoursButton } from "../../components/WithdrawExtraHoursButton.tsx";
 import "../advisingWorkspace.css";
 import { useAuth } from "../../context/AuthContext.tsx";
 import { getExtraHoursOptions, getDraftExtraHoursRequest, type DraftExtraHoursRequest, type ExtraHoursOptions } from "../../api/extraHours.ts";
@@ -366,6 +367,29 @@ async function handleAddCourse(courseId: string, category: "mandatory" | "additi
         setAddingCourseId(null);
     }
 }
+async function refreshCourseLists(targetStudentId: string, targetTermId: string) {
+    setAdditionalLoading(true);
+    setAdditionalError(null);
+    try {
+        const [details, options, extra, status] = await Promise.all([
+            getAdvisingScheduleDetails(targetStudentId, targetTermId),
+            getEligibleAdditionalCourses(targetStudentId, targetTermId),
+            getExtraHoursOptions(targetStudentId, targetTermId).catch(() => null),
+            getDraftExtraHoursRequest(targetStudentId, targetTermId).then(result=>({...result,error:null})).catch((err:unknown)=>({request:null,error:err instanceof Error?err.message:"Unable to refresh request status."})),
+        ]);
+        if (!details) throw new Error("The saved draft could not be refreshed.");
+        setData(current=>current && current.student.studentId===targetStudentId && current.term._id===targetTermId ? {...current,...details} : current);
+        setAdditionalOptions(options);
+        setExtraHoursOptions(extra);
+        setDraftExtraHoursRequest(status.request);
+        setRequestStatusError(status.error);
+        setAdditionalSearch("");
+        setNormalChoice(`${targetStudentId}-${targetTermId}`);
+    } catch(err) {
+        setAdditionalError(err instanceof Error?err.message:"Unable to refresh available courses.");
+        throw err;
+    } finally {setAdditionalLoading(false);}
+}
 async function handleRemoveAdditionalCourse(courseId: string) {
     if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) {
         return;
@@ -385,6 +409,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
             targetTermId,
             courseId,
         );
+        setNormalChoice(choiceKey);
+        setAdditionalSearch("");
+        setActiveTab("additional");
 
         const updatedSelectedHours = [
             ...updatedSchedule.mandatoryCourses,
@@ -409,12 +436,9 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 },
             };
         });
+        await refreshCourseLists(targetStudentId, targetTermId);
     } catch (err) {
-        setAddError(
-            err instanceof Error
-                ? err.message
-                : "Unable to remove the course.",
-        );
+        setAddError(err instanceof Error ? err.message : "Unable to remove the course.");
     } finally {
         setRemovingCourseId(null);
     }
@@ -654,7 +678,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                                         "var(--mantine-color-gray-2)",
                                 }}
                             >
-                                {bachelorMode ? <BachelorAccompanyingCourses key={choiceKey} studentId={data.student.studentId} termId={data.term._id} options={extraHoursOptions} request={draftExtraHoursRequest} loading={additionalLoading} error={requestStatusError || additionalError || (!additionalLoading && !extraHoursOptions && !draftExtraHoursRequest ? "Accompanying-course requests are unavailable for this student. Check eligibility and request status." : null)} readOnly={isReadOnly}
+                                {bachelorMode ? <BachelorAccompanyingCourses key={`${choiceKey}-${draftExtraHoursRequest?.id ?? "new"}`} studentId={data.student.studentId} termId={data.term._id} options={extraHoursOptions} request={draftExtraHoursRequest} loading={additionalLoading} error={requestStatusError || additionalError || (!additionalLoading && !extraHoursOptions && !draftExtraHoursRequest ? "Accompanying-course requests are unavailable for this student. Check eligibility and request status." : null)} readOnly={isReadOnly}
                                     onSubmitted={async()=>{const result=await getDraftExtraHoursRequest(data.student.studentId,data.term._id);setDraftExtraHoursRequest(result.request);setAdditionalAttempt(value=>value+1);}}
                                 /> : <Stack gap="md">
                                     <Box>
@@ -1049,6 +1073,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     <Badge color={draftExtraHoursRequest.activated ? "green" : "orange"} variant="light" tt="none">{draftExtraHoursRequest.activated ? "Active" : draftExtraHoursRequest.status === "Pending" ? "Pending coordinator review" : "Approved"}</Badge>
                 </Group>
                 <Text fw={700} fz={24}>+{draftExtraHoursRequest.extraHours} credit hours</Text>
+                {draftExtraHoursRequest.canWithdraw && <WithdrawExtraHoursButton requestId={draftExtraHoursRequest.id} onWithdrawn={async()=>{await refreshCourseLists(data.student.studentId,data.term._id);setActiveTab("additional");}} />}
                 {draftExtraHoursRequest.courses.map((course) => (
                     <Box key={course.id}>
                         <Text fw={600} size="sm">{course.courseCode} · {course.creditHours ?? "—"} course hours</Text>

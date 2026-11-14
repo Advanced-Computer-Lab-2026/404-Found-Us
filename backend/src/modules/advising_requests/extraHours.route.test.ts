@@ -12,6 +12,7 @@ import { Course } from "../courses/Course.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
+import { PaymentRecord } from "../payments/PaymentRecord.js";
 
 const PASSWORD = "Password123!";
 
@@ -133,36 +134,72 @@ describe("Extra hours request API", () => {
     });
 
     it("offers only unselected courses beyond the draft allowance", async () => {
-        const response = await advisorAgent.get(`/api/extra-hours/options/${studentId}?termId=${termId}`);
+        const response = await advisorAgent.get(
+            `/api/extra-hours/options/${studentId}?termId=${termId}`,
+        );
         expect(response.status).toBe(200);
-        expect(response.body).toMatchObject({ selectedHours: 30, allowance: 30, maximum: 33, graduatingWithinYear: false });
-        expect(response.body.courses.map((c: { _id: string }) => c._id)).toEqual([String(courseId)]);
+        expect(response.body).toMatchObject({
+            selectedHours: 30,
+            allowance: 30,
+            maximum: 33,
+            graduatingWithinYear: false,
+        });
+        expect(response.body.courses.map((c: { _id: string }) => c._id)).toEqual([
+            String(courseId),
+        ]);
     });
 
     it("rejects a course already selected in the draft", async () => {
         const draft = await AdvisingSchedule.findOne({ studentId, termId });
-        const response = await advisorAgent.post("/api/extra-hours").send({ studentId, termId,
-            courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }] });
+        const response = await advisorAgent
+            .post("/api/extra-hours")
+            .send({
+                studentId,
+                termId,
+                courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }],
+            });
         expect(response.status).toBe(409);
     });
 
     it("does not accept a graduation checkbox to bypass the non-graduating limit", async () => {
         await Course.updateOne({ _id: courseId }, { $set: { creditHours: 4 } });
         try {
-            const response = await advisorAgent.post("/api/extra-hours").send({ studentId, termId,
-                graduatingWithinYear: true, courses: [{ courseId: String(courseId), hours: 1 }] });
+            const response = await advisorAgent
+                .post("/api/extra-hours")
+                .send({
+                    studentId,
+                    termId,
+                    graduatingWithinYear: true,
+                    courses: [{ courseId: String(courseId), hours: 1 }],
+                });
             expect(response.status).toBe(409);
-        } finally { await Course.updateOne({ _id: courseId }, { $set: { creditHours: 3 } }); }
+        } finally {
+            await Course.updateOne({ _id: courseId }, { $set: { creditHours: 3 } });
+        }
     });
 
     it("blocks probation students even through a direct request", async () => {
-        await User.updateOne({ _id: studentId }, { $set: { "student.gpa": 4, "student.academicStanding": "Probation" } });
+        await User.updateOne(
+            { _id: studentId },
+            { $set: { "student.gpa": 4, "student.academicStanding": "Probation" } },
+        );
         try {
-            const response = await advisorAgent.post("/api/extra-hours").send({ studentId, termId,
-                courses: [{ courseId: String(courseId) }] });
+            const response = await advisorAgent
+                .post("/api/extra-hours")
+                .send({ studentId, termId, courses: [{ courseId: String(courseId) }] });
             expect(response.status).toBe(409);
             expect(response.body.error).toContain("Probation");
-        } finally { await User.updateOne({ _id: studentId }, { $set: { "student.gpa": 3, "student.academicStanding": "Good Academic Standing" } }); }
+        } finally {
+            await User.updateOne(
+                { _id: studentId },
+                {
+                    $set: {
+                        "student.gpa": 3,
+                        "student.academicStanding": "Good Academic Standing",
+                    },
+                },
+            );
+        }
     });
 
     it("allows an assigned advisor to request extra hours from a draft without a processed schedule", async () => {
@@ -196,11 +233,144 @@ describe("Extra hours request API", () => {
     });
 
     it("returns the pending hours and course details for the draft summary", async () => {
-        const response = await advisorAgent.get(`/api/extra-hours/draft-status/65-12345?termId=${termId}`);
+        const response = await advisorAgent.get(
+            `/api/extra-hours/draft-status/65-12345?termId=${termId}`,
+        );
         expect(response.status).toBe(200);
         expect(response.body.request).toMatchObject({
-            status: "Pending", extraHours: 3, proposedTotal: 33, totalCost: 2400,
+            status: "Pending",
+            extraHours: 3,
+            proposedTotal: 33,
+            totalCost: 2400,
+            canWithdraw: true,
             courses: [{ courseCode: "TEST101", creditHours: 3, extraHours: 3 }],
         });
+    });
+
+    async function pendingRequest() {
+        const student = await User.findById(studentId);
+        return ExtraHoursRequest.create({
+            student: studentId,
+            advisor: student!.student!.assignedAdvisorId,
+            term: termId,
+            status: "Pending",
+            courses: [
+                {
+                    course: courseId,
+                    hours: 3,
+                    isRepeated: false,
+                    pricePerHour: 800,
+                    subtotal: 2400,
+                },
+            ],
+            totalHours: 3,
+            totalCost: 2400,
+            eligibilityChecks: {
+                allowance: 30,
+                totalAfterRequest: 33,
+                graduatingWithinYear: false,
+                passed: true,
+            },
+        });
+    }
+    it("withdraws the advisor's pending request, retains history and allows a replacement", async () => {
+        const existing = await ExtraHoursRequest.findOne({
+            student: studentId,
+            term: termId,
+            status: "Pending",
+        });
+        const before = await AdvisingSchedule.findOne({ studentId, termId }).lean();
+        const balance = (await User.findById(studentId))?.student?.walletBalance;
+        await advisorAgent.post(`/api/extra-hours/${existing!._id}/withdraw`).expect(200);
+        const saved = await ExtraHoursRequest.findById(existing!._id);
+        expect(saved?.status).toBe("Withdrawn");
+        expect(saved?.withdrawnAt).toBeInstanceOf(Date);
+        expect(String(saved?.withdrawnBy)).toBe(String(saved?.advisor));
+        expect(
+            (await AdvisingSchedule.findOne({ studentId, termId }).lean())?.additionalCourses,
+        ).toEqual(before?.additionalCourses);
+        expect((await User.findById(studentId))?.student?.walletBalance).toBe(balance);
+        const summary = await advisorAgent
+            .get(`/api/extra-hours/draft-status/65-12345?termId=${termId}`)
+            .expect(200);
+        expect(summary.body.request).toBeNull();
+        await advisorAgent.post(`/api/extra-hours/${existing!._id}/withdraw`).expect(409);
+        const replacement = await advisorAgent
+            .post("/api/extra-hours")
+            .send({
+                studentId: String(studentId),
+                termId: String(termId),
+                courses: [{ courseId: String(courseId) }],
+            })
+            .expect(201);
+        await ExtraHoursRequest.deleteOne({ _id: replacement.body.request._id });
+    });
+    it.each(["Approved", "Rejected"] as const)(
+        "blocks withdrawal of %s requests",
+        async (status) => {
+            const r = await pendingRequest();
+            r.status = status;
+            await r.save();
+            await advisorAgent.post(`/api/extra-hours/${r._id}/withdraw`).expect(409);
+            expect((await ExtraHoursRequest.findById(r._id))?.status).toBe(status);
+        },
+    );
+    it.each(["Paid", "Deferred to Next Installment"])(
+        "blocks even inconsistent pending requests with %s settlement",
+        async (settlementStatus) => {
+            const r = await pendingRequest();
+            r.settlementStatus = settlementStatus;
+            await r.save();
+            await advisorAgent.post(`/api/extra-hours/${r._id}/withdraw`).expect(409);
+        },
+    );
+    it("blocks financial records and unauthorized actors", async () => {
+        const r = await pendingRequest();
+        await PaymentRecord.create({
+            student: studentId,
+            request: r._id,
+            method: "Paymob",
+            status: "Pending",
+            amountCents: 240000,
+            reference: `WITHDRAW-${r._id}`,
+        });
+        await advisorAgent.post(`/api/extra-hours/${r._id}/withdraw`).expect(409);
+        await request(app).post(`/api/extra-hours/${r._id}/withdraw`).expect(401);
+        const password = await hashSecret(PASSWORD);
+        for (const role of ["Coordinator", "Administrator", "Advisor"] as const) {
+            const user = await User.create({
+                fullName: role,
+                role,
+                email: `withdraw-${role}@guc.edu.eg`,
+                password,
+            });
+            const agent = request.agent(app);
+            await agent
+                .post("/api/auth/login")
+                .send({ email: user.email, password: PASSWORD })
+                .expect(200);
+            await agent
+                .post(`/api/extra-hours/${r._id}/withdraw`)
+                .expect(role === "Advisor" ? 404 : 403);
+        }
+        await advisorAgent.post("/api/extra-hours/invalid/withdraw").expect(400);
+    });
+    it("does not overwrite a concurrent Coordinator approval", async () => {
+        const r = await pendingRequest();
+        const staff = request.agent(app);
+        await staff
+            .post("/api/auth/login")
+            .send({ email: "withdraw-Coordinator@guc.edu.eg", password: PASSWORD })
+            .expect(200);
+        const results = await Promise.all([
+            advisorAgent.post(`/api/extra-hours/${r._id}/withdraw`),
+            staff
+                .patch(`/api/extra-hours/${r._id}/decision`)
+                .send({ decision: "Approved", responseNote: "Reviewed" }),
+        ]);
+        expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
+        expect(["Approved", "Withdrawn"]).toContain(
+            (await ExtraHoursRequest.findById(r._id))?.status,
+        );
     });
 });

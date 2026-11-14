@@ -7,10 +7,78 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { reverseExtraHours } from "../payments/paymentReversal.js";
-import { PaymentRecord } from "../payments/PaymentRecord.js";
+import { PaymentRecord, DeferredCharge } from "../payments/PaymentRecord.js";
+import { PaymentError } from "../payments/payment.service.js";
 import { validateNormalBachelorRequest } from "../scheduleTemplates/normalBachelor.js";
 
 export const extraHoursRouter = Router();
+extraHoursRouter.post("/:id/withdraw", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user!.role !== "Advisor")
+            throw new PaymentError(
+                403,
+                "Only the requesting advisor can withdraw an extra-hours request",
+            );
+        const id = String(req.params.id);
+        if (!mongoose.isValidObjectId(id)) throw new PaymentError(400, "Invalid request ID");
+        await mongoose.connection.transaction(async (session) => {
+            const request = await ExtraHoursRequest.findOne({
+                _id: id,
+                advisor: req.user!._id,
+            }).session(session);
+            if (!request) throw new PaymentError(404, "Extra-hours request not found");
+            const student = await User.findById(request.student)
+                .select("student.assignedAdvisorId")
+                .session(session);
+            if (String(student?.student?.assignedAdvisorId) !== String(req.user!._id))
+                throw new PaymentError(
+                    403,
+                    "Only the student's assigned requesting advisor may withdraw this request",
+                );
+            if (
+                request.status !== "Pending" ||
+                request.paymentId ||
+                request.activatedAt ||
+                request.settlementStatus ||
+                (await PaymentRecord.exists({ request: request._id }).session(session)) ||
+                (await DeferredCharge.exists({ request: request._id }).session(session))
+            )
+                throw new PaymentError(
+                    409,
+                    "Only a pending request with no settlement can be withdrawn. Approved requests use cancellation or refund; rejected requests cannot be withdrawn.",
+                );
+            const updated = await ExtraHoursRequest.findOneAndUpdate(
+                {
+                    _id: request._id,
+                    advisor: req.user!._id,
+                    status: "Pending",
+                    paymentId: null,
+                    activatedAt: null,
+                    settlementStatus: { $in: [null, ""] },
+                },
+                {
+                    $set: {
+                        status: "Withdrawn",
+                        withdrawnAt: new Date(),
+                        withdrawnBy: req.user!._id,
+                    },
+                },
+                { session, returnDocument: "after" },
+            );
+            if (!updated)
+                throw new PaymentError(
+                    409,
+                    "The request was decided before withdrawal. Refresh its status.",
+                );
+        });
+        res.json({
+            message:
+                "Extra-hours request withdrawn. Draft courses and wallet balance are unchanged.",
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
     try {
         if (!["Coordinator", "Administrator"].includes(req.user!.role)) {

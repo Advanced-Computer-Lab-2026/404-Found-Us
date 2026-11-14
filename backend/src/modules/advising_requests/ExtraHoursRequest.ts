@@ -58,6 +58,8 @@ const extraHoursRequestSchema = new mongoose.Schema(
 
     responseNote: { type: String, trim: true },
     decidedAt: Date,
+    withdrawnAt: Date,
+    withdrawnBy: {type:mongoose.Schema.Types.ObjectId,ref:"User"},
 
     settlementOption: String,
     settlementStatus: String,

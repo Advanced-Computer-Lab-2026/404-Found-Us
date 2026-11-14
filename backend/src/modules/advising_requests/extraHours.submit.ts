@@ -5,6 +5,7 @@ import { Course } from "../courses/Course.js";
 import mongoose from "mongoose";
 import { extraHoursContext, ExtraHoursError, quoteExtraHours } from "./extraHours.service.js";
 import { bachelorCategory } from "../advising_schedule/bachelorRules.js";
+import { PaymentRecord, DeferredCharge } from "../payments/PaymentRecord.js";
 
 export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
     try {
@@ -47,6 +48,16 @@ export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
                 proposedTotal: request.eligibilityChecks?.totalAfterRequest ?? null,
                 settlementStatus: request.settlementStatus ?? null,
                 activated: Boolean(request.activatedAt),
+                canWithdraw:
+                    req.user!.role === "Advisor" &&
+                    String(request.advisor) === String(req.user!._id) &&
+                    String(student.student?.assignedAdvisorId) === String(req.user!._id) &&
+                    request.status === "Pending" &&
+                    !request.paymentId &&
+                    !request.activatedAt &&
+                    !request.settlementStatus &&
+                    !(await PaymentRecord.exists({ request: request._id })) &&
+                    !(await DeferredCharge.exists({ request: request._id })),
                 courses: request.courses.map((line) => {
                     const course = courses.find((c) => String(c._id) === String(line.course));
                     return {

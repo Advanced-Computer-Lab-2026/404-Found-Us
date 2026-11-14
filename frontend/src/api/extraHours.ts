@@ -1,4 +1,8 @@
 import { apiRequest } from "./client.ts";
+export const withdrawExtraHoursRequest = (id: string) =>
+    apiRequest<{ message: string }>(`/extra-hours/${encodeURIComponent(id)}/withdraw`, {
+        method: "POST",
+    });
 
 export type ExtraHoursStatus = "Pending" | "Approved" | "Rejected" | "Withdrawn" | "Cancelled";
 
@@ -11,6 +15,7 @@ export interface ExtraHoursCourseLine {
 }
 
 export interface ExtraHoursRequest {
+    _id?: string;
     id: string;
     status: ExtraHoursStatus;
     term: string;
@@ -51,6 +56,7 @@ export interface ExtraHoursOptions {
 }
 
 export interface DraftExtraHoursRequest {
+    canWithdraw?: boolean;
     id: string;
     status: "Pending" | "Approved";
     extraHours: number;
