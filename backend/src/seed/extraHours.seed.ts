@@ -2,6 +2,8 @@ import type { Types } from "mongoose";
 import ExtraHoursRequest from "../modules/advising_requests/ExtraHoursRequest.js";
 import { DeferredCharge } from "../modules/payments/DeferredCharge.js";
 import { Payment } from "../modules/payments/Payment.js";
+import { User } from "../modules/users/User.js";
+import { WalletTransaction } from "../modules/wallet/WalletTransaction.js";
 
 interface SeedCourse {
     _id: Types.ObjectId;
@@ -110,4 +112,20 @@ export async function seedExtraHoursRequests(input: {
         decidedAt: new Date("2026-11-05T08:45:00.000Z"),
     });
 
+
+    // Wallet payment needs funds: the wallet seed leaves EGP 60, which covers nothing.
+    // Runs after seedWallets (which resets this student's ledger), so it adds once per seed.
+    const CREDIT = 5000;
+    const current = await User.findById(studentId);
+    const balanceAfter = (current?.student?.walletBalance ?? 0) + CREDIT;
+    await WalletTransaction.create({
+        userId: studentId,
+        source: "refund",
+        amount: CREDIT,
+        occurredAt: new Date("2026-11-08T10:00:00.000Z"),
+        reference: "REQ-EH-SEED-REFUND",
+        referenceKind: "request",
+        balanceAfter,
+    });
+    await User.updateOne({ _id: studentId }, { $set: { "student.walletBalance": balanceAfter } });
 }

@@ -9,6 +9,7 @@ import {
     Group,
     Loader,
     Paper,
+    SegmentedControl,
     Stack,
     Text,
     UnstyledButton,
@@ -17,7 +18,8 @@ import { IconArrowLeft, IconCalendarDollar, IconCreditCard } from "@tabler/icons
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
-import { startCheckout } from "../api/payments.ts";
+import { payWithWallet, startCheckout } from "../api/payments.ts";
+import { getWallet } from "../api/wallet.ts";
 import {
     deferMyExtraHours,
     extraHoursStatusColor,
@@ -52,6 +54,9 @@ export function ExtraHoursDetailPage() {
     const [busy, setBusy] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
     const [deferred, setDeferred] = useState(false);
+    const [method, setMethod] = useState<"wallet" | "card">("card");
+    const [balance, setBalance] = useState<number | null>(null);
+    const [walletPaid, setWalletPaid] = useState(false);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
@@ -76,6 +81,37 @@ export function ExtraHoursDetailPage() {
             cancelled = true;
         };
     }, [allowed, id, reloadKey, returned]);
+
+    useEffect(() => {
+        if (!allowed || choice !== "now") return;
+        let cancelled = false;
+        getWallet(1, 1)
+            .then((wallet) => {
+                if (!cancelled) setBalance(wallet.balance);
+            })
+            .catch(() => {
+                if (!cancelled) setBalance(null);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [allowed, choice, reloadKey]);
+
+    async function payFromWallet() {
+        if (!request) return;
+        setBusy(true);
+        setActionError(null);
+        try {
+            await payWithWallet(request.id);
+            setWalletPaid(true);
+            setChoice(null);
+            setReloadKey((k) => k + 1);
+        } catch (err) {
+            setActionError(err instanceof ApiError ? err.message : "Could not pay from your wallet");
+        } finally {
+            setBusy(false);
+        }
+    }
 
     async function payNow() {
         if (!request) return;
@@ -196,6 +232,11 @@ export function ExtraHoursDetailPage() {
                             You were not charged. You can choose how to settle this request again below.
                         </Alert>
                     )}
+                    {walletPaid && !request.payable && (
+                        <Alert color="green" title="Paid from your wallet">
+                            The amount was taken from your wallet and the approved hours are now activated.
+                        </Alert>
+                    )}
                     {deferred && !request.payable && (
                         <Alert color="teal" title="Added to your next installment">
                             The amount was added to your next university installment and the approved
@@ -272,18 +313,69 @@ export function ExtraHoursDetailPage() {
                                 {actionError && <Alert color="red">{actionError}</Alert>}
 
                                 {choice === "now" && (
-                                    <Stack gap={10}>
-                                        <Text fz={14}>
-                                            You will pay {formatMoney(request.totalCost, request.currency)} on
-                                            Stripe's secure page in sandbox mode. No card details are
-                                            stored here, and the approved hours activate only after the
-                                            payment succeeds.
-                                        </Text>
-                                        <Group>
-                                            <Button onClick={() => void payNow()} loading={busy}>
-                                                Pay {formatMoney(request.totalCost, request.currency)} by card
-                                            </Button>
-                                        </Group>
+                                    <Stack gap={12}>
+                                        <SegmentedControl
+                                            value={method}
+                                            onChange={(value) => {
+                                                setMethod(value as "wallet" | "card");
+                                                setActionError(null);
+                                            }}
+                                            data={[
+                                                { value: "card", label: "Card (Stripe sandbox)" },
+                                                { value: "wallet", label: "Wallet" },
+                                            ]}
+                                            w="fit-content"
+                                        />
+
+                                        {method === "card" && (
+                                            <>
+                                                <Text fz={14}>
+                                                    You will pay{" "}
+                                                    {formatMoney(request.totalCost, request.currency)} on
+                                                    Stripe's secure page in sandbox mode. No card details are
+                                                    stored here, and the approved hours activate only after
+                                                    the payment succeeds.
+                                                </Text>
+                                                <Group>
+                                                    <Button onClick={() => void payNow()} loading={busy}>
+                                                        Pay {formatMoney(request.totalCost, request.currency)} by card
+                                                    </Button>
+                                                </Group>
+                                            </>
+                                        )}
+
+                                        {method === "wallet" && (
+                                            <>
+                                                <Text fz={14}>
+                                                    Wallet balance:{" "}
+                                                    <b>
+                                                        {balance === null
+                                                            ? "…"
+                                                            : formatMoney(balance, request.currency)}
+                                                    </b>
+                                                    . The full {formatMoney(request.totalCost, request.currency)}{" "}
+                                                    is taken from your wallet; split payments are not
+                                                    supported.
+                                                </Text>
+                                                {balance !== null && balance < request.totalCost && (
+                                                    <Alert color="orange" variant="light">
+                                                        Your balance is{" "}
+                                                        {formatMoney(request.totalCost - balance, request.currency)}{" "}
+                                                        short. Pay by card or add this to your next installment
+                                                        instead.
+                                                    </Alert>
+                                                )}
+                                                <Group>
+                                                    <Button
+                                                        onClick={() => void payFromWallet()}
+                                                        loading={busy}
+                                                        disabled={balance === null || balance < request.totalCost}
+                                                    >
+                                                        Pay {formatMoney(request.totalCost, request.currency)} from wallet
+                                                    </Button>
+                                                </Group>
+                                            </>
+                                        )}
                                     </Stack>
                                 )}
 

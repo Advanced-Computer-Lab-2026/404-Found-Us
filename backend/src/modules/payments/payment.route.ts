@@ -8,6 +8,7 @@ import { validate } from "../../middleware/validate.js";
 import { Payment } from "./Payment.js";
 import { getStripe } from "./stripe.js";
 import { onPaymentSucceeded, resolvePayableRequest } from "./payableRequest.js";
+import { payWithWallet, WalletPaymentError } from "./walletPayment.js";
 
 export const paymentRouter = Router();
 
@@ -79,6 +80,32 @@ paymentRouter.post("/checkout", requireAuth, validate({ body: checkoutBody }), a
             checkoutUrl: started.checkoutUrl,
         });
     } catch (error) {
+        next(error);
+    }
+});
+
+// Req 91: pay the approved amount from the wallet (full amount only, no split payments).
+paymentRouter.post("/wallet", requireAuth, validate({ body: checkoutBody }), async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (viewer.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can pay extra-hours requests" });
+            return;
+        }
+        const { requestId } = req.body as z.infer<typeof checkoutBody>;
+        const { payment, balanceAfter } = await payWithWallet(viewer._id, requestId);
+        // INTEGRATION POINT: activates the approved hours once that is connected.
+        await onPaymentSucceeded(payment);
+        res.status(201).json({
+            paymentId: payment._id,
+            transactionReference: payment.transactionReference,
+            balanceAfter,
+        });
+    } catch (error) {
+        if (error instanceof WalletPaymentError) {
+            res.status(error.status).json({ error: error.message });
+            return;
+        }
         next(error);
     }
 });

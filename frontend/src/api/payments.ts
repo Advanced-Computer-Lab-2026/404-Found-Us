@@ -35,3 +35,14 @@ export interface CheckoutStart {
 export function startCheckout(requestId: string): Promise<CheckoutStart> {
     return apiRequest("/payments/checkout", { method: "POST", body: { requestId } });
 }
+
+export interface WalletPaymentResult {
+    paymentId: string;
+    transactionReference: string;
+    balanceAfter: number;
+}
+
+// Pays the approved amount from the wallet; fails with 402 when the balance is short.
+export function payWithWallet(requestId: string): Promise<WalletPaymentResult> {
+    return apiRequest("/payments/wallet", { method: "POST", body: { requestId } });
+}
