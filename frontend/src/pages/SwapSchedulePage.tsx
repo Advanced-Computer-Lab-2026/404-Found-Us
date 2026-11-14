@@ -84,18 +84,12 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                     </Group>
                 </Box>
 
-                {data.swapDeadlinePassed ? (
+                {data.swapDeadlinePassed && (
                     <Alert color="red" icon={<IconInfoCircle size={18} />} radius="lg">
                         The whole-schedule swap deadline
                         {deadline ? ` (${formatDeadline(deadline)})` : ""} has passed for this
                         academic term. You can still view eligible destination schedules, but swap
                         requests are now closed.
-                    </Alert>
-                ) : (
-                    <Alert color="brand" icon={<IconInfoCircle size={18} />} radius="lg">
-                        Your current group and processed schedule are shown below for reference and
-                        cannot be changed here. Choose one or more eligible destination groups to
-                        include in your request.
                     </Alert>
                 )}
             </Stack>
@@ -131,7 +125,7 @@ export function SwapSchedulePage() {
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState<string | null>(null);
-    const [pending, setPending] = useState<SwapRequest | null>(null);
+    const [openRequest, setOpenRequest] = useState<SwapRequest | null>(null);
     const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
     const [submitting, setSubmitting] = useState(false);
 
@@ -148,11 +142,11 @@ export function SwapSchedulePage() {
                 }
                 setData(groupsResult);
                 setSchedule(scheduleResult);
-                setPending(groupsResult.pendingRequest);
+                setOpenRequest(groupsResult.openRequest);
                 setSelectedGroups(
-                    groupsResult.pendingRequest?.desiredGroups ??
-                        (groupsResult.pendingRequest?.toGroup
-                            ? [groupsResult.pendingRequest.toGroup]
+                    groupsResult.openRequest?.desiredGroups ??
+                        (groupsResult.openRequest?.toGroup
+                            ? [groupsResult.openRequest.toGroup]
                             : []),
                 );
             })
@@ -189,7 +183,7 @@ export function SwapSchedulePage() {
         setError(null);
         try {
             const result = await requestScheduleSwap(selectedGroups);
-            setPending(result.request);
+            setOpenRequest(result.request);
             setSelectedGroups(result.request.desiredGroups);
         } catch (err) {
             setError(errorMessage(err));
@@ -238,21 +232,20 @@ export function SwapSchedulePage() {
                         <Stack gap={12}>
                             <Box>
                                 <Text fz={18} fw={600}>
-                                    Your processed schedule
-                                </Text>
-                                <Text fz={13} c="dimmed">
-                                    This is the schedule that will be swapped. It is displayed
-                                    read-only.
+                                    Your schedule
                                 </Text>
                             </Box>
-                            <WeeklyScheduleCalendar schedule={schedule} />
+                            <WeeklyScheduleCalendar
+                                schedule={schedule}
+                                showScheduleMetadata={false}
+                            />
                         </Stack>
                     </Paper>
 
-                    {pending && (
+                    {openRequest && (
                         <Alert color="brand">
-                            You already have one active request from group {pending.fromGroup} for{" "}
-                            {pending.desiredGroups?.join(", ") || pending.toGroup}. Change the
+                            You already have an open request from group {openRequest.fromGroup} for{" "}
+                            {openRequest.desiredGroups?.join(", ") || openRequest.toGroup}. Change the
                             selection below and submit to update that request.
                         </Alert>
                     )}
@@ -288,7 +281,7 @@ export function SwapSchedulePage() {
                                     }
                                     onClick={() => void handleSubmit()}
                                 >
-                                    {pending ? "Update swap request" : "Submit swap request"}
+                                    {openRequest ? "Update swap request" : "Submit swap request"}
                                 </Button>
                             </Group>
                         </Stack>

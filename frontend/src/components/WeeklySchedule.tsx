@@ -279,10 +279,12 @@ export function WeeklyScheduleCalendar({
     schedule,
     onEditMeeting,
     onAssignSession,
+    showScheduleMetadata = true,
 }: {
     schedule: WeeklySchedule;
     onEditMeeting?: (index: number, meeting: ScheduleMeeting) => void;
     onAssignSession?: (session: MissingSession) => void;
+    showScheduleMetadata?: boolean;
 }) {
     return (
         <Stack gap={16}>
@@ -297,22 +299,30 @@ export function WeeklyScheduleCalendar({
                         {schedule.student.major ? ` · ${schedule.student.major}` : ""}
                     </Text>
                 </Box>
-                <Group gap={8}>
-                    <Badge
-                        color={schedule.status === "processed" ? "green" : "brand"}
-                        variant="light"
-                    >
-                        {schedule.statusLabel}
-                    </Badge>
-                    <Badge color="gray" variant="light">
-                        {schedule.kind === "standard" ? "Standard schedule" : "Advising schedule"}
-                    </Badge>
-                    {schedule.readOnly && (
-                        <Badge color="orange" variant="light">
-                            Read-only
-                        </Badge>
-                    )}
-                </Group>
+                {(showScheduleMetadata || schedule.readOnly) && (
+                    <Group gap={8}>
+                        {showScheduleMetadata && (
+                            <>
+                                <Badge
+                                    color={schedule.status === "processed" ? "green" : "brand"}
+                                    variant="light"
+                                >
+                                    {schedule.statusLabel}
+                                </Badge>
+                                <Badge color="gray" variant="light">
+                                    {schedule.kind === "standard"
+                                        ? "Standard schedule"
+                                        : "Advising schedule"}
+                                </Badge>
+                            </>
+                        )}
+                        {schedule.readOnly && (
+                            <Badge color="orange" variant="light">
+                                Read-only
+                            </Badge>
+                        )}
+                    </Group>
+                )}
             </Flex>
 
             {schedule.readOnly && (

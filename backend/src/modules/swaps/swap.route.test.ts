@@ -16,7 +16,10 @@ import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User } from "../users/User.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { Notification } from "../notifications/Notification.js";
-import { ScheduleSwapRequest } from "./ScheduleSwapRequest.js";
+import {
+    migrateLegacyPendingSwapRequests,
+    ScheduleSwapRequest,
+} from "./ScheduleSwapRequest.js";
 import { isExactCourseSetMatch } from "./swapEligibility.js";
 
 const PASSWORD = "Password123!";
@@ -89,6 +92,7 @@ describe("Whole-schedule swap eligibility", () => {
         term?: Types.ObjectId;
         studyGroup: string;
         allocatedSlots: { offeringId: Types.ObjectId; slotId: Types.ObjectId }[];
+        isPublished?: boolean;
     }) {
         return StandardSchedule.create({
             term: input.term ?? termId,
@@ -96,6 +100,7 @@ describe("Whole-schedule swap eligibility", () => {
             semester: 3,
             studyGroup: input.studyGroup,
             allocatedSlots: input.allocatedSlots,
+            isPublished: input.isPublished ?? true,
         });
     }
 
@@ -296,10 +301,43 @@ describe("Whole-schedule swap eligibility", () => {
             allocatedSlots: await offerSlots(otherTermId, plansFor(studentCourses, "08:15")),
         });
 
+        // G9: complete and exact, but the schedule template itself is unpublished.
+        await createGroup({
+            studyGroup: "G9",
+            isPublished: false,
+            allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "15:30")),
+        });
+
     });
 
     afterAll(async () => {
         await stopTestServer(replSet);
+    });
+
+    it("migrates legacy pending swap statuses to open", async () => {
+        const collection = mongoose.connection.collection(
+            ScheduleSwapRequest.collection.collectionName,
+        );
+        const requestId = new mongoose.Types.ObjectId();
+        await collection.insertOne({
+            _id: requestId,
+            studentId: new mongoose.Types.ObjectId(),
+            termId,
+            fromGroup: "G1",
+            desiredGroups: ["G2"],
+            courseCodes: ["CSEN 301"],
+            status: "pending",
+            createdAt: new Date(),
+            updatedAt: new Date(),
+        });
+
+        try {
+            await migrateLegacyPendingSwapRequests();
+            const migrated = await collection.findOne({ _id: requestId });
+            expect(migrated?.status).toBe("open");
+        } finally {
+            await collection.deleteOne({ _id: requestId });
+        }
     });
 
     async function login(email: string) {
@@ -324,6 +362,31 @@ describe("Whole-schedule swap eligibility", () => {
             "G2",
             "G3",
         ]);
+    });
+
+    it("hides unpublished schedule templates and lists them after publication", async () => {
+        const template = await StandardSchedule.findOne({ term: termId, studyGroup: "G9" });
+        expect(template).not.toBeNull();
+        if (!template) throw new Error("Unpublished schedule test fixture is missing");
+
+        const agent = await login("swap.normal@student.guc.edu.eg");
+        const beforePublish = await agent.get("/api/swaps/whole-schedule/groups");
+        expect(beforePublish.body.groups).not.toEqual(
+            expect.arrayContaining([expect.objectContaining({ studyGroup: "G9" })]),
+        );
+
+        try {
+            template.isPublished = true;
+            await template.save();
+
+            const afterPublish = await agent.get("/api/swaps/whole-schedule/groups");
+            expect(afterPublish.body.groups).toEqual(
+                expect.arrayContaining([expect.objectContaining({ studyGroup: "G9" })]),
+            );
+        } finally {
+            template.isPublished = false;
+            await template.save();
+        }
     });
 
     it("matches template courses without requiring identical allocated slot IDs", async () => {
@@ -438,7 +501,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(res.body.error).toBe("You need a processed schedule before you can swap groups");
     });
 
-    it("lets a normal student request an exact-match group and notifies staff", async () => {
+    it("lets a normal student request an exact-match group without notifying staff", async () => {
         const student = await login("swap.normal@student.guc.edu.eg");
         const created = await student
             .post("/api/swaps/whole-schedule/requests")
@@ -446,7 +509,7 @@ describe("Whole-schedule swap eligibility", () => {
 
         expect(created.status).toBe(201);
         expect(created.body.request).toMatchObject({
-            status: "pending",
+            status: "Open",
             fromGroup: "G1",
             toGroup: "G2",
             courseCodes: ["CSEN 301", "ELCT 301", "MATH 301"],
@@ -476,17 +539,12 @@ describe("Whole-schedule swap eligibility", () => {
 
         const advisorNotes = await Notification.find({
             type: "REQUEST",
-            title: "Whole-schedule swap request",
+            title: "Open whole-schedule swap request",
         });
-        const recipients = advisorNotes.map((note) => note.userId.toString());
-        const advisorUser = await User.findOne({ email: "swap.advisor@guc.edu.eg" });
-        const coordinatorUser = await User.findOne({ email: "swap.coordinator@guc.edu.eg" });
-        expect(recipients).toEqual(
-            expect.arrayContaining([
-                advisorUser!._id.toString(),
-                coordinatorUser!._id.toString(),
-            ]),
-        );
+        const noteRecipients = await User.find({
+            _id: { $in: advisorNotes.map((note) => note.userId) },
+        });
+        expect(noteRecipients.every((recipient) => recipient.role === "Normal Student")).toBe(true);
 
         const moved = await student
             .post("/api/swaps/whole-schedule/requests")
@@ -496,7 +554,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(moved.body.request.id).toBe(created.body.request.id);
 
         const groups = await student.get("/api/swaps/whole-schedule/groups");
-        expect(groups.body.pendingRequest.toGroup).toBe("G3");
+        expect(groups.body.openRequest.toGroup).toBe("G3");
     });
 
     it("refuses a swap request from an advising student", async () => {
@@ -514,9 +572,9 @@ describe("Whole-schedule swap eligibility", () => {
                 .post("/api/swaps/whole-schedule/requests")
                 .send({ desiredGroups: ["G2", "G3"] });
 
-            expect(res.status).toBe(200); // updating the existing pending request
+            expect(res.status).toBe(200); // updating the existing open request
             expect(res.body.request).toMatchObject({
-                status: "pending",
+                status: "Open",
                 fromGroup: "G1",
                 toGroup: "G2",
                 desiredGroups: ["G2", "G3"],
@@ -579,7 +637,7 @@ describe("Whole-schedule swap eligibility", () => {
 
             const countBefore = await ScheduleSwapRequest.countDocuments({
                 studentId: normalUser!._id,
-                status: "pending",
+                status: "open",
             });
             expect(countBefore).toBe(1);
 
@@ -591,7 +649,7 @@ describe("Whole-schedule swap eligibility", () => {
 
             const countAfter = await ScheduleSwapRequest.countDocuments({
                 studentId: normalUser!._id,
-                status: "pending",
+                status: "open",
             });
             expect(countAfter).toBe(1);
         });
@@ -604,6 +662,8 @@ describe("Whole-schedule swap eligibility", () => {
         beforeAll(async () => {
             const password = await hashSecret(PASSWORD);
             peerStudentCourses = ["CSEN 301", "MATH 301", "ELCT 301"];
+            const peerTemplate = await StandardSchedule.findOne({ term: termId, studyGroup: "G2" });
+            expect(peerTemplate).not.toBeNull();
 
             // Peer student is in Group G2 with the exact same courses
             peerStudentUser = await User.create({
@@ -617,6 +677,7 @@ describe("Whole-schedule swap eligibility", () => {
                     major: "CS",
                     currentSemester: 3,
                     academicStanding: "Good Academic Standing",
+                    assignedScheduleId: peerTemplate!._id,
                     workflow: { status: "Schedule Assigned" },
                 },
             });
@@ -667,6 +728,33 @@ describe("Whole-schedule swap eligibility", () => {
             expect(res.body.error).toBe("You need a processed schedule before you can view swap requests");
         });
 
+        it("notifies eligible normal students about a new open request", async () => {
+            await ScheduleSwapRequest.deleteMany({ studentId: peerStudentUser._id });
+            const peer = await login("swap.peer@student.guc.edu.eg");
+            const created = await peer
+                .post("/api/swaps/whole-schedule/requests")
+                .send({ desiredGroups: ["G1", "G3"] });
+
+            expect(created.status).toBe(201);
+            const notifications = await Notification.find({
+                type: "REQUEST",
+                title: "Open whole-schedule swap request",
+                "link.id": created.body.request.id,
+            });
+            const viewer = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
+            const recipientIds = notifications.map((notification) => notification.userId.toString());
+
+            expect(recipientIds).toContain(viewer!._id.toString());
+            expect(
+                notifications.every(
+                    (notification) =>
+                        !notification.body.includes("Peer Normal Student") &&
+                        !notification.body.includes("64-30099") &&
+                        !notification.body.includes("swap.peer@student.guc.edu.eg"),
+                ),
+            ).toBe(true);
+        });
+
         it("shows eligible open requests matching viewer's current group, term, and courses", async () => {
             // Peer student (in G2) creates a swap request desiring G1 (viewer's group)
             await ScheduleSwapRequest.deleteMany({ studentId: peerStudentUser._id });
@@ -676,7 +764,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G2",
                 desiredGroups: ["G1", "G3"],
                 courseCodes: peerStudentCourses,
-                status: "pending",
+                status: "open",
             });
 
             const viewer = await login("swap.normal@student.guc.edu.eg");
@@ -710,10 +798,10 @@ describe("Whole-schedule swap eligibility", () => {
             const viewer = await login("swap.normal@student.guc.edu.eg");
             const normalUser = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
 
-            // Viewer has their own pending request
+            // Viewer has their own open request
             const ownRequest = await ScheduleSwapRequest.findOne({
                 studentId: normalUser!._id,
-                status: "pending",
+                status: "open",
             });
             expect(ownRequest).toBeDefined();
 
@@ -776,7 +864,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G2",
                 desiredGroups: ["G1"],
                 courseCodes: ["CSEN 301", "CSEN 401"],
-                status: "pending",
+                status: "open",
             });
 
             const viewer = await login("swap.normal@student.guc.edu.eg");
@@ -793,7 +881,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G2",
                 desiredGroups: ["G1"],
                 courseCodes: peerStudentCourses,
-                status: "pending",
+                status: "open",
             });
 
             const viewer = await login("swap.normal@student.guc.edu.eg");
@@ -811,7 +899,7 @@ describe("Whole-schedule swap eligibility", () => {
 
             await ScheduleSwapRequest.updateOne(
                 { studentId: peerStudentUser._id, termId },
-                { $set: { desiredGroups: ["G1"], status: "pending" } },
+                { $set: { desiredGroups: ["G1"], status: "open" } },
             );
 
             const viewer = await login("swap.normal@student.guc.edu.eg");
@@ -931,6 +1019,7 @@ describe("Whole-schedule swap eligibility", () => {
                 semester: 3,
                 studyGroup: "G1-R37",
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "08:15")),
+                isPublished: true,
             });
             req37TemplateG2 = await StandardSchedule.create({
                 term: termId,
@@ -938,6 +1027,7 @@ describe("Whole-schedule swap eligibility", () => {
                 semester: 3,
                 studyGroup: "G2-R37",
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "11:45")),
+                isPublished: true,
             });
 
             requesterUser = await User.create({
@@ -1010,7 +1100,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G2-R37",
                 desiredGroups: ["G1-R37"],
                 courseCodes: sharedCourses,
-                status: "pending",
+                status: "open",
             });
 
             const completerAgent = await login("swap.r37.comp@student.guc.edu.eg");
@@ -1094,7 +1184,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1-R37",
                 desiredGroups: ["G2-R37"],
                 courseCodes: sharedCourses,
-                status: "pending",
+                status: "open",
             });
 
             const requesterAgent = await login("swap.r37.req@student.guc.edu.eg");
@@ -1114,7 +1204,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1-R37",
                 desiredGroups: ["G2-R37"],
                 courseCodes: sharedCourses,
-                status: "pending",
+                status: "open",
             });
 
             const agent = await login("swap.r37.comp@student.guc.edu.eg");
@@ -1136,7 +1226,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G2-R37",
                 desiredGroups: ["NON_EXISTENT_GROUP"],
                 courseCodes: sharedCourses,
-                status: "pending",
+                status: "open",
             });
 
             const completerAgent = await login("swap.r37.comp@student.guc.edu.eg");
@@ -1146,9 +1236,9 @@ describe("Whole-schedule swap eligibility", () => {
 
             expect(res.status).toBe(400);
 
-            // Verify database request stayed pending (no partial update)
+            // Verify database request stayed open (no partial update)
             const checkReq = await ScheduleSwapRequest.findById(failingReq._id);
-            expect(checkReq?.status).toBe("pending");
+            expect(checkReq?.status).toBe("open");
         });
     });  */
 
@@ -1239,7 +1329,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G2"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             // otherStudent logs in and queries their own requests
@@ -1263,7 +1353,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G2", "G3"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             // 2. Completed request
@@ -1306,7 +1396,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G4"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             const agent = await login("swap.r38.me@student.guc.edu.eg");
@@ -1447,7 +1537,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G2"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             const otherAgent = await login("swap.r39.other@student.guc.edu.eg");
@@ -1459,7 +1549,7 @@ describe("Whole-schedule swap eligibility", () => {
 
             // Verify status is untouched
             const checkReq = await ScheduleSwapRequest.findById(openReq._id);
-            expect(checkReq?.status).toBe("pending");
+            expect(checkReq?.status).toBe("open");
             await ScheduleSwapRequest.deleteOne({ _id: openReq._id });
         });
 
@@ -1470,7 +1560,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G2"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
@@ -1545,7 +1635,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G2"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
@@ -1564,7 +1654,7 @@ describe("Whole-schedule swap eligibility", () => {
                 fromGroup: "G1",
                 desiredGroups: ["G3"],
                 courseCodes: ["CSEN 301"],
-                status: "pending",
+                status: "open",
             });
 
             const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
