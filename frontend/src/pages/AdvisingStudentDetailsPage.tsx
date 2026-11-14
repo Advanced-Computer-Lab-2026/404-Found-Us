@@ -13,7 +13,6 @@ import {
     Paper,
     Stack,
     Text,
-    Tooltip,
 } from "@mantine/core";
 
 import {
@@ -160,13 +159,6 @@ export function AdvisingStudentDetailsPage() {
                                 )}/schedule`,
                             )
                         }
-                        onViewAcademicHistory={() =>
-                            navigate(
-                                `/advising-students/${encodeURIComponent(
-                                    student.studentId,
-                                )}/academic-history`,
-                            )
-                        }
                     />
 
                     <Box
@@ -181,7 +173,13 @@ export function AdvisingStudentDetailsPage() {
                                 gridColumn: "9 / 13",
                             }}
                         >
-                            <MandatoryCoursesCard studentId={student.studentId} />
+                            <MandatoryCoursesCard
+    studentId={student.studentId}
+    layout="card"
+    addingCourseId={null}
+    selectionDisabled={true}
+    onAdd={() => {}}
+/>
                         </Box>
                     </Box>
 
@@ -202,11 +200,9 @@ export function AdvisingStudentDetailsPage() {
 function ProfileCard({
     student,
     onCreateSchedule,
-    onViewAcademicHistory,
 }: {
     student: AdvisingStudentDetails;
     onCreateSchedule: () => void;
-    onViewAcademicHistory: () => void;
 }) {
     const initials = student.fullName
         .trim()

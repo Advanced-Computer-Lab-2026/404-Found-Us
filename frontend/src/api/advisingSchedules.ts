@@ -257,4 +257,20 @@ export async function markAdvisingScheduleReadyForReview(
             { method: "PATCH", body: { termId } },
         )
     ).schedule;
+export function saveDraftCourses(
+    studentId: string,
+    termId: string,
+    changes: {
+        expectedUpdatedAt: string;
+        mandatoryCourseIds: string[];
+        additionalCourseIds: string[];
+    },
+): Promise<AdvisingScheduleDetails> {
+    return apiRequest<AdvisingScheduleDetails>(
+        `/advising-schedules/${encodeURIComponent(studentId)}/draft-courses`,
+        {
+            method: "POST",
+            body: { termId, ...changes },
+        },
+    );
 }

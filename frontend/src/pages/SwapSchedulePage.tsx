@@ -1,9 +1,22 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Center, Group, Loader, Paper, Stack, Text } from "@mantine/core";
-import { IconCalendarOff, IconInfoCircle } from "@tabler/icons-react";
+import {
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+} from "@mantine/core";
+import { IconCalendarOff, IconInfoCircle, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SwapGroupCard } from "../components/SwapGroupCard.tsx";
+import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
 import { ApiError } from "../api/client.ts";
+import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import {
     getEligibleSwapGroups,
     requestScheduleSwap,
@@ -11,6 +24,7 @@ import {
     type SwapRequest,
 } from "../api/swaps.ts";
 import { BackNavigation } from "../components/BackNavigation.tsx";
+import { useAuth } from "../context/AuthContext.tsx";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -70,17 +84,12 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                     </Group>
                 </Box>
 
-                {data.swapDeadlinePassed ? (
+                {data.swapDeadlinePassed && (
                     <Alert color="red" icon={<IconInfoCircle size={18} />} radius="lg">
                         The whole-schedule swap deadline
                         {deadline ? ` (${formatDeadline(deadline)})` : ""} has passed for this
                         academic term. You can still view eligible destination schedules, but swap
                         requests are now closed.
-                    </Alert>
-                ) : (
-                    <Alert color="brand" icon={<IconInfoCircle size={18} />} radius="lg">
-                        A whole-schedule swap is only possible into a group that teaches exactly
-                        these courses — no extra subjects and none missing.
                     </Alert>
                 )}
             </Stack>
@@ -111,20 +120,35 @@ function EmptyState({ reason }: { reason: string | null }) {
 }
 
 export function SwapSchedulePage() {
+    const { user } = useAuth();
     const [data, setData] = useState<EligibleGroupsResponse | null>(null);
+    const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [unavailable, setUnavailable] = useState<string | null>(null);
-    const [pending, setPending] = useState<SwapRequest | null>(null);
-    const [requestingGroup, setRequestingGroup] = useState<string | null>(null);
+    const [openRequest, setOpenRequest] = useState<SwapRequest | null>(null);
+    const [selectedGroups, setSelectedGroups] = useState<string[]>([]);
+    const [submitting, setSubmitting] = useState(false);
 
     useEffect(() => {
+        if (user?.role !== "Normal Student") return;
         let cancelled = false;
 
-        getEligibleSwapGroups()
-            .then((result) => {
+        Promise.all([getEligibleSwapGroups(), getMySchedule()])
+            .then(([groupsResult, scheduleResult]) => {
                 if (cancelled) return;
-                setData(result);
-                setPending(result.pendingRequest);
+                if (scheduleResult.kind !== "standard" || scheduleResult.status !== "processed") {
+                    setUnavailable("A processed standard schedule is required before requesting a swap.");
+                    return;
+                }
+                setData(groupsResult);
+                setSchedule(scheduleResult);
+                setOpenRequest(groupsResult.openRequest);
+                setSelectedGroups(
+                    groupsResult.openRequest?.desiredGroups ??
+                        (groupsResult.openRequest?.toGroup
+                            ? [groupsResult.openRequest.toGroup]
+                            : []),
+                );
             })
             .catch((err: unknown) => {
                 if (cancelled) return;
@@ -138,28 +162,48 @@ export function SwapSchedulePage() {
         return () => {
             cancelled = true;
         };
-    }, []);
+    }, [user?.role]);
 
-    async function handleRequest(studyGroup: string) {
-        if (data?.swapDeadlinePassed) {
+    function toggleGroup(studyGroup: string) {
+        setSelectedGroups((current) =>
+            current.includes(studyGroup)
+                ? current.filter((group) => group !== studyGroup)
+                : [...current, studyGroup],
+        );
+    }
+
+    async function handleSubmit() {
+        if (!data || selectedGroups.length === 0) return;
+        if (data.swapDeadlinePassed) {
             setError("The schedule swap deadline has passed for normal students");
             return;
         }
-        setRequestingGroup(studyGroup);
+
+        setSubmitting(true);
         setError(null);
         try {
-            const result = await requestScheduleSwap(studyGroup);
-            setPending(result.request);
+            const result = await requestScheduleSwap(selectedGroups);
+            setOpenRequest(result.request);
+            setSelectedGroups(result.request.desiredGroups);
         } catch (err) {
             setError(errorMessage(err));
         } finally {
-            setRequestingGroup(null);
+            setSubmitting(false);
         }
+    }
+
+    if (user?.role !== "Normal Student") {
+        return <Alert color="red">Only authenticated normal students can submit swap requests.</Alert>;
     }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             <BackNavigation label="My Schedule" to="/schedule" />
+            <AppHeader
+                title="Whole-schedule swap"
+                subtitle="Request to move your complete processed schedule to an eligible group"
+            />
+
             {error && <Alert color="red">{error}</Alert>}
 
             {unavailable && (
@@ -180,30 +224,66 @@ export function SwapSchedulePage() {
                 </Center>
             )}
 
-            {data && (
+            {data && schedule && (
                 <>
                     <CurrentRegistration data={data} />
+
+                    <Paper radius="xl" p={24} withBorder>
+                        <Stack gap={12}>
+                            <Box>
+                                <Text fz={18} fw={600}>
+                                    Your schedule
+                                </Text>
+                            </Box>
+                            <WeeklyScheduleCalendar
+                                schedule={schedule}
+                                showScheduleMetadata={false}
+                            />
+                        </Stack>
+                    </Paper>
+
+                    {openRequest && (
+                        <Alert color="brand">
+                            You already have an open request from group {openRequest.fromGroup} for{" "}
+                            {openRequest.desiredGroups?.join(", ") || openRequest.toGroup}. Change the
+                            selection below and submit to update that request.
+                        </Alert>
+                    )}
 
                     {data.groups.length === 0 ? (
                         <EmptyState reason={data.emptyReason} />
                     ) : (
                         <Stack gap={20}>
-                            {pending && (
-                                <Alert color="brand">
-                                    Your request to move from group {pending.fromGroup} to group{" "}
-                                    {pending.toGroup} was sent to your advisor and the coordinator.
-                                </Alert>
-                            )}
+                            <Text fz={14} c="dimmed">
+                                Select one or more destination groups. Every option is checked
+                                against the existing swap eligibility rules.
+                            </Text>
                             {data.groups.map((group) => (
                                 <SwapGroupCard
                                     key={`${group.major}-${group.semester}-${group.studyGroup}`}
                                     group={group}
-                                    requested={pending?.toGroup === group.studyGroup}
-                                    requesting={requestingGroup === group.studyGroup}
+                                    selected={selectedGroups.includes(group.studyGroup)}
                                     deadlinePassed={data.swapDeadlinePassed}
-                                    onRequest={() => void handleRequest(group.studyGroup)}
+                                    onToggle={() => toggleGroup(group.studyGroup)}
                                 />
                             ))}
+                            <Group justify="space-between" align="center" wrap="wrap">
+                                <Text fz={14} c="dimmed">
+                                    {selectedGroups.length} destination{" "}
+                                    {selectedGroups.length === 1 ? "group" : "groups"} selected
+                                </Text>
+                                <Button
+                                    color="brand"
+                                    leftSection={<IconSend size={16} />}
+                                    loading={submitting}
+                                    disabled={
+                                        selectedGroups.length === 0 || data.swapDeadlinePassed
+                                    }
+                                    onClick={() => void handleSubmit()}
+                                >
+                                    {openRequest ? "Update swap request" : "Submit swap request"}
+                                </Button>
+                            </Group>
                         </Stack>
                     )}
                 </>

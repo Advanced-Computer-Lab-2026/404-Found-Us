@@ -7,8 +7,11 @@ import {
     Loader,
     Center,
 } from "@mantine/core";
+
 import {
     IconAlertCircle,
+    IconArrowLeft,
+    IconBook,
 } from "@tabler/icons-react";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import { createOffering, type CourseOffering } from "../api/offerings";
