@@ -30,7 +30,7 @@ profileRouter.get("/summary", requireAuth, async (req, res) => {
         Notification.countDocuments({ userId: user._id, isRead: false }),
         Notification.find({ userId: user._id })
             .sort({ createdAt: -1 })
-            .limit(3)
+            .limit(4)
             .select("title body type createdAt isRead"),
     ]);
 

@@ -37,6 +37,49 @@ body {
 .profile-stats-grid > [class*="col"] {
     display: flex;
 }
+.profile-lower-grid > .profile-grid-column {
+    display: flex;
+}
+.profile-lower-grid .profile-column {
+    width: 100%;
+    height: 100%;
+}
+.profile-lower-grid .profile-activity {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+.profile-lower-grid .profile-activity-list {
+    min-height: 0;
+    max-height: none;
+    flex: 1;
+}
+.profile-summary-security-grid > [class*="col"] {
+    display: flex;
+}
+.profile-summary-security-grid .profile-section {
+    width: 100%;
+    height: 100%;
+}
+.schedule-week-preview {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 10px;
+}
+.schedule-today-slots {
+    display: flex;
+    gap: 10px;
+    overflow-x: auto;
+    padding-bottom: 2px;
+}
+.schedule-today-slot {
+    flex: 1 0 140px;
+    min-width: 140px;
+    padding: 10px 12px;
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: var(--mantine-radius-md);
+    background: var(--mantine-color-gray-0);
+}
 
 .app-header {
     position: sticky;
@@ -62,6 +105,17 @@ body {
 .profile-section,
 .profile-stat {
     box-shadow: 0 2px 8px rgba(38, 64, 110, 0.035);
+}
+.profile-boost {
+    height: var(--row-2);
+    min-height: var(--row-2);
+    overflow: hidden;
+}
+.daily-boost-text {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 3;
 }
 .profile-stat {
     min-height: var(--stat-card-h);

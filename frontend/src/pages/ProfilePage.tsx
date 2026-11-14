@@ -50,6 +50,7 @@ import {
     type ProfileSummary,
 } from "../api/profile.ts";
 import { markNotificationRead } from "../api/notifications.ts";
+import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -57,15 +58,7 @@ const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
     DMET: "Digital Media Engineering & Technology",
 };
-const STATUS_COLORS: Record<string, string> = {
-    "Swap Completed": "green",
-    "Swap Expired": "red",
-    "Change Request Pending": "orange",
-    "Pending Approval": "orange",
-    "Awaiting Payment Choice": "orange",
-    "Schedule Assigned": "green",
-    "Swap Request Open": "brand",
-};
+const RECENT_ACTIVITY_LIMIT = 4;
 const initials = (name: string) =>
     name
         .trim()
@@ -136,6 +129,77 @@ function StatusBadge({ children, color = "green" }: { children: ReactNode; color
         >
             {children}
         </Badge>
+    );
+}
+function ScheduleWeekPreview({
+    schedule,
+    loading,
+}: {
+    schedule: WeeklySchedule | null;
+    loading: boolean;
+}) {
+    if (loading) {
+        return (
+            <Box className="schedule-week-preview" aria-label="Loading weekly schedule">
+                {Array.from({ length: 3 }, (_, index) => (
+                    <Skeleton key={index} height={78} radius="md" />
+                ))}
+            </Box>
+        );
+    }
+
+    const today = new Intl.DateTimeFormat("en-US", { weekday: "long" }).format(new Date());
+    const meetings = (schedule?.meetings ?? [])
+        .filter((meeting) => meeting.day.toLowerCase() === today.toLowerCase())
+        .sort((a, b) => a.startTime.localeCompare(b.startTime));
+
+    if (!meetings.length) {
+        return (
+            <Center py="lg">
+                <Stack align="center" gap={4}>
+                    <Text size="sm" fw={700}>
+                        {today}
+                    </Text>
+                    <Text size="sm" c="dimmed">
+                        No scheduled slots today.
+                    </Text>
+                </Stack>
+            </Center>
+        );
+    }
+
+    return (
+        <Box className="schedule-today-preview">
+            <Group justify="space-between" mb="sm">
+                <Box>
+                    <Text size="xs" c="dimmed" fw={700} tt="uppercase" lts={0.6}>
+                        Today
+                    </Text>
+                    <Text fw={700}>{today}</Text>
+                </Box>
+                <Badge variant="light" radius="xl">
+                    {meetings.length} {meetings.length === 1 ? "slot" : "slots"}
+                </Badge>
+            </Group>
+            <Box className="schedule-today-slots">
+                {meetings.map((meeting) => (
+                    <Box
+                        key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.startTime}`}
+                        className="schedule-today-slot"
+                    >
+                        <Text size="sm" fw={700} lineClamp={1}>
+                            {meeting.courseCode}
+                        </Text>
+                        <Text size="xs" c="dimmed">
+                            {meeting.startTime}–{meeting.endTime}
+                        </Text>
+                        <Text size="xs" c="dimmed" lineClamp={1}>
+                            {meeting.location}
+                        </Text>
+                    </Box>
+                ))}
+            </Box>
+        </Box>
     );
 }
 function StatCard({
@@ -227,6 +291,8 @@ function ProfileSkeleton() {
 export function ProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [summary, setSummary] = useState<ProfileSummary | null>(null);
+    const [weeklySchedule, setWeeklySchedule] = useState<WeeklySchedule | null>(null);
+    const [scheduleLoading, setScheduleLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isRetrying, setIsRetrying] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
@@ -241,6 +307,13 @@ export function ProfilePage() {
             void getProfileSummary()
                 .then(setSummary)
                 .catch(() => setSummary(null));
+            if (next.studentId) {
+                setScheduleLoading(true);
+                void getMySchedule()
+                    .then(setWeeklySchedule)
+                    .catch(() => setWeeklySchedule(null))
+                    .finally(() => setScheduleLoading(false));
+            }
         } catch (err) {
             setError(
                 err instanceof ApiError
@@ -507,7 +580,7 @@ export function ProfilePage() {
                     )}
                 </Grid>
             )}
-            <Grid gap={{ base: "md", sm: "xl" }} align="start" className="profile-lower-grid">
+            <Grid gap={{ base: "md", sm: "xl" }} className="profile-lower-grid">
                 <Grid.Col span={{ base: 12, md: 7 }} className="profile-grid-column">
                     <Stack gap="xl" className="profile-column">
                         {isStudent && (
@@ -598,41 +671,6 @@ export function ProfilePage() {
                                 className="profile-boost"
                             />
                         )}
-                        {isStudent && (
-                            <SectionCard
-                                title="Schedule summary"
-                                icon={<IconCalendar size={20} />}
-                                className="schedule-summary"
-                            >
-                                <Stack gap="lg">
-                                    <Group gap="sm">
-                                        <StatusBadge
-                                            color={
-                                                STATUS_COLORS[profile.scheduleStatus ?? ""] ??
-                                                "gray"
-                                            }
-                                        >
-                                            {profile.scheduleStatus ?? "Not assigned"}
-                                        </StatusBadge>
-                                    </Group>
-                                    <Group gap="sm" wrap="wrap">
-                                        <Button
-                                            leftSection={<IconCalendar size={16} />}
-                                            onClick={() => navigate("/schedule")}
-                                        >
-                                            View my schedule
-                                        </Button>
-                                        <Button
-                                            variant="default"
-                                            leftSection={<IconArrowsLeftRight size={16} />}
-                                            onClick={() => navigate("/swap-schedule")}
-                                        >
-                                            Whole-schedule swap
-                                        </Button>
-                                    </Group>
-                                </Stack>
-                            </SectionCard>
-                        )}
                     </Stack>
                 </Grid.Col>
                 <Grid.Col span={{ base: 12, md: 5 }} className="profile-grid-column">
@@ -686,7 +724,7 @@ export function ProfilePage() {
                             ) : (
                                 <Stack gap="md" className="profile-activity-list">
                                     {summary.recentNotifications
-                                        .slice(0, 5)
+                                        .slice(0, RECENT_ACTIVITY_LIMIT)
                                         .map((notification, index) => (
                                             <Group
                                                 key={notification.id}
@@ -732,7 +770,7 @@ export function ProfilePage() {
                                                 {index <
                                                     Math.min(
                                                         summary.recentNotifications.length,
-                                                        5,
+                                                        RECENT_ACTIVITY_LIMIT,
                                                     ) -
                                                         1 && <Box className="timeline-stem" />}
                                             </Group>
@@ -740,36 +778,54 @@ export function ProfilePage() {
                                 </Stack>
                             )}
                         </SectionCard>
-                        <SectionCard
-                            title="Security"
-                            icon={<IconShieldCheck size={20} />}
-                            className="profile-security"
-                        >
-                            <Stack gap="md">
-                                <Group align="flex-start" wrap="nowrap">
-                                    <ThemeIcon variant="light" color="green" radius="md" size={40}>
-                                        <IconLock size={20} />
-                                    </ThemeIcon>
-                                    <Box>
-                                        <Text fw={650}>Password protected</Text>
-                                        <Text size="sm" c="dimmed" mt={3}>
-                                            Resetting your password requires a verification code
-                                            sent to your university email.
-                                        </Text>
-                                    </Box>
-                                </Group>
-                                <Divider />
-                                <Button
-                                    variant="default"
-                                    fullWidth
-                                    leftSection={<IconLock size={16} />}
-                                    onClick={() => setConfirmOpen(true)}
-                                >
-                                    Change password
-                                </Button>
-                            </Stack>
-                        </SectionCard>
                     </Stack>
+                </Grid.Col>
+            </Grid>
+            <Grid gap={{ base: "md", sm: "xl" }} className="profile-summary-security-grid">
+                {isStudent && (
+                    <Grid.Col span={{ base: 12, md: 7 }}>
+                        <SectionCard
+                            title="Schedule summary"
+                            icon={<IconCalendar size={20} />}
+                            className="schedule-summary"
+                        >
+                            <ScheduleWeekPreview
+                                schedule={weeklySchedule}
+                                loading={scheduleLoading}
+                            />
+                        </SectionCard>
+                    </Grid.Col>
+                )}
+                <Grid.Col span={{ base: 12, md: isStudent ? 5 : 12 }}>
+                    <SectionCard
+                        title="Security"
+                        icon={<IconShieldCheck size={20} />}
+                        className="profile-security"
+                    >
+                        <Stack gap="md">
+                            <Group align="flex-start" wrap="nowrap">
+                                <ThemeIcon variant="light" color="green" radius="md" size={40}>
+                                    <IconLock size={20} />
+                                </ThemeIcon>
+                                <Box>
+                                    <Text fw={650}>Password protected</Text>
+                                    <Text size="sm" c="dimmed" mt={3}>
+                                        Resetting your password requires a verification code sent to
+                                        your university email.
+                                    </Text>
+                                </Box>
+                            </Group>
+                            <Divider />
+                            <Button
+                                variant="default"
+                                fullWidth
+                                leftSection={<IconLock size={16} />}
+                                onClick={() => setConfirmOpen(true)}
+                            >
+                                Change password
+                            </Button>
+                        </Stack>
+                    </SectionCard>
                 </Grid.Col>
             </Grid>
             <Modal

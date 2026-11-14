@@ -69,7 +69,7 @@ export function DailyBoostCard({
                         {message.title}
                     </Text>
                 </Group>
-                <Text size="sm" lh={1.6} mt="xs">
+                <Text size="sm" lh={1.6} mt="xs" className="daily-boost-text">
                     {message.text}
                 </Text>
             </Box>
