@@ -545,7 +545,6 @@ export function ScheduleTemplatesPage() {
                                                             onClick={() => {
                                                                 setSelectedStudentId(null);
                                                                 setAssignableStudents([]);
-                                                                setUniversityId("");
                                                                 setAssignError(null);
                                                                 setAssignTemplate(t);
                                                             }}
@@ -789,7 +788,7 @@ export function ScheduleTemplatesPage() {
                             {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
                         </Text>
                     )}
-                    <Select
+                     <Select
                         label="Student"
                         placeholder={
                             loadingAssignableStudents
@@ -811,18 +810,14 @@ export function ScheduleTemplatesPage() {
                         nothingFoundMessage="No matching students"
                         disabled={loadingAssignableStudents || assignableStudents.length === 0}
                         data-autofocus
-                    <TextInput
-                        label="University student ID"
-                        placeholder="e.g. 58-1234"
-                        data-autofocus
-                        value={universityId}
-                        onChange={(e) => setUniversityId(e.currentTarget.value)}
                     />
+                    
                     {assignError && (
                         <Alert color="red" style={{ whiteSpace: "pre-line" }}>
                             {assignError}
                         </Alert>
                     )}
+                 
                     <Group justify="flex-end" mt={8}>
                         <Button variant="subtle" onClick={() => setAssignTemplate(null)}>Cancel</Button>
                         <Button
