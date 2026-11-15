@@ -113,6 +113,33 @@ npm run test -w backend
 
 Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas connection needed.
 
+## Bachelor topics
+
+Administrators create a course with type `project` and a name containing `Bachelor`
+(the existing bachelor-course convention). Project credits can be entered independently
+of weekly lecture/tutorial/lab hours. Saving a new Bachelor Project opens **Bachelor
+topics**, where administrators and coordinators create topics for a matching Winter
+or Spring term, select a supervising advisor, and set the student capacity.
+
+Coordinators, administrators, and an advising student's assigned academic advisor
+can allocate a topic after the student has selected its project. Normal students first
+activate their bachelor schedule through the existing approval/settlement flow.
+The project offering must be published and eligible for the student's major and semester.
+The topic supervisor is independent of the academic advisor. Supervisors can view their
+topic rosters; students can view their own topic on the schedule page.
+
+Assignments reserve places transactionally. Reassignment to a full topic preserves
+the previous assignment, repeat assignment is idempotent, and removing/replacing the
+project releases its topic place. Topic capacity cannot be reduced below its assigned
+student count. Archiving a topic prevents new assignments and preserves its roster.
+Existing bachelor schedules remain valid without a topic assignment.
+
+The API is under `/api/bachelor-topics`; focused integration tests are:
+
+```bash
+npm run test -w backend -- src/modules/bachelorTopics/topic.route.test.ts
+```
+
 ## Adding a New Module
 
 Each feature lives in its own folder under `src/modules/<feature>/`, bundling its model(s), route, and test together — see `src/modules/notifications/` for a complete example. To add one:

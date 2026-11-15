@@ -38,6 +38,7 @@ import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingC
 import { ExtraHoursRequestPage } from "./pages/ExtraHoursRequestPage.tsx";
 import { CoordinatorExtraHoursRequestsPage } from "./pages/CoordinatorExtraHoursRequestsPage.tsx";
 import { FinancialRecordsPage } from "./pages/FinancialRecordsPage.tsx";
+import { BachelorTopicsPage } from "./pages/BachelorTopicsPage.tsx";
 import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
 import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
@@ -97,6 +98,7 @@ export function App() {
                         element={<ExtraHoursRequestPage />}
                     />
                     <Route path="/financial-records" element={<FinancialRecordsPage />} />
+                    <Route path="/bachelor-topics" element={<BachelorTopicsPage />} />
                     {/* Req 84, 85 and 86: Coordinator views, searches and filters requests */}
 <Route
     path="/extra-hours-requests"

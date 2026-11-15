@@ -25,6 +25,7 @@ import { removalRouter } from "./advising_requests/removal.route.js";
 import { paymentRouter } from "./payments/payment.route.js";
 import { financialRecordRouter } from "./payments/financialRecord.route.js";
 import { graduationPlanRouter } from "./graduationPlans/graduationPlan.route.js";
+import { topicRouter } from "./bachelorTopics/topic.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -53,3 +54,4 @@ apiRouter.use("/slot-changes", slotChangeRouter);
 apiRouter.use("/advising-schedules", advisingScheduleRouter);
 apiRouter.use("/removal-requests", removalRouter);
 apiRouter.use("/graduation-plans", graduationPlanRouter);
+apiRouter.use("/bachelor-topics", topicRouter);

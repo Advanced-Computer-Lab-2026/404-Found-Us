@@ -1,3 +1,4 @@
+import { releaseStudentTopic } from "../bachelorTopics/topicService.js";
 import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
@@ -445,6 +446,8 @@ router.patch(
 
                     template.isPublished = false;
                     await template.save({ session });
+                    const assignedStudents = await User.find({"student.assignedScheduleId":template._id}).select("_id").session(session);
+                    for (const student of assignedStudents) await releaseStudentTopic(student._id,template.term,session);
                     await User.updateMany(
                         { "student.assignedScheduleId": template._id },
                         { $set: { "student.assignedScheduleId": null } },
@@ -559,6 +562,7 @@ router.patch(
                     await adjustAssignedSeatCounts(template.allocatedSlots, 1, session);
                 }
 
+                await releaseStudentTopic(user._id, template.term, session);
                 user.student.assignedScheduleId = template._id;
                 user.student.workflow.status = "Schedule Assigned";
                 user.student.workflow.termId = template.term;

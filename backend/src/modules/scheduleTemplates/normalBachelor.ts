@@ -1,3 +1,4 @@
+import { releaseStudentTopic } from "../bachelorTopics/topicService.js";
 import { adjustAssignedSeatCounts } from "./templateSeats.js";
 import mongoose, { type ClientSession } from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
@@ -221,6 +222,7 @@ export async function applyNormalBachelor(
         }
         await adjustAssignedSeatCounts(quote.template.allocatedSlots, 1, session);
     }
+    await releaseStudentTopic(student._id, quote.term._id, session, String(quote.project._id));
     await User.updateOne(
         { _id: student._id },
         {

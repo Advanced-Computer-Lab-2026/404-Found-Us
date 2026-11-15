@@ -1,3 +1,4 @@
+import { BachelorTopicAssignment } from "../../components/BachelorTopicAssignment.tsx";
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import {
@@ -542,6 +543,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                     <BachelorProjectCard key={choiceKey} studentId={data.student.studentId} termId={data.term._id} season={data.term.season ?? ""} schedule={data.schedule} editable={data.schedule.status === "draft" && data.term.isActive} mode={scheduleMode} onChooseNormal={()=>setNormalChoice(choiceKey)}
                         changeBlockedReason={additionalLoading ? "Checking request status before allowing plan changes." : draftExtraHoursRequest ? draftExtraHoursRequest.activated ? "The semester plan is locked while settled accompanying courses are active. Reverse the request before changing the plan." : "The semester plan is locked while the accompanying-course request is awaiting approval or settlement." : requestStatusError ? "Refresh request status before changing the semester plan." : null}
                         onChanged={async()=>{const details=await getAdvisingScheduleDetails(data.student.studentId,data.term._id);if(!details)throw new Error("Unable to refresh the saved semester plan.");setData(current=>current?{...current,...details}:current);setAdditionalAttempt(value=>value+1);}} />
+                    {data.schedule.bachelorProject && <BachelorTopicAssignment key={`topic-${data.schedule.bachelorProject.course}`} studentId={data.student.studentId} termId={data.term._id} showEmpty/>}
                     <style>{`
                         /* Cap only the lists, leaving controls outside their scroll areas.
                            The mandatory table lives in MandatoryCoursesCard, so scope

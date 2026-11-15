@@ -66,6 +66,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     {
         label: "Term Management",
@@ -103,6 +104,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
+    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     //{ label: "Dashboard", icon: IconLayoutDashboard },
     {
         label: "Advising students",
@@ -119,6 +121,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 ];
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },

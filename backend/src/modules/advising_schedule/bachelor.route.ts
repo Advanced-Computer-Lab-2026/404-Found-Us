@@ -1,3 +1,4 @@
+import { releaseStudentTopic } from "../bachelorTopics/topicService.js";
 import { releaseSlot } from "./advisingSlots.js";
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -168,6 +169,7 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                     409,
                     "The draft changed. Refresh before switching schedule type.",
                 );
+            await releaseStudentTopic(student._id, term._id, session, draft.bachelorProject ? String(draft.bachelorProject.course) : undefined);
             for (const slot of previousSlots) await releaseSlot(slot.offering, slot.slotId, session);
             if (weekly) {
                 weekly.registeredCourses = [];

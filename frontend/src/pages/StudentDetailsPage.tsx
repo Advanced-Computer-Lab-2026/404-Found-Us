@@ -1,3 +1,4 @@
+import { BachelorTopicAssignment } from "../components/BachelorTopicAssignment.tsx";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
@@ -196,6 +197,7 @@ export function StudentDetailsPage() {
             )}
 
             {student.studentType === "Normal" && currentUser?.role === "Coordinator" && <NormalBachelorAssignment studentId={student.studentId} />}
+            <BachelorTopicAssignment studentId={student.studentId} />
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
                     <Paper
