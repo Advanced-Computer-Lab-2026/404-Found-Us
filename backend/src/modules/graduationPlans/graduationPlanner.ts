@@ -90,6 +90,13 @@ export interface GraduationPlanResult {
         assignedCredits: number;
     };
     ux_warnings: string[];
+    /** Req 107-109: an approved exception for the one course that cannot be scheduled. */
+    exitExam?: {
+        requestId: string;
+        course: UnassignedCourse;
+        responseNote: string;
+        approvedAt: Date;
+    };
 }
 
 function nextAcademicYear(academicYear: string): string {

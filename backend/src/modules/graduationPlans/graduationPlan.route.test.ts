@@ -445,7 +445,7 @@ describe("Graduation plans (Req 103)", () => {
             const res = await advisor.post(`${base}/submit`).send({ placements: unassigned });
 
             expect(res.status).toBe(422);
-            expect(res.body.error).toBe("Assign every failed course to a valid term before submitting.");
+            expect(res.body.error).toBe("Assign every failed course to a valid term (or get an approved exit exam for it) before submitting.");
             const ready = await User.findOne({ "student.studentId": READY_ID });
             expect(await GraduationPlan.countDocuments({ studentId: ready!._id })).toBe(0);
         });

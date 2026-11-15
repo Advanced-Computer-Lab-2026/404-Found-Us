@@ -111,6 +111,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     },
     // Req 103-107: straight to the advisor's students and their graduation plans
     { label: "Graduation plans", to: "/graduation-plans", icon: IconCertificate },
+    // Req 108-109: the advisor's exit-exam requests and their decisions
+    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
@@ -125,6 +127,8 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     // Req 110: every submitted graduation plan and its status
     { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
+    // Req 109: exit-exam requests to approve or reject
+    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },

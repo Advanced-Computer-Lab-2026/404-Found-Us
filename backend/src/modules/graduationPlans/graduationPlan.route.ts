@@ -16,6 +16,12 @@ import {
     type PlanningContext,
 } from "./graduationPlanData.js";
 import { evaluatePlan, proposePlacements, type Placements } from "./graduationPlanner.js";
+import {
+    applyApprovedExitExam,
+    evaluateExitExamEligibility,
+    latestExitExamRequest,
+    presentExitExamRequestState,
+} from "./exitExam.service.js";
 
 export const graduationPlanRouter = Router();
 
@@ -104,6 +110,43 @@ function respondRefusal(error: unknown, res: Response): boolean {
     if (!(error instanceof PlanningRefusal)) return false;
     res.status(error.status).json({ error: error.message });
     return true;
+}
+
+/**
+ * evaluatePlan, then Req 107's exception: a failed course covered by an
+ * approved exit exam (Req 109) no longer counts as unassigned.
+ */
+async function evaluateWithExitExam(
+    context: PlanningContext,
+    placements: Placements,
+    notes: string[],
+    req: Request,
+) {
+    return applyApprovedExitExam(
+        evaluatePlan(context.input, placements, notes),
+        context.student._id,
+        req.user!._id,
+    );
+}
+
+/** Req 108: whether an exit exam can be requested, and the latest request. */
+async function exitExamState(context: PlanningContext, req: Request) {
+    const eligibility = evaluateExitExamEligibility(context);
+    const request = await latestExitExamRequest(context.student._id, req.user!._id);
+    return {
+        eligibility: {
+            eligible: eligibility.eligible,
+            reason: eligibility.reason,
+            course: eligibility.course
+                ? {
+                      courseCode: eligibility.course.courseCode,
+                      courseName: eligibility.course.courseName,
+                      creditHours: eligibility.course.creditHours,
+                  }
+                : null,
+        },
+        request: presentExitExamRequestState(request),
+    };
 }
 
 function findOwnPlan(context: PlanningContext, req: Request) {
@@ -470,6 +513,7 @@ graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, n
                 student: presentStudent(context),
                 saved: presentSaved(saved),
                 plan: saved.submittedPlan,
+                exitExam: await exitExamState(context, req),
             });
             return;
         }
@@ -494,7 +538,8 @@ graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, n
         res.json({
             student: presentStudent(context),
             saved: presentSaved(saved),
-            plan: evaluatePlan(context.input, placements, notes),
+            plan: await evaluateWithExitExam(context, placements, notes, req),
+            exitExam: await exitExamState(context, req),
         });
     } catch (error) {
         if (respondRefusal(error, res)) return;
@@ -528,7 +573,8 @@ graduationPlanRouter.post("/students/:studentId/preview", requireAuth, async (re
 
         res.json({
             student: presentStudent(context),
-            plan: evaluatePlan(context.input, placements, context.notes),
+            plan: await evaluateWithExitExam(context, placements, context.notes, req),
+            exitExam: await exitExamState(context, req),
         });
     } catch (error) {
         if (respondRefusal(error, res)) return;
@@ -562,7 +608,7 @@ graduationPlanRouter.put("/students/:studentId", requireAuth, async (req, res, n
         }
 
         const placements = withEveryRemainingCourse(context, read);
-        const plan = evaluatePlan(context.input, placements, context.notes);
+        const plan = await evaluateWithExitExam(context, placements, context.notes, req);
         if (plan.violations.length > 0) {
             res.status(422).json({
                 error: "Fix the highlighted problems before saving.",
@@ -589,6 +635,7 @@ graduationPlanRouter.put("/students/:studentId", requireAuth, async (req, res, n
             student: presentStudent(context),
             saved: presentSaved(draft),
             plan,
+            exitExam: await exitExamState(context, req),
         });
     } catch (error) {
         if (respondRefusal(error, res)) return;
@@ -628,10 +675,10 @@ graduationPlanRouter.delete("/students/:studentId", requireAuth, async (req, res
  * POST /api/graduation-plans/students/:studentId/submit  { placements }
  *
  * Req 107: submits the plan for the Coordinator's decision. Allowed only when
- * every failed course is assigned and no rule is broken. (An approved
- * exit-exam request could also cover the one unassigned failed course, but
- * exit-exam requests do not exist yet, Req 108-109.) The submitted plan is
- * stored as it is and becomes read-only.
+ * every failed course is assigned and no rule is broken, or when the only
+ * unassigned failed course has an approved exit-exam request (Req 108-109).
+ * The submitted plan, with its exit exam, is stored as it is and becomes
+ * read-only.
  */
 graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req, res, next) => {
     try {
@@ -651,10 +698,10 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
         }
 
         const placements = withEveryRemainingCourse(context, read);
-        const plan = evaluatePlan(context.input, placements, context.notes);
+        const plan = await evaluateWithExitExam(context, placements, context.notes, req);
         if (!plan.complete) {
             res.status(422).json({
-                error: "Assign every failed course to a valid term before submitting.",
+                error: "Assign every failed course to a valid term (or get an approved exit exam for it) before submitting.",
                 plan,
             });
             return;
@@ -688,6 +735,7 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
             student: presentStudent(context),
             saved: presentSaved(submitted),
             plan,
+            exitExam: await exitExamState(context, req),
         });
     } catch (error) {
         if (respondRefusal(error, res)) return;
