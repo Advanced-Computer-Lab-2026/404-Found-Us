@@ -25,6 +25,31 @@ export interface BachelorProject {
     addedAt: string;
 }
 
+// Req 60: Courses selected as Bachelor Project companions.
+export interface BachelorProjectCompanion {
+    course: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    addedBy: string;
+    addedAt: string;
+}
+
+export interface BachelorProjectOptions {
+    eligibility: {
+        eligible: boolean;
+        reason?: string;
+    };
+    seasons: ("Winter" | "Spring")[];
+    current: BachelorProject | null;
+    projectCourses: {
+        _id: string;
+        courseCode: string;
+        courseName: string;
+        creditHours: number;
+    }[];
+}
+
 export interface AdvisingSchedule {
     _id: string;
     studentId: string;
@@ -38,6 +63,7 @@ export interface AdvisingSchedule {
     )[];
     additionalCourses: ScheduleCourse[];
     bachelorProject?: BachelorProject | null;
+    bachelorProjectCompanions?: BachelorProjectCompanion[];
     selectedSlots: {
         course: string;
         offering: string;
@@ -184,6 +210,17 @@ export async function removeAdditionalCourse(
     return data.schedule;
 }
 
+// Req 60: Load Bachelor Project eligibility, seasons and available project courses.
+export async function getBachelorProjectOptions(
+    studentId: string,
+    termId: string,
+): Promise<BachelorProjectOptions> {
+    return apiRequest<BachelorProjectOptions>(
+        `/bachelor-project/${encodeURIComponent(studentId)}/options?termId=${encodeURIComponent(termId)}`,
+    );
+}
+
+// Req 60: Add Bachelor Project to the advising draft.
 export async function addBachelorProject(
     studentId: string,
     termId: string,
@@ -191,7 +228,7 @@ export async function addBachelorProject(
     season: "Winter" | "Spring",
 ): Promise<AdvisingSchedule> {
     const data = await apiRequest<ScheduleResponse>(
-        `/advising-schedules/${encodeURIComponent(studentId)}/bachelor-project`,
+        `/bachelor-project/${encodeURIComponent(studentId)}`,
         {
             method: "POST",
             body: { termId, courseId, season },
@@ -201,12 +238,13 @@ export async function addBachelorProject(
     return data.schedule;
 }
 
+// Req 60: Remove Bachelor Project from the advising draft.
 export async function removeBachelorProject(
     studentId: string,
     termId: string,
 ): Promise<AdvisingSchedule> {
     const data = await apiRequest<ScheduleResponse>(
-        `/advising-schedules/${encodeURIComponent(studentId)}/bachelor-project?termId=${encodeURIComponent(termId)}`,
+        `/bachelor-project/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(termId)}`,
         { method: "DELETE" },
     );
 

@@ -1,3 +1,4 @@
+
 import mongoose from "mongoose";
 
 const courseLineSchema = new mongoose.Schema(
@@ -32,6 +33,14 @@ const extraHoursRequestSchema = new mongoose.Schema(
     term: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "AcademicTerm",
+      required: true,
+    },
+
+    // Identifies the type of extra-hours request.
+    requestType: {
+      type: String,
+      enum: ["regular", "bachelor_project_companions"],
+      default: "regular",
       required: true,
     },
 

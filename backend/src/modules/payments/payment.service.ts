@@ -1,3 +1,4 @@
+
 import mongoose, { type ClientSession } from "mongoose";
 import { randomUUID } from "node:crypto";
 import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
@@ -16,6 +17,7 @@ import {
 } from "./PaymentRecord.js";
 import { createPaymobCheckout, PaymobCreationError, paymobConfigured } from "./paymob.js";
 import { checkExtraHours, priceLine } from "../advising_requests/extraHours.helpers.js";
+import { checkBachelorCompanions } from "../advising_schedule/bachelorProject.rules.js";
 
 export class PaymentError extends Error {
     constructor(
@@ -25,6 +27,7 @@ export class PaymentError extends Error {
         super(message);
     }
 }
+
 type RequestDocument = InstanceType<typeof ExtraHoursRequest>;
 
 function cents(amount: number) {
@@ -36,52 +39,80 @@ function cents(amount: number) {
 
 async function requestForPayment(requestId: string, studentId: string, session: ClientSession) {
     if (!mongoose.isValidObjectId(requestId)) throw new PaymentError(400, "Invalid request ID");
+
     const request = await ExtraHoursRequest.findOne({
         _id: requestId,
         student: studentId,
         status: "Approved",
     }).session(session);
+
     if (!request) throw new PaymentError(404, "Approved extra-hours request not found");
+
     if (
         request.activatedAt ||
         ["Paid", "Deferred to Next Installment"].includes(request.settlementStatus ?? "")
     )
         throw new PaymentError(409, "This request is already settled");
+
     return request;
 }
 
 async function prepareActivation(request: RequestDocument, session: ClientSession) {
     const student = await User.findById(request.student).session(session);
+
     const draft = await AdvisingSchedule.findOne({
         studentId: request.student,
         termId: request.term,
         status: "draft",
     }).session(session);
+
     const term = await AcademicTerm.findById(request.term).session(session);
+
     if (!student?.student || !draft || !term?.isActive)
         throw new PaymentError(
             409,
             "An editable draft in the active academic term is required for settlement",
         );
+
     if (
         student.student.gpa === undefined ||
         !Number.isFinite(student.student.gpa) ||
         student.student.academicStanding === "Probation"
     )
         throw new PaymentError(409, "This student is not eligible for extra hours");
+
+    const isCompanionRequest =
+        request.requestType === "bachelor_project_companions";
+
+    // A companion-course payment is only valid when the student has
+    // a Bachelor Project in the advising schedule.
+    if (isCompanionRequest && !draft.bachelorProject)
+        throw new PaymentError(
+            409,
+            "A Bachelor Project must be added before paying for companion courses",
+        );
+
+    const requestedCourseIds = request.courses.map((line) => line.course);
+
     const courses = await Course.find({
-        _id: { $in: request.courses.map((line) => line.course) },
+        _id: { $in: requestedCourseIds },
     }).session(session);
+
     if (courses.length !== request.courses.length)
         throw new PaymentError(
             409,
             "Approved course data has changed. Ask the advisor to review the request",
         );
+
+    // Include every type of course already selected in the draft.
     const selected = [
         ...draft.mandatoryCourses,
         ...draft.additionalCourses,
         ...(draft.bachelorProject ? [draft.bachelorProject] : []),
+        ...draft.bachelorProjectCompanions,
     ];
+
+    // Do not allow a course to be paid for twice.
     if (
         request.courses.some((line) =>
             selected.some((c) => String(c.course) === String(line.course)),
@@ -91,8 +122,41 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
             409,
             "An approved course is already selected. Ask the advisor to review this request",
         );
+
+    // For Bachelor Project companion requests, validate both the
+    // already-selected companions and the newly requested courses.
+    if (isCompanionRequest) {
+        const existingCompanionIds = draft.bachelorProjectCompanions.map(
+            (course) => course.course,
+        );
+
+        const allCompanionIds = [...existingCompanionIds, ...requestedCourseIds];
+
+        const companionCourseDocuments = await Course.find({
+            _id: { $in: allCompanionIds },
+        }).session(session);
+
+        if (companionCourseDocuments.length !== allCompanionIds.length)
+            throw new PaymentError(
+                409,
+                "Bachelor Project companion course data has changed. Ask the advisor to review the schedule",
+            );
+
+        const companionError = checkBachelorCompanions(
+            companionCourseDocuments.map((course) => ({
+                courseType: course.courseType,
+                courseName: course.courseName,
+            })),
+        );
+
+        if (companionError) {
+            throw new PaymentError(409, companionError);
+        }
+    }
+
     const currentHours = selected.reduce((sum, c) => sum + c.creditHours, 0);
     const newHours = courses.reduce((sum, c) => sum + c.creditHours, 0);
+
     const check = checkExtraHours({
         semester: student.student.currentSemester,
         isProbation: student.student.gpa >= 3.7,
@@ -100,14 +164,17 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
         currentHours,
         extraHours: newHours,
     });
+
     if (!check.ok || check.total !== request.eligibilityChecks?.totalAfterRequest)
         throw new PaymentError(
             409,
             "The draft no longer matches the approved request. Ask the advisor to review it before paying",
         );
+
     const extra = Math.max(0, check.total - check.allowance);
     const sumHours = request.courses.reduce((sum, c) => sum + c.hours, 0);
     const sumCost = request.courses.reduce((sum, c) => sum + c.subtotal, 0);
+
     if (
         !request.eligibilityChecks?.passed ||
         extra !== request.totalHours ||
@@ -118,25 +185,31 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
         )
     )
         throw new PaymentError(409, "The approved pricing is invalid");
+
     const records = await AcademicRecord.find({
         student: student._id,
         course: { $in: courses.map((c) => c._id) },
     }).session(session);
+
     const offerings = await CourseOffering.find({
         term: request.term,
         course: { $in: courses.map((c) => c._id) },
         isPublished: true,
     }).session(session);
+
     const completedRecords = await AcademicRecord.find({
         student: student._id,
         status: "completed",
     }).session(session);
+
     const completedCourses = await Course.find({
         _id: { $in: completedRecords.map((r) => r.course) },
     })
         .select("courseCode")
         .session(session);
+
     const completedCodes = new Set(completedCourses.map((c) => c.courseCode));
+
     for (const course of courses) {
         if (
             records.some(
@@ -150,6 +223,7 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
                 409,
                 "The approved course is no longer eligible for this student",
             );
+
         if (
             course.offeringSeason !== term.season ||
             !offerings.some(
@@ -167,6 +241,7 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
                 "The approved offering is no longer available for this student and term",
             );
     }
+
     return async () => {
         for (const course of courses) {
             const base = {
@@ -177,6 +252,14 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
                 addedBy: request.advisor,
                 addedAt: new Date(),
             };
+
+            // Companion courses must go into their own schedule field.
+            if (isCompanionRequest) {
+                draft.bachelorProjectCompanions.push(base);
+                continue;
+            }
+
+            // Preserve the existing regular extra-hours behavior.
             const reason = records.some(
                 (r) => String(r.course) === String(course._id) && r.status === "failed",
             )
@@ -186,11 +269,20 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
                     )
                   ? "unattended"
                   : null;
-            if (reason) draft.mandatoryCourses.push({ ...base, mandatoryReason: reason });
-            else draft.additionalCourses.push(base);
+
+            if (reason) {
+                draft.mandatoryCourses.push({
+                    ...base,
+                    mandatoryReason: reason,
+                });
+            } else {
+                draft.additionalCourses.push(base);
+            }
         }
+
         draft.lastEditedBy = request.advisor;
         await draft.save({ session });
+
         request.activatedAt = new Date();
         request.activationIssue = undefined;
     };
@@ -203,6 +295,7 @@ export async function settleWithoutGateway(
 ) {
     return mongoose.connection.transaction(async (session) => {
         const request = await requestForPayment(requestId, studentId, session);
+
         if (
             request.paymentId &&
             (await PaymentRecord.exists({ _id: request.paymentId, active: true }).session(session))
@@ -211,8 +304,10 @@ export async function settleWithoutGateway(
                 409,
                 "A payment is already in progress. Refresh its status before choosing another method",
             );
+
         const activate = await prepareActivation(request, session);
         const amountCents = cents(request.totalCost);
+
         const installment =
             method === "Deferred"
                 ? await StudentInstallment.findOne({
@@ -223,11 +318,13 @@ export async function settleWithoutGateway(
                       .sort({ dueAt: 1 })
                       .session(session)
                 : null;
+
         if (method === "Deferred" && !installment)
             throw new PaymentError(
                 409,
                 "No upcoming university installment is configured for this student",
             );
+
         const [payment] = await PaymentRecord.create(
             [
                 {
@@ -243,17 +340,20 @@ export async function settleWithoutGateway(
             ],
             { session },
         );
+
         if (method === "Wallet") {
             const owner = await User.findOneAndUpdate(
                 { _id: studentId, "student.walletBalance": { $gte: amountCents / 100 } },
                 { $inc: { "student.walletBalance": -amountCents / 100 } },
                 { returnDocument: "after", session },
             );
+
             if (!owner?.student)
                 throw new PaymentError(
                     409,
                     "Insufficient wallet balance. Choose Paymob or an available installment instead",
                 );
+
             await WalletTransaction.create(
                 [
                     {
@@ -283,17 +383,21 @@ export async function settleWithoutGateway(
                 { session },
             );
         }
+
         await activate();
+
         request.paymentId = payment!._id;
         request.settlementOption = method === "Deferred" ? "Next Installment" : "Pay Now";
         request.settlementStatus = method === "Deferred" ? "Deferred to Next Installment" : "Paid";
         await request.save({ session });
+
         return payment!;
     });
 }
 
 export async function retryPaidActivation(requestId: string, studentId: string) {
     if (!mongoose.isValidObjectId(requestId)) throw new PaymentError(400, "Invalid request ID");
+
     return mongoose.connection.transaction(async (session) => {
         const request = await ExtraHoursRequest.findOne({
             _id: requestId,
@@ -301,8 +405,10 @@ export async function retryPaidActivation(requestId: string, studentId: string) 
             status: "Approved",
             settlementStatus: "Paid",
         }).session(session);
+
         if (!request) throw new PaymentError(404, "Paid request not found");
         if (request.activatedAt) return;
+
         const activate = await prepareActivation(request, session);
         await activate();
         await request.save({ session });
@@ -312,19 +418,25 @@ export async function retryPaidActivation(requestId: string, studentId: string) 
 export async function startGatewayPayment(requestId: string, studentId: string, phone: string) {
     if (!paymobConfigured())
         throw new PaymentError(503, "Paymob sandbox checkout is not configured yet");
+
     const attempt = await mongoose.connection.transaction(async (session) => {
         const request = await requestForPayment(requestId, studentId, session);
+
         const existing = await PaymentRecord.findOne({ request: request._id, active: true })
             .select("+checkoutUrl")
             .session(session);
+
         if (existing) {
             if (existing.method === "Paymob" && existing.checkoutUrl) return existing;
+
             throw new PaymentError(
                 409,
                 "The gateway is still confirming this attempt. Refresh payment status before retrying",
             );
         }
+
         await prepareActivation(request, session);
+
         const [payment] = await PaymentRecord.create(
             [
                 {
@@ -338,16 +450,21 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
             ],
             { session },
         );
+
         request.paymentId = payment!._id;
         request.settlementOption = "Pay Now";
         request.settlementStatus = "Pending";
         await request.save({ session });
+
         return payment!;
     });
+
     if (attempt.checkoutUrl) {
         return attempt.checkoutUrl;
     }
+
     const student = await User.findById(studentId);
+
     try {
         const checkout = await createPaymobCheckout({
             reference: attempt.reference,
@@ -356,10 +473,12 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
             email: student!.email,
             phone,
         });
+
         await PaymentRecord.updateOne(
             { _id: attempt._id, status: "Pending" },
             { $set: { gatewayOrderId: checkout.orderId, checkoutUrl: checkout.checkoutUrl } },
         );
+
         return checkout.checkoutUrl;
     } catch (error) {
         if (error instanceof PaymobCreationError && error.definitive) {
@@ -369,6 +488,7 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
                     { $set: { status: "Failed", active: false } },
                     { session },
                 );
+
                 await ExtraHoursRequest.updateOne(
                     { _id: attempt.request, paymentId: attempt._id },
                     { $set: { settlementStatus: "Failed" } },
@@ -376,6 +496,7 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
                 );
             });
         }
+
         throw new PaymentError(
             502,
             "Paymob did not confirm checkout creation. Refresh your payment history before retrying",
@@ -395,30 +516,45 @@ export async function finishGatewayPayment(
                 gatewayOrderId: orderId,
                 method: "Paymob",
             }).session(session);
+
             if (!payment)
                 throw new PaymentError(
                     409,
                     "The gateway order is not linked yet. Retry the callback",
                 );
+
             if (payment.amountCents !== amountCents)
                 throw new PaymentError(400, "Payment amount mismatch");
+
             if (payment.status === "Paid") return;
             if (await PaymentCallbackEvent.exists({ transactionId }).session(session)) return;
             if (payment.status !== "Pending" && outcome !== "Paid") return;
+
             const request = await ExtraHoursRequest.findOne({
                 _id: payment.request,
                 status: "Approved",
                 paymentId: payment._id,
             }).session(session);
+
             if (!request || payment.status !== "Pending") {
                 if (outcome !== "Paid") return;
-                await PaymentCallbackEvent.create([{ transactionId, payment: payment._id, status: outcome }], { session });
-                payment.status = "Paid"; payment.active = false;
-                payment.gatewayTransactionId = transactionId; payment.settledAt = new Date();
-                payment.reviewIssue = "A payment arrived for a superseded attempt. Contact the coordinator for reconciliation; do not pay again.";
+
+                await PaymentCallbackEvent.create(
+                    [{ transactionId, payment: payment._id, status: outcome }],
+                    { session },
+                );
+
+                payment.status = "Paid";
+                payment.active = false;
+                payment.gatewayTransactionId = transactionId;
+                payment.settledAt = new Date();
+                payment.reviewIssue =
+                    "A payment arrived for a superseded attempt. Contact the coordinator for reconciliation; do not pay again.";
+
                 await payment.save({ session });
                 return;
             }
+
             if (outcome === "Paid") {
                 try {
                     const activate = await prepareActivation(request, session);
@@ -428,15 +564,19 @@ export async function finishGatewayPayment(
                     request.activationIssue = error.message;
                 }
             }
+
             await PaymentCallbackEvent.create(
                 [{ transactionId, payment: payment._id, status: outcome }],
                 { session },
             );
+
             payment.status = outcome;
             payment.active = outcome === "Paid";
             payment.gatewayTransactionId = transactionId;
             payment.settledAt = new Date();
+
             request.settlementStatus = outcome;
+
             await payment.save({ session });
             await request.save({ session });
         });
@@ -450,6 +590,7 @@ export async function finishGatewayPayment(
             (error.keyPattern as Record<string, unknown>)?.transactionId
         )
             return;
+
         throw error;
     }
 }

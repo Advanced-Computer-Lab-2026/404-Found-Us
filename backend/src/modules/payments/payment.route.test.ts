@@ -1,3 +1,4 @@
+
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
@@ -32,6 +33,7 @@ describe("extra-hours settlement", () => {
     let base: InstanceType<typeof Course>;
     const baseCourses: InstanceType<typeof Course>[] = [];
     let extra: InstanceType<typeof Course>;
+    let project: InstanceType<typeof Course>;
     let sequence = 0;
     const fetchMock = vi.spyOn(globalThis, "fetch");
     let order = 1000;
@@ -43,24 +45,29 @@ describe("extra-hours settlement", () => {
         env.PAYMOB_HMAC_SECRET = "fixture-hmac";
         env.PAYMOB_NOTIFICATION_URL = "https://backend.example.test/api/payments/paymob/callback";
         ({ app, replSet } = await startTestServer());
+
         await Promise.all([
             PaymentRecord.init(),
             PaymentCallbackEvent.init(),
             DeferredCharge.init(),
             WalletTransaction.init(),
         ]);
+
         password = await hashSecret("Password123!");
+
         advisor = await User.create({
             fullName: "Payment Advisor",
             email: "pay.advisor@guc.edu.eg",
             role: "Advisor",
             password,
         });
+
         advisorAgent = request.agent(app);
         await advisorAgent
             .post("/api/auth/login")
             .send({ email: advisor.email, password: "Password123!" })
             .expect(200);
+
         term = await AcademicTerm.create({
             name: "Winter 2026",
             season: "Winter",
@@ -68,6 +75,7 @@ describe("extra-hours settlement", () => {
             isActive: true,
             isCurrent: true,
         });
+
         base = await Course.create({
             courseCode: "PAY-BASE",
             courseName: "Base course",
@@ -81,6 +89,7 @@ describe("extra-hours settlement", () => {
             offeringSeason: "Winter",
             prerequisites: [],
         });
+
         extra = await Course.create({
             courseCode: "PAY-EXTRA",
             courseName: "Extra course",
@@ -94,8 +103,26 @@ describe("extra-hours settlement", () => {
             offeringSeason: "Winter",
             prerequisites: [],
         });
+
+        // The project is stored separately from regular and companion courses.
+        // Zero credit hours keep the existing fixture's 28-hour calculation unchanged.
+        project = await Course.create({
+            courseCode: "PAY-PROJECT",
+            courseName: "Bachelor Project",
+            creditHours: 0,
+            lectureHours: 0,
+            tutorialHours: 0,
+            labHours: 0,
+            courseType: "core",
+            faculty: "CSEN",
+            recommendedSemester: 7,
+            offeringSeason: "Winter",
+            prerequisites: [],
+        });
+
         baseCourses.push(base);
-        for (let index = 2; index <= 4; index++)
+
+        for (let index = 2; index <= 4; index++) {
             baseCourses.push(
                 await Course.create({
                     ...base.toObject(),
@@ -103,7 +130,9 @@ describe("extra-hours settlement", () => {
                     courseCode: `PAY-BASE-${index}`,
                 }),
             );
-        for (const course of [...baseCourses, extra])
+        }
+
+        for (const course of [...baseCourses, extra, project]) {
             await CourseOffering.create({
                 course: course._id,
                 term: term._id,
@@ -111,7 +140,9 @@ describe("extra-hours settlement", () => {
                 isPublished: true,
                 slots: [],
             });
+        }
     });
+
     beforeEach(() => {
         fetchMock.mockReset();
         fetchMock.mockImplementation(
@@ -125,6 +156,7 @@ describe("extra-hours settlement", () => {
                 ),
         );
     });
+
     afterAll(async () => {
         fetchMock.mockRestore();
         if (replSet) await stopTestServer(replSet);
@@ -132,6 +164,7 @@ describe("extra-hours settlement", () => {
 
     async function fixture(balance = 5000, approved = true) {
         const number = ++sequence;
+
         const student = await User.create({
             fullName: `Payment Student ${number}`,
             email: `pay${number}@student.guc.edu.eg`,
@@ -149,6 +182,7 @@ describe("extra-hours settlement", () => {
                 workflow: { status: "Draft" },
             },
         });
+
         const draft = await AdvisingSchedule.create({
             studentId: student._id,
             termId: term._id,
@@ -163,6 +197,7 @@ describe("extra-hours settlement", () => {
                 addedAt: new Date(),
             })),
         });
+
         const approvedRequest = await ExtraHoursRequest.create({
             student: student._id,
             advisor: advisor._id,
@@ -187,14 +222,143 @@ describe("extra-hours settlement", () => {
                 graduatingWithinYear: false,
             },
         });
+
         const agent = request.agent(app);
+
         await agent
             .post("/api/auth/login")
             .send({ email: student.email, password: "Password123!" })
             .expect(200);
+
         const path = `/api/payments/${approvedRequest._id}/settle`;
+
         return { student, draft, approvedRequest, agent, path };
     }
+
+    // Creates an approved Bachelor Project companion request.
+    async function companionFixture(existingCoreCompanions = 0) {
+        const number = ++sequence;
+
+        const student = await User.create({
+            fullName: `Companion Student ${number}`,
+            email: `companion${number}@student.guc.edu.eg`,
+            role: "Advising Student",
+            password,
+            student: {
+                studentId: `61-${80000 + number}`,
+                studentType: "Advising",
+                major: "CS",
+                currentSemester: 7,
+                gpa: 2.5,
+                academicStanding: "Good Academic Standing",
+                assignedAdvisorId: advisor._id,
+                walletBalance: 5000,
+                workflow: { status: "Draft" },
+            },
+        });
+
+        const existingCompanions: InstanceType<typeof Course>[] = [];
+
+        for (let index = 0; index < existingCoreCompanions; index++) {
+            const course = await Course.create({
+                courseCode: `PAY-COMP-${number}-${index}`,
+                courseName: `Companion Core ${number}-${index}`,
+                creditHours: 1,
+                lectureHours: 1,
+                tutorialHours: 0,
+                labHours: 0,
+                courseType: "core",
+                faculty: "CSEN",
+                recommendedSemester: 7,
+                offeringSeason: "Winter",
+                prerequisites: [],
+            });
+
+            existingCompanions.push(course);
+
+            await CourseOffering.create({
+                course: course._id,
+                term: term._id,
+                eligibleGroups: [["CS", 7]],
+                isPublished: true,
+                slots: [],
+            });
+        }
+
+        const draft = await AdvisingSchedule.create({
+            studentId: student._id,
+            termId: term._id,
+            createdBy: advisor._id,
+            status: "draft",
+            additionalCourses: baseCourses.map((course) => ({
+                course: course._id,
+                courseCode: course.courseCode,
+                courseName: course.courseName,
+                creditHours: course.creditHours,
+                addedBy: advisor._id,
+                addedAt: new Date(),
+            })),
+            bachelorProject: {
+                course: project._id,
+                courseCode: project.courseCode,
+                courseName: project.courseName,
+                creditHours: project.creditHours,
+                addedBy: advisor._id,
+                addedAt: new Date(),
+                season: "Winter",
+            },
+            bachelorProjectCompanions: existingCompanions.map((course) => ({
+                course: course._id,
+                courseCode: course.courseCode,
+                courseName: course.courseName,
+                creditHours: course.creditHours,
+                addedBy: advisor._id,
+                addedAt: new Date(),
+            })),
+        });
+
+        const approvedRequest = await ExtraHoursRequest.create({
+            student: student._id,
+            advisor: advisor._id,
+            term: term._id,
+            requestType: "bachelor_project_companions",
+            status: "Approved",
+            settlementStatus: "Awaiting Payment Choice",
+            totalHours: 3,
+            totalCost: 2400,
+            courses: [
+                {
+                    course: extra._id,
+                    hours: 3,
+                    isRepeated: false,
+                    pricePerHour: 800,
+                    subtotal: 2400,
+                },
+            ],
+            eligibilityChecks: {
+                passed: true,
+                allowance: 28,
+                totalAfterRequest: 31,
+                graduatingWithinYear: false,
+            },
+        });
+
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({ email: student.email, password: "Password123!" })
+            .expect(200);
+
+        return {
+            student,
+            draft,
+            approvedRequest,
+            agent,
+            path: `/api/payments/${approvedRequest._id}/settle`,
+        };
+    }
+
     function transaction(orderId: string, id = 9001, success = true) {
         return {
             id,
@@ -218,6 +382,7 @@ describe("extra-hours settlement", () => {
             source_data: { pan: "2346", sub_type: "MasterCard", type: "card" },
         };
     }
+
     const callback = (tx: Record<string, unknown>) =>
         request(app)
             .post(`/api/payments/paymob/callback?hmac=${callbackSignature(tx, "fixture-hmac")}`)
@@ -230,24 +395,91 @@ describe("extra-hours settlement", () => {
             password,
             role,
         });
+
         const agent = request.agent(app);
+
         await agent
             .post("/api/auth/login")
             .send({ email: user.email, password: "Password123!" })
             .expect(200);
+
         return agent;
     }
+
+    // ------------------------------------------------------------
+    // Requirement 60: Bachelor Project companion payment tests
+    // ------------------------------------------------------------
+
+    it("saves paid Bachelor Project companion courses in their separate schedule field", async () => {
+        const f = await companionFixture();
+
+        await f.agent.post(f.path).send({ method: "Wallet" }).expect(200);
+
+        const savedDraft = await AdvisingSchedule.findById(f.draft._id);
+
+        expect(savedDraft?.bachelorProjectCompanions).toHaveLength(1);
+        expect(String(savedDraft?.bachelorProjectCompanions[0]?.course)).toBe(
+            String(extra._id),
+        );
+
+        // Companion courses must not be added to the regular additional-course list.
+        expect(savedDraft?.additionalCourses).toHaveLength(4);
+
+        expect(
+            (await ExtraHoursRequest.findById(f.approvedRequest._id))?.settlementStatus,
+        ).toBe("Paid");
+
+        expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(2600);
+    });
+
+    it("rejects a Bachelor Project companion request that would exceed two core courses", async () => {
+        const f = await companionFixture(2);
+
+        // The draft already has two core companions.
+        // The requested course is also core, so this would create three.
+        await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
+        const savedDraft = await AdvisingSchedule.findById(f.draft._id);
+
+        expect(savedDraft?.bachelorProjectCompanions).toHaveLength(2);
+        expect(savedDraft?.additionalCourses).toHaveLength(4);
+
+        // Failed validation must not debit the wallet or create a payment.
+        expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(5000);
+        expect(await PaymentRecord.countDocuments({ request: f.approvedRequest._id })).toBe(0);
+    });
+
+    it("keeps regular extra-hours payments in the regular additional-course list", async () => {
+        const f = await fixture();
+
+        await f.agent.post(f.path).send({ method: "Wallet" }).expect(200);
+
+        const savedDraft = await AdvisingSchedule.findById(f.draft._id);
+
+        expect(savedDraft?.additionalCourses).toHaveLength(5);
+        expect(savedDraft?.bachelorProjectCompanions).toHaveLength(0);
+        expect(String(savedDraft?.additionalCourses[4]?.course)).toBe(String(extra._id));
+    });
+
+    // ------------------------------------------------------------
+    // Existing extra-hours settlement tests
+    // ------------------------------------------------------------
+
     it.each(["Wallet", "Paymob"] as const)(
         "refunds %s payments to the wallet exactly once, revoking draft and weekly additions",
         async (method) => {
             const f = await fixture();
+
             await f.agent
                 .post(f.path)
                 .send(method === "Wallet" ? { method } : { method, phone: "+201000000000" })
                 .expect(200);
+
             const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+
             if (method === "Paymob")
                 await callback(transaction(payment!.gatewayOrderId!, 9800 + sequence)).expect(200);
+
             await StudentSchedule.create({
                 studentId: f.student._id,
                 termId: term._id,
@@ -259,232 +491,322 @@ describe("extra-hours settlement", () => {
                 meetings: [],
                 requiredSessions: [],
             });
+
             const staff = await reversalAgent("Coordinator");
             const path = `/api/extra-hours/${f.approvedRequest._id}/reversal`;
+
             await f.agent.post(path).send({ confirm: true, reason: "Cancelled" }).expect(403);
+
             const results = await Promise.all([
                 staff.post(path).send({ confirm: true, reason: "Student cancelled" }),
                 staff.post(path).send({ confirm: true, reason: "Student cancelled" }),
             ]);
+
             expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
+
             expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(
                 method === "Wallet" ? 5000 : 7400,
             );
+
             expect(
                 await WalletTransaction.countDocuments({ userId: f.student._id, source: "refund" }),
             ).toBe(1);
+
             expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(
                 4,
             );
+
             expect(
                 (await StudentSchedule.findOne({ studentId: f.student._id }))?.registeredCourses,
             ).toHaveLength(0);
+
             expect(await settledExtraHours(f.student._id, term._id)).toBe(0);
+
             expect((await PaymentRecord.findById(payment!._id))?.reversal?.kind).toBe(
                 "Wallet Refund",
             );
+
             if (method === "Paymob")
                 await callback(transaction(payment!.gatewayOrderId!, 9900 + sequence)).expect(200);
+
             expect(
                 await WalletTransaction.countDocuments({ userId: f.student._id, source: "refund" }),
             ).toBe(1);
         },
     );
+
     it("cancels outstanding deferral without crediting wallet and blocks paid installments and processed schedules", async () => {
         const f = await fixture();
+
         const installment = await StudentInstallment.create({
             student: f.student._id,
             label: "Next",
             dueAt: new Date(Date.now() + 86400000),
         });
+
         await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(200);
+
         const staff = await reversalAgent("Administrator");
         const path = `/api/extra-hours/${f.approvedRequest._id}/reversal`;
+
         await staff.post(path).send({ confirm: true }).expect(400);
+
         await StudentInstallment.updateOne({ _id: installment._id }, { $set: { status: "Paid" } });
         await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(409);
+
         await StudentInstallment.updateOne(
             { _id: installment._id },
             { $set: { status: "Unpaid" } },
         );
+
         await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "processed" } });
         await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(409);
+
         await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "draft" } });
         await staff.post(path).send({ confirm: true, reason: "Cancelled" }).expect(200);
         await staff.post(path).send({ confirm: true, reason: "Again" }).expect(409);
+
         expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(5000);
         expect(await WalletTransaction.countDocuments({ userId: f.student._id })).toBe(0);
+
         expect((await DeferredCharge.findOne({ request: f.approvedRequest._id }))?.status).toBe(
             "Cancelled",
         );
+
         const history = await f.agent.get("/api/payments/me").expect(200);
+
         expect(history.body.nextInstallment.outstandingExtraHoursCents).toBe(0);
         expect(history.body.records[0].reversal.kind).toBe("Deferred Cancellation");
+
         await staff.get(`/api/extra-hours/${f.approvedRequest._id}`).expect(200);
     });
 
     it("debits the wallet and activates approved hours exactly once", async () => {
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Wallet", amount: 1 }).expect(200);
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
         expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(2600);
         expect(await WalletTransaction.countDocuments({ userId: f.student._id })).toBe(1);
+
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
+
         expect((await ExtraHoursRequest.findById(f.approvedRequest._id))?.settlementStatus).toBe(
             "Paid",
         );
+
         const summary = await advisorAgent
             .get(`/api/advising-schedules/${f.student.student!.studentId}?termId=${term._id}`)
             .expect(200);
+
         expect(summary.body.creditSummary).toMatchObject({
             selectedHours: 31,
             baseAllowedHours: 28,
             approvedExtraHours: 3,
             effectiveAllowedHours: 31,
         });
+
         await advisorAgent
             .post(`/api/schedules/students/${f.student.student!.studentId}/from-course-draft`)
             .send({ termId: String(term._id) })
             .expect(200);
     });
+
     it("rolls back on insufficient wallet balance", async () => {
         const f = await fixture(1000);
+
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
         expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(1000);
         expect(await PaymentRecord.countDocuments({ request: f.approvedRequest._id })).toBe(0);
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(4);
     });
+
     it("provides receipts only for the owner of a settled payment", async () => {
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(200);
+
         const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
         const path = `/api/payments/${payment!._id}/document`;
+
         const pdf = await f.agent
             .get(path)
             .expect(200)
             .expect("Content-Type", /application\/pdf/);
+
         expect(pdf.headers["content-disposition"]).toContain("extra-hours-receipt-");
         expect(Buffer.from(pdf.body).subarray(0, 4).toString()).toBe("%PDF");
+
         const other = await fixture();
         await other.agent.get(path).expect(404);
+
         await request(app).get(path).expect(401);
+
         await other.agent
             .post(other.path)
             .send({ method: "Paymob", phone: "+201000000000" })
             .expect(200);
+
         const pending = await PaymentRecord.findOne({ request: other.approvedRequest._id });
+
         await other.agent.get(`/api/payments/${pending!._id}/document`).expect(409);
         await callback(transaction(pending!.gatewayOrderId!, 9050, false)).expect(200);
         await other.agent.get(`/api/payments/${pending!._id}/document`).expect(409);
     });
+
     it("locks the approved draft against course edits before settlement", async () => {
         const f = await fixture();
+
         const response = await advisorAgent.delete(
             `/api/advising-schedules/${f.student.student!.studentId}/additional-courses/${base._id}?termId=${term._id}`,
         );
+
         expect(response.status).toBe(409);
         expect(response.body.error).toContain("awaiting settlement");
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(4);
     });
+
     it("rejects unapproved requests and another student's request", async () => {
         const own = await fixture(5000, false);
         const other = await fixture();
+
         await own.agent.post(own.path).send({ method: "Wallet" }).expect(404);
         await own.agent.post(other.path).send({ method: "Wallet" }).expect(404);
         await request(app).get("/api/payments/me").expect(401);
     });
+
     it("handles concurrent wallet submissions without double debit", async () => {
         const f = await fixture();
+
         const responses = await Promise.all([
             f.agent.post(f.path).send({ method: "Wallet" }),
             f.agent.post(f.path).send({ method: "Wallet" }),
         ]);
+
         expect(responses.map((r) => r.status).sort()).toEqual([200, 409]);
         expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(2600);
     });
+
     it("starts sandbox checkout using the server amount and does not activate before a verified callback", async () => {
         const f = await fixture();
+
         const response = await f.agent
             .post(f.path)
             .send({ method: "Paymob", phone: "+201000000000", amount: 1 })
             .expect(200);
+
         expect(response.body.checkoutUrl).toContain("https://accept.paymob.com/unifiedcheckout/");
+
         const sent = JSON.parse(String(fetchMock.mock.calls[0]![1]?.body));
         expect(sent.amount).toBe(240000);
+
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(4);
+
         const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
         const tx = transaction(payment!.gatewayOrderId!);
+
         await request(app)
             .post("/api/payments/paymob/callback?hmac=bad")
             .send({ type: "TRANSACTION", obj: tx })
             .expect(401);
+
         await callback({ ...tx, amount_cents: 1 }).expect(400);
         await callback({ ...tx, integration_id: 999 }).expect(400);
         await callback({ ...tx, pending: true }).expect(200);
+
         expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Pending");
+
         await callback(tx).expect(200);
         await callback(tx).expect(200);
+
         expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Paid");
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
         expect(await PaymentCallbackEvent.countDocuments({ payment: payment!._id })).toBe(1);
         expect(await WalletTransaction.countDocuments({ userId: f.student._id })).toBe(0);
     });
+
     it.each(["Failed", "Cancelled"] as const)(
         "locks pending checkout and creates a fresh intention after verified %s",
         async (outcome) => {
             const f = await fixture();
+
             await f.agent
                 .post(f.path)
                 .send({ method: "Paymob", phone: "+201000000000" })
                 .expect(200);
+
             const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
-            await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
             const transactionId = outcome === "Failed" ? 9002 : 9102;
+
+            await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
             await callback({
                 ...transaction(payment!.gatewayOrderId!, transactionId, false),
                 is_voided: outcome === "Cancelled",
             }).expect(200);
+
             expect((await PaymentRecord.findById(payment!._id))?.status).toBe(outcome);
+
             expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(
                 4,
             );
+
             await f.agent
                 .post(f.path)
                 .send({ method: "Paymob", phone: "+201000000000" })
                 .expect(200);
+
             expect(fetchMock).toHaveBeenCalledTimes(2);
+
             const retry = await PaymentRecord.findOne({
                 request: f.approvedRequest._id,
                 active: true,
             });
+
             expect(retry!.gatewayOrderId).not.toBe(payment!.gatewayOrderId);
+
             await callback(transaction(retry!.gatewayOrderId!, transactionId + 1)).expect(200);
+
             expect(
                 (await ExtraHoursRequest.findById(f.approvedRequest._id))?.settlementStatus,
             ).toBe("Paid");
+
             expect(await PaymentRecord.countDocuments({ request: f.approvedRequest._id })).toBe(2);
+
             expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(
                 5,
             );
         },
     );
+
     it("requires an actual next installment and confirmation before deferral", async () => {
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Deferred" }).expect(400);
         await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(409);
+
         const installment = await StudentInstallment.create({
             student: f.student._id,
             label: "University installment 2",
             dueAt: new Date(Date.now() + 30 * 86400000),
         });
+
         await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(200);
+
         const charge = await DeferredCharge.findOne({ request: f.approvedRequest._id });
+
         expect(charge?.status).toBe("Outstanding");
         expect(String(charge?.installment)).toBe(String(installment._id));
         expect((await User.findById(f.student._id))?.student?.walletBalance).toBe(5000);
+
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
+
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
         const history = await f.agent.get("/api/payments/me").expect(200);
+
         expect(history.body.records).toHaveLength(1);
         expect(history.body.records[0]).toMatchObject({
             method: "Deferred",
@@ -492,46 +814,69 @@ describe("extra-hours settlement", () => {
             amountCents: 240000,
             installment: { label: "University installment 2" },
         });
+
         expect(history.body.deferredCharges[0].status).toBe("Outstanding");
+
         expect(history.body.nextInstallment).toMatchObject({
             _id: String(installment._id),
             outstandingExtraHoursCents: 240000,
             confirmedExtraHoursCharges: 1,
         });
+
         await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(409);
+
         const again = await f.agent.get("/api/payments/me").expect(200);
+
         expect(again.body.nextInstallment.outstandingExtraHoursCents).toBe(240000);
         expect(await DeferredCharge.countDocuments({ request: f.approvedRequest._id })).toBe(1);
+
         const document = await f.agent
             .get(`/api/payments/${history.body.records[0]._id}/document`)
             .expect(200)
             .expect("Content-Type", /application\/pdf/);
+
         expect(document.headers["content-disposition"]).toContain("deferred-confirmation-");
     });
+
     it("records paid gateway funds honestly when the draft needs activation review", async () => {
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Paymob", phone: "+201000000000" }).expect(200);
+
         const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+
         await AdvisingSchedule.updateOne(
             { _id: f.draft._id },
             { $set: { status: "ready_for_review" } },
         );
+
         await callback(transaction(payment!.gatewayOrderId!, 9004)).expect(200);
+
         const saved = await ExtraHoursRequest.findById(f.approvedRequest._id);
+
         expect(saved?.settlementStatus).toBe("Paid");
         expect(saved?.activationIssue).toBeTruthy();
         expect(saved?.activatedAt).toBeUndefined();
+
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
+
         await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "draft" } });
+
         await f.agent.post(`/api/payments/${f.approvedRequest._id}/activate`).expect(200);
         await f.agent.post(`/api/payments/${f.approvedRequest._id}/activate`).expect(200);
+
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
     });
+
     it("verifies a localhost payment through Paymob inquiry without trusting redirect parameters", async () => {
         env.PAYMOB_API_KEY = "test-api-key";
+
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Paymob", phone: "+201000000000" }).expect(200);
+
         const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+
         fetchMock.mockReset();
         fetchMock.mockImplementation(
             async (url) =>
@@ -544,20 +889,31 @@ describe("extra-hours settlement", () => {
                     { status: 200 },
                 ),
         );
+
         await f.agent.post("/api/payments/reconcile?success=true&amount=1").expect(200);
+
         expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Paid");
         expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
         expect(fetchMock).toHaveBeenCalledTimes(2);
+
         const sent = JSON.parse(String(fetchMock.mock.calls[1]![1]?.body));
+
         expect(sent.order_id).toBe(payment!.gatewayOrderId);
+
         const history = await f.agent.get("/api/payments/me").expect(200);
+
         expect(JSON.stringify(history.body)).not.toContain("private-inquiry-token");
     });
+
     it("throttles inquiry and rejects mismatched provider orders", async () => {
         env.PAYMOB_API_KEY = "test-api-key";
+
         const f = await fixture();
+
         await f.agent.post(f.path).send({ method: "Paymob", phone: "+201000000000" }).expect(200);
+
         const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+
         fetchMock.mockReset();
         fetchMock.mockImplementation(
             async (url) =>
@@ -570,11 +926,15 @@ describe("extra-hours settlement", () => {
                     { status: 200 },
                 ),
         );
+
         await f.agent.post("/api/payments/reconcile").expect(200);
         await f.agent.post("/api/payments/reconcile").expect(200);
+
         expect(fetchMock).toHaveBeenCalledTimes(2);
         expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Pending");
+
         const other = await fixture();
+
         await other.agent.post("/api/payments/reconcile").expect(200);
         expect(fetchMock).toHaveBeenCalledTimes(2);
     });

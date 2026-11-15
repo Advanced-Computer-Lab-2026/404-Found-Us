@@ -33,13 +33,21 @@ import {
     IconHistory,
     IconFileText,
 } from "@tabler/icons-react";
+
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
+
 import {
     getStudentById,
     updateAccountStatus,
     type StudentDetails,
 } from "../api/students.ts";
+
+import {
+    getAdvisingStudent,
+    type AdvisingStudentDetails,
+} from "../api/advisors.ts";
+
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import "./advisingWorkspace.css";
@@ -47,6 +55,15 @@ import "./advisingWorkspace.css";
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
     if (status === "No request" || status === "Not applicable") return "gray";
+    return "yellow";
+}
+
+function scheduleStatusColor(status: string): string {
+    if (status === "Processed") return "green";
+    if (status === "Ready to Process" || status === "Ready for Student Review") {
+        return "blue";
+    }
+    if (status === "Not Started") return "gray";
     return "yellow";
 }
 
@@ -65,7 +82,9 @@ function InfoField({
                 {label}
             </Text>
             <Flex align="center" gap={8}>
-                {Icon && <Icon size={16} color="var(--mantine-color-dimmed)" />}
+                {Icon && (
+                    <Icon size={16} color="var(--mantine-color-dimmed)" />
+                )}
                 <Text fz={14} fw={600}>
                     {value ?? "—"}
                 </Text>
@@ -80,13 +99,15 @@ export function StudentDetailsPage() {
     const { user: currentUser } = useAuth();
 
     const [student, setStudent] = useState<StudentDetails | null>(null);
+    const [advisingDetails, setAdvisingDetails] =
+        useState<AdvisingStudentDetails | null>(null);
+
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
     const [confirmOpened, setConfirmOpened] = useState(false);
     const [successOpened, setSuccessOpened] = useState(false);
 
-    // Advisors reach this page from their advising-students list.
     const isAdvisor = currentUser?.role === "Advisor";
     const backTo = isAdvisor ? "/advising-students" : "/students";
     const backLabel = isAdvisor
@@ -94,23 +115,50 @@ export function StudentDetailsPage() {
         : "Back to Directory";
 
     useEffect(() => {
+        let cancelled = false;
+
         async function loadStudent() {
+            if (!studentId) {
+                setError("Student ID is missing.");
+                setLoading(false);
+                return;
+            }
+
             try {
                 setLoading(true);
-                const data = await getStudentById(studentId!);
-                setStudent(data);
+                setError(null);
+
+                // Fetch the existing student information and
+                // the calculated advising information together.
+                const [studentData, advisingData] = await Promise.all([
+                    getStudentById(studentId),
+                    getAdvisingStudent(studentId),
+                ]);
+
+                if (!cancelled) {
+                    setStudent(studentData);
+                    setAdvisingDetails(advisingData);
+                }
             } catch (err) {
-                setError(
-                    err instanceof Error
-                        ? err.message
-                        : "Failed to load student details.",
-                );
+                if (!cancelled) {
+                    setError(
+                        err instanceof Error
+                            ? err.message
+                            : "Failed to load student details.",
+                    );
+                }
             } finally {
-                setLoading(false);
+                if (!cancelled) {
+                    setLoading(false);
+                }
             }
         }
 
         loadStudent();
+
+        return () => {
+            cancelled = true;
+        };
     }, [studentId, currentUser?.role, currentUser?.id]);
 
     async function handleToggleStatus() {
@@ -136,10 +184,13 @@ export function StudentDetailsPage() {
 
         try {
             setUpdating(true);
+
             await updateAccountStatus(student.id, nextStatus);
+
             setStudent((prev) =>
                 prev ? { ...prev, isActive: nextStatus } : null,
             );
+
             setSuccessOpened(true);
         } catch (err) {
             alert(
@@ -164,9 +215,11 @@ export function StudentDetailsPage() {
         return (
             <Stack align="center" justify="center" h="calc(100vh - 100px)">
                 <IconAlertCircle size={48} color="red" />
+
                 <Text fz="lg" fw={600}>
                     {error || "Student not found"}
                 </Text>
+
                 <Button
                     variant="outline"
                     leftSection={<IconArrowLeft size={16} />}
@@ -179,9 +232,20 @@ export function StudentDetailsPage() {
     }
 
     const isAdvising = student.studentType === "Advising";
+
     const studentPath =
         `/advising-students/${encodeURIComponent(student.studentId)}`;
+
     const pendingRequests = student.pendingRequestTypes ?? [];
+
+    const calculatedReasons =
+        advisingDetails?.advisingReasons ?? student.advisingReasons ?? [];
+
+    const creditAllowance = advisingDetails?.creditAllowance;
+    const allowanceError = advisingDetails?.creditAllowanceError;
+
+    const bachelorEligibility =
+        advisingDetails?.bachelorProjectEligibility;
 
     return (
         <Stack gap={24} className="student-details-page">
@@ -210,36 +274,46 @@ export function StudentDetailsPage() {
                 >
                     <Stack gap={12}>
                         <Box>
-                            <Text fw={600} fz={16}>Advising workspace</Text>
-                            <Text fz={13} c="dimmed">Review academic records or continue building the student’s schedule.</Text>
+                            <Text fw={600} fz={16}>
+                                Advising workspace
+                            </Text>
+
+                            <Text fz={13} c="dimmed">
+                                Review academic records or continue building
+                                the student’s schedule.
+                            </Text>
                         </Box>
-                    <Group gap="sm">
-                        <Button
-                            variant="light"
-                            color="brand"
-                            leftSection={<IconHistory size={18} />}
-                            onClick={() =>
-                                navigate(`${studentPath}/academic-history`)
-                            }
-                        >
-                            Academic History
-                        </Button>
 
-                        <Button
-                            variant="light"
-                            color="brand"
-                            leftSection={<IconFileText size={18} />}
-                            onClick={() =>
-                                navigate(`${studentPath}/transcript`)
-                            }
-                        >
-                            Transcript
-                        </Button>
+                        <Group gap="sm">
+                            <Button
+                                variant="light"
+                                color="brand"
+                                leftSection={<IconHistory size={18} />}
+                                onClick={() =>
+                                    navigate(`${studentPath}/academic-history`)
+                                }
+                            >
+                                Academic History
+                            </Button>
 
-                    </Group>
-                    {student.academicStanding === "Probation" && (
-                        <Text fz={13} c="orange.8">Extra hours are unavailable for students on probation.</Text>
-                    )}
+                            <Button
+                                variant="light"
+                                color="brand"
+                                leftSection={<IconFileText size={18} />}
+                                onClick={() =>
+                                    navigate(`${studentPath}/transcript`)
+                                }
+                            >
+                                Transcript
+                            </Button>
+                        </Group>
+
+                        {student.academicStanding === "Probation" && (
+                            <Text fz={13} c="orange.8">
+                                Extra hours are unavailable for students on
+                                probation.
+                            </Text>
+                        )}
                     </Stack>
 
                     {(currentUser?.role === "Advisor" ||
@@ -301,15 +375,18 @@ export function StudentDetailsPage() {
                                 value={student.studentId}
                                 icon={IconUser}
                             />
+
                             <InfoField
                                 label="Student Type"
                                 value={student.studentType}
                             />
+
                             <InfoField
                                 label="Major"
                                 value={student.major}
                                 icon={IconSchool}
                             />
+
                             <InfoField
                                 label="Semester"
                                 value={`Sem ${student.currentSemester}`}
@@ -321,6 +398,7 @@ export function StudentDetailsPage() {
 
                 <Grid.Col span={{ base: 12, md: 8, xl: 9 }}>
                     <Stack gap="lg" className="student-detail-cards">
+                        {/* Academic and advising status */}
                         <Paper
                             radius={24}
                             p="xl"
@@ -352,14 +430,10 @@ export function StudentDetailsPage() {
                                         >
                                             Workflow Status
                                         </Text>
-                                        <Flex align="center" gap={8}>
-                                            <Badge
-                                                variant="light"
-                                                color="brand"
-                                            >
-                                                {student.workflowStatus}
-                                            </Badge>
-                                        </Flex>
+
+                                        <Badge variant="light" color="brand">
+                                            {student.workflowStatus}
+                                        </Badge>
                                     </Box>
                                 </Grid.Col>
 
@@ -373,20 +447,19 @@ export function StudentDetailsPage() {
                                         >
                                             Account Status
                                         </Text>
-                                        <Flex align="center" gap={8}>
-                                            <Badge
-                                                color={
-                                                    student.isActive
-                                                        ? "green"
-                                                        : "red"
-                                                }
-                                                variant="filled"
-                                            >
-                                                {student.isActive
-                                                    ? "Active"
-                                                    : "Inactive"}
-                                            </Badge>
-                                        </Flex>
+
+                                        <Badge
+                                            color={
+                                                student.isActive
+                                                    ? "green"
+                                                    : "red"
+                                            }
+                                            variant="filled"
+                                        >
+                                            {student.isActive
+                                                ? "Active"
+                                                : "Inactive"}
+                                        </Badge>
                                     </Box>
                                 </Grid.Col>
 
@@ -416,6 +489,231 @@ export function StudentDetailsPage() {
                             </Grid>
                         </Paper>
 
+                        {/* Requirement 59: Calculated credit allowance */}
+                        {isAdvising && (
+                            <Paper
+                                radius={24}
+                                p="xl"
+                                withBorder
+                                style={{
+                                    borderColor:
+                                        "var(--mantine-color-gray-1)",
+                                }}
+                            >
+                                <Title order={4} mb="lg">
+                                    Credit-hour allowance
+                                </Title>
+
+                                {creditAllowance ? (
+                                    <>
+                                        <Grid>
+                                            <Grid.Col span={6}>
+                                                <InfoField
+                                                    label="Standard Credit Hours"
+                                                    value={`${creditAllowance.standardHours} hours`}
+                                                />
+                                            </Grid.Col>
+
+                                            <Grid.Col span={6}>
+                                                <InfoField
+                                                    label="Allowed Credit Hours"
+                                                    value={`${creditAllowance.allowedHours} hours`}
+                                                />
+                                            </Grid.Col>
+                                        </Grid>
+
+                                        <Box mt="md">
+                                            <Badge
+                                                color={
+                                                    creditAllowance.isOnProbation
+                                                        ? "orange"
+                                                        : "green"
+                                                }
+                                                variant="light"
+                                            >
+                                                {creditAllowance.isOnProbation
+                                                    ? "Probation allowance applied"
+                                                    : "Standard allowance"}
+                                            </Badge>
+                                        </Box>
+
+                                        {creditAllowance.isOnProbation && (
+                                            <Text
+                                                fz={13}
+                                                c="orange.8"
+                                                mt="sm"
+                                            >
+                                                The allowed hours have been
+                                                reduced because the student is
+                                                on probation.
+                                            </Text>
+                                        )}
+                                    </>
+                                ) : (
+                                    <Text fz={14} c="dimmed">
+                                        {allowanceError ||
+                                            "Credit-hour allowance is not available."}
+                                    </Text>
+                                )}
+                            </Paper>
+                        )}
+
+                        {/* Requirement 59: Actual schedule status */}
+                        {isAdvising && advisingDetails && (
+                            <Paper
+                                radius={24}
+                                p="xl"
+                                withBorder
+                                style={{
+                                    borderColor:
+                                        "var(--mantine-color-gray-1)",
+                                }}
+                            >
+                                <Title order={4} mb="lg">
+                                    Advising schedule status
+                                </Title>
+
+                                <Flex align="center" gap="sm" wrap="wrap">
+                                    <Badge
+                                        size="lg"
+                                        variant="light"
+                                        color={scheduleStatusColor(
+                                            advisingDetails.scheduleStatus,
+                                        )}
+                                    >
+                                        {advisingDetails.scheduleStatus}
+                                    </Badge>
+                                </Flex>
+
+                                <Text fz={13} c="dimmed" mt="sm">
+                                    This is the calculated status of the
+                                    student's advising schedule.
+                                </Text>
+                            </Paper>
+                        )}
+
+                        {/* Requirement 59: Bachelor Project eligibility */}
+                        {isAdvising && bachelorEligibility && (
+                            <Paper
+                                radius={24}
+                                p="xl"
+                                withBorder
+                                style={{
+                                    borderColor:
+                                        "var(--mantine-color-gray-1)",
+                                }}
+                            >
+                                <Title order={4} mb="lg">
+                                    Bachelor Project eligibility
+                                </Title>
+
+                                <Flex
+                                    align="center"
+                                    gap="sm"
+                                    wrap="wrap"
+                                    mb="md"
+                                >
+                                    <Badge
+                                        size="lg"
+                                        variant="light"
+                                        color={
+                                            bachelorEligibility.eligible
+                                                ? "green"
+                                                : "red"
+                                        }
+                                    >
+                                        {bachelorEligibility.eligible
+                                            ? "Eligible"
+                                            : "Not Eligible"}
+                                    </Badge>
+                                </Flex>
+
+                                <Text fz={14} mb="md">
+                                    {bachelorEligibility.reason}
+                                </Text>
+
+                                <Grid>
+                                    <Grid.Col span={6}>
+                                        <InfoField
+                                            label="Required Courses Completed"
+                                            value={
+                                                bachelorEligibility.completedRequiredCourses
+                                                    ? "Yes"
+                                                    : "No"
+                                            }
+                                        />
+                                    </Grid.Col>
+
+                                    <Grid.Col span={6}>
+                                        <InfoField
+                                            label="English Courses Completed"
+                                            value={
+                                                bachelorEligibility.englishCoursesCompleted
+                                                    ? "Yes"
+                                                    : "No"
+                                            }
+                                        />
+                                    </Grid.Col>
+
+                                    <Grid.Col span={12}>
+                                        <InfoField
+                                            label="Unresolved Failed Courses"
+                                            value={
+                                                bachelorEligibility.unresolvedFailedCourses
+                                            }
+                                        />
+                                    </Grid.Col>
+                                </Grid>
+
+                                {bachelorEligibility.missingCourses.length >
+                                    0 && (
+                                    <Box mt="md">
+                                        <Text fw={600} fz={13} mb="xs">
+                                            Missing required courses
+                                        </Text>
+
+                                        <Stack gap={4}>
+                                            {bachelorEligibility.missingCourses.map(
+                                                (course, index) => (
+                                                    <Text
+                                                        key={`${course}-${index}`}
+                                                        fz={13}
+                                                        c="red.7"
+                                                    >
+                                                        • {course}
+                                                    </Text>
+                                                ),
+                                            )}
+                                        </Stack>
+                                    </Box>
+                                )}
+
+                                {bachelorEligibility.missingEnglishCourses
+                                    .length > 0 && (
+                                    <Box mt="md">
+                                        <Text fw={600} fz={13} mb="xs">
+                                            Missing English courses
+                                        </Text>
+
+                                        <Stack gap={4}>
+                                            {bachelorEligibility.missingEnglishCourses.map(
+                                                (course, index) => (
+                                                    <Text
+                                                        key={`${course}-${index}`}
+                                                        fz={13}
+                                                        c="red.7"
+                                                    >
+                                                        • {course}
+                                                    </Text>
+                                                ),
+                                            )}
+                                        </Stack>
+                                    </Box>
+                                )}
+                            </Paper>
+                        )}
+
+                        {/* Administrator account management */}
                         {currentUser?.role === "Administrator" && (
                             <Paper
                                 radius={24}
@@ -443,6 +741,7 @@ export function StudentDetailsPage() {
                                         >
                                             Current Status
                                         </Text>
+
                                         <Badge
                                             color={
                                                 student.isActive
@@ -473,6 +772,7 @@ export function StudentDetailsPage() {
                             </Paper>
                         )}
 
+                        {/* Assigned advisor */}
                         {student.assignedAdvisor && (
                             <Paper
                                 radius={24}
@@ -510,6 +810,7 @@ export function StudentDetailsPage() {
                                         <Text fw={600}>
                                             {student.assignedAdvisor.fullName}
                                         </Text>
+
                                         <Text fz="sm" c="dimmed">
                                             {student.assignedAdvisor.email}
                                         </Text>
@@ -520,37 +821,36 @@ export function StudentDetailsPage() {
 
                         <AdvisorHistoryCard student={student} />
 
-                        {student.advisingReasons &&
-                            student.advisingReasons.length > 0 && (
-                                <Paper
-                                    radius={24}
-                                    p="xl"
-                                    withBorder
-                                    style={{
-                                        borderColor:
-                                            "var(--mantine-color-gray-1)",
-                                    }}
-                                >
-                                    <Title order={4} mb="lg">
-                                        Advising Reasons
-                                    </Title>
+                        {/* Calculated advising reasons */}
+                        {calculatedReasons.length > 0 && (
+                            <Paper
+                                radius={24}
+                                p="xl"
+                                withBorder
+                                style={{
+                                    borderColor:
+                                        "var(--mantine-color-gray-1)",
+                                }}
+                            >
+                                <Title order={4} mb="lg">
+                                    Advising Reasons
+                                </Title>
 
-                                    <Flex gap="sm" wrap="wrap">
-                                        {student.advisingReasons.map(
-                                            (reason, idx) => (
-                                                <Badge
-                                                    key={idx}
-                                                    variant="outline"
-                                                    color="gray"
-                                                >
-                                                    {reason}
-                                                </Badge>
-                                            ),
-                                        )}
-                                    </Flex>
-                                </Paper>
-                            )}
+                                <Flex gap="sm" wrap="wrap">
+                                    {calculatedReasons.map((reason, idx) => (
+                                        <Badge
+                                            key={idx}
+                                            variant="outline"
+                                            color="gray"
+                                        >
+                                            {reason}
+                                        </Badge>
+                                    ))}
+                                </Flex>
+                            </Paper>
+                        )}
 
+                        {/* Pending requests */}
                         {isAdvising && (
                             <Paper
                                 radius={24}
@@ -581,6 +881,7 @@ export function StudentDetailsPage() {
                                                 <Text fw={600}>
                                                     {request}
                                                 </Text>
+
                                                 <Badge
                                                     variant="light"
                                                     color="yellow"
@@ -604,6 +905,7 @@ export function StudentDetailsPage() {
                             </Paper>
                         )}
 
+                        {/* Extra hours */}
                         {isAdvising && (
                             <Paper
                                 radius={24}
@@ -628,6 +930,7 @@ export function StudentDetailsPage() {
                                         >
                                             Approval Status
                                         </Text>
+
                                         <Badge
                                             variant="light"
                                             color={statusColor(
@@ -647,6 +950,7 @@ export function StudentDetailsPage() {
                                         >
                                             Settlement Status
                                         </Text>
+
                                         <Badge
                                             variant="light"
                                             color={statusColor(
@@ -660,6 +964,7 @@ export function StudentDetailsPage() {
                             </Paper>
                         )}
 
+                        {/* Account deactivation confirmation */}
                         <Modal
                             opened={confirmOpened}
                             onClose={() => setConfirmOpened(false)}
@@ -697,6 +1002,7 @@ export function StudentDetailsPage() {
                 </Grid.Col>
             </Grid>
 
+            {/* Account update success message */}
             <Modal
                 opened={successOpened}
                 onClose={() => setSuccessOpened(false)}

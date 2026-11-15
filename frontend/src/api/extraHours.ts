@@ -1,6 +1,16 @@
+
 import { apiRequest } from "./client.ts";
 
-export type ExtraHoursStatus = "Pending" | "Approved" | "Rejected" | "Withdrawn" | "Cancelled";
+export type ExtraHoursStatus =
+    | "Pending"
+    | "Approved"
+    | "Rejected"
+    | "Withdrawn"
+    | "Cancelled";
+
+export type ExtraHoursRequestType =
+    | "regular"
+    | "bachelor_project_companions";
 
 export interface ExtraHoursCourseLine {
     course: string;
@@ -12,6 +22,7 @@ export interface ExtraHoursCourseLine {
 
 export interface ExtraHoursRequest {
     id: string;
+    requestType: ExtraHoursRequestType;
     status: ExtraHoursStatus;
     term: string;
     courses: ExtraHoursCourseLine[];
@@ -30,11 +41,13 @@ export interface ExtraHoursRequest {
 export interface ExtraHoursInput {
     studentId: string;
     termId?: string;
+    requestType: ExtraHoursRequestType;
     courses: { courseId: string }[];
 }
 
 export interface ExtraHoursOptions {
     studentId: string;
+    requestType: ExtraHoursRequestType;
     selectedHours: number;
     allowance: number;
     maximum: number;
@@ -50,6 +63,7 @@ export interface ExtraHoursOptions {
 
 export interface DraftExtraHoursRequest {
     id: string;
+    requestType: ExtraHoursRequestType;
     status: "Pending" | "Approved";
     extraHours: number;
     totalCost: number;
@@ -77,9 +91,15 @@ export function getDraftExtraHoursRequest(
 export function getExtraHoursOptions(
     studentId: string,
     termId: string,
+    requestType: ExtraHoursRequestType = "regular",
 ): Promise<ExtraHoursOptions> {
+    const params = new URLSearchParams({
+        termId,
+        requestType,
+    });
+
     return apiRequest(
-        `/extra-hours/options/${encodeURIComponent(studentId)}?termId=${encodeURIComponent(termId)}`,
+        `/extra-hours/options/${encodeURIComponent(studentId)}?${params.toString()}`,
     );
 }
 
@@ -127,6 +147,7 @@ export interface CoordinatorExtraHoursRequest {
     student: ExtraHoursPerson | string;
     advisor: ExtraHoursPerson | string;
     term: ExtraHoursTermDetails | string;
+    requestType: ExtraHoursRequestType;
     courses: CoordinatorExtraHoursCourse[];
     totalHours: number;
     totalCost: number;
@@ -160,17 +181,21 @@ export interface ExtraHoursDecisionInput {
     responseNote: string;
 }
 
-export const EXTRA_HOURS_STATUS_BADGES: Record<ExtraHoursStatus, { color: string; label: string }> =
-    {
-        Pending: { color: "orange", label: "Pending" },
-        Approved: { color: "green", label: "Approved" },
-        Rejected: { color: "red", label: "Rejected" },
-        Withdrawn: { color: "gray", label: "Withdrawn" },
-        Cancelled: { color: "gray", label: "Cancelled" },
-    };
+export const EXTRA_HOURS_STATUS_BADGES: Record<
+    ExtraHoursStatus,
+    { color: string; label: string }
+> = {
+    Pending: { color: "orange", label: "Pending" },
+    Approved: { color: "green", label: "Approved" },
+    Rejected: { color: "red", label: "Rejected" },
+    Withdrawn: { color: "gray", label: "Withdrawn" },
+    Cancelled: { color: "gray", label: "Cancelled" },
+};
 
-// Req 83: Advisor submits an extra-hours request.
-export function requestExtraHours(input: ExtraHoursInput): Promise<{ request: ExtraHoursRequest }> {
+// Req 83 / Req 60: Advisor submits an extra-hours request.
+export function requestExtraHours(
+    input: ExtraHoursInput,
+): Promise<{ request: ExtraHoursRequest }> {
     return apiRequest("/extra-hours", {
         method: "POST",
         body: input,
@@ -219,11 +244,17 @@ export function getExtraHoursRequestById(
     return apiRequest(`/extra-hours/${encodeURIComponent(id)}`);
 }
 
-export const reverseExtraHoursRequest = (id: string, reason: string) =>
-    apiRequest<{ message: string }>(`/extra-hours/${encodeURIComponent(id)}/reversal`, {
-        method: "POST",
-        body: { reason, confirm: true },
-    });
+export const reverseExtraHoursRequest = (
+    id: string,
+    reason: string,
+) =>
+    apiRequest<{ message: string }>(
+        `/extra-hours/${encodeURIComponent(id)}/reversal`,
+        {
+            method: "POST",
+            body: { reason, confirm: true },
+        },
+    );
 
 // Req 87: Coordinator approves or rejects a request with a response note.
 export function decideExtraHoursRequest(
@@ -233,8 +264,11 @@ export function decideExtraHoursRequest(
     message: string;
     request: CoordinatorExtraHoursRequest;
 }> {
-    return apiRequest(`/extra-hours/${encodeURIComponent(id)}/decision`, {
-        method: "PATCH",
-        body: input,
-    });
+    return apiRequest(
+        `/extra-hours/${encodeURIComponent(id)}/decision`,
+        {
+            method: "PATCH",
+            body: input,
+        },
+    );
 }

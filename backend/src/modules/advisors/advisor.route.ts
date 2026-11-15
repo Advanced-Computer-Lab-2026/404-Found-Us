@@ -1,4 +1,3 @@
-
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -7,16 +6,19 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { calculate } from "./Calculations.js";
 import {
     TERM_SEASONS,
     type TermSeason,
     AcademicTerm,
 } from "../terms/AcademicTerm.js";
-import {
-    StudentSchedule,
-} from "../schedules/StudentSchedule.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { SlotChangeRequest } from "../slotChanges/SlotChangeRequest.js";
 import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
+import { deriveScheduleStatus } from "../advising_schedule/scheduleStatus.js";
+import { hasUnsettledApproval } from "../payments/settledAllowance.js";
 import {
     renderTranscriptPdf,
     type TranscriptData,
@@ -240,24 +242,62 @@ advisorRouter.get(
                 isActive: true,
             });
 
-            // Get the student's advising schedule for the current term.
-            const schedule = currentTerm
-                ? await StudentSchedule.findOne({
-                    studentId: student._id,
-                    termId: currentTerm._id,
-                    kind: "advising",
-                })
-                : null;
+            // Req 59: the schedule status is calculated from the draft, the pending
+            // approvals and the settlement of approved extra hours. It is never
+            // selected manually by an advisor.
+            let scheduleStatus: string = "Not Started";
 
-            // Schedule status is calculated from the actual schedule.
-            // It is not manually selected by the advisor.
-            const scheduleStatus = schedule
-                ? schedule.status === "ready_for_review"
-                    ? "Ready for Student Review"
-                    : schedule.status === "processed"
-                        ? "Processed"
-                        : "Draft"
-                : "Not Started";
+            if (currentTerm) {
+                const [
+                    draft,
+                    legacySchedule,
+                    pendingSlotChange,
+                    pendingRemoval,
+                    pendingExtraHours,
+                    awaitingPaymentChoice,
+                    deferredExtraHours,
+                ] = await Promise.all([
+                    AdvisingSchedule.findOne({
+                        studentId: student._id,
+                        termId: currentTerm._id,
+                    }).select("status"),
+                    StudentSchedule.findOne({
+                        studentId: student._id,
+                        termId: currentTerm._id,
+                        kind: "advising",
+                    }).select("status"),
+                    SlotChangeRequest.exists({
+                        studentId: student._id,
+                        termId: currentTerm._id,
+                        status: "pending",
+                    }),
+                    MandatoryCourseRemovalRequest.exists({
+                        student: student._id,
+                        status: "Pending",
+                    }),
+                    ExtraHoursRequest.exists({
+                        student: student._id,
+                        term: currentTerm._id,
+                        status: "Pending",
+                    }),
+                    hasUnsettledApproval(student._id, currentTerm._id),
+                    ExtraHoursRequest.exists({
+                        student: student._id,
+                        term: currentTerm._id,
+                        status: "Approved",
+                        settlementStatus: /defer/i,
+                    }),
+                ]);
+
+                scheduleStatus = deriveScheduleStatus({
+                    scheduleStatus: draft?.status ?? legacySchedule?.status ?? null,
+                    hasPendingSlotChange: Boolean(pendingSlotChange),
+                    hasPendingApproval:
+                        Boolean(pendingRemoval) || Boolean(pendingExtraHours),
+                    awaitingPaymentChoice: Boolean(awaitingPaymentChoice),
+                    deferredToNextInstallment: Boolean(deferredExtraHours),
+                });
+            }
 
             res.json({
                 studentId: profile.studentId,
@@ -424,16 +464,18 @@ advisorRouter.get(
             const courses = await Course.find({
                 _id: { $in: [...candidates.keys()] },
             }).sort({ courseCode: 1 });
-
             res.json(
-                courses.map((course) => ({
-                    courseCode: course.courseCode,
-                    courseName: course.courseName,
-                    creditHours: course.creditHours,
-                    status: candidates.get(course._id.toString()),
-                    courseId: course._id.toString(),
-                })),
-            );
+    courses.map((course) => ({
+        courseId: course._id.toString(),
+        courseCode: course.courseCode,
+        courseName: course.courseName,
+        creditHours: course.creditHours,
+        status: candidates.get(course._id.toString()),
+    })),
+);
+            
+
+           
         } catch (error) {
             next(error);
         }
@@ -800,4 +842,3 @@ advisorRouter.get<{ studentId: string }>(
         }
     },
 );
-

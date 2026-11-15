@@ -1,4 +1,3 @@
-
 import express from "express";
 import cors from "cors";
 import type { Connection } from "mongoose";
@@ -9,6 +8,7 @@ import { apiRouter } from "./modules/index.js";
 import { notFound } from "./middleware/notFound.js";
 import { errorHandler } from "./middleware/errorHandler.js";
 import { extraHoursRouter } from "./modules/advising_requests/extraHours.route.js";
+import { bachelorProjectRouter } from "./modules/advising_schedule/bachelorProject.route.js";
 
 export function createApp(mongooseConnection: Connection) {
     const app = express();
@@ -24,8 +24,11 @@ export function createApp(mongooseConnection: Connection) {
 
     app.use("/api", apiRouter);
 
-    // Req 83: Extra Hours Request
+    // Req 83-87: Extra Hours Request
     app.use("/api/extra-hours", extraHoursRouter);
+
+    // Req 60: Bachelor Project
+    app.use("/api/bachelor-project", bachelorProjectRouter);
 
     // Keep these AFTER all API routes
     app.use(notFound);

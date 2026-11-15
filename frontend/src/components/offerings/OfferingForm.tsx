@@ -196,7 +196,7 @@ export default function OfferingForm({
     );
     const [newMajor, setNewMajor] = useState("");
     const [newSemester, setNewSemester] = useState<string | number>("");
-    const [isPublished, setIsPublished] = useState(
+    const [isPublished] = useState(
         initialData?.isPublished ?? false,
     );
     const [instructorsOptions, setInstructorsOptions] = useState<{ value: string; label: string }[]>([]);
@@ -302,7 +302,7 @@ export default function OfferingForm({
         if (
             newSemester === "" ||
             !Number.isInteger(semester) ||
-             semester < 1 || semester > 10
+            semester < 1 || semester > 10
         ) {
             setError("Please enter a valid positive semester number.");
             return;
@@ -414,27 +414,27 @@ export default function OfferingForm({
         }
 
         if (assignedInstructors.length === 0) {
-    setError("Please add at least one assigned instructor.");
-    return;
-}
+            setError("Please add at least one assigned instructor.");
+            return;
+        }
 
-if (eligibleGroups.length === 0) {
-    setError("Please add at least one eligible major and semester.");
-    return;
-}
+        if (eligibleGroups.length === 0) {
+            setError("Please add at least one eligible major and semester.");
+            return;
+        }
 
-if (
-    eligibleGroups.some(
-        ([major, semester]) =>
-            !major.trim() ||
-            !Number.isInteger(semester) ||
-            semester < 1 ||
-            semester > 10
-    )
-) {
-    setError("Every eligible group must have a valid major and semester.");
-    return;
-}
+        if (
+            eligibleGroups.some(
+                ([major, semester]) =>
+                    !major.trim() ||
+                    !Number.isInteger(semester) ||
+                    semester < 1 ||
+                    semester > 10
+            )
+        ) {
+            setError("Every eligible group must have a valid major and semester.");
+            return;
+        }
 
         if (slots.length === 0) {
             setError("Add at least one group before creating the offering.");
@@ -489,7 +489,6 @@ if (
                 return;
             }
         }
-
 
         const sharedCapacityError = validateSharedSlotCapacity(slots);
 

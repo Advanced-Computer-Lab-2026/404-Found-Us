@@ -1,5 +1,14 @@
-import { extraHoursOptions, submitExtraHours, extraHoursDraftStatus } from "./extraHours.submit.js";
-import { extraHoursContext, ExtraHoursError, quoteExtraHours } from "./extraHours.service.js";
+
+import {
+    extraHoursOptions,
+    submitExtraHours,
+    extraHoursDraftStatus,
+} from "./extraHours.submit.js";
+import {
+    extraHoursContext,
+    ExtraHoursError,
+    quoteExtraHours,
+} from "./extraHours.service.js";
 
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -10,6 +19,8 @@ import { reverseExtraHours } from "../payments/paymentReversal.js";
 import { PaymentRecord } from "../payments/PaymentRecord.js";
 
 export const extraHoursRouter = Router();
+
+// Reverse an extra-hours charge.
 extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
     try {
         if (!["Coordinator", "Administrator"].includes(req.user!.role)) {
@@ -18,7 +29,9 @@ extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
             });
             return;
         }
+
         const { reason, confirm } = req.body ?? {};
+
         if (
             confirm !== true ||
             typeof reason !== "string" ||
@@ -30,8 +43,13 @@ extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
             });
             return;
         }
+
         res.json(
-            await reverseExtraHours(String(req.params.id), String(req.user!._id), reason.trim()),
+            await reverseExtraHours(
+                String(req.params.id),
+                String(req.user!._id),
+                reason.trim(),
+            ),
         );
     } catch (error) {
         next(error);
@@ -52,8 +70,12 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
         const studentId = String(req.query.studentId ?? "").trim();
         const advisorId = String(req.query.advisorId ?? "").trim();
         const status = String(req.query.status ?? "").trim();
-        const settlementOption = String(req.query.settlementOption ?? "").trim();
-        const settlementStatus = String(req.query.settlementStatus ?? "").trim();
+        const settlementOption = String(
+            req.query.settlementOption ?? "",
+        ).trim();
+        const settlementStatus = String(
+            req.query.settlementStatus ?? "",
+        ).trim();
 
         const studentFilter: Record<string, unknown> = {
             role: "Advising Student",
@@ -89,7 +111,13 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
 
         // Req 86: Filter by Coordinator decision.
         if (status) {
-            const allowedStatuses = ["Pending", "Approved", "Rejected", "Withdrawn", "Cancelled"];
+            const allowedStatuses = [
+                "Pending",
+                "Approved",
+                "Rejected",
+                "Withdrawn",
+                "Cancelled",
+            ];
 
             if (!allowedStatuses.includes(status)) {
                 res.status(400).json({
@@ -104,20 +132,27 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
         // Req 86: Filter by settlement option.
         if (settlementOption) {
             requestFilter.settlementOption =
-                settlementOption === "__empty__" ? { $in: [null, ""] } : settlementOption;
+                settlementOption === "__empty__"
+                    ? { $in: [null, ""] }
+                    : settlementOption;
         }
 
         // Req 86: Filter by settlement status.
         if (settlementStatus) {
             requestFilter.settlementStatus =
-                settlementStatus === "__empty__" ? { $in: [null, ""] } : settlementStatus;
+                settlementStatus === "__empty__"
+                    ? { $in: [null, ""] }
+                    : settlementStatus;
         }
 
         const requests = await ExtraHoursRequest.find(requestFilter)
             .populate("student", "fullName email student.studentId")
             .populate("advisor", "fullName email")
             .populate("term", "name season academicYear")
-            .populate("courses.course", "courseCode courseName creditHours")
+            .populate(
+                "courses.course",
+                "courseCode courseName creditHours",
+            )
             .sort({ createdAt: -1 });
 
         res.json({ requests });
@@ -150,7 +185,10 @@ extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
             .populate("student", "fullName email student.studentId")
             .populate("advisor", "fullName email")
             .populate("term", "name season academicYear")
-            .populate("courses.course", "courseCode courseName creditHours");
+            .populate(
+                "courses.course",
+                "courseCode courseName creditHours",
+            );
 
         if (!request) {
             res.status(404).json({
@@ -160,9 +198,17 @@ extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
         }
 
         const payment = request.paymentId
-            ? await PaymentRecord.findById(request.paymentId).select("reversal")
+            ? await PaymentRecord.findById(request.paymentId).select(
+                  "reversal",
+              )
             : null;
-        res.json({ request: { ...request.toObject(), reversal: payment?.reversal } });
+
+        res.json({
+            request: {
+                ...request.toObject(),
+                reversal: payment?.reversal,
+            },
+        });
     } catch (error) {
         next(error);
     }
@@ -200,7 +246,10 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
         }
 
         // A response note is required.
-        if (typeof responseNote !== "string" || responseNote.trim().length === 0) {
+        if (
+            typeof responseNote !== "string" ||
+            responseNote.trim().length === 0
+        ) {
             res.status(400).json({
                 error: "A response note is required",
             });
@@ -228,19 +277,31 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
         // Before approval, verify eligibility and cost details.
         if (decision === "Approved") {
             try {
+                // Older requests without a requestType are treated as regular.
+                const requestType =
+                    existingRequest.requestType ===
+                    "bachelor_project_companions"
+                        ? "bachelor_project_companions"
+                        : "regular";
+
                 const context = await extraHoursContext(
                     String(existingRequest.student),
                     String(existingRequest.term),
                     String(existingRequest.advisor),
+                    requestType,
                 );
+
                 const quote = quoteExtraHours(
                     context,
                     existingRequest.courses.map((c) => String(c.course)),
+                    requestType,
                 );
+
                 if (
                     quote.totalHours !== existingRequest.totalHours ||
                     quote.totalCost !== existingRequest.totalCost ||
-                    quote.totalAfterRequest !== existingRequest.eligibilityChecks?.totalAfterRequest
+                    quote.totalAfterRequest !==
+                        existingRequest.eligibilityChecks?.totalAfterRequest
                 ) {
                     res.status(409).json({
                         error: "The draft or eligibility has changed. A fresh extra-hours request is required.",
@@ -249,11 +310,15 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                 }
             } catch (error) {
                 if (error instanceof ExtraHoursError) {
-                    res.status(error.status).json({ error: error.message });
+                    res.status(error.status).json({
+                        error: error.message,
+                    });
                     return;
                 }
+
                 throw error;
             }
+
             if (existingRequest.eligibilityChecks?.passed !== true) {
                 res.status(400).json({
                     error: "This request has not passed the eligibility checks",
@@ -263,9 +328,15 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
 
             const courses = existingRequest.courses;
 
-            const calculatedHours = courses.reduce((sum, course) => sum + course.hours, 0);
+            const calculatedHours = courses.reduce(
+                (sum, course) => sum + course.hours,
+                0,
+            );
 
-            const calculatedCost = courses.reduce((sum, course) => sum + course.subtotal, 0);
+            const calculatedCost = courses.reduce(
+                (sum, course) => sum + course.subtotal,
+                0,
+            );
 
             const validCostDetails =
                 courses.length > 0 &&
@@ -277,10 +348,15 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                         course.pricePerHour >= 0 &&
                         Number.isFinite(course.subtotal) &&
                         course.subtotal >= 0 &&
-                        Math.abs(course.subtotal - course.hours * course.pricePerHour) < 0.01,
+                        Math.abs(
+                            course.subtotal -
+                                course.hours * course.pricePerHour,
+                        ) < 0.01,
                 ) &&
                 calculatedHours === existingRequest.totalHours &&
-                Math.abs(calculatedCost - existingRequest.totalCost) < 0.01;
+                Math.abs(
+                    calculatedCost - existingRequest.totalCost,
+                ) < 0.01;
 
             if (!validCostDetails) {
                 res.status(400).json({
@@ -329,6 +405,17 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
     }
 });
 
-extraHoursRouter.get("/options/:studentId", requireAuth, extraHoursOptions);
-extraHoursRouter.get("/draft-status/:studentId", requireAuth, extraHoursDraftStatus);
+// Advisor routes.
+extraHoursRouter.get(
+    "/options/:studentId",
+    requireAuth,
+    extraHoursOptions,
+);
+
+extraHoursRouter.get(
+    "/draft-status/:studentId",
+    requireAuth,
+    extraHoursDraftStatus,
+);
+
 extraHoursRouter.post("/", requireAuth, submitExtraHours);

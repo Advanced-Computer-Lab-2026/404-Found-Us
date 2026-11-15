@@ -42,7 +42,10 @@ export interface IAdvisingBachelorProject
     season: BachelorProjectSeason;
 }
 
-// slotId refers to CourseOffering.slots[].id in the uploaded project.
+// Courses selected specifically as Bachelor Project companions.
+export type IAdvisingBachelorProjectCompanion =
+    IAdvisingScheduleCourseBase;
+
 export interface IAdvisingScheduleSlot {
     course: Types.ObjectId;
     offering: Types.ObjectId;
@@ -65,6 +68,7 @@ export interface IAdvisingSchedule {
     mandatoryCourses: IAdvisingMandatoryCourse[];
     additionalCourses: IAdvisingAdditionalCourse[];
     bachelorProject?: IAdvisingBachelorProject | null;
+    bachelorProjectCompanions: IAdvisingBachelorProjectCompanion[];
     selectedSlots: IAdvisingScheduleSlot[];
     revisionComments: IAdvisingRevisionComment[];
     createdAt: Date;
@@ -119,6 +123,12 @@ const bachelorProjectSchema = new Schema<IAdvisingBachelorProject>(
     },
     { _id: false },
 );
+
+const bachelorProjectCompanionSchema =
+    new Schema<IAdvisingBachelorProjectCompanion>(
+        courseFields,
+        { _id: false },
+    );
 
 const slotSchema = new Schema<IAdvisingScheduleSlot>(
     {
@@ -182,6 +192,10 @@ const advisingScheduleSchema = new Schema<IAdvisingSchedule>(
             type: bachelorProjectSchema,
             default: null,
         },
+        bachelorProjectCompanions: {
+            type: [bachelorProjectCompanionSchema],
+            default: [],
+        },
         selectedSlots: { type: [slotSchema], default: [] },
         revisionComments: { type: [revisionCommentSchema], default: [] },
     },
@@ -201,12 +215,19 @@ advisingScheduleSchema.pre("validate", function () {
         this.mandatoryConfirmedAt = undefined;
     }
 
-    const courseIds = [
+    const regularCourseIds = [
         ...this.mandatoryCourses,
         ...this.additionalCourses,
     ].map((entry) => String(entry.course));
 
-    const selectedCourseIds = new Set(courseIds);
+    const allSelectedCourseIds = [
+        ...regularCourseIds,
+        ...this.bachelorProjectCompanions.map((entry) =>
+            String(entry.course),
+        ),
+    ];
+
+    const selectedCourseIds = new Set(allSelectedCourseIds);
 
     if (this.bachelorProject?.course) {
         const projectId = String(this.bachelorProject.course);
@@ -214,15 +235,15 @@ advisingScheduleSchema.pre("validate", function () {
         if (selectedCourseIds.has(projectId)) {
             this.invalidate(
                 "bachelorProject",
-                "The Bachelor Project cannot also be selected as a regular course",
+                "The Bachelor Project cannot also be selected as a regular course or companion",
             );
         }
     }
 
-    if (selectedCourseIds.size !== courseIds.length) {
+    if (selectedCourseIds.size !== allSelectedCourseIds.length) {
         this.invalidate(
-            "additionalCourses",
-            "A course can only be on the draft once",
+            "bachelorProjectCompanions",
+            "A course can only be selected once in the schedule",
         );
     }
 
@@ -255,7 +276,7 @@ advisingScheduleSchema.pre("validate", function () {
 // - Validate visibility/status transitions, deadlines and permissions.
 // - Increment business versions and record processing/reopening history.
 // - Enforce Bachelor Project eligibility, selected season and project rules.
-// - Enforce Bachelor Project course limits and extra-hours workflow.
+// - Enforce Bachelor Project companion limits and extra-hours workflow.
 //
 // These document hooks run through validate()/save(); query updates need
 // equivalent explicit checks in the service.
