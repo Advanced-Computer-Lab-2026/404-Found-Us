@@ -1,3 +1,4 @@
+import { adjustAssignedSeatCounts } from "./templateSeats.js";
 import mongoose, { type ClientSession } from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
 import { User, type UserDocument } from "../users/User.js";
@@ -210,6 +211,16 @@ export async function applyNormalBachelor(
             409,
             "The bachelor template changed before assignment. Refresh and review it again.",
         );
+    const currentStudent = await User.findById(student._id).session(session);
+    const previousId = currentStudent?.student?.assignedScheduleId;
+    if (!previousId?.equals(quote.template._id)) {
+        if (previousId) {
+            const previous = await StandardSchedule.findById(previousId).session(session);
+            if (!previous) throw new PaymentError(409, "The student's current template no longer exists");
+            await adjustAssignedSeatCounts(previous.allocatedSlots, -1, session);
+        }
+        await adjustAssignedSeatCounts(quote.template.allocatedSlots, 1, session);
+    }
     await User.updateOne(
         { _id: student._id },
         {

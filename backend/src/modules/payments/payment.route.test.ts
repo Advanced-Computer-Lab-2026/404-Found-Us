@@ -1,5 +1,6 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import request from "supertest";
+import mongoose from "mongoose";
 import type { Express } from "express";
 import type { MongoMemoryReplSet } from "mongodb-memory-server";
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
@@ -68,7 +69,6 @@ describe("extra-hours settlement", () => {
             season: "Winter",
             academicYear: "2026/2027",
             isActive: true,
-            isCurrent: true,
         });
         base = await Course.create({
             courseCode: "PAY-BASE",
@@ -367,6 +367,15 @@ describe("extra-hours settlement", () => {
         });
         const requestStatus=await advisorAgent.get(`/api/extra-hours/draft-status/${f.student.student!.studentId}?termId=${term._id}`).expect(200);
         expect(requestStatus.body.request.courses).toEqual(expect.arrayContaining([expect.objectContaining({id:String(extra._id),category:"core"}),expect.objectContaining({id:String(german._id),category:"humanities"})]));
+        const reviewPath = `/api/advising-schedules/${f.student.student!.studentId}`;
+        const pendingValidation = await advisorAgent.post(`${reviewPath}/validate`)
+            .send({termId:String(term._id)}).expect(200);
+        expect(pendingValidation.body.valid).toBe(false);
+        expect(pendingValidation.body.issues).toEqual(expect.arrayContaining([
+            expect.objectContaining({code:"COURSE_PLAN_INVALID",severity:"blocking"}),
+        ]));
+        await advisorAgent.patch(`${reviewPath}/ready-for-review`)
+            .send({termId:String(term._id)}).expect(409);
         const staff = await reversalAgent("Coordinator");
         await staff
             .patch(`/api/extra-hours/${submitted.body.request._id}/decision`)
@@ -383,6 +392,23 @@ describe("extra-hours settlement", () => {
             .send({ termId: String(term._id) })
             .expect(200);
         await advisorAgent.delete(`${path}?termId=${term._id}`).expect(409);
+        const offering = await CourseOffering.findOne({course:extra._id,term:term._id});
+        offering!.slots.push({id:new mongoose.Types.ObjectId(),type:"Lecture",groupNumber:"1",day:"Sunday",startTime:"10:00",endTime:"11:30",room:"TEST",maxCapacity:1,assignedCount:0});
+        await offering!.save();
+        const slot = offering!.slots[0]!;
+        await advisorAgent.post(`${reviewPath}/slots`).send({termId:String(term._id),courseId:String(extra._id),offeringId:String(offering!._id),slotId:String(slot.id)}).expect(201);
+        const readyValidation = await advisorAgent.post(`${reviewPath}/validate`)
+            .send({termId:String(term._id)}).expect(200);
+        expect(readyValidation.body).toMatchObject({valid:true,issues:[]});
+        await advisorAgent.patch(`${reviewPath}/ready-for-review`)
+            .send({termId:String(term._id)}).expect(200);
+        const visible = await StudentSchedule.findOne({studentId:f.student._id,termId:term._id});
+        expect(visible!.registeredCourses.map(c=>c.courseCode)).toContain(project.courseCode);
+        expect(visible!.requiredSessions.some(c=>c.courseCode===project.courseCode)).toBe(false);
+        expect(visible!.meetings).toHaveLength(1);
+        // This student's own reservation occupies the last seat and remains valid.
+        await f.agent.post("/api/schedules/me/accept").expect(200);
+        await CourseOffering.updateOne({_id:offering!._id},{$set:{slots:[]}});
     });
     it("enforces bachelor course category limits and the 34-hour cap", () => {
         const core = { courseCode: "C", courseName: "Core", courseType: "core", creditHours: 3 };

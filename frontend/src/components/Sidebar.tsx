@@ -1,6 +1,6 @@
 
 import { useState, type ComponentType } from "react";
-import { NavLink as RouterNavLink, useLocation, useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
     ActionIcon,
     Box,
@@ -15,6 +15,7 @@ import {
     IconSchool,
     IconCalendar,
     IconCalendarShare,
+    IconLayoutDashboard,
     IconBook,
     IconArrowsLeftRight,
     IconCertificate,
@@ -49,6 +50,12 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Academic History", to: "/academic-history", icon: IconBook }
 ];
 
+const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
+    ...STUDENT_MENU_ITEMS,
+    { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
+    { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
+];
+
 // Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
@@ -65,7 +72,8 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/academicterm",
         icon: IconCalendar,
     },
-    {
+
+        {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
@@ -119,6 +127,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
+    { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
@@ -170,6 +179,8 @@ export function Sidebar() {
                 ? ADMIN_MENU_ITEMS
                 : user?.role === "Advising Student"
                   ? ADVISING_STUDENT_MENU_ITEMS
+                  : user?.role === "Normal Student"
+                    ? NORMAL_STUDENT_MENU_ITEMS
                   : STUDENT_MENU_ITEMS;
 
     const portalLabel =
@@ -305,11 +316,12 @@ export function Sidebar() {
                 <Stack gap={4}>
                     {menuItems.map((item) => {
                         const Icon = item.icon;
+                        const destination = item.to;
 
                         const isActive =
-                            item.to != null &&
-                            (location.pathname === item.to ||
-                                location.pathname.startsWith(`${item.to}/`));
+                            destination != null &&
+                            (location.pathname === destination ||
+                                location.pathname.startsWith(`${destination}/`));
 
                         const sharedProps = {
                             label: item.label,
@@ -322,11 +334,12 @@ export function Sidebar() {
                             style: { borderRadius: 12 },
                         };
 
-                        return item.to ? (
+                        return destination ? (
                             <NavLink
                                 key={item.label}
-                                component={RouterNavLink}
-                                to={item.to}
+                                component="button"
+                                type="button"
+                                onClick={() => navigate(destination)}
                                 {...sharedProps}
                             />
                         ) : (
@@ -339,8 +352,9 @@ export function Sidebar() {
 
                 <Stack gap={4}>
                     <NavLink
-                        component={RouterNavLink}
-                        to="/profile"
+                        component="button"
+                        type="button"
+                        onClick={() => navigate("/profile")}
                         label="My profile"
                         leftSection={<IconUser size={20} />}
                         active={location.pathname === "/profile"}

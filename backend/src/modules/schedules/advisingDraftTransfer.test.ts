@@ -50,7 +50,6 @@ describe("course selection through student review", () => {
             academicYear: "2026/2027",
             season: "Winter",
             isActive: true,
-            isCurrent: true,
         });
         termId = String(term._id);
         const courses = await Course.create(

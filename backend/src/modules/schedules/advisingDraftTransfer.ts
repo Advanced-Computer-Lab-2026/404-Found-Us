@@ -1,3 +1,4 @@
+import mongoose from "mongoose";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { getAdditionalCourseOptions } from "../advising_schedule/advisingSchedule.route.js";
 import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
@@ -25,7 +26,7 @@ export class DraftTransferError extends Error {}
 
 export async function validateSelectedDraft(
     student: UserDocument,
-    term: InstanceType<typeof AcademicTerm>,
+    term: { _id: mongoose.Types.ObjectId; season?: string | null },
     weekly?: StudentScheduleDocument,
 ) {
     const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId: term._id });
@@ -156,7 +157,9 @@ export async function validateSelectedDraft(
                 throw new DraftTransferError(
                     `${meeting.courseCode}: choose a slot from its published offering`,
                 );
-            if (slot.assignedCount >= slot.maxCapacity)
+            const reservedHere = draft.selectedSlots.some((entry) =>
+                String(entry.offering) === String(offering?._id) && String(entry.slotId) === String(slot.id));
+            if (reservedHere ? slot.assignedCount > slot.maxCapacity : slot.assignedCount >= slot.maxCapacity)
                 throw new DraftTransferError(`${meeting.courseCode}: the selected slot is full`);
         }
     }

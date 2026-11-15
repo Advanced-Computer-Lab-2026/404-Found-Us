@@ -14,7 +14,6 @@ try {
     const term =
         (await AcademicTerm.findOne({
             isActive: true,
-            isCurrent: true,
             season: { $in: ["Winter", "Spring"] },
         })) ??
         (await AcademicTerm.findOne({ isActive: true, season: { $in: ["Winter", "Spring"] } }));

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Link, useParams, useSearchParams, useNavigate } from "react-router";
+import { useParams, useSearchParams, useNavigate } from "react-router";
 import {
     Alert,
     ActionIcon,
-    Avatar,
     Badge,
     Box,
     Button,
@@ -22,8 +21,6 @@ import {
     useMantineTheme,
 } from "@mantine/core";
 import {
-    IconArrowLeft,
-    IconChevronRight,
     IconSearch,
     IconLock,
     IconX,
@@ -32,7 +29,7 @@ import {
     IconAlertTriangle,
 } from "@tabler/icons-react";
 
-import { AppHeader } from "../../components/AppHeader.tsx";
+import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import {
     getStudentById,
     type StudentDetails,
@@ -496,82 +493,15 @@ async function handleRemoveAdditionalCourse(courseId: string) {
 
     return (
         <Stack gap={24} className="course-selection-page">
-            {/* Keep back navigation close to the page heading. */}
-            <Stack gap={8}>
-                <Button
-                    component={Link}
-                    to={`/advising-students/${encodeURIComponent(
-                        studentId ?? "",
-                    )}`}
-                    variant="subtle"
-                    color="gray"
-                    size="compact-sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    styles={{ root: { paddingLeft: 0 } }}
-                    style={{ alignSelf: "flex-start" }}
-                >
-                    Back to Student
-                </Button>
-
-                <Stack gap={4}>
-                    <AppHeader
-                        title="Build advising schedule"
-                        subtitle={!scheduleMode ? "Choose the semester plan to get started." : bachelorMode ? "Plan the bachelor-project semester. Accompanying courses require approval and settlement." : "Start with mandatory courses, then use the remaining allowance for additional courses"}
-                    />
-
-                    {data ? (
-                        <Group
-                            className="schedule-student-summary"
-                            justify="space-between"
-                            align="center"
-                            gap="md"
-                            mt={14}
-                            py={8}
-                        >
-                            <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
-                                <Avatar color="brand" radius="xl" size={46}
-                                    style={{ flexShrink: 0 }} aria-hidden="true">
-                                    {data.student.fullName.trim().split(/\s+/)
-                                        .filter(Boolean).slice(0, 2)
-                                        .map((part) => part.charAt(0)).join("").toUpperCase()}
-                                </Avatar>
-                                <Box style={{ minWidth: 0 }}>
-                                    <Text fw={600} size="md" lh={1.4}
-                                        style={{ overflowWrap: "anywhere" }}>
-                                        {data.student.fullName}
-                                    </Text>
-                                    <Text size="sm" c="dimmed" mt={2}>
-                                        {data.student.studentId}
-                                        {"major" in data.student &&
-                                            typeof data.student.major === "string" && (
-                                                <> · {data.student.major === "CS"
-                                                    ? "Computer Science"
-                                                    : data.student.major === "DMET"
-                                                      ? "Digital Media Engineering"
-                                                      : data.student.major}</>
-                                            )}
-                                    </Text>
-                                </Box>
-                            </Group>
-
-                            <Group gap={24} align="center">
-                                <Box>
-                                    <Text size="xs" c="dimmed" mb={3}>Current semester</Text>
-                                    <Text size="sm" fw={600}>Semester {data.student.currentSemester}</Text>
-                                </Box>
-                                <Box>
-                                    <Text size="xs" c="dimmed" mb={3}>Academic term</Text>
-                                    <Text size="sm" fw={600}>{data.term.name}</Text>
-                                </Box>
-                            </Group>
-                        </Group>
-                    ) : (
-                        <Text size="sm" c="dimmed">
-                            Advising schedule · {studentId ?? ""}
-                        </Text>
-                    )}
-                </Stack>
-            </Stack>
+            <AdvisingScheduleWorkflowHeader
+                studentId={studentId ?? ""}
+                studentName={data?.student.fullName}
+                major={data?.student.major}
+                semester={data?.student.currentSemester}
+                termName={data?.term.name}
+                step={1}
+                backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
+            />
 
             {loading ? (
                 <Group justify="center" py={60}>
@@ -601,34 +531,6 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 </Alert>
             ) : data ? (
                 <>
-                    {/* Stage indicator */}
-                    <Group
-                        className="schedule-stages"
-                        gap="sm"
-                    >
-                        <Badge
-                            color="brand"
-                            variant="light"
-                            size="lg"
-                            radius="xl"
-                            tt="none"
-                        >
-                            1 · Courses
-                        </Badge>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="dimmed">
-                            2 · Slots
-                        </Text>
-
-                        <IconChevronRight size={14} color="gray" />
-
-                        <Text size="sm" c="dimmed">
-                            3 · Review
-                        </Text>
-                    </Group>
-
                     {isReadOnly && (
                         <Alert color="blue" title="Read-only schedule">
                             {data.schedule.status !== "draft"
@@ -740,6 +642,7 @@ async function handleRemoveAdditionalCourse(courseId: string) {
                 <Box className="mandatory-course-list" role="region" aria-label="Mandatory courses">
         <MandatoryCoursesCard
          layout="table"
+            canRequestRemoval={user?.role === "Advisor"}
             requireExtraHours={bachelorMode}
             key={data.student.studentId}
             studentId={data.student.studentId}

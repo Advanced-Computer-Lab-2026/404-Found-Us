@@ -27,7 +27,12 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
         <div aria-live="polite">
             <Group gap={4} grow>
                 {[1, 2, 3].map((segment) => (
-                    <Progress key={segment} size={6} value={segment <= level ? 100 : 0} color={color} />
+                    <Progress
+                        key={segment}
+                        size={6}
+                        value={segment <= level ? 100 : 0}
+                        color={color}
+                    />
                 ))}
             </Group>
             <Text fz={12} mt={4} c={color}>

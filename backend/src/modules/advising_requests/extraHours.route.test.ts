@@ -76,7 +76,6 @@ describe("Extra hours request API", () => {
             academicYear: "2025/2026",
             season: "Winter",
             isActive: true,
-            isCurrent: true,
         });
 
         termId = term._id;

@@ -92,17 +92,11 @@ export function getAdvisingStudents(
 
     const query = params.toString();
 
-    return apiRequest(
-        `/advisors/advising-students${query ? `?${query}` : ""}`,
-    );
+    return apiRequest(`/advisors/advising-students${query ? `?${query}` : ""}`);
 }
 
-export function getAdvisingStudent(
-    studentId: string,
-): Promise<AdvisingStudentDetails> {
-    return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(studentId)}`,
-    );
+export function getAdvisingStudent(studentId: string): Promise<AdvisingStudentDetails> {
+    return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}`);
 }
 
 export interface Advisor {
@@ -131,9 +125,7 @@ export interface SchedulingPreferences {
 export function getAdvisingStudentPreferences(
     studentId: string,
 ): Promise<SchedulingPreferences | null> {
-    return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`,
-    );
+    return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`);
 }
 
 export interface MandatoryCourseCandidate {
@@ -142,6 +134,7 @@ export interface MandatoryCourseCandidate {
     courseName: string;
     creditHours: number;
     status: "failed" | "unattended";
+    hasPendingRemovalRequest?: boolean;
 }
 
 // Req 61: failed and unattended courses as mandatory-course candidates
@@ -151,6 +144,24 @@ export function getMandatoryCourseCandidates(
     return apiRequest(
         `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses`,
     );
+}
+
+export async function requestMandatoryCourseRemoval(
+    studentId: string,
+    payload: {
+        courseId: string;
+        reason: string;
+        explanation?: string;
+        otherReason?: string;
+    },
+): Promise<void> {
+   await apiRequest(
+    `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-course-removal-requests`,
+    {
+        method: "POST",
+        body: payload,
+    },
+);
 }
 
 export interface AcademicHistoryCompletedCourse {
@@ -206,9 +217,7 @@ export interface AdvisingStudentHistoryListItem {
     completedHours: number | null;
 }
 
-export function getAdvisingStudentsForHistory(): Promise<
-    AdvisingStudentHistoryListItem[]
-> {
+export function getAdvisingStudentsForHistory(): Promise<AdvisingStudentHistoryListItem[]> {
     return apiRequest("/advisors/advising-history");
 }
 
@@ -249,14 +258,10 @@ export function getAdvisingStudentTranscript(
     studentId: string,
     academicYear?: string,
 ): Promise<AdvisingStudentTranscript> {
-    const query = academicYear
-        ? `?academicYear=${encodeURIComponent(academicYear)}`
-        : "";
+    const query = academicYear ? `?academicYear=${encodeURIComponent(academicYear)}` : "";
 
     return apiRequest(
-        `/advisors/advising-students/${encodeURIComponent(
-            studentId,
-        )}/transcript${query}`,
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/transcript${query}`,
     );
 }
 
@@ -294,4 +299,31 @@ export async function downloadAdvisingStudentTranscriptPdf(
     link.click();
     link.remove();
     URL.revokeObjectURL(url);
+}
+export interface MandatoryCourseRemovalRequestDetails {
+    id: string;
+    course: {
+        courseId: string;
+        courseCode: string;
+        courseName: string;
+    };
+    reason:
+        | "FIRST_MAKEUP_ELIGIBILITY"
+        | "SECOND_MAKEUP_ELIGIBILITY"
+        | "CREDIT_HOUR_DEFERRAL"
+        | "RESTRICTED_COURSE_PAIR"
+        | "OTHER";
+    explanation: string;
+    status: "Pending" | "Approved" | "Rejected";
+    createdAt: string;
+}
+
+export function getMandatoryCourseRemovalRequest(
+    studentId: string,
+    courseId: string,
+): Promise<MandatoryCourseRemovalRequestDetails> {
+    return apiRequest(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}` +
+        `/mandatory-course-removal-requests/${encodeURIComponent(courseId)}`,
+    );
 }

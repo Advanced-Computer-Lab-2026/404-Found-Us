@@ -12,20 +12,23 @@ import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
 import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
 import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
+import DraftSchedulePage from "./pages/DraftSchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
 import { TranscriptPage } from "./pages/TranscriptPage.tsx";
+import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
+import { OpenSwapRequestsPage } from "./pages/OpenSwapRequestsPage.tsx";
+import { MySwapRequestsPage } from "./pages/MySwapRequestsPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
 import { MyAdvisorPage } from "./pages/MyAdvisorPage.tsx";
 import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
 import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
-import { StudentDetailsPage as AdvisingStudentDetailsPage } from "./pages/AdvisingStudentDetailsPage.tsx";
 import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
 import { UserManagement } from "./components/UserManagement.tsx";
 import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
@@ -36,6 +39,9 @@ import { ExtraHoursRequestPage } from "./pages/ExtraHoursRequestPage.tsx";
 import { CoordinatorExtraHoursRequestsPage } from "./pages/CoordinatorExtraHoursRequestsPage.tsx";
 import { FinancialRecordsPage } from "./pages/FinancialRecordsPage.tsx";
 import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
+import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
+import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
+import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -60,11 +66,7 @@ export function App() {
                     <Route path="/user-management" element={<UserManagement />} />
                     <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
                     <Route path="/courses" element={<CourseCataloguePage />} />
-
-                    <Route
-                        path="/advising-students/:studentId"
-                        element={<AdvisingStudentDetailsPage />}
-                    />
+                    <Route path="/advising-students/:studentId" element={<StudentDetailsPage />} />
                     <Route
                         path="/advising-students/:studentId/academic-history"
                         element={<AcademicHistoryPage />}
@@ -78,7 +80,10 @@ export function App() {
                         path="/advising-students/:studentId/transcript"
                         element={<TranscriptPage />}
                     />
-
+                    <Route
+                        path="/advising-students/:studentId/graduation-plan"
+                        element={<GraduationPlanPage />}
+                    />
                     <Route path="/schedule" element={<SchedulePage />} />
 
                     <Route
@@ -99,7 +104,13 @@ export function App() {
 />
 
     
+                    <Route
+                        path="/advising-students/:studentId/draft-schedule"
+                        element={<DraftSchedulePage />}
+                    />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
+                    <Route path="/available-swaps" element={<OpenSwapRequestsPage />} />
+                    <Route path="/my-swap-requests" element={<MySwapRequestsPage />} />
                     <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
@@ -108,11 +119,9 @@ export function App() {
                     <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
 
                     <Route path="/advisors" element={<AdvisorsPage />} />
-                    <Route
-                        path="/advisor-assignments"
-                        element={<AdvisorAssignmentPage />}
-                    />
+                    <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                    <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
 
@@ -120,10 +129,16 @@ export function App() {
                         path="/advising-students/:studentId/advising-schedule/courses"
                         element={<AdvisingCourseSelectionPage />}
                     />
-                    <Route path="/advising-students/:studentId/advising-schedule/slots" element={<SchedulePage slotSelection />} />
                     <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                    <Route
+                        path="/advising-students/:studentId/advising-schedule/slots"
+                        element={<AdvisingSlotSelectionPage />}
+                    />
+                    <Route
+                        path="/advising-students/:studentId/advising-schedule/review"
+                        element={<AdvisingScheduleReviewPage />}
+                    />
                 </Route>
-                
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>

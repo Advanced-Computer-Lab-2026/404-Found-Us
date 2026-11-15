@@ -53,7 +53,6 @@ describe("Requirement 59 student overview", () => {
             season: "Winter",
             academicYear: "2026/2027",
             isActive: true,
-            isCurrent: true,
         });
         const courses = [];
         for (const code of [

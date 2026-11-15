@@ -29,9 +29,7 @@ export function SwapRequestsPage() {
     }, []);
 
     if (user?.role !== "Advisor" && user?.role !== "Coordinator") {
-        return (
-            <Alert color="red">Only advisors and coordinators can review swap requests.</Alert>
-        );
+        return <Alert color="red">Only advisors and coordinators can review swap requests.</Alert>;
     }
 
     return (
@@ -58,7 +56,7 @@ export function SwapRequestsPage() {
                             <Table.Tr>
                                 <Table.Th>Student</Table.Th>
                                 <Table.Th>From</Table.Th>
-                                <Table.Th>To</Table.Th>
+                                <Table.Th>Requested groups</Table.Th>
                                 <Table.Th>Courses</Table.Th>
                             </Table.Tr>
                         </Table.Thead>
@@ -66,13 +64,24 @@ export function SwapRequestsPage() {
                             {requests.map((request) => (
                                 <Table.Tr key={request.id}>
                                     <Table.Td>
-                                        <Text fw={600}>{request.student?.fullName ?? "Student"}</Text>
+                                        <Text fw={600}>
+                                            {request.student?.fullName ?? "Student"}
+                                        </Text>
                                         <Text fz={13} c="dimmed">
                                             {request.student?.studentId ?? request.student?.email}
                                         </Text>
                                     </Table.Td>
                                     <Table.Td>{request.fromGroup}</Table.Td>
-                                    <Table.Td>{request.toGroup}</Table.Td>
+                                    <Table.Td>
+                                        {(request.desiredGroups?.length
+                                            ? request.desiredGroups
+                                            : [request.toGroup]
+                                        ).map((group) => (
+                                            <Badge key={group} variant="light" color="brand" mr={6}>
+                                                {group}
+                                            </Badge>
+                                        ))}
+                                    </Table.Td>
                                     <Table.Td>
                                         {request.courseCodes.map((code) => (
                                             <Badge key={code} variant="light" mr={6}>

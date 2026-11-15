@@ -1,3 +1,4 @@
+import { releaseSlot } from "./advisingSlots.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -128,6 +129,7 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 addedAt: new Date(),
             };
         }
+        const previousSlots = [...draft.selectedSlots];
         draft.selectedSlots = [];
         draft.version += 1;
         draft.lastEditedBy = req.user!._id;
@@ -166,6 +168,7 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                     409,
                     "The draft changed. Refresh before switching schedule type.",
                 );
+            for (const slot of previousSlots) await releaseSlot(slot.offering, slot.slotId, session);
             if (weekly) {
                 weekly.registeredCourses = [];
                 weekly.meetings = [];

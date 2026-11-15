@@ -1265,7 +1265,7 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
         };
     }
 
-    const term = await AcademicTerm.findOne({ isCurrent: true });
+    const term = await getActiveTerm();
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }

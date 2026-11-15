@@ -13,6 +13,7 @@ export const SESSION_TYPES = ["lecture", "tutorial", "lab"] as const;
 export type SessionType = (typeof SESSION_TYPES)[number];
 
 export const WEEK_DAYS = [
+    "Saturday",
     "Sunday",
     "Monday",
     "Tuesday",
@@ -24,7 +25,14 @@ export const WEEK_DAYS = [
 export type WeekDay = (typeof WEEK_DAYS)[number];
 
 // GUC teaching week. Empty days in this list are shown as days off.
-export const TEACHING_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
+export const TEACHING_DAYS = [
+    "Saturday",
+    "Sunday",
+    "Monday",
+    "Tuesday",
+    "Wednesday",
+    "Thursday",
+] as const;
 
 export const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/;
 

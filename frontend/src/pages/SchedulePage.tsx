@@ -31,6 +31,7 @@ import {
     UnmetPreferencesAlert,
 } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
+import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 
@@ -64,9 +65,6 @@ function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
 }
 
-function MandatoryCoursesLink({ studentId }: { studentId: string }) {
-    return <Button component={Link} to={`/advising-students/${encodeURIComponent(studentId)}/advising-schedule/courses`} variant="light">Review mandatory courses</Button>;
-}
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -285,7 +283,7 @@ function ScheduleResult({
         return (
             <Stack gap={24}>
                 {showMandatoryCourses && studentId && (
-                    <MandatoryCoursesLink studentId={studentId} />
+                    <MandatoryCoursesCard studentId={studentId} layout="table" />
                 )}
 
                 <Paper radius="xl" p={32}>
@@ -322,7 +320,6 @@ function ScheduleResult({
             </Stack>
         );
     }
-
 
     if (changeRequestSent) {
         return (
@@ -362,7 +359,9 @@ function ScheduleResult({
                     scheduledCodes={[
                         ...new Set([
                             ...schedule.meetings.map((meeting) => meeting.courseCode),
-                            ...(schedule.requiredSessions ?? []).map((session) => session.courseCode),
+                            ...(schedule.requiredSessions ?? []).map(
+                                (session) => session.courseCode,
+                            ),
                         ]),
                     ]}
                     canAdd
@@ -509,7 +508,7 @@ function ScheduleResult({
                         <Box id="printable-schedule">
                             <Stack gap={24}>
                                 {showMandatoryCourses && studentId && (
-                                    <MandatoryCoursesLink studentId={studentId} />
+                                    <MandatoryCoursesCard studentId={studentId} layout="table" />
                                 )}
 
                                 {calendarCard}
@@ -541,7 +540,7 @@ function ScheduleResult({
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
                                     {showMandatoryCourses && studentId && (
-                                        <MandatoryCoursesLink studentId={studentId} />
+                                        <MandatoryCoursesCard studentId={studentId} layout="table" />
                                     )}
                                 </Grid.Col>
 

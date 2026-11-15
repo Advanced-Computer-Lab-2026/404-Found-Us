@@ -1,3 +1,4 @@
+import { releaseSlot } from "../advising_schedule/advisingSlots.js";
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -189,6 +190,14 @@ if (!stillPending) {
 }
                 // Approval also removes the course from unprocessed draft schedules.
                 if (decision === "approve") {
+                    const affectedDrafts = await AdvisingSchedule.find({
+                        studentId:updated.student,status:{$in:["draft","ready_for_review"]},
+                        "mandatoryCourses.course":updated.course,
+                    }).session(session);
+                    for(const draft of affectedDrafts) {
+                        for(const slot of draft.selectedSlots.filter(slot=>String(slot.course)===String(updated.course)))
+                            await releaseSlot(slot.offering,slot.slotId,session);
+                    }
                     await AdvisingSchedule.updateMany(
                         {
                             studentId: updated.student,

@@ -20,8 +20,7 @@ export async function studentOverview(user: UserDocument) {
         creditAllowanceError = error instanceof Error ? error.message : "Allowance unavailable";
     }
     const term =
-        (await AcademicTerm.findOne({ isActive: true, isCurrent: true })) ??
-        (await AcademicTerm.findOne({ isActive: true }));
+        await AcademicTerm.findOne({ isActive: true });
     const [draft, weekly, requests, grant] = term
         ? await Promise.all([
               AdvisingSchedule.findOne({ studentId: user._id, termId: term._id }),

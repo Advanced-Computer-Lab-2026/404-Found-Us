@@ -1,3 +1,4 @@
+import { releaseSlot } from "../advising_schedule/advisingSlots.js";
 import mongoose from "mongoose";
 import { PaymentRecord, DeferredCharge, StudentInstallment } from "./PaymentRecord.js";
 import { PaymentError } from "./payment.service.js";
@@ -82,6 +83,8 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
             );
             if (draft.bachelorProject && ids.includes(String(draft.bachelorProject.course)))
                 draft.bachelorProject = null;
+            for (const slot of draft.selectedSlots.filter(slot=>ids.includes(String(slot.course))))
+                await releaseSlot(slot.offering,slot.slotId,session);
             draft.selectedSlots = draft.selectedSlots.filter(
                 (line) => !ids.includes(String(line.course)),
             );

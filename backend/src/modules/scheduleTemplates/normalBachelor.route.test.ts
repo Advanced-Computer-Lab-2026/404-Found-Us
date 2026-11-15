@@ -47,7 +47,6 @@ describe("Normal student bachelor assignment", () => {
             season: "Spring",
             academicYear: "2026/2027",
             isActive: true,
-            isCurrent: true,
         });
         for (const code of ["AS 102", "SM 101", "CPS 402", "RPW 401"])
             english.push(
@@ -143,6 +142,11 @@ describe("Normal student bachelor assignment", () => {
                 workflow: { status: "Schedule Assigned" },
             },
         });
+        for (const allocation of templates[0]!.allocatedSlots) {
+            await CourseOffering.updateOne({_id: allocation.offeringId},
+                {$inc: {"slots.$[slot].assignedCount": 1}},
+                {arrayFilters: [{"slot.id": allocation.slotId}]});
+        }
         for (const course of english)
             await AcademicRecord.create({
                 student: student._id,
@@ -306,6 +310,24 @@ describe("Normal student bachelor assignment", () => {
                 scheduleId: String(templates[1]!._id),
             })
             .expect(409);
+    });
+    it("checks seats at settlement and rolls back the wallet and previous reservation when full", async () => {
+        const f = await fixture();
+        const id = await requestPlan(f);
+        await approve(id);
+        const allocation = templates[2]!.allocatedSlots[1]!;
+        const offering = await CourseOffering.findById(allocation.offeringId);
+        const slot = offering!.slots.find(s=>String(s.id)===String(allocation.slotId))!;
+        const before = slot.assignedCount;
+        await CourseOffering.updateOne({_id:offering!._id},{$set:{"slots.$[slot].maxCapacity":before}},{arrayFilters:[{"slot.id":slot.id}]});
+        await f.agent.post(`/api/payments/${id}/settle`).send({method:"Wallet"}).expect(409);
+        expect((await User.findById(f.student._id))!.student!.walletBalance).toBe(10000);
+        expect(await PaymentRecord.countDocuments({request:id})).toBe(0);
+        expect(String((await User.findById(f.student._id))!.student!.assignedScheduleId)).toBe(String(templates[0]!._id));
+        await CourseOffering.updateOne({_id:offering!._id},{$set:{"slots.$[slot].maxCapacity":100}},{arrayFilters:[{"slot.id":slot.id}]});
+        await f.agent.post(`/api/payments/${id}/settle`).send({method:"Wallet"}).expect(200);
+        const saved=await CourseOffering.findById(offering!._id);
+        expect(saved!.slots.find(s=>String(s.id)===String(slot.id))!.assignedCount).toBe(before+1);
     });
     it("rejects template changes and insufficient funds without replacing the old schedule", async () => {
         const f = await fixture(100);
