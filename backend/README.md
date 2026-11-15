@@ -79,9 +79,11 @@ Normal and advising students can connect a Google account and sync their process
 
 ## Stripe Sandbox Payments
 
-Extra-hours payments by card use Stripe Checkout in **test mode** (Req 91). The webhook is `POST /api/payments/webhook`; if one is missed, the Wallet & payments page's status refresh asks Stripe for the session and settles from it. No card data touches this app, and live keys (`sk_live_…`) are refused. To enable it:
+Extra-hours payments (Req 88–97) are settled from **Wallet & payments** (`/wallet`) by wallet, by card through Stripe Checkout in **test mode**, or by adding the amount to the next installment. Card details are entered only on Stripe's hosted page and never reach this app, and live keys (`sk_live_…`) are refused.
 
-1. Set `STRIPE_SECRET_KEY` (a `sk_test_…` or `rk_test_…` key) and `STRIPE_WEBHOOK_SECRET` in `.env`, as described in `.env.example`, then restart the server.
+### Setup
+
+1. Set `STRIPE_SECRET_KEY` (a `sk_test_…` or `rk_test_…` key) and `STRIPE_WEBHOOK_SECRET` in `backend/.env`, as described in `.env.example`, then restart the server. Without both, the Stripe option is disabled and the page says checkout is awaiting sandbox configuration.
 2. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login` once.
 3. In a separate terminal, keep the webhook forwarder running while you test card payments. Start it **before** paying, because Stripe does not replay missed events:
 
@@ -89,13 +91,59 @@ Extra-hours payments by card use Stripe Checkout in **test mode** (Req 91). The 
 stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed --forward-to localhost:5000/api/payments/webhook
 ```
 
-It prints `Your webhook signing secret is whsec_…`. That value must match `STRIPE_WEBHOOK_SECRET`. Use the test card `4242 4242 4242 4242` (any future expiry and CVC), or `4000 0000 0000 0002` for a declined card.
+It prints `Your webhook signing secret is whsec_…`. That value must match `STRIPE_WEBHOOK_SECRET`; it stays the same between runs on the same machine. If you change it, restart the backend.
 
-To make every Approved extra-hours request payable again while testing (revokes the activated hours and courses, deletes its payment and deferred-charge records and wallet ledger entries, and clears settlement):
+### How a card payment is confirmed
+
+- The app creates a Stripe Checkout Session for the approved amount (taken from the server, never from the browser) and redirects to Stripe.
+- Stripe calls `POST /api/payments/webhook`. The body is verified with the webhook secret, then the payment is marked Paid and the approved courses are added to the student's draft.
+- If a webhook is missed (for example `stripe listen` was not running), the page's payment-status refresh (`POST /api/payments/reconcile`) asks Stripe for the session and settles from the real state. Redirect parameters are never trusted.
+- An abandoned checkout stays `Pending` until the Stripe session expires (30 minutes), then becomes `Cancelled`. A failed or cancelled payment can be retried from the page.
+
+### Test cards
+
+Use any future expiry date, any 3-digit CVC and any postal code.
+
+| Card | Result |
+| --- | --- |
+| `4242 4242 4242 4242` | Payment succeeds |
+| `4000 0000 0000 0002` | Declined on purpose: Stripe shows "card declined" and you stay on its page |
+| `4000 0000 0000 9995` | Declined on purpose: insufficient funds |
+
+The two decline cards are meant to fail on Stripe's side. The payment stays `Pending` in the app, with no money taken, until you retry with a working card or the session expires.
+
+More cards are listed in the [Stripe testing docs](https://docs.stripe.com/testing).
+
+### Seeded data for testing
+
+`npm run seed` (from `backend/`) gives `advising1@student.guc.edu.eg` (password `Password123!`) everything the payment flow needs, via `src/seed/extraHoursPayments.seed.ts`:
+
+- an editable course-selection draft in the active term, sized so the approved request lands exactly 3 hours over the credit allowance (payment re-checks this)
+- one **Approved** request (`Awaiting Payment Choice`, 3 extra hours at EGP 800 = EGP 2,400), plus one Pending and one Rejected request
+- one upcoming unpaid installment, so deferral works
+- a wallet balance of about EGP 5,060
+
+Only this student's extra-hours, payment and draft data is reset on each seed. The seed may still end with the unrelated `seedStandardSchedules` error (issue #65); the payment data is created before that step.
+
+Only one request can be paid at a time: paying changes the draft, so a second approved request would be rejected as out of date. Reset between tests (below).
+
+### Reset payments between tests
+
+To make every Approved extra-hours request payable again:
 
 ```bash
 npm run reset:payments -w backend
 ```
+
+(or `npm run reset:payments` from `backend/`). For each Approved request it revokes the activated hours and courses, deletes the payment and deferred-charge records and their wallet ledger entries, and puts the request back to `Awaiting Payment Choice`. A wallet payment is refunded to the balance. A Stripe test charge cannot be refunded here, but it is a sandbox charge and the wallet is left as if it never happened.
+
+### Things to try
+
+1. **Wallet:** Pay now → Wallet. The request becomes Paid and the wallet drops by the amount.
+2. **Card:** Pay now → Stripe, pay with `4242 4242 4242 4242`. The history shows a Stripe payment as Paid.
+3. **Decline and retry:** use `4000 0000 0000 0002`, then retry with the success card.
+4. **Deferral:** choose the installment option and confirm. The installment card shows the outstanding extra-hours charge, the history shows it as Deferred, and nothing is charged to the wallet or Stripe.
+5. **Documents:** download the receipt for a paid request. The deferred confirmation must not be labelled a paid receipt.
 
 ## Tests
 
