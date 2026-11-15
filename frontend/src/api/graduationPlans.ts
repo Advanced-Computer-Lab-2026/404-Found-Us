@@ -82,6 +82,53 @@ export interface Placement {
     termKey: string | null;
 }
 
+/** Badge text and color for a stored plan's status, everywhere it is shown. */
+export function planStatusBadge(status: SavedPlan["status"] | string): { label: string; color: string } {
+    switch (status) {
+        case "draft":
+            return { label: "Draft", color: "orange" };
+        case "submitted":
+            return { label: "Awaiting decision", color: "brand" };
+        default:
+            return { label: status.charAt(0).toUpperCase() + status.slice(1), color: "gray" };
+    }
+}
+
+export interface PlanPerson {
+    id: string;
+    fullName: string;
+    email: string;
+}
+
+/** Req 110: a submitted plan in the Advisor's or Coordinator's list. */
+export interface SubmittedPlanSummary {
+    id: string;
+    status: SavedPlan["status"];
+    submittedAt: string | null;
+    student: (PlanStudent & { email: string }) | null;
+    advisor: PlanPerson | null;
+    failedCourses: number | null;
+    failedCredits: number | null;
+}
+
+/** Req 110: one submitted plan, exactly as it was submitted. */
+export interface SubmittedPlanResponse {
+    id: string;
+    student: PlanStudent | null;
+    advisor: PlanPerson | null;
+    saved: SavedPlan;
+    plan: GraduationPlan;
+}
+
+/** Advisors get the plans they submitted; Coordinators get every submitted plan. */
+export function getSubmittedGraduationPlans(): Promise<SubmittedPlanSummary[]> {
+    return apiRequest("/graduation-plans/submitted");
+}
+
+export function getSubmittedGraduationPlan(planId: string): Promise<SubmittedPlanResponse> {
+    return apiRequest(`/graduation-plans/submitted/${encodeURIComponent(planId)}`);
+}
+
 /** One of the advisor's 8th-semester students, as listed on the Graduation plans page. */
 export interface PlanListStudent {
     studentId: string;

@@ -33,12 +33,16 @@ import { useAuth } from "../context/AuthContext.tsx";
 import {
     deleteGraduationPlan,
     getGraduationPlan,
+    getSubmittedGraduationPlan,
     placementsOf,
+    planStatusBadge,
     previewGraduationPlan,
     saveGraduationPlan,
     submitGraduationPlan,
     type GraduationPlan,
     type GraduationPlanResponse,
+    type PlanPerson,
+    type PlanStudent,
     type SavedPlan,
     type PlanTerm,
     type PlannedCourse,
@@ -360,14 +364,27 @@ function UnassignedPanel({
     );
 }
 
-/** Req 103: an advisor places every remaining course in the next three terms. */
+/** The page's data: an advisor's own plan, or a submitted plan opened by id (Req 110). */
+type PlanView = Omit<GraduationPlanResponse, "student"> & {
+    student: PlanStudent | null;
+    advisor?: PlanPerson | null;
+};
+
+/**
+ * Req 103-107: an advisor places every failed course in the next three terms.
+ * Opened as /graduation-plans/submitted/:planId it is a read-only view of a
+ * submitted plan, for its Advisor or any Coordinator (Req 110).
+ */
 export function GraduationPlanPage() {
-    const { studentId = "" } = useParams();
+    const { studentId = "", planId } = useParams();
+    const viewingSubmitted = planId !== undefined;
     const navigate = useNavigate();
     const { user } = useAuth();
-    const allowed = user?.role === "Advisor";
+    const allowed = viewingSubmitted
+        ? user?.role === "Advisor" || user?.role === "Coordinator"
+        : user?.role === "Advisor";
 
-    const [data, setData] = useState<GraduationPlanResponse | null>(null);
+    const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
@@ -427,7 +444,7 @@ export function GraduationPlanPage() {
         }
     }
 
-    function apply(response: GraduationPlanResponse) {
+    function apply(response: PlanView) {
         setData(response);
         showWarnings(response.plan);
     }
@@ -435,7 +452,10 @@ export function GraduationPlanPage() {
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
-        getGraduationPlan(studentId)
+        const load: Promise<PlanView> = viewingSubmitted
+            ? getSubmittedGraduationPlan(planId)
+            : getGraduationPlan(studentId);
+        load
             .then((response) => {
                 if (cancelled) return;
                 setSaved(response.saved ?? null);
@@ -449,7 +469,7 @@ export function GraduationPlanPage() {
         };
         // apply only touches state setters and refs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allowed, studentId]);
+    }, [allowed, studentId, planId]);
 
     async function run(action: () => Promise<void>) {
         setBusy(true);
@@ -540,12 +560,17 @@ export function GraduationPlanPage() {
         });
     }
 
-    const readOnly = saved?.status === "submitted";
+    // Anything past a draft (submitted, and later decided) is read-only.
+    const readOnly = viewingSubmitted || (saved !== null && saved.status !== "draft");
     const plan = data?.plan;
+    const student = data?.student;
+    const backTo = viewingSubmitted
+        ? { path: "/graduation-plans/submitted", label: "Submitted plans" }
+        : { path: "/graduation-plans", label: "Graduation plans" };
     const status = !plan
         ? null
         : readOnly
-          ? { label: "Submitted", color: "brand" }
+          ? planStatusBadge(saved?.status ?? "submitted")
           : plan.violations.length > 0
           ? { label: "Has problems", color: "red" }
           : plan.complete
@@ -560,23 +585,36 @@ export function GraduationPlanPage() {
                     color="brand"
                     size="compact-md"
                     leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate("/graduation-plans")}
+                    onClick={() => navigate(backTo.path)}
                     styles={{ root: { paddingLeft: 0 } }}
                 >
-                    Graduation plans
+                    {backTo.label}
                 </Button>
             </Box>
 
             <AppHeader
                 title="Graduation plan"
                 subtitle={
-                    data
-                        ? `${data.student.fullName} · ${data.student.studentId} · ${data.student.major} semester ${data.student.currentSemester}`
+                    student
+                        ? [
+                              student.fullName,
+                              student.studentId,
+                              `${student.major} semester ${student.currentSemester}`,
+                              data?.advisor ? `Advisor: ${data.advisor.fullName}` : null,
+                          ]
+                              .filter(Boolean)
+                              .join(" · ")
                         : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
-            {!allowed && <Alert color="red">Only advisors can create graduation plans.</Alert>}
+            {!allowed && (
+                <Alert color="red">
+                    {viewingSubmitted
+                        ? "Only advisors and coordinators can view submitted graduation plans."
+                        : "Only advisors can create graduation plans."}
+                </Alert>
+            )}
             {error && <Alert color="red">{error}</Alert>}
             {notice && (
                 <Alert
@@ -689,8 +727,9 @@ export function GraduationPlanPage() {
 
                     {readOnly && (
                         <Alert color="brand" radius="lg" icon={<IconLock size={20} />}>
-                            This plan was submitted and is read-only while it awaits the
-                            coordinator's decision.
+                            {saved?.status === "submitted"
+                                ? "This plan was submitted and is read-only while it awaits the coordinator's decision."
+                                : "This plan was submitted and is read-only."}
                         </Alert>
                     )}
 

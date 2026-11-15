@@ -123,6 +123,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
     { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
+    // Req 110: every submitted graduation plan and its status
+    { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },

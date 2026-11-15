@@ -523,4 +523,85 @@ describe("Graduation plans (Req 103)", () => {
         const coordinator = await login("plan.coordinator@guc.edu.eg");
         expect((await coordinator.get("/api/graduation-plans/students")).status).toBe(403);
     });
+
+    describe("viewing submitted plans (Req 110)", () => {
+        // By now: STUDENT_ID has a private draft and READY_ID a submitted plan,
+        // both by plan.advisor. Another advisor's submitted plan is added here.
+        let otherPlanId = "";
+
+        beforeAll(async () => {
+            const other = await User.findOne({ email: "plan.advisor2@guc.edu.eg" });
+            const junior = await User.findOne({ "student.studentId": "61-77002" });
+            const plan = await GraduationPlan.create({
+                studentId: junior!._id,
+                advisorId: other!._id,
+                status: "submitted",
+                submittedAt: new Date(Date.now() + 60_000),
+                submittedPlan: { summary: { remainingCourses: 2, remainingCredits: 8 } },
+            });
+            otherPlanId = plan._id.toString();
+        });
+
+        const ids = (body: { student: { studentId: string } }[]) => body.map((p) => p.student.studentId);
+
+        it("shows an Advisor only the plans they submitted, never a draft", async () => {
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            const res = await advisor.get("/api/graduation-plans/submitted");
+            expect(res.status).toBe(200);
+            expect(ids(res.body)).toEqual([READY_ID]);
+            expect(res.body[0]).toMatchObject({
+                status: "submitted",
+                advisor: { fullName: "plan.advisor@guc.edu.eg" },
+                failedCourses: 1,
+            });
+
+            const other = await login("plan.advisor2@guc.edu.eg");
+            expect(ids((await other.get("/api/graduation-plans/submitted")).body)).toEqual(["61-77002"]);
+        });
+
+        it("shows a Coordinator every submitted plan, newest first, and no drafts", async () => {
+            const coordinator = await login("plan.coordinator@guc.edu.eg");
+            const res = await coordinator.get("/api/graduation-plans/submitted");
+            expect(res.status).toBe(200);
+            expect(ids(res.body)).toEqual(["61-77002", READY_ID]);
+            expect(ids(res.body)).not.toContain(STUDENT_ID);
+        });
+
+        it("opens a submitted plan read-only for whoever may see it", async () => {
+            const coordinator = await login("plan.coordinator@guc.edu.eg");
+            const list = await coordinator.get("/api/graduation-plans/submitted");
+            const readyId = list.body.find((p: { student: { studentId: string } }) => p.student.studentId === READY_ID).id;
+
+            const opened = await coordinator.get(`/api/graduation-plans/submitted/${readyId}`);
+            expect(opened.status).toBe(200);
+            expect(opened.body.saved.status).toBe("submitted");
+            expect(opened.body.advisor.fullName).toBe("plan.advisor@guc.edu.eg");
+            expect(opened.body.plan.terms[0].courses.map((c: { courseCode: string }) => c.courseCode)).toEqual([
+                "DMET 801",
+            ]);
+
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            expect((await advisor.get(`/api/graduation-plans/submitted/${readyId}`)).status).toBe(200);
+            // Another advisor's plan is not theirs to see.
+            expect((await advisor.get(`/api/graduation-plans/submitted/${otherPlanId}`)).status).toBe(404);
+        });
+
+        it("keeps drafts private: no one opens one as a submitted plan", async () => {
+            const owner = await User.findOne({ "student.studentId": STUDENT_ID });
+            const draft = await GraduationPlan.findOne({ studentId: owner!._id, status: "draft" });
+            const path = `/api/graduation-plans/submitted/${draft!._id.toString()}`;
+
+            const coordinator = await login("plan.coordinator@guc.edu.eg");
+            expect((await coordinator.get(path)).status).toBe(404);
+            const advisor = await login("plan.advisor@guc.edu.eg");
+            expect((await advisor.get(path)).status).toBe(404);
+            expect((await coordinator.get("/api/graduation-plans/submitted/not-an-id")).status).toBe(404);
+        });
+
+        it("is for advisors and coordinators only", async () => {
+            const student = await login("plan.student@student.guc.edu.eg");
+            expect((await student.get("/api/graduation-plans/submitted")).status).toBe(403);
+            expect((await request(app).get("/api/graduation-plans/submitted")).status).toBe(401);
+        });
+    });
 });

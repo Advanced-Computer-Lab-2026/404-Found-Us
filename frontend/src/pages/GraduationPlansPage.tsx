@@ -14,16 +14,19 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { GraduationPlanTabs } from "../components/GraduationPlanTabs.tsx";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-import { getGraduationPlanStudents, type PlanListStudent } from "../api/graduationPlans.ts";
+import {
+    getGraduationPlanStudents,
+    planStatusBadge,
+    type PlanListStudent,
+} from "../api/graduationPlans.ts";
 
 const COLUMNS = "minmax(220px, 2fr) 120px 140px minmax(160px, 1.2fr) 150px";
 
 function planStatus(student: PlanListStudent): { label: string; color: string } {
-    if (student.saved?.status === "submitted") return { label: "Submitted", color: "brand" };
-    if (student.saved?.status === "draft") return { label: "Draft", color: "orange" };
-    return { label: "Not started", color: "blue" };
+    return student.saved ? planStatusBadge(student.saved.status) : { label: "Not started", color: "blue" };
 }
 
 function actionLabel(student: PlanListStudent): string {
@@ -114,9 +117,12 @@ export function GraduationPlansPage() {
                             }}
                         />
 
-                        <Text fz={14} c="dimmed" ta="right">
-                            Showing {shown.length} of {students?.length ?? 0}
-                        </Text>
+                        <Flex justify="space-between" align="center" gap={12} wrap="wrap">
+                            <GraduationPlanTabs active="/graduation-plans" />
+                            <Text fz={14} c="dimmed">
+                                Showing {shown.length} of {students?.length ?? 0}
+                            </Text>
+                        </Flex>
 
                         <Box
                             style={{

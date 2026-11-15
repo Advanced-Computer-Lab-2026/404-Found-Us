@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
+import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { User } from "../users/User.js";
+import { User, type UserDocument } from "../users/User.js";
 import { GraduationPlan, type GraduationPlanDocument } from "./GraduationPlan.js";
 import {
     GRADUATION_PLAN_SEMESTER,
@@ -85,6 +86,125 @@ function findOwnPlan(context: PlanningContext, req: Request) {
         advisorId: req.user!._id,
     });
 }
+
+/**
+ * Req 110: which submitted plans the signed-in user may see. An Advisor sees
+ * the plans they submitted (even for a student since reassigned), a
+ * Coordinator sees every submitted plan. Drafts are never included: they stay
+ * private to their creating Advisor (Req 106). Null for any other role.
+ */
+function submittedPlansVisibleTo(req: Request): Record<string, unknown> | null {
+    const notDraft = { status: { $ne: "draft" } };
+    if (req.user?.role === "Coordinator") return notDraft;
+    if (req.user?.role === "Advisor") return { ...notDraft, advisorId: req.user._id };
+    return null;
+}
+
+function rejectUnlessAllowedToSeeSubmitted(req: Request, res: Response): Record<string, unknown> | null {
+    const scope = submittedPlansVisibleTo(req);
+    if (!scope) {
+        res.status(403).json({ error: "Only advisors and coordinators can view submitted graduation plans" });
+    }
+    return scope;
+}
+
+/** The plan's student and advisor, filled in from their user records. */
+type PlanParties = { studentId: UserDocument | null; advisorId: UserDocument | null };
+
+function presentPerson(user: UserDocument | null) {
+    if (!user) return null;
+    return { id: user._id.toString(), fullName: user.fullName, email: user.email };
+}
+
+function presentPlanStudent(user: UserDocument | null) {
+    if (!user?.student) return null;
+    return {
+        studentId: user.student.studentId,
+        fullName: user.fullName,
+        email: user.email,
+        major: user.student.major,
+        currentSemester: user.student.currentSemester,
+        gpa: user.student.gpa ?? null,
+        academicStanding: user.student.academicStanding,
+    };
+}
+
+/**
+ * GET /api/graduation-plans/submitted
+ *
+ * Req 110: submitted plans with their statuses, newest first.
+ */
+graduationPlanRouter.get("/submitted", requireAuth, async (req, res, next) => {
+    try {
+        const scope = rejectUnlessAllowedToSeeSubmitted(req, res);
+        if (!scope) return;
+
+        const plans = await GraduationPlan.find(scope)
+            .sort({ submittedAt: -1 })
+            .populate<PlanParties>([
+                { path: "studentId", select: "fullName email student" },
+                { path: "advisorId", select: "fullName email" },
+            ]);
+
+        res.json(
+            plans.map((plan) => {
+                const submitted = plan.submittedPlan as
+                    | { summary?: { remainingCourses: number; remainingCredits: number } }
+                    | undefined;
+                return {
+                    id: plan._id.toString(),
+                    status: plan.status,
+                    submittedAt: plan.submittedAt ?? null,
+                    student: presentPlanStudent(plan.studentId),
+                    advisor: presentPerson(plan.advisorId),
+                    failedCourses: submitted?.summary?.remainingCourses ?? null,
+                    failedCredits: submitted?.summary?.remainingCredits ?? null,
+                };
+            }),
+        );
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * GET /api/graduation-plans/submitted/:planId
+ *
+ * Req 110: one submitted plan, exactly as it was submitted, read-only. A
+ * draft answers 404 like a plan that does not exist, so it stays private.
+ */
+graduationPlanRouter.get("/submitted/:planId", requireAuth, async (req, res, next) => {
+    try {
+        const scope = rejectUnlessAllowedToSeeSubmitted(req, res);
+        if (!scope) return;
+
+        const planId = String(req.params.planId);
+        const plan = mongoose.isValidObjectId(planId)
+            ? await GraduationPlan.findOne({ ...scope, _id: planId }).populate<PlanParties>([
+                  { path: "studentId", select: "fullName email student" },
+                  { path: "advisorId", select: "fullName email" },
+              ])
+            : null;
+        if (!plan) {
+            res.status(404).json({ error: "Submitted graduation plan not found" });
+            return;
+        }
+
+        res.json({
+            id: plan._id.toString(),
+            student: presentPlanStudent(plan.studentId),
+            advisor: presentPerson(plan.advisorId),
+            saved: {
+                status: plan.status,
+                savedAt: plan.updatedAt,
+                submittedAt: plan.submittedAt ?? null,
+            },
+            plan: plan.submittedPlan,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 /**
  * GET /api/graduation-plans/students
