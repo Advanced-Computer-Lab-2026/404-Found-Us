@@ -42,7 +42,6 @@ interface NavItem {
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
-    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
@@ -52,6 +51,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
+    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
     { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
 ];

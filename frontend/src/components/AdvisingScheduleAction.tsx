@@ -71,10 +71,19 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
         setError(null);
 
         try {
-            setCreating(true);
-
             if (!state.schedule) {
+                setCreating(true);
                 await createAdvisingDraft(studentId, state.termId);
+                navigate(
+                    `/advising-students/${encodeURIComponent(studentId)}` +
+                        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
+                );
+                return;
+            }
+
+            if (state.schedule.status !== "draft") {
+                navigate(`/schedule?student=${encodeURIComponent(studentId)}`);
+                return;
             }
 
             navigate(

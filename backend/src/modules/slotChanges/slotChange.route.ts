@@ -134,75 +134,114 @@ slotChangeRouter.post("/", requireAuth, async (req, res, next) => {
             return;
         }
 
-        const term = await AcademicTerm.findOne({ isActive: true });
-        if (!term) {
-            res.status(404).json({ error: "No current academic term is configured" });
-            return;
-        }
+        const session = await mongoose.startSession();
+        let request: SlotChangeRequestDocument | undefined;
+        let student: UserDocument | undefined;
+        try {
+            await session.withTransaction(async () => {
+                const term = await AcademicTerm.findOne({ isActive: true }).session(session);
+                if (!term) {
+                    throw new SlotChangeRefusal(404, "No current academic term is configured");
+                }
 
-        const schedule = await StudentSchedule.findOne({
-            studentId: viewer._id,
-            termId: term._id,
-            kind: "advising",
-        });
-        if (!schedule || !isCompletedDraft(schedule)) {
-            res.status(409).json({
-                error: "Slot changes can only be requested while your schedule is Ready for Student Review",
+                const schedule = await StudentSchedule.findOne({
+                    studentId: viewer._id,
+                    termId: term._id,
+                    kind: "advising",
+                }).session(session);
+                if (!schedule || !isCompletedDraft(schedule)) {
+                    throw new SlotChangeRefusal(
+                        409,
+                        "Slot changes can only be requested while your schedule is Ready for Student Review",
+                    );
+                }
+
+                if (!isBeforeDeadline(term.advisingDeadline)) {
+                    throw new SlotChangeRefusal(403, "The advising deadline has passed");
+                }
+
+                const meeting = schedule.meetings.find(
+                    (item) =>
+                        item.courseCode === courseCode &&
+                        item.sessionType === sessionType &&
+                        item.day === day &&
+                        item.startTime === startTime,
+                );
+                if (!meeting) {
+                    throw new SlotChangeRefusal(400, "That slot is not on your schedule");
+                }
+
+                const duplicate = await SlotChangeRequest.exists({
+                    studentId: viewer._id,
+                    termId: term._id,
+                    status: "pending",
+                    courseCode,
+                    sessionType,
+                    "currentSlot.day": meeting.day,
+                    "currentSlot.startTime": meeting.startTime,
+                }).session(session);
+                if (duplicate) {
+                    throw new SlotChangeRefusal(
+                        409,
+                        "You already have a pending request for this slot",
+                    );
+                }
+
+                const guardedSchedule = await StudentSchedule.findOneAndUpdate(
+                    { _id: schedule._id, status: "ready_for_review" },
+                    { $inc: { __v: 1 } },
+                    { returnDocument: "after", session },
+                );
+                if (!guardedSchedule) {
+                    throw new SlotChangeRefusal(
+                        409,
+                        "Slot changes can only be requested while your schedule is Ready for Student Review",
+                    );
+                }
+
+                [request] = await SlotChangeRequest.create(
+                    [
+                        {
+                            studentId: viewer._id,
+                            termId: term._id,
+                            scheduleId: schedule._id,
+                            courseCode: meeting.courseCode,
+                            courseName: meeting.courseName,
+                            sessionType: meeting.sessionType,
+                            currentSlot: {
+                                groupNumber: meeting.groupNumber,
+                                day: meeting.day,
+                                startTime: meeting.startTime,
+                                endTime: meeting.endTime,
+                                location: meeting.location,
+                            },
+                            note: note || undefined,
+                            status: "pending",
+                        },
+                    ],
+                    { session },
+                );
+                const freshStudent = await User.findById(viewer._id).session(session);
+                if (!freshStudent) {
+                    throw new SlotChangeRefusal(404, "Advising student not found");
+                }
+                student = freshStudent;
             });
-            return;
+        } catch (error) {
+            if (error instanceof SlotChangeRefusal) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
+            throw error;
+        } finally {
+            await session.endSession();
         }
 
-        if (!isBeforeDeadline(term.advisingDeadline)) {
-            res.status(403).json({ error: "The advising deadline has passed" });
-            return;
+        if (!request || !student) {
+            throw new Error("Slot-change request transaction completed without a request");
         }
-
-        const meeting = schedule.meetings.find(
-            (item) =>
-                item.courseCode === courseCode &&
-                item.sessionType === sessionType &&
-                item.day === day &&
-                item.startTime === startTime,
-        );
-        if (!meeting) {
-            res.status(400).json({ error: "That slot is not on your schedule" });
-            return;
-        }
-
-        const duplicate = await SlotChangeRequest.exists({
-            studentId: viewer._id,
-            termId: term._id,
-            status: "pending",
-            courseCode,
-            sessionType,
-            "currentSlot.day": meeting.day,
-            "currentSlot.startTime": meeting.startTime,
-        });
-        if (duplicate) {
-            res.status(409).json({ error: "You already have a pending request for this slot" });
-            return;
-        }
-
-        const request = await SlotChangeRequest.create({
-            studentId: viewer._id,
-            termId: term._id,
-            scheduleId: schedule._id,
-            courseCode: meeting.courseCode,
-            courseName: meeting.courseName,
-            sessionType: meeting.sessionType,
-            currentSlot: {
-                groupNumber: meeting.groupNumber,
-                day: meeting.day,
-                startTime: meeting.startTime,
-                endTime: meeting.endTime,
-                location: meeting.location,
-            },
-            note: note || undefined,
-            status: "pending",
-        });
-
-        await syncPendingRequestType(viewer);
-        await notifySlotChangeStaff(viewer, request);
+        await syncPendingRequestType(student);
+        await notifySlotChangeStaff(student, request);
 
         res.status(201).json({ request: presentSlotChangeRequest(request) });
     } catch (error) {
