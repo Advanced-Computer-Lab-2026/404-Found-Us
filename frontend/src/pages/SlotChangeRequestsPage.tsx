@@ -1,25 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Center, Loader, Stack } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { SlotChangeRequestList } from "../components/SlotChangeRequestList.tsx";
 import { ApiError } from "../api/client.ts";
-import {
-    SLOT_CHANGE_STATUS_BADGES,
-    formatSlot,
-    getMySlotChangeRequests,
-    withdrawSlotChangeRequest,
-    type SlotChangeRequest,
-} from "../api/slotChanges.ts";
+import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
 function errorMessage(err: unknown): string {
@@ -31,7 +15,6 @@ export function SlotChangeRequestsPage() {
     const { user } = useAuth();
     const [requests, setRequests] = useState<SlotChangeRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [withdrawing, setWithdrawing] = useState<string | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -46,21 +29,6 @@ export function SlotChangeRequestsPage() {
             cancelled = true;
         };
     }, []);
-
-    async function handleWithdraw(id: string) {
-        setWithdrawing(id);
-        setError(null);
-        try {
-            const { request } = await withdrawSlotChangeRequest(id);
-            setRequests((current) =>
-                current ? current.map((item) => (item.id === id ? request : item)) : current,
-            );
-        } catch (err) {
-            setError(errorMessage(err));
-        } finally {
-            setWithdrawing(null);
-        }
-    }
 
     if (user?.role !== "Advising Student") {
         return <Alert color="red">Only advising students have slot-change requests.</Alert>;
@@ -78,68 +46,19 @@ export function SlotChangeRequestsPage() {
                     <Loader color="brand" />
                 </Center>
             )}
-            {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32}>
-                    <Text c="dimmed">
-                        You have not requested any slot changes. You can send one from My schedule
-                        while it is Ready for Student Review.
-                    </Text>
-                </Paper>
+            {requests && (
+                <SlotChangeRequestList
+                    requests={requests}
+                    onUpdated={(request) =>
+                        setRequests((current) =>
+                            current
+                                ? current.map((item) => (item.id === request.id ? request : item))
+                                : current,
+                        )
+                    }
+                    emptyText="You have not requested any slot changes. You can send one from My schedule while it is Ready for Student Review."
+                />
             )}
-            {requests?.map((request) => {
-                const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
-                return (
-                    <Paper key={request.id} radius="xl" p={24}>
-                        <Stack gap={10}>
-                            <Group justify="space-between" wrap="nowrap">
-                                <Box>
-                                    <Text fw={600}>
-                                        {request.courseCode} {request.sessionType}
-                                    </Text>
-                                    <Text fz={13} c="dimmed">
-                                        {request.courseName} · sent{" "}
-                                        {new Date(request.createdAt).toLocaleString()}
-                                    </Text>
-                                </Box>
-                                <Badge variant="light" color={badge.color}>
-                                    {badge.label}
-                                </Badge>
-                            </Group>
-
-                            <Text fz={14}>Current slot: {formatSlot(request.currentSlot)}</Text>
-                            {request.note && <Text fz={14}>Your note: {request.note}</Text>}
-
-                            {request.response && (
-                                <Alert color={badge.color} variant="light" title="Advisor response">
-                                    <Stack gap={4}>
-                                        {request.response.message && (
-                                            <Text fz={14}>{request.response.message}</Text>
-                                        )}
-                                        {request.response.replacementSlot && (
-                                            <Text fz={14}>
-                                                Replacement slot:{" "}
-                                                {formatSlot(request.response.replacementSlot)}
-                                            </Text>
-                                        )}
-                                    </Stack>
-                                </Alert>
-                            )}
-
-                            {request.status === "pending" && (
-                                <Button
-                                    variant="light"
-                                    color="red"
-                                    w="fit-content"
-                                    loading={withdrawing === request.id}
-                                    onClick={() => void handleWithdraw(request.id)}
-                                >
-                                    Withdraw request
-                                </Button>
-                            )}
-                        </Stack>
-                    </Paper>
-                );
-            })}
         </Stack>
     );
 }
