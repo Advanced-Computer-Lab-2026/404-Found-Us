@@ -25,6 +25,7 @@ import {
     seedCurrentTerm,
     seedStudentSchedules,
 } from "./schedule.seed.js";
+import { seedExtraHoursPayments } from "./extraHoursPayments.seed.js";
 import { seedStandardSchedules } from "./standardSchedule.seed.js";
 import { seedWallets } from "./wallet.seed.js";
 
@@ -585,6 +586,12 @@ async function main(): Promise<void> {
         await seedWallets({
             advisingStudentId: advising1._id,
             extraUserIds: [normal1._id, advising2._id, advising3._id],
+        });
+
+        await seedExtraHoursPayments({
+            studentId: advising1._id,
+            advisorId: advisor1._id,
+            termId,
         });
 
         await seedStandardSchedules(termId);

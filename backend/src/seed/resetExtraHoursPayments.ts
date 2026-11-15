@@ -17,7 +17,7 @@ interface ResetSummary {
 // Run with `npm run reset:payments`. For requests that were already paid or deferred it
 // first revokes the activated hours and courses (the same reversal the Coordinator uses),
 // then removes the payment and deferred-charge records and their wallet ledger entries,
-// and finally clears the settlement fields so the request is awaiting a payment choice.
+// and finally puts the request back to "Awaiting Payment Choice", the status approval gives it.
 // Stripe test charges cannot be refunded here; the wallet credit the reversal gives is
 // taken back so the balance ends where it would be if the card payment never happened.
 export async function resetApprovedPayments(): Promise<ResetSummary> {
@@ -76,8 +76,8 @@ export async function resetApprovedPayments(): Promise<ResetSummary> {
         await ExtraHoursRequest.updateOne(
             { _id: request._id },
             {
-                $set: { status: "Approved", settlementOption: "", settlementStatus: "" },
-                $unset: { paymentId: "", activatedAt: "", activationIssue: "" },
+                $set: { status: "Approved", settlementStatus: "Awaiting Payment Choice" },
+                $unset: { settlementOption: "", paymentId: "", activatedAt: "", activationIssue: "" },
             },
         );
         summary.requests += 1;
