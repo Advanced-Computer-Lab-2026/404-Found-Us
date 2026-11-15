@@ -37,6 +37,8 @@ import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingC
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
 import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
+import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
+
 export function App() {
     return (
         <AuthProvider>
@@ -114,7 +116,9 @@ export function App() {
                         path="/advising-students/:studentId/advising-schedule/review"
                         element={<AdvisingScheduleReviewPage />}
                     />
+                    <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                 </Route>
+                                    
 
                 <Route path="*" element={<Navigate to="/login" replace />} />
             </Routes>
