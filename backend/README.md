@@ -117,16 +117,19 @@ Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas conne
 
 Administrators create a course with type `project` and a name containing `Bachelor`
 (the existing bachelor-course convention). Project credits can be entered independently
-of weekly lecture/tutorial/lab hours. Saving a new Bachelor Project opens **Bachelor
-topics**, where administrators and coordinators create topics for a matching Winter
-or Spring term, select a supervising advisor, and set the student capacity.
+of weekly lecture/tutorial/lab hours. The coordinator then opens **Bachelor topics**
+to create topics for a matching Winter or Spring term, assign each topic to a
+supervising advisor, and set its student capacity. Only coordinators can access
+the topic catalogue, management page, options, and student rosters.
 
-Coordinators, administrators, and an advising student's assigned academic advisor
-can allocate a topic after the student has selected its project. Normal students first
+Only coordinators can allocate, change, or remove a student's topic after the student
+has selected its project. Normal students first
 activate their bachelor schedule through the existing approval/settlement flow.
 The project offering must be published and eligible for the student's major and semester.
-The topic supervisor is independent of the academic advisor. Supervisors can view their
-topic rosters; students can view their own topic on the schedule page.
+The topic supervisor is independent of the academic advisor. Academic advisors and
+supervisors can read the assigned topic on a relevant student's summary; students
+can view their own topic on the schedule page. These summaries do not expose the
+topic catalogue or assignment controls.
 
 Assignments reserve places transactionally. Reassignment to a full topic preserves
 the previous assignment, repeat assignment is idempotent, and removing/replacing the

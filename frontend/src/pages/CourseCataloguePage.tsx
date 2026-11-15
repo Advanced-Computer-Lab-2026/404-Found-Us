@@ -1,4 +1,3 @@
-import { useNavigate } from "react-router";
 import { useEffect, useState } from "react";
 import {
     ActionIcon,
@@ -70,7 +69,6 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 export function CourseCataloguePage() {
-    const navigate=useNavigate();
     const { user } = useAuth();
     const isAdmin = user?.role === "Administrator";
 
@@ -209,12 +207,7 @@ export function CourseCataloguePage() {
                 await updateCourse(editingCourse._id, payload);
                 setSuccess(`Course ${payload.courseCode} updated successfully.`);
             } else {
-                const created = await createCourse(payload);
-                if (payload.courseType === "project" && /bachelor/i.test(payload.courseName)) {
-                    setOpened(false);
-                    navigate(`/bachelor-topics?courseId=${encodeURIComponent(created._id)}`);
-                    return;
-                }
+                await createCourse(payload);
                 setSuccess(`Course ${payload.courseCode} created successfully.`);
             }
             setOpened(false);
@@ -416,7 +409,6 @@ export function CourseCataloguePage() {
                                     {isAdmin && (
                                         <Table.Td style={{ textAlign: "right" }}>
                                             <Group gap={8} justify="flex-end">
-                                                {course.courseType === "project" && /bachelor/i.test(course.courseName) && <Button variant="light" size="xs" onClick={()=>navigate(`/bachelor-topics?courseId=${encodeURIComponent(course._id)}`)}>Topics</Button>}
                                                 <ActionIcon
                                                     variant="subtle"
                                                     color="blue"
@@ -571,7 +563,7 @@ export function CourseCataloguePage() {
                         </Group>
                         {formData.courseType === "project" && <Stack gap="xs" mb="md">
                             <NumberInput required label="Project credit hours" min={1} max={34} value={formData.creditHours} onChange={v=>setFormData({...formData,creditHours:typeof v==="number"?v:0})}/>
-                            <Text size="sm" c="dimmed">Project credits are independent of weekly teaching hours. For a Bachelor Project, save the course and then create its topics, supervisors and student limits.</Text>
+                            <Text size="sm" c="dimmed">Project credits are independent of weekly teaching hours. After a Bachelor Project course is saved, the coordinator creates its topics and assigns supervising advisors.</Text>
                         </Stack>}
                         <Group grow>
                             <NumberInput

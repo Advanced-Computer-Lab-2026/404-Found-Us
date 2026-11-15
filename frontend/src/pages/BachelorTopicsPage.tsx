@@ -42,6 +42,17 @@ const empty = (): TopicInput => ({
 });
 export function BachelorTopicsPage() {
     const { user } = useAuth();
+    return user?.role === "Coordinator" ? (
+        <CoordinatorTopicsPage />
+    ) : (
+        <Alert color="red" title="Access restricted">
+            Only coordinators can manage bachelor topics.
+        </Alert>
+    );
+}
+
+function CoordinatorTopicsPage() {
+    const { user } = useAuth();
     const [params] = useSearchParams();
     const [options, setOptions] = useState<TopicOptions | null>(null),
         [topics, setTopics] = useState<BachelorTopic[]>([]);
@@ -59,7 +70,7 @@ export function BachelorTopicsPage() {
         [lookup, setLookup] = useState("");
     const [roster, setRoster] = useState<Awaited<ReturnType<typeof getTopicStudents>> | null>(null),
         [rosterTitle, setRosterTitle] = useState<string | null>(null);
-    const manager = user?.role === "Administrator" || user?.role === "Coordinator";
+    const manager = user?.role === "Coordinator";
     useEffect(() => {
         let active = true;
         Promise.all([getTopicOptions(), getTopics()])

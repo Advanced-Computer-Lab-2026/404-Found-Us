@@ -9,6 +9,7 @@ import { BachelorTopic, BachelorTopicAssignment } from "./BachelorTopic.js";
 import {
     assignTopic,
     mayAssignTopic,
+    mayViewStudentTopic,
     releaseStudentTopic,
     selectedBachelor,
     TopicError,
@@ -16,8 +17,6 @@ import {
 
 export const topicRouter = Router();
 topicRouter.use(requireAuth);
-const staffRoles = ["Administrator", "Coordinator", "Advisor"];
-const managedBy = ["Administrator", "Coordinator"];
 const id = z.string().refine(mongoose.isValidObjectId, "A valid ID is required");
 const input = z.object({
     courseId: id,
@@ -33,12 +32,9 @@ const populated = [
     { path: "term", select: "name isActive" },
     { path: "supervisor", select: "fullName email isActive" },
 ];
-function staff(role: string) {
-    if (!staffRoles.includes(role)) throw new TopicError(403, "Forbidden");
-}
 function manager(role: string) {
-    if (!managedBy.includes(role))
-        throw new TopicError(403, "Only administrators and coordinators manage topics");
+    if (role !== "Coordinator")
+        throw new TopicError(403, "Only coordinators may access bachelor topic management");
 }
 function checkedId(value: unknown) {
     const parsed = id.safeParse(value);
@@ -48,7 +44,7 @@ function checkedId(value: unknown) {
 
 topicRouter.get("/options", async (req, res, next) => {
     try {
-        staff(req.user!.role);
+        manager(req.user!.role);
         const [courses, terms, supervisors] = await Promise.all([
             Course.find({ courseType: "project", courseName: /bachelor/i })
                 .select("courseCode courseName")
@@ -67,7 +63,7 @@ topicRouter.get("/options", async (req, res, next) => {
 });
 topicRouter.get("/", async (req, res, next) => {
     try {
-        staff(req.user!.role);
+        manager(req.user!.role);
         const filter: Record<string, unknown> = {};
         if (req.query.courseId) filter.course = checkedId(req.query.courseId);
         if (req.query.termId) filter.term = checkedId(req.query.termId);
@@ -168,14 +164,17 @@ topicRouter.get("/students/:studentId", async (req, res, next) => {
             student: student._id,
             term: term._id,
         }).populate({ path: "topic", populate: populated });
-        const own = String(viewer._id) === String(student._id);
-        if (!own && !mayAssignTopic(viewer, student)) {
+        if (!mayViewStudentTopic(viewer, student)) {
             const assigned = assignment ? await BachelorTopic.findById(assignment.topic) : null;
-            if (!assigned || String(assigned.supervisor) !== String(viewer._id))
+            if (
+                viewer.role !== "Advisor" ||
+                !assigned ||
+                String(assigned.supervisor) !== String(viewer._id)
+            )
                 throw new TopicError(403, "Forbidden");
         }
         const projectCourseId = await selectedBachelor(student, term._id);
-        const canAssign = mayAssignTopic(viewer, student) && term.isActive && student.isActive;
+        const canAssign = mayAssignTopic(viewer) && term.isActive && student.isActive;
         const topics =
             canAssign && projectCourseId
                 ? await BachelorTopic.find({
@@ -193,6 +192,7 @@ topicRouter.get("/students/:studentId", async (req, res, next) => {
 });
 topicRouter.put("/students/:studentId/assignment", async (req, res, next) => {
     try {
+        manager(req.user!.role);
         const assignment = await assignTopic(
             req.user!,
             String(req.params.studentId),
@@ -205,13 +205,13 @@ topicRouter.put("/students/:studentId/assignment", async (req, res, next) => {
 });
 topicRouter.delete("/students/:studentId/assignment", async (req, res, next) => {
     try {
+        manager(req.user!.role);
         const termId = new mongoose.Types.ObjectId(checkedId(req.query.termId));
         await mongoose.connection.transaction(async (session) => {
             const student = await User.findOne({
                 "student.studentId": String(req.params.studentId),
             }).session(session);
             if (!student) throw new TopicError(404, "Student not found");
-            if (!mayAssignTopic(req.user!, student)) throw new TopicError(403, "Forbidden");
             if (!(await AcademicTerm.exists({ _id: termId, isActive: true }).session(session)))
                 throw new TopicError(409, "Only active-term topic assignments can change");
             await User.updateOne({ _id: student._id }, { $inc: { __v: 1 } }, { session });
@@ -224,17 +224,9 @@ topicRouter.delete("/students/:studentId/assignment", async (req, res, next) => 
 });
 topicRouter.get("/:id/students", async (req, res, next) => {
     try {
-        staff(req.user!.role);
+        manager(req.user!.role);
         const topic = await BachelorTopic.findById(checkedId(req.params.id));
         if (!topic) throw new TopicError(404, "Topic not found");
-        if (
-            !managedBy.includes(req.user!.role) &&
-            String(topic.supervisor) !== String(req.user!._id)
-        )
-            throw new TopicError(
-                403,
-                "Only the topic supervisor or management may view its students",
-            );
         res.json(
             await BachelorTopicAssignment.find({ topic: topic._id }).populate(
                 "student",

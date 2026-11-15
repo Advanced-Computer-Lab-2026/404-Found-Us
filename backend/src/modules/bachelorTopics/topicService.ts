@@ -16,11 +16,15 @@ export class TopicError extends Error {
         super(message);
     }
 }
-export function mayAssignTopic(viewer: UserDocument, student: UserDocument) {
+export function mayAssignTopic(viewer: UserDocument) {
+    return viewer.role === "Coordinator";
+}
+
+export function mayViewStudentTopic(viewer: UserDocument, student: UserDocument) {
     return (
-        ["Administrator", "Coordinator"].includes(viewer.role) ||
+        mayAssignTopic(viewer) ||
+        String(viewer._id) === String(student._id) ||
         (viewer.role === "Advisor" &&
-            student.role === "Advising Student" &&
             String(student.student?.assignedAdvisorId) === String(viewer._id))
     );
 }
@@ -87,11 +91,8 @@ export async function assignTopic(viewer: UserDocument, studentId: string, topic
             isActive: true,
         }).session(session);
         if (!student?.student) throw new TopicError(404, "Student not found");
-        if (!mayAssignTopic(viewer, student))
-            throw new TopicError(
-                403,
-                "Only the student's assigned academic advisor, a coordinator or an administrator may assign a topic",
-            );
+        if (!mayAssignTopic(viewer))
+            throw new TopicError(403, "Only coordinators may assign bachelor topics");
         const topic = await BachelorTopic.findById(topicId).session(session);
         if (!topic?.isActive) throw new TopicError(409, "This topic is unavailable");
         const term = await AcademicTerm.findOne({ _id: topic.term, isActive: true }).session(

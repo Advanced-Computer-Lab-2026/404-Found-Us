@@ -264,7 +264,7 @@ describe("Bachelor topics and supervisor capacity", () => {
         expect(view.body.canAssign).toBe(false);
         await own.get(`/api/bachelor-topics/${t._id}/students`).expect(403);
     });
-    it("allows the academic advisor to assign and supervisor to view the roster, without exposing other rosters", async () => {
+    it("keeps advisors read-only on assigned topics and restricts the roster to coordinators", async () => {
         const s = await fixture(),
             t = await topic();
         const advisor = request.agent(app);
@@ -272,17 +272,67 @@ describe("Bachelor topics and supervisor capacity", () => {
             .post("/api/auth/login")
             .send({ email: academicAdvisor.email, password: "Password123!" })
             .expect(200);
-        await assign(s, t._id, advisor).expect(200);
+        await assign(s, t._id, advisor).expect(403);
+        await assign(s, t._id).expect(200);
+        const summary = await advisor
+            .get(`/api/bachelor-topics/students/${s.student!.studentId}`)
+            .expect(200);
+        expect(summary.body.canAssign).toBe(false);
+        expect(summary.body.topics).toEqual([]);
+        expect(summary.body.assignment.topic._id).toBe(t._id);
         await advisor.get(`/api/bachelor-topics/${t._id}/students`).expect(403);
         const sup = request.agent(app);
         await sup
             .post("/api/auth/login")
             .send({ email: supervisor.email, password: "Password123!" })
             .expect(200);
-        const roster = await sup.get(`/api/bachelor-topics/${t._id}/students`).expect(200);
+        await sup.get(`/api/bachelor-topics/${t._id}/students`).expect(403);
+        await sup.get(`/api/bachelor-topics/students/${s.student!.studentId}`).expect(200);
+        const roster = await staff.get(`/api/bachelor-topics/${t._id}/students`).expect(200);
         expect(roster.body[0].student.student.studentId).toBe(s.student!.studentId);
         await assign(s, t._id, sup).expect(403);
     });
+    it.each([
+        "Administrator",
+        "Advisor",
+        "Instructor",
+        "Normal Student",
+        "Advising Student",
+    ] as const)(
+        "denies %s access to the topic catalogue and all management operations",
+        async (role) => {
+            const target = await fixture(),
+                t = await topic();
+            const account =
+                role === "Normal Student" || role === "Advising Student"
+                    ? await fixture(role === "Normal Student")
+                    : await User.create({
+                          fullName: `Restricted ${role}`,
+                          email: `topics.restricted${++seq}@guc.edu.eg`,
+                          password,
+                          role,
+                      });
+            const agent = request.agent(app);
+            await agent
+                .post("/api/auth/login")
+                .send({ email: account.email, password: "Password123!" })
+                .expect(200);
+            // Instructors are rejected by requireAuth before topic permissions run.
+            const deniedStatus = role === "Instructor" ? 401 : 403;
+            await agent.get("/api/bachelor-topics").expect(deniedStatus);
+            await agent.get("/api/bachelor-topics/options").expect(deniedStatus);
+            await agent.get(`/api/bachelor-topics/${t._id}/students`).expect(deniedStatus);
+            await agent.post("/api/bachelor-topics").send({}).expect(deniedStatus);
+            await agent.put(`/api/bachelor-topics/${t._id}`).send({}).expect(deniedStatus);
+            await assign(target, t._id, agent).expect(deniedStatus);
+            await agent
+                .delete(
+                    `/api/bachelor-topics/students/${target.student!.studentId}/assignment?termId=${term._id}`,
+                )
+                .expect(deniedStatus);
+            expect((await BachelorTopic.findById(t._id))!.assignedCount).toBe(0);
+        },
+    );
     it("releases topic capacity when the bachelor project is removed", async () => {
         const s = await fixture(),
             t = await topic();
