@@ -1,6 +1,6 @@
 import { Box, Flex } from "@mantine/core";
 import { Outlet, useLocation } from "react-router";
-import { Sidebar } from "./Sidebar.tsx";
+import { TopNavigation } from "./TopNavigation.tsx";
 import { AppHeader } from "./AppHeader.tsx";
 
 function layoutHeader(path: string): { title: string; subtitle: string } | undefined {
@@ -38,10 +38,17 @@ export function AppLayout() {
     const header = layoutHeader(pathname);
 
     return (
-        <Flex bg="var(--app-canvas)" mih="100vh" gap={24} p={24}>
-            <Sidebar />
+        <Flex direction="column" bg="var(--app-canvas)" mih="100vh">
+            <TopNavigation />
             <Box
-                style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column", gap: 24 }}
+                p={{ base: 12, sm: 20, lg: 24 }}
+                style={{
+                    flex: 1,
+                    minWidth: 0,
+                    display: "flex",
+                    flexDirection: "column",
+                    gap: 24,
+                }}
             >
                 {header && <AppHeader title={header.title} subtitle={header.subtitle} />}
                 <Outlet />
