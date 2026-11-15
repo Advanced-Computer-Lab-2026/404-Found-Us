@@ -412,7 +412,7 @@ export function PendingWorkDashboardPage() {
     // Requests awaiting action, looked up by student ID.
     const pendingSlotChanges = slotChanges.filter((r) => r.status === "pending");
     const resolvedSlotChanges = slotChanges.filter((r) => r.status !== "pending");
-    const openSwaps = swaps.filter((r) => r.status === "pending");
+    const openSwaps = swaps.filter((r) => r.status === "Open");
     const slotChangeCount = new Map<string, number>();
     for (const request of pendingSlotChanges) {
         const id = request.student?.studentId;
@@ -558,7 +558,7 @@ export function PendingWorkDashboardPage() {
             </SimpleGrid>
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
+            <Box className="coordinator-surface" bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
                 <Tabs
                     value={tab}
                     onChange={(value) => {

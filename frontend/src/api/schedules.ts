@@ -3,6 +3,7 @@ import { apiRequest } from "./client.ts";
 export type SessionType = "lecture" | "tutorial" | "lab";
 
 export interface ScheduleMeeting {
+    sourceIndex?: number;
     courseCode: string;
     courseName: string;
     sessionType: SessionType;
@@ -47,6 +48,8 @@ export interface ScheduleRevisionComment {
 }
 
 export interface WeeklySchedule {
+    bachelorProjects?: {courseCode:string;courseName:string;creditHours:number;season:string;instructors:{fullName:string;email:string}[];arrangement:string}[];
+    projectOnly?: boolean;
     student: {
         studentId?: string;
         fullName: string;
@@ -104,6 +107,12 @@ export function listScheduleStudents(search: string): Promise<{ students: Schedu
 
 export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
+}
+
+export function continueCourseDraftToSlots(studentId: string, termId: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/from-course-draft`, {
+        method: "POST", body: { termId },
+    });
 }
 
 export function createAdvisingSchedule(studentId: string): Promise<WeeklySchedule> {

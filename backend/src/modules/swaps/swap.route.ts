@@ -1,3 +1,4 @@
+
 import { Router } from "express";
 import mongoose, { type Types } from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -429,7 +430,7 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
  * - Never reveal the requester's identity (name, email, student ID, etc.).
  * - Do not return the viewer's own request.
  * - Do not return requests that are not Open (status !== "open").
- */    
+ */
 swapRouter.get(
     "/whole-schedule/open-requests",
     requireAuth,

@@ -1,3 +1,4 @@
+import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
 import { ActionIcon, Badge, Box, Button, Flex, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
@@ -310,7 +311,7 @@ export function WeeklyScheduleCalendar({
                                     {schedule.statusLabel}
                                 </Badge>
                                 <Badge color="gray" variant="light">
-                                    {schedule.kind === "standard"
+                                    {schedule.bachelorProjects?.length ? "Bachelor-project semester" : schedule.kind === "standard"
                                         ? "Standard schedule"
                                         : "Advising schedule"}
                                 </Badge>
@@ -383,7 +384,58 @@ export function WeeklyScheduleCalendar({
                 </Paper>
             )}
 
-            <WeeklyScheduleGrid
+            {schedule.bachelorProjects?.map((project) => (
+                <Paper key={project.courseCode} withBorder radius="lg" p="lg" bg="brand.0">
+                    <Stack gap="sm">
+                        <Group justify="space-between">
+                            <Text fw={600}>Bachelor project</Text>
+                            <Badge variant="light" tt="none">
+                                Meetings arranged with instructor
+                            </Badge>
+                        </Group>
+                        <Text fw={600}>
+                            {project.courseCode} · {project.courseName}
+                        </Text>
+                        <Text size="sm">
+                            {project.creditHours} credit hours · {project.season}
+                        </Text>
+                        <Text size="sm">
+                            Arrange your project meetings and work plan directly with your
+                            instructor.
+                        </Text>
+                        {project.instructors.length ? (
+                            <Stack gap={4}>
+                                {project.instructors.map((person) => (
+                                    <Text size="sm" key={person.email}>
+                                        {person.fullName} · {person.email}
+                                    </Text>
+                                ))}
+                            </Stack>
+                        ) : (
+                            <Text size="sm" c="dimmed">
+                                No project instructor is listed yet. Contact your coordinator for
+                                the assignment.
+                            </Text>
+                        )}
+                    </Stack>
+                </Paper>
+            ))}
+            {Boolean(schedule.bachelorProjects?.length) && schedule.student.studentId && <BachelorTopicAssignment studentId={schedule.student.studentId} termId={schedule.term.id} showEmpty/>}
+            {schedule.projectOnly ? (
+                <Paper radius="md" p="lg" bg="gray.0">
+                    <Text fw={600}>Project-only semester</Text>
+                    <Text size="sm" c="dimmed" mt="xs">
+                        There are no accompanying taught courses in this schedule. Project work and
+                        instructor meetings are arranged separately; this does not mean every day is
+                        a day off.
+                    </Text>
+                </Paper>
+            ) : (
+                <>
+                    {Boolean(schedule.bachelorProjects?.length) && (
+                        <Text fw={600}>Accompanying-course timetable</Text>
+                    )}
+                    <WeeklyScheduleGrid
                 week={schedule.week}
                 meetings={schedule.meetings}
                 canEdit={schedule.canEdit}
@@ -396,6 +448,8 @@ export function WeeklyScheduleCalendar({
                         : undefined
                 }
             />
+                </>
+            )}
         </Stack>
     );
 }

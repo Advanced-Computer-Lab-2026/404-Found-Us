@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
     ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
+    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
@@ -395,7 +395,7 @@ export function ScheduleTemplatesPage() {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
-                <Box bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
+                <Box className="coordinator-surface" bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
                     <Center style={{ flex: 1 }}>
                         <Loader color="brand" />
                     </Center>
@@ -418,6 +418,7 @@ export function ScheduleTemplatesPage() {
             {header}
 
             <Box
+                className="coordinator-surface"
                 bg="white"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
@@ -811,13 +812,13 @@ export function ScheduleTemplatesPage() {
                         disabled={loadingAssignableStudents || assignableStudents.length === 0}
                         data-autofocus
                     />
-                    
+
                     {assignError && (
                         <Alert color="red" style={{ whiteSpace: "pre-line" }}>
                             {assignError}
                         </Alert>
                     )}
-                 
+
                     <Group justify="flex-end" mt={8}>
                         <Button variant="subtle" onClick={() => setAssignTemplate(null)}>Cancel</Button>
                         <Button

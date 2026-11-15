@@ -1,6 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
-import { Alert, Box, Flex, Loader, Paper, Stack, Text, TextInput, Select } from "@mantine/core";
+import {
+    Alert,
+    Box,
+    Flex,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+    TextInput,
+    Select,
+    Group,
+    Button,
+    Badge,
+} from "@mantine/core";
 import { IconAlertCircle, IconChevronRight, IconSearch } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -61,7 +74,7 @@ function StudentRow({
 }: {
     student: StudentDirectoryEntry;
     last: boolean;
-    navigate: any;
+    navigate: ReturnType<typeof useNavigate>;
 }) {
     const initials = student.fullName
         .trim()
@@ -72,6 +85,13 @@ function StudentRow({
 
     return (
         <Box
+            className="student-directory-row"
+            role="link"
+            tabIndex={0}
+            aria-label={`Open ${student.fullName}'s student details`}
+            onKeyDown={(event) => {
+                if (event.key === "Enter") navigate(`/students/${student.studentId}`);
+            }}
             px="lg"
             py={13}
             onClick={() => navigate(`/students/${student.studentId}`)} // <--- Add this
@@ -168,6 +188,7 @@ export function StudentDirectoryPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
+    const requestVersion = useRef(0);
     const [filters, setFilters] = useState<StudentFilters>({
         studentType: "",
         assignedAdvisor: "",
@@ -181,15 +202,19 @@ export function StudentDirectoryPage() {
 
     const loadStudents = useCallback(
         async (searchTerm?: string, currentFilters: StudentFilters = {}) => {
+            const version = ++requestVersion.current;
             try {
                 setLoading(true);
                 setError(null);
                 const data = await getStudents(searchTerm, currentFilters);
-                setStudents(data);
+                if (version === requestVersion.current) setStudents(data);
             } catch (err) {
-                setError(err instanceof Error ? err.message : "Failed to load student directory.");
+                if (version === requestVersion.current)
+                    setError(
+                        err instanceof Error ? err.message : "Failed to load student directory.",
+                    );
             } finally {
-                setLoading(false);
+                if (version === requestVersion.current) setLoading(false);
             }
         },
         [],
@@ -200,7 +225,10 @@ export function StudentDirectoryPage() {
             void loadStudents(search, filters);
         }, 250);
 
-        return () => window.clearTimeout(timeout);
+        return () => {
+            window.clearTimeout(timeout);
+            requestVersion.current++;
+        };
     }, [loadStudents, search, filters]);
     const [advisorOptions, setAdvisorOptions] = useState<{ id: string; fullName: string }[]>([]);
 
@@ -234,7 +262,27 @@ export function StudentDirectoryPage() {
                 style={{ borderColor: "var(--mantine-color-gray-1)" }}
             >
                 <Stack gap={16} mb={16}>
+                    <Group justify="space-between">
+                        <Group gap={8}>
+                            <Text fw={700}>Students</Text>
+                            <Badge variant="light">
+                                {loading ? "Loading" : students.length} results
+                            </Badge>
+                        </Group>
+                        <Button
+                            variant="subtle"
+                            size="sm"
+                            disabled={!search && !Object.values(filters).some(Boolean)}
+                            onClick={() => {
+                                setSearch("");
+                                setFilters({});
+                            }}
+                        >
+                            Reset filters
+                        </Button>
+                    </Group>
                     <TextInput
+                        aria-label="Search student directory"
                         placeholder="Search by student ID, name or GUC email"
                         leftSection={<IconSearch size={18} />}
                         value={search}
@@ -403,7 +451,7 @@ export function StudentDirectoryPage() {
                     )}
 
                     {!loading && !error && students.length > 0 && (
-                        <Box>
+                        <Box className="student-directory-scroll">
                             <StudentsTableHeader />
                             <Stack gap={0}>
                                 {students.map((student, index) => (

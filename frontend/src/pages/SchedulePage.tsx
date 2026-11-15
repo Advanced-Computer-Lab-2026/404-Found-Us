@@ -19,6 +19,7 @@ import {
     Text,
     Textarea,
     TextInput,
+    Table,
 } from "@mantine/core";
 
 import { IconArrowLeft, IconCalendarOff, IconSearch } from "@tabler/icons-react";
@@ -33,6 +34,7 @@ import {
     UnmetPreferencesAlert,
 } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
+import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 
@@ -64,7 +66,6 @@ import { getStudentById } from "../api/students.ts";
 
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
-import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
@@ -547,7 +548,7 @@ function ScheduleResult({
 
     const calendarCard = (
         <Stack gap={24}>
-            {studentId && schedule.canEdit && (
+            {studentId && schedule.canEdit && canCreate && (
                 <ScheduleRecommendations
                     studentId={studentId}
                     scheduledCodes={[
@@ -746,7 +747,10 @@ function ScheduleResult({
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
                                     {showMandatoryCourses && studentId && (
-                                        <MandatoryCoursesCard studentId={studentId} layout="table" />
+                                        <MandatoryCoursesCard
+                                            studentId={studentId}
+                                            layout="table"
+                                        />
                                     )}
                                 </Grid.Col>
 
@@ -896,49 +900,59 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                     </Text>
                 )}
 
-                <Stack gap={8}>
-                    {students?.map((student) => {
-                        const badge = scheduleBadge(student);
-
-                        return (
-                            <Box
-                                key={student.studentId ?? student.email}
-                                component="button"
-                                type="button"
-                                onClick={() => {
-                                    if (student.studentId) {
-                                        onSelect(student.studentId);
-                                    }
-                                }}
-                                style={{
-                                    textAlign: "left",
-                                    background: "white",
-                                    border: "1px solid var(--mantine-color-gray-2)",
-                                    borderRadius: 16,
-                                    padding: 16,
-                                    cursor: "pointer",
-                                }}
-                            >
-                                <Group justify="space-between" wrap="nowrap">
-                                    <Box>
-                                        <Text fz={15} fw={600}>
-                                            {student.fullName}
-                                        </Text>
-
-                                        <Text fz={13} c="dimmed">
-                                            {student.studentId} · {student.major} · Semester{" "}
-                                            {student.currentSemester}
-                                        </Text>
-                                    </Box>
-
-                                    <Badge variant="light" color={badge.color}>
-                                        {badge.label}
-                                    </Badge>
-                                </Group>
-                            </Box>
-                        );
-                    })}
-                </Stack>
+                <Table.ScrollContainer minWidth={760}>
+                    <Table highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Student</Table.Th>
+                                <Table.Th>Student ID</Table.Th>
+                                <Table.Th>Major</Table.Th>
+                                <Table.Th>Semester</Table.Th>
+                                <Table.Th>Schedule status</Table.Th>
+                                <Table.Th>Actions</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {students?.map((student) => {
+                                const badge = scheduleBadge(student);
+                                return (
+                                    <Table.Tr key={student.studentId ?? student.email}>
+                                        <Table.Td>
+                                            <Text fw={600} fz={13}>
+                                                {student.fullName}
+                                            </Text>
+                                            <Text fz={12} c="dimmed">
+                                                {student.email}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>{student.studentId ?? "—"}</Table.Td>
+                                        <Table.Td>{student.major}</Table.Td>
+                                        <Table.Td>{student.currentSemester}</Table.Td>
+                                        <Table.Td>
+                                            <Badge variant="light" color={badge.color}>
+                                                {badge.label}
+                                            </Badge>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Button
+                                                variant="light"
+                                                size="xs"
+                                                disabled={!student.studentId}
+                                                onClick={() => {
+                                                    if (student.studentId)
+                                                        onSelect(student.studentId);
+                                                }}
+                                                aria-label={"View schedule for " + student.fullName}
+                                            >
+                                                View schedule
+                                            </Button>
+                                        </Table.Td>
+                                    </Table.Tr>
+                                );
+                            })}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
             </Stack>
         </Paper>
     );
@@ -959,7 +973,7 @@ function AdvisingStudentSchedule() {
     );
 }
 
-export function SchedulePage() {
+export function SchedulePage({ slotSelection = false }: { slotSelection?: boolean }) {
     const { user } = useAuth();
 
     const navigate = useNavigate();
@@ -974,17 +988,20 @@ export function SchedulePage() {
 
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
-    const canViewMandatoryCourses = user?.role === "Advisor" || user?.role === "Coordinator";
+    const canViewMandatoryCourses =
+        !slotSelection && (user?.role === "Advisor" || user?.role === "Coordinator");
 
     const canCreateSchedule = canViewMandatoryCourses;
 
-    const title = staff ? "Schedules" : "My schedule";
+    const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
 
-    const subtitle = staff
-        ? user?.role === "Administrator"
-            ? "Read-only weekly schedules for students"
-            : "Weekly schedules for advising students"
-        : "Your current weekly lectures, tutorials, and labs";
+    const subtitle = slotSelection
+        ? "Assign and review every required session, then mark the schedule ready for student review"
+        : staff
+          ? user?.role === "Administrator"
+              ? "Read-only weekly schedules for students"
+              : "Weekly schedules for advising students"
+          : "Your semester schedule, project arrangements, and registered courses";
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -998,13 +1015,19 @@ export function SchedulePage() {
                     w="fit-content"
                     onClick={() => {
                         if (routeStudentId) {
-                            navigate(`/advising-students/${encodeURIComponent(routeStudentId)}`);
+                            navigate(
+                                `/advising-students/${encodeURIComponent(routeStudentId)}${slotSelection ? `/advising-schedule/courses${params.get("termId") ? `?termId=${encodeURIComponent(params.get("termId")!)}` : ""}` : ""}`,
+                            );
                         } else {
                             setParams({});
                         }
                     }}
                 >
-                    {routeStudentId ? "Back to student" : "Back to students"}
+                    {slotSelection
+                        ? "Back to courses"
+                        : routeStudentId
+                          ? "Back to student"
+                          : "Back to students"}
                 </Button>
             )}
 

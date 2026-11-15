@@ -1,5 +1,6 @@
 import { Router } from "express";
 import mongoose from "mongoose";
+import { DraftTransferError, transferCourseDraft, validateSelectedDraft } from "./advisingDraftTransfer.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
@@ -73,13 +74,18 @@ function escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function presentSchedule(
+async function presentSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
     term: { _id: unknown; name: string; academicYear: string; season: string },
     viewerRole: UserRole,
 ) {
-    const week = buildScheduleWeek(schedule.meetings);
+    const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
+    const projectCodes=new Set(projects.map(c=>c.courseCode));
+    const projectOfferings=projects.length?await CourseOffering.find({term:String(term._id),course:{$in:projects.map(c=>c._id)}}).populate<{assignedInstructors:{fullName:string;email:string}[]}>("assignedInstructors","fullName email"):[];
+    const taughtMeetings=schedule.toObject().meetings.map((meeting,sourceIndex)=>({...meeting,sourceIndex})).filter(meeting=>!projectCodes.has(meeting.courseCode));
+    const projectOnly=projects.length>0 && schedule.registeredCourses.every(c=>projectCodes.has(c.courseCode));
+    const week = projectOnly ? [] : buildScheduleWeek(taughtMeetings);
     const isStaff =
         viewerRole === "Advisor" || viewerRole === "Coordinator" || viewerRole === "Administrator";
     const blockingIssues = computeBlockingIssues(schedule);
@@ -116,8 +122,15 @@ function presentSchedule(
             createdAt: comment.createdAt.toISOString(),
         })),
         week,
+        bachelorProjects:projects.map(project=>{
+            const offering=projectOfferings.find(o=>String(o.course)===String(project._id));
+            const instructors=(offering?.assignedInstructors??[]) as unknown as {fullName:string;email:string}[];
+            return {courseCode:project.courseCode,courseName:project.courseName,creditHours:project.creditHours,season:term.season,instructors:instructors.map(i=>({fullName:i.fullName,email:i.email})),arrangement:"Arrange project meetings directly with your instructor. Weekly class slots and days off do not describe project work."};
+        }),
+        projectOnly,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
-        meetings: schedule.meetings.map((meeting) => ({
+        meetings: taughtMeetings.map((meeting) => ({
+            ...(projectCodes.size ? {sourceIndex:meeting.sourceIndex} : {}),
             courseCode: meeting.courseCode,
             courseName: meeting.courseName,
             sessionType: meeting.sessionType,
@@ -465,7 +478,7 @@ if (assignedMeetings !== null) {
   schedule.set("meetings", assignedMeetings);
 }
 
-res.json(presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
+res.json(await presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
         next(error);
     }
 });
@@ -593,7 +606,7 @@ async function presentStaffSchedule(
     term: InstanceType<typeof AcademicTerm>,
     viewerRole: UserRole,
 ) {
-    const view = presentSchedule(schedule, student, term, viewerRole);
+    const view = await presentSchedule(schedule, student, term, viewerRole);
 
     if (
         (viewerRole !== "Advisor" && viewerRole !== "Coordinator") ||
@@ -827,6 +840,18 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
     } catch (error) {
         next(error);
     }
+});
+
+scheduleRouter.post("/students/:studentId/from-course-draft", requireAuth, validate({ params: studentIdParamsSchema }), async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") { res.status(403).json({ error: "Only advisors and coordinators can edit drafts" }); return; }
+        const student = await User.findOne({ "student.studentId": pathParam(req.params, "studentId"), role: "Advising Student", isActive: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
+        if (!student || !term) { res.status(404).json({ error: "Student or active term not found" }); return; }
+        if (String(term._id) !== req.body?.termId) { res.status(409).json({ error: "The selected term is not the active slot-editing term" }); return; }
+        const schedule = await transferCourseDraft(student, term);
+        res.json(await presentStaffSchedule(schedule, student, term, req.user.role));
+    } catch (error) { if (error instanceof DraftTransferError) res.status(409).json({ error: error.message }); else next(error); }
 });
 
 scheduleRouter.get(
@@ -1345,6 +1370,17 @@ async function transitionOwnSchedule(
                     "The advising schedule is no longer ready for student review",
                 );
             }
+          
+            if (nextStatus === "processed" && advisingSchedule) {
+                try {
+                    await validateSelectedDraft(student, loaded.term, loaded.schedule);
+                } catch (error) {
+                    if (error instanceof DraftTransferError) {
+                        throw new ScheduleTransitionRefusal(409, error.message);
+                    }
+                    throw error;
+                }
+            }
 
             if (nextStatus === "draft" && !comment) {
                 throw new ScheduleTransitionRefusal(400, "A change request comment is required");
@@ -1383,7 +1419,7 @@ scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
         const { term, schedule, student } = await transitionOwnSchedule(viewer, "processed");
-        res.json(presentSchedule(schedule, student, term, student.role));
+        res.json(await presentSchedule(schedule, student, term, student.role));
     } catch (error) {
         if (error instanceof ScheduleTransitionRefusal) {
             res.status(error.status).json({ error: error.message });

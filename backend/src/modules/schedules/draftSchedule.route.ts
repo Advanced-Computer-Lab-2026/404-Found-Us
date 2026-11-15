@@ -6,13 +6,11 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
-import { User, type UserDocument } from "../users/User.js";
-import { StudentSchedule, type StudentScheduleDocument } from "./StudentSchedule.js";
+import { User } from "../users/User.js";
+import { StudentSchedule } from "./StudentSchedule.js";
 import {
     studentIdParamsSchema,
-    updateMeetingBodySchema
 } from "./schedule.schema.js";
-import { z } from "zod";
 import mongoose from "mongoose";
 
 export const draftScheduleRouter = Router();
@@ -28,7 +26,7 @@ async function getActiveTerm() {
 draftScheduleRouter.get(
     "/students/:studentId/eligible-courses",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
@@ -65,7 +63,7 @@ draftScheduleRouter.get(
 
                 // Check prerequisites
                 const prerequisites = course.prerequisites || [];
-                const unmetPrereqs = prerequisites.filter(p => !completedCourseCodes.includes(p));
+                const unmetPrereqs = prerequisites.filter((p: string) => !completedCourseCodes.includes(p));
                 if (unmetPrereqs.length > 0) continue;
 
                 // Check offering season (redundant since we filter by term, but required by req)
@@ -93,7 +91,7 @@ draftScheduleRouter.get(
 draftScheduleRouter.get(
     "/students/:studentId/course-slots/:courseCode",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
@@ -135,9 +133,9 @@ draftScheduleRouter.get(
 draftScheduleRouter.post(
     "/students/:studentId/assign-slot",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res, next) => {
+    async (req, res) => {
         try {
             const { studentId } = req.params;
             const { courseCode, slotId, sessionType, groupNumber, day, startTime, endTime, room } = req.body;
@@ -147,7 +145,7 @@ draftScheduleRouter.post(
 
             const term = await getActiveTerm();
 
-            const session = mongoose.startSession();
+            const session = await mongoose.startSession();
             try {
                 let result = await session.withTransaction(async () => {
                     const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
@@ -185,7 +183,7 @@ draftScheduleRouter.post(
                     // Populate course name
                     const course = await Course.findOne({ courseCode }).session(session);
                     if (course) {
-                        const meeting = schedule.meetings[schedule.meetings.length - 1];
+                        const meeting = schedule.meetings[schedule.meetings.length - 1]!;
                         meeting.courseName = course.courseName;
                     }
 
@@ -206,20 +204,20 @@ draftScheduleRouter.post(
 draftScheduleRouter.put(
     "/students/:studentId/change-slot",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res, next) => {
+    async (req, res) => {
         try {
             const { studentId } = req.params;
             const { meetingIndex, newSlot } = req.body;
-            const { slotId: newSlotId, sessionType, groupNumber, day, startTime, endTime, room } = newSlot;
+            const { slotId: newSlotId, groupNumber, day, startTime, endTime, room } = newSlot;
 
             const student = await User.findOne({ "student.studentId": studentId, isActive: true });
             if (!student) return res.status(404).json({ error: "Student not found" });
 
             const term = await getActiveTerm();
 
-            const session = mongoose.startSession();
+            const session = await mongoose.startSession();
             try {
                 let result = await session.withTransaction(async () => {
                     const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
@@ -278,9 +276,9 @@ draftScheduleRouter.put(
 draftScheduleRouter.delete(
     "/students/:studentId/remove-slot/:meetingIndex",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res, next) => {
+    async (req, res) => {
         try {
             const { studentId, meetingIndex } = req.params;
             const student = await User.findOne({ "student.studentId": studentId, isActive: true });
@@ -288,7 +286,7 @@ draftScheduleRouter.delete(
 
             const term = await getActiveTerm();
 
-            const session = mongoose.startSession();
+            const session = await mongoose.startSession();
             try {
                 let result = await session.withTransaction(async () => {
                     const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
@@ -329,7 +327,7 @@ draftScheduleRouter.delete(
 draftScheduleRouter.get(
     "/students/:studentId/validate",
     requireAuth,
-    requireRole(["Advisor", "Coordinator"]),
+    requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
     async (req, res, next) => {
         try {
@@ -381,8 +379,6 @@ draftScheduleRouter.get(
 
             // 3. Unpublished offerings / Capacity problems
             for (const meeting of schedule.meetings) {
-                const offering = await CourseOffering.findOne({ term: term._id, isPublished: false }); // Check for ANY unpublished in term? No, check this specific course.
-                const specificOffering = await CourseOffering.findOne({ term: term._id, isPublished: true }).populate("course");
 
                 // Simplified: check if the course offering for this meeting is published
                 const course = await Course.findOne({ courseCode: meeting.courseCode });
@@ -415,8 +411,8 @@ draftScheduleRouter.get(
             // 4. Timetable clashes
             for (let i = 0; i < schedule.meetings.length; i++) {
                 for (let j = i + 1; j < schedule.meetings.length; j++) {
-                    const m1 = schedule.meetings[i];
-                    const m2 = schedule.meetings[j];
+                    const m1 = schedule.meetings[i]!;
+                    const m2 = schedule.meetings[j]!;
                     if (m1.day === m2.day && m1.startTime < m2.endTime && m2.startTime < m1.endTime) {
                         issues.push({
                             type: "CLASH",

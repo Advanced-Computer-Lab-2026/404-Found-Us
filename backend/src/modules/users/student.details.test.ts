@@ -88,7 +88,7 @@ describe("Student Details Route (Req 9)", () => {
         expect(res.body.major).toBe("CS");
     });
 
-    it("returns advising student details, requests and extra hours for an Advisor", async () => {
+    it("returns advising student details without trusting stale workflow request flags", async () => {
         const agent = request.agent(app);
         await agent
             .post("/api/auth/login")
@@ -97,10 +97,10 @@ describe("Student Details Route (Req 9)", () => {
         const res = await agent.get("/api/users/students/10-54321");
         expect(res.status).toBe(200);
         expect(res.body.fullName).toBe("Advising Student");
-        expect(res.body.pendingRequestTypes).toEqual(["Extra Hours", "Slot Change"]);
+        expect(res.body.pendingRequestTypes).toEqual([]);
         expect(res.body.extraHours).toEqual({
-            approval: "Pending approval",
-            settlement: "Not started",
+            approval: "No request",
+            settlement: "Not applicable",
         });
     });
 
@@ -115,7 +115,7 @@ describe("Student Details Route (Req 9)", () => {
         expect(res.body.error).toBe("Student not found");
     });
 
-    it("reports settlement from the workflow once extra hours are approved", async () => {
+    it("does not report a settled request from a workflow status alone", async () => {
         await User.updateOne(
             { "student.studentId": "10-54321" },
             {
@@ -134,8 +134,8 @@ describe("Student Details Route (Req 9)", () => {
         const res = await agent.get("/api/users/students/10-54321");
         expect(res.status).toBe(200);
         expect(res.body.extraHours).toEqual({
-            approval: "Approved",
-            settlement: "Deferred to next installment",
+            approval: "No request",
+            settlement: "Not applicable",
         });
     });
 

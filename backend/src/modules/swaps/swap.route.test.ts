@@ -1244,7 +1244,6 @@ describe("Whole-schedule swap eligibility", () => {
 
     describe("Requirement 38: view submitted or completed swap requests (my-requests)", () => {
         let studentUser: InstanceType<typeof User>;
-        let otherStudentUser: InstanceType<typeof User>;
 
         beforeAll(async () => {
             const password = await hashSecret(PASSWORD);
@@ -1263,7 +1262,7 @@ describe("Whole-schedule swap eligibility", () => {
                 },
             });
 
-            otherStudentUser = await User.create({
+            await User.create({
                 email: "swap.r38.other@student.guc.edu.eg",
                 password,
                 fullName: "R38 Other Student",
@@ -1428,8 +1427,6 @@ describe("Whole-schedule swap eligibility", () => {
 
     describe("Requirement 39: withdraw open whole-schedule swap request", () => {
         let ownerStudent: InstanceType<typeof User>;
-        let otherStudent: InstanceType<typeof User>;
-        let partnerStudent: InstanceType<typeof User>;
         let activeTermDoc: InstanceType<typeof AcademicTerm>;
         let expiredTermDoc: InstanceType<typeof AcademicTerm>;
 
@@ -1475,7 +1472,7 @@ describe("Whole-schedule swap eligibility", () => {
                 },
             });
 
-            otherStudent = await User.create({
+            await User.create({
                 email: "swap.r39.other@student.guc.edu.eg",
                 password,
                 fullName: "R39 Other Student",
@@ -1490,7 +1487,7 @@ describe("Whole-schedule swap eligibility", () => {
                 },
             });
 
-            partnerStudent = await User.create({
+            await User.create({
                 email: "swap.r39.partner@student.guc.edu.eg",
                 password,
                 fullName: "R39 Partner Student",

@@ -131,7 +131,7 @@ export function CourseCataloguePage() {
                 ...prev,
                 [field]: sanitized,
             };
-            next.creditHours =
+            if (next.courseType !== "project") next.creditHours =
                 (Number(next.lectureHours) || 0) +
                 (Number(next.tutorialHours) || 0) +
                 (Number(next.labHours) || 0);
@@ -154,8 +154,8 @@ export function CourseCataloguePage() {
         const tut = course.tutorialHours ?? 0;
         const lab = course.labHours ?? 0;
         const sum = lec + tut + lab;
-        const initialLecture = sum === 0 && course.creditHours > 0 ? course.creditHours : lec;
-        const totalCredits = initialLecture + tut + lab;
+        const initialLecture = course.courseType !== "project" && sum === 0 && course.creditHours > 0 ? course.creditHours : lec;
+        const totalCredits = course.courseType === "project" ? course.creditHours : initialLecture + tut + lab;
 
         setFormData({
             courseCode: course.courseCode,
@@ -191,7 +191,7 @@ export function CourseCataloguePage() {
         const lectureHours = Math.max(0, Number(formData.lectureHours) || 0);
         const tutorialHours = Math.max(0, Number(formData.tutorialHours) || 0);
         const labHours = Math.max(0, Number(formData.labHours) || 0);
-        const creditHours = lectureHours + tutorialHours + labHours;
+        const creditHours = formData.courseType === "project" ? formData.creditHours : lectureHours + tutorialHours + labHours;
 
         const payload: CourseInput = {
             ...formData,
@@ -561,6 +561,10 @@ export function CourseCataloguePage() {
                                 {formData.creditHours === 1 ? "Credit Hour" : "Credit Hours"}
                             </Badge>
                         </Group>
+                        {formData.courseType === "project" && <Stack gap="xs" mb="md">
+                            <NumberInput required label="Project credit hours" min={1} max={34} value={formData.creditHours} onChange={v=>setFormData({...formData,creditHours:typeof v==="number"?v:0})}/>
+                            <Text size="sm" c="dimmed">Project credits are independent of weekly teaching hours. After a Bachelor Project course is saved, the coordinator creates its topics and assigns supervising advisors.</Text>
+                        </Stack>}
                         <Group grow>
                             <NumberInput
                                 label="Lecture Hours"
@@ -602,6 +606,7 @@ export function CourseCataloguePage() {
                                 setFormData({
                                     ...formData,
                                     courseType: (val as CourseType) || "core",
+                                    ...(val === "project" ? {lectureHours:0,tutorialHours:0,labHours:0} : {}),
                                 })
                             }
                         />

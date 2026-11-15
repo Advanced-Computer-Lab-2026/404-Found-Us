@@ -112,7 +112,7 @@ const registeredCourseSchema = new mongoose.Schema<IRegisteredCourse>(
     {
         courseCode: { type: String, required: true, trim: true },
         courseName: { type: String, required: true, trim: true },
-        creditHours: { type: Number, required: true, min: 0, max: 12 },
+        creditHours: { type: Number, required: true, min: 0, max: 34 },
     },
     { _id: false },
 );

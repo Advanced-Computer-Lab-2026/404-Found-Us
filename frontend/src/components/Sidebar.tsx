@@ -1,3 +1,4 @@
+
 import { useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
@@ -64,11 +65,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
 ];
 
-
-
-
-
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     {
         label: "Term Management",
         to: "/academicterm",
@@ -80,62 +78,29 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/courses",
         icon: IconBook,
     },
-
     { label: "Student Directory", to: "/students", icon: IconList },
     {
-    label: "User Management",
-    to: "/user-management",
-    icon: IconUsers,
-},
-
+        label: "User Management",
+        to: "/user-management",
+        icon: IconUsers,
+    },
     {
         label: "Course Offerings",
         to: "/course-offerings",
         icon: IconBook,
     },
-    // {
-    //     label: "Import Courses (CSV)",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    // {
-    //     label: "Duplicate Offerings",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    /*{
-        label: "User Management",
-        to: "/404",
-        icon: IconUsers,
-    },
-
     {
-        label: "Advising Requests",
-        to: "/404",
-        icon: IconArrowsLeftRight,
-    },*/
-
-    {
-         label: "Schedules",
-         to: "/schedule",
-         icon: IconCalendar,
+        label: "Schedules",
+        to: "/schedule",
+        icon: IconCalendar,
     },
-    // {
-    //     label: "Academic Records",
-    //     to: "/404",
-    //     icon: IconCertificate,
-    // },
     {
         label: "Notifications",
         to: "/notifications",
         icon: IconBell,
     },
-
-
-
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
 ];
-
-
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Dashboard", icon: IconLayoutDashboard },
@@ -153,19 +118,23 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
+    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
     { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
+    ];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
@@ -247,16 +216,16 @@ export function Sidebar() {
     };
 
     return (
-        // This wrapper is what the page layout sees: 72px collapsed,
-        // 248px only when pinned. The visible panel inside is absolutely
-        // positioned so hover-expanding overlays the page instead of
-        // pushing it.
         <Box
             className="print-hidden"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                position: "relative",
+                position: "sticky",
+                top: 24,
+                height: "calc(100dvh - 48px)",
+                alignSelf: "flex-start",
+                zIndex: "var(--mantine-z-index-app, 100)",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
                 transition: "width 200ms ease",
@@ -273,9 +242,9 @@ export function Sidebar() {
                     bottom: 0,
                     left: 0,
                     width: expanded ? FULL_WIDTH : RAIL_WIDTH,
-                    overflow: "hidden",
+                    overflowX: "hidden",
+                    overflowY: "auto",
                     borderRadius: 24,
-                    zIndex: 200,
                     transition: "width 200ms ease, box-shadow 200ms ease",
                     boxShadow:
                         expanded && !pinned

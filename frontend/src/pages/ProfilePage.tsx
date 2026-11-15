@@ -53,6 +53,7 @@ import { markNotificationRead } from "../api/notifications.ts";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { CoordinatorDashboardPage } from "./CoordinatorDashboardPage.tsx";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
@@ -289,6 +290,11 @@ function ProfileSkeleton() {
 }
 
 export function ProfilePage() {
+    const { user } = useAuth();
+    return user?.role === "Coordinator" ? <CoordinatorDashboardPage /> : <StandardProfilePage />;
+}
+
+function StandardProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [summary, setSummary] = useState<ProfileSummary | null>(null);
     const [weeklySchedule, setWeeklySchedule] = useState<WeeklySchedule | null>(null);

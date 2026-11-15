@@ -1,3 +1,4 @@
+
 import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import { CourseSchema } from "@404-found-us/shared";
@@ -13,7 +14,7 @@ export const courseRouter = Router();
 const upload = multer({
     storage: multer.memoryStorage(),
     limits: { fileSize: 5 * 1024 * 1024 },
-    fileFilter: (req, file, cb) => {
+    fileFilter: (_req, file, cb) => {
         const isCsv = file.mimetype === "text/csv" ||
                       file.mimetype === "application/vnd.ms-excel" ||
                       file.originalname.endsWith(".csv");

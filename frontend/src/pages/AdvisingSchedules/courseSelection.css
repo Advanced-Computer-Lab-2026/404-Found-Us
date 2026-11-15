@@ -1,0 +1,197 @@
+.course-selection-reference {
+    --course-border: var(--mantine-color-gray-2);
+    --course-muted: var(--mantine-color-gray-6);
+    gap: 20px;
+}
+.course-selection-reference .available-course-scroll,
+.course-selection-reference .selected-course-scroll,
+.course-selection-reference .mandatory-course-list div:has(> table) {
+    max-height: var(--course-list-height, none) !important;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
+.course-selection-reference .advising-workflow-header {
+    padding-bottom: 20px;
+}
+.course-selection-reference .advising-workflow-header > .mantine-Title-root {
+    font-size: clamp(25px, 2.4vw, 34px);
+    font-weight: 600;
+    letter-spacing: -0.7px;
+    margin-top: 10px;
+}
+.course-selection-reference .advising-workflow-student {
+    margin-top: 28px;
+    padding: 20px 24px;
+    border-radius: 16px !important;
+    min-height: 88px;
+}
+.course-selection-reference .advising-workflow-student .mantine-Avatar-root {
+    width: 52px;
+    height: 52px;
+    font-size: 20px;
+}
+.course-selection-reference .advising-workflow-student > .mantine-Group-root:first-child {
+    gap: 16px;
+}
+.course-selection-reference
+    .advising-workflow-student
+    > .mantine-Group-root:first-child
+    .mantine-Text-root:first-child {
+    font-size: 19px;
+    font-weight: 600;
+}
+.course-selection-reference .advising-workflow-student > .mantine-Group-root:last-child {
+    gap: 28px;
+}
+.course-selection-reference .advising-workflow-steps {
+    margin-top: 24px;
+    gap: 12px;
+}
+.course-selection-reference .advising-workflow-steps [aria-current="step"] > .mantine-Box-root {
+    border-radius: 10px;
+}
+.course-selection-reference .advising-workflow-steps .mantine-Text-root {
+    font-size: 15px;
+}
+.course-semester-plan {
+    color: var(--course-muted);
+    font-size: 12px;
+}
+.course-semester-plan > summary {
+    width: fit-content;
+    cursor: pointer;
+    padding: 4px 0;
+}
+.course-semester-plan[open] > summary {
+    margin-bottom: 12px;
+}
+.course-semester-plan > summary:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-5);
+    outline-offset: 4px;
+}
+.course-selection-reference .schedule-course-picker,
+.course-selection-reference .schedule-selection-summary {
+    border-radius: 26px;
+    padding: 26px;
+    box-shadow: none;
+    background: var(--app-surface, white);
+}
+.course-selection-reference .schedule-course-picker {
+    min-height: 400px;
+    container-type: inline-size;
+}
+.course-selection-reference .schedule-selection-summary {
+    top: 20px;
+}
+.course-selection-reference .schedule-selection-summary > .mantine-Stack-root {
+    gap: 18px;
+}
+.course-selection-reference .course-panel-title {
+    font-size: 23px;
+    font-weight: 600;
+    letter-spacing: -0.45px;
+    line-height: 1.3;
+}
+.course-selection-reference .course-selection-count-detail {
+    display: none;
+}
+.course-selection-reference .mantine-Tabs-list {
+    gap: 28px;
+}
+.course-selection-reference .mantine-Tabs-tab {
+    font-size: 16px;
+    font-weight: 500;
+    padding-block: 16px;
+}
+.course-selection-reference .mantine-TextInput-input {
+    border-radius: 13px;
+    height: 46px;
+    font-size: 15px;
+}
+.course-selection-reference .mandatory-course-removal-action {
+    height: 38px;
+}
+.course-selection-reference .mandatory-course-groups {
+    margin-top: 6px;
+    gap: 24px;
+}
+.course-selection-reference .mandatory-course-groups > section > .mantine-Text-root {
+    font-size: 15px;
+    font-weight: 600;
+    margin-bottom: 12px;
+}
+.course-selection-reference .mandatory-course-groups table {
+    min-width: 0 !important;
+}
+.course-selection-reference .mandatory-course-groups td {
+    padding: 14px 6px;
+    border-bottom: 0;
+    background: transparent;
+}
+.course-selection-reference .mandatory-course-groups tr {
+    background: transparent !important;
+}
+.course-selection-reference .mandatory-course-groups td:first-child > .mantine-Text-root {
+    height: auto;
+    min-height: 36px;
+}
+.course-selection-reference .selected-course-scroll {
+    min-height: 92px;
+}
+.course-selection-reference .selected-course-scroll > .mantine-Box-root {
+    padding-block: 18px !important;
+}
+.course-selection-reference .selected-course-scroll .mantine-Badge-root {
+    font-weight: 500;
+    text-transform: none;
+}
+.course-selection-reference .schedule-draft-actions {
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+}
+.course-selection-reference .schedule-draft-actions .mantine-Button-root {
+    height: 44px;
+    border-radius: 12px;
+    font-size: 14px;
+}
+.course-selection-reference .schedule-draft-actions > span {
+    display: flex;
+    min-width: 0;
+}
+.course-selection-reference .schedule-draft-actions .mantine-Button-root:disabled {
+    background: var(--mantine-color-gray-2);
+    color: var(--mantine-color-gray-6);
+}
+@container (max-width: 590px) {
+    .course-selection-reference .mandatory-course-groups {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 74.99em) {
+    .course-selection-reference .schedule-selection-summary {
+        position: static;
+    }
+}
+@media (max-width: 47.99em) {
+    .course-selection-reference .schedule-course-picker,
+    .course-selection-reference .schedule-selection-summary {
+        padding: 20px;
+        border-radius: 20px;
+    }
+    .course-selection-reference .advising-workflow-student {
+        padding: 16px;
+    }
+    .course-selection-reference .advising-workflow-student > .mantine-Group-root:last-child {
+        width: 100%;
+        padding-left: 68px;
+        gap: 20px;
+    }
+    .course-selection-reference .schedule-draft-actions {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .course-selection-reference * {
+        transition: none !important;
+    }
+}

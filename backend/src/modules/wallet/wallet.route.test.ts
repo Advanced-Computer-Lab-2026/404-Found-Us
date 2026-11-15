@@ -143,6 +143,6 @@ describe("Wallet (Req 89)", () => {
         const normal = await login("wallet.normal@student.guc.edu.eg");
         const res = await normal.get("/api/wallet");
         expect(res.status).toBe(403);
-        expect(res.body.error).toBe("Only advising students can view a wallet");
+        expect(res.body.error).toBe("Wallet access requires an advising account or normal-student bachelor-course charges");
     });
 });
