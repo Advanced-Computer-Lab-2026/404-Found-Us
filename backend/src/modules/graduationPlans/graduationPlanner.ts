@@ -83,6 +83,13 @@ export interface GraduationPlanResult {
     unassigned: UnassignedCourse[];
     violations: PlanViolation[];
     complete: boolean;
+    /** An approved exception for the one course that cannot be scheduled. */
+    exitExam?: {
+        requestId: string;
+        course: UnassignedCourse;
+        responseNote: string;
+        approvedAt: Date;
+    };
     summary: {
         remainingCourses: number;
         remainingCredits: number;
@@ -100,22 +107,21 @@ function nextAcademicYear(academicYear: string): string {
 export interface PlanningSlot {
     season: PlanSeason;
     academicYear: string;
-    /** The student's semester in that term; the Summer counts as after semester 8. */
+    /** The student's semester in that term. */
     semester: number;
 }
 
 /**
- * Semester 8 is the bachelor thesis and offers no courses, so a graduation
- * plan uses the Summer after it, then semester 9 (Winter) and semester 10
- * (Spring). An academic year runs Winter, then Spring, then Summer, so that
- * Summer closes the active academic year.
+ * The graduation window is one complete following academic year, in its
+ * actual order: semester 9 (Winter), semester 10 (Spring), then semester 11
+ * (Summer).
  */
 export function graduationPlanningSlots(activeAcademicYear: string): PlanningSlot[] {
     const following = nextAcademicYear(activeAcademicYear);
     return [
-        { season: "Summer", academicYear: activeAcademicYear, semester: 8 },
         { season: "Winter", academicYear: following, semester: 9 },
         { season: "Spring", academicYear: following, semester: 10 },
+        { season: "Summer", academicYear: following, semester: 11 },
     ];
 }
 
@@ -453,7 +459,9 @@ function uxWarnings(
     if (withoutOfferings.length > 0) {
         const keys = withoutOfferings.map((term) => term.key);
         const list =
-            keys.length === 1 ? keys[0] : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
+            keys.length === 1
+                ? keys[0]
+                : `${keys.slice(0, -1).join(", ")} and ${keys[keys.length - 1]}`;
         warnings.push(
             `${list} ${keys.length === 1 ? "has" : "have"} no published offerings yet, so courses follow their catalogue season.`,
         );
@@ -486,7 +494,11 @@ function uxWarnings(
     // Req 108: an exit exam is only possible for exactly one remaining failed course.
     const failed = input.remaining.filter((course) => course.failed);
     const onlyFailed = failed[0];
-    if (failed.length === 1 && onlyFailed && unassigned.some((c) => c.courseCode === onlyFailed.courseCode)) {
+    if (
+        failed.length === 1 &&
+        onlyFailed &&
+        unassigned.some((c) => c.courseCode === onlyFailed.courseCode)
+    ) {
         warnings.push(
             `${onlyFailed.courseCode} is the only failed course and cannot be placed. An exit-exam request could cover it.`,
         );

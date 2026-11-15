@@ -21,7 +21,7 @@ export interface PlanTerm {
     key: string;
     season: PlanSeason;
     academicYear: string;
-    /** The student's semester then; the Summer is the one after semester 8. */
+    /** The student's semester in this planning term. */
     semester: number;
     termId: string | null;
     offeringsSource: "offerings" | "catalogue";
@@ -46,6 +46,12 @@ export interface GraduationPlan {
     unassigned: UnassignedCourse[];
     violations: PlanViolation[];
     complete: boolean;
+    exitExam?: {
+        requestId: string;
+        course: UnassignedCourse;
+        responseNote: string;
+        approvedAt: string;
+    };
     summary: {
         remainingCourses: number;
         remainingCredits: number;
@@ -66,15 +72,44 @@ export interface PlanStudent {
 
 /** The advisor's stored plan: a private draft, or submitted and read-only. */
 export interface SavedPlan {
-    status: "draft" | "submitted";
+    id: string;
+    status: "draft" | "submitted" | "accepted";
     savedAt: string;
     submittedAt: string | null;
+    submissionCount: number;
+    lastReview: {
+        decision: "accepted" | "rejected";
+        responseNote: string;
+        decidedAt: string | null;
+    } | null;
+}
+
+export interface ExitExamContext {
+    eligibility: {
+        eligible: boolean;
+        reason: string;
+        course: {
+            courseCode: string;
+            courseName: string;
+            creditHours: number;
+        } | null;
+    };
+    request: {
+        id: string;
+        courseCode: string;
+        status: "pending" | "approved" | "rejected";
+        justification: string;
+        responseNote: string | null;
+        createdAt: string;
+        decidedAt: string | null;
+    } | null;
 }
 
 export interface GraduationPlanResponse {
     student: PlanStudent;
     saved?: SavedPlan | null;
     plan: GraduationPlan;
+    exitExam: ExitExamContext;
 }
 
 export interface Placement {
@@ -134,4 +169,85 @@ export function placementsOf(plan: GraduationPlan): Placement[] {
         ),
         ...plan.unassigned.map((course) => ({ courseCode: course.courseCode, termKey: null })),
     ];
+}
+
+export interface GraduationPlanListItem {
+    id: string;
+    status: "draft" | "submitted" | "accepted";
+    student: { studentId: string; fullName: string; major: string };
+    advisor: { id: string; fullName: string; email: string };
+    submittedAt: string | null;
+    savedAt: string;
+    submissionCount: number;
+    lastReview: {
+        decision: "accepted" | "rejected";
+        responseNote: string;
+        decidedAt: string | null;
+        coordinator: { id: string; fullName: string } | null;
+    } | null;
+}
+
+export interface GraduationPlanListResponse {
+    items: GraduationPlanListItem[];
+    total: number;
+    page: number;
+    pageSize: number;
+    advisorOptions: { id: string; fullName: string; email: string }[];
+}
+
+export interface GraduationPlanFilters {
+    scope?: "drafts" | "submitted";
+    status?: "submitted" | "accepted";
+    advisor?: string;
+    submittedFrom?: string;
+    submittedTo?: string;
+    search?: string;
+    page?: number;
+}
+
+export function listGraduationPlans(filters: GraduationPlanFilters = {}) {
+    const params = new URLSearchParams();
+    Object.entries(filters).forEach(([key, value]) => {
+        if (value !== undefined && value !== "") params.set(key, String(value));
+    });
+    const query = params.toString();
+    return apiRequest<GraduationPlanListResponse>(`/graduation-plans${query ? `?${query}` : ""}`);
+}
+
+export interface GraduationPlanDetail {
+    id: string;
+    status: "draft" | "submitted" | "accepted";
+    student: PlanStudent;
+    advisor: { id: string; fullName: string; email: string };
+    submittedAt: string | null;
+    submissionCount: number;
+    plan: GraduationPlan;
+    reviewHistory: {
+        decision: "accepted" | "rejected";
+        responseNote: string;
+        decidedAt: string;
+        submissionNumber: number;
+        coordinator: { id: string; fullName: string; email: string } | null;
+    }[];
+}
+
+export function getGraduationPlanDetail(planId: string) {
+    return apiRequest<GraduationPlanDetail>(`/graduation-plans/${encodeURIComponent(planId)}`);
+}
+
+export function decideGraduationPlan(
+    planId: string,
+    decision: "accepted" | "rejected",
+    responseNote: string,
+) {
+    return apiRequest<{
+        id: string;
+        status: "draft" | "accepted";
+        decision: "accepted" | "rejected";
+        responseNote: string;
+        decidedAt: string;
+    }>(`/graduation-plans/${encodeURIComponent(planId)}/decision`, {
+        method: "POST",
+        body: { decision, responseNote },
+    });
 }

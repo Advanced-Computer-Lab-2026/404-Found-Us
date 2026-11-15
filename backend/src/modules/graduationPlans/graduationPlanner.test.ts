@@ -8,10 +8,7 @@ import {
     type PlanningInput,
 } from "./graduationPlanner.js";
 
-function course(
-    courseCode: string,
-    overrides: Partial<PlanCourse> = {},
-): PlanCourse {
+function course(courseCode: string, overrides: Partial<PlanCourse> = {}): PlanCourse {
     return {
         courseCode,
         courseName: `${courseCode} name`,
@@ -54,11 +51,11 @@ function input(remaining: PlanCourse[], overrides: Partial<PlanningInput> = {}):
 }
 
 describe("planning terms", () => {
-    it("skips the thesis semester: the Summer after semester 8, then semesters 9 and 10", () => {
+    it("plans the following academic year in Winter, Spring, Summer order", () => {
         expect(graduationPlanningSlots("2026/2027")).toEqual([
-            { season: "Summer", academicYear: "2026/2027", semester: 8 },
             { season: "Winter", academicYear: "2027/2028", semester: 9 },
             { season: "Spring", academicYear: "2027/2028", semester: 10 },
+            { season: "Summer", academicYear: "2027/2028", semester: 11 },
         ]);
     });
 });
@@ -92,9 +89,7 @@ describe("proposed placements", () => {
         const withOfferings = input([winter, spring], {
             terms: [SPRING, { ...SUMMER, offeredCodes: new Set(["S 1"]) }, WINTER],
         });
-        expect(
-            evaluatePlan(withOfferings, new Map()).unassigned.map((c) => c.offeredIn),
-        ).toEqual([
+        expect(evaluatePlan(withOfferings, new Map()).unassigned.map((c) => c.offeredIn)).toEqual([
             ["Spring 2026/2027", "Summer 2026/2027"],
             ["Winter 2027/2028"],
         ]);
@@ -106,7 +101,11 @@ describe("proposed placements", () => {
             course("B", { offeringSeason: "Spring", prerequisites: ["A"] }),
         ];
         const springAndSpring = input(courses, {
-            terms: [SPRING, SUMMER, { ...SPRING, key: "Spring 2027/2028", academicYear: "2027/2028" }],
+            terms: [
+                SPRING,
+                SUMMER,
+                { ...SPRING, key: "Spring 2027/2028", academicYear: "2027/2028" },
+            ],
         });
         const plan = evaluatePlan(springAndSpring, proposePlacements(springAndSpring));
 
@@ -185,10 +184,13 @@ describe("advisor edits", () => {
     ];
 
     it("reports a course in a term that does not offer it", () => {
-        const plan = evaluatePlan(input(courses), new Map([
-            ["A", "Winter 2027/2028"],
-            ["B", null],
-        ]));
+        const plan = evaluatePlan(
+            input(courses),
+            new Map([
+                ["A", "Winter 2027/2028"],
+                ["B", null],
+            ]),
+        );
         expect(plan.violations.map((v) => v.message)).toContain(
             "A is not offered in Winter 2027/2028.",
         );
@@ -198,23 +200,27 @@ describe("advisor edits", () => {
         const sameTerm = input(courses, {
             terms: [{ ...SPRING, offeredCodes: new Set(["A", "B"]) }, SUMMER, WINTER],
         });
-        const plan = evaluatePlan(sameTerm, new Map([
-            ["A", "Spring 2026/2027"],
-            ["B", "Spring 2026/2027"],
-        ]));
-        expect(plan.violations.map((v) => v.message)).toEqual([
-            "B needs A in an earlier term.",
-        ]);
+        const plan = evaluatePlan(
+            sameTerm,
+            new Map([
+                ["A", "Spring 2026/2027"],
+                ["B", "Spring 2026/2027"],
+            ]),
+        );
+        expect(plan.violations.map((v) => v.message)).toEqual(["B needs A in an earlier term."]);
     });
 
     it("reports a term over its limit, and unknown courses or terms", () => {
         const heavy = [course("X", { creditHours: 8 }), course("Y", { creditHours: 8 })];
-        const plan = evaluatePlan(input(heavy), new Map([
-            ["X", "Winter 2027/2028"],
-            ["Y", "Winter 2027/2028"],
-            ["NOPE", "Winter 2027/2028"],
-            ["X2", "Fall 1999"],
-        ] as [string, string][]));
+        const plan = evaluatePlan(
+            input(heavy),
+            new Map([
+                ["X", "Winter 2027/2028"],
+                ["Y", "Winter 2027/2028"],
+                ["NOPE", "Winter 2027/2028"],
+                ["X2", "Fall 1999"],
+            ] as [string, string][]),
+        );
 
         expect(plan.violations.map((v) => v.message)).toEqual(
             expect.arrayContaining([
@@ -280,9 +286,12 @@ describe("regular semester courses", () => {
     const regular = course("REG 901", { creditHours: 8 });
 
     it("sit in their semester, use its allowance and are listed first", () => {
-        const withShell = input([course("F 1", { failed: true }), course("F 2", { failed: true })], {
-            terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [regular] }],
-        });
+        const withShell = input(
+            [course("F 1", { failed: true }), course("F 2", { failed: true })],
+            {
+                terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [regular] }],
+            },
+        );
         // Summer is full so both failed Winter courses compete for Winter's
         // 4 free hours.
         const fullSummer = {
@@ -319,12 +328,24 @@ describe("regular semester courses", () => {
         expect(proposed.violations).toEqual([]);
 
         // Not assigned yet: unfinished, so it can still be saved as a draft.
-        const leftOut = evaluatePlan(shell, new Map([["F 1", null], ["F 2", null]]));
+        const leftOut = evaluatePlan(
+            shell,
+            new Map([
+                ["F 1", null],
+                ["F 2", null],
+            ]),
+        );
         expect(leftOut.violations).toEqual([]);
         expect(leftOut.complete).toBe(false);
 
         // Placed alongside the course that needs it: a real problem.
-        const sameTerm = evaluatePlan(shell, new Map([["F 1", "Winter 2027/2028"], ["F 2", null]]));
+        const sameTerm = evaluatePlan(
+            shell,
+            new Map([
+                ["F 1", "Winter 2027/2028"],
+                ["F 2", null],
+            ]),
+        );
         expect(sameTerm.violations.map((v) => v.message)).toEqual([
             "REG 901 needs F 1 in an earlier term.",
         ]);
@@ -352,7 +373,11 @@ describe("regular semester courses", () => {
 
     it("report a prerequisite the student never passed", () => {
         const shell = input([], {
-            terms: [SPRING, SUMMER, { ...WINTER, fixedCourses: [{ ...regular, prerequisites: ["GAP 1"] }] }],
+            terms: [
+                SPRING,
+                SUMMER,
+                { ...WINTER, fixedCourses: [{ ...regular, prerequisites: ["GAP 1"] }] },
+            ],
             catalogueCodes: new Set(["GAP 1"]),
         });
         expect(evaluatePlan(shell, new Map()).violations.map((v) => v.message)).toEqual([

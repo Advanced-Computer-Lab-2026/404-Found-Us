@@ -2,17 +2,9 @@ import { connectDB, disconnectDB } from "../config/db.js";
 
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 
-import {
-    User,
-    type IUser,
-    type UserRole,
-    type UserDocument,
-} from "../modules/users/User.js";
+import { User, type IUser, type UserRole, type UserDocument } from "../modules/users/User.js";
 
-import {
-    Notification,
-    type NotificationType,
-} from "../modules/notifications/Notification.js";
+import { Notification, type NotificationType } from "../modules/notifications/Notification.js";
 
 import { SchedulingPreference } from "../modules/preferences/SchedulingPreference.js";
 import { hashSecret } from "../utils/hash.js";
@@ -27,6 +19,7 @@ import {
 } from "./schedule.seed.js";
 import { seedStandardSchedules } from "./standardSchedule.seed.js";
 import { seedWallets } from "./wallet.seed.js";
+import { CourseOffering } from "../modules/offerings/CourseOffering.js";
 
 const SEED_PASSWORD = "Password123!";
 
@@ -44,9 +37,7 @@ type SeedNotificationInput = {
     readAt?: Date;
 };
 
-async function upsertUser(
-    data: SeedUserInput,
-): Promise<UserDocument> {
+async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
     const password = await hashSecret(SEED_PASSWORD);
     let user = await User.findOne({ email: data.email });
 
@@ -132,14 +123,13 @@ async function main(): Promise<void> {
             );
         }
 
-        const [advisor1, advisor2, advisor3, advisor4, advisor5] =
-            advisors as [
-                UserDocument,
-                UserDocument,
-                UserDocument,
-                UserDocument,
-                UserDocument,
-            ];
+        const [advisor1, advisor2, advisor3, advisor4, advisor5] = advisors as [
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+            UserDocument,
+        ];
 
         function assignedTo(advisor: UserDocument) {
             return {
@@ -321,12 +311,14 @@ async function main(): Promise<void> {
                     studentId: "61-05523",
                     studentType: "Advising",
                     major: "CS",
-                    currentSemester: 6,
-                    academicStanding: "Probation",
-                    gpa: 4.3,
+                    // Second graduation-plan demo student: her two failed
+                    // courses can be rearranged after a Coordinator rejection.
+                    currentSemester: 8,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.3,
                     ...assignedTo(advisor3),
                     workflow: { status: "Not Started" },
-                    advisingReasons: ["Probation", "Failed courses"],
+                    advisingReasons: ["Failed courses"],
                 },
             },
             {
@@ -483,6 +475,47 @@ async function main(): Promise<void> {
 
         const courses = await seedCourseCatalogue();
 
+        // Demo data for Req 108-113. Hana (61-09310) has exactly one
+        // outstanding failed course, DMET 703. Published future terms include
+        // the normal catalogue courses but intentionally omit DMET 703, which
+        // lets the backend prove that it cannot be repeated in the window.
+        // The Coordinator can assign Hana to an Advisor through the existing
+        // assignment screen before a demo; the client never fabricates eligibility.
+        const graduationDemoTerms = await Promise.all(
+            [
+                { name: "Winter 2026", academicYear: "2026/2027", season: "Winter" as const },
+                { name: "Spring 2027", academicYear: "2026/2027", season: "Spring" as const },
+                { name: "Summer 2027", academicYear: "2026/2027", season: "Summer" as const },
+            ].map((term) =>
+                AcademicTerm.findOneAndUpdate(
+                    { academicYear: term.academicYear, season: term.season },
+                    { ...term, isActive: false },
+                    { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
+                ),
+            ),
+        );
+        for (const term of graduationDemoTerms) {
+            const offeredCourses = [...courses.values()].filter(
+                (course) =>
+                    course.courseCode !== "DMET 703" &&
+                    (term.season === "Summer" || course.offeringSeason === term.season),
+            );
+            for (const course of offeredCourses) {
+                await CourseOffering.findOneAndUpdate(
+                    { course: course._id, term: term._id },
+                    {
+                        course: course._id,
+                        term: term._id,
+                        assignedInstructors: [],
+                        eligibleGroups: [],
+                        isPublished: true,
+                        slots: [],
+                    },
+                    { upsert: true, setDefaultsOnInsert: true },
+                );
+            }
+        }
+
         // Schedules: advising1 (ready for review), advising5 and advising6
         // (processed); drafts for advising2-4; none for advising7-10.
         await seedStudentSchedules({
@@ -514,10 +547,7 @@ async function main(): Promise<void> {
             courseCodes: ["MATH 203", "PHYS 202", "CSEN 202", "ENGD 301", "ELCT 201", "SM 101"],
         });
 
-        await clearSchedules(
-            [advising7._id, advising8._id, advising9._id, advising10._id],
-            termId,
-        );
+        await clearSchedules([advising7._id, advising8._id, advising9._id, advising10._id], termId);
 
         // Current courses match each student's schedule; failed and
         // unattended courses feed the mandatory-course candidates.
@@ -614,9 +644,7 @@ async function main(): Promise<void> {
             await upsertUser({ ...instructor, role: "Instructor" });
         }
 
-        console.log(
-            `Seeded users (password for all: ${SEED_PASSWORD}):`,
-        );
+        console.log(`Seeded users (password for all: ${SEED_PASSWORD}):`);
 
         const users: UserDocument[] = [
             admin,
@@ -628,13 +656,9 @@ async function main(): Promise<void> {
         ];
 
         for (const user of users) {
-            const inactiveLabel = user.isActive
-                ? ""
-                : "  (inactive)";
+            const inactiveLabel = user.isActive ? "" : "  (inactive)";
 
-            console.log(
-                `  ${user.role.padEnd(17)} ${user.email}${inactiveLabel}`,
-            );
+            console.log(`  ${user.role.padEnd(17)} ${user.email}${inactiveLabel}`);
         }
     } finally {
         await disconnectDB();
