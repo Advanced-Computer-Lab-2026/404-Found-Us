@@ -106,11 +106,16 @@ export function GraduationPlansPage() {
                             value={search}
                             onChange={(event) => setSearch(event.currentTarget.value)}
                             radius={14}
-                            size="md"
+                            styles={{
+                                input: {
+                                    height: 62,
+                                    borderColor: "var(--mantine-color-gray-3)",
+                                },
+                            }}
                         />
 
                         <Text fz={14} c="dimmed" ta="right">
-                            {shown.length} student{shown.length === 1 ? "" : "s"}
+                            Showing {shown.length} of {students?.length ?? 0}
                         </Text>
 
                         <Box
@@ -215,11 +220,14 @@ function StudentRow({
     const when = student.saved?.submittedAt ?? student.saved?.savedAt;
 
     return (
+        // Like the Advising students list, the whole row opens the plan.
         <Box
             px="lg"
             py={16}
+            onClick={onOpen}
             style={{
                 borderBottom: last ? undefined : "1px solid var(--mantine-color-gray-2)",
+                cursor: "pointer",
                 display: "grid",
                 gridTemplateColumns: COLUMNS,
                 alignItems: "center",
@@ -276,7 +284,11 @@ function StudentRow({
                     variant={student.saved ? "light" : "filled"}
                     color="brand"
                     radius="md"
-                    onClick={onOpen}
+                    onClick={(event) => {
+                        // The row opens it too; once is enough.
+                        event.stopPropagation();
+                        onOpen();
+                    }}
                 >
                     {actionLabel(student)}
                 </Button>

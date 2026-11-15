@@ -55,12 +55,21 @@ const TOAST_MS = 15000;
  */
 const COURSE_ROW = 64;
 // A column's padding, title, year, credit bar and pager around its course rows.
-const COLUMN_CHROME = 176;
+const COLUMN_CHROME = 178;
 // Space kept under the plan for the page margin.
 const PAGE_BOTTOM = 24;
 // Gap between the term columns and the "Not assigned" panel (the Stack's gap).
 const SECTION_GAP = 20;
 const MIN_ROWS = 3;
+
+// The card style used across the app (Student details, Academic History, ...).
+const CARD = {
+    bg: "white",
+    radius: 24,
+    p: "lg",
+    withBorder: true,
+    style: { borderColor: "var(--mantine-color-gray-1)" },
+} as const;
 
 interface Toast {
     id: number;
@@ -241,11 +250,11 @@ function TermColumn({
     const pageCourses = ordered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
     return (
-        <Paper radius="xl" p={20}>
+        <Paper {...CARD}>
             <Stack gap={12}>
                 <Box>
                     <Group justify="space-between" align="baseline">
-                        <Text fz={20} fw={700}>
+                        <Text fz={18} fw={600}>
                             {termTitle(term)}
                         </Text>
                         <Text fz={15} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
@@ -327,8 +336,8 @@ function UnassignedPanel({
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     return (
-        <Paper radius="xl" p={20}>
-            <Text fz={20} fw={700} mb={4}>
+        <Paper {...CARD}>
+            <Text fz={18} fw={600} mb={4}>
                 Not assigned ({courses.length})
             </Text>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
@@ -588,7 +597,7 @@ export function GraduationPlanPage() {
 
             {data && plan && status && (
                 <>
-                    <Paper radius="xl" p={20}>
+                    <Paper {...CARD}>
                         <Group justify="space-between" gap={16} wrap="wrap">
                             <Group gap={28} wrap="wrap">
                                 <Box>
