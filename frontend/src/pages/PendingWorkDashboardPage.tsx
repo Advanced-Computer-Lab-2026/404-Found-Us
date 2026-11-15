@@ -558,7 +558,7 @@ export function PendingWorkDashboardPage() {
             </SimpleGrid>
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
+            <Box className="coordinator-surface" bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
                 <Tabs
                     value={tab}
                     onChange={(value) => {

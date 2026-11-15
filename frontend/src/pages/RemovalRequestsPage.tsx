@@ -1,10 +1,10 @@
+import { CoordinatorFilterPanel } from "../components/CoordinatorFilterPanel.tsx";
 import { useEffect, useState } from "react";
 import {
     Alert,
     Badge,
     Button,
     Center,
-    Grid,
     Group,
     Loader,
     Modal,
@@ -50,7 +50,7 @@ function RemovalRequestDetails({
 }) {
     const [request, setRequest] = useState<RemovalRequestDetails | null>(null);
     const [error, setError] = useState<string | null>(null);
-        const [note, setNote] = useState("");
+    const [note, setNote] = useState("");
     const [sending, setSending] = useState<"approve" | "reject" | null>(null);
     const [decisionError, setDecisionError] = useState<string | null>(null);
 
@@ -84,7 +84,13 @@ function RemovalRequestDetails({
     const badge = request ? REMOVAL_STATUS_BADGES[request.status] : null;
 
     return (
-        <Modal opened onClose={onClose} title="Mandatory-course removal request" radius="lg" size="lg">
+        <Modal
+            opened
+            onClose={onClose}
+            title="Mandatory-course removal request"
+            radius="lg"
+            size="lg"
+        >
             {error && <Alert color="red">{error}</Alert>}
             {!request && !error && (
                 <Center py={24}>
@@ -116,7 +122,7 @@ function RemovalRequestDetails({
                     <Text>
                         <b>Submitted:</b> {new Date(request.submissionDate).toLocaleString()}
                     </Text>
-                                        {request.status !== "Pending" && (
+                    {request.status !== "Pending" && (
                         <>
                             <Text>
                                 <b>Responded:</b>{" "}
@@ -129,7 +135,7 @@ function RemovalRequestDetails({
                             </Text>
                         </>
                     )}
-                                        {request.status === "Pending" && (
+                    {request.status === "Pending" && (
                         <>
                             {decisionError && <Alert color="red">{decisionError}</Alert>}
                             <Textarea
@@ -201,7 +207,7 @@ export default function RemovalRequestsPage() {
         return () => {
             cancelled = true;
         };
-        }, [filters, isCoordinator, reloadKey]);
+    }, [filters, isCoordinator, reloadKey]);
 
     function updateFilter(key: keyof RemovalFilters, value: string) {
         setRequests(null);
@@ -222,62 +228,50 @@ export default function RemovalRequestsPage() {
                 subtitle="Mandatory-course removal requests from advisors"
             />
 
-            <Paper radius="xl" p={24}>
-                <Grid>
-                    <Grid.Col span={{ base: 12, md: 4 }}>
-                        <TextInput
-                            label="Search"
-                            placeholder="Student ID, course code, advisor name or email"
-                            leftSection={<IconSearch size={16} />}
-                            value={filters.search ?? ""}
-                            onChange={(event) => updateFilter("search", event.currentTarget.value)}
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: 2 }}>
-                        <Select
-                            label="Advisor"
-                            placeholder="Any"
-                            data={advisors.map((a) => ({ value: a.id, label: a.fullName }))}
-                            value={filters.advisorId || null}
-                            onChange={(value) => updateFilter("advisorId", value ?? "")}
-                            searchable
-                            clearable
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: 2 }}>
-                        <Select
-                            label="Status"
-                            placeholder="Any"
-                            data={STATUS_OPTIONS}
-                            value={filters.status || null}
-                            onChange={(value) => updateFilter("status", value ?? "")}
-                            clearable
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: 2 }}>
-                        <TextInput
-                            label="Date"
-                            type="date"
-                            value={filters.from ?? ""}
-                            onChange={(event) => updateFilter("from", event.currentTarget.value)}
-                        />
-                    </Grid.Col>
-                    
-                </Grid>
-                {hasFilters && (
-                    <Button
-                        variant="subtle"
-                        color="gray"
-                        mt={12}
-                        onClick={() => {
-                            setRequests(null);
-                            setFilters({});
-                        }}
-                    >
-                        Clear filters
-                    </Button>
-                )}
-            </Paper>
+            <CoordinatorFilterPanel
+                title="Find removal requests"
+                description="Search requests and narrow results by advisor, status, or submission date."
+                active={hasFilters}
+                onReset={() => {
+                    setRequests(null);
+                    setError(null);
+                    setFilters({});
+                }}
+            >
+                <TextInput
+                    label="Search"
+                    placeholder="Student ID, course code, advisor name or email"
+                    leftSection={<IconSearch size={16} />}
+                    value={filters.search ?? ""}
+                    onChange={(event) => updateFilter("search", event.currentTarget.value)}
+                />
+
+                <Select
+                    label="Advisor"
+                    placeholder="All advisors"
+                    data={advisors.map((a) => ({ value: a.id, label: a.fullName }))}
+                    value={filters.advisorId || null}
+                    onChange={(value) => updateFilter("advisorId", value ?? "")}
+                    searchable
+                    clearable
+                />
+
+                <Select
+                    label="Status"
+                    placeholder="All statuses"
+                    data={STATUS_OPTIONS}
+                    value={filters.status || null}
+                    onChange={(value) => updateFilter("status", value ?? "")}
+                    clearable
+                />
+
+                <TextInput
+                    label="Date"
+                    type="date"
+                    value={filters.from ?? ""}
+                    onChange={(event) => updateFilter("from", event.currentTarget.value)}
+                />
+            </CoordinatorFilterPanel>
 
             {error && <Alert color="red">{error}</Alert>}
             {!requests && !error && (
@@ -296,50 +290,62 @@ export default function RemovalRequestsPage() {
             )}
             {requests && requests.length > 0 && (
                 <Paper radius="xl" p={24}>
-                    <Table highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Student ID</Table.Th>
-                                <Table.Th>Course</Table.Th>
-                                <Table.Th>Advisor</Table.Th>
-                                <Table.Th>Submitted</Table.Th>
-                                <Table.Th>Status</Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {requests.map((request) => {
-                                const badge = REMOVAL_STATUS_BADGES[request.status];
-                                return (
-                                    <Table.Tr
-                                        key={request.id}
-                                        onClick={() => setOpenId(request.id)}
-                                        style={{ cursor: "pointer" }}
-                                    >
-                                        <Table.Td>{request.studentId ?? "-"}</Table.Td>
-                                        <Table.Td>{request.courseCode ?? "-"}</Table.Td>
-                                        <Table.Td>
-                                            <Text fw={600}>{request.advisor ?? "-"}</Text>
-                                            <Text fz={13} c="dimmed">
-                                                {request.advisorEmail}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            {new Date(request.submissionDate).toLocaleDateString()}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Badge variant="light" color={badge?.color ?? "gray"}>
-                                                {badge?.label ?? request.status}
-                                            </Badge>
-                                        </Table.Td>
-                                    </Table.Tr>
-                                );
-                            })}
-                        </Table.Tbody>
-                    </Table>
+                    <Table.ScrollContainer minWidth={700}>
+                        <Table highlightOnHover>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th>Student ID</Table.Th>
+                                    <Table.Th>Course</Table.Th>
+                                    <Table.Th>Advisor</Table.Th>
+                                    <Table.Th>Submitted</Table.Th>
+                                    <Table.Th>Status</Table.Th>
+                                </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {requests.map((request) => {
+                                    const badge = REMOVAL_STATUS_BADGES[request.status];
+                                    return (
+                                        <Table.Tr
+                                            key={request.id}
+                                            tabIndex={0}
+                                            aria-label="Open request details"
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") setOpenId(request.id);
+                                            }}
+                                            onClick={() => setOpenId(request.id)}
+                                            style={{ cursor: "pointer" }}
+                                        >
+                                            <Table.Td>{request.studentId ?? "-"}</Table.Td>
+                                            <Table.Td>{request.courseCode ?? "-"}</Table.Td>
+                                            <Table.Td>
+                                                <Text fw={600}>{request.advisor ?? "-"}</Text>
+                                                <Text fz={13} c="dimmed">
+                                                    {request.advisorEmail}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                {new Date(
+                                                    request.submissionDate,
+                                                ).toLocaleDateString()}
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Badge
+                                                    variant="light"
+                                                    color={badge?.color ?? "gray"}
+                                                >
+                                                    {badge?.label ?? request.status}
+                                                </Badge>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    );
+                                })}
+                            </Table.Tbody>
+                        </Table>
+                    </Table.ScrollContainer>
                 </Paper>
             )}
 
-                        {openId && (
+            {openId && (
                 <RemovalRequestDetails
                     id={openId}
                     onClose={() => setOpenId(null)}

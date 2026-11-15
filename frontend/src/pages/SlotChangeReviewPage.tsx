@@ -277,56 +277,63 @@ export function SlotChangeReviewPage() {
             )}
             {requests && requests.length > 0 && (
                 <Paper radius="xl" p={24}>
-                    <Table highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Student</Table.Th>
-                                <Table.Th>Course</Table.Th>
-                                <Table.Th>Current slot</Table.Th>
-                                <Table.Th>Advisor</Table.Th>
-                                <Table.Th>Submitted</Table.Th>
-                                <Table.Th>Status</Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {requests.map((request) => {
-                                const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
-                                return (
-                                    <Table.Tr
-                                        key={request.id}
-                                        onClick={() => setOpenId(request.id)}
-                                        style={{ cursor: "pointer" }}
-                                    >
-                                        <Table.Td>
-                                            <Text fw={600}>
-                                                {request.student?.fullName ?? "Student"}
-                                            </Text>
-                                            <Text fz={13} c="dimmed">
-                                                {request.student?.studentId ??
-                                                    request.student?.email}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            {request.courseCode} {request.sessionType}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            {request.currentSlot.day}{" "}
-                                            {request.currentSlot.startTime}
-                                        </Table.Td>
-                                        <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
-                                        <Table.Td>
-                                            {new Date(request.createdAt).toLocaleDateString()}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Badge variant="light" color={badge.color}>
-                                                {badge.label}
-                                            </Badge>
-                                        </Table.Td>
-                                    </Table.Tr>
-                                );
-                            })}
-                        </Table.Tbody>
-                    </Table>
+                    <Table.ScrollContainer minWidth={700}>
+                        <Table highlightOnHover>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th>Student</Table.Th>
+                                    <Table.Th>Course</Table.Th>
+                                    <Table.Th>Current slot</Table.Th>
+                                    <Table.Th>Advisor</Table.Th>
+                                    <Table.Th>Submitted</Table.Th>
+                                    <Table.Th>Status</Table.Th>
+                                </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {requests.map((request) => {
+                                    const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
+                                    return (
+                                        <Table.Tr
+                                            key={request.id}
+                                            tabIndex={0}
+                                            aria-label="Open request details"
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") setOpenId(request.id);
+                                            }}
+                                            onClick={() => setOpenId(request.id)}
+                                            style={{ cursor: "pointer" }}
+                                        >
+                                            <Table.Td>
+                                                <Text fw={600}>
+                                                    {request.student?.fullName ?? "Student"}
+                                                </Text>
+                                                <Text fz={13} c="dimmed">
+                                                    {request.student?.studentId ??
+                                                        request.student?.email}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                {request.courseCode} {request.sessionType}
+                                            </Table.Td>
+                                            <Table.Td>
+                                                {request.currentSlot.day}{" "}
+                                                {request.currentSlot.startTime}
+                                            </Table.Td>
+                                            <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
+                                            <Table.Td>
+                                                {new Date(request.createdAt).toLocaleDateString()}
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Badge variant="light" color={badge.color}>
+                                                    {badge.label}
+                                                </Badge>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    );
+                                })}
+                            </Table.Tbody>
+                        </Table>
+                    </Table.ScrollContainer>
                 </Paper>
             )}
 

@@ -395,7 +395,7 @@ export function ScheduleTemplatesPage() {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
-                <Box bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
+                <Box className="coordinator-surface" bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
                     <Center style={{ flex: 1 }}>
                         <Loader color="brand" />
                     </Center>
@@ -418,6 +418,7 @@ export function ScheduleTemplatesPage() {
             {header}
 
             <Box
+                className="coordinator-surface"
                 bg="white"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}

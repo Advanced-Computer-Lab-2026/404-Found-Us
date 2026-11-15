@@ -1,5 +1,20 @@
+import { CoordinatorFilterPanel } from "../components/CoordinatorFilterPanel.tsx";
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Center, Grid, Group, Loader, Pagination, Paper, Select, Stack, Table, Text, TextInput, Modal } from "@mantine/core";
+import {
+    Alert,
+    Badge,
+    Center,
+    Group,
+    Loader,
+    Pagination,
+    Paper,
+    Select,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+    Modal,
+} from "@mantine/core";
 import { IconSearch } from "@tabler/icons-react";
 import "./extraHoursRequests.css";
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -16,7 +31,11 @@ import {
 const money = (cents: number) =>
     `EGP ${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const formatDate = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
+    new Date(value).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
 
 const STATUS_COLORS: Record<FinancialRecordStatus, string> = {
     Paid: "green",
@@ -63,7 +82,12 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
             )}
             {record && (
                 <Stack gap={12}>
-                    <Badge color={STATUS_COLORS[record.status]} variant="light" tt="none" w="fit-content">
+                    <Badge
+                        color={STATUS_COLORS[record.status]}
+                        variant="light"
+                        tt="none"
+                        w="fit-content"
+                    >
                         {record.status}
                     </Badge>
                     {record.reviewIssue && (
@@ -74,7 +98,10 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                         {record.student?.studentId ?? record.student?.email ?? "-"})
                     </Text>
                     <Text>
-                        <b>Request ID:</b> <Text span ff="monospace">{record.requestId}</Text>
+                        <b>Request ID:</b>{" "}
+                        <Text span ff="monospace">
+                            {record.requestId}
+                        </Text>
                     </Text>
                     <Text>
                         <b>Academic term:</b> {record.term ?? "Unavailable"}
@@ -83,7 +110,8 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                         <b>Settlement option:</b> {record.settlementOption}
                     </Text>
                     <Text>
-                        <b>Payment method:</b> {deferred ? "Deferred charge (not paid)" : record.method}
+                        <b>Payment method:</b>{" "}
+                        {deferred ? "Deferred charge (not paid)" : record.method}
                     </Text>
                     <Text style={{ overflowWrap: "anywhere" }}>
                         <b>{record.referenceKind} reference:</b> {record.reference}
@@ -139,8 +167,12 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td ta="right">{course.extraHours}</Table.Td>
-                                            <Table.Td ta="right">{money(course.rate * 100)}</Table.Td>
-                                            <Table.Td ta="right">{money(course.subtotal * 100)}</Table.Td>
+                                            <Table.Td ta="right">
+                                                {money(course.rate * 100)}
+                                            </Table.Td>
+                                            <Table.Td ta="right">
+                                                {money(course.subtotal * 100)}
+                                            </Table.Td>
                                         </Table.Tr>
                                     ))}
                                 </Table.Tbody>
@@ -184,7 +216,9 @@ export function FinancialRecordsPage() {
             })
             .catch((err: unknown) => {
                 if (!cancelled)
-                    setError(err instanceof Error ? err.message : "Unable to load financial records.");
+                    setError(
+                        err instanceof Error ? err.message : "Unable to load financial records.",
+                    );
             })
             .finally(() => {
                 if (!cancelled) setLoading(false);
@@ -195,11 +229,15 @@ export function FinancialRecordsPage() {
     }, [allowed, page, debounced, filters]);
 
     if (!allowed) {
-        return <Alert color="red">Only coordinators and administrators can view financial records.</Alert>;
+        return (
+            <Alert color="red">
+                Only coordinators and administrators can view financial records.
+            </Alert>
+        );
     }
     function updateFilter(key: keyof FinancialRecordFilters, value: string) {
-    setPage(1);
-    setFilters((current) => ({ ...current, [key]: value }));
+        setPage(1);
+        setFilters((current) => ({ ...current, [key]: value }));
     }
     const hasFilters = Object.values(filters).some((value) => value);
     return (
@@ -211,67 +249,60 @@ export function FinancialRecordsPage() {
 
             {error && <Alert color="red">{error}</Alert>}
 
+            <CoordinatorFilterPanel
+                title="Find financial records"
+                description="Search payments and narrow results by settlement, status, or date."
+                active={Boolean(search || hasFilters)}
+                onReset={() => {
+                    setSearch("");
+                    setPage(1);
+                    setFilters({});
+                }}
+            >
+                <TextInput
+                    label="Search records"
+                    placeholder="Search student ID, request ID, transaction or deferred-charge reference"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                />
+
+                <Select
+                    label="Settlement option"
+                    placeholder="All settlement options"
+                    data={SETTLEMENT_OPTIONS}
+                    value={filters.settlementOption || null}
+                    onChange={(value) => updateFilter("settlementOption", value ?? "")}
+                    clearable
+                />
+
+                <Select
+                    label="Status"
+                    placeholder="All statuses"
+                    data={STATUS_OPTIONS}
+                    value={filters.status || null}
+                    onChange={(value) => updateFilter("status", value ?? "")}
+                    clearable
+                />
+
+                <TextInput
+                    label="Date"
+                    type="date"
+                    value={filters.from ?? ""}
+                    onChange={(event) => {
+                        const value = event.currentTarget.value;
+                        setPage(1);
+                        setFilters((current) => ({ ...current, from: value, to: value }));
+                    }}
+                />
+            </CoordinatorFilterPanel>
             <Paper radius="xl" p="lg">
                 <Stack gap="md">
                     <Group justify="space-between">
-                        
                         <Text fw={600}>Extra-hours financial records</Text>
                         {data && <Badge variant="light">{data.pagination.total} records</Badge>}
                     </Group>
-                    <TextInput
-                        placeholder="Search student ID, request ID, transaction or deferred-charge reference"
-                        leftSection={<IconSearch size={16} />}
-                        value={search}
-                        onChange={(event) => setSearch(event.currentTarget.value)}
-                    />
-                    <Grid>
-    <Grid.Col span={{ base: 6, md: 3 }}>
-        <Select
-            label="Settlement option"
-            placeholder="Any"
-            data={SETTLEMENT_OPTIONS}
-            value={filters.settlementOption || null}
-            onChange={(value) => updateFilter("settlementOption", value ?? "")}
-            clearable
-        />
-    </Grid.Col>
-    <Grid.Col span={{ base: 6, md: 3 }}>
-        <Select
-            label="Status"
-            placeholder="Any"
-            data={STATUS_OPTIONS}
-            value={filters.status || null}
-            onChange={(value) => updateFilter("status", value ?? "")}
-            clearable
-        />
-    </Grid.Col>
-    <Grid.Col span={{ base: 6, md: 3 }}>
-        <TextInput
-            label="Date"
-            type="date"
-            value={filters.from ?? ""}
-            onChange={(event) => {
-    const value = event.currentTarget.value;
-    setPage(1);
-    setFilters((current) => ({ ...current, from: value, to: value }));
-}}
-        />
-    </Grid.Col>
-    
-</Grid>
-{hasFilters && (
-    <Button
-        variant="subtle"
-        color="gray"
-        w="fit-content"
-        onClick={() => {
-            setPage(1);
-            setFilters({});
-        }}
-    >
-        Clear filters
-    </Button>
-)}
+
                     {loading ? (
                         <Center p="xl">
                             <Loader />
@@ -279,8 +310,8 @@ export function FinancialRecordsPage() {
                     ) : !data || data.records.length === 0 ? (
                         <Text c="dimmed" ta="center" py="xl">
                             {debounced || hasFilters
-                        ? "No financial records match these filters."
-                        : "No financial records found."}
+                                ? "No financial records match these filters."
+                                : "No financial records found."}
                         </Text>
                     ) : (
                         <>
@@ -309,11 +340,16 @@ export function FinancialRecordsPage() {
                                                         {record.student?.fullName ?? "Unavailable"}
                                                     </Text>
                                                     <Text size="xs" c="dimmed">
-                                                        {record.student?.studentId ?? "No student ID"}
+                                                        {record.student?.studentId ??
+                                                            "No student ID"}
                                                     </Text>
                                                 </Table.Td>
                                                 <Table.Td>
-                                                    <Text size="sm" ff="monospace" title={record.requestId}>
+                                                    <Text
+                                                        size="sm"
+                                                        ff="monospace"
+                                                        title={record.requestId}
+                                                    >
                                                         …{record.requestId.slice(-8)}
                                                     </Text>
                                                 </Table.Td>
@@ -327,11 +363,16 @@ export function FinancialRecordsPage() {
                                                     <Text size="xs" c="dimmed">
                                                         {record.referenceKind}
                                                     </Text>
-                                                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                                                    <Text
+                                                        size="sm"
+                                                        style={{ overflowWrap: "anywhere" }}
+                                                    >
                                                         {record.reference}
                                                     </Text>
                                                 </Table.Td>
-                                                <Table.Td>{formatDate(record.relevantDate)}</Table.Td>
+                                                <Table.Td>
+                                                    {formatDate(record.relevantDate)}
+                                                </Table.Td>
                                                 <Table.Td>
                                                     <Badge
                                                         color={STATUS_COLORS[record.status]}

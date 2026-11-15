@@ -31,6 +31,7 @@ import { getStudentById, updateAccountStatus, type StudentDetails } from "../api
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { NormalBachelorAssignment } from "../components/NormalBachelorAssignment.tsx";
+import { CoordinatorStudentDetails } from "../components/CoordinatorStudentDetails.tsx";
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
     if (status === "No request" || status === "Not applicable") return "gray";
@@ -149,6 +150,8 @@ export function StudentDetailsPage() {
     // Sub-pages for advising students live under /advising-students.
     const studentPath = `/advising-students/${encodeURIComponent(student.studentId)}`;
     const pendingRequests = student.pendingRequestTypes ?? [];
+
+    if (currentUser?.role === "Coordinator") return <CoordinatorStudentDetails student={student} />;
 
     return (
         <Stack gap={24}>

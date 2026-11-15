@@ -119,6 +119,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 ];
 
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
     { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
