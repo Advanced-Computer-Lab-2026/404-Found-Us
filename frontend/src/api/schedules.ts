@@ -134,10 +134,6 @@ export function addScheduleCourse(studentId: string, courseCode: string): Promis
     });
 }
 
-export function acceptMySchedule(): Promise<WeeklySchedule> {
-    return apiRequest("/schedules/me/accept", { method: "POST" });
-}
-
 export function requestScheduleChange(comment: string): Promise<{
     message: string;
     status: "draft";
@@ -147,17 +143,6 @@ export function requestScheduleChange(comment: string): Promise<{
         method: "POST",
         body: { comment },
     });
-}
-
-export async function markScheduleReadyForReview(
-    studentId: string,
-    termId: string,
-): Promise<WeeklySchedule> {
-    await apiRequest(
-        `/advising-schedules/${encodeURIComponent(studentId)}/ready-for-review`,
-        { method: "PATCH", body: { termId } },
-    );
-    return getStudentSchedule(studentId);
 }
 
 export function updateScheduleMeeting(

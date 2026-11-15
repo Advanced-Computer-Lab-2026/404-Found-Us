@@ -21,7 +21,7 @@ import {
     TextInput,
 } from "@mantine/core";
 
-import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
+import { IconArrowLeft, IconCalendarOff, IconSearch } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -52,7 +52,6 @@ import {
     getMySchedule,
     getStudentSchedule,
     listScheduleStudents,
-    markScheduleReadyForReview,
     type ScheduleStudent,
     type UnmetPreference,
     type WeeklySchedule,
@@ -74,82 +73,6 @@ function isStaffRole(role: string | undefined): boolean {
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-function ReadyForReviewAction({
-    studentId,
-    schedule,
-    onUpdated,
-}: {
-    studentId: string;
-    schedule: WeeklySchedule;
-    onUpdated: (schedule: WeeklySchedule) => void;
-}) {
-    const [submitting, setSubmitting] = useState(false);
-    const [error, setError] = useState<string | null>(null);
-
-    if (schedule.status !== "draft" || !schedule.canEdit) {
-        return null;
-    }
-
-    const blockers = [
-        ...(schedule.blockingIssues ?? []),
-        ...(schedule.missingSessions ?? []).map(
-            (slot) =>
-                `${slot.courseCode} ${slot.sessionType}: ${slot.assigned} of ${slot.required} assigned`,
-        ),
-    ];
-
-    async function handleClick() {
-        setSubmitting(true);
-        setError(null);
-
-        try {
-            onUpdated(await markScheduleReadyForReview(studentId, schedule.term.id));
-        } catch (err) {
-            setError(errorMessage(err));
-        } finally {
-            setSubmitting(false);
-        }
-    }
-
-    return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={12}>
-                <Box>
-                    <Text fw={600}>Release this draft to the student</Text>
-
-                    <Text fz={13} c="dimmed">
-                        A draft stays hidden until you mark it Ready for Student Review.
-                    </Text>
-                </Box>
-
-                {error && <Alert color="red">{error}</Alert>}
-
-                {!schedule.canMarkReadyForReview && blockers.length > 0 && (
-                    <Alert color="orange" title="Resolve these first">
-                        <Stack gap={2}>
-                            {blockers.map((item) => (
-                                <Text key={item} fz={13}>
-                                    {item}
-                                </Text>
-                            ))}
-                        </Stack>
-                    </Alert>
-                )}
-
-                <Button
-                    leftSection={<IconSend size={16} />}
-                    w="fit-content"
-                    disabled={!schedule.canMarkReadyForReview}
-                    loading={submitting}
-                    onClick={() => void handleClick()}
-                >
-                    Mark Ready for Student Review
-                </Button>
-            </Stack>
-        </Paper>
-    );
 }
 
 function ProcessScheduleAction({
@@ -432,6 +355,7 @@ function ScheduleResult({
     canCreate?: boolean;
 }) {
     const { user } = useAuth();
+    const navigate = useNavigate();
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
     const [advisorAssignment, setAdvisorAssignment] = useState<{
         key: string;
@@ -454,7 +378,6 @@ function ScheduleResult({
     const [changeRequestSent, setChangeRequestSent] = useState<string | null>(null);
     const [slotChangeOpen, setSlotChangeOpen] = useState(false);
     const [slotChangeSent, setSlotChangeSent] = useState(false);
-    const [scheduleReopened, setScheduleReopened] = useState(false);
 
     useEffect(() => {
         if (!studentId || user?.role !== "Advisor" || !user.id) return;
@@ -690,13 +613,6 @@ function ScheduleResult({
 
     const reviewBlock = (
         <Stack gap={24} className="print-hidden">
-            {scheduleReopened && schedule.status === "draft" && (
-                <Alert color="orange" title="Schedule reopened">
-                    This schedule is now a hidden draft. The student cannot access it until it is
-                    completed, validated, and marked Ready for Student Review.
-                </Alert>
-            )}
-
             {studentId &&
                 user?.role === "Advisor" &&
                 advisorAssignment?.key === `${studentId}:${user.id}` &&
@@ -723,10 +639,7 @@ function ScheduleResult({
             )}
 
             {!studentId && schedule.canRespond && (
-                <ScheduleReviewActions
-                    onAccepted={setSchedule}
-                    onChangeRequested={setChangeRequestSent}
-                />
+                <ScheduleReviewActions onChangeRequested={setChangeRequestSent} />
             )}
 
             {/* Req 40: ask to change one slot while the schedule is Ready for Student Review */}
@@ -869,14 +782,6 @@ function ScheduleResult({
                 />
             )}
 
-            {studentId && (
-                <ReadyForReviewAction
-                    studentId={studentId}
-                    schedule={schedule}
-                    onUpdated={setSchedule}
-                />
-            )}
-
             {studentId &&
                 schedule.kind === "advising" &&
                 schedule.status === "ready_for_review" &&
@@ -896,7 +801,12 @@ function ScheduleResult({
                         studentId={studentId}
                         schedule={schedule}
                         onUpdated={setSchedule}
-                        onReopened={() => setScheduleReopened(true)}
+                        onReopened={() =>
+                            navigate(
+                                `/advising-students/${encodeURIComponent(studentId)}` +
+                                    `/advising-schedule/courses?termId=${encodeURIComponent(schedule.term.id)}`,
+                            )
+                        }
                     />
                 )}
 
