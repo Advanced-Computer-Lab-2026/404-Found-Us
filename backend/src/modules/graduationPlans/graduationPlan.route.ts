@@ -2,7 +2,13 @@ import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User, type UserDocument } from "../users/User.js";
-import { GraduationPlan, type GraduationPlanDocument } from "./GraduationPlan.js";
+import {
+    GraduationPlan,
+    SUBMITTED_PLAN_STATUSES,
+    type GraduationPlanDocument,
+    type IGraduationPlanReview,
+    type PlanReviewOutcome,
+} from "./GraduationPlan.js";
 import {
     GRADUATION_PLAN_SEMESTER,
     PlanningRefusal,
@@ -64,14 +70,34 @@ function presentStudent(context: PlanningContext) {
     };
 }
 
-/** What the page needs to know about the stored plan, or null when there is none. */
+function presentReview(review: IGraduationPlanReview | undefined) {
+    if (!review) return null;
+    return {
+        outcome: review.outcome,
+        note: review.note,
+        reviewerName: review.reviewerName,
+        reviewedAt: review.reviewedAt,
+    };
+}
+
+/**
+ * What the page needs to know about the stored plan, or null when there is
+ * none. The latest review tells the Advisor why a plan came back (Req 113).
+ */
 function presentSaved(plan: GraduationPlanDocument | null) {
     if (!plan) return null;
     return {
         status: plan.status,
         savedAt: plan.updatedAt,
         submittedAt: plan.submittedAt ?? null,
+        lastReview: presentReview(plan.reviews.at(-1)),
     };
+}
+
+/** "A submitted plan cannot be updated.", "An accepted plan cannot be deleted.", ... */
+function lockedMessage(status: string, action: string): string {
+    const article = /^[aeiou]/.test(status) ? "An" : "A";
+    return `${article} ${status} plan cannot be ${action}.`;
 }
 
 function respondRefusal(error: unknown, res: Response): boolean {
@@ -129,17 +155,97 @@ function presentPlanStudent(user: UserDocument | null) {
     };
 }
 
+function escapeRegex(text: string): string {
+    return text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function queryText(value: unknown): string {
+    return typeof value === "string" ? value.trim() : "";
+}
+
+class FilterError extends Error {}
+
+/** A date from the query string, or null when absent; FilterError when unreadable. */
+function queryDate(value: unknown, name: string): Date | null {
+    const text = queryText(value);
+    if (!text) return null;
+    const date = new Date(text);
+    if (Number.isNaN(date.getTime())) throw new FilterError(`${name} must be a date`);
+    return date;
+}
+
 /**
- * GET /api/graduation-plans/submitted
+ * Req 111-112: narrows the visible plans by
+ *   status     submitted | accepted
+ *   advisor    the Advisor's user id
+ *   from, to   submission date range, both ends included (ISO dates)
+ *   search     a student ID, or an Advisor's name or GUC email
+ * Drafts never match: the scope already leaves them out.
+ */
+async function submittedPlanFilters(query: Request["query"]): Promise<Record<string, unknown>[]> {
+    const filters: Record<string, unknown>[] = [];
+
+    const status = queryText(query.status);
+    if (status) {
+        if (!(SUBMITTED_PLAN_STATUSES as readonly string[]).includes(status)) {
+            throw new FilterError(`status must be one of: ${SUBMITTED_PLAN_STATUSES.join(", ")}`);
+        }
+        filters.push({ status });
+    }
+
+    const advisor = queryText(query.advisor);
+    if (advisor) {
+        if (!mongoose.isValidObjectId(advisor)) throw new FilterError("advisor must be a user id");
+        filters.push({ advisorId: new mongoose.Types.ObjectId(advisor) });
+    }
+
+    const from = queryDate(query.from, "from");
+    const to = queryDate(query.to, "to");
+    if (from || to) {
+        filters.push({
+            submittedAt: { ...(from ? { $gte: from } : {}), ...(to ? { $lte: to } : {}) },
+        });
+    }
+
+    const search = queryText(query.search);
+    if (search) {
+        const pattern = new RegExp(escapeRegex(search), "i");
+        const [students, advisors] = await Promise.all([
+            User.find({ "student.studentId": pattern }, "_id"),
+            User.find({ role: "Advisor", $or: [{ fullName: pattern }, { email: pattern }] }, "_id"),
+        ]);
+        filters.push({
+            $or: [
+                { studentId: { $in: students.map((user) => user._id) } },
+                { advisorId: { $in: advisors.map((user) => user._id) } },
+            ],
+        });
+    }
+
+    return filters;
+}
+
+/**
+ * GET /api/graduation-plans/submitted?status=&advisor=&from=&to=&search=
  *
- * Req 110: submitted plans with their statuses, newest first.
+ * Req 110: submitted plans with their statuses, newest first. Req 111-112:
+ * optionally filtered and searched.
  */
 graduationPlanRouter.get("/submitted", requireAuth, async (req, res, next) => {
     try {
         const scope = rejectUnlessAllowedToSeeSubmitted(req, res);
         if (!scope) return;
 
-        const plans = await GraduationPlan.find(scope)
+        let filters: Record<string, unknown>[];
+        try {
+            filters = await submittedPlanFilters(req.query);
+        } catch (error) {
+            if (!(error instanceof FilterError)) throw error;
+            res.status(400).json({ error: error.message });
+            return;
+        }
+
+        const plans = await GraduationPlan.find({ $and: [scope, ...filters] })
             .sort({ submittedAt: -1 })
             .populate<PlanParties>([
                 { path: "studentId", select: "fullName email student" },
@@ -159,6 +265,7 @@ graduationPlanRouter.get("/submitted", requireAuth, async (req, res, next) => {
                     advisor: presentPerson(plan.advisorId),
                     failedCourses: submitted?.summary?.remainingCourses ?? null,
                     failedCredits: submitted?.summary?.remainingCredits ?? null,
+                    lastReview: presentReview(plan.reviews.at(-1)),
                 };
             }),
         );
@@ -198,6 +305,7 @@ graduationPlanRouter.get("/submitted/:planId", requireAuth, async (req, res, nex
                 status: plan.status,
                 savedAt: plan.updatedAt,
                 submittedAt: plan.submittedAt ?? null,
+                lastReview: presentReview(plan.reviews.at(-1)),
             },
             plan: plan.submittedPlan,
         });
@@ -205,6 +313,100 @@ graduationPlanRouter.get("/submitted/:planId", requireAuth, async (req, res, nex
         next(error);
     }
 });
+
+/** Req 113: the response note a decision must come with. */
+const MAX_NOTE_LENGTH = 1000;
+
+function readNote(body: unknown): string | null {
+    const note = (body as { note?: unknown } | null)?.note;
+    if (typeof note !== "string") return null;
+    const trimmed = note.trim();
+    return trimmed && trimmed.length <= MAX_NOTE_LENGTH ? trimmed : null;
+}
+
+/**
+ * POST /api/graduation-plans/submitted/:planId/accept   { note }
+ * POST /api/graduation-plans/submitted/:planId/reject   { note }
+ *
+ * Req 113: the Coordinator decides on a plan that awaits a decision, with a
+ * response note. Accepting confirms the student can complete the remaining
+ * graduation requirements within one year; the plan stays read-only.
+ * Rejecting returns it to its creating Advisor as a private draft, with the
+ * same placements, to correct and resubmit.
+ */
+function decide(outcome: PlanReviewOutcome) {
+    return async (req: Request, res: Response, next: (error?: unknown) => void) => {
+        try {
+            if (req.user?.role !== "Coordinator") {
+                res.status(403).json({ error: "Only coordinators can accept or reject graduation plans" });
+                return;
+            }
+
+            const note = readNote(req.body);
+            if (!note) {
+                res.status(400).json({
+                    error: `A response note of up to ${MAX_NOTE_LENGTH} characters is required.`,
+                });
+                return;
+            }
+
+            const planId = String(req.params.planId);
+            const existing = mongoose.isValidObjectId(planId)
+                ? await GraduationPlan.findOne({ _id: planId, status: { $ne: "draft" } })
+                : null;
+            if (!existing) {
+                res.status(404).json({ error: "Submitted graduation plan not found" });
+                return;
+            }
+            if (existing.status !== "submitted") {
+                res.status(409).json({ error: `This plan has already been ${existing.status}.` });
+                return;
+            }
+
+            const review: IGraduationPlanReview = {
+                outcome,
+                note,
+                reviewerId: req.user._id,
+                reviewerName: req.user.fullName,
+                reviewedAt: new Date(),
+            };
+            const change =
+                outcome === "accepted"
+                    ? { $set: { status: "accepted" }, $push: { reviews: review } }
+                    : {
+                          // Back to a private draft. The frozen copy goes: a
+                          // draft is recomputed from live data when opened.
+                          $set: { status: "draft" },
+                          $unset: { submittedAt: "", submittedPlan: "" },
+                          $push: { reviews: review },
+                      };
+
+            // Only while it still awaits a decision, so two decisions cannot race.
+            const decided = await GraduationPlan.findOneAndUpdate(
+                { _id: existing._id, status: "submitted" },
+                change,
+                { returnDocument: "after" },
+            );
+            if (!decided) {
+                res.status(409).json({ error: "This plan has already been decided." });
+                return;
+            }
+
+            // It no longer waits for the Coordinator.
+            await User.updateOne(
+                { _id: decided.studentId },
+                { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
+            );
+
+            res.json({ id: decided._id.toString(), saved: presentSaved(decided) });
+        } catch (error) {
+            next(error);
+        }
+    };
+}
+
+graduationPlanRouter.post("/submitted/:planId/accept", requireAuth, decide("accepted"));
+graduationPlanRouter.post("/submitted/:planId/reject", requireAuth, decide("rejected"));
 
 /**
  * GET /api/graduation-plans/students
@@ -262,7 +464,8 @@ graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, n
         const context = await loadPlanningContext(String(req.params.studentId), req.user!._id);
         const saved = await findOwnPlan(context, req);
 
-        if (saved?.status === "submitted" && saved.submittedPlan) {
+        // Submitted or accepted: shown exactly as it was submitted.
+        if (saved && saved.status !== "draft" && saved.submittedPlan) {
             res.json({
                 student: presentStudent(context),
                 saved: presentSaved(saved),
@@ -353,8 +556,8 @@ graduationPlanRouter.put("/students/:studentId", requireAuth, async (req, res, n
         }
 
         const existing = await findOwnPlan(context, req);
-        if (existing?.status === "submitted") {
-            res.status(409).json({ error: "A submitted plan cannot be updated." });
+        if (existing && existing.status !== "draft") {
+            res.status(409).json({ error: lockedMessage(existing.status, "updated") });
             return;
         }
 
@@ -396,7 +599,7 @@ graduationPlanRouter.put("/students/:studentId", requireAuth, async (req, res, n
 /**
  * DELETE /api/graduation-plans/students/:studentId
  *
- * Req 105: deletes the advisor's draft. A submitted plan cannot be deleted.
+ * Req 105: deletes the advisor's draft. A submitted or accepted plan cannot be deleted.
  */
 graduationPlanRouter.delete("/students/:studentId", requireAuth, async (req, res, next) => {
     try {
@@ -408,8 +611,8 @@ graduationPlanRouter.delete("/students/:studentId", requireAuth, async (req, res
             res.status(404).json({ error: "There is no saved draft to delete." });
             return;
         }
-        if (existing.status === "submitted") {
-            res.status(409).json({ error: "A submitted plan cannot be deleted." });
+        if (existing.status !== "draft") {
+            res.status(409).json({ error: lockedMessage(existing.status, "deleted") });
             return;
         }
 
@@ -442,8 +645,8 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
         }
 
         const existing = await findOwnPlan(context, req);
-        if (existing?.status === "submitted") {
-            res.status(409).json({ error: "This plan has already been submitted." });
+        if (existing && existing.status !== "draft") {
+            res.status(409).json({ error: `This plan has already been ${existing.status}.` });
             return;
         }
 

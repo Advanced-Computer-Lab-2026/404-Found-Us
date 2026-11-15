@@ -17,12 +17,16 @@ import {
     SimpleGrid,
     Stack,
     Text,
+    Textarea,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
+    IconArrowBackUp,
     IconArrowsExchange,
+    IconCheck,
     IconChevronLeft,
     IconLock,
+    IconMessage,
     IconRefresh,
     IconSend,
     IconTrash,
@@ -32,8 +36,10 @@ import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
     deleteGraduationPlan,
+    acceptGraduationPlan,
     getGraduationPlan,
     getSubmittedGraduationPlan,
+    rejectGraduationPlan,
     placementsOf,
     planStatusBadge,
     previewGraduationPlan,
@@ -391,6 +397,9 @@ export function GraduationPlanPage() {
     const [dirty, setDirty] = useState(false);
     const [saved, setSaved] = useState<SavedPlan | null>(null);
     const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
+    // Req 113: the Coordinator's decision being written, and its response note.
+    const [deciding, setDeciding] = useState<"accept" | "reject" | null>(null);
+    const [note, setNote] = useState("");
     const [toasts, setToasts] = useState<Toast[]>([]);
 
     // How many course rows fit between the top of the term columns and the
@@ -560,6 +569,34 @@ export function GraduationPlanPage() {
         });
     }
 
+    // Req 113: accepting keeps the plan here as accepted; rejecting sends it
+    // back to its Advisor as a private draft, so the Coordinator returns to
+    // the list, where it no longer appears.
+    function handleDecide() {
+        if (!deciding || !planId) return;
+        const outcome = deciding;
+        const text = note.trim();
+        // Closed first so an error shows on the page; the note is kept for a retry.
+        setDeciding(null);
+        void run(async () => {
+            if (outcome === "accept") {
+                const response = await acceptGraduationPlan(planId, text);
+                setSaved(response.saved);
+                setNotice({ color: "green", message: "Plan accepted." });
+            } else {
+                await rejectGraduationPlan(planId, text);
+                navigate("/graduation-plans/submitted", {
+                    state: { notice: "Plan rejected and returned to its advisor as a draft." },
+                });
+            }
+            setNote("");
+        });
+    }
+
+    const canDecide =
+        viewingSubmitted && user?.role === "Coordinator" && saved?.status === "submitted";
+    const review = saved?.lastReview ?? null;
+
     // Anything past a draft (submitted, and later decided) is read-only.
     const readOnly = viewingSubmitted || (saved !== null && saved.status !== "draft");
     const plan = data?.plan;
@@ -570,7 +607,7 @@ export function GraduationPlanPage() {
     const status = !plan
         ? null
         : readOnly
-          ? planStatusBadge(saved?.status ?? "submitted")
+          ? planStatusBadge(saved ?? { status: "submitted" })
           : plan.violations.length > 0
           ? { label: "Has problems", color: "red" }
           : plan.complete
@@ -665,11 +702,32 @@ export function GraduationPlanPage() {
                             </Group>
 
                             {readOnly ? (
-                                <Group gap={8}>
+                                <Group gap={10}>
                                     <IconLock size={18} color="var(--mantine-color-gray-6)" />
                                     <Text fz={14} c="dimmed">
                                         Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
                                     </Text>
+                                    {canDecide && (
+                                        <>
+                                            <Button
+                                                variant="light"
+                                                color="red"
+                                                leftSection={<IconArrowBackUp size={18} />}
+                                                disabled={busy}
+                                                onClick={() => setDeciding("reject")}
+                                            >
+                                                Reject
+                                            </Button>
+                                            <Button
+                                                color="green"
+                                                leftSection={<IconCheck size={18} />}
+                                                disabled={busy}
+                                                onClick={() => setDeciding("accept")}
+                                            >
+                                                Accept
+                                            </Button>
+                                        </>
+                                    )}
                                 </Group>
                             ) : (
                                 <Group gap={10}>
@@ -725,11 +783,48 @@ export function GraduationPlanPage() {
                         </Group>
                     </Paper>
 
-                    {readOnly && (
+                    {/* For the Advisor who submitted it; the Coordinator has Accept and Reject instead. */}
+                    {readOnly && saved?.status === "submitted" && user?.role === "Advisor" && (
                         <Alert color="brand" radius="lg" icon={<IconLock size={20} />}>
-                            {saved?.status === "submitted"
-                                ? "This plan was submitted and is read-only while it awaits the coordinator's decision."
-                                : "This plan was submitted and is read-only."}
+                            This plan was submitted and is read-only while it awaits the
+                            coordinator's decision.
+                        </Alert>
+                    )}
+
+                    {/* Req 113: the Coordinator's response note. */}
+                    {review && (
+                        <Alert
+                            radius="lg"
+                            icon={<IconMessage size={20} />}
+                            color={
+                                saved?.status === "accepted"
+                                    ? "green"
+                                    : saved?.status === "draft"
+                                      ? "red"
+                                      : "gray"
+                            }
+                            title={
+                                saved?.status === "accepted"
+                                    ? `Accepted by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                    : saved?.status === "draft"
+                                      ? `Returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                      : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                            }
+                        >
+                            <Text fz={15} style={{ whiteSpace: "pre-wrap" }}>
+                                {review.note}
+                            </Text>
+                            {saved?.status === "accepted" && (
+                                <Text fz={14} c="dimmed" mt={4}>
+                                    The student can complete the remaining graduation requirements
+                                    within one year.
+                                </Text>
+                            )}
+                            {saved?.status === "draft" && (
+                                <Text fz={14} c="dimmed" mt={4}>
+                                    Correct the plan and submit it again.
+                                </Text>
+                            )}
                         </Alert>
                     )}
 
@@ -822,6 +917,53 @@ export function GraduationPlanPage() {
                         </Button>
                         <Button color="brand" onClick={handleSubmit}>
                             Submit plan
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={deciding !== null}
+                onClose={() => setDeciding(null)}
+                title={deciding === "accept" ? "Accept this graduation plan?" : "Reject this graduation plan?"}
+                centered
+                radius="lg"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={16}>
+                    <Text fz={15}>
+                        {deciding === "accept"
+                            ? "Accepting confirms that the student can complete the remaining graduation requirements within one year."
+                            : `The plan goes back to ${data?.advisor?.fullName ?? "its advisor"} as a private draft to correct and resubmit. It leaves your list until then.`}
+                    </Text>
+                    <Textarea
+                        label="Response note"
+                        description={
+                            deciding === "accept"
+                                ? "Shown to the advisor with the decision."
+                                : "Tell the advisor what to change."
+                        }
+                        placeholder="Write your note"
+                        value={note}
+                        onChange={(event) => setNote(event.currentTarget.value)}
+                        autosize
+                        minRows={3}
+                        maxRows={8}
+                        maxLength={1000}
+                        required
+                        data-autofocus
+                    />
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setDeciding(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            color={deciding === "accept" ? "green" : "red"}
+                            loading={busy}
+                            disabled={note.trim() === ""}
+                            onClick={handleDecide}
+                        >
+                            {deciding === "accept" ? "Accept plan" : "Reject plan"}
                         </Button>
                     </Group>
                 </Stack>

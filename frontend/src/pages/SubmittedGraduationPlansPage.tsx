@@ -1,16 +1,71 @@
-import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
-import { Alert, Badge, Box, Flex, Loader, Paper, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconChevronRight } from "@tabler/icons-react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useLocation, useNavigate } from "react-router";
+import {
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Flex,
+    Loader,
+    Paper,
+    Select,
+    Stack,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import {
+    IconAdjustmentsHorizontal,
+    IconAlertCircle,
+    IconChevronRight,
+    IconSearch,
+} from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { GraduationPlanTabs } from "../components/GraduationPlanTabs.tsx";
 import { ApiError } from "../api/client.ts";
+import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
+    SUBMITTED_PLAN_STATUS_OPTIONS,
     getSubmittedGraduationPlans,
     planStatusBadge,
     type SubmittedPlanSummary,
 } from "../api/graduationPlans.ts";
+
+/** A "YYYY-MM-DD" date field as the start of that local day, for the server. */
+function startOfDay(value: string): string | undefined {
+    if (!value) return undefined;
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year!, month! - 1, day!).toISOString();
+}
+
+/** The end of that local day, so the "to" date is included. */
+function endOfDay(value: string): string | undefined {
+    if (!value) return undefined;
+    const [year, month, day] = value.split("-").map(Number);
+    return new Date(year!, month! - 1, day!, 23, 59, 59, 999).toISOString();
+}
+
+const FILTER_INPUT_STYLES = {
+    input: { height: 26, minHeight: 26, fontWeight: 500 },
+};
+
+/** Label on top, control below, in one bordered box (as on Advising Students). */
+function FilterBox({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <Box
+            flex="1 1 170px"
+            px={16}
+            py={9}
+            bg="white"
+            style={{ border: "1px solid var(--mantine-color-gray-3)", borderRadius: 14 }}
+        >
+            <Text fz={12} c="dimmed" lh={1.3}>
+                {label}
+            </Text>
+            {children}
+        </Box>
+    );
+}
 
 function formatDate(value: string | null): string {
     if (!value) return "—";
@@ -37,6 +92,11 @@ function initialsOf(fullName: string): string {
  */
 export function SubmittedGraduationPlansPage() {
     const navigate = useNavigate();
+    const location = useLocation();
+    // Set by the plan page after a rejection (the plan has left this list).
+    const [notice, setNotice] = useState<string | null>(
+        (location.state as { notice?: string } | null)?.notice ?? null,
+    );
     const { user } = useAuth();
     const isCoordinator = user?.role === "Coordinator";
     const allowed = isCoordinator || user?.role === "Advisor";
@@ -44,22 +104,58 @@ export function SubmittedGraduationPlansPage() {
     const [plans, setPlans] = useState<SubmittedPlanSummary[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
+    // Req 111-112: the Coordinator's filters and search, applied on the server.
+    const [search, setSearch] = useState("");
+    const [status, setStatus] = useState<string | null>(null);
+    const [advisor, setAdvisor] = useState<string | null>(null);
+    const [from, setFrom] = useState("");
+    const [to, setTo] = useState("");
+    const [advisors, setAdvisors] = useState<Advisor[]>([]);
+    const hasFilters = search.trim() !== "" || status !== null || advisor !== null || from !== "" || to !== "";
+
+    useEffect(() => {
+        if (!isCoordinator) return;
+        getAdvisors()
+            .then(setAdvisors)
+            .catch(() => setAdvisors([]));
+    }, [isCoordinator]);
+
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
-        getSubmittedGraduationPlans()
-            .then((data) => {
-                if (!cancelled) setPlans(data);
+        // Typing in the search box waits a moment before asking the server.
+        const timeout = window.setTimeout(() => {
+            getSubmittedGraduationPlans({
+                search: search.trim() || undefined,
+                status: status ?? undefined,
+                advisor: advisor ?? undefined,
+                from: startOfDay(from),
+                to: endOfDay(to),
             })
-            .catch((err: unknown) => {
-                if (!cancelled) {
-                    setError(err instanceof ApiError ? err.message : "Failed to load graduation plans.");
-                }
-            });
+                .then((data) => {
+                    if (cancelled) return;
+                    setPlans(data);
+                    setError(null);
+                })
+                .catch((err: unknown) => {
+                    if (!cancelled) {
+                        setError(err instanceof ApiError ? err.message : "Failed to load graduation plans.");
+                    }
+                });
+        }, 250);
         return () => {
             cancelled = true;
+            window.clearTimeout(timeout);
         };
-    }, [allowed]);
+    }, [allowed, search, status, advisor, from, to]);
+
+    function clearFilters() {
+        setSearch("");
+        setStatus(null);
+        setAdvisor(null);
+        setFrom("");
+        setTo("");
+    }
 
     // The Advisor column only matters when the plans come from several advisors.
     const columns = isCoordinator
@@ -80,6 +176,12 @@ export function SubmittedGraduationPlansPage() {
                 }
             />
 
+            {notice && (
+                <Alert color="green" withCloseButton closeButtonLabel="Dismiss" onClose={() => setNotice(null)}>
+                    {notice}
+                </Alert>
+            )}
+
             {!allowed && (
                 <Alert color="red">Only advisors and coordinators can view submitted graduation plans.</Alert>
             )}
@@ -93,10 +195,98 @@ export function SubmittedGraduationPlansPage() {
                     style={{ borderColor: "var(--mantine-color-gray-1)" }}
                 >
                     <Stack gap={18}>
+                        {isCoordinator && (
+                            <Flex gap={12} wrap="wrap" align="stretch">
+                                <Box flex="1.6 1 260px">
+                                    <TextInput
+                                        placeholder="Search by student ID, or advisor name or GUC email"
+                                        leftSection={<IconSearch size={18} />}
+                                        value={search}
+                                        onChange={(event) => setSearch(event.currentTarget.value)}
+                                        radius={14}
+                                        styles={{
+                                            input: {
+                                                height: 62,
+                                                borderColor: "var(--mantine-color-gray-3)",
+                                            },
+                                        }}
+                                    />
+                                </Box>
+                                <FilterBox label="Status">
+                                    <Select
+                                        variant="unstyled"
+                                        size="sm"
+                                        placeholder="All statuses"
+                                        data={SUBMITTED_PLAN_STATUS_OPTIONS}
+                                        value={status}
+                                        onChange={setStatus}
+                                        clearable
+                                        styles={FILTER_INPUT_STYLES}
+                                    />
+                                </FilterBox>
+                                <FilterBox label="Advisor">
+                                    <Select
+                                        variant="unstyled"
+                                        size="sm"
+                                        placeholder="All advisors"
+                                        data={advisors.map((a) => ({ value: a.id, label: a.fullName }))}
+                                        value={advisor}
+                                        onChange={setAdvisor}
+                                        searchable
+                                        clearable
+                                        styles={FILTER_INPUT_STYLES}
+                                    />
+                                </FilterBox>
+                                <FilterBox label="Submitted from">
+                                    <TextInput
+                                        type="date"
+                                        variant="unstyled"
+                                        size="sm"
+                                        value={from}
+                                        max={to || undefined}
+                                        onChange={(event) => setFrom(event.currentTarget.value)}
+                                        styles={FILTER_INPUT_STYLES}
+                                    />
+                                </FilterBox>
+                                <FilterBox label="Submitted to">
+                                    <TextInput
+                                        type="date"
+                                        variant="unstyled"
+                                        size="sm"
+                                        value={to}
+                                        min={from || undefined}
+                                        onChange={(event) => setTo(event.currentTarget.value)}
+                                        styles={FILTER_INPUT_STYLES}
+                                    />
+                                </FilterBox>
+                            </Flex>
+                        )}
+
                         <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                            {isCoordinator ? <Box /> : <GraduationPlanTabs active="/graduation-plans/submitted" />}
+                            {isCoordinator ? (
+                                hasFilters ? (
+                                    <Button
+                                        variant="default"
+                                        radius="md"
+                                        leftSection={<IconAdjustmentsHorizontal size={18} />}
+                                        onClick={clearFilters}
+                                        styles={{
+                                            root: {
+                                                fontWeight: 400,
+                                                borderColor: "var(--mantine-color-gray-3)",
+                                            },
+                                        }}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                ) : (
+                                    <Box />
+                                )
+                            ) : (
+                                <GraduationPlanTabs active="/graduation-plans/submitted" />
+                            )}
                             <Text fz={14} c="dimmed">
-                                {plans ? `Showing ${plans.length} of ${plans.length}` : ""}
+                                {plans ? `${plans.length} plan${plans.length === 1 ? "" : "s"}` : ""}
                             </Text>
                         </Flex>
 
@@ -128,7 +318,9 @@ export function SubmittedGraduationPlansPage() {
                             {plans && plans.length === 0 && (
                                 <Box ta="center" py={50}>
                                     <Text c="dimmed">
-                                        {isCoordinator
+                                        {hasFilters
+                                            ? "No submitted plans match your search and filters."
+                                            : isCoordinator
                                             ? "No graduation plans have been submitted yet."
                                             : "You have not submitted any graduation plans yet."}
                                     </Text>
@@ -191,7 +383,7 @@ function PlanRow({
     last: boolean;
     onOpen: () => void;
 }) {
-    const status = planStatusBadge(plan.status);
+    const status = planStatusBadge(plan);
     const name = plan.student?.fullName ?? "Unknown student";
 
     return (

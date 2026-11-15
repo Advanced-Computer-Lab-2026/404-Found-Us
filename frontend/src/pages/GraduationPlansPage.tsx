@@ -26,13 +26,14 @@ import {
 const COLUMNS = "minmax(220px, 2fr) 120px 140px minmax(160px, 1.2fr) 150px";
 
 function planStatus(student: PlanListStudent): { label: string; color: string } {
-    return student.saved ? planStatusBadge(student.saved.status) : { label: "Not started", color: "blue" };
+    return student.saved ? planStatusBadge(student.saved) : { label: "Not started", color: "blue" };
 }
 
 function actionLabel(student: PlanListStudent): string {
-    if (student.saved?.status === "submitted") return "View plan";
-    if (student.saved?.status === "draft") return "Continue plan";
-    return "Create plan";
+    if (!student.saved) return "Create plan";
+    if (student.saved.status !== "draft") return "View plan";
+    // Rejected by the Coordinator (Req 113): back with a note to act on.
+    return student.saved.lastReview?.outcome === "rejected" ? "Fix and resubmit" : "Continue plan";
 }
 
 function formatDate(value: string): string {
@@ -280,7 +281,8 @@ function StudentRow({
                 </Badge>
                 {when && (
                     <Text fz={13} c="dimmed" mt={4}>
-                        {student.saved?.status === "submitted" ? "Submitted" : "Saved"} {formatDate(when)}
+                        {student.saved && student.saved.status !== "draft" ? "Submitted" : "Saved"}{" "}
+                        {formatDate(when)}
                     </Text>
                 )}
             </Box>
