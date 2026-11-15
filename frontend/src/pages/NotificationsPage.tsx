@@ -69,6 +69,8 @@ export function NotificationsPage() {
     const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState<"ALL" | "UNREAD" | NotificationType>("ALL");
     const [page, setPage] = useState(1);
+    const [saving, setSaving] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
 
     function changeFilter(next: typeof filter) {
         setFilter(next);
@@ -76,9 +78,12 @@ export function NotificationsPage() {
     }
 
     function refresh() {
+        setError(null);
         return listNotifications()
             .then((res) => setNotifications(res.notifications))
-            .catch((err) => setError(err instanceof ApiError ? err.message : "Something went wrong"));
+            .catch((err) =>
+                setError(err instanceof ApiError ? err.message : "Something went wrong"),
+            );
     }
 
     useEffect(() => {
@@ -86,7 +91,20 @@ export function NotificationsPage() {
     }, []);
 
     if (error) {
-        return <Alert color="red">{error}</Alert>;
+        return (
+            <Stack>
+                <AppHeader
+                    title="Notifications"
+                    subtitle="Updates about your schedule, requests and payments"
+                />
+                <Alert color="red">
+                    {error}
+                    <Button variant="subtle" onClick={() => void refresh()}>
+                        Try again
+                    </Button>
+                </Alert>
+            </Stack>
+        );
     }
     if (!notifications) {
         return (
@@ -96,6 +114,7 @@ export function NotificationsPage() {
                     subtitle="Updates about your schedule, requests and payments"
                 />
                 <Box
+                    className="coordinator-surface"
                     bg="white"
                     p={24}
                     style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
@@ -116,7 +135,8 @@ export function NotificationsPage() {
         return n.type === filter;
     });
     const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE));
-    const pageStart = (page - 1) * PAGE_SIZE;
+    const currentPage = Math.min(page, totalPages);
+    const pageStart = (currentPage - 1) * PAGE_SIZE;
     const visible = filtered.slice(pageStart, pageStart + PAGE_SIZE);
     const groups = {
         Today: visible.filter((n) => groupLabel(n.createdAt) === "Today"),
@@ -124,28 +144,70 @@ export function NotificationsPage() {
     };
 
     async function handleMarkRead(id: string) {
-        await markNotificationRead(id);
-        await refresh();
+        if (saving) return;
+        setSaving(true);
+        setActionError(null);
+        try {
+            await markNotificationRead(id);
+            setNotifications(
+                (items) =>
+                    items?.map((item) => (item.id === id ? { ...item, isRead: true } : item)) ??
+                    null,
+            );
+        } catch (err) {
+            setActionError(
+                err instanceof Error
+                    ? err.message
+                    : "Could not mark this notification as read. Try again.",
+            );
+        } finally {
+            setSaving(false);
+        }
     }
 
     async function handleMarkAllRead() {
+        setSaving(true);
+        setActionError(null);
         const unread = notifications!.filter((n) => !n.isRead);
-        await Promise.all(unread.map((n) => markNotificationRead(n.id)));
-        await refresh();
+        const results = await Promise.allSettled(unread.map((n) => markNotificationRead(n.id)));
+        const completed = new Set(
+            unread.filter((_, index) => results[index].status === "fulfilled").map((n) => n.id),
+        );
+        setNotifications(
+            (items) =>
+                items?.map((item) => (completed.has(item.id) ? { ...item, isRead: true } : item)) ??
+                null,
+        );
+        if (results.some((result) => result.status === "rejected"))
+            setActionError("Some notifications could not be marked as read. Please try again.");
+        setSaving(false);
     }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader title="Notifications" subtitle="Updates about your schedule, requests and payments" />
+            <AppHeader
+                title="Notifications"
+                subtitle="Updates about your schedule, requests and payments"
+            />
 
             <Box
+                className="coordinator-surface"
                 bg="white"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
             >
                 <Stack gap={12} style={{ flex: 1 }}>
-                    <Flex align="center" gap={8}>
-                        <Chip checked={filter === "ALL"} onChange={() => changeFilter("ALL")} variant="filled">
+                    {actionError && (
+                        <Alert color="red" withCloseButton onClose={() => setActionError(null)}>
+                            {actionError}
+                        </Alert>
+                    )}
+                    <Flex align="center" gap={8} wrap="wrap">
+                        <Chip
+                            checked={filter === "ALL"}
+                            onChange={() => changeFilter("ALL")}
+                            variant="filled"
+                        >
                             All
                         </Chip>
                         <Chip
@@ -172,6 +234,7 @@ export function NotificationsPage() {
                                 size="compact-sm"
                                 leftSection={<IconCheck size={16} />}
                                 onClick={() => void handleMarkAllRead()}
+                                loading={saving}
                             >
                                 Mark all as read
                             </Button>
@@ -189,14 +252,34 @@ export function NotificationsPage() {
                                         const Icon = TYPE_ICON[n.type];
                                         return (
                                             <Flex
+                                                role={n.isRead ? undefined : "button"}
+                                                tabIndex={n.isRead ? undefined : 0}
+                                                aria-label={
+                                                    n.isRead ? undefined : `Mark ${n.title} as read`
+                                                }
+                                                aria-disabled={saving}
+                                                onKeyDown={(event) => {
+                                                    if (
+                                                        !n.isRead &&
+                                                        (event.key === "Enter" || event.key === " ")
+                                                    ) {
+                                                        event.preventDefault();
+                                                        void handleMarkRead(n.id);
+                                                    }
+                                                }}
                                                 key={n.id}
                                                 gap={12}
                                                 align="flex-start"
                                                 p={12}
                                                 px={16}
                                                 bg={n.isRead ? "white" : "gray.0"}
-                                                style={{ borderRadius: 12, cursor: n.isRead ? "default" : "pointer" }}
-                                                onClick={() => !n.isRead && void handleMarkRead(n.id)}
+                                                style={{
+                                                    borderRadius: 12,
+                                                    cursor: n.isRead ? "default" : "pointer",
+                                                }}
+                                                onClick={() =>
+                                                    !n.isRead && void handleMarkRead(n.id)
+                                                }
                                             >
                                                 <Flex
                                                     align="center"
@@ -224,7 +307,11 @@ export function NotificationsPage() {
                                                         bg="var(--mantine-primary-color-filled)"
                                                         w={8}
                                                         h={8}
-                                                        style={{ borderRadius: 999, flexShrink: 0, marginTop: 4 }}
+                                                        style={{
+                                                            borderRadius: 999,
+                                                            flexShrink: 0,
+                                                            marginTop: 4,
+                                                        }}
                                                     />
                                                 )}
                                             </Flex>
@@ -250,7 +337,7 @@ export function NotificationsPage() {
                         <Pagination
                             size="sm"
                             total={totalPages}
-                            value={page}
+                            value={currentPage}
                             onChange={setPage}
                             disabled={totalPages <= 1}
                         />

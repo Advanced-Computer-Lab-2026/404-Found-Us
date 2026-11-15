@@ -53,7 +53,8 @@ export function listCourses(filters?: CourseFilterParams): Promise<Course[]> {
     if (filters?.faculty) params.set("faculty", filters.faculty);
     if (filters?.courseType) params.set("courseType", filters.courseType);
     if (filters?.offeringSeason) params.set("offeringSeason", filters.offeringSeason);
-    if (filters?.recommendedSemester) params.set("recommendedSemester", String(filters.recommendedSemester));
+    if (filters?.recommendedSemester)
+        params.set("recommendedSemester", String(filters.recommendedSemester));
 
     const qs = params.toString();
     return apiRequest(qs ? `/courses?${qs}` : "/courses");
@@ -106,10 +107,9 @@ export async function importCourses(file: File): Promise<ImportResponse> {
         throw new ImportApiError(
             response.status,
             typeof errorData.error === "string" ? errorData.error : "Failed to import courses",
-            errorData.details
+            errorData.details,
         );
     }
 
     return response.json();
 }
-

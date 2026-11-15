@@ -9,12 +9,7 @@ export function AdvisorHistoryCard({ student }: AdvisorHistoryCardProps) {
     const history = student.advisorHistory ?? [];
 
     return (
-        <Paper
-            radius={24}
-            p="xl"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
+        <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
             <Title order={4} mb="lg">
                 Advisor History
             </Title>

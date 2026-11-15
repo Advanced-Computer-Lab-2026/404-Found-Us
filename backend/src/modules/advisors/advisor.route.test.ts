@@ -1,3 +1,4 @@
+import { CourseOffering } from "../offerings/CourseOffering.js";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import request, { type Response } from "supertest";
 
@@ -12,8 +13,9 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 const PASSWORD = "Password123!";
+import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 
-describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
+describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
     let app: Express;
     let replSet: MongoMemoryReplSet;
 
@@ -140,14 +142,14 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
             name: "Winter 2025",
             academicYear: "2025/2026",
             season: "Winter",
-            isCurrent: false,
+            isActive: false,
         });
 
         const currentTerm = await AcademicTerm.create({
             name: "Winter 2026",
             academicYear: "2026/2027",
             season: "Winter",
-            isCurrent: true,
+            isActive: true,
         });
 
         // Older preferences: should NOT be returned
@@ -266,6 +268,11 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
             },
         ]);
 
+        for (const course of [databaseCourse, mathCourse]) {
+            await CourseOffering.create({course: course._id,term:currentTerm._id,
+                isPublished:true,eligibleGroups:[["CS",4]],slots:[]});
+        }
+
         // Student Two intentionally has NO preferences
         // (covers the "no preferences submitted" case).
 
@@ -286,7 +293,7 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
                 name,
                 academicYear: "2024/2025",
                 season,
-                isCurrent: false,
+                isActive: false,
             });
 
         // Created out of order so the response order is checked
@@ -1167,13 +1174,15 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61)", () => {
         expect(res.body).toHaveLength(2);
 
         // Sorted by course code
-        expect(res.body[0]).toEqual({
+        expect(res.body[0]).toMatchObject({
+            courseId: expect.any(String),
             courseCode: "CSEN 501",
             courseName: "Database I",
             creditHours: 6,
             status: "failed",
         });
-        expect(res.body[1]).toEqual({
+        expect(res.body[1]).toMatchObject({
+            courseId: expect.any(String),
             courseCode: "MATH 501",
             courseName: "Mathematics V",
             creditHours: 6,
@@ -1348,6 +1357,63 @@ it("returns an empty list for an invalid advisor id", async () => {
 
     expect(res.status).toBe(200);
     expect(res.body).toEqual([]);
+});
+// =========================
+// Req 64
+// =========================
+
+it("allows an advisor to request removal of a mandatory course", async () => {
+    const agent = request.agent(app);
+
+    // Login as the student's assigned advisor
+    const loginRes = await agent.post("/api/auth/login").send({
+        email: "advisor.one@guc.edu.eg",
+        password: PASSWORD,
+    });
+
+    expect(loginRes.status).toBe(200);
+
+    // Get an existing mandatory course from the test database
+    const course = await Course.findOne({
+        courseCode: "CSEN 501",
+    });
+
+    expect(course).not.toBeNull();
+
+    if (!course) {
+        throw new Error("Test course not found");
+    }
+
+    // Submit the removal request
+    const res = await agent
+        .post(
+            "/api/advisors/advising-students/64-11111/mandatory-course-removal-requests"
+        )
+        .send({
+            courseId: course._id.toString(),
+            reason: "FIRST_MAKEUP_ELIGIBILITY",
+            explanation: "The student is eligible for the first makeup exam.",
+        });
+
+    // Request should be created successfully
+    expect(res.status).toBe(201);
+    expect(res.body.message).toBe(
+        "Mandatory course removal request created successfully"
+    );
+
+    // Check the request was actually saved in MongoDB
+    const savedRequest = await MandatoryCourseRemovalRequest.findOne({
+        course: course._id,
+        status: "Pending",
+    });
+
+    expect(savedRequest).not.toBeNull();
+    expect(savedRequest?.reason).toBe("FIRST_MAKEUP_ELIGIBILITY");
+    expect(savedRequest?.explanation).toBe(
+        "The student is eligible for the first makeup exam."
+    );
+    expect(savedRequest?.student).toBeDefined();
+    expect(savedRequest?.advisor).toBeDefined();
 });
 
     // =========================

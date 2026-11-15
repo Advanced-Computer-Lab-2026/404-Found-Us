@@ -1,10 +1,6 @@
+
 import { useState, type ComponentType } from "react";
-import {
-    Link as RouterLink,
-    NavLink as RouterNavLink,
-    useLocation,
-    useNavigate,
-} from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
     ActionIcon,
     Box,
@@ -17,9 +13,9 @@ import {
 } from "@mantine/core";
 import {
     IconSchool,
-    IconLayoutDashboard,
     IconCalendar,
     IconCalendarShare,
+    IconLayoutDashboard,
     IconBook,
     IconArrowsLeftRight,
     IconCertificate,
@@ -31,7 +27,6 @@ import {
     IconUserPlus,
     IconUserCheck,
     IconList,
-    IconUserCog,
     IconTemplate,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
@@ -55,6 +50,12 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Academic History", to: "/academic-history", icon: IconBook }
 ];
 
+const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
+    ...STUDENT_MENU_ITEMS,
+    { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
+    { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
+];
+
 // Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
@@ -64,78 +65,42 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
 ];
 
-
-
-
-
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     {
         label: "Term Management",
         to: "/academicterm",
         icon: IconCalendar,
     },
-    
+
         {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
     },
-
     { label: "Student Directory", to: "/students", icon: IconList },
     {
-    label: "User Management",
-    to: "/user-management",
-    icon: IconUsers,
-},
-
+        label: "User Management",
+        to: "/user-management",
+        icon: IconUsers,
+    },
     {
         label: "Course Offerings",
         to: "/course-offerings",
         icon: IconBook,
     },
-    // {
-    //     label: "Import Courses (CSV)",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    // {
-    //     label: "Duplicate Offerings",
-    //     to: "/404",
-    //     icon: IconBook,
-    // },
-    /*{
-        label: "User Management",
-        to: "/404",
-        icon: IconUsers,
-    },
-
     {
-        label: "Advising Requests",
-        to: "/404",
-        icon: IconArrowsLeftRight,
-    },*/
-
-    {
-         label: "Schedules",
-         to: "/schedule",
-         icon: IconCalendar,
+        label: "Schedules",
+        to: "/schedule",
+        icon: IconCalendar,
     },
-    // {
-    //     label: "Academic Records",
-    //     to: "/404",
-    //     icon: IconCertificate,
-    // },
     {
         label: "Notifications",
         to: "/notifications",
         icon: IconBell,
     },
-    
-
-   
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
 ];
-
-
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Dashboard", icon: IconLayoutDashboard },
@@ -155,18 +120,23 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
+    { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
+    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
+    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
     { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
+    { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
+    { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
+    ];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
@@ -213,6 +183,8 @@ export function Sidebar() {
                 ? ADMIN_MENU_ITEMS
                 : user?.role === "Advising Student"
                   ? ADVISING_STUDENT_MENU_ITEMS
+                  : user?.role === "Normal Student"
+                    ? NORMAL_STUDENT_MENU_ITEMS
                   : STUDENT_MENU_ITEMS;
 
     const portalLabel =
@@ -246,16 +218,16 @@ export function Sidebar() {
     };
 
     return (
-        // This wrapper is what the page layout sees: 72px collapsed,
-        // 248px only when pinned. The visible panel inside is absolutely
-        // positioned so hover-expanding overlays the page instead of
-        // pushing it.
         <Box
             className="print-hidden"
             onMouseEnter={() => setHovered(true)}
             onMouseLeave={() => setHovered(false)}
             style={{
-                position: "relative",
+                position: "sticky",
+                top: 24,
+                height: "calc(100dvh - 48px)",
+                alignSelf: "flex-start",
+                zIndex: "var(--mantine-z-index-app, 100)",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
                 transition: "width 200ms ease",
@@ -272,9 +244,9 @@ export function Sidebar() {
                     bottom: 0,
                     left: 0,
                     width: expanded ? FULL_WIDTH : RAIL_WIDTH,
-                    overflow: "hidden",
+                    overflowX: "hidden",
+                    overflowY: "auto",
                     borderRadius: 24,
-                    zIndex: 200,
                     transition: "width 200ms ease, box-shadow 200ms ease",
                     boxShadow:
                         expanded && !pinned
@@ -348,17 +320,18 @@ export function Sidebar() {
                 <Stack gap={4}>
                     {menuItems.map((item) => {
                         const Icon = item.icon;
+                        const destination = item.to;
 
                         // A student's graduation plan lives under
                         // /advising-students/:id but belongs to "Graduation plans".
                         const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
                         const isActive =
-                            item.to === "/graduation-plans"
-                                ? location.pathname === item.to || onGraduationPlan
-                                : item.to != null &&
-                                  !(onGraduationPlan && item.to === "/advising-students") &&
-                                  (location.pathname === item.to ||
-                                      location.pathname.startsWith(`${item.to}/`));
+                            destination === "/graduation-plans"
+                                ? location.pathname === destination || onGraduationPlan
+                                : destination != null &&
+                                  !(onGraduationPlan && destination === "/advising-students") &&
+                                  (location.pathname === destination ||
+                                      location.pathname.startsWith(`${destination}/`));
 
                         const sharedProps = {
                             label: item.label,
@@ -371,15 +344,12 @@ export function Sidebar() {
                             style: { borderRadius: 12 },
                         };
 
-                        // A plain Link: react-router's NavLink would also mark
-                        // "Advising students" current on every /advising-students/...
-                        // page (aria-current), which Mantine highlights too.
-                        return item.to ? (
+                        return destination ? (
                             <NavLink
                                 key={item.label}
-                                component={RouterLink}
-                                to={item.to}
-                                aria-current={isActive ? "page" : undefined}
+                                component="button"
+                                type="button"
+                                onClick={() => navigate(destination)}
                                 {...sharedProps}
                             />
                         ) : (
@@ -392,8 +362,9 @@ export function Sidebar() {
 
                 <Stack gap={4}>
                     <NavLink
-                        component={RouterNavLink}
-                        to="/profile"
+                        component="button"
+                        type="button"
+                        onClick={() => navigate("/profile")}
                         label="My profile"
                         leftSection={<IconUser size={20} />}
                         active={location.pathname === "/profile"}

@@ -40,8 +40,8 @@ async function upsertHistoricalTerm(academicYear: string, season: TermSeason): P
     let term = await AcademicTerm.findOne({ academicYear, season });
 
     if (!term) {
-        term = new AcademicTerm({ name: `${season} ${academicYear}`, academicYear, season, isCurrent: false });
-    } else if (term.isCurrent || term.isActive) {
+        term = new AcademicTerm({ name: `${season} ${academicYear}`, academicYear, season, isActive: false });
+    } else if (term.isActive) {
         throw new Error(`Cannot use the current term as a historical term: ${term.name}`);
     } else {
         term.name = `${season} ${academicYear}`;

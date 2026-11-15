@@ -108,7 +108,9 @@ export function AdvisingStudentsPage() {
     const [error, setError] = useState<string | null>(null);
 
     const [search, setSearch] = useState("");
-    const [advisor, setAdvisor] = useState<string | null>(null);
+    const [advisor, setAdvisor] = useState<string | null>(() =>
+        user?.role === "Advisor" ? user.id : null,
+    );
     const [major, setMajor] = useState<string | null>(null);
     const [advisingReason, setAdvisingReason] = useState<string | null>(
         null,

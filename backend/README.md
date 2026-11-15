@@ -72,18 +72,76 @@ Normal and advising students can connect a Google account and sync their process
 
 1. In [Google Cloud Console](https://console.cloud.google.com/), create a project and enable the **Google Calendar API**.
 2. Configure the OAuth consent screen and add the scopes `openid`, `email` and `https://www.googleapis.com/auth/calendar.app.created`. While the app is in Testing, add each test student's Google account as a test user.
-3. Create an OAuth client of type **Web application** with the authorized redirect URI `http://localhost:5000/api/calendar/google/callback` (adjust for your port or host).
+3. Create an OAuth client of type **Web application** with the authorized redirect URI `http://localhost:5002/api/calendar/google/callback` (adjust for your port or host).
 4. Set `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` and `CALENDAR_TOKEN_KEY` in `.env` as described in `.env.example`, then restart the server.
 
 `calendar.app.created` only reaches calendars this app created, so schedules go to a dedicated "University schedule" calendar and personal events stay private. Passwords never reach the platform. Tokens are stored encrypted with AES-256-GCM and removed on disconnect.
 
 ## Tests
 
+### Normal Student bachelor-project assignments
+
+Coordinator → Student Directory → a Normal Student → Bachelor-project semester. Select a published standard template matching the active Winter/Spring term, major and current semester. Bachelor templates contain exactly one bachelor project and at most two core courses and two permitted humanities, up to 34 total credit hours. They use these project limits instead of the ordinary coursework template minimum.
+
+The backend checks semester 1–6 completion, the one/two-failure exception, all English/RPW courses, prior/current bachelor enrollment, offering eligibility, prerequisites and timetable completeness. Project-only templates are assigned immediately. Templates with accompanying courses create a pending extra-hours request at the full course-hour price. Review it in Extra Hours Requests; the Normal Student then settles via Wallet & payments. Wallet payment, verified Paymob payment or confirmed installment deferral assigns the standard template atomically. The previous assignment remains until settlement succeeds; the student's role stays Normal Student and no advising draft is created.
+
+Published template changes invalidate the pending/approved quote. Duplicate settlement and conflicting reassignment are blocked. Applied bachelor standard schedules are processed and cannot be reversed through the unapplied-charge reversal action. Normal Student wallet access is available once bachelor-course charge records exist.
+
+### Extra-hours payments: manual scenarios
+
+From `backend/`, run `npx tsx --env-file=.env src/seed/seedPaymentScenarios.ts` to create isolated development scenarios based on the advising slots fixture. This requires sandbox Paymob keys and refuses production. Existing settled scenarios are preserved when rerun.
+
+All three test accounts use `Password123!`:
+
+| Email | Scenario in Wallet & payments |
+| --- | --- |
+| `extra-hours-deferred@student.guc.edu.eg` | Confirmed EGP 2,400 extra-hours charge on the next installment; outstanding total and downloadable deferral confirmation |
+| `extra-hours-failed@student.guc.edu.eg` | Synthetic failed gateway attempt; click Retry payment, choose Paymob, enter a billing phone, and continue to a fresh sandbox checkout |
+| `extra-hours-cancelled@student.guc.edu.eg` | Synthetic cancelled gateway attempt; use the same retry flow |
+
+The failed/cancelled seed records are explicitly marked as synthetic. They do not simulate Paymob's own decline behavior. Retry creates a real sandbox checkout; course activation requires provider verification. Closing a checkout tab leaves an unconfirmed attempt pending rather than proving cancellation. For gateway-level decline simulation, obtain supported instructions from Paymob; do not invent test cards.
+
+Deferral confirmation means the charge is linked to the installment and still outstanding, not paid. The installment card shows only the extra-hours charges; tuition amounts are not configured here. Payment tests verify signed failed/cancelled callbacks, fresh checkout attempts, exact-once activation and duplicate deferral prevention:
+
+```bash
+npm run test -w backend -- src/modules/payments/payment.route.test.ts src/modules/payments/paymob.test.ts
+```
+
 ```bash
 npm run test -w backend
 ```
 
 Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas connection needed.
+
+## Bachelor topics
+
+Administrators create a course with type `project` and a name containing `Bachelor`
+(the existing bachelor-course convention). Project credits can be entered independently
+of weekly lecture/tutorial/lab hours. The coordinator then opens **Bachelor topics**
+to create topics for a matching Winter or Spring term, assign each topic to a
+supervising advisor, and set its student capacity. Only coordinators can access
+the topic catalogue, management page, options, and student rosters.
+
+Only coordinators can allocate, change, or remove a student's topic after the student
+has selected its project. Normal students first
+activate their bachelor schedule through the existing approval/settlement flow.
+The project offering must be published and eligible for the student's major and semester.
+The topic supervisor is independent of the academic advisor. Academic advisors and
+supervisors can read the assigned topic on a relevant student's summary; students
+can view their own topic on the schedule page. These summaries do not expose the
+topic catalogue or assignment controls.
+
+Assignments reserve places transactionally. Reassignment to a full topic preserves
+the previous assignment, repeat assignment is idempotent, and removing/replacing the
+project releases its topic place. Topic capacity cannot be reduced below its assigned
+student count. Archiving a topic prevents new assignments and preserves its roster.
+Existing bachelor schedules remain valid without a topic assignment.
+
+The API is under `/api/bachelor-topics`; focused integration tests are:
+
+```bash
+npm run test -w backend -- src/modules/bachelorTopics/topic.route.test.ts
+```
 
 ## Adding a New Module
 

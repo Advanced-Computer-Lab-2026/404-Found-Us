@@ -10,12 +10,12 @@ export function ExtraHoursWalletBanner({ showWalletLink = false }: { showWalletL
             icon={<IconInfoCircle size={18} />}
             title="Extra credit hours"
         >
-            Please check your wallet balance to pay for extra credit hours.
+            Settle approved extra hours here using your wallet, Paymob sandbox checkout, or a configured next university installment.
             {showWalletLink && (
                 <>
                     {" "}
                     <Anchor component={Link} to="/wallet" fw={600}>
-                        View wallet
+                        Wallet & payments
                     </Anchor>
                 </>
             )}

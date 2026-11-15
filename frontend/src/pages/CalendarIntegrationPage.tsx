@@ -371,7 +371,11 @@ export function CalendarIntegrationPage() {
                         <Button variant="default" onClick={() => setDisconnectOpen(false)}>
                             Cancel
                         </Button>
-                        <Button color="red" loading={removing} onClick={() => void handleDisconnect()}>
+                        <Button
+                            color="red"
+                            loading={removing}
+                            onClick={() => void handleDisconnect()}
+                        >
                             Disconnect
                         </Button>
                     </Group>

@@ -28,12 +28,13 @@ interface ResolvedOffering {
     courseName: string;
     instructors: string[];
     isPublished: boolean;
+    belongsToTerm: boolean;
     slotsById: Map<string, ICourseOfferingSlot>;
 }
 
 /**
- * Standard schedule groups for one term, with every allocated slot resolved
- * through its CourseOffering.
+ * Standard schedule groups for one term, with allocated courses resolved
+ * through their CourseOfferings and timetable sessions resolved independently.
  *
  * The join has to happen here rather than in a single MongoDB filter: a group's
  * course set lives in CourseOffering.course, one hop away from the group's own
@@ -41,10 +42,10 @@ interface ResolvedOffering {
  * predicate. This runs as three queries regardless of how many groups exist.
  */
 export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupCandidate[]> {
-    // 1. Every standard group in the student's exact term. Anything that is not a
+    // 1. Every published standard group in the student's exact term. Anything that is not a
     //    StandardSchedule document (custom or irregular timetables) is excluded
     //    by construction, because only standard groups are stored here.
-    const groups = await StandardSchedule.find({ term: termId }).sort({
+    const groups = await StandardSchedule.find({ term: termId, isPublished: true }).sort({
         major: 1,
         semester: 1,
         studyGroup: 1,
@@ -62,10 +63,7 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
 
     // 2. Resolve the offerings in one round trip, with the course and assigned
     //    instructors populated so we can read courseCode, courseName, and fullName.
-    const offerings = await CourseOffering.find({
-        _id: { $in: offeringIds },
-        term: termId,
-    })
+    const offerings = await CourseOffering.find({ _id: { $in: offeringIds } })
         .populate<{ course: CourseDocument | null }>("course")
         .populate<{ assignedInstructors: (UserDocument | string)[] }>({
             path: "assignedInstructors",
@@ -92,19 +90,22 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
             courseName: offering.course.courseName,
             instructors,
             isPublished: offering.isPublished,
+            belongsToTerm: offering.term.toString() === termId.toString(),
             slotsById: new Map(offering.slots.map((slot) => [slot.id.toString(), slot])),
         });
     }
 
     return groups.map((group) => {
         const sessions: GroupSession[] = [];
+        const courseCodes: string[] = [];
         let isComplete = group.allocatedSlots.length > 0;
 
         for (const allocated of group.allocatedSlots) {
             const offering = offeringsById.get(allocated.offeringId.toString());
+            if (offering) courseCodes.push(offering.courseCode);
             const slot = offering?.slotsById.get(allocated.slotId.toString());
 
-            if (!offering || !slot || !offering.isPublished) {
+            if (!offering || !slot || !offering.isPublished || !offering.belongsToTerm) {
                 isComplete = false;
                 continue;
             }
@@ -124,7 +125,7 @@ export async function loadStandardGroups(termId: Types.ObjectId): Promise<GroupC
             studyGroup: group.studyGroup,
             major: group.major,
             semester: group.semester,
-            courseCodes: normaliseCourseCodes(sessions.map((session) => session.courseCode)),
+            courseCodes: normaliseCourseCodes(courseCodes),
             sessions,
             isComplete,
         };

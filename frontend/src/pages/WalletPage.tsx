@@ -18,6 +18,7 @@ import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
 import { getWallet, type WalletPage, type WalletTransaction } from "../api/wallet.ts";
+import { ExtraHoursPaymentsPanel } from "../components/ExtraHoursPaymentsPanel.tsx";
 
 const PAGE_SIZE = 8;
 const COLUMNS = "minmax(140px, 1fr) minmax(150px, 1fr) 140px minmax(180px, 1.4fr) 150px";
@@ -92,8 +93,9 @@ function TransactionRow({
 
 export function WalletPage() {
     const { user } = useAuth();
-    const allowed = user?.role === "Advising Student";
+    const allowed = user?.role === "Advising Student" || user?.role === "Normal Student";
     const [page, setPage] = useState(1);
+    const [refresh, setRefresh] = useState(0);
     const [wallet, setWallet] = useState<WalletPage | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -115,7 +117,7 @@ export function WalletPage() {
         return () => {
             cancelled = true;
         };
-    }, [allowed, page]);
+    }, [allowed, page, refresh]);
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -126,13 +128,14 @@ export function WalletPage() {
 
             {error && <Alert color="red">{error}</Alert>}
 
-            {allowed && <ExtraHoursWalletBanner />}
+            {allowed && wallet && <ExtraHoursWalletBanner />}
+            {allowed && wallet && <ExtraHoursPaymentsPanel onSettled={() => setRefresh((value) => value + 1)} />}
 
             {!allowed && (
                 <Paper radius="xl" p={32}>
-                    <Text fw={600}>Wallet is for advising students</Text>
+                    <Text fw={600}>Student wallet access required</Text>
                     <Text fz={14} c="dimmed">
-                        Extra-hours refunds and payments are only available on advising accounts.
+                        Extra-hours payments are available for advising students and normal students with bachelor-course charges.
                     </Text>
                 </Paper>
             )}

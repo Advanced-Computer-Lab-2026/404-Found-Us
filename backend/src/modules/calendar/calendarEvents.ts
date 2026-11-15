@@ -1,7 +1,6 @@
 import { createHash } from "node:crypto";
 import type { Types } from "mongoose";
 import type { IScheduleMeeting, SessionType, WeekDay } from "../schedules/StudentSchedule.js";
-import { WEEK_DAYS } from "../schedules/StudentSchedule.js";
 import { UNIVERSITY_TIME_ZONE, endOfDeadlineDay } from "../terms/term.utils.js";
 import type { CalendarEventPayload } from "./providers/types.js";
 
@@ -30,7 +29,9 @@ export function universityDate(instant: Date): string {
 /** The first date on or after `fromDate` that falls on `day`. */
 export function firstDateOnWeekday(fromDate: string, day: WeekDay): string {
     const date = new Date(`${fromDate}T00:00:00Z`);
-    const offset = (WEEK_DAYS.indexOf(day) - date.getUTCDay() + 7) % 7;
+    // Calendar weekdays use the JavaScript UTC numbering, independent of display order.
+    const utcWeekdays: readonly WeekDay[] = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
+    const offset = (utcWeekdays.indexOf(day) - date.getUTCDay() + 7) % 7;
     date.setUTCDate(date.getUTCDate() + offset);
     return date.toISOString().slice(0, 10);
 }

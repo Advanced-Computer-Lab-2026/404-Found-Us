@@ -1,3 +1,4 @@
+
 import mongoose, { type HydratedDocument } from "mongoose";
 
 export type StudentRole = "Normal Student" | "Advising Student";
@@ -52,6 +53,8 @@ export interface IStudentProfile {
     studentId: string;
     studentType: "Normal" | "Advising";
     major: "CS" | "DMET";
+    majorDeclared?: boolean;
+    isTransferStudent?: boolean;
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     assignedAdvisorId?: mongoose.Types.ObjectId;
@@ -79,7 +82,7 @@ export interface IAdvisorProfile {
 
 export interface IUser {
     email: string;
-    password: string; // bcrypt hash
+    password: string;
     fullName: string;
     searchName: string;
     role: UserRole;
@@ -150,6 +153,14 @@ const studentProfileSchema = new mongoose.Schema<IStudentProfile>(
             type: String,
             enum: ["CS", "DMET"],
             required: true,
+        },
+        majorDeclared: {
+            type: Boolean,
+            default: true,
+        },
+        isTransferStudent: {
+            type: Boolean,
+            default: false,
         },
         currentSemester: {
             type: Number,

@@ -2,7 +2,7 @@ import { z } from "zod";
 
 const schema = z.object({
     NODE_ENV: z.enum(["development", "production", "test"]).default("development"),
-    PORT: z.coerce.number().int().positive().default(5000),
+    PORT: z.coerce.number().int().positive().default(5002),
     MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
     SESSION_SECRET: z.string().min(1, "SESSION_SECRET is required"),
     SMTP_HOST: z.string().min(1).optional(),
@@ -17,6 +17,12 @@ const schema = z.object({
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url().optional(),
     CALENDAR_TOKEN_KEY: z.string().min(1).optional(),
+    PAYMOB_SECRET_KEY: z.string().optional(),
+    PAYMOB_API_KEY: z.string().optional(),
+    PAYMOB_PUBLIC_KEY: z.string().optional(),
+    PAYMOB_INTEGRATION_ID: z.coerce.number().int().positive().optional(),
+    PAYMOB_HMAC_SECRET: z.string().optional(),
+    PAYMOB_NOTIFICATION_URL: z.url().optional(),
 });
 
 function loadEnv() {
