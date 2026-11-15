@@ -31,7 +31,6 @@ import {
     IconList,
     IconLogout,
     IconPalette,
-    IconSchool,
     IconSettings,
     IconTemplate,
     IconUser,
@@ -47,6 +46,7 @@ import {
     useThemePreferences,
     type PaletteId,
 } from "../context/ThemePreferencesContext.tsx";
+import { pageHeaderMeta } from "./pageHeaderMeta.ts";
 
 interface NavItem {
     label: string;
@@ -112,7 +112,7 @@ const COORDINATOR_ITEMS: NavItem[] = [
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-const PRIMARY_ITEM_COUNT = 4;
+const PRIMARY_ITEM_COUNT = 6;
 
 function initials(fullName: string): string {
     return fullName
@@ -136,10 +136,6 @@ function roleItems(role: string | undefined): NavItem[] {
     return COMMON_STUDENT_ITEMS;
 }
 
-function portalLabel(role: string | undefined): string {
-    return role ? `${role} portal` : "University portal";
-}
-
 export function TopNavigation() {
     const location = useLocation();
     const navigate = useNavigate();
@@ -150,6 +146,8 @@ export function TopNavigation() {
     const [hasUnread, setHasUnread] = useState(false);
 
     const items = roleItems(user?.role);
+    const pageHeader = pageHeaderMeta(location.pathname, user?.role);
+    const PageIcon = pageHeader.icon;
     const primaryItems = items.slice(0, PRIMARY_ITEM_COUNT);
     const overflowItems = items.slice(PRIMARY_ITEM_COUNT);
 
@@ -187,28 +185,193 @@ export function TopNavigation() {
 
     return (
         <Box component="header" className="top-navigation print-hidden">
-            <Flex align="center" gap={{ base: 10, lg: 18 }} wrap="nowrap">
-                <UnstyledButton
-                    className="top-nav-brand"
-                    onClick={() => go(items[0]?.to ?? "/profile")}
+            <Box className="top-nav-inner">
+                <Flex
+                    className="top-nav-main"
+                    align="center"
+                    gap={{ base: 10, lg: 18 }}
+                    wrap="nowrap"
                 >
-                    <ThemeIcon size={50} radius={15} color="brand">
-                        <IconSchool size={27} />
-                    </ThemeIcon>
-                    <Box visibleFrom="sm">
-                        <Text fw={750} fz={19} lh={1.15}>
-                            GUC Schedule
-                        </Text>
-                        <Text fz={13} c="dimmed" lh={1.35}>
-                            {portalLabel(user?.role)}
-                        </Text>
-                    </Box>
-                </UnstyledButton>
+                    <Group className="top-nav-page-header" gap={14} wrap="nowrap">
+                        <ThemeIcon size={54} radius={14} color="brand" variant="light">
+                            <PageIcon size={27} />
+                        </ThemeIcon>
+                        <Box className="top-nav-page-copy">
+                            <Text className="top-nav-page-section">{pageHeader.section}</Text>
+                            <Text className="top-nav-page-title" truncate>
+                                {pageHeader.title}
+                            </Text>
+                            <Text className="top-nav-page-subtitle" visibleFrom="sm" truncate>
+                                {pageHeader.subtitle}
+                            </Text>
+                        </Box>
+                    </Group>
 
-                <Group gap={4} wrap="nowrap" visibleFrom="xl" className="top-nav-links">
+                    <Box style={{ flex: 1 }} />
+
+                    <Group gap={4} wrap="nowrap">
+                        <Menu
+                            shadow="lg"
+                            width={themeMenuOpen ? 272 : 190}
+                            position="bottom-end"
+                            closeOnItemClick={false}
+                            onChange={(opened) => {
+                                if (!opened) setThemeMenuOpen(false);
+                            }}
+                        >
+                            <Menu.Target>
+                                <Tooltip label="Settings">
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        size={44}
+                                        radius="xl"
+                                        aria-label="Settings"
+                                    >
+                                        <IconSettings size={22} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            </Menu.Target>
+                            <Menu.Dropdown p="md">
+                                {!themeMenuOpen ? (
+                                    <Menu.Item
+                                        leftSection={<IconPalette size={16} />}
+                                        onClick={() => setThemeMenuOpen(true)}
+                                    >
+                                        Change theme
+                                    </Menu.Item>
+                                ) : (
+                                    <>
+                                        <Text size="sm" fw={700} mb="sm">
+                                            Choose a color theme
+                                        </Text>
+                                        <div
+                                            className="palette-grid"
+                                            role="radiogroup"
+                                            aria-label="Color theme"
+                                        >
+                                            {PALETTES.map(([id, label]) => (
+                                                <button
+                                                    key={id}
+                                                    type="button"
+                                                    role="radio"
+                                                    aria-checked={palette === id}
+                                                    aria-label={`${label} theme`}
+                                                    className={`palette-swatch ${palette === id ? "is-selected" : ""}`}
+                                                    style={
+                                                        {
+                                                            "--swatch": `var(--palette-${id})`,
+                                                        } as CSSProperties
+                                                    }
+                                                    onClick={() => setPalette(id as PaletteId)}
+                                                >
+                                                    <span />
+                                                    <Text size="xs">{label}</Text>
+                                                </button>
+                                            ))}
+                                        </div>
+                                        <Button
+                                            variant="subtle"
+                                            size="compact-sm"
+                                            mt="sm"
+                                            px={0}
+                                            onClick={reset}
+                                        >
+                                            Reset to default
+                                        </Button>
+                                    </>
+                                )}
+                            </Menu.Dropdown>
+                        </Menu>
+
+                        <Indicator disabled={!hasUnread} size={8} offset={4} color="brand">
+                            <Tooltip label="Notifications">
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    size={44}
+                                    radius="xl"
+                                    aria-label="Open notifications"
+                                    onClick={() => go("/notifications")}
+                                >
+                                    <IconBell size={23} />
+                                </ActionIcon>
+                            </Tooltip>
+                        </Indicator>
+
+                        {user && (
+                            <Menu shadow="lg" width={220} position="bottom-end" radius="lg">
+                                <Menu.Target>
+                                    <UnstyledButton
+                                        className="top-nav-account"
+                                        aria-label="Open user menu"
+                                    >
+                                        <Avatar radius="xl" color="brand" size={44}>
+                                            {initials(user.fullName)}
+                                        </Avatar>
+                                        <Box visibleFrom="md" className="top-nav-account-copy">
+                                            <Text fz={15} fw={650} lh={1.25} truncate>
+                                                {user.fullName}
+                                            </Text>
+                                            <Text fz={13} c="dimmed" lh={1.3}>
+                                                {user.role}
+                                            </Text>
+                                        </Box>
+                                        <IconChevronDown
+                                            className="top-nav-account-chevron"
+                                            size={15}
+                                        />
+                                    </UnstyledButton>
+                                </Menu.Target>
+                                <Menu.Dropdown p={8}>
+                                    <Box px="sm" py={6} hiddenFrom="md">
+                                        <Text fz={13} fw={650}>
+                                            {user.fullName}
+                                        </Text>
+                                        <Text fz={11} c="dimmed">
+                                            {user.role}
+                                        </Text>
+                                    </Box>
+                                    <Divider my={6} hiddenFrom="md" />
+                                    <Menu.Item
+                                        leftSection={<IconUser size={16} />}
+                                        onClick={() => go("/profile")}
+                                    >
+                                        My profile
+                                    </Menu.Item>
+                                    <Menu.Item
+                                        leftSection={<IconBell size={16} />}
+                                        onClick={() => go("/notifications")}
+                                    >
+                                        Notifications
+                                    </Menu.Item>
+                                    <Menu.Divider />
+                                    <Menu.Item
+                                        color="red"
+                                        leftSection={<IconLogout size={16} />}
+                                        onClick={() => void handleLogout()}
+                                    >
+                                        Log out
+                                    </Menu.Item>
+                                </Menu.Dropdown>
+                            </Menu>
+                        )}
+
+                        <Burger
+                            hiddenFrom="xl"
+                            opened={mobileOpened}
+                            onClick={() => setMobileOpened((current) => !current)}
+                            size="md"
+                            color="var(--mantine-color-gray-7)"
+                            aria-label={mobileOpened ? "Close navigation" : "Open navigation"}
+                        />
+                    </Group>
+                </Flex>
+
+                <Group gap={6} wrap="nowrap" visibleFrom="xl" className="top-nav-desktop">
                     {primaryItems.map((item) => navButton(item))}
                     {overflowItems.length > 0 && (
-                        <Menu position="bottom" width={240} shadow="lg" radius="lg">
+                        <Menu position="bottom-start" width={250} shadow="lg" radius="lg">
                             <Menu.Target>
                                 <UnstyledButton
                                     className={`top-nav-link ${overflowItems.some((item) => isActivePath(location.pathname, item.to)) ? "is-active" : ""}`}
@@ -240,173 +403,13 @@ export function TopNavigation() {
                     )}
                 </Group>
 
-                <Box style={{ flex: 1 }} />
-
-                <Group gap={4} wrap="nowrap">
-                    <Menu
-                        shadow="lg"
-                        width={themeMenuOpen ? 272 : 190}
-                        position="bottom-end"
-                        closeOnItemClick={false}
-                        onChange={(opened) => {
-                            if (!opened) setThemeMenuOpen(false);
-                        }}
-                    >
-                        <Menu.Target>
-                            <Tooltip label="Settings">
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="gray"
-                                    size={44}
-                                    radius="xl"
-                                    aria-label="Settings"
-                                >
-                                    <IconSettings size={22} />
-                                </ActionIcon>
-                            </Tooltip>
-                        </Menu.Target>
-                        <Menu.Dropdown p="md">
-                            {!themeMenuOpen ? (
-                                <Menu.Item
-                                    leftSection={<IconPalette size={16} />}
-                                    onClick={() => setThemeMenuOpen(true)}
-                                >
-                                    Change theme
-                                </Menu.Item>
-                            ) : (
-                                <>
-                                    <Text size="sm" fw={700} mb="sm">
-                                        Choose a color theme
-                                    </Text>
-                                    <div
-                                        className="palette-grid"
-                                        role="radiogroup"
-                                        aria-label="Color theme"
-                                    >
-                                        {PALETTES.map(([id, label]) => (
-                                            <button
-                                                key={id}
-                                                type="button"
-                                                role="radio"
-                                                aria-checked={palette === id}
-                                                aria-label={`${label} theme`}
-                                                className={`palette-swatch ${palette === id ? "is-selected" : ""}`}
-                                                style={
-                                                    {
-                                                        "--swatch": `var(--palette-${id})`,
-                                                    } as CSSProperties
-                                                }
-                                                onClick={() => setPalette(id as PaletteId)}
-                                            >
-                                                <span />
-                                                <Text size="xs">{label}</Text>
-                                            </button>
-                                        ))}
-                                    </div>
-                                    <Button
-                                        variant="subtle"
-                                        size="compact-sm"
-                                        mt="sm"
-                                        px={0}
-                                        onClick={reset}
-                                    >
-                                        Reset to default
-                                    </Button>
-                                </>
-                            )}
-                        </Menu.Dropdown>
-                    </Menu>
-
-                    <Indicator disabled={!hasUnread} size={8} offset={4} color="brand">
-                        <Tooltip label="Notifications">
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                size={44}
-                                radius="xl"
-                                aria-label="Open notifications"
-                                onClick={() => go("/notifications")}
-                            >
-                                <IconBell size={23} />
-                            </ActionIcon>
-                        </Tooltip>
-                    </Indicator>
-
-                    {user && (
-                        <Menu shadow="lg" width={220} position="bottom-end" radius="lg">
-                            <Menu.Target>
-                                <UnstyledButton
-                                    className="top-nav-account"
-                                    aria-label="Open user menu"
-                                >
-                                    <Avatar radius="xl" color="brand" size={44}>
-                                        {initials(user.fullName)}
-                                    </Avatar>
-                                    <Box visibleFrom="md" className="top-nav-account-copy">
-                                        <Text fz={15} fw={650} lh={1.25} truncate>
-                                            {user.fullName}
-                                        </Text>
-                                        <Text fz={13} c="dimmed" lh={1.3}>
-                                            {user.role}
-                                        </Text>
-                                    </Box>
-                                    <IconChevronDown
-                                        className="top-nav-account-chevron"
-                                        size={15}
-                                    />
-                                </UnstyledButton>
-                            </Menu.Target>
-                            <Menu.Dropdown p={8}>
-                                <Box px="sm" py={6} hiddenFrom="md">
-                                    <Text fz={13} fw={650}>
-                                        {user.fullName}
-                                    </Text>
-                                    <Text fz={11} c="dimmed">
-                                        {user.role}
-                                    </Text>
-                                </Box>
-                                <Divider my={6} hiddenFrom="md" />
-                                <Menu.Item
-                                    leftSection={<IconUser size={16} />}
-                                    onClick={() => go("/profile")}
-                                >
-                                    My profile
-                                </Menu.Item>
-                                <Menu.Item
-                                    leftSection={<IconBell size={16} />}
-                                    onClick={() => go("/notifications")}
-                                >
-                                    Notifications
-                                </Menu.Item>
-                                <Menu.Divider />
-                                <Menu.Item
-                                    color="red"
-                                    leftSection={<IconLogout size={16} />}
-                                    onClick={() => void handleLogout()}
-                                >
-                                    Log out
-                                </Menu.Item>
-                            </Menu.Dropdown>
-                        </Menu>
-                    )}
-
-                    <Burger
-                        hiddenFrom="xl"
-                        opened={mobileOpened}
-                        onClick={() => setMobileOpened((current) => !current)}
-                        size="md"
-                        color="var(--mantine-color-gray-7)"
-                        aria-label={mobileOpened ? "Close navigation" : "Open navigation"}
-                    />
-                </Group>
-            </Flex>
-
-            <Collapse expanded={mobileOpened} hiddenFrom="xl">
-                <Divider my="md" />
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
-                    {items.map((item) => navButton(item, true))}
-                </SimpleGrid>
-            </Collapse>
+                <Collapse expanded={mobileOpened} hiddenFrom="xl">
+                    <Divider my="md" />
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
+                        {items.map((item) => navButton(item, true))}
+                    </SimpleGrid>
+                </Collapse>
+            </Box>
         </Box>
     );
 }

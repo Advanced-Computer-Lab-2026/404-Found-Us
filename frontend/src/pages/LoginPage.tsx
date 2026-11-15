@@ -62,6 +62,7 @@ export function LoginPage() {
     return (
         <AuthLayout>
             <Paper
+                className="auth-card"
                 radius="xl"
                 p={48}
                 w={496}
@@ -85,10 +86,8 @@ export function LoginPage() {
                                 <IconLock size={24} />
                             </ThemeIcon>
                             <Stack gap={6}>
-                                <Text fz={28} fw={600} lh={1.2}>
-                                    Welcome back
-                                </Text>
-                                <Text fz={13} c="dimmed" lh={1.45}>
+                                <Text className="auth-title">Welcome back</Text>
+                                <Text className="auth-subtitle">
                                     Sign in with your GUC email and password.
                                 </Text>
                             </Stack>

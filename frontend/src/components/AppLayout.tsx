@@ -41,6 +41,7 @@ export function AppLayout() {
         <Flex direction="column" bg="var(--app-canvas)" mih="100vh">
             <TopNavigation />
             <Box
+                className="app-content"
                 p={{ base: 12, sm: 20, lg: 24 }}
                 style={{
                     flex: 1,

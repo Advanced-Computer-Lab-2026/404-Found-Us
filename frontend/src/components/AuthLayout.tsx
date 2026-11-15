@@ -5,7 +5,7 @@ import authArcsLight from "../assets/auth-arcs-light.svg";
 
 export function AuthLayout({ children }: { children: ReactNode }) {
     return (
-        <Box pos="relative" mih="100vh" style={{ overflow: "hidden" }}>
+        <Box className="auth-shell" pos="relative" mih="100vh" style={{ overflow: "hidden" }}>
             <img
                 src={authArcsLight}
                 alt=""
@@ -19,7 +19,15 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 }}
             />
 
-            <Group gap={12} align="center" pos="absolute" top={40} left={48} style={{ zIndex: 1 }}>
+            <Group
+                className="auth-brand"
+                gap={12}
+                align="center"
+                pos="absolute"
+                top={40}
+                left={48}
+                style={{ zIndex: 1 }}
+            >
                 <ThemeIcon size={44} radius="md" color="brand">
                     <IconSchool size={20} />
                 </ThemeIcon>
@@ -28,14 +36,29 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 </Text>
             </Group>
 
-            <Group gap={6} align="center" pos="absolute" top={48} right={48} style={{ zIndex: 1 }}>
+            <Group
+                className="auth-help"
+                gap={6}
+                align="center"
+                pos="absolute"
+                top={48}
+                right={48}
+                style={{ zIndex: 1 }}
+            >
                 <IconInfoCircle size={16} color="var(--mantine-color-gray-6)" />
                 <Text fz={13} fw={500} c="gray.6">
                     Need help?
                 </Text>
             </Group>
 
-            <Stack gap={2} pos="absolute" bottom={40} left={48} style={{ zIndex: 1 }}>
+            <Stack
+                className="auth-footer"
+                gap={2}
+                pos="absolute"
+                bottom={40}
+                left={48}
+                style={{ zIndex: 1 }}
+            >
                 <Text fz={13} fw={500}>
                     German University in Cairo
                 </Text>
@@ -44,11 +67,20 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 </Text>
             </Stack>
 
-            <Text fz={12} c="gray.6" pos="absolute" bottom={40} right={48} style={{ zIndex: 1 }}>
+            <Text
+                className="auth-copyright"
+                fz={12}
+                c="gray.6"
+                pos="absolute"
+                bottom={40}
+                right={48}
+                style={{ zIndex: 1 }}
+            >
                 © {new Date().getFullYear()} German University in Cairo
             </Text>
 
             <Box
+                className="auth-content"
                 pos="relative"
                 mih="100vh"
                 display="flex"

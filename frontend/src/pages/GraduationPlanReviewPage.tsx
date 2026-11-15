@@ -117,7 +117,7 @@ export function GraduationPlanReviewPage() {
     if (!data) return null;
 
     return (
-        <Stack gap={20}>
+        <Stack gap={24} className="page-stack graduation-review-page">
             <Box>
                 <Button
                     variant="subtle"
@@ -138,33 +138,25 @@ export function GraduationPlanReviewPage() {
                 </Alert>
             )}
 
-            <Paper radius="xl" p="lg" withBorder>
+            <Paper className="review-summary" p="xl" withBorder>
                 <Group justify="space-between" align="flex-start" wrap="wrap">
                     <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
                         <Box>
-                            <Text fz={12} c="dimmed">
-                                Status
-                            </Text>
+                            <Text className="metric-label">Status</Text>
                             <Badge mt={4} color={data.status === "accepted" ? "green" : "blue"}>
                                 {data.status === "submitted" ? "Awaiting decision" : data.status}
                             </Badge>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
-                                Submission
-                            </Text>
+                            <Text className="metric-label">Submission</Text>
                             <Text fw={600}>#{data.submissionCount}</Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
-                                Submitted
-                            </Text>
+                            <Text className="metric-label">Submitted</Text>
                             <Text fw={600}>{formatDate(data.submittedAt)}</Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
-                                Advisor email
-                            </Text>
+                            <Text className="metric-label">Advisor email</Text>
                             <Text fw={600}>{data.advisor.email}</Text>
                         </Box>
                     </SimpleGrid>
@@ -194,7 +186,7 @@ export function GraduationPlanReviewPage() {
                 {[...data.plan.terms]
                     .sort((a, b) => SEASON_ORDER[a.season] - SEASON_ORDER[b.season])
                     .map((term) => (
-                        <Paper key={term.key} radius="xl" p="lg" withBorder>
+                        <Paper key={term.key} className="term-card" p="lg" withBorder>
                             <Group justify="space-between" align="flex-start">
                                 <Box>
                                     <Text fw={700} fz={18}>
@@ -218,9 +210,8 @@ export function GraduationPlanReviewPage() {
                                 {term.courses.map((course) => (
                                     <Box
                                         key={course.courseCode}
+                                        className="course-list-item"
                                         p="sm"
-                                        bg="gray.0"
-                                        style={{ borderRadius: 10 }}
                                     >
                                         <Group justify="space-between" wrap="nowrap">
                                             <Text fw={600}>{course.courseCode}</Text>
@@ -249,7 +240,7 @@ export function GraduationPlanReviewPage() {
             )}
 
             {data.reviewHistory.length > 0 && (
-                <Paper radius="xl" p="lg" withBorder>
+                <Paper className="review-history" p="xl" withBorder>
                     <Text fw={700} fz={18} mb="md">
                         Review history
                     </Text>
@@ -257,9 +248,8 @@ export function GraduationPlanReviewPage() {
                         {[...data.reviewHistory].reverse().map((review, index) => (
                             <Box
                                 key={`${review.decidedAt}-${index}`}
+                                className="history-list-item"
                                 p="sm"
-                                bg="gray.0"
-                                style={{ borderRadius: 10 }}
                             >
                                 <Group justify="space-between">
                                     <Badge color={review.decision === "accepted" ? "green" : "red"}>

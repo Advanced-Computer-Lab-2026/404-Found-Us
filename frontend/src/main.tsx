@@ -7,6 +7,7 @@ import { RouterProvider } from "react-router/dom";
 import "@fontsource/urbanist/400.css";
 import "@fontsource/urbanist/500.css";
 import "@fontsource/urbanist/600.css";
+import "@fontsource/urbanist/700.css";
 import "@mantine/core/styles.css";
 import "./tokens.css";
 import "./index.css";

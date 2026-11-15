@@ -10,6 +10,7 @@ import {
     Pagination,
     Paper,
     Select,
+    SimpleGrid,
     Stack,
     Table,
     Tabs,
@@ -40,7 +41,7 @@ function formatDate(value: string | null) {
 
 function statusColor(status: string) {
     if (status === "accepted") return "green";
-    if (status === "submitted") return "blue";
+    if (status === "submitted") return "brand";
     return "gray";
 }
 
@@ -134,7 +135,7 @@ export function GraduationPlansPage() {
     }
 
     return (
-        <Stack gap={20}>
+        <Stack gap={24} className="page-stack">
             <AppHeader
                 title={coordinator ? "Graduation plan reviews" : "Graduation plans"}
                 subtitle={
@@ -169,9 +170,10 @@ export function GraduationPlansPage() {
             )}
 
             {coordinator && (
-                <Paper radius="xl" p="lg" withBorder>
-                    <Stack gap="md">
+                <Paper className="filter-panel" p="xl" withBorder>
+                    <Stack gap="lg">
                         <TextInput
+                            className="filter-search"
                             label="Search submitted plans"
                             description="Student ID, Advisor name, or Advisor GUC email"
                             value={search}
@@ -179,7 +181,7 @@ export function GraduationPlansPage() {
                             leftSection={<IconSearch size={17} />}
                             placeholder="e.g. 61-09310 or advisor1@guc.edu.eg"
                         />
-                        <Group grow align="flex-end">
+                        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
                             <Select
                                 label="Plan status"
                                 clearable
@@ -217,9 +219,9 @@ export function GraduationPlansPage() {
                                     updateParam("submittedTo", event.currentTarget.value)
                                 }
                             />
-                        </Group>
-                        <Group justify="space-between">
-                            <Text fz={14} c="dimmed" role="status">
+                        </SimpleGrid>
+                        <Group className="filter-footer" justify="space-between">
+                            <Text fz={15} fw={600} c="dimmed" role="status">
                                 {data
                                     ? `${data.total} matching ${data.total === 1 ? "plan" : "plans"}`
                                     : "Loading results"}
@@ -244,7 +246,7 @@ export function GraduationPlansPage() {
             )}
 
             {!loading && data && data.items.length === 0 && (
-                <Paper radius="xl" p={40} withBorder>
+                <Paper className="empty-state" p={48} withBorder>
                     <Text ta="center" fw={600}>
                         No matching graduation plans
                     </Text>
@@ -259,7 +261,7 @@ export function GraduationPlansPage() {
             )}
 
             {!loading && data && data.items.length > 0 && (
-                <Paper radius="xl" p="md" withBorder>
+                <Paper className="data-table-surface" p={0} withBorder>
                     <Table.ScrollContainer minWidth={850}>
                         <Table verticalSpacing="md" highlightOnHover>
                             <Table.Thead>
@@ -310,7 +312,7 @@ export function GraduationPlansPage() {
                                         <Table.Td>
                                             <Button
                                                 variant="light"
-                                                size="xs"
+                                                size="sm"
                                                 leftSection={<IconEye size={15} />}
                                                 onClick={() =>
                                                     openPlan(

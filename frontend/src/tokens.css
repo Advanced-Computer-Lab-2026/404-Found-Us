@@ -30,9 +30,11 @@
     --accent-contrast: #fff;
     --ring: var(--accent-400);
     --progress-fill: linear-gradient(90deg, var(--accent-400), var(--accent-600));
-    --app-canvas: #eef1f6;
+    --app-canvas: #f6f7fb;
     --app-surface: #ffffff;
-    --app-text: #151515;
+    --app-text: #172033;
+    --app-text-muted: #667085;
+    --app-border: #e4e7ec;
     --profile-hero-start: #f7faff;
     --profile-hero-end: #eef5ff;
     --profile-shadow: 0 12px 32px rgba(38, 64, 110, 0.08);
@@ -138,7 +140,7 @@ html[data-palette] {
     --mantine-color-brand-7: var(--accent-700);
     --mantine-color-brand-8: var(--accent-800);
     --mantine-color-brand-9: var(--accent-900);
-    --app-canvas: color-mix(in srgb, var(--accent-50) 35%, #f4f6f9);
+    --app-canvas: color-mix(in srgb, var(--accent-50) 12%, #f6f7fb);
     --profile-hero-start: color-mix(in srgb, var(--accent-50) 70%, #fff);
     --profile-hero-end: var(--accent-50);
 }

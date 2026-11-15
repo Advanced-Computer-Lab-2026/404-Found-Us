@@ -96,6 +96,7 @@ export function ForgotPasswordPage() {
     return (
         <AuthLayout>
             <Paper
+                className="auth-card"
                 radius="xl"
                 p={48}
                 w={496}
@@ -117,12 +118,12 @@ export function ForgotPasswordPage() {
                             <Text fz={11} fw={600} c="brand.7" tt="uppercase" lts={0.66}>
                                 {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
                             </Text>
-                            <Text fz={28} fw={600} lh={1.2}>
+                            <Text className="auth-title">
                                 {step === "request"
                                     ? "Forgot your password?"
                                     : "Reset your password"}
                             </Text>
-                            <Text fz={13} c="dimmed" lh={1.45}>
+                            <Text className="auth-subtitle">
                                 {step === "request"
                                     ? "Enter your GUC email and we'll send you a 6-digit code."
                                     : `We sent a 6-digit code to ${email}. It expires in 10 minutes.`}
