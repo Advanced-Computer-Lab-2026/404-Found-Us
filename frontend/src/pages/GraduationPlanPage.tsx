@@ -10,7 +10,6 @@ import {
     Loader,
     Menu,
     Modal,
-    Notification,
     Pagination,
     Paper,
     Progress,
@@ -45,7 +44,6 @@ import {
     previewGraduationPlan,
     saveGraduationPlan,
     submitGraduationPlan,
-    type GraduationPlan,
     type GraduationPlanResponse,
     type PlanPerson,
     type PlanStudent,
@@ -54,9 +52,6 @@ import {
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
-
-// Long enough to read a few warnings; each one can still be closed sooner.
-const TOAST_MS = 15000;
 
 /*
  * Term columns page their courses so the whole plan fits the window, like
@@ -80,11 +75,6 @@ const CARD = {
     withBorder: true,
     style: { borderColor: "var(--mantine-color-gray-1)" },
 } as const;
-
-interface Toast {
-    id: number;
-    message: string;
-}
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -400,7 +390,6 @@ export function GraduationPlanPage() {
     // Req 113: the Coordinator's decision being written, and its response note.
     const [deciding, setDeciding] = useState<"accept" | "reject" | null>(null);
     const [note, setNote] = useState("");
-    const [toasts, setToasts] = useState<Toast[]>([]);
 
     // How many course rows fit between the top of the term columns and the
     // bottom of the window, leaving room for the "Not assigned" panel.
@@ -434,28 +423,10 @@ export function GraduationPlanPage() {
         };
     }, [hasPlan]);
 
-    // Warnings already shown, so an edit only toasts what is new.
-    const shownWarnings = useRef(new Set<string>());
-    const nextToastId = useRef(0);
-
-    function showWarnings(plan: GraduationPlan) {
-        const fresh = plan.ux_warnings.filter((w) => !shownWarnings.current.has(w));
-        shownWarnings.current = new Set(plan.ux_warnings);
-        if (fresh.length === 0) return;
-
-        const added = fresh.map((message) => ({ id: nextToastId.current++, message }));
-        setToasts((current) => [...current, ...added]);
-        for (const toast of added) {
-            window.setTimeout(
-                () => setToasts((current) => current.filter((t) => t.id !== toast.id)),
-                TOAST_MS,
-            );
-        }
-    }
-
+    // No pop-ups: credit loads, unassigned reasons and rule problems are all
+    // shown on the page itself, so the plan's ux_warnings are not displayed.
     function apply(response: PlanView) {
         setData(response);
-        showWarnings(response.plan);
     }
 
     useEffect(() => {
@@ -968,31 +939,6 @@ export function GraduationPlanPage() {
                     </Group>
                 </Stack>
             </Modal>
-
-            <Stack
-                gap={10}
-                pos="fixed"
-                bottom={20}
-                right={20}
-                w={380}
-                maw="calc(100vw - 40px)"
-                style={{ zIndex: 400 }}
-                role="status"
-                aria-live="polite"
-            >
-                {toasts.map((toast) => (
-                    <Notification
-                        key={toast.id}
-                        color="orange"
-                        radius="lg"
-                        withBorder
-                        closeButtonProps={{ "aria-label": "Dismiss" }}
-                        onClose={() => setToasts((current) => current.filter((t) => t.id !== toast.id))}
-                    >
-                        <Text fz={15}>{toast.message}</Text>
-                    </Notification>
-                ))}
-            </Stack>
         </Stack>
     );
 }
