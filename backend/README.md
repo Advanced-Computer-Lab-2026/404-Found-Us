@@ -77,6 +77,26 @@ Normal and advising students can connect a Google account and sync their process
 
 `calendar.app.created` only reaches calendars this app created, so schedules go to a dedicated "University schedule" calendar and personal events stay private. Passwords never reach the platform. Tokens are stored encrypted with AES-256-GCM and removed on disconnect.
 
+## Stripe Sandbox Payments
+
+Extra-hours payments by card use Stripe Checkout in **test mode** (Req 91). No card data touches this app, and live keys (`sk_live_…`) are refused. To enable it:
+
+1. Set `STRIPE_SECRET_KEY` (a `sk_test_…` or `rk_test_…` key) and `STRIPE_WEBHOOK_SECRET` in `.env`, as described in `.env.example`, then restart the server.
+2. Install the [Stripe CLI](https://docs.stripe.com/stripe-cli) and run `stripe login` once.
+3. In a separate terminal, keep the webhook forwarder running while you test card payments. Start it **before** paying, because Stripe does not replay missed events:
+
+```bash
+stripe listen --events checkout.session.completed,checkout.session.expired,checkout.session.async_payment_failed --forward-to localhost:5000/api/payments/webhook
+```
+
+It prints `Your webhook signing secret is whsec_…`. That value must match `STRIPE_WEBHOOK_SECRET`. Use the test card `4242 4242 4242 4242` (any future expiry and CVC), or `4000 0000 0000 0002` for a declined card.
+
+To make every Approved extra-hours request payable again while testing (clears settlement, deletes its payment and deferred-charge records, and gives back wallet money spent on it):
+
+```bash
+npm run reset:payments -w backend
+```
+
 ## Tests
 
 ```bash

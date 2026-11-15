@@ -47,7 +47,14 @@ export async function seedExtraHoursRequests(input: {
     await Payment.deleteMany({ userId: studentId });
     await ExtraHoursRequest.deleteMany({ student: studentId });
 
-    const base = { student: studentId, advisor: advisorId, term: termId };
+    // Explicit defaults: an empty settlementStatus means "Awaiting Payment Choice".
+    const base = {
+        student: studentId,
+        advisor: advisorId,
+        term: termId,
+        settlementOption: "",
+        settlementStatus: "",
+    };
     const checks = (totalAfterRequest: number) => ({
         allowance: 30,
         totalAfterRequest,
