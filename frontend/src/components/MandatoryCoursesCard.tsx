@@ -757,7 +757,7 @@ export function MandatoryCoursesCard({
                     )}
                 </Flex>
 
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <SimpleGrid className="mandatory-course-groups" cols={{ base: 1, sm: 2 }} spacing="md">
                     {mandatoryGroups.map(({ status, label, empty }) => {
                         const groupCourses = filteredCourses
                             .filter((course) => course.status === status)
