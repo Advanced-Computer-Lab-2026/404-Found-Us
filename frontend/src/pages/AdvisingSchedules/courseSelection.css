@@ -3,6 +3,13 @@
     --course-muted: var(--mantine-color-gray-6);
     gap: 20px;
 }
+.course-selection-reference .available-course-scroll,
+.course-selection-reference .selected-course-scroll,
+.course-selection-reference .mandatory-course-list div:has(> table) {
+    max-height: var(--course-list-height, none) !important;
+    overflow-y: auto;
+    scrollbar-gutter: stable;
+}
 .course-selection-reference .advising-workflow-header {
     padding-bottom: 20px;
 }

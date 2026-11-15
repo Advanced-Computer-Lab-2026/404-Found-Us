@@ -1,6 +1,8 @@
+import { getMandatoryCourseCandidates, type MandatoryCourseCandidate } from "../../api/advisors.ts";
 import { BachelorTopicAssignment } from "../../components/BachelorTopicAssignment.tsx";
-import { useEffect, useState } from "react";
-import { useParams, useSearchParams, useNavigate } from "react-router";
+import { useFourCourseRows } from "../../components/CourseListViewport.tsx";
+import { useEffect, useRef, useState } from "react";
+import { useParams, useSearchParams, useNavigate, useBlocker } from "react-router";
 import {
     Alert,
     ActionIcon,
@@ -11,6 +13,7 @@ import {
     Grid,
     Group,
     Loader,
+    Modal,
     Paper,
     Stack,
     Text,
@@ -43,6 +46,7 @@ import {
     addAdditionalCourse,
     type EligibleAdditionalCoursesResponse,
     removeAdditionalCourse,
+    saveDraftCourses,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 import { BachelorProjectCard } from "../../components/BachelorProjectCard.tsx";
@@ -66,6 +70,31 @@ interface PageData {
     creditSummary: CreditSummary;
     creditAllowanceError: string | null;
 }
+
+interface SelectedCourse {
+    course: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    category: "Mandatory" | "Additional";
+}
+function getSavedCourses(schedule: AdvisingSchedule): SelectedCourse[] {
+    return [
+        ...schedule.mandatoryCourses.map((course) => ({
+            ...course,
+            category: "Mandatory" as const,
+        })),
+        ...schedule.additionalCourses.map((course) => ({
+            ...course,
+            category: "Additional" as const,
+        })),
+    ];
+}
+const courseSignature = (courses: SelectedCourse[]) =>
+    courses
+        .map((course) => course.category + ":" + course.course)
+        .sort()
+        .join("|");
 
 const statusLabels = {
     draft: "Draft",
@@ -98,13 +127,23 @@ function formatSavedTime(value: string): string {
     return `Saved ${day} at ${time}`;
 }
 
-export function AdvisingCourseSelectionPage() {
+interface AdvisingCourseSelectionPageProps {
+    slotsPath?: string;
+}
+
+export function AdvisingCourseSelectionPage({
+    slotsPath: providedSlotsPath,
+}: AdvisingCourseSelectionPageProps = {}) {
+    const availableCoursesRef = useFourCourseRows("tbody > tr");
+    const selectedCoursesRef = useFourCourseRows("[data-course-row]");
     const theme = useMantineTheme();
     const navigate = useNavigate();
-    const [draftAction, setDraftAction] = useState<"continue" | null>(null);
+    const [draftAction, setDraftAction] = useState<"save" | "continue" | null>(null);
     const [draftError, setDraftError] = useState<string | null>(null);
     const { studentId } = useParams<{ studentId: string }>();
-    const slotsPath = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots`;
+    const slotsPath =
+        providedSlotsPath ??
+        `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots`;
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
 
@@ -129,6 +168,50 @@ export function AdvisingCourseSelectionPage() {
     const [additionalError, setAdditionalError] = useState<string | null>(null);
     const [additionalSearch, setAdditionalSearch] = useState("");
     const [additionalAttempt, setAdditionalAttempt] = useState(0);
+
+    const [localDraft, setLocalDraft] = useState<{ key: string; courses: SelectedCourse[] } | null>(
+        null,
+    );
+    const [mandatoryCandidates, setMandatoryCandidates] = useState<MandatoryCourseCandidate[]>([]);
+    const allowNavigation = useRef(false);
+    const draftKey = data ? data.student.studentId + ":" + data.term._id : "";
+    const savedCourses = data ? getSavedCourses(data.schedule) : [];
+    const workingCourses = localDraft?.key === draftKey ? localDraft.courses : savedCourses;
+    const dirty = Boolean(
+        data &&
+        !data.schedule.bachelorProject &&
+        courseSignature(workingCourses) !== courseSignature(savedCourses),
+    );
+    const blocker = useBlocker(
+        ({ currentLocation, nextLocation }) =>
+            dirty &&
+            !allowNavigation.current &&
+            (currentLocation.pathname !== nextLocation.pathname ||
+                currentLocation.search !== nextLocation.search),
+    );
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
+    useEffect(() => {
+        if (!data?.student.studentId) return;
+        let cancelled = false;
+        getMandatoryCourseCandidates(data.student.studentId)
+            .then((courses) => {
+                if (!cancelled) setMandatoryCandidates(courses);
+            })
+            .catch(() => {
+                if (!cancelled) setMandatoryCandidates([]);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [data?.student.studentId]);
 
     const loadedStudentId = data?.student.studentId;
     const loadedTermId = data?.term._id;
@@ -250,26 +333,48 @@ export function AdvisingCourseSelectionPage() {
         return () => window.removeEventListener("focus", refreshRequest);
     }, []);
 
-    const mandatoryOutstanding = (additionalOptions?.unselectedMandatoryCourseIds.length ?? 0) > 0;
+    const requiredMandatoryIds = new Set([
+        ...(additionalOptions?.unselectedMandatoryCourseIds ?? []),
+        ...(data?.schedule.mandatoryCourses.map((course) => course.course) ?? []),
+    ]);
+    const mandatoryOutstanding = [...requiredMandatoryIds].some(
+        (id) =>
+            !workingCourses.some(
+                (course) => course.category === "Mandatory" && course.course === id,
+            ),
+    );
     const selectedAdditionalIds = new Set(
-        data?.schedule.additionalCourses.map((course) => course.course) ?? [],
+        workingCourses
+            .filter((course) => course.category === "Additional")
+            .map((course) => course.course),
     );
 
     const additionalCourseRows = [
-        ...(additionalOptions?.courses ?? [])
+        ...[
+            ...(additionalOptions?.courses ?? []),
+            ...savedCourses
+                .filter((course) => course.category === "Additional")
+                .map((course) => ({ ...course, _id: course.course, recommendedSemester: null })),
+        ]
+            .filter(
+                (course, index, courses) =>
+                    courses.findIndex((other) => other._id === course._id) === index,
+            )
             .filter((course) => !selectedAdditionalIds.has(course._id))
             .map((course) => ({
                 ...course,
                 isAdded: false,
             })),
-        ...(data?.schedule.additionalCourses ?? []).map((course) => ({
-            _id: course.course,
-            courseCode: course.courseCode,
-            courseName: course.courseName,
-            creditHours: course.creditHours,
-            recommendedSemester: null,
-            isAdded: true,
-        })),
+        ...workingCourses
+            .filter((course) => course.category === "Additional")
+            .map((course) => ({
+                _id: course.course,
+                courseCode: course.courseCode,
+                courseName: course.courseName,
+                creditHours: course.creditHours,
+                recommendedSemester: null,
+                isAdded: true,
+            })),
     ].sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
     const filteredAdditionalCourses = additionalCourseRows.filter((course) => {
@@ -280,21 +385,12 @@ export function AdvisingCourseSelectionPage() {
             course.courseName.toLowerCase().includes(query)
         );
     });
-    const selectedCourses = data
-        ? [
-              ...data.schedule.mandatoryCourses.map((course) => ({
-                  ...course,
-                  category: "Mandatory",
-              })),
-              ...data.schedule.additionalCourses.map((course) => ({
-                  ...course,
-                  category: "Additional",
-              })),
-              ...(data.schedule.bachelorProject
-                  ? [{ ...data.schedule.bachelorProject, category: "Bachelor project" }]
-                  : []),
-          ]
-        : [];
+    const selectedCourses = [
+        ...workingCourses,
+        ...(data?.schedule.bachelorProject
+            ? [{ ...data.schedule.bachelorProject, category: "Bachelor project" }]
+            : []),
+    ];
 
     const bachelorMode = Boolean(data?.schedule.bachelorProject);
     const settlementBlocked = Boolean(
@@ -310,7 +406,7 @@ export function AdvisingCourseSelectionPage() {
           ? "normal"
           : null;
     const isReadOnly = data !== null && (data.schedule.status !== "draft" || !data.term.isActive);
-    const selectedHours = data?.creditSummary.selectedHours ?? 0;
+    const selectedHours = selectedCourses.reduce((total, course) => total + course.creditHours, 0);
     const baseAllowedHours =
         data?.creditSummary.effectiveAllowedHours ?? data?.creditSummary.baseAllowedHours ?? null;
 
@@ -324,6 +420,37 @@ export function AdvisingCourseSelectionPage() {
     async function handleAddCourse(courseId: string, category: "mandatory" | "additional") {
         if (!data || isReadOnly || addingCourseId || removingCourseId || draftAction) return;
 
+        if (!bachelorMode) {
+            if (workingCourses.some((course) => course.course === courseId)) return;
+            const candidate =
+                category === "mandatory"
+                    ? (mandatoryCandidates.find((course) => course.courseId === courseId) ??
+                      savedCourses.find((course) => course.course === courseId))
+                    : (additionalOptions?.courses.find((course) => course._id === courseId) ??
+                      savedCourses.find((course) => course.course === courseId));
+            if (!candidate) {
+                setAddError(
+                    "Course details are unavailable. Refresh the course list and try again.",
+                );
+                return;
+            }
+            setLocalDraft({
+                key: draftKey,
+                courses: [
+                    ...workingCourses,
+                    {
+                        course: courseId,
+                        courseCode: candidate.courseCode,
+                        courseName: candidate.courseName,
+                        creditHours: candidate.creditHours,
+                        category: category === "mandatory" ? "Mandatory" : "Additional",
+                    },
+                ],
+            });
+            setAddError(null);
+            setDraftError(null);
+            return;
+        }
         const targetStudentId = data.student.studentId;
         const targetTermId = data.term._id;
 
@@ -411,6 +538,15 @@ export function AdvisingCourseSelectionPage() {
             return;
         }
 
+        if (!bachelorMode) {
+            setLocalDraft({
+                key: draftKey,
+                courses: workingCourses.filter((course) => course.course !== courseId),
+            });
+            setAddError(null);
+            setDraftError(null);
+            return;
+        }
         const targetStudentId = data.student.studentId;
         const targetTermId = data.term._id;
 
@@ -459,6 +595,49 @@ export function AdvisingCourseSelectionPage() {
             setRemovingCourseId(null);
         }
     }
+    async function persistDraft() {
+        if (!data) throw new Error("No draft is loaded.");
+        if (!dirty)
+            return {
+                schedule: data.schedule,
+                creditSummary: data.creditSummary,
+                creditAllowanceError: data.creditAllowanceError,
+            };
+        const details = await saveDraftCourses(data.student.studentId, data.term._id, {
+            expectedUpdatedAt: data.schedule.updatedAt,
+            mandatoryCourseIds: workingCourses
+                .filter((course) => course.category === "Mandatory")
+                .map((course) => course.course),
+            additionalCourseIds: workingCourses
+                .filter((course) => course.category === "Additional")
+                .map((course) => course.course),
+        });
+        setData((current) =>
+            current?.student.studentId === data.student.studentId &&
+            current.term._id === data.term._id
+                ? { ...current, ...details }
+                : current,
+        );
+        setLocalDraft(null);
+        return details;
+    }
+    async function handleSaveDraft() {
+        if (!dirty || draftAction || isReadOnly) return;
+        setDraftAction("save");
+        setDraftError(null);
+        try {
+            await persistDraft();
+            setAdditionalAttempt((value) => value + 1);
+        } catch (err) {
+            setDraftError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to save draft. Your changes are still here.",
+            );
+        } finally {
+            setDraftAction(null);
+        }
+    }
     async function handleContinueToSlots() {
         if (
             !data ||
@@ -476,8 +655,8 @@ export function AdvisingCourseSelectionPage() {
         setDraftError(null);
 
         try {
-            // Add and Remove persist immediately. Verify the saved draft rather
-            // than inventing a second save endpoint or writing browser storage.
+            // Persist local changes before validating and moving to slots.
+            await persistDraft();
             const details = await getAdvisingScheduleDetails(targetStudentId, targetTermId);
             if (!details) throw new Error("The saved draft could not be found.");
             if (details.schedule.status !== "draft") {
@@ -517,16 +696,51 @@ export function AdvisingCourseSelectionPage() {
             }
 
             await continueCourseDraftToSlots(targetStudentId, targetTermId);
+            allowNavigation.current = true;
             navigate(`${slotsPath}?termId=${encodeURIComponent(targetTermId)}`);
         } catch (err) {
             setDraftError(err instanceof Error ? err.message : "Unable to verify the saved draft.");
         } finally {
+            allowNavigation.current = false;
             setDraftAction(null);
         }
     }
 
     return (
         <Stack gap={24} className="course-selection-page course-selection-reference">
+            <Modal
+                opened={blocker.state === "blocked"}
+                onClose={() => {
+                    if (blocker.state === "blocked") blocker.reset();
+                }}
+                title="Unsaved course changes"
+                centered
+            >
+                <Stack>
+                    <Text size="sm">
+                        Your course selection has not been saved. Stay on this page to save it, or
+                        leave and discard these changes.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button
+                            variant="default"
+                            onClick={() => {
+                                if (blocker.state === "blocked") blocker.reset();
+                            }}
+                        >
+                            Keep editing
+                        </Button>
+                        <Button
+                            color="red"
+                            onClick={() => {
+                                if (blocker.state === "blocked") blocker.proceed();
+                            }}
+                        >
+                            Discard and leave
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
             <AdvisingScheduleWorkflowHeader
                 studentId={studentId ?? ""}
                 studentName={data?.student.fullName}
@@ -571,9 +785,16 @@ export function AdvisingCourseSelectionPage() {
                         </Alert>
                     )}
 
-                    <details className="course-semester-plan" open={semesterPlanOpen} onToggle={(event) => setSemesterPlanOpen(event.currentTarget.open)}>
+                    <details
+                        className="course-semester-plan"
+                        open={semesterPlanOpen}
+                        onToggle={(event) => setSemesterPlanOpen(event.currentTarget.open)}
+                    >
                         <summary>
-                            <span className="semester-plan-toggle-label">{semesterPlanOpen ? "Hide semester plan" : "Show semester plan"}</span>{" · "}
+                            <span className="semester-plan-toggle-label">
+                                {semesterPlanOpen ? "Hide semester plan" : "Show semester plan"}
+                            </span>
+                            {" · "}
                             Semester plan ·{" "}
                             {bachelorMode
                                 ? "Bachelor project"
@@ -591,15 +812,17 @@ export function AdvisingCourseSelectionPage() {
                             mode={scheduleMode}
                             onChooseNormal={() => setNormalChoice(choiceKey)}
                             changeBlockedReason={
-                                additionalLoading
-                                    ? "Checking request status before allowing plan changes."
-                                    : draftExtraHoursRequest
-                                      ? draftExtraHoursRequest.activated
-                                          ? "The semester plan is locked while settled accompanying courses are active. Reverse the request before changing the plan."
-                                          : "The semester plan is locked while the accompanying-course request is awaiting approval or settlement."
-                                      : requestStatusError
-                                        ? "Refresh request status before changing the semester plan."
-                                        : null
+                                dirty
+                                    ? "Save or discard your course changes before changing the semester plan."
+                                    : additionalLoading
+                                      ? "Checking request status before allowing plan changes."
+                                      : draftExtraHoursRequest
+                                        ? draftExtraHoursRequest.activated
+                                            ? "The semester plan is locked while settled accompanying courses are active. Reverse the request before changing the plan."
+                                            : "The semester plan is locked while the accompanying-course request is awaiting approval or settlement."
+                                        : requestStatusError
+                                          ? "Refresh request status before changing the semester plan."
+                                          : null
                             }
                             onChanged={async () => {
                                 const details = await getAdvisingScheduleDetails(
@@ -778,9 +1001,16 @@ export function AdvisingCourseSelectionPage() {
                                                                     studentId={
                                                                         data.student.studentId
                                                                     }
-                                                                    selectedCourseIds={data.schedule.mandatoryCourses.map(
-                                                                        (course) => course.course,
-                                                                    )}
+                                                                    selectedCourseIds={workingCourses
+                                                                        .filter(
+                                                                            (course) =>
+                                                                                course.category ===
+                                                                                "Mandatory",
+                                                                        )
+                                                                        .map(
+                                                                            (course) =>
+                                                                                course.course,
+                                                                        )}
                                                                     addingCourseId={addingCourseId}
                                                                     selectionDisabled={
                                                                         baseAllowedHours === null ||
@@ -950,6 +1180,9 @@ export function AdvisingCourseSelectionPage() {
                                                                         />
                                                                         <Box
                                                                             className="available-course-scroll"
+                                                                            ref={
+                                                                                availableCoursesRef
+                                                                            }
                                                                             role="region"
                                                                             aria-label="Available additional courses"
                                                                             tabIndex={0}
@@ -1566,6 +1799,7 @@ export function AdvisingCourseSelectionPage() {
                                         ) : (
                                             <Box
                                                 className="selected-course-scroll"
+                                                ref={selectedCoursesRef}
                                                 role="region"
                                                 aria-label="Selected draft courses"
                                                 tabIndex={0}
@@ -1583,6 +1817,7 @@ export function AdvisingCourseSelectionPage() {
                                                 {selectedCourses.map((course, index) => (
                                                     <Box
                                                         key={course.course}
+                                                        data-course-row
                                                         style={{
                                                             display: "grid",
                                                             gridTemplateColumns:
@@ -1645,7 +1880,10 @@ export function AdvisingCourseSelectionPage() {
                                                                     hrs
                                                                 </Text>
                                                             </Text>
-                                                            {course.category === "Additional" &&
+                                                            {(course.category === "Additional" ||
+                                                                (!bachelorMode &&
+                                                                    course.category ===
+                                                                        "Mandatory")) &&
                                                                 !isReadOnly && (
                                                                     <Tooltip
                                                                         label="Remove from draft"
@@ -1695,55 +1933,78 @@ export function AdvisingCourseSelectionPage() {
 
                                         <Divider />
 
-                                        {!isReadOnly && (additionalLoading || mandatoryOutstanding || additionalError || !additionalOptions) && (
-                                            <>
-                                                <Group gap={8} align="flex-start" wrap="nowrap">
-                                                    {additionalLoading ? (
-                                                        <Loader size={16} color="brand" />
-                                                    ) : mandatoryOutstanding ||
-                                                      additionalError ||
-                                                      !additionalOptions ? (
-                                                        <IconAlertTriangle
-                                                            size={18}
-                                                            color="var(--mantine-color-orange-7)"
-                                                            style={{ flexShrink: 0, marginTop: 2 }}
-                                                        />
-                                                    ) : (
-                                                        <IconCircleCheck
-                                                            size={18}
-                                                            color="var(--mantine-color-green-7)"
-                                                            style={{ flexShrink: 0, marginTop: 2 }}
-                                                        />
-                                                    )}
-                                                    <Text size="sm" c="dimmed">
-                                                        {additionalLoading
-                                                            ? "Checking mandatory courses…"
-                                                            : additionalError || !additionalOptions
-                                                              ? "Mandatory-course checks are unavailable."
-                                                              : mandatoryOutstanding
-                                                                ? "Address the remaining mandatory courses before continuing."
-                                                                : "All mandatory courses are included or have an approved removal."}
-                                                    </Text>
-                                                </Group>
-                                                <Divider />
-                                            </>
-                                        )}
+                                        {!isReadOnly &&
+                                            (additionalLoading ||
+                                                mandatoryOutstanding ||
+                                                additionalError ||
+                                                !additionalOptions) && (
+                                                <>
+                                                    <Group gap={8} align="flex-start" wrap="nowrap">
+                                                        {additionalLoading ? (
+                                                            <Loader size={16} color="brand" />
+                                                        ) : mandatoryOutstanding ||
+                                                          additionalError ||
+                                                          !additionalOptions ? (
+                                                            <IconAlertTriangle
+                                                                size={18}
+                                                                color="var(--mantine-color-orange-7)"
+                                                                style={{
+                                                                    flexShrink: 0,
+                                                                    marginTop: 2,
+                                                                }}
+                                                            />
+                                                        ) : (
+                                                            <IconCircleCheck
+                                                                size={18}
+                                                                color="var(--mantine-color-green-7)"
+                                                                style={{
+                                                                    flexShrink: 0,
+                                                                    marginTop: 2,
+                                                                }}
+                                                            />
+                                                        )}
+                                                        <Text size="sm" c="dimmed">
+                                                            {additionalLoading
+                                                                ? "Checking mandatory courses…"
+                                                                : additionalError ||
+                                                                    !additionalOptions
+                                                                  ? "Mandatory-course checks are unavailable."
+                                                                  : mandatoryOutstanding
+                                                                    ? "Address the remaining mandatory courses before continuing."
+                                                                    : "All mandatory courses are included or have an approved removal."}
+                                                        </Text>
+                                                    </Group>
+                                                    <Divider />
+                                                </>
+                                            )}
 
                                         <Text size="xs" c="dimmed">
-                                            {formatSavedTime(data.schedule.updatedAt)}
+                                            {dirty
+                                                ? "Unsaved changes"
+                                                : formatSavedTime(data.schedule.updatedAt)}
                                         </Text>
 
                                         {!isReadOnly && (
                                             <Stack gap={12}>
                                                 <Box className="schedule-draft-actions">
                                                     <Tooltip
-                                                        label={addingCourseId || removingCourseId ? "Saving course changes…" : "Course changes are saved automatically; there are no unsaved changes."}
+                                                        label={
+                                                            dirty
+                                                                ? "Save your selected courses to this draft."
+                                                                : "There are no unsaved course changes."
+                                                        }
                                                         withArrow
                                                     >
                                                         <span>
                                                             <Button
                                                                 fullWidth
-                                                                disabled
+                                                                disabled={
+                                                                    !dirty || draftAction !== null
+                                                                }
+                                                                loading={draftAction === "save"}
+                                                                onClick={() =>
+                                                                    void handleSaveDraft()
+                                                                }
                                                                 size="md"
                                                                 leftSection={
                                                                     <IconDeviceFloppy size={17} />
@@ -1816,13 +2077,16 @@ export function AdvisingCourseSelectionPage() {
                                                     </Alert>
                                                 )}
                                                 {draftError && (
-                                                    <Alert color="red" title="Unable to continue">
+                                                    <Alert
+                                                        color="red"
+                                                        title="Draft could not be updated"
+                                                    >
                                                         {draftError}
                                                     </Alert>
                                                 )}
                                                 <Text size="xs" c="dimmed" ta="center">
-                                                    Course changes are saved automatically. Continue
-                                                    to choose slots; you can return to edit courses.
+                                                    Select courses, then save your draft. Continuing
+                                                    to slots also saves your changes.
                                                 </Text>
                                             </Stack>
                                         )}

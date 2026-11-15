@@ -116,6 +116,24 @@ describe("course selection through student review", () => {
         if (replSet) await stopTestServer(replSet);
     });
 
+    it("saves an explicit course selection and rejects stale or unauthorized saves", async () => {
+        const draft = await AdvisingSchedule.findOne({ studentId, termId });
+        const ids = draft!.additionalCourses.map((course) => course.course.toString());
+        const payload = {
+            termId,
+            expectedUpdatedAt: draft!.updatedAt.toISOString(),
+            mandatoryCourseIds: [],
+            additionalCourseIds: [ids[0]],
+        };
+        await studentAgent.post("/api/advising-schedules/61-80001/draft-courses").send(payload).expect(403);
+        const saved = await advisorAgent.post("/api/advising-schedules/61-80001/draft-courses").send(payload).expect(200);
+        expect(saved.body.schedule.additionalCourses).toHaveLength(1);
+        expect(saved.body.creditSummary.selectedHours).toBe(6);
+        expect((await AdvisingSchedule.findOne({ studentId, termId }))!.additionalCourses).toHaveLength(1);
+        await advisorAgent.post("/api/advising-schedules/61-80001/draft-courses").send(payload).expect(409);
+        await advisorAgent.post("/api/advising-schedules/61-80001/draft-courses").send({ ...payload, expectedUpdatedAt: saved.body.schedule.updatedAt, additionalCourseIds: ids }).expect(200);
+    });
+
     it("loads the selected courses into the slot editor and preserves existing choices", async () => {
         const response = await advisorAgent
             .post("/api/schedules/students/61-80001/from-course-draft")

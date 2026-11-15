@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CourseListViewport } from "./CourseListViewport.tsx";
 import {
     Alert,
     Badge,
@@ -780,7 +781,7 @@ export function MandatoryCoursesCard({
                             <Stack key={status} gap="xs" component="section" aria-label={label} style={{ minWidth: 0 }}>
                                 <Text size="sm" fw={600}>{label}</Text>
 
-                                <Box style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
+                                <CourseListViewport rowSelector="tbody > tr" role="region" aria-label={label} tabIndex={0} style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
                                     <Table
                                         verticalSpacing={8}
                                         horizontalSpacing="xs"
@@ -847,7 +848,7 @@ export function MandatoryCoursesCard({
                                             ))}
                                         </Table.Tbody>
                                     </Table>
-                                </Box>
+                                </CourseListViewport>
                             </Stack>
                         );
                     })}
