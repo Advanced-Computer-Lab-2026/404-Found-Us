@@ -330,7 +330,20 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 });
                 return;
             }
-
+            await User.updateOne(
+    {
+        _id: student._id,
+        "student.workflow.status": "Not Started",
+    },
+    {
+        $set: {
+            "student.workflow.status": "Draft",
+            "student.workflow.termId": term._id,
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
             res.status(created ? 201 : 200).json({
                 message: created
                     ? "Draft schedule created successfully"

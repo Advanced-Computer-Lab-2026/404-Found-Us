@@ -73,8 +73,8 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
         try {
             setCreating(true);
 
-            if (!state.schedule) {
-                await createAdvisingDraft(studentId, state.termId);
+            if (!state.schedule|| state.schedule.status === "draft") {
+    await createAdvisingDraft(studentId, state.termId);
             }
 
             navigate(

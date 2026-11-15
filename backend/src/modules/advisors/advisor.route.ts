@@ -7,9 +7,9 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";import { TERM_SEASONS, type TermSeason } from "../terms/AcademicTerm.js";
 import {
-    StudentSchedule,
-    type ScheduleStatus,
-} from "../schedules/StudentSchedule.js";
+    AdvisingSchedule,
+    type AdvisingScheduleStatus,
+} from "../advising_schedule/AdvisingSchedule.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import {
     renderTranscriptPdf,
@@ -22,6 +22,7 @@ export const advisorRouter = Router();
 function escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
 
 // Reqs 58 and 61 are available to Advisors and Coordinators;
 // every other advisor route is Advisor-only.
@@ -101,14 +102,15 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
         // Req 52: Filter by schedule status
         
        
+// Req 52: Filter by schedule status
 if (scheduleStatus) {
-   const statusMap: Record<string, ScheduleStatus> = {
-    Draft: "draft",
-    "Ready for Student Review": "ready_for_review",
-    Processed: "processed",
-};
+    const statusMap = new Map<string, AdvisingScheduleStatus>([
+        ["Draft", "draft"],
+        ["Ready for Student Review", "ready_for_review"],
+        ["Processed", "processed"],
+    ]);
 
-    const mappedStatus = statusMap[scheduleStatus];
+    const mappedStatus = statusMap.get(scheduleStatus);
 
     if (!mappedStatus) {
         res.status(400).json({ error: "Invalid schedule status" });
@@ -124,9 +126,8 @@ if (scheduleStatus) {
         return;
     }
 
-    const matchingSchedules = await StudentSchedule.find({
+    const matchingSchedules = await AdvisingSchedule.find({
         termId: term._id,
-        kind: "advising",
         status: mappedStatus,
     }).select("studentId");
 
@@ -136,7 +137,6 @@ if (scheduleStatus) {
 
     filter._id = { $in: matchingStudentIds };
 }
-
                
                 // Req 52: Filter by pending-request type
         if (pendingRequestType === "None") {
@@ -592,7 +592,41 @@ if (!reasonText || reasonText.length > 1000) {
         : { explanation: reasonText }),
     status: "Pending",
 });
-
+await User.updateOne(
+    { _id: student._id },
+    {
+        $addToSet: {
+            "student.workflow.pendingRequestTypes":
+                "Mandatory Course Removal",
+        },
+        $set: {
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
+await User.updateOne(
+    {
+        _id: student._id,
+        $or: [
+            { "student.workflow.blockingStep": { $exists: false } },
+            { "student.workflow.blockingStep": null },
+            { "student.workflow.blockingStep": "" },
+            {
+                "student.workflow.blockingStep":
+                    "Awaiting Removal Decision",
+            },
+        ],
+    },
+    {
+        $set: {
+            "student.workflow.blockingStep":
+                "Awaiting Removal Decision",
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
             res.status(201).json({
                 message: "Mandatory course removal request created successfully",
                 request: removalRequest,
