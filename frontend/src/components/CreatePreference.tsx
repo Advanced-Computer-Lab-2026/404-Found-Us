@@ -27,10 +27,7 @@ import {
     IconPlus,
 } from "@tabler/icons-react";
 
-import {
-    getAdvisingStudentPreferences,
-    type SchedulingPreferences,
-} from "../api/advisors.ts";
+import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
 import { ApiError } from "../api/client.ts";
 import {
     getMyPreferences,
@@ -52,13 +49,8 @@ const PREFERENCE_LABELS: Record<string, string> = {
 
 type PreferenceKey = keyof typeof PREFERENCE_LABELS;
 
-function valuesOf(
-    preferences: SchedulingPreferences,
-    key: string,
-): string[] {
-    const value = (preferences as unknown as Record<string, unknown>)[
-        key
-    ];
+function valuesOf(preferences: SchedulingPreferences, key: string): string[] {
+    const value = (preferences as unknown as Record<string, unknown>)[key];
 
     return Array.isArray(value) ? (value as string[]) : [];
 }
@@ -67,13 +59,8 @@ function valuesOf(
  * Read-only view of the student's latest submitted preferences (Req 58).
  * Show it next to the draft schedule while it is created or updated.
  */
-export function CreatePreference({
-    studentId,
-}: {
-    studentId: string;
-}) {
-    const [preferences, setPreferences] =
-        useState<SchedulingPreferences | null>(null);
+export function CreatePreference({ studentId }: { studentId: string }) {
+    const [preferences, setPreferences] = useState<SchedulingPreferences | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -85,19 +72,14 @@ export function CreatePreference({
                 setLoading(true);
                 setError(null);
 
-                const data =
-                    await getAdvisingStudentPreferences(studentId);
+                const data = await getAdvisingStudentPreferences(studentId);
 
                 if (!cancelled) {
                     setPreferences(data);
                 }
             } catch (err) {
                 if (!cancelled) {
-                    setError(
-                        err instanceof Error
-                            ? err.message
-                            : "Failed to load preferences.",
-                    );
+                    setError(err instanceof Error ? err.message : "Failed to load preferences.");
                 }
             } finally {
                 if (!cancelled) {
@@ -122,10 +104,7 @@ export function CreatePreference({
     }[] = [];
 
     if (preferences) {
-        const ordered = [
-            ...preferences.priorityOrder,
-            ...Object.keys(PREFERENCE_LABELS),
-        ];
+        const ordered = [...preferences.priorityOrder, ...Object.keys(PREFERENCE_LABELS)];
 
         for (const key of ordered) {
             if (!(key in PREFERENCE_LABELS)) continue;
@@ -166,9 +145,7 @@ export function CreatePreference({
                     <Text fz={12} c="dimmed" ta="right">
                         Updated
                         <br />
-                        {new Date(
-                            preferences.updatedAt,
-                        ).toLocaleString()}
+                        {new Date(preferences.updatedAt).toLocaleString()}
                     </Text>
                 )}
             </Flex>
@@ -192,8 +169,7 @@ export function CreatePreference({
 
                 {!loading && !error && !preferences && (
                     <Text fz={14} c="dimmed">
-                        No preferences submitted. You can still create a
-                        schedule.
+                        No preferences submitted. You can still create a schedule.
                     </Text>
                 )}
 
@@ -217,8 +193,7 @@ export function CreatePreference({
                                 justify="center"
                                 style={{
                                     borderRadius: "50%",
-                                    background:
-                                        "var(--mantine-color-brand-0)",
+                                    background: "var(--mantine-color-brand-0)",
                                     flexShrink: 0,
                                 }}
                             >
@@ -231,12 +206,7 @@ export function CreatePreference({
                                 <Text fz={14} fw={600}>
                                     {PREFERENCE_LABELS[row.key]}
                                     {!row.ranked && (
-                                        <Text
-                                            component="span"
-                                            fz={12}
-                                            fw={400}
-                                            c="dimmed"
-                                        >
+                                        <Text component="span" fz={12} fw={400} c="dimmed">
                                             {" "}
                                             · not ranked
                                         </Text>
@@ -251,12 +221,7 @@ export function CreatePreference({
                     ))}
 
                 {!loading && !error && preferences?.notes && (
-                    <Stack
-                        gap={4}
-                        p="12px 14px"
-                        bg="gray.0"
-                        style={{ borderRadius: 16 }}
-                    >
+                    <Stack gap={4} p="12px 14px" bg="gray.0" style={{ borderRadius: 16 }}>
                         <Text fz={12} c="dimmed">
                             Note from student
                         </Text>
@@ -267,8 +232,7 @@ export function CreatePreference({
             </Stack>
 
             <Text fz={12} c="dimmed" mt={14}>
-                Preferences are optional and never override academic or
-                scheduling rules.
+                Preferences are optional and never override academic or scheduling rules.
             </Text>
         </Paper>
     );
@@ -278,15 +242,7 @@ export function CreatePreference({
 /* Student form (Req 57)                                                      */
 /* -------------------------------------------------------------------------- */
 
-const WEEK_DAYS = [
-    "Sunday",
-    "Monday",
-    "Tuesday",
-    "Wednesday",
-    "Thursday",
-    "Friday",
-    "Saturday",
-];
+const WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 
 const CATEGORIES = Object.keys(PREFERENCE_LABELS) as PreferenceCategory[];
 
@@ -381,8 +337,8 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
         >
             <Stack gap={4}>
                 <Text fz={13} c="dimmed">
-                    Move these sessions if a valid slot exists. Keep them if academic or
-                    scheduling rules leave no other option.
+                    Move these sessions if a valid slot exists. Keep them if academic or scheduling
+                    rules leave no other option.
                 </Text>
                 {items.map((item) => (
                     <Text key={`${item.preference}-${item.value}`} fz={13}>
@@ -537,10 +493,10 @@ export function MyPreferencesForm({
                 </Flex>
 
                 <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />}>
-                    Preferences are optional and not guaranteed. Your advisor tries to meet
-                    them when possible, but they cannot override mandatory courses,
-                    prerequisites, published offerings, capacity, timetable clashes,
-                    credit-hour limits or approved extra-hour rules.
+                    Preferences are optional and not guaranteed. Your advisor tries to meet them
+                    when possible, but they cannot override mandatory courses, prerequisites,
+                    published offerings, capacity, timetable clashes, credit-hour limits or approved
+                    extra-hour rules.
                 </Alert>
 
                 {closed && (

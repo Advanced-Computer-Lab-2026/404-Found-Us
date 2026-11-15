@@ -1,53 +1,94 @@
 import { connectDB, disconnectDB } from "../config/db.js";
 import ExtraHoursRequest from "../modules/advising_requests/ExtraHoursRequest.js";
-import { DeferredCharge } from "../modules/payments/DeferredCharge.js";
-import { Payment } from "../modules/payments/Payment.js";
+import { DeferredCharge, PaymentRecord } from "../modules/payments/PaymentRecord.js";
+import { reverseExtraHours } from "../modules/payments/paymentReversal.js";
 import { User } from "../modules/users/User.js";
 import { WalletTransaction } from "../modules/wallet/WalletTransaction.js";
 
-// Testing helper: makes every Approved extra-hours request payable again.
-// Run with `npm run reset:payments`. Clears the settlement fields, deletes the payment
-// and deferred-charge records for those requests, and gives back any wallet money that
-// was spent on them (removing the wallet ledger entry), so the wallet stays consistent.
-export async function resetApprovedPayments(): Promise<{
+interface ResetSummary {
     requests: number;
-    payments: number;
-    deferred: number;
-    refunded: number;
-}> {
-    const approved = await ExtraHoursRequest.find({ status: "Approved" }).select("_id").lean();
-    const ids = approved.map((r) => r._id);
+    revokedActivations: number;
+    paymentsDeleted: number;
+    deferredChargesDeleted: number;
+    skipped: string[];
+}
 
-    const payments = await Payment.find({ requestId: { $in: ids } });
-    let refunded = 0;
-    for (const p of payments) {
-        if (p.method !== "wallet" || p.status !== "succeeded") continue;
-        const entry = await WalletTransaction.findOneAndDelete({ paymentId: p._id });
-        if (!entry) continue;
-        await User.updateOne({ _id: p.userId }, { $inc: { "student.walletBalance": p.amount } });
-        refunded += p.amount;
-    }
-
-    const paymentResult = await Payment.deleteMany({ requestId: { $in: ids } });
-    const deferredResult = await DeferredCharge.deleteMany({ requestId: { $in: ids } });
-    await ExtraHoursRequest.updateMany(
-        { _id: { $in: ids } },
-        { $set: { settlementOption: "", settlementStatus: "" } },
-    );
-
-    return {
-        requests: ids.length,
-        payments: paymentResult.deletedCount,
-        deferred: deferredResult.deletedCount,
-        refunded,
+// Testing helper: makes every Approved extra-hours request payable again.
+// Run with `npm run reset:payments`. For requests that were already paid or deferred it
+// first revokes the activated hours and courses (the same reversal the Coordinator uses),
+// then removes the payment and deferred-charge records and their wallet ledger entries,
+// and finally clears the settlement fields so the request is awaiting a payment choice.
+// Stripe test charges cannot be refunded here; the wallet credit the reversal gives is
+// taken back so the balance ends where it would be if the card payment never happened.
+export async function resetApprovedPayments(): Promise<ResetSummary> {
+    const summary: ResetSummary = {
+        requests: 0,
+        revokedActivations: 0,
+        paymentsDeleted: 0,
+        deferredChargesDeleted: 0,
+        skipped: [],
     };
+    const requests = await ExtraHoursRequest.find({
+        status: { $in: ["Approved", "Cancelled"] },
+        $or: [
+            { paymentId: { $exists: true } },
+            { settlementStatus: { $exists: true, $nin: ["", null] } },
+        ],
+    });
+
+    for (const request of requests) {
+        const payments = await PaymentRecord.find({ request: request._id });
+        const settled = payments.find(
+            (p) => p.active && ["Paid", "Deferred"].includes(p.status) && !p.reversal?.reversedAt,
+        );
+
+        if (settled) {
+            try {
+                await reverseExtraHours(
+                    String(request._id),
+                    String(request.student),
+                    "Test reset",
+                );
+                summary.revokedActivations += 1;
+            } catch (error) {
+                summary.skipped.push(
+                    `${request._id}: ${error instanceof Error ? error.message : String(error)}`,
+                );
+                continue;
+            }
+            // The reversal credited the wallet for a paid amount; a card payment never
+            // came from the wallet, so take that credit back.
+            if (settled.status === "Paid" && settled.method === "Stripe")
+                await User.updateOne(
+                    { _id: request.student },
+                    { $inc: { "student.walletBalance": -settled.amountCents / 100 } },
+                );
+        }
+
+        const paymentIds = payments.map((p) => p._id);
+        await WalletTransaction.deleteMany({ paymentId: { $in: paymentIds } });
+        summary.deferredChargesDeleted += (
+            await DeferredCharge.deleteMany({ request: request._id })
+        ).deletedCount;
+        summary.paymentsDeleted += (
+            await PaymentRecord.deleteMany({ request: request._id })
+        ).deletedCount;
+        await ExtraHoursRequest.updateOne(
+            { _id: request._id },
+            {
+                $set: { status: "Approved", settlementOption: "", settlementStatus: "" },
+                $unset: { paymentId: "", activatedAt: "", activationIssue: "" },
+            },
+        );
+        summary.requests += 1;
+    }
+    return summary;
 }
 
 async function main(): Promise<void> {
     await connectDB();
     try {
-        const result = await resetApprovedPayments();
-        console.log("Approved extra-hours requests are payable again:", result);
+        console.log("Approved extra-hours requests are payable again:", await resetApprovedPayments());
     } finally {
         await disconnectDB();
     }

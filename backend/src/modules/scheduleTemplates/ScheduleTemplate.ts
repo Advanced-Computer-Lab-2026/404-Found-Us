@@ -6,6 +6,8 @@ export interface IAllocatedSlot {
 }
 
 export interface IStandardSchedule {
+    createdAt: Date;
+    updatedAt: Date;
     term: mongoose.Types.ObjectId;
     major: "CS" | "DMET";
     semester: number;

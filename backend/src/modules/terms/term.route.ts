@@ -3,9 +3,19 @@ import mongoose from "mongoose";
 import { TermSchema } from "../../../../shared/src/schemas/term.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
+import { sendAdvisingDeadlineEmails } from "../notifications/notification.route.js";
 import { AcademicTerm } from "./AcademicTerm.js";
 
 export const termRouter = Router();
+
+// Req 121: a new or moved advising deadline may already be within the reminder
+// window, so check right away instead of waiting for the 12-hour check. Runs in
+// the background so the Admin's save is not slowed down by sending emails.
+function checkDeadlineEmailsNow(): void {
+    void sendAdvisingDeadlineEmails().catch((error) =>
+        console.error("[reminders] Advising deadline check failed", error),
+    );
+}
 
 function zodMessage(error: { issues: { message: string }[] }): string {
     return error.issues.map((issue) => issue.message).join(". ") || "Invalid term data";
@@ -67,6 +77,7 @@ termRouter.post("/", requireAuth, requireRole("Administrator"), async (req, res,
 
         const term = new AcademicTerm(parsed.data);
         await term.save();
+        checkDeadlineEmailsNow();
         res.status(201).json(term);
     } catch (error) {
         if (!handleSaveError(error, res)) next(error);
@@ -96,6 +107,7 @@ termRouter.put("/:termId", requireAuth, requireRole("Administrator"), async (req
 
         term.set(parsed.data);
         await term.save();
+        checkDeadlineEmailsNow();
         res.json(term);
     } catch (error) {
         if (!handleSaveError(error, res)) next(error);

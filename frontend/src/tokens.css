@@ -4,5 +4,170 @@
  * the Mantine theme in theme.ts and need no separate declaration here).
  */
 :root {
+    --palette-sky: #2c5fb0;
+    --palette-indigo: #4f46e5;
+    --palette-violet: #7c3aed;
+    --palette-emerald: #047857;
+    --palette-teal: #0f766e;
+    --palette-rose: #be123c;
+    --palette-sunset: #b45309;
+    --palette-graphite: #334155;
+    --accent-50: #eef5ff;
+    --accent-100: #dcebff;
+    --accent-200: #c0daff;
+    --accent-300: #a1c7ff;
+    --accent-400: #85b6ff;
+    --accent-500: #6aa5ff;
+    --accent-600: #2c5fb0;
+    --accent-700: #1f4785;
+    --accent-800: #173866;
+    --accent-900: #102849;
+    --accent: var(--accent-600);
+    --accent-hover: var(--accent-700);
+    --accent-active: var(--accent-800);
+    --accent-soft: var(--accent-50);
+    --accent-soft-foreground: var(--accent-700);
+    --accent-contrast: #fff;
+    --ring: var(--accent-400);
+    --progress-fill: linear-gradient(90deg, var(--accent-400), var(--accent-600));
     --app-canvas: #eef1f6;
+    --app-surface: #ffffff;
+    --app-text: #151515;
+    --profile-hero-start: #f7faff;
+    --profile-hero-end: #eef5ff;
+    --profile-shadow: 0 12px 32px rgba(38, 64, 110, 0.08);
+}
+
+html[data-palette="indigo"] {
+    --accent-50: #eef2ff;
+    --accent-100: #e0e7ff;
+    --accent-200: #c7d2fe;
+    --accent-300: #a5b4fc;
+    --accent-400: #818cf8;
+    --accent-500: #6366f1;
+    --accent-600: #4f46e5;
+    --accent-700: #4338ca;
+    --accent-800: #3730a3;
+    --accent-900: #312e81;
+}
+html[data-palette="violet"] {
+    --accent-50: #f5f3ff;
+    --accent-100: #ede9fe;
+    --accent-200: #ddd6fe;
+    --accent-300: #c4b5fd;
+    --accent-400: #a78bfa;
+    --accent-500: #8b5cf6;
+    --accent-600: #7c3aed;
+    --accent-700: #6d28d9;
+    --accent-800: #5b21b6;
+    --accent-900: #4c1d95;
+}
+html[data-palette="emerald"] {
+    --accent-50: #ecfdf5;
+    --accent-100: #d1fae5;
+    --accent-200: #a7f3d0;
+    --accent-300: #6ee7b7;
+    --accent-400: #34d399;
+    --accent-500: #10b981;
+    --accent-600: #047857;
+    --accent-700: #065f46;
+    --accent-800: #064e3b;
+    --accent-900: #022c22;
+}
+html[data-palette="teal"] {
+    --accent-50: #f0fdfa;
+    --accent-100: #ccfbf1;
+    --accent-200: #99f6e4;
+    --accent-300: #5eead4;
+    --accent-400: #2dd4bf;
+    --accent-500: #14b8a6;
+    --accent-600: #0f766e;
+    --accent-700: #115e59;
+    --accent-800: #134e4a;
+    --accent-900: #042f2e;
+}
+html[data-palette="rose"] {
+    --accent-50: #fff1f2;
+    --accent-100: #ffe4e6;
+    --accent-200: #fecdd3;
+    --accent-300: #fda4af;
+    --accent-400: #fb7185;
+    --accent-500: #f43f5e;
+    --accent-600: #be123c;
+    --accent-700: #9f1239;
+    --accent-800: #881337;
+    --accent-900: #4c0519;
+}
+html[data-palette="sunset"] {
+    --accent-50: #fff7ed;
+    --accent-100: #ffedd5;
+    --accent-200: #fed7aa;
+    --accent-300: #fdba74;
+    --accent-400: #fb923c;
+    --accent-500: #f97316;
+    --accent-600: #b45309;
+    --accent-700: #92400e;
+    --accent-800: #78350f;
+    --accent-900: #451a03;
+}
+html[data-palette="graphite"] {
+    --accent-50: #f8fafc;
+    --accent-100: #f1f5f9;
+    --accent-200: #e2e8f0;
+    --accent-300: #cbd5e1;
+    --accent-400: #94a3b8;
+    --accent-500: #64748b;
+    --accent-600: #334155;
+    --accent-700: #1e293b;
+    --accent-800: #0f172a;
+    --accent-900: #020617;
+}
+html[data-palette] {
+    --accent: var(--accent-600);
+    --accent-hover: var(--accent-700);
+    --accent-active: var(--accent-800);
+    --accent-soft: var(--accent-50);
+    --accent-soft-foreground: var(--accent-700);
+    --mantine-color-brand-0: var(--accent-50);
+    --mantine-color-brand-1: var(--accent-100);
+    --mantine-color-brand-2: var(--accent-200);
+    --mantine-color-brand-3: var(--accent-300);
+    --mantine-color-brand-4: var(--accent-400);
+    --mantine-color-brand-5: var(--accent-500);
+    --mantine-color-brand-6: var(--accent-600);
+    --mantine-color-brand-7: var(--accent-700);
+    --mantine-color-brand-8: var(--accent-800);
+    --mantine-color-brand-9: var(--accent-900);
+    --app-canvas: color-mix(in srgb, var(--accent-50) 35%, #f4f6f9);
+    --profile-hero-start: color-mix(in srgb, var(--accent-50) 70%, #fff);
+    --profile-hero-end: var(--accent-50);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    html {
+        transition:
+            background-color 200ms ease,
+            color 200ms ease;
+    }
+    html *,
+    html *::before,
+    html *::after {
+        transition-property: background-color, border-color, color;
+        transition-duration: 200ms;
+    }
+}
+
+[data-mantine-color-scheme="dark"] {
+    --app-canvas: #111827;
+    --app-surface: #182235;
+    --app-text: #f6f8fc;
+    --profile-hero-start: #1a2944;
+    --profile-hero-end: #17213a;
+    --profile-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+}
+[data-mantine-color-scheme="dark"][data-palette] {
+    --app-canvas: color-mix(in srgb, var(--accent-900) 25%, #111827);
+    --app-surface: #182235;
+    --profile-hero-start: color-mix(in srgb, var(--accent-900) 60%, #182235);
+    --profile-hero-end: color-mix(in srgb, var(--accent-800) 55%, #182235);
 }

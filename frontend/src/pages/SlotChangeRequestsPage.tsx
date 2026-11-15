@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Button, Center, Group, Loader, Paper, Stack, Text } from "@mantine/core";
+import {
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Paper,
+    Stack,
+    Text,
+} from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import {
@@ -99,11 +110,7 @@ export function SlotChangeRequestsPage() {
                             {request.note && <Text fz={14}>Your note: {request.note}</Text>}
 
                             {request.response && (
-                                <Alert
-                                    color={badge.color}
-                                    variant="light"
-                                    title="Advisor response"
-                                >
+                                <Alert color={badge.color} variant="light" title="Advisor response">
                                     <Stack gap={4}>
                                         {request.response.message && (
                                             <Text fz={14}>{request.response.message}</Text>

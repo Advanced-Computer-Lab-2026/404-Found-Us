@@ -1,48 +1,90 @@
-import { apiRequest } from "./client.ts";
+import { API_BASE_URL, apiRequest, ApiError } from "./client.ts";
 
-export type PaymentMethod = "wallet" | "gateway";
-export type PaymentStatus = "pending" | "succeeded" | "failed" | "cancelled";
-
-export interface PaymentRecord {
-    id: string;
-    requestId: string;
-    method: PaymentMethod;
-    amount: number;
-    currency: string;
-    status: PaymentStatus;
-    transactionReference: string;
-    paidAt: string | null;
-    createdAt: string;
+export async function downloadPaymentDocument(paymentId: string, deferred: boolean) {
+    const response = await fetch(
+        `${API_BASE_URL}/payments/${encodeURIComponent(paymentId)}/document`,
+        { credentials: "include" },
+    );
+    if (!response.ok) {
+        const body = await response.json().catch(() => null);
+        throw new ApiError(response.status, body?.error ?? "Unable to download payment document.");
+    }
+    const url = URL.createObjectURL(await response.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `extra-hours-${deferred ? "deferred-confirmation" : "receipt"}-${paymentId}.pdf`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+export interface ApprovedPaymentRequest {
+    _id: string;
+    totalHours: number;
+    totalCost: number;
+    settlementOption?: string;
+    settlementStatus?: string;
+    activatedAt?: string;
+    activationIssue?: string;
+    paymentId?: string;
+    term: { name: string } | string;
+    courses: {
+        course:
+            { _id: string; courseCode: string; courseName: string; creditHours: number } | string;
+        hours: number;
+        pricePerHour: number;
+        subtotal: number;
+        isRepeated: boolean;
+    }[];
+}
+export interface FinancialRecord {
+    reversal?: { kind: string; amountCents: number; reason: string; reversedAt: string };
+    _id: string;
+    request: string;
+    method: "Wallet" | "Stripe" | "Deferred";
+    status: "Pending" | "Paid" | "Deferred" | "Failed" | "Cancelled";
+    amountCents: number;
+    reference: string;
+    gatewayTransactionId?: string;
+    reviewIssue?: string;
+    active: boolean;
+    createdAt: string;
+    settledAt?: string;
+    installment?: { _id: string; label: string; dueAt: string };
+}
 export interface PaymentsPage {
-    payments: PaymentRecord[];
+    requests: ApprovedPaymentRequest[];
+    records: FinancialRecord[];
+    walletBalance: number;
+    nextInstallment: {
+        _id: string;
+        label: string;
+        dueAt: string;
+        outstandingExtraHoursCents: number;
+        confirmedExtraHoursCharges: number;
+    } | null;
+    gatewayAvailable: boolean;
+    openGatewayRequestIds: string[];
     pagination: { page: number; pageSize: number; total: number; totalPages: number };
 }
-
-export function getPayments(page = 1, pageSize = 8): Promise<PaymentsPage> {
-    return apiRequest(`/payments?page=${page}&pageSize=${pageSize}`);
-}
-
-export interface CheckoutStart {
-    paymentId: string;
-    transactionReference: string;
-    checkoutUrl: string | null;
-}
-
-// Starts a Stripe Checkout session for an approved request; the amount is decided
-// by the server from the stored request.
-export function startCheckout(requestId: string): Promise<CheckoutStart> {
-    return apiRequest("/payments/checkout", { method: "POST", body: { requestId } });
-}
-
-export interface WalletPaymentResult {
-    paymentId: string;
-    transactionReference: string;
-    balanceAfter: number;
-}
-
-// Pays the approved amount from the wallet; fails with 402 when the balance is short.
-export function payWithWallet(requestId: string): Promise<WalletPaymentResult> {
-    return apiRequest("/payments/wallet", { method: "POST", body: { requestId } });
+export const reconcilePayments = () =>
+    apiRequest<{ checked: boolean; message?: string }>("/payments/reconcile", { method: "POST" });
+export const getPayments = (page = 1) =>
+    apiRequest<PaymentsPage>(`/payments/me?page=${page}&pageSize=8`);
+export const retryPaymentActivation = (requestId: string) =>
+    apiRequest<{ message: string }>(`/payments/${encodeURIComponent(requestId)}/activate`, {
+        method: "POST",
+    });
+export function settleExtraHours(
+    requestId: string,
+    method: "Wallet" | "Stripe" | "Deferred",
+) {
+    return apiRequest<{ checkoutUrl?: string; message?: string }>(
+        `/payments/${encodeURIComponent(requestId)}/settle`,
+        {
+            method: "POST",
+            body: method === "Deferred" ? { method, confirm: true } : { method },
+        },
+    );
 }

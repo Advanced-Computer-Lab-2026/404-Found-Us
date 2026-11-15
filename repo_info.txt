@@ -1,0 +1,564 @@
+========== PROJECT STRUCTURE ==========
+.
+./.git
+./.gitignore
+./404-Found-Us.zip
+./README.md
+./Report 1.xlsx
+./backend
+./backend/.gitignore
+./backend/.prettierrc.json
+./backend/README.md
+./backend/eslint.config.js
+./backend/node_modules
+./backend/package.json
+./backend/src
+./backend/src/app.ts
+./backend/src/config
+./backend/src/config/db.ts
+./backend/src/config/env.ts
+./backend/src/config/session.ts
+./backend/src/index.ts
+./backend/src/middleware
+./backend/src/middleware/errorHandler.ts
+./backend/src/middleware/notFound.ts
+./backend/src/middleware/requireAuth.ts
+./backend/src/middleware/requireCoordinator.ts
+./backend/src/middleware/requireRole.ts
+./backend/src/middleware/security.ts
+./backend/src/middleware/validate.ts
+./backend/src/modules
+./backend/src/modules/advising_requests
+./backend/src/modules/advisors
+./backend/src/modules/auth
+./backend/src/modules/courses
+./backend/src/modules/index.ts
+./backend/src/modules/notifications
+./backend/src/modules/offerings
+./backend/src/modules/preferences
+./backend/src/modules/records
+./backend/src/modules/scheduleTemplates
+./backend/src/modules/schedules
+./backend/src/modules/swaps
+./backend/src/modules/system
+./backend/src/modules/terms
+./backend/src/modules/users
+./backend/src/modules/wallet
+./backend/src/seed
+./backend/src/seed/courses.seed.ts
+./backend/src/seed/records.seed.ts
+./backend/src/seed/schedule.seed.ts
+./backend/src/seed/seed.ts
+./backend/src/seed/standardSchedule.seed.ts
+./backend/src/seed/wallet.seed.ts
+./backend/src/test
+./backend/src/test/testServer.ts
+./backend/src/types
+./backend/src/types/express.d.ts
+./backend/src/utils
+./backend/src/utils/hash.ts
+./backend/src/utils/logger.ts
+./backend/src/utils/mailer.ts
+./backend/tsconfig.json
+./backend/vitest.config.ts
+./express-5.3.0.tgz
+./frontend
+./frontend/.gitignore
+./frontend/.prettierrc.json
+./frontend/README.md
+./frontend/dist
+./frontend/eslint.config.js
+./frontend/index.html
+./frontend/node_modules
+./frontend/package.json
+./frontend/src
+./frontend/src/App.tsx
+./frontend/src/api
+./frontend/src/api/advisorManagement.ts
+./frontend/src/api/advisors.ts
+./frontend/src/api/auth.ts
+./frontend/src/api/client.ts
+./frontend/src/api/courses.ts
+./frontend/src/api/notifications.ts
+./frontend/src/api/offerings.ts
+./frontend/src/api/profile.ts
+./frontend/src/api/scheduleCourses.ts
+./frontend/src/api/scheduleTemplates.ts
+./frontend/src/api/schedules.ts
+./frontend/src/api/students.ts
+./frontend/src/api/swaps.ts
+./frontend/src/api/terms.ts
+./frontend/src/api/wallet.ts
+./frontend/src/assets
+./frontend/src/assets/auth-arcs-light.svg
+./frontend/src/assets/hero-arcs-light.svg
+./frontend/src/components
+./frontend/src/components/AdvisorHistoryCard.tsx
+./frontend/src/components/AppHeader.tsx
+./frontend/src/components/AppLayout.tsx
+./frontend/src/components/AssignAdvisorModal.tsx
+./frontend/src/components/AuthLayout.tsx
+./frontend/src/components/CreatePreference.tsx
+./frontend/src/components/DraftMeetingModal.tsx
+./frontend/src/components/ExtraHoursWalletBanner.tsx
+./frontend/src/components/ManageAdvisorModal.tsx
+./frontend/src/components/MandatoryCoursesCard.tsx
+./frontend/src/components/MyAdvisorCard.tsx
+./frontend/src/components/ProtectedRoute.tsx
+./frontend/src/components/RegisteredCourses.tsx
+./frontend/src/components/ScheduleExportActions.tsx
+./frontend/src/components/ScheduleRecommendations.tsx
+./frontend/src/components/ScheduleReviewActions.tsx
+./frontend/src/components/Sidebar.tsx
+./frontend/src/components/StudentPreferencesPanel.tsx
+./frontend/src/components/SwapGroupCard.tsx
+./frontend/src/components/UserManagement.tsx
+./frontend/src/components/WeeklySchedule.tsx
+./frontend/src/components/offerings
+./frontend/src/context
+./frontend/src/context/AuthContext.tsx
+./frontend/src/hooks
+./frontend/src/hooks/useAdvisorLookup.ts
+./frontend/src/index.css
+./frontend/src/main.tsx
+./frontend/src/pages
+./frontend/src/pages/AcademicHistoryPage.tsx
+./frontend/src/pages/AdvisingHistoryListPage.tsx
+./frontend/src/pages/AdvisingStudentDetailsPage.tsx
+./frontend/src/pages/AdvisingStudentsPage.tsx
+./frontend/src/pages/AdvisorAssignmentPage.tsx
+./frontend/src/pages/AdvisorsPage.tsx
+./frontend/src/pages/CourseCataloguePage.tsx
+./frontend/src/pages/CourseOfferingsPage.tsx
+./frontend/src/pages/CreateOfferingPage.tsx
+./frontend/src/pages/ForgotPasswordPage.tsx
+./frontend/src/pages/LoginPage.tsx
+./frontend/src/pages/MyAdvisorPage.tsx
+./frontend/src/pages/NotificationsPage.tsx
+./frontend/src/pages/OfferingDetailsPage.tsx
+./frontend/src/pages/ProfilePage.tsx
+./frontend/src/pages/SchedulePage.tsx
+./frontend/src/pages/ScheduleTemplatesPage.tsx
+./frontend/src/pages/StudentDetailsPage.tsx
+./frontend/src/pages/StudentDirectoryPage.tsx
+./frontend/src/pages/SwapRequestsPage.tsx
+./frontend/src/pages/SwapSchedulePage.tsx
+./frontend/src/pages/TermManagementPage.tsx
+./frontend/src/pages/TranscriptPage.tsx
+./frontend/src/pages/WalletPage.tsx
+./frontend/src/theme.ts
+./frontend/src/tokens.css
+./frontend/src/utils
+./frontend/src/utils/schedulePdf.ts
+./frontend/src/vite-env.d.ts
+./frontend/tsconfig.app.json
+./frontend/tsconfig.json
+./frontend/tsconfig.node.json
+./frontend/vite.config.ts
+./node_modules
+./package.json
+./repo_info.txt
+./shared
+./shared/package.json
+./shared/src
+./shared/src/index.ts
+./shared/src/schemas
+./shared/src/schemas/auth.ts
+./shared/src/schemas/course.ts
+./shared/src/schemas/term.ts
+./shared/tsconfig.json
+
+========== UI LIBRARIES ==========
+FILE: ./frontend/package.json
+{
+    "name": "frontend",
+    "private": true,
+    "version": "0.0.0",
+    "type": "module",
+    "scripts": {
+        "dev": "vite",
+        "build": "tsc -b && vite build",
+        "preview": "vite preview",
+        "lint": "eslint .",
+        "format": "prettier --write ."
+    },
+    "dependencies": {
+        "@404-found-us/shared": "*",
+        "@fontsource/urbanist": "^5.3.0",
+        "@mantine/core": "^9.7.1",
+        "@mantine/hooks": "^9.7.1",
+        "@tabler/icons-react": "^3.48.0",
+        "react": "^19.3.0",
+        "react-dom": "^19.3.0",
+        "react-router": "^8.4.0"
+    },
+    "devDependencies": {
+        "@eslint/js": "^10.0.0",
+        "@types/node": "^24.0.0",
+        "@types/react": "^19.2.18",
+        "@types/react-dom": "^19.2.7",
+        "@vitejs/plugin-react": "^6.1.0",
+        "eslint": "^10.11.0",
+        "eslint-plugin-react-hooks": "^7.1.0",
+        "eslint-plugin-react-refresh": "^0.4.0",
+        "prettier": "^3.9.0",
+        "typescript": "~6.0.0",
+        "typescript-eslint": "^8.71.0",
+        "vite": "^8.3.0"
+    }
+}
+FILE: ./backend/package.json
+{
+  "name": "backend",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "dev": "tsx watch --env-file-if-exists=.env src/index.ts",
+    "start": "tsx --env-file-if-exists=.env src/index.ts",
+    "seed": "tsx --env-file-if-exists=.env src/seed/seed.ts",
+    "test": "vitest run",
+    "lint": "eslint .",
+    "format": "prettier --write ."
+  },
+  "dependencies": {
+    "@404-found-us/shared": "*",
+    "bcrypt": "^6.0.0",
+    "connect-mongo": "^6.0.0",
+    "cors": "^2.8.6",
+    "csv-parse": "^7.0.3",
+    "express": "^5.2.0",
+    "express-session": "^1.19.0",
+    "helmet": "^8.3.0",
+    "mongoose": "^9.10.0",
+    "morgan": "^1.12.0",
+    "multer": "^2.4.0",
+    "nodemailer": "^10.0.0",
+    "pdfkit": "^0.20.2",
+    "zod": "^4.6.0"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "@types/bcrypt": "^6.0.0",
+    "@types/cors": "^2.8.19",
+    "@types/express": "^5.0.0",
+    "@types/express-session": "^1.19.0",
+    "@types/morgan": "^1.9.0",
+    "@types/multer": "^2.3.0",
+    "@types/node": "^24.0.0",
+    "@types/nodemailer": "^7.0.0",
+    "@types/pdfkit": "^0.17.6",
+    "@types/supertest": "^6.0.0",
+    "eslint": "^10.11.0",
+    "mongodb-memory-server": "^11.3.0",
+    "prettier": "^3.9.0",
+    "supertest": "^7.3.0",
+    "tsx": "^4.23.0",
+    "typescript": "~6.0.0",
+    "typescript-eslint": "^8.71.0",
+    "vitest": "^5.0.0"
+  }
+}
+FILE: ./shared/package.json
+{
+    "name": "@404-found-us/shared",
+    "version": "1.0.0",
+    "private": true,
+    "type": "module",
+    "main": "./src/index.ts",
+    "types": "./src/index.ts",
+    "dependencies": {
+        "zod": "^4.6.0"
+    }
+}
+FILE: ./package.json
+{
+    "name": "404-found-us",
+    "private": true,
+    "workspaces": [
+        "backend",
+        "frontend",
+        "shared"
+    ],
+    "devDependencies": {
+        "concurrently": "^10.0.0"
+    },
+    "scripts": {
+        "dev": "concurrently -n backend,frontend -c blue,green \"npm run dev -w backend\" \"npm run dev -w frontend\""
+    },
+    "allowScripts": {
+        "mongodb-memory-server@11.3.0": true,
+        "esbuild@0.28.2": true,
+        "bcrypt": true
+    },
+    "dependencies": {
+        "axios": "^1.20.0",
+        "express": "^5.2.1",
+        "mongoose": "^9.10.4"
+    }
+}
+
+========== CSS / UI CONFIG ==========
+./frontend/vite.config.ts
+
+========== AUTH AND ROLES ==========
+./frontend/src/api/schedules.ts:54:        role: string;
+./frontend/src/api/schedules.ts:88:    role: string;
+./frontend/src/api/students.ts:85:    role: string;
+./frontend/src/api/profile.ts:7:    role: string;
+./frontend/src/api/auth.ts:12:    role: string;
+./frontend/src/pages/LoginPage.tsx:25:    { email: "admin@guc.edu.eg", role: "Administrator" },
+./frontend/src/pages/LoginPage.tsx:26:    { email: "coordinator@guc.edu.eg", role: "Coordinator" },
+./frontend/src/pages/LoginPage.tsx:27:    { email: "advisor1@guc.edu.eg", role: "Advisor" },
+./frontend/src/pages/LoginPage.tsx:28:    { email: "advising1@student.guc.edu.eg", role: "Advising Student" },
+./frontend/src/pages/LoginPage.tsx:29:    { email: "normal1@student.guc.edu.eg", role: "Normal Student" },
+./frontend/src/pages/LoginPage.tsx:30:    { email: "inactive1@student.guc.edu.eg", role: "Normal Student (inactive)" },
+./frontend/src/pages/SchedulePage.tsx:62:function isStaffRole(role: string | undefined): boolean {
+./frontend/src/pages/CourseCataloguePage.tsx:73:    const isAdmin = user?.role === "Administrator";
+./frontend/src/pages/CourseCataloguePage.tsx:326:                {isAdmin && (
+./frontend/src/pages/CourseCataloguePage.tsx:360:                                {isAdmin && <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>}
+./frontend/src/pages/CourseCataloguePage.tsx:399:                                    {isAdmin && (
+./backend/src/middleware/requireRole.ts:2:import type { UserRole } from "../modules/users/User.js";
+./backend/src/middleware/requireRole.ts:4:export function requireRole(...roles: UserRole[]) {
+./backend/src/middleware/requireAuth.ts:4:export async function requireAuth(req: Request, res: Response, next: NextFunction) {
+./backend/src/seed/seed.ts:8:    type UserRole,
+./backend/src/seed/seed.ts:36:    role: UserRole;
+./backend/src/seed/seed.ts:96:            role: "Administrator",
+./backend/src/seed/seed.ts:102:            role: "Coordinator",
+./backend/src/seed/seed.ts:121:                    role: "Advisor",
+./backend/src/seed/seed.ts:167:                role: "Advising Student",
+./backend/src/seed/seed.ts:188:                role: "Advising Student",
+./backend/src/seed/seed.ts:206:                role: "Advising Student",
+./backend/src/seed/seed.ts:222:                role: "Advising Student",
+./backend/src/seed/seed.ts:243:                role: "Advising Student",
+./backend/src/seed/seed.ts:264:                role: "Advising Student",
+./backend/src/seed/seed.ts:286:                role: "Advising Student",
+./backend/src/seed/seed.ts:303:                role: "Advising Student",
+./backend/src/seed/seed.ts:318:                role: "Advising Student",
+./backend/src/seed/seed.ts:335:                role: "Advising Student",
+./backend/src/seed/seed.ts:384:            role: "Normal Student",
+./backend/src/seed/seed.ts:401:            role: "Normal Student",
+./backend/src/seed/seed.ts:614:            await upsertUser({ ...instructor, role: "Instructor" });
+./backend/src/utils/hash.ts:1:import bcrypt from "bcrypt";
+./backend/src/utils/hash.ts:5:export const hashSecret = (plain: string): Promise<string> => bcrypt.hash(plain, SALT_ROUNDS);
+./backend/src/utils/hash.ts:7:    bcrypt.compare(plain, hash);
+./backend/src/modules/offerings/courseOffering.route.ts:5:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/offerings/courseOffering.route.ts:11:import { requireRole } from "../../middleware/requireRole.js";
+./backend/src/modules/offerings/courseOffering.route.ts:17:router.use(requireAuth);
+./backend/src/modules/offerings/courseOffering.route.ts:48:router.get("/:id", requireRole("Administrator"), async (req, res, next) => {
+./backend/src/modules/offerings/courseOffering.route.ts:65:    requireRole("Administrator"),
+./backend/src/modules/offerings/courseOffering.route.ts:72:                    role: { $in: ["Instructor", "Advisor"] },
+./backend/src/modules/offerings/courseOffering.route.ts:149:    requireRole("Administrator"),
+./backend/src/modules/offerings/courseOffering.route.ts:156:                    role: { $in: ["Instructor", "Advisor"] },
+./backend/src/modules/offerings/courseOffering.route.ts:272:    requireRole("Administrator"),
+./backend/src/modules/offerings/courseOffering.route.ts:303:    requireRole("Administrator"),
+./backend/src/modules/auth/auth.route.ts:11:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/auth/auth.route.ts:41:                user: { id: user._id, fullName: user.fullName, email: user.email, role: user.role },
+./backend/src/modules/auth/auth.route.ts:47:authRouter.post("/logout", requireAuth, (req, res, next) => {
+./backend/src/modules/auth/auth.route.test.ts:22:            role: "Normal Student",
+./backend/src/modules/auth/auth.route.test.ts:38:            role: "Normal Student",
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:5:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/scheduleTemplates/scheduleTemplate.route.ts:22:router.use(requireAuth);
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:36:            role: "Coordinator",
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:43:            role: "Advisor",
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:50:            role: "Advisor",
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:57:            role: "Advisor",
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:69:            role: "Advising Student",
+./backend/src/modules/advisors/advisorAssignment.route.test.ts:84:            role: "Normal Student",
+./backend/src/modules/advisors/advisor.route.ts:3:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/advisors/advisor.route.ts:27:function isAdvisorOrCoordinator(role: string | undefined): boolean {
+./backend/src/modules/advisors/advisor.route.ts:33:function canViewAdvisingStudentRecords(role: string | undefined): boolean {
+./backend/src/modules/advisors/advisor.route.ts:39:    role: string | undefined,
+./backend/src/modules/advisors/advisor.route.ts:50:advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisor.route.ts:64:            role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:169:advisorRouter.get("/", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisor.route.ts:177:            { role: "Advisor" },
+./backend/src/modules/advisors/advisor.route.ts:195:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:206:                role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:246:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:257:                role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:299:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:310:                role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:390:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:401:                role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:432:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:449:                role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:569:        role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.ts:691:    requireAuth,
+./backend/src/modules/advisors/advisor.route.ts:715:    requireAuth,
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:41:            role: "Coordinator",
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:49:            role: "Advisor",
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:61:            role: "Advisor",
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:72:            role: "Advising Student",
+./backend/src/modules/advisors/advisorRemoval.route.test.ts:96:            role: "Advisor",
+./backend/src/modules/advisors/advisorAssignment.route.ts:3:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/advisors/advisorAssignment.route.ts:13:advisorAssignmentRouter.get("/in-system", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorAssignment.route.ts:21:            role: "Advisor",
+./backend/src/modules/advisors/advisorAssignment.route.ts:38:advisorAssignmentRouter.get("/assignments", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorAssignment.route.ts:48:        const filter: any = { role: "Advising Student" };
+./backend/src/modules/advisors/advisorAssignment.route.ts:101:advisorAssignmentRouter.post("/assign", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorAssignment.route.ts:122:            role: "Advising Student",
+./backend/src/modules/advisors/advisorAssignment.route.ts:131:        const advisor = await User.findOne({ _id: advisorId, role: "Advisor" });
+./backend/src/modules/advisors/advisorManagement.route.ts:2:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/advisors/advisorManagement.route.ts:33:advisorManagementRouter.get("/lookup", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorManagement.route.ts:49:            role: { $in: ["Instructor", "Advisor"] },
+./backend/src/modules/advisors/advisorManagement.route.ts:69:advisorManagementRouter.post("/", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorManagement.route.ts:140:advisorManagementRouter.post("/remove", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisorManagement.route.ts:154:        const advisor = await User.findOne({ email, role: "Advisor" });
+./backend/src/modules/advisors/advisorManagement.route.ts:191:            role: "Advising Student",
+./backend/src/modules/advisors/advisorStudentView.route.ts:2:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/advisors/advisorStudentView.route.ts:8:advisorStudentViewRouter.get("/my-advisor", requireAuth, async (req, res, next) => {
+./backend/src/modules/advisors/advisor.route.test.ts:34:            role: "Advisor",
+./backend/src/modules/advisors/advisor.route.test.ts:46:            role: "Advisor",
+./backend/src/modules/advisors/advisor.route.test.ts:62:            role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.test.ts:84:            role: "Advising Student",
+./backend/src/modules/advisors/advisor.route.test.ts:110:            role: "Normal Student",
+./backend/src/modules/advisors/advisor.route.test.ts:126:            role: "Coordinator",
+./backend/src/modules/advisors/advisor.route.test.ts:133:            role: "Administrator",
+./backend/src/modules/advisors/advisorManagement.route.test.ts:42:            role: "Coordinator",
+./backend/src/modules/advisors/advisorManagement.route.test.ts:51:            role: "Advisor",
+./backend/src/modules/advisors/advisorManagement.route.test.ts:60:            role: "Advisor",
+./backend/src/modules/advisors/advisorEmails.route.test.ts:42:            role: "Coordinator",
+./backend/src/modules/advisors/advisorEmails.route.test.ts:49:            role: "Advisor",
+./backend/src/modules/advisors/advisorEmails.route.test.ts:57:            role: "Advisor",
+./backend/src/modules/advisors/advisorEmails.route.test.ts:68:            role: "Advisor",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:33:            role: "Coordinator",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:40:            role: "Advisor",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:47:            role: "Advisor",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:57:            role: "Advising Student",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:74:            role: "Advising Student",
+./backend/src/modules/advisors/advisorStudentView.route.test.ts:89:            role: "Normal Student",
+./backend/src/modules/terms/term.route.ts:4:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/terms/term.route.ts:5:import { requireRole } from "../../middleware/requireRole.js";
+./backend/src/modules/terms/term.route.ts:28:termRouter.get("/", requireAuth, async (req, res, next) => {
+./backend/src/modules/terms/term.route.ts:41:termRouter.get("/:termId", requireAuth, async (req, res, next) => {
+./backend/src/modules/terms/term.route.ts:60:termRouter.post("/", requireAuth, requireRole("Administrator"), async (req, res, next) => {
+./backend/src/modules/terms/term.route.ts:77:termRouter.put("/:termId", requireAuth, requireRole("Administrator"), async (req, res, next) => {
+./backend/src/modules/swaps/swap.route.ts:3:import { requireAuth } from "../../middleware/requireAuth.js";
+./backend/src/modules/swaps/swap.route.ts:115:        role: { $in: ["Advisor", "Coordinator"] },
+./backend/src/modules/swaps/swap.route.ts:145:swapRouter.get("/whole-schedule/groups", requireAuth, async (req, res, next) => {
+./backend/src/modules/swaps/swap.route.ts:223:swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) => {
+./backend/src/modules/swaps/swap.route.ts:307:swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) => {
+./backend/src/modules/swaps/swap.route.test.ts:153:            role: "Normal Student",
+./backend/src/modules/swaps/swap.route.test.ts:168:            role: "Advising Student",
+./backend/src/modules/swaps/swap.route.test.ts:183:            role: "Instructor",
+./backend/src/modules/swaps/swap.route.test.ts:191:            role: "Advisor",
+./backend/src/modules/swaps/swap.route.test.ts:197:            role: "Coordinator",
+./backend/src/modules/swaps/swap.route.test.ts:204:            role: "Normal Student",
+./backend/src/modules/schedules/schedule.route.test.ts:33:            role: "Advisor",
+./backend/src/modules/schedules/schedule.route.test.ts:46:            role: "Advising Student",
+./backend/src/modules/schedules/schedule.route.test.ts:62:            role: "Instructor",
+./backend/src/modules/schedules/schedule.route.test.ts:211:            role: "Advising Student",
+./backend/src/modules/schedules/schedule.route.test.ts:268:            role: "Advising Student",
+./backend/src/modules/schedules/scheduleAccess.ts:1:import type { UserRole } from "../users/User.js";
+./backend/src/modules/schedules/scheduleAccess.ts:95:    role: UserRole,
+
+========== MODELS ==========
+./shared/src/schemas/auth.ts
+./shared/src/schemas/course.ts
+./shared/src/schemas/term.ts
+
+========== DATABASE / ORM ==========
+./backend/vitest.config.ts:8:        // mongodb-memory-server downloads a ~120MB binary on first run (cached after
+./backend/vitest.config.ts:12:        // mongodb-memory-server instead (see src/test/testServer.ts), not this URI.
+./backend/vitest.config.ts:15:            MONGODB_URI: "mongodb://unused-in-tests/placeholder",
+./backend/src/seed/wallet.seed.ts:1:import type { Types } from "mongoose";
+./backend/src/seed/standardSchedule.seed.ts:1:import mongoose, { type Types } from "mongoose";
+./backend/src/seed/standardSchedule.seed.ts:139:            const slotId = new mongoose.Types.ObjectId();
+./backend/src/seed/standardSchedule.seed.ts:161:                slotId: new mongoose.Types.ObjectId(),
+./backend/src/seed/schedule.seed.ts:1:import type { Types } from "mongoose";
+./backend/src/test/testServer.ts:1:import { MongoMemoryReplSet } from "mongodb-memory-server";
+./backend/src/test/testServer.ts:2:import mongoose from "mongoose";
+./backend/src/test/testServer.ts:12: * Spins up an ephemeral single-node Mongo replica set (mongodb-memory-server)
+./backend/src/test/testServer.ts:18:    await mongoose.connect(replSet.getUri());
+./backend/src/test/testServer.ts:20:    const app = createApp(mongoose.connection);
+./backend/src/test/testServer.ts:25:    await mongoose.connection.close();
+./backend/src/test/testServer.ts:26:    await mongoose.disconnect();
+./backend/src/config/session.ts:3:import type { Connection } from "mongoose";
+./backend/src/config/session.ts:6:export function buildSessionMiddleware(mongooseConnection: Connection) {
+./backend/src/config/session.ts:13:            client: mongooseConnection.getClient(),
+./backend/src/config/env.ts:6:    MONGODB_URI: z.string().min(1, "MONGODB_URI is required"),
+./backend/src/config/db.ts:2:import mongoose from "mongoose";
+./backend/src/config/db.ts:6:    // Some ISPs/networks don't resolve the mongodb+srv:// DNS records Atlas
+./backend/src/config/db.ts:11:    mongoose.connection.on("connected", () => {
+./backend/src/config/db.ts:12:        console.log("MongoDB connected");
+./backend/src/config/db.ts:14:    mongoose.connection.on("error", (err: Error) => {
+./backend/src/config/db.ts:15:        console.error("MongoDB connection error:", err);
+./backend/src/config/db.ts:17:    mongoose.connection.on("disconnected", () => {
+./backend/src/config/db.ts:18:        console.warn("MongoDB disconnected");
+./backend/src/config/db.ts:21:    await mongoose.connect(env.MONGODB_URI);
+./backend/src/config/db.ts:23:    console.log("DATABASE:", mongoose.connection.name);
+./backend/src/config/db.ts:25:    return mongoose.connection;
+./backend/src/config/db.ts:29:    await mongoose.disconnect();
+./backend/src/app.ts:3:import type { Connection } from "mongoose";
+./backend/src/app.ts:12:export function createApp(mongooseConnection: Connection) {
+./backend/src/app.ts:29:    app.use(buildSessionMiddleware(mongooseConnection));
+./backend/src/index.ts:5:const mongooseConnection = await connectDB();
+./backend/src/index.ts:6:const app = createApp(mongooseConnection);
+./backend/src/modules/offerings/OfferingService.test.ts:4:// import mongoose from "mongoose";
+./backend/src/modules/offerings/OfferingService.test.ts:26://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:27://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:39://                     id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:58://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:59://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:68://                     id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:87://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:88://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:97://                     id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:116://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:117://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:118://             const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:119://             const slotId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:164://             const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:165://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:166://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:189://             const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:190://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:191://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:215://             const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:216://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:217://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:240://             const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:241://             const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:242://             const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:270:import mongoose from "mongoose";
+./backend/src/modules/offerings/OfferingService.test.ts:286:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:287:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:298:                    id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:314:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:315:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:324:                    id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:340:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:341:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:350:                    id: new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/OfferingService.test.ts:366:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:367:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:368:            const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:369:            const slotId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:408:            const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:409:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:410:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:431:            const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:432:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:433:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:455:            const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:456:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:457:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:478:            const offeringId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:479:            const courseId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/OfferingService.test.ts:480:            const termId = new mongoose.Types.ObjectId();
+./backend/src/modules/offerings/CourseOffering.ts:1:import mongoose, { type HydratedDocument } from "mongoose";
+./backend/src/modules/offerings/CourseOffering.ts:14:    id: mongoose.Types.ObjectId;
+./backend/src/modules/offerings/CourseOffering.ts:27:    course: mongoose.Types.ObjectId;
+./backend/src/modules/offerings/CourseOffering.ts:28:    term: mongoose.Types.ObjectId;
+./backend/src/modules/offerings/CourseOffering.ts:29:    assignedInstructors: mongoose.Types.ObjectId[];
+./backend/src/modules/offerings/CourseOffering.ts:38:    new mongoose.Schema<ICourseOfferingSlot>(
+./backend/src/modules/offerings/CourseOffering.ts:41:                type: mongoose.Schema.Types.ObjectId,
+./backend/src/modules/offerings/CourseOffering.ts:43:                default: () => new mongoose.Types.ObjectId(),
+./backend/src/modules/offerings/CourseOffering.ts:113:const courseOfferingSchema = new mongoose.Schema<ICourseOffering>(
+./backend/src/modules/offerings/CourseOffering.ts:116:            type: mongoose.Schema.Types.ObjectId,
+./backend/src/modules/offerings/CourseOffering.ts:122:            type: mongoose.Schema.Types.ObjectId,
+./backend/src/modules/offerings/CourseOffering.ts:128:            type: [{ type: mongoose.Schema.Types.ObjectId, ref: "User" }],
