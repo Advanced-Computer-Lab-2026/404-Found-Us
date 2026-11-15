@@ -32,6 +32,7 @@ type OfferingFormData = Omit<CourseOffering, "_id">;
 
 interface OfferingFormProps {
     initialData?: CourseOffering;
+    lockedCourseLabel?: string;
     onSubmit: (data: OfferingFormData) => Promise<void> | void;
     isLoading?: boolean;
 }
@@ -154,6 +155,7 @@ function validateSharedSlotCapacity(slots: FormSlot[]): string | null {
 
 export default function OfferingForm({
     initialData,
+    lockedCourseLabel,
     onSubmit,
     isLoading = false,
 }: OfferingFormProps) {
@@ -571,22 +573,35 @@ export default function OfferingForm({
                     withArrow
                 >
                     <Box style={{ cursor: slots.length > 0 ? "help" : undefined }}>
-                        <Select
-                            label="Course"
-                            placeholder="Select a course"
-                            searchable
-                            clearable={Boolean(course)}
-                            required
-                            value={course}
-                            onChange={(value) => {
-                                setCourse(value ?? "");
-                                setCourseError(null);
-                            }}
-                            data={courseOptions}
-                            disabled={isLoading || slots.length > 0}
-                            nothingFoundMessage="No courses found"
-                            error={courseError}
-                        />
+                        {slots.length > 0 ? (
+                            <TextInput
+                                label="Course"
+                                required
+                                value={
+                                    (selectedCourse
+                                        ? `${selectedCourse.courseCode} — ${selectedCourse.courseName}`
+                                        : lockedCourseLabel ?? "Loading course…")
+                                }
+                                disabled
+                            />
+                        ) : (
+                            <Select
+                                label="Course"
+                                placeholder="Select a course"
+                                searchable
+                                clearable={Boolean(course)}
+                                required
+                                value={course}
+                                onChange={(value) => {
+                                    setCourse(value ?? "");
+                                    setCourseError(null);
+                                }}
+                                data={courseOptions}
+                                disabled={isLoading}
+                                nothingFoundMessage="No courses found"
+                                error={courseError}
+                            />
+                        )}
                     </Box>
                 </Tooltip>
 

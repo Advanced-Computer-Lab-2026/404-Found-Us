@@ -56,6 +56,7 @@ export function App() {
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
                     <Route path="/course-offerings" element={<CourseOfferingsPage />} />
                     <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
+                    <Route path="/course-offerings/:id/edit" element={<CreateOfferingPage />} />
                     <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
                     <Route path="/user-management" element={<UserManagement />} />

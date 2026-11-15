@@ -19,6 +19,9 @@ function layoutHeader(path: string): { title: string; subtitle: string } | undef
     if (path === "/course-offerings/new") {
         return { title: "Create Course Offering", subtitle: "Publish an offering for the term" };
     }
+    if (/^\/course-offerings\/[^/]+\/edit$/.test(path)) {
+        return { title: "Edit Course Offering", subtitle: "Update the offering for this term" };
+    }
     if (/^\/course-offerings\/[^/]+$/.test(path)) {
         return { title: "Course Offering", subtitle: "View and manage offering details" };
     }

@@ -46,6 +46,8 @@ export default function CourseOfferingsPage() {
         (page - 1) * OFFERINGS_PER_PAGE,
         page * OFFERINGS_PER_PAGE,
     );
+    const showingOfferingsFrom = (page - 1) * OFFERINGS_PER_PAGE + 1;
+    const showingOfferingsTo = Math.min(page * OFFERINGS_PER_PAGE, offerings.length);
 
     useEffect(() => {
         let isCurrent = true;
@@ -479,6 +481,9 @@ export default function CourseOfferingsPage() {
                                 p="md"
                                 style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
                             >
+                            <Text size="sm" c="dimmed">
+                                Showing {showingOfferingsFrom}–{showingOfferingsTo} of {offerings.length}
+                            </Text>
                                 <Pagination total={totalPages} value={page} onChange={setPage} />
                             </Group>
                         )}
