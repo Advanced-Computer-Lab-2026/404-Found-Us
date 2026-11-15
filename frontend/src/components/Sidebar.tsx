@@ -165,6 +165,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+        { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
 ];
 
 /*

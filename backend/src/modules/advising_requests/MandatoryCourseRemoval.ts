@@ -53,6 +53,9 @@ otherReason: {
       type: String,
       enum: ["Pending", "Approved", "Rejected"],
       default: "Pending",
+      responseNote: { type: String, trim: true, maxlength: 1000 },
+      respondedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+      respondedAt: { type: Date },
     },
   },
   {
