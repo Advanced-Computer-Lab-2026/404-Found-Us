@@ -1,26 +1,21 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Center,
-    Flex,
-    Group,
-    Loader,
-    Pagination,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
-import { IconReceiptOff, IconWallet } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
+import { Badge, Group, Pagination, Table, Text } from "@mantine/core";
+import { IconReceiptOff } from "@tabler/icons-react";
 import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ApiError } from "../api/client.ts";
 import { getWallet, type WalletPage, type WalletTransaction } from "../api/wallet.ts";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    StatStrip,
+    TableFrame,
+} from "../components/ui/index.tsx";
 
 const PAGE_SIZE = 8;
-const COLUMNS = "minmax(140px, 1fr) minmax(150px, 1fr) 140px minmax(180px, 1.4fr) 150px";
 
 function formatMoney(amount: number, currency = "EGP"): string {
     return `${currency} ${amount.toFixed(2)}`;
@@ -34,59 +29,39 @@ function formatDate(iso: string): string {
     });
 }
 
-function HeaderCell({ label }: { label: string }) {
-    return (
-        <Text fz={11} fw={500} c="dimmed" tt="uppercase" lts={0.6}>
-            {label}
-        </Text>
-    );
-}
-
-function TransactionRow({
-    entry,
-    last,
-    currency,
-}: {
-    entry: WalletTransaction;
-    last: boolean;
-    currency: string;
-}) {
+function TransactionRow({ entry, currency }: { entry: WalletTransaction; currency: string }) {
     const credit = entry.type === "credit";
 
     return (
-        <Box
-            px="lg"
-            py={16}
-            style={{
-                display: "grid",
-                gridTemplateColumns: COLUMNS,
-                alignItems: "center",
-                columnGap: 12,
-                borderBottom: last ? undefined : "1px solid var(--mantine-color-gray-2)",
-            }}
-        >
-            <Text fz={14} fw={500}>
+        <Table.Tr>
+            <Table.Td pl={20} className="ui-nowrap" fw={500}>
                 {formatDate(entry.date)}
-            </Text>
-            <Badge color={credit ? "green" : "orange"} variant="light" w="fit-content">
-                {credit ? "Refund Credit" : "Payment Debit"}
-            </Badge>
-            <Text fz={14} fw={600} c={credit ? "green.8" : "orange.8"}>
+            </Table.Td>
+            <Table.Td>
+                <Badge color={credit ? "green" : "orange"} variant="light">
+                    {credit ? "Refund Credit" : "Payment Debit"}
+                </Badge>
+            </Table.Td>
+            <Table.Td
+                className="ui-nowrap"
+                fw={600}
+                c={credit ? "var(--mantine-color-green-text)" : "var(--mantine-color-orange-text)"}
+            >
                 {credit ? "+" : "−"}
                 {formatMoney(entry.amount, currency)}
-            </Text>
-            <Box>
+            </Table.Td>
+            <Table.Td>
                 <Text fz={14} fw={500}>
                     {entry.reference}
                 </Text>
                 <Text fz={12} c="dimmed">
                     {entry.referenceKind === "request" ? "Related request" : "Related payment"}
                 </Text>
-            </Box>
-            <Text fz={14} fw={500}>
+            </Table.Td>
+            <Table.Td pr={20} ta="right" className="ui-nowrap" fw={500}>
                 {formatMoney(entry.balanceAfter, currency)}
-            </Text>
-        </Box>
+            </Table.Td>
+        </Table.Tr>
     );
 }
 
@@ -118,136 +93,82 @@ export function WalletPage() {
     }, [allowed, page]);
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Wallet & payments"
-                subtitle="Your current balance and every refund credit or payment debit"
-            />
-
-            {error && <Alert color="red">{error}</Alert>}
+        <PageStack>
+            {error && <ErrorState message={error} />}
 
             {allowed && <ExtraHoursWalletBanner />}
 
             {!allowed && (
-                <Paper radius="xl" p={32}>
-                    <Text fw={600}>Wallet is for advising students</Text>
-                    <Text fz={14} c="dimmed">
-                        Extra-hours refunds and payments are only available on advising accounts.
-                    </Text>
-                </Paper>
+                <EmptyState
+                    title="Wallet is for advising students"
+                    description="Extra-hours refunds and payments are only available on advising accounts."
+                />
             )}
 
-            {allowed && !error && !wallet && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            {allowed && !error && !wallet && <LoadingState />}
 
             {allowed && wallet && (
-                <Stack gap={24}>
-                    <Paper radius="xl" p={24}>
-                        <Group gap={16} align="flex-start">
-                            <Box
-                                w={48}
-                                h={48}
-                                bg="brand.0"
-                                style={{
-                                    borderRadius: 14,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                }}
-                            >
-                                <IconWallet size={22} color="var(--mantine-color-brand-6)" />
-                            </Box>
-                            <Box>
-                                <Text fz={13} c="dimmed">
-                                    Current balance
-                                </Text>
-                                <Text fz={32} fw={700} lh={1.2}>
-                                    {formatMoney(wallet.balance, wallet.currency)}
-                                </Text>
-                            </Box>
-                        </Group>
-                    </Paper>
+                <>
+                    <StatStrip
+                        items={[
+                            {
+                                label: "Current balance",
+                                value: formatMoney(wallet.balance, wallet.currency),
+                                tone: "brand",
+                            },
+                        ]}
+                    />
 
-                    <Paper radius="xl" p={24}>
-                        <Stack gap={16}>
-                            <Flex justify="space-between" align="center" wrap="wrap" gap={8}>
-                                <Text fz={16} fw={600}>
-                                    Transaction history
-                                </Text>
-                                <Text fz={13} c="dimmed">
-                                    {wallet.pagination.total}{" "}
-                                    {wallet.pagination.total === 1 ? "record" : "records"}
-                                </Text>
-                            </Flex>
-
-                            <Box
-                                style={{
-                                    border: "1px solid var(--mantine-color-gray-2)",
-                                    borderRadius: 18,
-                                    overflow: "hidden",
-                                }}
-                            >
-                                {wallet.transactions.length === 0 ? (
-                                    <Stack align="center" gap={8} py={48}>
-                                        <IconReceiptOff
-                                            size={28}
-                                            color="var(--mantine-color-gray-5)"
-                                        />
-                                        <Text fw={600}>No wallet activity yet</Text>
-                                        <Text fz={14} c="dimmed">
-                                            Refund credits and payment debits will appear here.
-                                        </Text>
-                                    </Stack>
-                                ) : (
-                                    <>
-                                        <Box
-                                            px="lg"
-                                            py={14}
-                                            bg="var(--paper-cool)"
-                                            style={{
-                                                borderBottom:
-                                                    "1px solid var(--mantine-color-gray-2)",
-                                                display: "grid",
-                                                gridTemplateColumns: COLUMNS,
-                                                columnGap: 12,
-                                            }}
-                                        >
-                                            <HeaderCell label="Date" />
-                                            <HeaderCell label="Transaction type" />
-                                            <HeaderCell label="Amount" />
-                                            <HeaderCell label="Related reference" />
-                                            <HeaderCell label="Resulting balance" />
-                                        </Box>
-                                        {wallet.transactions.map((entry, index) => (
+                    <Panel
+                        flush
+                        title="Transaction history"
+                        description={`${wallet.pagination.total} ${wallet.pagination.total === 1 ? "record" : "records"}`}
+                    >
+                        {wallet.transactions.length === 0 ? (
+                            <EmptyState
+                                icon={IconReceiptOff}
+                                title="No wallet activity yet"
+                                description="Refund credits and payment debits will appear here."
+                            />
+                        ) : (
+                            <TableFrame>
+                                <Table className="ui-table" miw={720}>
+                                    <Table.Thead>
+                                        <Table.Tr>
+                                            <Table.Th pl={20}>Date</Table.Th>
+                                            <Table.Th>Transaction type</Table.Th>
+                                            <Table.Th>Amount</Table.Th>
+                                            <Table.Th>Related reference</Table.Th>
+                                            <Table.Th pr={20} ta="right">
+                                                Resulting balance
+                                            </Table.Th>
+                                        </Table.Tr>
+                                    </Table.Thead>
+                                    <Table.Tbody>
+                                        {wallet.transactions.map((entry) => (
                                             <TransactionRow
                                                 key={entry.id}
                                                 entry={entry}
-                                                last={index === wallet.transactions.length - 1}
                                                 currency={wallet.currency}
                                             />
                                         ))}
-                                    </>
-                                )}
-                            </Box>
+                                    </Table.Tbody>
+                                </Table>
+                            </TableFrame>
+                        )}
 
-                            {wallet.pagination.totalPages > 1 && (
-                                <Flex justify="flex-end">
-                                    <Pagination
-                                        value={wallet.pagination.page}
-                                        onChange={setPage}
-                                        total={wallet.pagination.totalPages}
-                                        radius="md"
-                                        color="brand"
-                                    />
-                                </Flex>
-                            )}
-                        </Stack>
-                    </Paper>
-                </Stack>
+                        {wallet.pagination.totalPages > 1 && (
+                            <Group justify="flex-end" px={20} py={12}>
+                                <Pagination
+                                    value={wallet.pagination.page}
+                                    onChange={setPage}
+                                    total={wallet.pagination.totalPages}
+                                />
+                            </Group>
+                        )}
+                    </Panel>
+                </>
             )}
-        </Stack>
+        </PageStack>
     );
 }

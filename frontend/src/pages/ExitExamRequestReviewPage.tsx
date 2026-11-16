@@ -1,35 +1,38 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useLocation, useParams } from "react-router";
 import {
     Alert,
     Badge,
-    Box,
     Button,
-    Center,
     Group,
-    Loader,
     Modal,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
     Textarea,
 } from "@mantine/core";
-import { IconArrowLeft, IconCheck, IconX } from "@tabler/icons-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     decideExitExamRequest,
     getExitExamRequest,
     type ExitExamRequest,
 } from "../api/exitExams.ts";
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    ErrorState,
+    Field,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+} from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { statusColor, statusLabel } from "../components/ui/status.ts";
 
 export function ExitExamRequestReviewPage() {
     const { requestId = "" } = useParams();
     const { user } = useAuth();
     const coordinator = user?.role === "Coordinator";
-    const navigate = useNavigate();
     const location = useLocation();
     const state = location.state as { returnTo?: string } | null;
     const returnTo = state?.returnTo?.startsWith("/exit-exam-requests")
@@ -68,123 +71,63 @@ export function ExitExamRequestReviewPage() {
 
     if (loading)
         return (
-            <Center py={80}>
-                <Loader color="brand" />
-            </Center>
+            <PageStack>
+                <LoadingState label="Loading request…" />
+            </PageStack>
         );
     if (!data)
         return (
-            <Stack>
-                <Button variant="subtle" onClick={() => navigate(returnTo)}>
-                    Back
-                </Button>
-                <Alert color="red">{error ?? "Request not found."}</Alert>
-            </Stack>
+            <PageStack>
+                <PageBack to={returnTo} label="Back" />
+                <ErrorState message={error ?? "Request not found."} />
+            </PageStack>
         );
 
     return (
-        <Stack gap={20}>
-            <Box>
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={17} />}
-                    onClick={() => navigate(returnTo)}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Back to exit-exam requests
-                </Button>
-            </Box>
-            <AppHeader
-                title={`${data.student.fullName} · exit-exam request`}
-                subtitle={`${data.student.studentId} · ${data.course.courseCode} · requested by ${data.advisor.fullName}`}
-            />
+        <PageStack>
+            <PageBack to={returnTo} label="Back" />
+
             {error && (
                 <Alert color="red" withCloseButton onClose={() => setError(null)}>
                     {error}
                 </Alert>
             )}
-            <Paper radius="xl" p="lg" withBorder>
-                <Group justify="space-between" align="flex-start" wrap="wrap">
-                    <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
-                        <Box>
-                            <Text fz={12} c="dimmed">
-                                Status
-                            </Text>
-                            <Badge
-                                color={
-                                    data.status === "approved"
-                                        ? "green"
-                                        : data.status === "rejected"
-                                          ? "red"
-                                          : "orange"
-                                }
-                            >
-                                {data.status}
-                            </Badge>
-                        </Box>
-                        <Box>
-                            <Text fz={12} c="dimmed">
-                                Major / semester
-                            </Text>
-                            <Text fw={600}>
-                                {data.student.major} · {data.student.currentSemester}
-                            </Text>
-                        </Box>
-                        <Box>
-                            <Text fz={12} c="dimmed">
-                                GPA
-                            </Text>
-                            <Text fw={600}>{data.student.gpa ?? "Not recorded"}</Text>
-                        </Box>
-                        <Box>
-                            <Text fz={12} c="dimmed">
-                                Requested
-                            </Text>
-                            <Text fw={600}>{new Date(data.createdAt).toLocaleString()}</Text>
-                        </Box>
-                    </SimpleGrid>
-                    {coordinator && data.status === "pending" && (
-                        <Group>
-                            <Button
-                                color="red"
-                                variant="light"
-                                leftSection={<IconX size={17} />}
-                                onClick={() => setDecision("rejected")}
-                            >
-                                Reject
-                            </Button>
-                            <Button
-                                color="green"
-                                leftSection={<IconCheck size={17} />}
-                                onClick={() => setDecision("approved")}
-                            >
-                                Approve
-                            </Button>
-                        </Group>
-                    )}
-                </Group>
-            </Paper>
+
+            <Panel
+                title={`${data.student.fullName} · exit-exam request`}
+                description={`${data.student.studentId} · ${data.course.courseCode} · requested by ${data.advisor.fullName}`}
+            >
+                <SimpleGrid cols={{ base: 2, md: 4 }} spacing="lg">
+                    <Field label="Status">
+                        <Badge variant="light" color={statusColor(data.status)}>
+                            {statusLabel(data.status)}
+                        </Badge>
+                    </Field>
+                    <Field label="Major / semester">
+                        {data.student.major} · {data.student.currentSemester}
+                    </Field>
+                    <Field label="GPA">{data.student.gpa ?? "Not recorded"}</Field>
+                    <Field label="Requested">{new Date(data.createdAt).toLocaleString()}</Field>
+                </SimpleGrid>
+            </Panel>
+
             <SimpleGrid cols={{ base: 1, md: 2 }}>
-                <Paper radius="xl" p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
-                        Failed course
-                    </Text>
-                    <Text fz={20} fw={700}>
-                        {data.course.courseCode}
-                    </Text>
-                    <Text>
-                        {data.course.courseName} · {data.course.creditHours} credit hours
-                    </Text>
-                    <Text fz={13} c="dimmed" mt="md">
-                        Server-verified placement constraint
-                    </Text>
-                    <Text>{data.eligibilityReason}</Text>
-                </Paper>
-                <Paper radius="xl" p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
-                        Advisor justification
-                    </Text>
-                    <Text mt={4}>{data.justification}</Text>
+                <Panel title="Failed course">
+                    <Stack gap={4}>
+                        <Text fz={20} fw={700}>
+                            {data.course.courseCode}
+                        </Text>
+                        <Text>
+                            {data.course.courseName} · {data.course.creditHours} credit hours
+                        </Text>
+                        <Text fz={13} c="dimmed" mt="md">
+                            Server-verified placement constraint
+                        </Text>
+                        <Text>{data.eligibilityReason}</Text>
+                    </Stack>
+                </Panel>
+                <Panel title="Advisor justification">
+                    <Text>{data.justification}</Text>
                     {data.responseNote && (
                         <Alert
                             mt="md"
@@ -194,14 +137,35 @@ export function ExitExamRequestReviewPage() {
                             {data.responseNote}
                         </Alert>
                     )}
-                </Paper>
+                </Panel>
             </SimpleGrid>
+
+            {coordinator && data.status === "pending" && (
+                <Panel title="Decision">
+                    <Group justify="flex-end">
+                        <Button
+                            color="red"
+                            variant="light"
+                            leftSection={<IconX size={17} />}
+                            onClick={() => setDecision("rejected")}
+                        >
+                            Reject
+                        </Button>
+                        <Button
+                            color="brand"
+                            leftSection={<IconCheck size={17} />}
+                            onClick={() => setDecision("approved")}
+                        >
+                            Approve
+                        </Button>
+                    </Group>
+                </Panel>
+            )}
+
             <Modal
                 opened={decision !== null}
                 onClose={() => setDecision(null)}
                 title={`${decision === "approved" ? "Approve" : "Reject"} this exit-exam request?`}
-                centered
-                radius="lg"
             >
                 <Stack>
                     <Text fz={14}>
@@ -222,7 +186,7 @@ export function ExitExamRequestReviewPage() {
                             Cancel
                         </Button>
                         <Button
-                            color={decision === "approved" ? "green" : "red"}
+                            color={decision === "approved" ? "brand" : "red"}
                             loading={busy}
                             disabled={note.trim().length < 5}
                             onClick={() => void submitDecision()}
@@ -232,6 +196,6 @@ export function ExitExamRequestReviewPage() {
                     </Group>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

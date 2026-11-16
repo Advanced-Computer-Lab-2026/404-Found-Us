@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Loader, Paper, Stack, Table, Text, TextInput } from "@mantine/core";
-import { IconAlertCircle, IconCheck, IconSearch } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
+import { Alert, Table, Text, TextInput } from "@mantine/core";
+import { IconCheck, IconSearch } from "@tabler/icons-react";
 import { AssignAdvisorModal } from "../components/AssignAdvisorModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -10,6 +9,16 @@ import {
     type AdvisorSummary,
     type AssignmentRow,
 } from "../api/advisorManagement.ts";
+import {
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    PageStack,
+    Panel,
+    RowAction,
+    TableFrame,
+} from "../components/ui/index.tsx";
 
 export function AdvisorAssignmentPage() {
     const { user } = useAuth();
@@ -52,19 +61,14 @@ export function AdvisorAssignmentPage() {
 
     if (user?.role !== "Coordinator") {
         return (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                Only Coordinators can assign advisors.
-            </Alert>
+            <PageStack>
+                <ErrorState message="Only Coordinators can assign advisors." />
+            </PageStack>
         );
     }
 
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Assign advisors"
-                subtitle="Assign or reassign an advisor to an advising student"
-            />
-
+        <PageStack>
             {notice && (
                 <Alert
                     color="green"
@@ -76,35 +80,39 @@ export function AdvisorAssignmentPage() {
                 </Alert>
             )}
 
-            <Paper
-                bg="var(--app-surface)"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{ borderColor: "var(--mantine-color-gray-1)" }}
+            <FilterPanel active={search !== ""} onClear={() => setSearch("")}>
+                <TextInput
+                    aria-label="Search students"
+                    placeholder="Search by student ID, name or email"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                />
+            </FilterPanel>
+
+            <Panel
+                flush
+                title="Advising students"
+                description={
+                    students
+                        ? `${students.length} ${students.length === 1 ? "student" : "students"}`
+                        : undefined
+                }
             >
-                <Stack gap={18}>
-                    <TextInput
-                        placeholder="Search by student ID, name or email"
-                        leftSection={<IconSearch size={18} />}
-                        value={search}
-                        onChange={(event) => setSearch(event.currentTarget.value)}
+                {error && <ErrorState message={error} />}
+
+                {!error && students === null && <LoadingState />}
+
+                {students !== null && students.length === 0 && (
+                    <EmptyState
+                        title="No advising students match"
+                        description="Try a different search."
                     />
+                )}
 
-                    {error && (
-                        <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                            {error}
-                        </Alert>
-                    )}
-
-                    {!error && students === null && <Loader color="brand" />}
-
-                    {students !== null && students.length === 0 && (
-                        <Text c="dimmed">No advising students match your search.</Text>
-                    )}
-
-                    {students !== null && students.length > 0 && (
-                        <Table verticalSpacing="sm">
+                {students !== null && students.length > 0 && (
+                    <TableFrame>
+                        <Table className="ui-table" verticalSpacing="sm">
                             <Table.Thead>
                                 <Table.Tr>
                                     <Table.Th>Student</Table.Th>
@@ -124,8 +132,8 @@ export function AdvisorAssignmentPage() {
                                                 {student.email}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>
-                                            <Text fz={14}>{student.studentId}</Text>
+                                        <Table.Td className="ui-nowrap">
+                                            {student.studentId}
                                         </Table.Td>
                                         <Table.Td>
                                             <Text
@@ -135,24 +143,20 @@ export function AdvisorAssignmentPage() {
                                                 {student.assignedAdvisor?.fullName ?? "Unassigned"}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>
-                                            <Button
-                                                size="xs"
-                                                variant="light"
-                                                onClick={() => setSelected(student)}
-                                            >
+                                        <Table.Td className="ui-actions-cell">
+                                            <RowAction onClick={() => setSelected(student)}>
                                                 {student.assignedAdvisor
                                                     ? "Change advisor"
                                                     : "Assign advisor"}
-                                            </Button>
+                                            </RowAction>
                                         </Table.Td>
                                     </Table.Tr>
                                 ))}
                             </Table.Tbody>
                         </Table>
-                    )}
-                </Stack>
-            </Paper>
+                    </TableFrame>
+                )}
+            </Panel>
 
             <AssignAdvisorModal
                 key={selected?.studentId ?? "none"}
@@ -165,6 +169,6 @@ export function AdvisorAssignmentPage() {
                     setReloadKey((key) => key + 1);
                 }}
             />
-        </Stack>
+        </PageStack>
     );
 }

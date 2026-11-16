@@ -1,10 +1,9 @@
 import { useEffect, useState } from "react";
 
-import { Alert, Flex, Loader, Paper, Stack, Text } from "@mantine/core";
-
-import { IconAlertCircle } from "@tabler/icons-react";
+import { Badge, Flex, Stack, Text } from "@mantine/core";
 
 import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
+import { ErrorState, Field, LoadingState, Panel, RecordRow, SectionLabel } from "./ui/index.tsx";
 
 const PREFERENCE_LABELS: Record<string, string> = {
     desiredDaysOff: "Desired days off",
@@ -97,65 +96,26 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
     }
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p={20}
-            withBorder
-            style={{
-                borderColor: "var(--mantine-color-gray-1)",
-                // Stay in view while the advisor scrolls the schedule
-                position: "sticky",
-                top: 16,
-                maxHeight: "calc(100vh - 32px)",
-                overflowY: "auto",
-            }}
+        <Panel
+            title="Student preferences"
+            description={
+                preferences?.updatedAt ? `Updated ${formatUpdatedAt(preferences.updatedAt)}` : undefined
+            }
+            // Stay in view while the advisor scrolls the schedule
+            style={{ position: "sticky", top: 16, maxHeight: "calc(100vh - 32px)", overflowY: "auto" }}
         >
-            <Text fz={18} fw={600}>
-                Student Preferences
-            </Text>
+            <Stack gap={8}>
+                {loading && <LoadingState label="Loading preferences…" />}
 
-            <Flex
-                justify="space-between"
-                align="baseline"
-                columnGap={8}
-                rowGap={2}
-                wrap="wrap"
-                mt={2}
-            >
-                <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                    {rankedRows.length > 0 ? "In priority order" : ""}
-                </Text>
-
-                {preferences?.updatedAt && (
-                    <Text fz={11} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                        Updated {formatUpdatedAt(preferences.updatedAt)}
-                    </Text>
-                )}
-            </Flex>
-
-            <Stack gap={8} mt={12}>
-                {loading && (
-                    <Flex justify="center" py={24}>
-                        <Loader size="sm" color="brand" />
-                    </Flex>
-                )}
-
-                {error && !loading && (
-                    <Alert
-                        icon={<IconAlertCircle size={18} />}
-                        color="red"
-                        title="Unable to load preferences"
-                    >
-                        {error}
-                    </Alert>
-                )}
+                {error && !loading && <ErrorState message={`Unable to load preferences. ${error}`} />}
 
                 {!loading && !error && !preferences && (
                     <Text fz={14} c="dimmed">
                         No preferences submitted. You can still create a schedule.
                     </Text>
                 )}
+
+                {!loading && !error && rankedRows.length > 0 && <SectionLabel>In priority order</SectionLabel>}
 
                 {!loading &&
                     !error &&
@@ -169,9 +129,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                     ))}
 
                 {!loading && !error && unrankedRows.length > 0 && rankedRows.length > 0 && (
-                    <Text fz={12} c="dimmed" mt={2}>
-                        Not ranked
-                    </Text>
+                    <SectionLabel>Not ranked</SectionLabel>
                 )}
 
                 {!loading &&
@@ -186,67 +144,41 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                     ))}
 
                 {!loading && !error && preferences?.notes && (
-                    <Stack gap={4} p="12px 14px" bg="var(--paper-cool)" style={{ borderRadius: 16 }}>
-                        <Text fz={12} c="dimmed">
-                            Note from student
-                        </Text>
-
-                        <Text fz={13}>{preferences.notes}</Text>
-                    </Stack>
+                    <RecordRow>
+                        <Field label="Note from student">
+                            <Text fz={13}>{preferences.notes}</Text>
+                        </Field>
+                    </RecordRow>
                 )}
             </Stack>
 
-            <Text fz={12} c="dimmed" mt={12}>
-                    {rankedRows.length > 0 ? "Preferences are optional and never override academic or scheduling rules." : ""}
-            </Text>
-        </Paper>
+            {!loading && !error && rankedRows.length > 0 && (
+                <Text fz={12} c="dimmed" mt={12}>
+                    Preferences are optional and never override academic or scheduling rules.
+                </Text>
+            )}
+        </Panel>
     );
 }
 
-function PreferenceRow({
-    label,
-    values,
-    rank,
-}: {
-    label: string;
-    values: string[];
-    rank: number | null;
-}) {
+function PreferenceRow({ label, values, rank }: { label: string; values: string[]; rank: number | null }) {
     return (
-        <Flex
-            gap={10}
-            align="center"
-            p="8px 12px"
-            style={{
-                border: "1px solid var(--mantine-color-gray-2)",
-                borderRadius: 14,
-            }}
-        >
-            <Flex
-                w={22}
-                h={22}
-                align="center"
-                justify="center"
-                style={{
-                    borderRadius: "50%",
-                    background: "var(--mantine-color-brand-0)",
-                    flexShrink: 0,
-                }}
-            >
-                <Text fz={11} fw={600} c="brand">
+        <RecordRow>
+            <Flex gap={10} align="center">
+                <Badge variant="light" color="brand" circle size="md" style={{ flexShrink: 0 }}>
                     {rank ?? "–"}
-                </Text>
+                </Badge>
+
+                <div style={{ minWidth: 0 }}>
+                    <Text fz={13} fw={650} lh={1.3}>
+                        {label}
+                    </Text>
+
+                    <Text fz={12} c="dimmed" lh={1.3}>
+                        {values.join(", ")}
+                    </Text>
+                </div>
             </Flex>
-
-            <div>
-                <Text fz={13} fw={600} lh={1.3}>
-                    {label}
-                </Text>
-
-                <Text fz={12} c="dimmed" lh={1.3}>
-                    {values.join(", ")}
-                </Text>
-            </div>
-        </Flex>
+        </RecordRow>
     );
 }

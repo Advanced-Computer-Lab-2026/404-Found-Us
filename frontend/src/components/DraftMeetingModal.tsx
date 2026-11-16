@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
+import { ErrorState } from "./ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     addScheduleMeeting,
@@ -95,12 +96,12 @@ export function DraftMeetingModal({
     }
 
     return (
-        <Modal opened onClose={onClose} title={title} radius="lg" centered>
+        <Modal opened onClose={onClose} title={title}>
             <Stack gap={14}>
-                <Text fz={13} c="dimmed">
+                <Text fz={13} c="var(--app-text-muted)">
                     {subtitle}
                 </Text>
-                {error && <Alert color="red">{error}</Alert>}
+                {error && <ErrorState message={error} />}
                 <Select
                     label="Day"
                     data={DAYS}
@@ -142,7 +143,12 @@ export function DraftMeetingModal({
                     <Button variant="default" onClick={onClose}>
                         Cancel
                     </Button>
-                    <Button loading={submitting} onClick={() => void handleSave()}>
+                    <Button
+                        variant="filled"
+                        color="brand"
+                        loading={submitting}
+                        onClick={() => void handleSave()}
+                    >
                         Save timeslot
                     </Button>
                 </Group>

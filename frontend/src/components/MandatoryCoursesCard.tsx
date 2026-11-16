@@ -21,10 +21,8 @@ import {
 import {
     IconCheck,
     IconFlag,
-   
     IconClock,
     IconChevronRight,
-    IconAlertCircle,
     IconPlus,
     IconSearch,
 } from "@tabler/icons-react";
@@ -37,6 +35,15 @@ import {
     type MandatoryCourseRemovalRequestDetails,
 } from "../api/advisors.ts";
 import { ApiError } from "../api/client.ts";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    RecordRow,
+    SectionLabel,
+    TableFrame,
+} from "./ui/index.tsx";
+import { statusColor } from "./ui/status.ts";
 
 type CourseWithSemester = MandatoryCourseCandidate & {
     recommendedSemester?: number | null;
@@ -97,14 +104,12 @@ export function MandatoryCoursesCard({
     layout = "card",
     canRequestRemoval = false,
 }: MandatoryCoursesCardProps) {
-   const [courses, setCourses] = useState<CourseWithSemester[]>([]);
+    const [courses, setCourses] = useState<CourseWithSemester[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [search, setSearch] = useState("");
-    const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(
-        () => new Set(),
-    );
+    const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(() => new Set());
     const [removalTarget, setRemovalTarget] = useState<{
         studentId: string;
         course: MandatoryCourseCandidate | null;
@@ -116,35 +121,41 @@ export function MandatoryCoursesCard({
     const removalReasonInput = useRef<HTMLSelectElement>(null);
     const removalTextInput = useRef<HTMLTextAreaElement>(null);
     const [submittingRemoval, setSubmittingRemoval] = useState(false);
-    const [viewTarget, setViewTarget] = useState<{ studentId: string; courseId: string } | null>(null);
-    const [requestDetails, setRequestDetails] = useState<MandatoryCourseRemovalRequestDetails | null>(null);
+    const [viewTarget, setViewTarget] = useState<{ studentId: string; courseId: string } | null>(
+        null,
+    );
+    const [requestDetails, setRequestDetails] =
+        useState<MandatoryCourseRemovalRequestDetails | null>(null);
     const [requestLoading, setRequestLoading] = useState(false);
     const [requestError, setRequestError] = useState<string | null>(null);
     const [requestAttempt, setRequestAttempt] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
-        const timer = window.setTimeout(() => {
-            setRequestDetails(null);
-            setRequestError(null);
-            if (!viewTarget || viewTarget.studentId !== studentId) {
-                setRequestLoading(false);
-                return;
-            }
-            setRequestLoading(true);
-            getMandatoryCourseRemovalRequest(viewTarget.studentId, viewTarget.courseId)
-                .then((details) => { if (!cancelled) setRequestDetails(details); })
-                .catch((err: unknown) => {
-                    if (!cancelled) setRequestError(err instanceof Error ? err.message : "Unable to load the request.");
-                })
-                .finally(() => { if (!cancelled) setRequestLoading(false); });
-        }, 0);
+        setRequestDetails(null);
+        setRequestError(null);
+        if (!viewTarget || viewTarget.studentId !== studentId) {
+            setRequestLoading(false);
+            return;
+        }
+        setRequestLoading(true);
+        getMandatoryCourseRemovalRequest(viewTarget.studentId, viewTarget.courseId)
+            .then((details) => {
+                if (!cancelled) setRequestDetails(details);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled)
+                    setRequestError(
+                        err instanceof Error ? err.message : "Unable to load the request.",
+                    );
+            })
+            .finally(() => {
+                if (!cancelled) setRequestLoading(false);
+            });
         return () => {
             cancelled = true;
-            window.clearTimeout(timer);
         };
     }, [viewTarget, studentId, requestAttempt]);
-
 
     useEffect(() => {
         let cancelled = false;
@@ -251,17 +262,22 @@ export function MandatoryCoursesCard({
                         setRemovalErrors({ form: error.message });
                     }
                 } else if (error instanceof ApiError && error.status === 401) {
-                    setRemovalErrors({ form: "Your session expired. Sign in again to submit the request." });
+                    setRemovalErrors({
+                        form: "Your session expired. Sign in again to submit the request.",
+                    });
                 } else if (error instanceof ApiError && error.status === 403) {
                     setRemovalErrors({ form: "Only advisors can submit course removal requests." });
                 } else if (error instanceof ApiError) {
                     setRemovalErrors({
-                        form: error.status >= 500
-                            ? "The server returned an error. Your reason is still here. Try again in a moment."
-                            : error.message,
+                        form:
+                            error.status >= 500
+                                ? "The server returned an error. Your reason is still here. Try again in a moment."
+                                : error.message,
                     });
                 } else {
-                    setRemovalErrors({ form: "Check your connection and try again. Your reason is still here." });
+                    setRemovalErrors({
+                        form: "Check your connection and try again. Your reason is still here.",
+                    });
                 }
                 return;
             }
@@ -269,62 +285,36 @@ export function MandatoryCoursesCard({
             setSubmittingRemoval(false);
         }
 
-        setPendingRemovals((previous) =>
-            new Set(previous).add(`${studentId}/${course.courseId}`),
-        );
+        setPendingRemovals((previous) => new Set(previous).add(`${studentId}/${course.courseId}`));
         setRemovalTarget(null);
     }
 
     if (loading) {
-        return (
-            <Group justify="center" py={24}>
-                <Loader size="sm" color="brand" />
-                <Text size="sm" c="dimmed">
-                    Loading mandatory courses…
-                </Text>
-            </Group>
-        );
+        return <LoadingState label="Loading mandatory courses…" />;
     }
 
     if (error) {
         return (
-            <Alert
-                icon={<IconAlertCircle size={18} />}
-                color="red"
-                title="Unable to load mandatory courses"
-            >
-                <Stack gap="sm">
-                    <Text size="sm">{error}</Text>
-                    <Button
-                        variant="light"
-                        color="red"
-                        size="compact-sm"
-                        onClick={() => setAttempt((value) => value + 1)}
-                        style={{ alignSelf: "flex-start" }}
-                    >
-                        Retry
-                    </Button>
-                </Stack>
-            </Alert>
+            <ErrorState
+                message={`Unable to load mandatory courses. ${error}`}
+                onRetry={() => setAttempt((value) => value + 1)}
+            />
         );
     }
 
     if (courses.length === 0) {
         return (
-            <Stack gap={4} py="sm">
-                <Text size="sm" fw={500}>
-                    No mandatory-course candidates
-                </Text>
-                <Text size="sm" c="dimmed">
-                    Mandatory courses have been taken or an approved removal request was made.
-                </Text>
-            </Stack>
+            <EmptyState
+                title="No mandatory-course candidates"
+                description="Mandatory courses have been taken or an approved removal request was made."
+            />
         );
     }
 
-    const requestableCourses = courses.filter((course) =>
-        !course.hasPendingRemovalRequest &&
-        !pendingRemovals.has(`${studentId}/${course.courseId}`),
+    const requestableCourses = courses.filter(
+        (course) =>
+            !course.hasPendingRemovalRequest &&
+            !pendingRemovals.has(`${studentId}/${course.courseId}`),
     );
     const selectedIds = new Set(selectedCourseIds);
     const selectedCount = courses.filter((course) => selectedIds.has(course.courseId)).length;
@@ -340,7 +330,6 @@ export function MandatoryCoursesCard({
         return (
             <Badge
                 variant="light"
-                radius="xl"
                 size="sm"
                 tt="none"
                 fw={500}
@@ -358,19 +347,18 @@ export function MandatoryCoursesCard({
 
         if (selected) {
             return (
-                <Group
-                    gap={6}
-                    wrap="nowrap"
-                    justify="center"
+                <Badge
+                    variant="light"
+                    color="brand"
+                    size="lg"
+                    tt="none"
+                    fw={500}
                     w={layout === "table" ? 84 : undefined}
-                    h={26}
-                    px={6}
+                    leftSection={<IconCheck size={13} />}
                     aria-label={`${course.courseCode} already added to draft`}
-                    style={{ background: "var(--accent-50)", color: "var(--accent-700)", borderRadius: 8 }}
                 >
-                    <IconCheck size={13} />
-                    <Text fz={13} fw={500} lh={1}>Added</Text>
-                </Group>
+                    Added
+                </Badge>
             );
         }
 
@@ -387,9 +375,13 @@ export function MandatoryCoursesCard({
                 fw={500}
                 style={layout === "table" ? { flexShrink: 0 } : undefined}
                 leftSection={
-                    layout === "card"
-                        ? selected ? <IconCheck size={14} /> : <IconPlus size={14} />
-                        : undefined
+                    layout === "card" ? (
+                        selected ? (
+                            <IconCheck size={14} />
+                        ) : (
+                            <IconPlus size={14} />
+                        )
+                    ) : undefined
                 }
                 loading={!selected && addingCourseId === course.courseId}
                 disabled={
@@ -397,19 +389,7 @@ export function MandatoryCoursesCard({
                     selectionDisabled ||
                     (addingCourseId !== null && addingCourseId !== course.courseId)
                 }
-                styles={{
-                    root: {
-                        minWidth: 96,
-                        justifyContent: "center",
-                        ...(selected
-                            ? {
-                                  backgroundColor: "var(--accent-50)",
-                                  color: "var(--accent-700)",
-                                  opacity: 1,
-                              }
-                            : {}),
-                    },
-                }}
+                styles={{ root: { minWidth: 96, justifyContent: "center" } }}
                 onClick={() => onAdd(course.courseId)}
                 aria-label={
                     selected
@@ -423,12 +403,13 @@ export function MandatoryCoursesCard({
     }
 
     function removalAction(course: MandatoryCourseCandidate) {
-        const pending = course.hasPendingRemovalRequest ||
+        const pending =
+            course.hasPendingRemovalRequest ||
             pendingRemovals.has(`${studentId}/${course.courseId}`);
         if (!pending) return null;
 
-        const opened = viewTarget?.studentId === studentId &&
-            viewTarget.courseId === course.courseId;
+        const opened =
+            viewTarget?.studentId === studentId && viewTarget.courseId === course.courseId;
 
         return (
             <Popover
@@ -457,7 +438,7 @@ export function MandatoryCoursesCard({
                     <Button
                         type="button"
                         variant="light"
-                        color="yellow"
+                        color="orange"
                         size="compact-xs"
                         radius={6}
                         h={22}
@@ -478,7 +459,6 @@ export function MandatoryCoursesCard({
                         }}
                         aria-label={`View pending removal request for ${course.courseCode}`}
                         aria-expanded={opened}
-                        className="mandatory-request-status"
                         styles={{
                             root: { flexShrink: 0 },
                             section: { marginInline: 2 },
@@ -489,19 +469,29 @@ export function MandatoryCoursesCard({
                 </Popover.Target>
                 <Popover.Dropdown
                     aria-label={`Removal request for ${course.courseCode}`}
-                    style={{ maxWidth: "calc(100vw - 24px)", maxHeight: "min(480px, 70vh)", overflowY: "auto" }}
+                    style={{
+                        maxWidth: "calc(100vw - 24px)",
+                        maxHeight: "min(480px, 70vh)",
+                        overflowY: "auto",
+                    }}
                 >
                     <Stack gap="sm">
                         {requestLoading ? (
                             <Group justify="center" py="lg">
                                 <Loader size="sm" />
-                                <Text size="sm" c="dimmed">Loading request…</Text>
+                                <Text size="sm" c="dimmed">
+                                    Loading request…
+                                </Text>
                             </Group>
                         ) : requestError ? (
                             <Alert color="red" title="Unable to load request">
                                 <Text size="sm">{requestError}</Text>
-                                <Button variant="subtle" size="compact-sm" mt="sm"
-                                    onClick={() => setRequestAttempt((value) => value + 1)}>
+                                <Button
+                                    variant="subtle"
+                                    size="compact-sm"
+                                    mt="sm"
+                                    onClick={() => setRequestAttempt((value) => value + 1)}
+                                >
                                     Retry
                                 </Button>
                             </Alert>
@@ -509,23 +499,48 @@ export function MandatoryCoursesCard({
                             <>
                                 <Group justify="space-between" align="flex-start" wrap="nowrap">
                                     <Box style={{ minWidth: 0 }}>
-                                        <Text size="sm" fw={600}>{requestDetails.course.courseCode}</Text>
-                                        <Text size="sm" c="dimmed">{requestDetails.course.courseName}</Text>
+                                        <Text size="sm" fw={600}>
+                                            {requestDetails.course.courseCode}
+                                        </Text>
+                                        <Text size="sm" c="dimmed">
+                                            {requestDetails.course.courseName}
+                                        </Text>
                                     </Box>
-                                    <Badge tt="none" variant="light" color={
-                                        requestDetails.status === "Approved" ? "green" :
-                                        requestDetails.status === "Rejected" ? "red" : "yellow"
-                                    }>{requestDetails.status}</Badge>
+                                    <Badge
+                                        tt="none"
+                                        variant="light"
+                                        color={statusColor(requestDetails.status)}
+                                    >
+                                        {requestDetails.status}
+                                    </Badge>
                                 </Group>
                                 <Box>
-                                    <Text size="xs" c="dimmed">Reason</Text>
+                                    <Text size="xs" c="dimmed">
+                                        Reason
+                                    </Text>
                                     <Text size="sm" fw={500} mt={3}>
-                                        {removalReasons.find((reason) => reason.value === requestDetails.reason)?.label ?? requestDetails.reason}
+                                        {removalReasons.find(
+                                            (reason) => reason.value === requestDetails.reason,
+                                        )?.label ?? requestDetails.reason}
                                     </Text>
                                 </Box>
                                 <Box>
-                                    <Text size="xs" c="dimmed">{requestDetails.reason === "OTHER" ? "Other reason" : "Explanation"}</Text>
-                                    <Text size="sm" mt={3} tabIndex={0} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 160, overflowY: "auto" }}>
+                                    <Text size="xs" c="dimmed">
+                                        {requestDetails.reason === "OTHER"
+                                            ? "Other reason"
+                                            : "Explanation"}
+                                    </Text>
+                                    <Text
+                                        size="sm"
+                                        mt={3}
+                                        tabIndex={0}
+                                        style={{
+                                            whiteSpace: "pre-wrap",
+                                            overflowWrap: "anywhere",
+                                            maxHeight: 160,
+                                            overflowY: "auto",
+                                        }}
+                                    >
                                         {requestDetails.explanation}
                                     </Text>
                                 </Box>
@@ -534,13 +549,21 @@ export function MandatoryCoursesCard({
                                 </Text>
                                 {requestDetails.status === "Pending" && (
                                     <Text size="sm" c="dimmed">
-                                        Awaiting the coordinator’s decision. This course is still mandatory.
+                                        Awaiting the coordinator’s decision. This course is still
+                                        mandatory.
                                     </Text>
                                 )}
                             </>
                         ) : null}
                         <Group justify="flex-end">
-                            <Button size="compact-xs" variant="subtle" color="gray" onClick={() => setViewTarget(null)}>Close</Button>
+                            <Button
+                                size="compact-xs"
+                                variant="subtle"
+                                color="gray"
+                                onClick={() => setViewTarget(null)}
+                            >
+                                Close
+                            </Button>
                         </Group>
                     </Stack>
                 </Popover.Dropdown>
@@ -549,53 +572,16 @@ export function MandatoryCoursesCard({
     }
 
     if (layout === "table") {
-        const activeRemoval =
-            removalTarget?.studentId === studentId ? removalTarget : null;
+        const activeRemoval = removalTarget?.studentId === studentId ? removalTarget : null;
 
         return (
             <Stack gap="md">
-                <style>{`
-                    .mandatory-course-removal-action:not(:disabled):not([data-disabled]) {
-    color: var(--app-text-muted);              /* Text (slate) */
-    border: 1px solid var(--app-border);   /* Border (light grey-blue) */
-    background: var(--paper-cool);         /* Light slate fill */
-    transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
-}
-
-.mandatory-course-removal-action:not(:disabled):not([data-disabled]):hover {
-    color: var(--app-text);              /* Hover text */
-    border-color: var(--accent-300);       /* Hover border */
-    background: var(--accent-50);         /* Hover background */
-    text-decoration: none;
-}
-
-.mandatory-course-removal-action:focus-visible {
-    outline: 2px solid var(--app-text-muted);  /* Keyboard focus ring */
-    outline-offset: 2px;
-}
-                    .mandatory-request-status:not(:disabled):not([data-disabled]) {
-                        background: var(--mantine-color-orange-0);
-                        color: var(--mantine-color-orange-9);
-                        cursor: pointer;
-                        transition: background-color 150ms ease;
-                    }
-                    .mandatory-request-status:not(:disabled):not([data-disabled]):hover,
-                    .mandatory-request-status[aria-expanded="true"] {
-                        background: var(--mantine-color-orange-1);
-                    }
-                    .mandatory-request-status:focus-visible {
-                        outline: 2px solid var(--mantine-color-orange-7);
-                        outline-offset: 2px;
-                    }
-                `}</style>
-
                 <Modal
                     opened={canRequestRemoval && activeRemoval !== null}
                     onClose={() => {
                         if (!submittingRemoval) setRemovalTarget(null);
                     }}
                     title="Request course removal"
-                    centered
                     withCloseButton={!submittingRemoval}
                     closeOnClickOutside={!submittingRemoval}
                     closeOnEscape={!submittingRemoval}
@@ -610,8 +596,8 @@ export function MandatoryCoursesCard({
                         <Stack gap="md">
                             <div>
                                 <Text size="sm" c="dimmed" mt={4}>
-                                    This course stays mandatory until the coordinator
-                                    approves your request.
+                                    This course stays mandatory until the coordinator approves your
+                                    request.
                                 </Text>
                             </div>
                             <NativeSelect
@@ -620,9 +606,18 @@ export function MandatoryCoursesCard({
                                 description="Only mandatory courses without a pending request are listed."
                                 value={activeRemoval?.course?.courseId ?? ""}
                                 onChange={(event) => {
-                                    const course = requestableCourses.find((item) => item.courseId === event.currentTarget.value) ?? null;
-                                    setRemovalTarget((current) => current ? { ...current, course } : current);
-                                    setRemovalErrors((current) => ({ ...current, course: undefined, form: undefined }));
+                                    const course =
+                                        requestableCourses.find(
+                                            (item) => item.courseId === event.currentTarget.value,
+                                        ) ?? null;
+                                    setRemovalTarget((current) =>
+                                        current ? { ...current, course } : current,
+                                    );
+                                    setRemovalErrors((current) => ({
+                                        ...current,
+                                        course: undefined,
+                                        form: undefined,
+                                    }));
                                 }}
                                 error={removalErrors.course}
                                 disabled={submittingRemoval}
@@ -630,10 +625,7 @@ export function MandatoryCoursesCard({
                             >
                                 <option value="">Choose a course</option>
                                 {requestableCourses.map((course) => (
-                                    <option
-                                        key={course.courseId}
-                                        value={course.courseId}
-                                    >
+                                    <option key={course.courseId} value={course.courseId}>
                                         {course.courseCode} · {course.courseName}
                                     </option>
                                 ))}
@@ -657,16 +649,26 @@ export function MandatoryCoursesCard({
                             >
                                 <option value="">Choose a reason</option>
                                 {removalReasons.map(({ value, label }) => (
-                                    <option key={value} value={value}>{label}</option>
+                                    <option key={value} value={value}>
+                                        {label}
+                                    </option>
                                 ))}
                             </NativeSelect>
                             <Textarea
                                 ref={removalTextInput}
-                                label={removalReason === "OTHER" ? "Describe your reason" : "Explanation"}
+                                label={
+                                    removalReason === "OTHER"
+                                        ? "Describe your reason"
+                                        : "Explanation"
+                                }
                                 value={removalText}
                                 onChange={(event) => {
                                     setRemovalText(event.currentTarget.value);
-                                    setRemovalErrors((current) => ({ ...current, text: undefined, form: undefined }));
+                                    setRemovalErrors((current) => ({
+                                        ...current,
+                                        text: undefined,
+                                        form: undefined,
+                                    }));
                                 }}
                                 description={`${removalText.length} / ${removalTextLimit.toLocaleString()} characters`}
                                 error={removalErrors.text}
@@ -702,7 +704,14 @@ export function MandatoryCoursesCard({
                         </Stack>
                     </form>
                 </Modal>
-                <Flex gap="sm" align="center" justify="space-between" wrap="wrap" role="toolbar" aria-label="Mandatory course tools">
+                <Flex
+                    gap="sm"
+                    align="center"
+                    justify="space-between"
+                    wrap="wrap"
+                    role="toolbar"
+                    aria-label="Mandatory course tools"
+                >
                     <TextInput
                         aria-label="Search mandatory courses"
                         placeholder="Search course name or code"
@@ -719,12 +728,16 @@ export function MandatoryCoursesCard({
                             disabled={requestableCourses.length > 0}
                             withArrow
                         >
-                            <span style={{ display: "inline-flex", flexShrink: 0, marginLeft: "auto" }}>
+                            <span
+                                style={{
+                                    display: "inline-flex",
+                                    flexShrink: 0,
+                                    marginLeft: "auto",
+                                }}
+                            >
                                 <Button
                                     type="button"
-                                    variant="light"
-                                    className="mandatory-course-removal-action"
-                                    color="gray"
+                                    variant="default"
                                     size="compact-sm"
                                     radius={8}
                                     h={32}
@@ -757,30 +770,34 @@ export function MandatoryCoursesCard({
                                 return a.courseCode.localeCompare(b.courseCode);
                             });
 
-                        const emptyMessage = query && courses.some((course) => course.status === status)
-                            ? "No courses match your search."
-                            : empty;
+                        const emptyMessage =
+                            query && courses.some((course) => course.status === status)
+                                ? "No courses match your search."
+                                : empty;
 
                         return (
-                            <Stack key={status} gap="xs" component="section" aria-label={label} style={{ minWidth: 0 }}>
-                                <Text size="sm" fw={600}>{label}</Text>
+                            <Stack
+                                key={status}
+                                gap="xs"
+                                component="section"
+                                aria-label={label}
+                                style={{ minWidth: 0 }}
+                            >
+                                <SectionLabel>{`${label} · ${groupCourses.length}`}</SectionLabel>
 
-                                <Box style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
+                                <TableFrame>
                                     <Table
                                         verticalSpacing={8}
                                         horizontalSpacing="xs"
-                                        style={{ tableLayout: "fixed", width: "100%", minWidth: 340 }}
+                                        style={{
+                                            tableLayout: "fixed",
+                                            width: "100%",
+                                            minWidth: 340,
+                                        }}
                                         styles={{
-                                            th: {
-                                                color: "var(--app-text-muted)",
-                                                fontSize: 11,
-                                                textTransform: "uppercase",
-                                                background: "var(--paper-cool)",
-                                            },
-                                            td: { borderColor: "var(--app-border)", overflowWrap: "anywhere", verticalAlign: "top" },
+                                            td: { overflowWrap: "anywhere", verticalAlign: "top" },
                                         }}
                                     >
-
                                         <colgroup>
                                             <col />
                                             <col style={{ width: 56 }} />
@@ -804,27 +821,62 @@ export function MandatoryCoursesCard({
                                                     }}
                                                 >
                                                     <Table.Td>
-                                                        <Group gap={5} align="center" wrap="nowrap" style={{ minHeight: 26 }}>
-                                                            <Text size="sm" fw={700} style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
+                                                        <Group
+                                                            gap={5}
+                                                            align="center"
+                                                            wrap="nowrap"
+                                                            style={{ minHeight: 26 }}
+                                                        >
+                                                            <Text
+                                                                size="sm"
+                                                                fw={700}
+                                                                style={{
+                                                                    whiteSpace: "nowrap",
+                                                                    flexShrink: 0,
+                                                                }}
+                                                            >
                                                                 {course.courseCode}
                                                             </Text>
                                                             {removalAction(course)}
                                                         </Group>
-                                                       <CourseName name={course.courseName} />
+                                                        <CourseName name={course.courseName} />
                                                         {course.recommendedSemester != null && (
-                                                            <Text size="xs" lh={1.4} c="dimmed" mt={2}>
-                                                                Semester {course.recommendedSemester}
+                                                            <Text
+                                                                size="xs"
+                                                                lh={1.4}
+                                                                c="dimmed"
+                                                                mt={2}
+                                                            >
+                                                                Semester{" "}
+                                                                {course.recommendedSemester}
                                                             </Text>
                                                         )}
-
                                                     </Table.Td>
-                                                    <Table.Td ta="center" style={{ verticalAlign: "top" }}>
+                                                    <Table.Td
+                                                        ta="center"
+                                                        style={{ verticalAlign: "top" }}
+                                                    >
                                                         <Text size="sm" fw={600} lh="26px">
-                                                            {course.creditHours}<Text component="span" size="xs" c="dimmed" fw={400}> hrs</Text>
+                                                            {course.creditHours}
+                                                            <Text
+                                                                component="span"
+                                                                size="xs"
+                                                                c="dimmed"
+                                                                fw={400}
+                                                            >
+                                                                {" "}
+                                                                hrs
+                                                            </Text>
                                                         </Text>
                                                     </Table.Td>
-                                                    <Table.Td ta="center" style={{ verticalAlign: "top" }}>
-                                                        <Box w={84} style={{ marginInline: "auto" }}>
+                                                    <Table.Td
+                                                        ta="center"
+                                                        style={{ verticalAlign: "top" }}
+                                                    >
+                                                        <Box
+                                                            w={84}
+                                                            style={{ marginInline: "auto" }}
+                                                        >
                                                             {courseAction(course)}
                                                         </Box>
                                                     </Table.Td>
@@ -832,7 +884,7 @@ export function MandatoryCoursesCard({
                                             ))}
                                         </Table.Tbody>
                                     </Table>
-                                </Box>
+                                </TableFrame>
                             </Stack>
                         );
                     })}
@@ -843,50 +895,39 @@ export function MandatoryCoursesCard({
 
     return (
         <Stack gap="sm">
-            <Group justify="space-between">
-                <Text size="sm" fw={600}>
-                    Mandatory Courses
-                </Text>
-                <Text size="xs" c="dimmed">
-                    {selectedCount} of {courses.length} selected
-                </Text>
-            </Group>
+            <SectionLabel
+                right={
+                    <Text size="xs" c="dimmed">
+                        {selectedCount} of {courses.length} selected
+                    </Text>
+                }
+            >
+                Mandatory Courses
+            </SectionLabel>
 
             {courses.map((course) => (
-                <Group
-                    key={course.courseId}
-                    justify="space-between"
-                    align="center"
-                    gap="md"
-                    px={14}
-                    py={10}
-                    style={{
-                        border: "1px solid var(--mantine-color-gray-2)",
-                        borderRadius: 14,
-                        background: selectedIds.has(course.courseId)
-                            ? "var(--mantine-color-brand-0)"
-                            : "var(--mantine-color-body)",
-                    }}
-                >
-                    <Box style={{ flex: 1, minWidth: 0 }}>
-                        <Group gap={8}>
-                            <Text size="sm" fw={600}>
-                                {course.courseCode}
+                <RecordRow key={course.courseId} selected={selectedIds.has(course.courseId)}>
+                    <Group justify="space-between" align="center" gap="md">
+                        <Box style={{ flex: 1, minWidth: 0 }}>
+                            <Group gap={8}>
+                                <Text size="sm" fw={600}>
+                                    {course.courseCode}
+                                </Text>
+                                {statusBadge(course)}
+                            </Group>
+
+                            <Text size="sm" c="dimmed" mt={3}>
+                                {course.courseName}
                             </Text>
-                            {statusBadge(course)}
-                        </Group>
+                        </Box>
 
-                        <Text size="sm" c="dimmed" mt={3}>
-                            {course.courseName}
+                        <Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
+                            {course.creditHours} credit hrs
                         </Text>
-                    </Box>
 
-                    <Text size="sm" fw={500} style={{ whiteSpace: "nowrap" }}>
-                        {course.creditHours} credit hrs
-                    </Text>
-
-                    {courseAction(course)}
-                </Group>
+                        {courseAction(course)}
+                    </Group>
+                </RecordRow>
             ))}
 
             <Text size="xs" c="dimmed">

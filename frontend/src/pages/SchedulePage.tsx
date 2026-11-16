@@ -8,20 +8,27 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Grid,
-    Progress,
     Group,
-    Loader,
-    Paper,
+    Progress,
     Stack,
     Text,
     TextInput,
 } from "@mantine/core";
 
-import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
+import { IconCalendarOff, IconSearch, IconSend, IconUsers } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    EmptyState,
+    FilterPanel,
+    ErrorState,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+    RecordRow,
+} from "../components/ui/index.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
 import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx";
@@ -107,20 +114,15 @@ function ReadyForReviewAction({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Panel
+            title="Release this draft to the student"
+            description="A draft stays hidden until you mark it Ready for Student Review."
+        >
             <Stack gap={12}>
-                <Box>
-                    <Text fw={600}>Release this draft to the student</Text>
-
-                    <Text fz={13} c="dimmed">
-                        A draft stays hidden until you mark it Ready for Student Review.
-                    </Text>
-                </Box>
-
-                {error && <Alert color="red">{error}</Alert>}
+                {error && <ErrorState message={error} />}
 
                 {!schedule.canMarkReadyForReview && blockers.length > 0 && (
-                    <Alert color="orange" title="Resolve these first">
+                    <Alert color="orange" variant="light" title="Resolve these first">
                         <Stack gap={2}>
                             {blockers.map((item) => (
                                 <Text key={item} fz={13}>
@@ -132,6 +134,8 @@ function ReadyForReviewAction({
                 )}
 
                 <Button
+                    variant="filled"
+                    color="brand"
                     leftSection={<IconSend size={16} />}
                     w="fit-content"
                     disabled={!schedule.canMarkReadyForReview}
@@ -141,7 +145,7 @@ function ReadyForReviewAction({
                     Mark Ready for Student Review
                 </Button>
             </Stack>
-        </Paper>
+        </Panel>
     );
 }
 
@@ -157,31 +161,19 @@ function CreditHoursCard() {
     const percent = Math.min(100, (PLACEHOLDER_USED_HOURS / PLACEHOLDER_ALLOWED_HOURS) * 100);
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p={24}
+        <Panel
+            title="Credit hours"
+            description={`${PLACEHOLDER_USED_HOURS} of ${PLACEHOLDER_ALLOWED_HOURS} allowed`}
             h="100%"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
         >
-            <Group justify="space-between" align="center" wrap="nowrap">
-                <Text fz={18} fw={600}>
-                    Credit Hours
-                </Text>
-
-                <Text fz={13} c="dark">
-                    <Text component="span" fw={700} inherit>
-                        {PLACEHOLDER_USED_HOURS}
-                    </Text>{" "}
-                    <Text component="span" c="dimmed" fw={400} inherit>
-                        of {PLACEHOLDER_ALLOWED_HOURS} allowed
-                    </Text>
-                </Text>
-            </Group>
-
-            <Progress value={percent} size={8} radius="xl" mt={16} color="brand" />
-        </Paper>
+            <Progress
+                value={percent}
+                size={8}
+                radius="xl"
+                color="brand"
+                aria-label="Credit hours used"
+            />
+        </Panel>
     );
 }
 
@@ -260,7 +252,7 @@ function ScheduleResult({
         };
     }, [studentId]);
 
-    if (error) return <Alert color="red">{error}</Alert>;
+    if (error) return <ErrorState message={error} />;
 
     async function handleCreate() {
         if (!studentId) return;
@@ -280,33 +272,35 @@ function ScheduleResult({
 
     if (unavailable) {
         return (
-            <Stack gap={24}>
+            <Stack gap={16}>
                 {showMandatoryCourses && studentId && (
-                    <MandatoryCoursesCard studentId={studentId} layout="table" />
+                    <Panel title="Mandatory courses">
+                        <MandatoryCoursesCard studentId={studentId} layout="table" />
+                    </Panel>
                 )}
 
-                <Paper radius="xl" p={32}>
-                    <Stack align="center" gap={8}>
-                        <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
-
-                        <Text fw={600}>Schedule unavailable</Text>
-                        <Text fz={14} c="dimmed" ta="center">
-                            {unavailable}
-                        </Text>
-
-                        {createError && (
-                            <Alert color="red" mt={8}>
-                                {createError}
-                            </Alert>
-                        )}
-
-                        {canCreate && (
-                            <Button mt={8} loading={creating} onClick={() => void handleCreate()}>
-                                Create schedule
-                            </Button>
-                        )}
-                    </Stack>
-                </Paper>
+                <Panel>
+                    <EmptyState
+                        icon={IconCalendarOff}
+                        title="Schedule unavailable"
+                        description={unavailable}
+                        action={
+                            <Stack gap={10} align="center">
+                                {createError && <ErrorState message={createError} />}
+                                {canCreate && (
+                                    <Button
+                                        variant="filled"
+                                        color="brand"
+                                        loading={creating}
+                                        onClick={() => void handleCreate()}
+                                    >
+                                        Create schedule
+                                    </Button>
+                                )}
+                            </Stack>
+                        }
+                    />
+                </Panel>
 
                 {studentId && canCreate && (
                     <ScheduleRecommendations
@@ -322,24 +316,16 @@ function ScheduleResult({
 
     if (changeRequestSent) {
         return (
-            <Paper radius="xl" p={32}>
-                <Stack align="center" gap={8}>
-                    <Text fw={600}>Change request sent</Text>
-                    <Text fz={14} c="dimmed" ta="center" maw={460}>
-                        {changeRequestSent}. Your advisor can see the comment and update the draft.
-                        It stays hidden until they mark it ready for review again.
-                    </Text>
-                </Stack>
-            </Paper>
+            <EmptyState
+                icon={IconSend}
+                title="Change request sent"
+                description={`${changeRequestSent}. Your advisor can see the comment and update the draft. It stays hidden until they mark it ready for review again.`}
+            />
         );
     }
 
     if (!schedule) {
-        return (
-            <Center py={40}>
-                <Loader color="brand" />
-            </Center>
-        );
+        return <LoadingState label="Loading schedule…" />;
     }
 
     /*
@@ -351,7 +337,7 @@ function ScheduleResult({
     );
 
     const calendarCard = (
-        <Stack gap={24}>
+        <Stack gap={16}>
             {studentId && schedule.canEdit && (
                 <ScheduleRecommendations
                     studentId={studentId}
@@ -368,7 +354,7 @@ function ScheduleResult({
                 />
             )}
             {(schedule.advisingWarnings?.length ?? 0) > 0 && (
-                <Alert color="orange" title="Prerequisite warning">
+                <Alert color="orange" variant="light" title="Prerequisite warning">
                     <Stack gap={2}>
                         {schedule.advisingWarnings?.map((warning) => (
                             <Text key={warning} fz={13}>
@@ -379,7 +365,7 @@ function ScheduleResult({
                 </Alert>
             )}
             {(schedule.offeringDataWarnings?.length ?? 0) > 0 && (
-                <Alert color="orange" title="Offering data needs attention">
+                <Alert color="orange" variant="light" title="Offering data needs attention">
                     <Stack gap={2}>
                         {schedule.offeringDataWarnings?.map((warning) => (
                             <Text key={warning} fz={13}>
@@ -389,7 +375,7 @@ function ScheduleResult({
                     </Stack>
                 </Alert>
             )}
-            <Paper radius="xl" p={24}>
+            <Panel>
                 <WeeklyScheduleCalendar
                     schedule={schedule}
                     onEditMeeting={
@@ -412,26 +398,25 @@ function ScheduleResult({
                             : undefined
                     }
                 />
-            </Paper>
+            </Panel>
         </Stack>
     );
 
     const reviewBlock = (
-        <Stack gap={24} className="print-hidden">
+        <Stack gap={16} className="print-hidden">
             {(schedule.revisionComments?.length ?? 0) > 0 && (
-                <Paper radius="xl" p={24}>
-                    <Stack gap={10}>
-                        <Text fw={600}>Requested changes</Text>
+                <Panel title="Requested changes">
+                    <Stack gap={8}>
                         {schedule.revisionComments.map((comment) => (
-                            <Box key={`${comment.createdAt}-${comment.body}`}>
+                            <RecordRow key={`${comment.createdAt}-${comment.body}`}>
                                 <Text fz={14}>{comment.body}</Text>
-                                <Text fz={12} c="dimmed">
+                                <Text fz={12} c="var(--app-text-muted)">
                                     {new Date(comment.createdAt).toLocaleString()}
                                 </Text>
-                            </Box>
+                            </RecordRow>
                         ))}
                     </Stack>
-                </Paper>
+                </Panel>
             )}
 
             {!studentId && schedule.canRespond && (
@@ -443,17 +428,13 @@ function ScheduleResult({
 
             {/* Req 40: ask to change one slot while the schedule is Ready for Student Review */}
             {!studentId && schedule.canRespond && (
-                <Paper radius="xl" p={24}>
+                <Panel
+                    title="Need a different slot?"
+                    description="Ask your advisor to change one lecture, tutorial or lab slot before the advising deadline."
+                >
                     <Stack gap={12}>
-                        <Box>
-                            <Text fw={600}>Need a different slot?</Text>
-                            <Text fz={13} c="dimmed">
-                                Ask your advisor to change one lecture, tutorial or lab slot before
-                                the advising deadline.
-                            </Text>
-                        </Box>
                         {slotChangeSent && (
-                            <Alert color="green">
+                            <Alert color="green" variant="light">
                                 Slot-change request sent. Track it under{" "}
                                 <Anchor component={Link} to="/slot-change-requests">
                                     Slot-change requests
@@ -475,14 +456,14 @@ function ScheduleResult({
                         onClose={() => setSlotChangeOpen(false)}
                         onSubmitted={() => setSlotChangeSent(true)}
                     />
-                </Paper>
+                </Panel>
             )}
         </Stack>
     );
 
     const coursesBlock = (
         <>
-            {coursesError && <Alert color="red">{coursesError}</Alert>}
+            {coursesError && <ErrorState message={coursesError} />}
 
             {courses && (
                 <RegisteredCourses
@@ -495,7 +476,7 @@ function ScheduleResult({
     );
 
     return (
-        <Stack gap={24}>
+        <Stack gap={16}>
             {showPreferencesPanel && studentId ? (
                 /*
                  * Draft + advisor/coordinator: 9/3 layout. The right column
@@ -505,9 +486,14 @@ function ScheduleResult({
                 <Grid align="start">
                     <Grid.Col span={{ base: 12, lg: 9 }}>
                         <Box id="printable-schedule">
-                            <Stack gap={24}>
+                            <Stack gap={16}>
                                 {showMandatoryCourses && studentId && (
-                                    <MandatoryCoursesCard studentId={studentId} layout="table" />
+                                    <Panel title="Mandatory courses">
+                                        <MandatoryCoursesCard
+                                            studentId={studentId}
+                                            layout="table"
+                                        />
+                                    </Panel>
                                 )}
 
                                 {calendarCard}
@@ -520,7 +506,7 @@ function ScheduleResult({
                     </Grid.Col>
 
                     <Grid.Col span={{ base: 12, lg: 3 }}>
-                        <Stack gap={24}>
+                        <Stack gap={16}>
                             {showMandatoryCourses && <CreditHoursCard />}
 
                             <StudentPreferencesPanel studentId={studentId} />
@@ -534,12 +520,17 @@ function ScheduleResult({
                  * schedule fills the full page width below them.
                  */
                 <Box id="printable-schedule">
-                    <Stack gap={24}>
+                    <Stack gap={16}>
                         {studentId && (
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
                                     {showMandatoryCourses && studentId && (
-                                        <MandatoryCoursesCard studentId={studentId} layout="table" />
+                                        <Panel title="Mandatory courses" h="100%">
+                                            <MandatoryCoursesCard
+                                                studentId={studentId}
+                                                layout="table"
+                                            />
+                                        </Panel>
                                     )}
                                 </Grid.Col>
 
@@ -642,9 +633,17 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
     }, [search]);
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={16}>
+        <Stack gap={16}>
+            <FilterPanel
+                active={search !== ""}
+                onClear={() => {
+                    setStudents(null);
+                    setError(null);
+                    setSearch("");
+                }}
+            >
                 <TextInput
+                    aria-label="Search students"
                     placeholder="Search by name, student ID, or email"
                     leftSection={<IconSearch size={16} />}
                     value={search}
@@ -654,66 +653,65 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                         setSearch(event.currentTarget.value);
                     }}
                 />
+            </FilterPanel>
 
-                {error && <Alert color="red">{error}</Alert>}
+            <Panel
+                title="Students"
+                description={
+                    students
+                        ? `${students.length} ${students.length === 1 ? "student" : "students"}`
+                        : undefined
+                }
+            >
+                {error && <ErrorState message={error} />}
 
-                {!students && !error && (
-                    <Center py={24}>
-                        <Loader color="brand" size="sm" />
-                    </Center>
-                )}
+                {!students && !error && <LoadingState label="Loading students…" />}
 
                 {students && students.length === 0 && (
-                    <Text fz={14} c="dimmed">
-                        No students match this search.
-                    </Text>
+                    <EmptyState
+                        icon={IconUsers}
+                        title="No students match this search"
+                        description="Try a different name, student ID, or email."
+                    />
                 )}
 
-                <Stack gap={8}>
-                    {students?.map((student) => {
-                        const badge = scheduleBadge(student);
+                {students && students.length > 0 && (
+                    <Stack gap={8}>
+                        {students.map((student) => {
+                            const badge = scheduleBadge(student);
 
-                        return (
-                            <Box
-                                key={student.studentId ?? student.email}
-                                component="button"
-                                type="button"
-                                onClick={() => {
-                                    if (student.studentId) {
-                                        onSelect(student.studentId);
-                                    }
-                                }}
-                                style={{
-                                    textAlign: "left",
-                                    background: "var(--app-surface)",
-                                    border: "1px solid var(--mantine-color-gray-2)",
-                                    borderRadius: 16,
-                                    padding: 16,
-                                    cursor: "pointer",
-                                }}
-                            >
-                                <Group justify="space-between" wrap="nowrap">
-                                    <Box>
-                                        <Text fz={15} fw={600}>
-                                            {student.fullName}
-                                        </Text>
+                            return (
+                                <RecordRow
+                                    key={student.studentId ?? student.email}
+                                    onClick={() => {
+                                        if (student.studentId) {
+                                            onSelect(student.studentId);
+                                        }
+                                    }}
+                                >
+                                    <Group justify="space-between" wrap="nowrap" gap={12}>
+                                        <Box miw={0}>
+                                            <Text fz={14} fw={650}>
+                                                {student.fullName}
+                                            </Text>
 
-                                        <Text fz={13} c="dimmed">
-                                            {student.studentId} · {student.major} · Semester{" "}
-                                            {student.currentSemester}
-                                        </Text>
-                                    </Box>
+                                            <Text fz={13} c="var(--app-text-muted)">
+                                                {student.studentId} · {student.major} · Semester{" "}
+                                                {student.currentSemester}
+                                            </Text>
+                                        </Box>
 
-                                    <Badge variant="light" color={badge.color}>
-                                        {badge.label}
-                                    </Badge>
-                                </Group>
-                            </Box>
-                        );
-                    })}
-                </Stack>
-            </Stack>
-        </Paper>
+                                        <Badge variant="light" color={badge.color}>
+                                            {badge.label}
+                                        </Badge>
+                                    </Group>
+                                </RecordRow>
+                            );
+                        })}
+                    </Stack>
+                )}
+            </Panel>
+        </Stack>
     );
 }
 
@@ -724,7 +722,7 @@ function AdvisingStudentSchedule() {
     const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
 
     return (
-        <Stack gap={24}>
+        <Stack gap={16}>
             <UnmetPreferencesAlert items={unmetPreferences} />
             <ScheduleResult />
             <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
@@ -760,15 +758,12 @@ export function SchedulePage() {
         : "Your current weekly lectures, tutorials, and labs";
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
+        <PageStack>
             <AppHeader title={title} subtitle={subtitle} />
 
             {staff && selectedId && (
-                <Button
-                    variant="subtle"
-                    color="gray"
-                    leftSection={<IconArrowLeft size={16} />}
-                    w="fit-content"
+                <PageBack
+                    label="Back"
                     onClick={() => {
                         if (routeStudentId) {
                             navigate(`/advising-students/${encodeURIComponent(routeStudentId)}`);
@@ -776,9 +771,7 @@ export function SchedulePage() {
                             setParams({});
                         }
                     }}
-                >
-                    {routeStudentId ? "Back to student" : "Back to students"}
-                </Button>
+                />
             )}
 
             {user?.role === "Advising Student" ? (
@@ -800,6 +793,6 @@ export function SchedulePage() {
             {staff && !selectedId && (
                 <StudentDirectory onSelect={(studentId) => setParams({ student: studentId })} />
             )}
-        </Stack>
+        </PageStack>
     );
 }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Badge, Button, Group, Stack, Text } from "@mantine/core";
 import { ApiError } from "../api/client.ts";
 import {
     addScheduleCourse,
@@ -7,6 +7,7 @@ import {
     type RecommendedCourse,
     type WeeklySchedule,
 } from "../api/schedules.ts";
+import { EmptyState, ErrorState, LoadingState, Panel, RecordRow } from "./ui/index.tsx";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -54,22 +55,24 @@ export function ScheduleRecommendations({
     }
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={12}>
-                <BoxHeader />
-                {error && <Alert color="red">{error}</Alert>}
+        <Panel
+            title="Recommended courses"
+            description="Failed and untaken core courses for this student. Add the ones you want. A missing prerequisite or a time clash is flagged and does not block the change."
+        >
+            <Stack gap={8}>
+                {error && <ErrorState message={error} />}
+                {!courses && !error && <LoadingState label="Loading recommendations…" />}
                 {courses && courses.length === 0 && (
-                    <Text fz={14} c="dimmed">
-                        No failed or untaken core courses are left for this student.
-                    </Text>
+                    <EmptyState
+                        title="No recommendations"
+                        description="No failed or untaken core courses are left for this student."
+                    />
                 )}
                 {courses?.map((course) => {
                     const placed = scheduledCodes.includes(course.courseCode);
                     const notes: string[] = [];
                     if (!course.hasOffering) {
-                        notes.push(
-                            "No published times this term. Add it, then assign each session.",
-                        );
+                        notes.push("No published times this term. Add it, then assign each session.");
                     }
                     if (course.missingPrerequisites.length > 0) {
                         notes.push(
@@ -88,57 +91,41 @@ export function ScheduleRecommendations({
                     const note = notes.join(" ");
 
                     return (
-                        <Group
-                            key={course.courseCode}
-                            justify="space-between"
-                            align="flex-start"
-                            wrap="nowrap"
-                        >
-                            <Stack gap={4} style={{ flex: 1 }}>
-                                <Group gap={8}>
-                                    <Text fw={600}>
-                                        {course.courseCode} {course.courseName}
+                        <RecordRow key={course.courseCode}>
+                            <Group justify="space-between" align="flex-start" wrap="nowrap" gap="sm">
+                                <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
+                                    <Group gap={8}>
+                                        <Text fz={14} fw={650}>
+                                            {course.courseCode} {course.courseName}
+                                        </Text>
+                                        <Badge color={course.priority === "failed" ? "red" : "gray"} variant="light">
+                                            {course.priority === "failed" ? "Failed" : "Not taken"}
+                                        </Badge>
+                                    </Group>
+                                    <Text fz={13} c="dimmed">
+                                        {note}
                                     </Text>
-                                    <Badge
-                                        color={course.priority === "failed" ? "red" : "gray"}
-                                        variant="light"
-                                    >
-                                        {course.priority === "failed" ? "Failed" : "Not taken"}
+                                </Stack>
+                                {placed ? (
+                                    <Badge variant="light" color="green">
+                                        On the schedule
                                     </Badge>
-                                </Group>
-                                <Text fz={13} c="dimmed">
-                                    {note}
-                                </Text>
-                            </Stack>
-                            {placed ? (
-                                <Badge variant="outline">On the schedule</Badge>
-                            ) : (
-                                <Button
-                                    size="xs"
-                                    variant="light"
-                                    disabled={!canAdd}
-                                    loading={adding === course.courseCode}
-                                    onClick={() => void handleAdd(course.courseCode)}
-                                >
-                                    Add
-                                </Button>
-                            )}
-                        </Group>
+                                ) : (
+                                    <Button
+                                        size="xs"
+                                        variant="light"
+                                        disabled={!canAdd}
+                                        loading={adding === course.courseCode}
+                                        onClick={() => void handleAdd(course.courseCode)}
+                                    >
+                                        Add
+                                    </Button>
+                                )}
+                            </Group>
+                        </RecordRow>
                     );
                 })}
             </Stack>
-        </Paper>
-    );
-}
-
-function BoxHeader() {
-    return (
-        <Stack gap={4}>
-            <Text fw={600}>Recommended courses</Text>
-            <Text fz={13} c="dimmed">
-                Failed and untaken core courses for this student. Add the ones you want. A missing
-                prerequisite or a time clash is flagged and does not block the change.
-            </Text>
-        </Stack>
+        </Panel>
     );
 }

@@ -1,36 +1,28 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState, useEffect } from "react";
+import { Alert, Badge, Button, Grid, Group, Modal, ScrollArea, Stack, Text } from "@mantine/core";
 import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Grid,
-    Group,
-    Loader,
-    LoadingOverlay,
-    Modal,
-    Paper,
-    ScrollArea,
-    SimpleGrid,
-    Stack,
-    Text,
-    ThemeIcon,
-    UnstyledButton,
-} from "@mantine/core";
-import {
-    IconAlertCircle,
-    IconCalendarEvent,
-    IconCheck,
-    IconRefresh,
     IconTrash,
+    IconRefresh,
+    IconCheck,
+    IconAlertCircle,
+    IconBooks,
+    IconListCheck,
 } from "@tabler/icons-react";
 import { useParams } from "react-router";
-import { apiRequest } from "../api/client";
-import { type CourseOfferingSlot } from "../api/offerings";
 import { getStudentSchedule, type WeeklySchedule } from "../api/schedules";
+import { type CourseOfferingSlot } from "../api/offerings";
+import { apiRequest } from "../api/client";
 import { BackNavigation } from "../components/BackNavigation.tsx";
-import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
+import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    RecordRow,
+    StatStrip,
+} from "../components/ui/index.tsx";
 
 interface EligibleCourse {
     courseCode: string;
@@ -56,10 +48,6 @@ interface ValidationResponse {
     issues: ValidationIssue[];
 }
 
-function errorMessage(reason: unknown, fallback: string) {
-    return reason instanceof Error ? reason.message : fallback;
-}
-
 export default function DraftSchedulePage() {
     const { studentId } = useParams<{ studentId: string }>();
     const [loading, setLoading] = useState(true);
@@ -67,34 +55,24 @@ export default function DraftSchedulePage() {
     const [eligibleCourses, setEligibleCourses] = useState<EligibleCourse[]>([]);
     const [selectedCourse, setSelectedCourse] = useState<EligibleCourse | null>(null);
     const [availableSlots, setAvailableSlots] = useState<CourseOfferingSlot[]>([]);
-    const [loadingSlots, setLoadingSlots] = useState(false);
-    const [actionLoading, setActionLoading] = useState<string | null>(null);
     const [validationIssues, setValidationIssues] = useState<ValidationIssue[]>([]);
-    const [validationChecked, setValidationChecked] = useState(false);
-    const [error, setError] = useState<string | null>(null);
     const [isRemoving, setIsRemoving] = useState(false);
     const [slotToRemove, setSlotToRemove] = useState<number | null>(null);
 
     const loadInitialData = useCallback(async () => {
-        if (!studentId) {
-            setError("The student ID is missing from this page address.");
-            setLoading(false);
-            return;
-        }
-
+        if (!studentId) return;
+        await Promise.resolve();
         setLoading(true);
-        setError(null);
         try {
-            const [studentSchedule, courseResponse] = await Promise.all([
-                getStudentSchedule(studentId),
-                apiRequest<EligibleCoursesResponse>(
-                    `/schedules/draft/students/${studentId}/eligible-courses`,
-                ),
-            ]);
-            setSchedule(studentSchedule);
-            setEligibleCourses(courseResponse.courses);
-        } catch (reason) {
-            setError(errorMessage(reason, "Unable to load the student's draft schedule."));
+            const s = await getStudentSchedule(studentId);
+            setSchedule(s);
+
+            const res = await apiRequest<EligibleCoursesResponse>(
+                `/schedules/draft/students/${studentId}/eligible-courses`,
+            );
+            setEligibleCourses(res.courses);
+        } catch (e) {
+            console.error(e);
         } finally {
             setLoading(false);
         }
@@ -106,411 +84,317 @@ export default function DraftSchedulePage() {
     }, [loadInitialData]);
 
     async function handleSelectCourse(course: EligibleCourse) {
-        if (!studentId) return;
         setSelectedCourse(course);
-        setAvailableSlots([]);
-        setLoadingSlots(true);
-        setError(null);
         try {
-            const response = await apiRequest<SlotsResponse>(
+            const res = await apiRequest<SlotsResponse>(
                 `/schedules/draft/students/${studentId}/course-slots/${course.courseCode}`,
             );
-            setAvailableSlots(response.slots);
-        } catch (reason) {
-            setError(errorMessage(reason, `Unable to load slots for ${course.courseCode}.`));
-        } finally {
-            setLoadingSlots(false);
+            setAvailableSlots(res.slots);
+        } catch (e) {
+            console.error(e);
         }
     }
 
     async function handleAssignSlot(slot: CourseOfferingSlot) {
-        if (!studentId || !selectedCourse) return;
-        setActionLoading(`assign-${slot.id}`);
-        setError(null);
         try {
-            const response = await apiRequest<ScheduleResponse>(
+            const body = {
+                courseCode: selectedCourse?.courseCode,
+                slotId: slot.id,
+                sessionType: slot.type.toLowerCase(),
+                groupNumber: slot.groupNumber,
+                day: slot.day,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                room: slot.room,
+            };
+            const updated = await apiRequest<ScheduleResponse>(
                 `/schedules/draft/students/${studentId}/assign-slot`,
                 {
                     method: "POST",
-                    body: {
-                        courseCode: selectedCourse.courseCode,
-                        slotId: slot.id,
-                        sessionType: slot.type.toLowerCase(),
-                        groupNumber: slot.groupNumber,
-                        day: slot.day,
-                        startTime: slot.startTime,
-                        endTime: slot.endTime,
-                        room: slot.room,
-                    },
+                    body,
                 },
             );
-            setSchedule(response.schedule);
-            setValidationChecked(false);
-        } catch (reason) {
-            setError(errorMessage(reason, "Unable to assign this slot. Choose another slot or retry."));
-        } finally {
-            setActionLoading(null);
+            setSchedule(updated.schedule);
+        } catch (e: unknown) {
+            alert(e instanceof Error ? e.message : "Error assigning slot");
         }
     }
 
-    function requestRemoveSlot(index: number) {
-        setSlotToRemove(index);
+    async function handleRemoveSlot(index: number) {
         setIsRemoving(true);
+        setSlotToRemove(index);
     }
 
     async function confirmRemoveSlot() {
-        if (!studentId || slotToRemove === null) return;
-        setActionLoading("remove");
-        setError(null);
         try {
-            const response = await apiRequest<ScheduleResponse>(
+            const updated = await apiRequest<ScheduleResponse>(
                 `/schedules/draft/students/${studentId}/remove-slot/${slotToRemove}`,
-                { method: "DELETE" },
+                {
+                    method: "DELETE",
+                },
             );
-            setSchedule(response.schedule);
-            setValidationChecked(false);
+            setSchedule(updated.schedule);
+        } catch (e: unknown) {
+            alert(e instanceof Error ? e.message : "Error removing slot");
+        } finally {
             setIsRemoving(false);
             setSlotToRemove(null);
-        } catch (reason) {
-            setError(errorMessage(reason, "Unable to remove this slot. Please retry."));
-        } finally {
-            setActionLoading(null);
         }
     }
 
     async function checkValidation() {
-        if (!studentId) return;
-        setActionLoading("validate");
-        setError(null);
         try {
-            const response = await apiRequest<ValidationResponse>(
+            const res = await apiRequest<ValidationResponse>(
                 `/schedules/draft/students/${studentId}/validate`,
             );
-            setValidationIssues(response.issues);
-            setValidationChecked(true);
-        } catch (reason) {
-            setError(errorMessage(reason, "Unable to validate this draft. Please retry."));
-        } finally {
-            setActionLoading(null);
+            setValidationIssues(res.issues);
+        } catch (e: unknown) {
+            alert(e instanceof Error ? e.message : "Error validating");
         }
-    }
-
-    if (loading && !schedule) {
-        return (
-            <Center py={80}>
-                <Stack align="center" gap="sm">
-                    <Loader size="sm" />
-                    <Text size="sm" c="dimmed">Loading draft schedule…</Text>
-                </Stack>
-            </Center>
-        );
     }
 
     if (!schedule) {
         return (
-            <Stack gap="lg">
-                <BackNavigation label="Student details" to={`/advising-students/${studentId ?? ""}`} />
-                <Alert color="red" title="Unable to open the draft schedule" icon={<IconAlertCircle size={18} />}>
-                    {error ?? "No draft schedule is available for this student."}
-                </Alert>
-                <Button variant="light" onClick={() => void loadInitialData()} w="fit-content">
-                    Retry
-                </Button>
-            </Stack>
+            <PageStack>
+                <BackNavigation to={`/advising-students/${studentId}`} />
+                <Panel>
+                    {loading ? (
+                        <LoadingState label="Loading draft schedule…" />
+                    ) : (
+                        <ErrorState
+                            message="We couldn't load this draft schedule."
+                            onRetry={() => void loadInitialData()}
+                        />
+                    )}
+                </Panel>
+            </PageStack>
         );
     }
 
-    const registeredCourseCount = new Set(
-        schedule.meetings.map((meeting) => meeting.courseCode),
-    ).size;
+    const registeredCourseCount = new Set(schedule.meetings.map((meeting) => meeting.courseCode))
+        .size;
 
     return (
-        <Stack gap="lg" pos="relative">
-            <LoadingOverlay visible={loading} overlayProps={{ blur: 1 }} />
-            <BackNavigation label="Student details" to={`/advising-students/${studentId}`} />
-
-            {error && (
-                <Alert
-                    color="red"
-                    title="The draft could not be updated"
-                    icon={<IconAlertCircle size={18} />}
-                    withCloseButton
-                    onClose={() => setError(null)}
+        <PageStack>
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                <BackNavigation to={`/advising-students/${studentId}`} />
+                <Button
+                    variant="default"
+                    loading={loading}
+                    onClick={() => void loadInitialData()}
+                    leftSection={<IconRefresh size={16} />}
                 >
-                    {error}
-                </Alert>
-            )}
+                    Refresh
+                </Button>
+            </Group>
 
-            <Paper withBorder p="lg">
-                <Group justify="space-between" align="flex-start" gap="md">
-                    <Box>
-                        <Text fw={700}>{schedule.student.fullName}</Text>
-                        <Text size="sm" c="dimmed">
-                            {schedule.student.studentId ?? studentId} · {schedule.term.name}
-                        </Text>
-                    </Box>
-                    <Group gap="xs">
-                        <Badge variant="light" color="brand">
-                            {registeredCourseCount} {registeredCourseCount === 1 ? "course" : "courses"}
-                        </Badge>
-                        <Badge variant="light" color={schedule.readOnly ? "orange" : "green"}>
-                            {schedule.readOnly ? "Read-only" : "Editable draft"}
-                        </Badge>
-                        <Button
-                            variant="default"
-                            size="xs"
-                            leftSection={<IconRefresh size={15} />}
-                            onClick={() => void loadInitialData()}
-                        >
-                            Refresh
-                        </Button>
-                    </Group>
-                </Group>
-            </Paper>
+            <StatStrip
+                items={[
+                    { label: "Registered courses", value: registeredCourseCount, tone: "brand" },
+                    { label: "Assigned slots", value: schedule.meetings.length, tone: "green" },
+                    { label: "Eligible courses", value: eligibleCourses.length, tone: "gray" },
+                ]}
+            />
 
-            <Grid align="stretch">
-                <Grid.Col span={{ base: 12, lg: 5 }}>
-                    <Paper withBorder p="lg" h="100%">
-                        <Stack gap="md">
-                            <Box>
-                                <Text fw={700}>1. Choose an eligible course</Text>
-                                <Text size="sm" c="dimmed">
-                                    Select a course to review its available sessions.
-                                </Text>
-                            </Box>
-                            <ScrollArea h={420} type="auto" offsetScrollbars>
-                                <Stack gap="xs" pr="sm">
-                                    {eligibleCourses.length === 0 ? (
-                                        <Text size="sm" c="dimmed" py="xl" ta="center">
-                                            No eligible courses are available.
-                                        </Text>
-                                    ) : (
-                                        eligibleCourses.map((course) => {
-                                            const selected = selectedCourse?.courseCode === course.courseCode;
-                                            return (
-                                                <UnstyledButton
-                                                    key={course.courseCode}
-                                                    className={`draft-course-option ${selected ? "is-selected" : ""}`}
-                                                    aria-pressed={selected}
-                                                    onClick={() => void handleSelectCourse(course)}
-                                                >
-                                                    <Group justify="space-between" align="flex-start" wrap="nowrap">
-                                                        <Box>
-                                                            <Text fw={700}>{course.courseCode}</Text>
-                                                            <Text size="sm" c="dimmed" mt={2}>
-                                                                {course.courseName}
-                                                            </Text>
-                                                        </Box>
-                                                        <Badge variant="light" color={selected ? "brand" : "gray"}>
-                                                            {course.creditHours} cr
-                                                        </Badge>
-                                                    </Group>
-                                                </UnstyledButton>
-                                            );
-                                        })
-                                    )}
+            <Grid gap={16}>
+                {/* Left: Course Selection */}
+                <Grid.Col span={{ base: 12, md: 4 }}>
+                    <Panel title="Eligible courses" h="100%">
+                        {eligibleCourses.length === 0 ? (
+                            <EmptyState icon={IconBooks} title="No eligible courses" />
+                        ) : (
+                            <ScrollArea.Autosize mah={600} offsetScrollbars>
+                                <Stack gap={8}>
+                                    {eligibleCourses.map((course) => (
+                                        <RecordRow
+                                            key={course.courseCode}
+                                            selected={
+                                                selectedCourse?.courseCode === course.courseCode
+                                            }
+                                            onClick={() => void handleSelectCourse(course)}
+                                        >
+                                            <Group justify="space-between" wrap="nowrap" gap={8}>
+                                                <Text fz={14} fw={650}>
+                                                    {course.courseCode}
+                                                </Text>
+                                                <Badge variant="light" color="brand">
+                                                    {course.creditHours} Cr
+                                                </Badge>
+                                            </Group>
+                                            <Text fz={12} c="var(--app-text-muted)">
+                                                {course.courseName}
+                                            </Text>
+                                        </RecordRow>
+                                    ))}
                                 </Stack>
-                            </ScrollArea>
-                        </Stack>
-                    </Paper>
+                            </ScrollArea.Autosize>
+                        )}
+                    </Panel>
                 </Grid.Col>
 
-                <Grid.Col span={{ base: 12, lg: 7 }}>
-                    <Paper withBorder p="lg" h="100%" pos="relative">
-                        <Stack gap="md">
-                            <Box>
-                                <Text fw={700}>2. Assign a session</Text>
-                                <Text size="sm" c="dimmed">
-                                    {selectedCourse
-                                        ? `Available sessions for ${selectedCourse.courseCode}`
-                                        : "Choose a course to continue."}
-                                </Text>
-                            </Box>
-
-                            {loadingSlots ? (
-                                <Center py={60}><Loader size="sm" /></Center>
-                            ) : !selectedCourse ? (
-                                <Center py={60}>
-                                    <Stack align="center" gap="sm">
-                                        <ThemeIcon variant="light" color="gray" size={44}>
-                                            <IconCalendarEvent size={22} />
-                                        </ThemeIcon>
-                                        <Text size="sm" c="dimmed">No course selected</Text>
-                                    </Stack>
-                                </Center>
-                            ) : availableSlots.length === 0 ? (
-                                <Alert color="orange" title="No sessions available">
-                                    This course has no open sessions in the current term.
-                                </Alert>
-                            ) : (
-                                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                                    {availableSlots.map((slot) => (
-                                        <Paper key={slot.id} withBorder p="sm">
-                                            <Stack gap="sm">
-                                                <Box>
-                                                    <Text size="sm" fw={700}>
-                                                        {slot.type} · Group {slot.groupNumber}
-                                                    </Text>
-                                                    <Text size="sm" c="dimmed" mt={2}>
-                                                        {slot.day}, {slot.startTime}–{slot.endTime}
-                                                    </Text>
-                                                    <Text size="xs" c="dimmed">
-                                                        {slot.room} · {slot.remainingCapacity} seats left
-                                                    </Text>
-                                                </Box>
-                                                <Button
-                                                    size="xs"
-                                                    variant="light"
-                                                    disabled={slot.remainingCapacity === 0}
-                                                    loading={actionLoading === `assign-${slot.id}`}
-                                                    onClick={() => void handleAssignSlot(slot)}
+                {/* Middle: Slot Selection & Assigned */}
+                <Grid.Col span={{ base: 12, md: 4 }}>
+                    <Stack gap={16}>
+                        <Panel
+                            title={
+                                selectedCourse
+                                    ? `Available slots for ${selectedCourse.courseCode}`
+                                    : "Available slots"
+                            }
+                        >
+                            {selectedCourse ? (
+                                availableSlots.length === 0 ? (
+                                    <EmptyState title="No slots available for this course" />
+                                ) : (
+                                    <Stack gap={8}>
+                                        {availableSlots.map((slot) => (
+                                            <RecordRow key={slot.id}>
+                                                <Group
+                                                    justify="space-between"
+                                                    wrap="nowrap"
+                                                    gap={8}
                                                 >
-                                                    {slot.remainingCapacity === 0 ? "Session full" : "Assign session"}
-                                                </Button>
-                                            </Stack>
-                                        </Paper>
+                                                    <Stack gap={0} miw={0}>
+                                                        <Text fz={13} fw={650}>
+                                                            {slot.type} - Group {slot.groupNumber}
+                                                        </Text>
+                                                        <Text fz={12}>
+                                                            {slot.day} {slot.startTime}-
+                                                            {slot.endTime} | {slot.room}
+                                                        </Text>
+                                                        <Text fz={12} c="var(--app-text-muted)">
+                                                            Remaining: {slot.remainingCapacity}
+                                                        </Text>
+                                                    </Stack>
+                                                    <Button
+                                                        size="xs"
+                                                        variant="light"
+                                                        disabled={slot.remainingCapacity === 0}
+                                                        onClick={() => void handleAssignSlot(slot)}
+                                                    >
+                                                        Assign
+                                                    </Button>
+                                                </Group>
+                                            </RecordRow>
+                                        ))}
+                                    </Stack>
+                                )
+                            ) : (
+                                <EmptyState
+                                    icon={IconListCheck}
+                                    title="Select a course to view slots"
+                                />
+                            )}
+                        </Panel>
+
+                        <Panel title="Assigned slots">
+                            {schedule.meetings.length === 0 ? (
+                                <EmptyState title="No slots assigned yet" />
+                            ) : (
+                                <Stack gap={8}>
+                                    {schedule.meetings.map((meeting, idx) => (
+                                        <RecordRow key={idx}>
+                                            <Group justify="space-between" wrap="nowrap" gap={8}>
+                                                <Stack gap={0} miw={0}>
+                                                    <Text fz={13} fw={650}>
+                                                        {meeting.courseCode} {meeting.sessionType}
+                                                    </Text>
+                                                    <Text fz={12} c="var(--app-text-muted)">
+                                                        {meeting.day} {meeting.startTime}-
+                                                        {meeting.endTime}
+                                                    </Text>
+                                                </Stack>
+                                                <Group gap="xs" wrap="nowrap">
+                                                    <Button
+                                                        variant="subtle"
+                                                        color="gray"
+                                                        size="xs"
+                                                        onClick={() => {
+                                                            const course = eligibleCourses.find(
+                                                                (entry) =>
+                                                                    entry.courseCode ===
+                                                                    meeting.courseCode,
+                                                            );
+                                                            if (course)
+                                                                void handleSelectCourse(course);
+                                                        }}
+                                                    >
+                                                        Change
+                                                    </Button>
+                                                    <Button
+                                                        variant="subtle"
+                                                        color="red"
+                                                        size="xs"
+                                                        onClick={() => void handleRemoveSlot(idx)}
+                                                        leftSection={<IconTrash size={12} />}
+                                                    >
+                                                        Remove
+                                                    </Button>
+                                                </Group>
+                                            </Group>
+                                        </RecordRow>
                                     ))}
-                                </SimpleGrid>
+                                </Stack>
+                            )}
+                        </Panel>
+                    </Stack>
+                </Grid.Col>
+
+                {/* Right: Validation */}
+                <Grid.Col span={{ base: 12, md: 4 }}>
+                    <Panel
+                        title="Validation"
+                        description="Check the draft for conflicts and missing sessions."
+                        h="100%"
+                    >
+                        <Stack gap={12}>
+                            <Button
+                                variant="filled"
+                                color="brand"
+                                fullWidth
+                                leftSection={<IconCheck size={16} />}
+                                onClick={() => void checkValidation()}
+                            >
+                                Check Issues
+                            </Button>
+                            {validationIssues.map((issue, idx) => (
+                                <Alert
+                                    key={idx}
+                                    color="red"
+                                    variant="light"
+                                    title={issue.type}
+                                    icon={<IconAlertCircle size={16} />}
+                                >
+                                    <Text fz={13}>{issue.message}</Text>
+                                </Alert>
+                            ))}
+                            {validationIssues.length === 0 && !loading && (
+                                <Text fz={13} c="var(--app-text-muted)" ta="center">
+                                    No issues checked yet
+                                </Text>
                             )}
                         </Stack>
-                    </Paper>
+                    </Panel>
                 </Grid.Col>
             </Grid>
 
-            <Paper withBorder p="lg">
-                <Stack gap="lg">
-                    <Group justify="space-between" align="flex-start" gap="md">
-                        <Box>
-                            <Text fw={700}>Assigned sessions</Text>
-                            <Text size="sm" c="dimmed">
-                                Review or remove the sessions currently in this draft.
-                            </Text>
-                        </Box>
-                        <Badge variant="light" color="gray">
-                            {schedule.meetings.length} sessions
-                        </Badge>
-                    </Group>
-                    {schedule.meetings.length === 0 ? (
-                        <Text size="sm" c="dimmed" ta="center" py="lg">
-                            No sessions have been assigned yet.
-                        </Text>
-                    ) : (
-                        <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing="sm">
-                            {schedule.meetings.map((meeting, index) => (
-                                <Paper key={`${meeting.courseCode}-${meeting.sessionType}-${index}`} withBorder p="sm">
-                                    <Group justify="space-between" align="flex-start" wrap="nowrap">
-                                        <Box>
-                                            <Text size="sm" fw={700}>
-                                                {meeting.courseCode} · {meeting.sessionType}
-                                            </Text>
-                                            <Text size="xs" c="dimmed" mt={3}>
-                                                {meeting.day}, {meeting.startTime}–{meeting.endTime}
-                                            </Text>
-                                            <Text size="xs" c="dimmed">{meeting.location}</Text>
-                                        </Box>
-                                        <Button
-                                            variant="subtle"
-                                            color="red"
-                                            size="compact-sm"
-                                            aria-label={`Remove ${meeting.courseCode} ${meeting.sessionType}`}
-                                            leftSection={<IconTrash size={14} />}
-                                            onClick={() => requestRemoveSlot(index)}
-                                        >
-                                            Remove
-                                        </Button>
-                                    </Group>
-                                </Paper>
-                            ))}
-                        </SimpleGrid>
-                    )}
-                </Stack>
-            </Paper>
+            <Panel title="Weekly preview" description="The draft schedule as it stands.">
+                <WeeklyScheduleGrid week={schedule.week} meetings={schedule.meetings} />
+            </Panel>
 
-            <Paper withBorder p="lg">
-                <Stack gap="lg">
-                    <Box>
-                        <Text fw={700}>Weekly preview</Text>
-                        <Text size="sm" c="dimmed">
-                            The live timetable reflects every assigned session.
-                        </Text>
-                    </Box>
-                    <WeeklyScheduleCalendar schedule={schedule} showScheduleMetadata={false} />
-                </Stack>
-            </Paper>
-
-            <Paper withBorder p="lg">
-                <Stack gap="md">
-                    <Group justify="space-between" align="flex-start" gap="md">
-                        <Box>
-                            <Text fw={700}>3. Validate the draft</Text>
-                            <Text size="sm" c="dimmed">
-                                Check the schedule before moving it forward for review.
-                            </Text>
-                        </Box>
-                        <Button
-                            leftSection={<IconCheck size={16} />}
-                            loading={actionLoading === "validate"}
-                            onClick={() => void checkValidation()}
-                        >
-                            Check schedule
-                        </Button>
-                    </Group>
-
-                    {validationChecked && validationIssues.length === 0 && (
-                        <Alert color="green" title="No validation issues" icon={<IconCheck size={18} />}>
-                            This draft is ready for the next step.
-                        </Alert>
-                    )}
-                    {validationIssues.map((issue, index) => (
-                        <Alert
-                            key={`${issue.type}-${index}`}
-                            color="red"
-                            title={issue.type}
-                            icon={<IconAlertCircle size={18} />}
-                        >
-                            {issue.message}
-                        </Alert>
-                    ))}
-                </Stack>
-            </Paper>
-
-            <Modal
-                opened={isRemoving}
-                onClose={() => {
-                    if (actionLoading !== "remove") {
-                        setIsRemoving(false);
-                        setSlotToRemove(null);
-                    }
-                }}
-                title="Remove assigned session?"
-                closeOnClickOutside={actionLoading !== "remove"}
-                closeOnEscape={actionLoading !== "remove"}
-            >
-                <Stack gap="lg">
-                    <Text size="sm">
-                        The session will be removed from this draft. You can assign it again later.
-                    </Text>
-                    <Group justify="flex-end">
-                        <Button
-                            variant="default"
-                            disabled={actionLoading === "remove"}
-                            onClick={() => {
-                                setIsRemoving(false);
-                                setSlotToRemove(null);
-                            }}
-                        >
-                            Keep session
-                        </Button>
-                        <Button
-                            color="red"
-                            loading={actionLoading === "remove"}
-                            onClick={() => void confirmRemoveSlot()}
-                        >
-                            Remove session
-                        </Button>
-                    </Group>
-                </Stack>
+            <Modal opened={isRemoving} onClose={() => setIsRemoving(false)} title="Confirm Removal">
+                <Text size="sm" mb="md">
+                    Are you sure you want to remove this slot? This action cannot be undone.
+                </Text>
+                <Group justify="flex-end">
+                    <Button variant="default" onClick={() => setIsRemoving(false)}>
+                        Cancel
+                    </Button>
+                    <Button color="red" onClick={() => void confirmRemoveSlot()}>
+                        Remove
+                    </Button>
+                </Group>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

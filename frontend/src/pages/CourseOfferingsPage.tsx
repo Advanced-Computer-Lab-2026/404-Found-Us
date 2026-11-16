@@ -1,24 +1,30 @@
 import { useEffect, useState } from "react";
 import {
-    Paper,
     Text,
     Group,
     Button,
     Table,
     Badge,
     Checkbox,
-    Loader,
-    Alert,
-    Stack,
-    Box,
-    Divider,
     Pagination,
     Select,
+    SimpleGrid,
+    VisuallyHidden,
 } from "@mantine/core";
-import { IconPlus, IconEye, IconRefresh, IconBook, IconFilter } from "@tabler/icons-react";
+import { IconPlus, IconEye, IconBook } from "@tabler/icons-react";
 import { getOfferings, type CourseOffering } from "../api/offerings";
 import { useNavigate } from "react-router";
-import { AppHeader } from "../components/AppHeader";
+import {
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    Panel,
+    PageStack,
+    RowAction,
+    TableFrame,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 import { listCourses, type Course } from "../api/courses";
 import { listTerms, type Term } from "../api/terms";
 import { DuplicateOfferingsModal } from "../components/offerings/DuplicateOfferingsModal";
@@ -34,7 +40,6 @@ export default function CourseOfferingsPage() {
     const [offerings, setOfferings] = useState<CourseOffering[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [referenceError, setReferenceError] = useState<string | null>(null);
     const [isPublishedOnly, setIsPublishedOnly] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
     const [courses, setCourses] = useState<Course[]>([]);
@@ -60,9 +65,7 @@ export default function CourseOfferingsPage() {
                 }
             })
             .catch((err: unknown) => {
-                setReferenceError(
-                    err instanceof Error ? err.message : "The course catalogue could not be loaded.",
-                );
+                console.error("Failed to load course catalogue:", err);
             });
 
         return () => {
@@ -73,11 +76,7 @@ export default function CourseOfferingsPage() {
     useEffect(() => {
         listTerms()
             .then(setTerms)
-            .catch((err: unknown) =>
-                setReferenceError(
-                    err instanceof Error ? err.message : "Academic term filters could not be loaded.",
-                ),
-            );
+            .catch((err: unknown) => console.error("Failed to load academic terms:", err));
     }, []);
 
     useEffect(() => {
@@ -125,389 +124,192 @@ export default function CourseOfferingsPage() {
         setRefreshKey((key) => key + 1);
     };
 
-    /* -------------------- LOADING -------------------- */
-
-    if (loading) {
-        return (
-            <Stack gap={24} style={{ flex: 1 }}>
-                <AppHeader title="Course Offerings" subtitle="" />
-                <Paper
-                    withBorder
-                    radius="lg"
-                    p={40}
-                    style={{
-                        display: "flex",
-                        justifyContent: "center",
-                        alignItems: "center",
-                    }}
-                >
-                    <Stack align="center" gap="sm">
-                        <Loader size="md" />
-                        <Text size="sm" c="dimmed">
-                            Loading course offerings...
-                        </Text>
-                    </Stack>
-                </Paper>
-            </Stack>
-        );
-    }
-
-    /* -------------------- ERROR -------------------- */
-
-    if (error) {
-        return (
-            <Stack gap={24} style={{ flex: 1 }}>
-                <AppHeader
-                    title="Course Offerings"
-                    subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
-                />
-
-                <Alert color="red" title="Unable to load course offerings">
-                    {error}
-                </Alert>
-
-                <Button
-                    variant="light"
-                    leftSection={<IconRefresh size={16} />}
-                    onClick={refreshOfferings}
-                    w="fit-content"
-                >
-                    Retry
-                </Button>
-            </Stack>
-        );
-    }
+    const hasFilters = isPublishedOnly || termId !== null;
+    const termName = (id: string) => terms.find((term) => term._id === id)?.name ?? "—";
 
     /* -------------------- MAIN PAGE -------------------- */
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            {/* PAGE HEADER */}
-            <AppHeader
-                title="Course Offerings"
-                subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
-            />
+        <PageStack>
+            <FilterPanel
+                active={hasFilters}
+                onClear={() => {
+                    setLoading(true);
+                    setPage(1);
+                    setIsPublishedOnly(false);
+                    setTermId(null);
+                }}
+            >
+                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={12}>
+                    <Select
+                        label="Academic term"
+                        placeholder="All academic terms"
+                        clearable
+                        searchable
+                        data={terms.map((term) => ({ value: term._id, label: term.name }))}
+                        value={termId}
+                        onChange={(value) => {
+                            setLoading(true);
+                            setPage(1);
+                            setTermId(value);
+                        }}
+                        nothingFoundMessage="No academic terms found"
+                    />
+                    <Checkbox
+                        label="Published only"
+                        checked={isPublishedOnly}
+                        onChange={(event) => {
+                            setLoading(true);
+                            setPage(1);
+                            setIsPublishedOnly(event.currentTarget.checked);
+                        }}
+                        style={{ alignSelf: "end" }}
+                        mb={10}
+                    />
+                </SimpleGrid>
+            </FilterPanel>
 
-            {referenceError && (
-                <Alert
-                    color="orange"
-                    title="Some filters are unavailable"
-                    withCloseButton
-                    onClose={() => setReferenceError(null)}
-                >
-                    Course offerings are still available. {referenceError}
-                </Alert>
-            )}
-
-            {/* FILTER TOOLBAR */}
-            <Paper withBorder radius="lg" px="lg" py="md">
-                <Group justify="space-between" align="center" wrap="nowrap">
-                    <Group gap="lg" wrap="nowrap">
-                        <Box>
-                            <Text size="sm" fw={600}>
-                                Course offerings
-                            </Text>
-
-                            <Text size="xs" c="dimmed">
-                                {offerings.length}{" "}
-                                {offerings.length === 1 ? "offering" : "offerings"} found
-                            </Text>
-                        </Box>
-
-                        <Divider orientation="vertical" />
-
-                        <Checkbox
-                            label="Published only"
-                            checked={isPublishedOnly}
-                            onChange={(event) => {
-                                setLoading(true);
-                                setPage(1);
-                                setIsPublishedOnly(event.currentTarget.checked);
-                            }}
-                        />
-
-                        <Select
-                            placeholder="Filter by academic term"
-                            aria-label="Academic term"
-                            leftSection={<IconFilter size={16} />}
-                            clearable
-                            searchable
-                            data={terms.map((term) => ({ value: term._id, label: term.name }))}
-                            value={termId}
-                            onChange={(value) => {
-                                setLoading(true);
-                                setPage(1);
-                                setTermId(value);
-                            }}
-                            w={220}
-                            nothingFoundMessage="No academic terms found"
-                        />
-                    </Group>
-
-                    <Group gap="sm" wrap="nowrap">
+            <Panel
+                flush
+                title="Course offerings"
+                description={
+                    loading || error
+                        ? undefined
+                        : `${offerings.length} ${offerings.length === 1 ? "offering" : "offerings"}`
+                }
+                actions={
+                    <>
                         {isAdmin && <DuplicateOfferingsModal onCompleted={refreshAfterDuplicate} />}
                         <Button
-                            leftSection={<IconPlus size={17} />}
+                            color="brand"
+                            leftSection={<IconPlus size={16} />}
                             onClick={() => navigate("/course-offerings/new")}
-                            radius="md"
                         >
                             Create Offering
                         </Button>
-                    </Group>
-                </Group>
-            </Paper>
-
-            {/* OFFERINGS TABLE / EMPTY STATE */}
-            <Paper
-                withBorder
-                radius="lg"
-                style={{
-                    overflow: "hidden",
-                }}
+                    </>
+                }
             >
-                {offerings.length === 0 ? (
-                    /* EMPTY STATE */
-                    <Box
-                        py={32}
-                        px="xl"
-                        style={{
-                            display: "flex",
-                            justifyContent: "center",
-                            alignItems: "center",
-                        }}
-                    >
-                        <Stack align="center" gap="sm" maw={420} ta="center">
-                            <Box
-                                style={{
-                                    width: 48,
-                                    height: 48,
-                                    borderRadius: 14,
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    background: "var(--mantine-color-gray-1)",
-                                }}
-                            >
-                                <IconBook
-                                    size={24}
-                                    stroke={1.5}
-                                    color="var(--mantine-color-gray-6)"
-                                />
-                            </Box>
-
-                            <Text fw={600} size="lg">
-                                No course offerings found
-                            </Text>
-
-                            <Text size="sm" c="dimmed">
-                                {isPublishedOnly
-                                    ? "There are no published offerings for the current term."
-                                    : "Create a course offering to start managing its scheduled slots."}
-                            </Text>
-
-                            {!isPublishedOnly && (
-                                <Button
-                                    mt="sm"
-                                    leftSection={<IconPlus size={16} />}
-                                    onClick={() => navigate("/course-offerings/new")}
-                                    radius="md"
-                                >
-                                    Create Offering
-                                </Button>
-                            )}
-                        </Stack>
-                    </Box>
+                {loading ? (
+                    <LoadingState label="Loading course offerings…" />
+                ) : error ? (
+                    <ErrorState message={error} onRetry={refreshOfferings} />
+                ) : offerings.length === 0 ? (
+                    <EmptyState
+                        icon={IconBook}
+                        title="No course offerings found"
+                        description={
+                            isPublishedOnly
+                                ? "There are no published offerings for the current term."
+                                : "Create a course offering to start managing its scheduled slots."
+                        }
+                    />
                 ) : (
-                    /* TABLE */
                     <>
-                        <Box
-                            style={{
-                                overflowX: "auto",
-                            }}
-                        >
-                            <Table
-                                verticalSpacing="md"
-                                horizontalSpacing="lg"
-                                highlightOnHover
-                                style={{
-                                    minWidth: 1_050,
-                                    tableLayout: "fixed",
-                                }}
-                            >
-                                <colgroup>
-                                    <col
-                                        style={{
-                                            width: "25%",
-                                        }}
-                                    />
-
-                                    <col
-                                        style={{
-                                            width: "18%",
-                                        }}
-                                    />
-
-                                    <col
-                                        style={{
-                                            width: "12%",
-                                        }}
-                                    />
-
-                                    <col
-                                        style={{
-                                            width: "18%",
-                                        }}
-                                    />
-
-                                    <col
-                                        style={{
-                                            width: "10%",
-                                        }}
-                                    />
-
-                                    <col
-                                        style={{
-                                            width: "17%",
-                                        }}
-                                    />
-                                </colgroup>
-
+                        <TableFrame>
+                            <Table className="ui-table" highlightOnHover miw={720}>
                                 <Table.Thead>
                                     <Table.Tr>
-                                        <Table.Th>Course</Table.Th>
-
+                                        <Table.Th pl={20}>Course</Table.Th>
                                         <Table.Th>Academic term</Table.Th>
-
-                                        <Table.Th ta="center">Status</Table.Th>
-
-                                        <Table.Th ta="center">Eligible major</Table.Th>
-
-                                        <Table.Th ta="center" style={{ whiteSpace: "nowrap" }}>
-                                            Scheduled Slots
+                                        <Table.Th>Status</Table.Th>
+                                        <Table.Th>Eligible majors</Table.Th>
+                                        <Table.Th ta="right">Slots</Table.Th>
+                                        <Table.Th className="ui-actions-cell" pr={20}>
+                                            <VisuallyHidden>Actions</VisuallyHidden>
                                         </Table.Th>
-
-                                        <Table.Th ta="center">Actions</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
 
                                 <Table.Tbody>
-                                    {paginatedOfferings.map((offering) => (
-                                        <Table.Tr key={offering._id}>
-                                            {/* COURSE */}
-                                            <Table.Td style={{ verticalAlign: "middle" }}>
-                                                {(() => {
-                                                    const course = courses.find(
-                                                        (item) => item._id === offering.course,
-                                                    );
+                                    {paginatedOfferings.map((offering) => {
+                                        const course = courses.find(
+                                            (item) => item._id === offering.course,
+                                        );
+                                        const majors = [
+                                            ...new Set(
+                                                offering.eligibleGroups.map(([major]) => major),
+                                            ),
+                                        ];
+                                        return (
+                                            <Table.Tr key={offering._id}>
+                                                <Table.Td pl={20}>
+                                                    <Text size="sm" fw={600} className="ui-nowrap">
+                                                        {course?.courseCode ?? "Course unavailable"}
+                                                    </Text>
+                                                    <Text size="xs" c="dimmed" truncate maw={280}>
+                                                        {course?.courseName ?? ""}
+                                                    </Text>
+                                                </Table.Td>
 
-                                                    return (
-                                                        <Stack gap={2}>
-                                                            <Text size="sm" fw={600}>
-                                                                {course?.courseCode ??
-                                                                    "Course unavailable"}
-                                                            </Text>
+                                                <Table.Td className="ui-nowrap">
+                                                    {termName(offering.term)}
+                                                </Table.Td>
 
-                                                            <Text size="xs" c="dimmed">
-                                                                {course?.courseName ?? ""}
-                                                            </Text>
-                                                        </Stack>
-                                                    );
-                                                })()}
-                                            </Table.Td>
+                                                <Table.Td>
+                                                    <Badge
+                                                        variant="light"
+                                                        color={statusColor(
+                                                            offering.isPublished
+                                                                ? "Published"
+                                                                : "Draft",
+                                                        )}
+                                                    >
+                                                        {offering.isPublished
+                                                            ? "Published"
+                                                            : "Draft"}
+                                                    </Badge>
+                                                </Table.Td>
 
-                                            {/* ACADEMIC TERM */}
-                                            <Table.Td style={{ verticalAlign: "middle" }}>
-                                                <Text size="sm">
-                                                    {terms.find(
-                                                        (term) => term._id === offering.term,
-                                                    )?.name ?? "—"}
-                                                </Text>
-                                            </Table.Td>
+                                                <Table.Td>
+                                                    <Group gap={4} wrap="nowrap">
+                                                        {majors.map((major) => (
+                                                            <Badge
+                                                                key={major}
+                                                                variant="light"
+                                                                color="gray"
+                                                            >
+                                                                {major}
+                                                            </Badge>
+                                                        ))}
+                                                    </Group>
+                                                </Table.Td>
 
-                                            {/* STATUS */}
-                                            <Table.Td
-                                                ta="center"
-                                                style={{ verticalAlign: "middle" }}
-                                            >
-                                                <Badge
-                                                    variant="light"
-                                                    color={offering.isPublished ? "green" : "gray"}
-                                                    radius="sm"
-                                                >
-                                                    {offering.isPublished ? "Published" : "Draft"}
-                                                </Badge>
-                                            </Table.Td>
-
-                                            {/* ELIGIBLE MAJORS */}
-                                            <Table.Td style={{ verticalAlign: "middle" }}>
-                                                <Group gap={4} justify="center" wrap="wrap">
-                                                    {[
-                                                        ...new Set(
-                                                            offering.eligibleGroups.map(
-                                                                ([major]) => major,
-                                                            ),
-                                                        ),
-                                                    ].map((major) => (
-                                                        <Badge
-                                                            key={major}
-                                                            variant="light"
-                                                            color="blue"
-                                                        >
-                                                            {major}
-                                                        </Badge>
-                                                    ))}
-                                                </Group>
-                                            </Table.Td>
-
-                                            {/* SLOTS */}
-                                            <Table.Td
-                                                ta="center"
-                                                style={{ verticalAlign: "middle" }}
-                                            >
-                                                <Text size="sm" fw={500}>
+                                                <Table.Td ta="right">
                                                     {offering.slots.length}
-                                                </Text>
-                                            </Table.Td>
+                                                </Table.Td>
 
-                                            {/* ACTIONS */}
-                                            <Table.Td
-                                                ta="center"
-                                                style={{ verticalAlign: "middle" }}
-                                            >
-                                                <Button
-                                                    variant="light"
-                                                    size="sm"
-                                                    leftSection={<IconEye size={16} />}
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/course-offerings/${offering._id}`,
-                                                        )
-                                                    }
-                                                >
-                                                    View details
-                                                </Button>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
+                                                <Table.Td className="ui-actions-cell" pr={20}>
+                                                    <RowAction
+                                                        leftSection={<IconEye size={14} />}
+                                                        onClick={() =>
+                                                            navigate(
+                                                                `/course-offerings/${offering._id}`,
+                                                            )
+                                                        }
+                                                    >
+                                                        View details
+                                                    </RowAction>
+                                                </Table.Td>
+                                            </Table.Tr>
+                                        );
+                                    })}
                                 </Table.Tbody>
                             </Table>
-                        </Box>
+                        </TableFrame>
 
                         {offerings.length > OFFERINGS_PER_PAGE && (
-                            <Group
-                                justify="center"
-                                p="md"
-                                style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
-                            >
-                            <Text size="sm" c="dimmed">
-                                Showing {showingOfferingsFrom}–{showingOfferingsTo} of {offerings.length}
-                            </Text>
+                            <Group justify="space-between" px={20} py={12} gap={12} wrap="wrap">
+                                <Text size="sm" c="dimmed">
+                                    Showing {showingOfferingsFrom}–{showingOfferingsTo} of{" "}
+                                    {offerings.length}
+                                </Text>
                                 <Pagination total={totalPages} value={page} onChange={setPage} />
                             </Group>
                         )}
                     </>
                 )}
-            </Paper>
-        </Stack>
+            </Panel>
+        </PageStack>
     );
 }

@@ -1,44 +1,40 @@
-import {
-    useCallback,
-    useEffect,
-    useLayoutEffect,
-    useMemo,
-    useRef,
-    useState,
-} from "react";
-
-import type { CSSProperties } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { useNavigate } from "react-router";
 
 import {
-    Alert,
+    Avatar,
     Badge,
     Box,
     Button,
-    CloseButton,
-    Flex,
     Group,
-    Loader,
     Pagination,
-    Paper,
     Select,
-    Stack,
+    SimpleGrid,
+    Table,
+    Tabs,
     Text,
     TextInput,
 } from "@mantine/core";
 
 import {
-    IconAdjustmentsHorizontal,
     IconAlertCircle,
-    IconCheck,
-    IconChevronDown,
     IconChevronRight,
     IconCircleCheck,
     IconSearch,
+    IconUsers,
 } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    PageStack,
+    Panel,
+    StatStrip,
+    TableFrame,
+} from "../components/ui";
 
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -50,6 +46,7 @@ import {
     type AdvisingStudent,
     type AdvisingStudentDetails,
 } from "../api/advisors.ts";
+import { statusColor } from "../components/ui/status.ts";
 
 interface StudentRowData extends AdvisingStudent {
     major?: AdvisingStudentDetails["major"];
@@ -64,24 +61,17 @@ type StudentScope = "mine" | "all";
 // the { id, ... } its type declares, so accept either.
 function advisorIdOf(student: StudentRowData): string | undefined {
     const advisor = student.assignedAdvisor as
-        | (StudentRowData["assignedAdvisor"] & { _id?: string })
-        | null;
+        (StudentRowData["assignedAdvisor"] & { _id?: string }) | null;
     return advisor?.id ?? advisor?._id;
 }
-
-/*
- * Shared columns for BOTH the header and student rows.
- */
-const studentTableColumns =
-    "minmax(220px, 2fr) 110px 130px minmax(130px, 1.2fr) minmax(140px, 1.1fr) 250px 110px 24px";
 
 /*
  * Rows and the header have fixed heights, so the number of rows that fit
  * on screen can be worked out before they render and never jumps around.
  */
-const HEADER_HEIGHT = 48;
-const ROW_HEIGHT = 78;
-// Room kept under the table for the pager, the card padding and the page margin.
+const HEADER_HEIGHT = 40;
+const ROW_HEIGHT = 68;
+// Room kept under the table for the pager, the panel padding and the page margin.
 const FOOTER_RESERVE = 112;
 const MIN_ROWS = 3;
 
@@ -110,16 +100,10 @@ export function AdvisingStudentsPage() {
     const [search, setSearch] = useState("");
     const [advisor, setAdvisor] = useState<string | null>(null);
     const [major, setMajor] = useState<string | null>(null);
-    const [advisingReason, setAdvisingReason] = useState<string | null>(
-        null,
-    );
-    const [scheduleStatus, setScheduleStatus] = useState<string | null>(
-        null,
-    );
+    const [advisingReason, setAdvisingReason] = useState<string | null>(null);
+    const [scheduleStatus, setScheduleStatus] = useState<string | null>(null);
 
-    const [pendingRequestType, setPendingRequestType] = useState<
-        string | null
-    >(null);
+    const [pendingRequestType, setPendingRequestType] = useState<string | null>(null);
 
     // Every advisor from the backend, so the Advisor dropdown stays stable
     // even after the list is filtered down.
@@ -138,8 +122,7 @@ export function AdvisingStudentsPage() {
             const table = tableRef.current;
             if (!table) return;
             const tableTop = table.getBoundingClientRect().top + window.scrollY;
-            const available =
-                window.innerHeight - tableTop - HEADER_HEIGHT - FOOTER_RESERVE;
+            const available = window.innerHeight - tableTop - HEADER_HEIGHT - FOOTER_RESERVE;
             setFitRows(Math.max(MIN_ROWS, Math.floor(available / ROW_HEIGHT)));
         }
 
@@ -191,10 +174,7 @@ export function AdvisingStudentsPage() {
             const data = await getAdvisingStudents({
                 search: search.trim() || undefined,
                 advisor: advisor || undefined,
-                major:
-                    major === "CS" || major === "DMET"
-                        ? major
-                        : undefined,
+                major: major === "CS" || major === "DMET" ? major : undefined,
                 advisingReason: advisingReason || undefined,
                 scheduleStatus: scheduleStatus || undefined,
                 pendingRequestType: pendingRequestType || undefined,
@@ -203,9 +183,7 @@ export function AdvisingStudentsPage() {
             const enrichedStudents = await Promise.all(
                 data.map(async (student): Promise<StudentRowData> => {
                     try {
-                        const details = await getAdvisingStudent(
-                            student.studentId,
-                        );
+                        const details = await getAdvisingStudent(student.studentId);
 
                         return {
                             ...student,
@@ -221,22 +199,11 @@ export function AdvisingStudentsPage() {
 
             setStudents(enrichedStudents);
         } catch (err) {
-            setError(
-                err instanceof Error
-                    ? err.message
-                    : "Failed to load advising students.",
-            );
+            setError(err instanceof Error ? err.message : "Failed to load advising students.");
         } finally {
             setLoading(false);
         }
-    }, [
-        search,
-        advisor,
-        major,
-        advisingReason,
-        scheduleStatus,
-        pendingRequestType,
-    ]);
+    }, [search, advisor, major, advisingReason, scheduleStatus, pendingRequestType]);
 
     useEffect(() => {
         const timeout = window.setTimeout(() => {
@@ -249,19 +216,13 @@ export function AdvisingStudentsPage() {
     const advisorOptions = useMemo(() => {
         return advisors.map((advisor) => ({
             value: advisor.id,
-            label:
-                advisor.id === myId
-                    ? `Me (${advisor.fullName})`
-                    : advisor.fullName,
+            label: advisor.id === myId ? `Me (${advisor.fullName})` : advisor.fullName,
         }));
     }, [advisors, myId]);
 
     /* My students / all students + pagination */
     const myStudents = useMemo(
-        () =>
-            myId
-                ? students.filter((student) => advisorIdOf(student) === myId)
-                : [],
+        () => (myId ? students.filter((student) => advisorIdOf(student) === myId) : []),
         [students, myId],
     );
     const quickFilteredStudents = scope === "mine" ? myStudents : students;
@@ -273,16 +234,11 @@ export function AdvisingStudentsPage() {
     const currentPage = Math.min(page, totalPages);
 
     const pageStudents = useMemo(
-        () =>
-            quickFilteredStudents.slice(
-                (currentPage - 1) * perPage,
-                currentPage * perPage,
-            ),
+        () => quickFilteredStudents.slice((currentPage - 1) * perPage, currentPage * perPage),
         [quickFilteredStudents, currentPage, perPage],
     );
 
-    const showingFrom =
-        totalRows === 0 ? 0 : (currentPage - 1) * perPage + 1;
+    const showingFrom = totalRows === 0 ? 0 : (currentPage - 1) * perPage + 1;
     const showingTo = Math.min(currentPage * perPage, totalRows);
 
     function clearFilters() {
@@ -304,292 +260,194 @@ export function AdvisingStudentsPage() {
         pendingRequestType !== null ||
         scope !== "mine";
 
+    const blockedCount = students.filter((student) => student.blockingStep).length;
+
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Advising Students"
-                subtitle="View and manage students assigned to you and their advising workflow"
+        <PageStack>
+            <StatStrip
+                items={[
+                    { label: "My students", value: myStudents.length, tone: "brand" },
+                    { label: "All students", value: students.length, tone: "gray" },
+                    {
+                        label: "With a blocking step",
+                        value: blockedCount,
+                        tone: blockedCount > 0 ? "red" : "gray",
+                    },
+                ]}
             />
 
-            {/* Filters + table + pagination, all in one card */}
-            <Paper
-                bg="var(--app-surface)"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{
-                    borderColor: "var(--mantine-color-gray-1)",
-                }}
+            <FilterPanel
+                description="Narrow the list by student, advisor, major or workflow state."
+                active={hasFilters}
+                onClear={clearFilters}
             >
-                <Stack gap={18}>
-                    {/* Search + selects */}
-                    <Flex gap={12} wrap="wrap" align="stretch">
-                        <Box flex="1.6 1 240px">
-                            <TextInput
-                                placeholder="Search by student ID, name or email"
-                                leftSection={
-                                    <IconSearch size={18} />
-                                }
-                                value={search}
-                                onChange={(event) =>
-                                    setSearch(
-                                        event.currentTarget.value,
-                                    )
-                                }
-                                radius={14}
-                                styles={{
-                                    input: {
-                                        height: 62,
-                                        borderColor:
-                                            "var(--mantine-color-gray-3)",
-                                    },
-                                }}
-                            />
-                        </Box>
+                <TextInput
+                    aria-label="Search students"
+                    placeholder="Search by student ID, name or email"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                />
 
-                        <FilterSelect
-                            label="Advisor"
-                            placeholder="All advisors"
-                            data={advisorOptions}
-                            value={advisor}
-                            onChange={setAdvisor}
-                            searchable
-                        />
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 5 }} spacing={12}>
+                    <FilterSelect
+                        label="Advisor"
+                        placeholder="All advisors"
+                        data={advisorOptions}
+                        value={advisor}
+                        onChange={setAdvisor}
+                        searchable
+                    />
 
-                        <FilterSelect
-                            label="Major"
-                            placeholder="All majors"
-                            data={[
-                                {
-                                    value: "CS",
-                                    label: "Computer Science",
-                                },
-                                {
-                                    value: "DMET",
-                                    label: "Digital Media Engineering",
-                                },
-                            ]}
-                            value={major}
-                            onChange={setMajor}
-                        />
+                    <FilterSelect
+                        label="Major"
+                        placeholder="All majors"
+                        data={[
+                            { value: "CS", label: "Computer Science" },
+                            { value: "DMET", label: "Digital Media Engineering" },
+                        ]}
+                        value={major}
+                        onChange={setMajor}
+                    />
 
-                        <FilterSelect
-                            label="Advising Reason"
-                            placeholder="All reasons"
-                            data={[
-                                {
-                                    value: "Probation",
-                                    label: "Probation",
-                                },
-                                {
-                                    value: "Unattended courses",
-                                    label: "Unattended courses",
-                                },
-                                {
-                                    value: "Failed courses",
-                                    label: "Failed courses",
-                                },
-                                {
-                                    value: "Transfer",
-                                    label: "Transfer",
-                                },
-                            ]}
-                            value={advisingReason}
-                            onChange={setAdvisingReason}
-                        />
+                    <FilterSelect
+                        label="Advising reason"
+                        placeholder="All reasons"
+                        data={[
+                            { value: "Probation", label: "Probation" },
+                            { value: "Unattended courses", label: "Unattended courses" },
+                            { value: "Failed courses", label: "Failed courses" },
+                            { value: "Transfer", label: "Transfer" },
+                        ]}
+                        value={advisingReason}
+                        onChange={setAdvisingReason}
+                    />
 
-                        <FilterSelect
-                            label="Schedule Status"
-                            placeholder="All statuses"
-                            
-                            data={[
-                            {
-                                value: "Draft",
-                                label: "Draft",
-                            },
+                    <FilterSelect
+                        label="Schedule status"
+                        placeholder="All statuses"
+                        data={[
+                            { value: "Draft", label: "Draft" },
                             {
                                 value: "Ready for Student Review",
                                 label: "Ready for Student Review",
                             },
-                            {
-                                value: "Processed",
-                                label: "Processed",
-                            },
+                            { value: "Processed", label: "Processed" },
                         ]}
+                        value={scheduleStatus}
+                        onChange={setScheduleStatus}
+                    />
 
-                            value={scheduleStatus}
-                            onChange={setScheduleStatus}
-                        />
+                    <FilterSelect
+                        label="Pending request"
+                        placeholder="All types"
+                        data={PENDING_REQUEST_TYPES}
+                        value={pendingRequestType}
+                        onChange={setPendingRequestType}
+                    />
+                </SimpleGrid>
+            </FilterPanel>
 
-                        <FilterSelect
-                            label="Pending Request"
-                            placeholder="All types"
-                            data={PENDING_REQUEST_TYPES}
-                            value={pendingRequestType}
-                            onChange={setPendingRequestType}
-                        />
-                    </Flex>
+            <Panel
+                flush
+                title="Advising students"
+                description={`Showing ${showingFrom}\u2013${showingTo} of ${totalRows}`}
+            >
+                <Tabs
+                    value={scope}
+                    onChange={(value) => setScope(value === "all" ? "all" : "mine")}
+                    color="brand"
+                >
+                    <Tabs.List px={20} style={{ borderBottom: 0 }}>
+                        <Tabs.Tab value="mine">My students</Tabs.Tab>
+                        <Tabs.Tab value="all">All students</Tabs.Tab>
+                    </Tabs.List>
+                </Tabs>
 
-                    {/* My students / all students + clear filters */}
-                    <Flex
-                        justify="space-between"
-                        align="flex-start"
-                        gap={12}
-                        wrap="wrap"
-                    >
-                        <Group gap={10}>
-                            <FilterPill
-                                label={`My students (${myStudents.length})`}
-                                active={scope === "mine"}
-                                onClick={() => setScope("mine")}
+                <Box ref={tableRef}>
+                    {loading && <LoadingState label="Loading students…" />}
+
+                    {error && !loading && (
+                        <Box px={20} pb={16}>
+                            <ErrorState
+                                message={`Unable to load students. ${error}`}
+                                onRetry={() => void loadStudents()}
                             />
-                            <FilterPill
-                                label={`All students (${students.length})`}
-                                active={scope === "all"}
-                                onClick={() => setScope("all")}
-                            />
-                        </Group>
+                        </Box>
+                    )}
 
-                        <Stack gap={10} align="flex-end">
-                            {hasFilters && (
-                                <Button
-                                    variant="default"
-                                    radius="md"
-                                    size="md"
-                                    leftSection={
-                                        <IconAdjustmentsHorizontal
-                                            size={18}
-                                        />
-                                    }
-                                    onClick={clearFilters}
-                                    styles={{
-                                        root: {
-                                            fontWeight: 400,
-                                            borderColor:
-                                                "var(--mantine-color-gray-3)",
-                                        },
-                                    }}
-                                >
-                                    Clear filters
-                                </Button>
-                            )}
-
-                            <Text fz={14} c="dimmed">
-                                Showing {showingFrom}–{showingTo} of{" "}
-                                {totalRows}
-                            </Text>
-                        </Stack>
-                    </Flex>
-
-                    {/* Inner table */}
-                    <Box
-                        ref={tableRef}
-                        style={{
-                            border: "1px solid var(--mantine-color-gray-2)",
-                            borderRadius: 18,
-                            overflow: "hidden",
-                        }}
-                    >
-                        {loading && (
-                            <Box ta="center" py={50}>
-                                <Loader color="brand" />
-                            </Box>
-                        )}
-
-                        {error && !loading && (
-                            <Box p="lg">
-                                <Alert
-                                    icon={
-                                        <IconAlertCircle
-                                            size={18}
-                                        />
-                                    }
-                                    color="red"
-                                    title="Unable to load students"
-                                >
-                                    {error}
-                                </Alert>
-                            </Box>
-                        )}
-
-                        {!loading &&
-                            !error &&
-                            pageStudents.length === 0 && (
-                                <Box ta="center" py={50}>
-                                    <Text c="dimmed">
-                                        No advising students match
-                                        your filters.
-                                    </Text>
-                                </Box>
-                            )}
-
-                        {!loading &&
-                            !error &&
-                            pageStudents.length > 0 && (
-                                <Box>
-                                    <StudentsTableHeader />
-
-                                    <Stack gap={0}>
-                                        {pageStudents.map(
-                                            (student, index) => (
-                                                <StudentRow
-                                                    key={
-                                                        student.studentId
-                                                    }
-                                                    student={
-                                                        student
-                                                    }
-                                                    last={
-                                                        index ===
-                                                        pageStudents.length -
-                                                            1
-                                                    }
-                                                    onClick={() =>
-                                                        navigate(
-                                                            `/advising-students/${encodeURIComponent(
-                                                                student.studentId,
-                                                            )}`,
-                                                        )
-                                                    }
-                                                />
-                                            ),
-                                        )}
-                                    </Stack>
-                                </Box>
-                            )}
-                    </Box>
-
-                    {/* Footer: pagination */}
-                    <Flex
-                        justify="flex-end"
-                        align="center"
-                        gap={12}
-                        wrap="wrap"
-                    >
-                        <Pagination
-                            value={currentPage}
-                            onChange={(value) =>
-                                setPageState({
-                                    key: filterKey,
-                                    page: value,
-                                })
+                    {!loading && !error && pageStudents.length === 0 && (
+                        <EmptyState
+                            icon={IconUsers}
+                            title="No advising students match"
+                            description={
+                                hasFilters
+                                    ? "Try a different search or clear the filters."
+                                    : "There are no advising students to show yet."
                             }
-                            total={totalPages}
-                            siblings={1}
-                            boundaries={1}
-                            radius="md"
-                            color="brand"
-                            size="md"
+                            action={
+                                hasFilters ? (
+                                    <Button variant="default" onClick={clearFilters}>
+                                        Clear filters
+                                    </Button>
+                                ) : undefined
+                            }
                         />
-                    </Flex>
-                </Stack>
-            </Paper>
-        </Stack>
+                    )}
+
+                    {!loading && !error && pageStudents.length > 0 && (
+                        <TableFrame>
+                            <Table highlightOnHover style={{ minWidth: 1040 }}>
+                                <Table.Thead>
+                                    <Table.Tr style={{ height: HEADER_HEIGHT }}>
+                                        <Table.Th pl={20}>Student</Table.Th>
+                                        <Table.Th>ID</Table.Th>
+                                        <Table.Th>Major · Sem</Table.Th>
+                                        <Table.Th>Advising reason</Table.Th>
+                                        <Table.Th>Advisor</Table.Th>
+                                        <Table.Th>Workflow status</Table.Th>
+                                        <Table.Th>Updated</Table.Th>
+                                        <Table.Th w={40} />
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {pageStudents.map((student) => (
+                                        <StudentRow
+                                            key={student.studentId}
+                                            student={student}
+                                            onOpen={() =>
+                                                navigate(
+                                                    `/advising-students/${encodeURIComponent(
+                                                        student.studentId,
+                                                    )}`,
+                                                )
+                                            }
+                                        />
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </TableFrame>
+                    )}
+                </Box>
+
+                <Group justify="flex-end" px={20} py={12} gap={12} wrap="wrap">
+                    <Pagination
+                        value={currentPage}
+                        onChange={(value) => setPageState({ key: filterKey, page: value })}
+                        total={totalPages}
+                        siblings={1}
+                        boundaries={1}
+                        radius="md"
+                        color="brand"
+                    />
+                </Group>
+            </Panel>
+        </PageStack>
     );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Filter select (label on top, value below, inside one bordered box)         */
+/* Filter select                                                              */
 /* -------------------------------------------------------------------------- */
 
 function FilterSelect({
@@ -608,160 +466,23 @@ function FilterSelect({
     searchable?: boolean;
 }) {
     return (
-        <Box
-            flex="1 1 160px"
-            px={16}
-            py={9}
-            bg="var(--app-surface)"
-            style={{
-                border: "1px solid var(--mantine-color-gray-3)",
-                borderRadius: 14,
-            }}
-        >
-            <Text fz={12} c="dimmed" lh={1.3}>
-                {label}
-            </Text>
-
-            <Select
-                variant="unstyled"
-                size="sm"
-                placeholder={placeholder}
-                data={data}
-                value={value}
-                onChange={onChange}
-                searchable={searchable}
-                allowDeselect
-                rightSection={
-                    value ? (
-                        <CloseButton
-                            size="sm"
-                            variant="transparent"
-                            aria-label={`Clear ${label}`}
-                            onMouseDown={(event) =>
-                                event.preventDefault()
-                            }
-                            onClick={() => onChange(null)}
-                        />
-                    ) : (
-                        <IconChevronDown size={16} />
-                    )
-                }
-                rightSectionPointerEvents={value ? "all" : "none"}
-                style={
-                    {
-                        "--input-placeholder-color":
-                            "var(--mantine-color-dark-8)",
-                    } as CSSProperties
-                }
-                styles={{
-                    input: {
-                        height: 26,
-                        minHeight: 26,
-                        fontWeight: 500,
-                    },
-                }}
-            />
-        </Box>
+        <Select
+            label={label}
+            placeholder={placeholder}
+            data={data}
+            value={value}
+            onChange={onChange}
+            searchable={searchable}
+            clearable
+        />
     );
 }
 
 /* -------------------------------------------------------------------------- */
-/* Scope pill                                                                 */
+/* Student row                                                                */
 /* -------------------------------------------------------------------------- */
 
-function FilterPill({
-    label,
-    active,
-    onClick,
-}: {
-    label: string;
-    active: boolean;
-    onClick: () => void;
-}) {
-    return (
-        <Button
-            variant={active ? "light" : "default"}
-            color="brand"
-            radius="xl"
-            size="sm"
-            leftSection={
-                active ? <IconCheck size={16} /> : undefined
-            }
-            onClick={onClick}
-            styles={{
-                root: {
-                    fontWeight: 400,
-                    borderColor: active
-                        ? "transparent"
-                        : "var(--mantine-color-gray-3)",
-                },
-            }}
-        >
-            {label}
-        </Button>
-    );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Table Header                                                               */
-/* -------------------------------------------------------------------------- */
-
-function StudentsTableHeader() {
-    return (
-        <Box
-            px="lg"
-            h={HEADER_HEIGHT}
-            bg="var(--paper-cool)"
-            style={{
-                borderBottom:
-                    "1px solid var(--mantine-color-gray-2)",
-                display: "grid",
-                gridTemplateColumns: studentTableColumns,
-                alignItems: "center",
-                columnGap: 12,
-            }}
-        >
-            <HeaderCell label="Student" />
-            <HeaderCell label="ID" />
-            <HeaderCell label="Major · Sem" />
-            <HeaderCell label="Advising Reason" />
-            <HeaderCell label="Advisor" />
-            <HeaderCell label="Workflow Status" />
-            <HeaderCell label="Updated" />
-            <Box />
-        </Box>
-    );
-}
-
-function HeaderCell({ label }: { label: string }) {
-    return (
-        <Box>
-            <Text
-                fz={13}
-                fw={600}
-                c="dimmed"
-                tt="uppercase"
-                lts={0.5}
-            >
-                {label}
-            </Text>
-        </Box>
-    );
-}
-
-/* -------------------------------------------------------------------------- */
-/* Student Row                                                                */
-/* -------------------------------------------------------------------------- */
-
-function StudentRow({
-    student,
-    last,
-    onClick,
-}: {
-    student: StudentRowData;
-    last: boolean;
-    onClick: () => void;
-}) {
+function StudentRow({ student, onOpen }: { student: StudentRowData; onOpen: () => void }) {
     const initials = student.fullName
         .trim()
         .split(/\s+/)
@@ -770,207 +491,102 @@ function StudentRow({
         .join("");
 
     const workflowStatus = student.workflowStatus ?? "Not Started";
-    const blockingStep = student.blockingStep ;
+    const blockingStep = student.blockingStep;
     const reasons = student.advisingReasons ?? [];
 
     return (
-        <Box
-            px="lg"
-            h={ROW_HEIGHT}
-            style={{
-                borderBottom: last
-                    ? undefined
-                    : "1px solid var(--mantine-color-gray-2)",
-                cursor: "pointer",
-                display: "grid",
-                gridTemplateColumns: studentTableColumns,
-                alignItems: "center",
-                columnGap: 12,
+        <Table.Tr
+            style={{ height: ROW_HEIGHT, cursor: "pointer" }}
+            tabIndex={0}
+            onClick={onOpen}
+            onKeyDown={(event) => {
+                if (event.key === "Enter") onOpen();
             }}
-            onClick={onClick}
         >
-            {/* Student */}
-            <Flex
-                align="center"
-                gap={12}
-                style={{ minWidth: 0 }}
-            >
-                <Flex
-                    w={44}
-                    h={44}
-                    align="center"
-                    justify="center"
+            <Table.Td pl={20}>
+                <Group gap={12} wrap="nowrap">
+                    <Avatar color="brand" variant="light" radius="xl" size={36}>
+                        {initials}
+                    </Avatar>
+                    <Box miw={0}>
+                        <Text fz={14} fw={600} truncate maw={240}>
+                            {student.fullName}
+                        </Text>
+                        <Text fz={13} c="dimmed" truncate maw={240}>
+                            {student.email}
+                        </Text>
+                    </Box>
+                </Group>
+            </Table.Td>
+
+            <Table.Td className="ui-nowrap">{student.studentId}</Table.Td>
+
+            <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                {student.major ?? "\u2014"} · Sem {student.currentSemester ?? "\u2014"}
+            </Table.Td>
+
+            <Table.Td>
+                <Text fz={14} truncate maw={180}>
+                    {reasons[0] ?? "\u2014"}
+                    {reasons.length > 1 && (
+                        <Text component="span" fz={13} c="dimmed">
+                            {" "}
+                            +{reasons.length - 1}
+                        </Text>
+                    )}
+                </Text>
+            </Table.Td>
+
+            <Table.Td c="dimmed">
+                <Text fz={14} c="dimmed" truncate maw={160}>
+                    {student.assignedAdvisor?.fullName ?? "Unassigned"}
+                </Text>
+            </Table.Td>
+
+            <Table.Td>
+                <Badge variant="light" size="md" color={statusColor(workflowStatus)}>
+                    {workflowStatus}
+                </Badge>
+                <Text
+                    fz={12}
+                    mt={4}
+                    c={blockingStep ? "red" : "dimmed"}
+                    title={blockingStep ? `Blocked · ${blockingStep}` : undefined}
                     style={{
-                        borderRadius: "50%",
-                        background: "var(--mantine-color-brand-0)",
-                        flexShrink: 0,
+                        display: "flex",
+                        alignItems: "center",
+                        gap: 4,
+                        whiteSpace: "nowrap",
                     }}
                 >
-                    <Text fw={600} fz={15} c="brand">
-                        {initials}
-                    </Text>
-                </Flex>
+                    {blockingStep ? (
+                        <>
+                            <IconAlertCircle size={13} style={{ flexShrink: 0 }} />
+                            Blocked · {blockingStep}
+                        </>
+                    ) : (
+                        <>
+                            <IconCircleCheck size={13} style={{ flexShrink: 0 }} />
+                            No blocking issues
+                        </>
+                    )}
+                </Text>
+            </Table.Td>
 
-                <Box miw={0} style={{ overflow: "hidden" }}>
-                    <Text fw={600} fz={16} truncate>
-                        {student.fullName}
-                    </Text>
-
-                    <Text fz={14} c="dimmed" mt={2} truncate>
-                        {student.email}
-                    </Text>
-                </Box>
-            </Flex>
-
-            {/* Student ID */}
-            <Text fz={15} fw={500}>
-                {student.studentId}
-            </Text>
-
-            {/* Major + Semester */}
-            <Text
-                fz={15}
-                c="dimmed"
-                style={{ whiteSpace: "nowrap" }}
-            >
-                {student.major ?? "—"} · Sem{" "}
-                {student.currentSemester ?? "—"}
-            </Text>
-
-            {/* Advising reason */}
-            <Text fz={15} c="dark.6" truncate>
-                {reasons[0] ?? "—"}
-                {reasons.length > 1 && (
-                    <Text component="span" fz={14} c="dimmed">
-                        {" "}
-                        +{reasons.length - 1}
-                    </Text>
-                )}
-            </Text>
-
-            {/* Advisor */}
-            <Text fz={15} c="dimmed" truncate>
-                {student.assignedAdvisor?.fullName ?? "Unassigned"}
-            </Text>
-
-            {/* Workflow status + blocking step */}
-            <Box style={{ minWidth: 0 }}>
-                <StatusPill
-                    label={workflowStatus}
-                    color={getWorkflowColor(workflowStatus)}
-                />
-
-                <Text
-        fz={13}
-        mt={4}
-        c={blockingStep ? "red.7" : "dimmed"}
-        title={blockingStep ? `Blocked · ${blockingStep}` : undefined}
-        style={{
-            display: "flex",
-            alignItems: "center",
-            gap: 4,
-            whiteSpace: "nowrap",
-            overflow: "hidden",
-        }}
-    >
-        {blockingStep ? (
-            <>
-                <IconAlertCircle size={13} style={{ flexShrink: 0 }} />
-                Blocked · {blockingStep}
-            </>
-        ) : (
-            <>
-                <IconCircleCheck size={13} style={{ flexShrink: 0 }} />
-                No blocking issues
-            </>
-        )}
-    </Text>
-            </Box>
-
-            {/* Updated */}
-            <Text
-                fz={15}
-                c="dimmed"
-                style={{ whiteSpace: "nowrap" }}
-            >
+            <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                 {formatRelativeTime(student.lastUpdated)}
-            </Text>
+            </Table.Td>
 
-            {/* Arrow */}
-            <Flex justify="flex-end">
-                <IconChevronRight
-                    size={18}
-                    color="var(--mantine-color-dark-5)"
-                />
-            </Flex>
-        </Box>
-    );
-}
-
-function StatusPill({
-    label,
-    color,
-}: {
-    label: string;
-    color: string;
-}) {
-    return (
-        <Badge
-            variant="light"
-            radius="xl"
-            size="lg"
-            color={color}
-            tt="none"
-            fw={500}
-            style={{ maxWidth: "100%" }}
-            styles={{
-                label: {
-                    overflow: "visible",
-                    textOverflow: "clip",
-                },
-            }}
-        >
-            {label}
-        </Badge>
+            <Table.Td>
+                <IconChevronRight size={16} color="var(--app-text-muted)" />
+            </Table.Td>
+        </Table.Tr>
     );
 }
 
 /* -------------------------------------------------------------------------- */
 /* Helpers                                                                    */
 /* -------------------------------------------------------------------------- */
-
-function getWorkflowColor(status: string): string {
-    switch (status) {
-        case "Not Started":
-            return "gray";
-
-        case "Draft":
-        case "Ready for Student Review":
-            return "blue";
-
-        case "Change Request Pending":
-        case "Pending Approval":
-            return "orange";
-
-        case "Awaiting Payment Choice":
-            return "yellow";
-
-        case "Deferred to Next Installment":
-            return "grape";
-
-        case "Ready to Process":
-            return "teal";
-
-        case "Processed":
-            return "green";
-
-        case "Reopened":
-            return "red";
-
-        default:
-            return "blue";
-    }
-}
 
 function formatRelativeTime(dateString: string): string {
     if (!dateString) {

@@ -1,19 +1,17 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageStack,
+    Panel,
+    RecordRow,
+    RowAction,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 import { ApiError } from "../api/client.ts";
 import {
     getMySwapRequests,
@@ -21,13 +19,6 @@ import {
     withdrawScheduleSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-
-const STATUS_COLORS: Record<MySwapRequest["status"], string> = {
-    Open: "blue",
-    Completed: "green",
-    Withdrawn: "gray",
-    Expired: "orange",
-};
 
 function errorMessage(error: unknown): string {
     return error instanceof ApiError ? error.message : "Something went wrong";
@@ -39,7 +30,7 @@ function formatDate(value: string | null): string {
     return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
 }
 
-function SwapRequestCard({
+function SwapRequestRow({
     request,
     withdrawing,
     onWithdraw,
@@ -49,19 +40,22 @@ function SwapRequestCard({
     onWithdraw: () => void;
 }) {
     return (
-        <Paper radius="xl" p={24} withBorder>
-            <Stack gap={16}>
-                <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
-                    <Box>
-                        <Text fz={18} fw={700}>
+        <RecordRow>
+            <Stack gap={12}>
+                <Group justify="space-between" align="flex-start" wrap="nowrap" gap={12}>
+                    <Box miw={0}>
+                        <Text fz={14} fw={650}>
                             {request.term?.name ?? "Schedule swap"}
                             {request.term?.academicYear ? ` · ${request.term.academicYear}` : ""}
                         </Text>
-                        <Text fz={13} c="dimmed" mt={4}>
+                        <Text fz={12} c="dimmed">
                             Submitted {formatDate(request.createdAt)}
+                            {request.completedAt
+                                ? ` · Completed ${formatDate(request.completedAt)}`
+                                : ""}
                         </Text>
                     </Box>
-                    <Badge color={STATUS_COLORS[request.status]} variant="light" size="lg">
+                    <Badge color={statusColor(request.status)} variant="light">
                         {request.status}
                     </Badge>
                 </Group>
@@ -80,45 +74,31 @@ function SwapRequestCard({
                     )}
                 </Group>
 
-                <Box>
-                    <Text fz={14} fw={600} mb={8}>
-                        Requested destination groups
-                    </Text>
-                    {request.desiredGroups.length > 0 ? (
-                        <Group gap={8}>
-                            {request.desiredGroups.map((group) => (
-                                <Badge key={group} color="brand" variant="outline">
-                                    Group {group}
-                                </Badge>
-                            ))}
-                        </Group>
-                    ) : (
-                        <Text fz={13} c="dimmed">
-                            No destination groups recorded.
-                        </Text>
-                    )}
-                </Box>
+                <Group justify="space-between" align="flex-end" wrap="wrap" gap={12}>
+                    <Field label="Requested destination groups">
+                        {request.desiredGroups.length > 0 ? (
+                            <Group gap={6}>
+                                {request.desiredGroups.map((group) => (
+                                    <Badge key={group} color="gray" variant="light">
+                                        Group {group}
+                                    </Badge>
+                                ))}
+                            </Group>
+                        ) : (
+                            <Text fz={13} c="dimmed">
+                                No destination groups recorded.
+                            </Text>
+                        )}
+                    </Field>
 
-                {request.completedAt && (
-                    <Text fz={13} c="dimmed">
-                        Completed {formatDate(request.completedAt)}
-                    </Text>
-                )}
-
-                {request.status === "Open" && (
-                    <Group justify="flex-end">
-                        <Button
-                            color="red"
-                            variant="light"
-                            loading={withdrawing}
-                            onClick={onWithdraw}
-                        >
+                    {request.status === "Open" && (
+                        <RowAction tone="danger" loading={withdrawing} onClick={onWithdraw}>
                             Withdraw request
-                        </Button>
-                    </Group>
-                )}
+                        </RowAction>
+                    )}
+                </Group>
             </Stack>
-        </Paper>
+        </RecordRow>
     );
 }
 
@@ -191,66 +171,56 @@ export function MySwapRequestsPage() {
     }
 
     if (user?.role !== "Normal Student") {
-        return <Alert color="red">Only normal students can view their swap requests.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only normal students can view their swap requests." />
+            </PageStack>
+        );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="My swap requests"
-                subtitle="Track the status of your whole-schedule swap requests"
-            />
-
+        <PageStack>
             {successMessage && <Alert color="green">{successMessage}</Alert>}
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
-            {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            {!requests && !error && <LoadingState />}
 
             {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32} withBorder>
-                    <Stack gap={12} align="flex-start">
-                        <Text fw={600}>You have no swap requests</Text>
-                        <Text fz={14} c="dimmed">
-                            Requests you submit and any completed swaps will appear here.
-                        </Text>
-                        <Group>
+                <EmptyState
+                    title="You have no swap requests"
+                    description="Requests you submit and any completed swaps will appear here."
+                    action={
+                        <Group justify="center" gap={8}>
                             <Button component={Link} to="/swap-schedule" color="brand">
                                 Request a schedule swap
                             </Button>
-                            <Button
-                                component={Link}
-                                to="/available-swaps"
-                                color="brand"
-                                variant="light"
-                            >
+                            <Button component={Link} to="/available-swaps" variant="default">
                                 View available swaps
                             </Button>
                         </Group>
-                    </Stack>
-                </Paper>
+                    }
+                />
             )}
 
             {requests && requests.length > 0 && (
-                <Stack gap={16}>
-                    <Text fz={14} c="dimmed">
-                        {requests.length} {requests.length === 1 ? "request" : "requests"}
-                    </Text>
-                    {requests.map((request) => (
-                        <SwapRequestCard
-                            key={request.id}
-                            request={request}
-                            withdrawing={withdrawingId === request.id}
-                            onWithdraw={() => {
-                                setWithdrawError(null);
-                                setSelectedRequest(request);
-                            }}
-                        />
-                    ))}
-                </Stack>
+                <Panel
+                    title="Swap requests"
+                    description={`${requests.length} ${requests.length === 1 ? "request" : "requests"}`}
+                >
+                    <Stack gap={8}>
+                        {requests.map((request) => (
+                            <SwapRequestRow
+                                key={request.id}
+                                request={request}
+                                withdrawing={withdrawingId === request.id}
+                                onWithdraw={() => {
+                                    setWithdrawError(null);
+                                    setSelectedRequest(request);
+                                }}
+                            />
+                        ))}
+                    </Stack>
+                </Panel>
             )}
 
             <Modal
@@ -262,8 +232,6 @@ export function MySwapRequestsPage() {
                     }
                 }}
                 title="Withdraw this swap request?"
-                centered
-                radius="lg"
                 size="sm"
                 closeOnClickOutside={!withdrawingId}
                 closeOnEscape={!withdrawingId}
@@ -299,6 +267,6 @@ export function MySwapRequestsPage() {
                     </Stack>
                 )}
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Stack } from "@mantine/core";
+import { Box, Button, Stack } from "@mantine/core";
 import { IconCalendarEvent } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
+import { ErrorState } from "./ui/index.tsx";
 import { getActiveTerm } from "../api/terms.ts";
 import {
     createAdvisingDraft,
@@ -101,7 +102,6 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
             <Button
                 variant="filled"
                 color="brand"
-                radius="md"
                 leftSection={<IconCalendarEvent size={18} />}
                 loading={loading || creating}
                 disabled={!ready}
@@ -111,18 +111,12 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
             </Button>
 
             {error && (
-                <Alert color="red" title="Schedule unavailable" maw={400}>
-                    {error}
-                    <Button
-                        variant="subtle"
-                        color="red"
-                        size="compact-sm"
-                        mt={8}
-                        onClick={() => setAttempt((value) => value + 1)}
-                    >
-                        Retry
-                    </Button>
-                </Alert>
+                <Box maw={400}>
+                    <ErrorState
+                        message={`Schedule unavailable. ${error}`}
+                        onRetry={() => setAttempt((value) => value + 1)}
+                    />
+                </Box>
             )}
         </Stack>
     );

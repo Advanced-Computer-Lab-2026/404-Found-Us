@@ -3,25 +3,31 @@ import { useLocation, useNavigate, useSearchParams } from "react-router";
 import {
     Alert,
     Badge,
-    Button,
-    Center,
     Group,
-    Loader,
     Pagination,
-    Paper,
     Select,
     SimpleGrid,
-    Stack,
     Table,
     Tabs,
     Text,
     TextInput,
+    VisuallyHidden,
 } from "@mantine/core";
-import { IconEye, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconEye, IconSearch } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import { listGraduationPlans, type GraduationPlanListResponse } from "../api/graduationPlans.ts";
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    PageStack,
+    Panel,
+    RowAction,
+    TableFrame,
+} from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { statusColor, statusLabel } from "../components/ui/status.ts";
 
 function errorMessage(error: unknown) {
     return error instanceof ApiError ? error.message : "Could not load graduation plans.";
@@ -37,12 +43,6 @@ function formatDate(value: string | null) {
               minute: "2-digit",
           })
         : "Not submitted";
-}
-
-function statusColor(status: string) {
-    if (status === "accepted") return "green";
-    if (status === "submitted") return "brand";
-    return "gray";
 }
 
 export function GraduationPlansPage() {
@@ -131,20 +131,22 @@ export function GraduationPlansPage() {
     }
 
     if (!advisor && !coordinator) {
-        return <Alert color="red">Only Advisors and Coordinators can view graduation plans.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only Advisors and Coordinators can view graduation plans." />
+            </PageStack>
+        );
     }
 
-    return (
-        <Stack gap={24} className="page-stack">
-            <AppHeader
-                title={coordinator ? "Graduation plan reviews" : "Graduation plans"}
-                subtitle={
-                    coordinator
-                        ? "Search, filter, and decide submitted graduation plans"
-                        : "Continue private drafts and track plans you submitted"
-                }
-            />
+    const hasFilters = Boolean(search || status || advisorId || submittedFrom || submittedTo);
+    const resultsTitle = coordinator
+        ? "Matching plans"
+        : scope === "drafts"
+          ? "My drafts"
+          : "Submitted plans";
 
+    return (
+        <PageStack>
             {routeNotice && (
                 <Alert
                     color="green"
@@ -157,129 +159,120 @@ export function GraduationPlansPage() {
                 </Alert>
             )}
 
-            {advisor && (
-                <Tabs
-                    value={scope}
-                    onChange={(value) => updateParam("scope", value ?? "submitted")}
-                >
-                    <Tabs.List>
-                        <Tabs.Tab value="submitted">Submitted plans</Tabs.Tab>
-                        <Tabs.Tab value="drafts">My drafts</Tabs.Tab>
-                    </Tabs.List>
-                </Tabs>
-            )}
-
             {coordinator && (
-                <Paper className="filter-panel" p="xl" withBorder>
-                    <Stack gap="lg">
-                        <TextInput
-                            className="filter-search"
-                            label="Search submitted plans"
-                            description="Student ID, Advisor name, or Advisor GUC email"
-                            value={search}
-                            onChange={(event) => updateParam("search", event.currentTarget.value)}
-                            leftSection={<IconSearch size={17} />}
-                            placeholder="e.g. 61-09310 or advisor1@guc.edu.eg"
+                <FilterPanel active={hasFilters} onClear={resetFilters} clearLabel="Reset filters">
+                    <TextInput
+                        aria-label="Search submitted plans"
+                        value={search}
+                        onChange={(event) => updateParam("search", event.currentTarget.value)}
+                        leftSection={<IconSearch size={16} />}
+                        placeholder="Search by student ID, Advisor name or Advisor GUC email"
+                    />
+                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing={12}>
+                        <Select
+                            label="Plan status"
+                            placeholder="All statuses"
+                            clearable
+                            value={status || null}
+                            onChange={(value) => updateParam("status", value ?? "")}
+                            data={[
+                                { value: "submitted", label: "Awaiting decision" },
+                                { value: "accepted", label: "Accepted" },
+                            ]}
                         />
-                        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
-                            <Select
-                                label="Plan status"
-                                clearable
-                                value={status || null}
-                                onChange={(value) => updateParam("status", value ?? "")}
-                                data={[
-                                    { value: "submitted", label: "Awaiting decision" },
-                                    { value: "accepted", label: "Accepted" },
-                                ]}
-                            />
-                            <Select
-                                label="Creating Advisor"
-                                searchable
-                                clearable
-                                value={advisorId || null}
-                                onChange={(value) => updateParam("advisor", value ?? "")}
-                                data={(data?.advisorOptions ?? []).map((item) => ({
-                                    value: item.id,
-                                    label: item.fullName,
-                                }))}
-                            />
-                            <TextInput
-                                type="date"
-                                label="Submitted from"
-                                value={submittedFrom}
-                                onChange={(event) =>
-                                    updateParam("submittedFrom", event.currentTarget.value)
-                                }
-                            />
-                            <TextInput
-                                type="date"
-                                label="Submitted through"
-                                value={submittedTo}
-                                onChange={(event) =>
-                                    updateParam("submittedTo", event.currentTarget.value)
-                                }
-                            />
-                        </SimpleGrid>
-                        <Group className="filter-footer" justify="space-between">
-                            <Text fz={15} fw={600} c="dimmed" role="status">
-                                {data
-                                    ? `${data.total} matching ${data.total === 1 ? "plan" : "plans"}`
-                                    : "Loading results"}
-                            </Text>
-                            <Button
-                                variant="subtle"
-                                leftSection={<IconRefresh size={17} />}
-                                onClick={resetFilters}
-                            >
-                                Reset filters
-                            </Button>
-                        </Group>
-                    </Stack>
-                </Paper>
+                        <Select
+                            label="Creating Advisor"
+                            placeholder="All advisors"
+                            searchable
+                            clearable
+                            value={advisorId || null}
+                            onChange={(value) => updateParam("advisor", value ?? "")}
+                            data={(data?.advisorOptions ?? []).map((item) => ({
+                                value: item.id,
+                                label: item.fullName,
+                            }))}
+                        />
+                        <TextInput
+                            type="date"
+                            label="Submitted from"
+                            value={submittedFrom}
+                            onChange={(event) =>
+                                updateParam("submittedFrom", event.currentTarget.value)
+                            }
+                        />
+                        <TextInput
+                            type="date"
+                            label="Submitted through"
+                            value={submittedTo}
+                            onChange={(event) =>
+                                updateParam("submittedTo", event.currentTarget.value)
+                            }
+                        />
+                    </SimpleGrid>
+                </FilterPanel>
             )}
 
-            {error && <Alert color="red">{error}</Alert>}
-            {loading && (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            <Panel
+                flush
+                title={resultsTitle}
+                description={
+                    data
+                        ? `${data.total} ${coordinator ? "matching " : ""}${data.total === 1 ? "plan" : "plans"}`
+                        : undefined
+                }
+            >
+                {advisor && (
+                    <Tabs
+                        value={scope}
+                        color="brand"
+                        onChange={(value) => updateParam("scope", value ?? "submitted")}
+                    >
+                        <Tabs.List px={20} style={{ borderBottom: 0 }}>
+                            <Tabs.Tab value="submitted">Submitted plans</Tabs.Tab>
+                            <Tabs.Tab value="drafts">My drafts</Tabs.Tab>
+                        </Tabs.List>
+                    </Tabs>
+                )}
 
-            {!loading && data && data.items.length === 0 && (
-                <Paper className="empty-state" p={48} withBorder>
-                    <Text ta="center" fw={600}>
-                        No matching graduation plans
-                    </Text>
-                    <Text ta="center" c="dimmed" fz={14} mt={4}>
-                        {coordinator
-                            ? "Try clearing a filter. Private Advisor drafts are never included here."
-                            : scope === "drafts"
-                              ? "Open an assigned eighth-semester student to start a plan."
-                              : "Plans appear here after you submit them."}
-                    </Text>
-                </Paper>
-            )}
+                {error && <ErrorState message={error} />}
+                {loading && <LoadingState label="Loading graduation plans…" />}
 
-            {!loading && data && data.items.length > 0 && (
-                <Paper className="data-table-surface" p={0} withBorder>
-                    <Table.ScrollContainer minWidth={850}>
-                        <Table verticalSpacing="md" highlightOnHover>
+                {!loading && data && data.items.length === 0 && (
+                    <EmptyState
+                        title="No matching graduation plans"
+                        description={
+                            coordinator
+                                ? "Try clearing a filter. Private Advisor drafts are never included here."
+                                : scope === "drafts"
+                                  ? "Open an assigned eighth-semester student to start a plan."
+                                  : "Plans appear here after you submit them."
+                        }
+                    />
+                )}
+
+                {!loading && data && data.items.length > 0 && (
+                    <TableFrame>
+                        <Table highlightOnHover miw={820}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Student</Table.Th>
+                                    <Table.Th pl={20}>Student</Table.Th>
                                     <Table.Th>Advisor</Table.Th>
                                     <Table.Th>Submitted</Table.Th>
                                     <Table.Th>Status</Table.Th>
                                     <Table.Th>Latest decision</Table.Th>
-                                    <Table.Th>Action</Table.Th>
+                                    <Table.Th className="ui-actions-cell" pr={20}>
+                                        <VisuallyHidden>Action</VisuallyHidden>
+                                    </Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
                                 {data.items.map((item) => (
                                     <Table.Tr key={item.id}>
-                                        <Table.Td>
-                                            <Text fw={600}>{item.student.fullName}</Text>
-                                            <Text fz={13} c="dimmed">
+                                        <Table.Td pl={20}>
+                                            <Text fw={600} fz={14}>
+                                                {item.student.fullName}
+                                            </Text>
+                                            <Text fz={13} c="dimmed" className="ui-nowrap">
                                                 {item.student.studentId} · {item.student.major}
                                             </Text>
                                         </Table.Td>
@@ -289,12 +282,14 @@ export function GraduationPlansPage() {
                                                 {item.advisor.email}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>{formatDate(item.submittedAt)}</Table.Td>
+                                        <Table.Td className="ui-nowrap">
+                                            {formatDate(item.submittedAt)}
+                                        </Table.Td>
                                         <Table.Td>
                                             <Badge color={statusColor(item.status)} variant="light">
                                                 {item.status === "submitted"
                                                     ? "Awaiting decision"
-                                                    : item.status}
+                                                    : statusLabel(item.status)}
                                             </Badge>
                                         </Table.Td>
                                         <Table.Td>
@@ -309,11 +304,9 @@ export function GraduationPlansPage() {
                                                 </Text>
                                             )}
                                         </Table.Td>
-                                        <Table.Td>
-                                            <Button
-                                                variant="light"
-                                                size="sm"
-                                                leftSection={<IconEye size={15} />}
+                                        <Table.Td className="ui-actions-cell" pr={20}>
+                                            <RowAction
+                                                leftSection={<IconEye size={14} />}
                                                 onClick={() =>
                                                     openPlan(
                                                         item.id,
@@ -323,25 +316,25 @@ export function GraduationPlansPage() {
                                                 }
                                             >
                                                 {item.status === "draft" ? "Continue" : "Open"}
-                                            </Button>
+                                            </RowAction>
                                         </Table.Td>
                                     </Table.Tr>
                                 ))}
                             </Table.Tbody>
                         </Table>
-                    </Table.ScrollContainer>
-                </Paper>
-            )}
+                    </TableFrame>
+                )}
 
-            {data && data.total > data.pageSize && (
-                <Group justify="center">
-                    <Pagination
-                        value={data.page}
-                        total={Math.ceil(data.total / data.pageSize)}
-                        onChange={(value) => updateParam("page", String(value))}
-                    />
-                </Group>
-            )}
-        </Stack>
+                {data && data.total > data.pageSize && (
+                    <Group justify="flex-end" px={20} py={12}>
+                        <Pagination
+                            value={data.page}
+                            total={Math.ceil(data.total / data.pageSize)}
+                            onChange={(value) => updateParam("page", String(value))}
+                        />
+                    </Group>
+                )}
+            </Panel>
+        </PageStack>
     );
 }

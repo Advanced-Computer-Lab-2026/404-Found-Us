@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Anchor, Flex, Loader, Paper, Text, ThemeIcon } from "@mantine/core";
-import { IconAlertCircle, IconUserCheck } from "@tabler/icons-react";
+import { Anchor, Group, ThemeIcon } from "@mantine/core";
+import { IconUserCheck, IconUserOff } from "@tabler/icons-react";
 import { getMyAdvisor, type AdvisorSummary } from "../api/advisorManagement.ts";
+import { EmptyState, ErrorState, Field, LoadingState, Panel, RecordRow } from "./ui/index.tsx";
 
 export function MyAdvisorCard() {
     // undefined = still loading, null = no advisor assigned yet
@@ -32,47 +33,32 @@ export function MyAdvisorCard() {
     }, []);
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fw={600} fz={16} mb={14}>
-                My advisor
-            </Text>
+        <Panel title="My advisor">
+            {error && <ErrorState message={error} />}
 
-            {error && (
-                <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                    {error}
-                </Alert>
-            )}
-
-            {!error && advisor === undefined && <Loader color="brand" size="sm" />}
+            {!error && advisor === undefined && <LoadingState label="Loading your advisor…" />}
 
             {!error && advisor === null && (
-                <Text c="dimmed" fz={14}>
-                    No advisor has been assigned to you yet.
-                </Text>
+                <EmptyState icon={IconUserOff} title="No advisor has been assigned to you yet." />
             )}
 
             {!error && advisor && (
-                <Flex align="center" gap={14}>
-                    <ThemeIcon size={46} radius="xl" variant="light" color="brand">
-                        <IconUserCheck size={22} />
-                    </ThemeIcon>
-
-                    <div>
-                        <Text fw={600} fz={16}>
-                            {advisor.fullName}
-                        </Text>
-                        <Anchor href={`mailto:${advisor.email}`} fz={14}>
-                            {advisor.email}
-                        </Anchor>
-                    </div>
-                </Flex>
+                <RecordRow>
+                    <Group gap={14} wrap="nowrap">
+                        <ThemeIcon size={44} radius="xl" variant="light" color="brand">
+                            <IconUserCheck size={22} />
+                        </ThemeIcon>
+                        <Group gap={32} wrap="wrap" style={{ minWidth: 0 }}>
+                            <Field label="Advisor">{advisor.fullName}</Field>
+                            <Field label="GUC email">
+                                <Anchor href={`mailto:${advisor.email}`} fz={14}>
+                                    {advisor.email}
+                                </Anchor>
+                            </Field>
+                        </Group>
+                    </Group>
+                </RecordRow>
             )}
-        </Paper>
+        </Panel>
     );
 }

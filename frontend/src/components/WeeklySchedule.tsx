@@ -1,4 +1,5 @@
-import { ActionIcon, Badge, Box, Button, Flex, Group, Paper, Stack, Text } from "@mantine/core";
+import { ActionIcon, Alert, Badge, Box, Button, Flex, Group, Stack, Text } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
     MissingSession,
@@ -7,23 +8,29 @@ import type {
     SessionType,
     WeeklySchedule,
 } from "../api/schedules.ts";
+import { ADVISING_SCHEDULE_SLOTS } from "./advisingScheduleSlots.ts";
 
-const PX_PER_HOUR = 84;
-
-const SESSION_STYLE: Record<SessionType, { bg: string; border: string; label: string }> = {
+/*
+ * Session tones come from tokens so blocks stay legible in light and dark:
+ * a tinted fill mixed into the surface, a hairline edge, and a solid dot.
+ */
+const SESSION_STYLE: Record<SessionType, { bg: string; edge: string; dot: string; label: string }> = {
     lecture: {
-        bg: "var(--mantine-color-brand-0)",
-        border: "var(--mantine-color-brand-5)",
+        bg: "color-mix(in srgb, var(--accent-500) 12%, var(--app-surface))",
+        edge: "color-mix(in srgb, var(--accent-500) 38%, var(--app-surface))",
+        dot: "var(--accent-500)",
         label: "Lecture",
     },
     tutorial: {
-        bg: "var(--mantine-color-orange-0)",
-        border: "var(--mantine-color-orange-5)",
+        bg: "color-mix(in srgb, var(--mantine-color-orange-6) 12%, var(--app-surface))",
+        edge: "color-mix(in srgb, var(--mantine-color-orange-6) 38%, var(--app-surface))",
+        dot: "var(--mantine-color-orange-6)",
         label: "Tutorial",
     },
     lab: {
-        bg: "var(--mantine-color-green-0)",
-        border: "var(--mantine-color-green-6)",
+        bg: "color-mix(in srgb, var(--mantine-color-green-6) 12%, var(--app-surface))",
+        edge: "color-mix(in srgb, var(--mantine-color-green-6) 38%, var(--app-surface))",
+        dot: "var(--mantine-color-green-6)",
         label: "Lab",
     },
 };
@@ -39,49 +46,12 @@ export interface ScheduleCalendarMeeting {
     location: string;
 }
 
-function minutes(value: string): number {
-    const [hours, mins] = value.split(":").map(Number);
-    return hours * 60 + mins;
-}
-
-function hourLabel(hour: number): string {
-    return `${String(hour).padStart(2, "0")}:00`;
-}
-
-function layoutMeetings(meetings: ScheduleCalendarMeeting[]) {
-    const sorted = [...meetings].sort((a, b) => a.startTime.localeCompare(b.startTime));
-    const columns: ScheduleCalendarMeeting[][] = [];
-    const placed: {
-        meeting: ScheduleCalendarMeeting;
-        column: number;
-        columnCount: number;
-    }[] = [];
-
-    for (const meeting of sorted) {
-        const start = minutes(meeting.startTime);
-        let column = columns.findIndex((stack) =>
-            stack.every((item) => minutes(item.endTime) <= start),
-        );
-        if (column === -1) {
-            column = columns.length;
-            columns.push([]);
-        }
-        columns[column].push(meeting);
-        placed.push({ meeting, column, columnCount: 0 });
-    }
-
-    const columnCount = Math.max(columns.length, 1);
-    return placed.map((item) => ({ ...item, columnCount }));
-}
-
-function bounds(meetings: ScheduleCalendarMeeting[]) {
-    if (meetings.length === 0) return { start: 8, end: 16 };
-    const start = Math.min(
-        8,
-        Math.floor(Math.min(...meetings.map((m) => minutes(m.startTime))) / 60),
-    );
-    const end = Math.max(16, Math.ceil(Math.max(...meetings.map((m) => minutes(m.endTime))) / 60));
-    return { start, end };
+/** One timetable row: a university teaching slot, or an off-grid time a meeting uses. */
+interface SlotRow {
+    key: string;
+    number: string | null;
+    startTime: string;
+    endTime: string;
 }
 
 function formatGroup(groupNumber: string | number): string {
@@ -89,6 +59,85 @@ function formatGroup(groupNumber: string | number): string {
     return /^g/i.test(group) ? group : `G${group}`;
 }
 
+function rowKey(startTime: string, endTime: string) {
+    return `${startTime}-${endTime}`;
+}
+
+/** The five teaching slots, plus a row for any meeting held outside them. */
+function slotRows(meetings: ScheduleCalendarMeeting[]): SlotRow[] {
+    const rows = new Map<string, SlotRow>();
+    for (const slot of ADVISING_SCHEDULE_SLOTS) {
+        rows.set(rowKey(slot.startTime, slot.endTime), {
+            key: rowKey(slot.startTime, slot.endTime),
+            number: slot.label.replace("Slot ", ""),
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+        });
+    }
+    for (const meeting of meetings) {
+        const key = rowKey(meeting.startTime, meeting.endTime);
+        if (!rows.has(key)) {
+            rows.set(key, { key, number: null, startTime: meeting.startTime, endTime: meeting.endTime });
+        }
+    }
+    return [...rows.values()].sort((a, b) => a.startTime.localeCompare(b.startTime));
+}
+
+function SessionCard({
+    meeting,
+    onEdit,
+}: {
+    meeting: ScheduleCalendarMeeting;
+    onEdit?: () => void;
+}) {
+    const style = SESSION_STYLE[meeting.sessionType];
+    return (
+        <Box
+            className="slot-session"
+            style={{ background: style.bg, borderColor: style.edge }}
+        >
+            <Group justify="space-between" wrap="nowrap" gap={4} align="flex-start">
+                <Text className="slot-session-code">{meeting.courseCode}</Text>
+                {onEdit && (
+                    <ActionIcon
+                        size="xs"
+                        variant="subtle"
+                        color="gray"
+                        aria-label={`Edit ${meeting.courseCode} ${meeting.sessionType}`}
+                        onClick={onEdit}
+                    >
+                        <IconPencil size={12} />
+                    </ActionIcon>
+                )}
+            </Group>
+            <Text className="slot-session-name">{meeting.courseName}</Text>
+            <Text className="slot-session-meta">
+                {style.label} · {formatGroup(meeting.groupNumber)} · {meeting.location}
+            </Text>
+        </Box>
+    );
+}
+
+function Legend() {
+    return (
+        <Group gap={16}>
+            {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
+                <Group key={type} gap={6}>
+                    <Box w={10} h={10} style={{ borderRadius: 3, background: SESSION_STYLE[type].dot }} />
+                    <Text fz={12} c="var(--app-text-muted)">
+                        {SESSION_STYLE[type].label}
+                    </Text>
+                </Group>
+            ))}
+        </Group>
+    );
+}
+
+/**
+ * Weekly timetable laid out on the university's teaching slots: one row per
+ * slot, one column per teaching day. The whole week fits the panel width, and
+ * every session shows its full code, name, type, group, and room.
+ */
 export function WeeklyScheduleGrid({
     week,
     meetings,
@@ -100,175 +149,115 @@ export function WeeklyScheduleGrid({
     canEdit?: boolean;
     onEditMeeting?: (index: number) => void;
 }) {
-    const { start, end } = bounds(meetings);
-    const height = (end - start) * PX_PER_HOUR;
-    const hours = Array.from({ length: end - start }, (_, index) => start + index);
+    const compact = useMediaQuery("(max-width: 48em)");
+    const rows = slotRows(meetings);
+    const editFor = (meeting: ScheduleCalendarMeeting) =>
+        canEdit && onEditMeeting ? () => onEditMeeting(meetings.indexOf(meeting)) : undefined;
+    const sessionsAt = (day: string, row: SlotRow) =>
+        meetings.filter(
+            (meeting) =>
+                meeting.day === day && rowKey(meeting.startTime, meeting.endTime) === row.key,
+        );
+
+    if (compact) {
+        return (
+            <Stack gap={16}>
+                <Legend />
+                {week.map((day) => {
+                    const dayRows = rows
+                        .map((row) => ({ row, sessions: sessionsAt(day.day, row) }))
+                        .filter((entry) => entry.sessions.length > 0);
+                    return (
+                        <Box key={day.day}>
+                            <Group gap={8} mb={6}>
+                                <Text fz={14} fw={650}>
+                                    {day.day}
+                                </Text>
+                                {day.isDayOff && (
+                                    <Badge color="gray" variant="light" size="sm">
+                                        Day off
+                                    </Badge>
+                                )}
+                            </Group>
+                            {dayRows.length === 0 ? (
+                                <Text fz={13} c="var(--app-text-muted)">
+                                    No sessions
+                                </Text>
+                            ) : (
+                                <Stack gap={6}>
+                                    {dayRows.map(({ row, sessions }) => (
+                                        <Group key={row.key} gap={10} align="stretch" wrap="nowrap">
+                                            <Box className="slot-rowhead is-inline">
+                                                {row.number && <Text className="slot-number">{row.number}</Text>}
+                                                <Text className="slot-time">
+                                                    {row.startTime}–{row.endTime}
+                                                </Text>
+                                            </Box>
+                                            <Stack gap={6} style={{ flex: 1, minWidth: 0 }}>
+                                                {sessions.map((meeting) => (
+                                                    <SessionCard
+                                                        key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}`}
+                                                        meeting={meeting}
+                                                        onEdit={editFor(meeting)}
+                                                    />
+                                                ))}
+                                            </Stack>
+                                        </Group>
+                                    ))}
+                                </Stack>
+                            )}
+                        </Box>
+                    );
+                })}
+            </Stack>
+        );
+    }
 
     return (
         <Stack gap={16}>
-            <Group gap={16}>
-                {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
-                    <Group key={type} gap={6}>
-                        <Box
-                            w={10}
-                            h={10}
-                            style={{
-                                borderRadius: 3,
-                                background: SESSION_STYLE[type].border,
-                            }}
-                        />
-                        <Text fz={12} c="dimmed">
-                            {SESSION_STYLE[type].label}
-                        </Text>
-                    </Group>
-                ))}
-            </Group>
-
-            <Box style={{ overflowX: "auto" }}>
+            <Legend />
+            <Box className="slot-grid-frame">
                 <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: `72px repeat(${week.length}, minmax(168px, 1fr))`,
-                        minWidth: 72 + week.length * 168,
-                    }}
+                    className="slot-grid"
+                    style={{ gridTemplateColumns: `84px repeat(${week.length}, minmax(0, 1fr))` }}
                 >
-                    <Box />
+                    <Box className="slot-head">
+                        <Text className="slot-head-text">Slot</Text>
+                    </Box>
                     {week.map((day) => (
-                        <Stack key={day.day} gap={4} align="center" pb={10}>
-                            <Text fz={14} fw={600}>
-                                {day.day}
-                            </Text>
+                        <Box key={day.day} className="slot-head">
+                            <Text className="slot-head-text">{day.day}</Text>
                             {day.isDayOff && (
-                                <Badge color="gray" variant="light" size="sm">
+                                <Badge color="gray" variant="light" size="xs" mt={2}>
                                     Day off
                                 </Badge>
                             )}
-                        </Stack>
+                        </Box>
                     ))}
 
-                    <Box pos="relative" h={height}>
-                        {hours.map((hour, index) => (
-                            <Text
-                                key={hour}
-                                fz={11}
-                                c="dimmed"
-                                pos="absolute"
-                                top={index * PX_PER_HOUR - 7}
-                                right={8}
-                            >
-                                {hourLabel(hour)}
+                    {rows.flatMap((row) => [
+                        <Box key={`${row.key}-head`} className="slot-rowhead">
+                            {row.number && <Text className="slot-number">{row.number}</Text>}
+                            <Text className="slot-time">
+                                {row.startTime} – {row.endTime}
                             </Text>
-                        ))}
-                    </Box>
-
-                    {week.map((day) => {
-                        const dayMeetings = meetings.filter(
-                            (meeting) => meeting.day === day.day,
-                        );
-                        const placed = layoutMeetings(dayMeetings);
-
-                        return (
+                        </Box>,
+                        ...week.map((day) => (
                             <Box
-                                key={`${day.day}-grid`}
-                                pos="relative"
-                                h={height}
-                                style={{
-                                    background: day.isDayOff
-                                        ? "var(--paper-cool)"
-                                        : "var(--app-surface)",
-                                    borderLeft: "1px solid var(--app-border)",
-                                    borderTop: "1px solid var(--app-border)",
-                                    borderRadius: 12,
-                                }}
+                                key={`${row.key}-${day.day}`}
+                                className="slot-cell"
+                                data-day-off={day.isDayOff || undefined}
                             >
-                                {hours.map((hour, index) => (
-                                    <Box
-                                        key={hour}
-                                        pos="absolute"
-                                        top={index * PX_PER_HOUR}
-                                        left={0}
-                                        right={0}
-                                        h={1}
-                                        bg="gray.1"
+                                {sessionsAt(day.day, row).map((meeting) => (
+                                    <SessionCard
+                                        key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}`}
+                                        meeting={meeting}
+                                        onEdit={editFor(meeting)}
                                     />
                                 ))}
-
-                                {day.isDayOff && (
-                                    <Flex align="center" justify="center" h="100%">
-                                        <Text fz={13} c="dimmed" fw={500}>
-                                            Day off
-                                        </Text>
-                                    </Flex>
-                                )}
-
-                                {placed.map(({ meeting, column, columnCount }) => {
-                                    const style = SESSION_STYLE[meeting.sessionType];
-                                    const meetingIndex = meetings.indexOf(meeting);
-                                    const top =
-                                        ((minutes(meeting.startTime) - start * 60) / 60) *
-                                        PX_PER_HOUR;
-                                    const blockHeight = Math.max(
-                                        ((minutes(meeting.endTime) - minutes(meeting.startTime)) /
-                                            60) *
-                                            PX_PER_HOUR -
-                                            4,
-                                        56,
-                                    );
-                                    const width = `calc(${100 / columnCount}% - 8px)`;
-                                    const left = `calc(${(100 / columnCount) * column}% + 4px)`;
-
-                                    return (
-                                        <Box
-                                            key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.day}-${meeting.startTime}`}
-                                            pos="absolute"
-                                            top={top + 2}
-                                            h={blockHeight}
-                                            style={{
-                                                left,
-                                                width,
-                                                background: style.bg,
-                                                borderLeft: `3px solid ${style.border}`,
-                                                borderRadius: 10,
-                                                padding: "6px 8px",
-                                                overflow: "hidden",
-                                            }}
-                                        >
-                                            <Group justify="space-between" wrap="nowrap" gap={4}>
-                                                <Text fz={12} fw={600} lh={1.25}>
-                                                    {meeting.courseCode}
-                                                </Text>
-                                                {canEdit && onEditMeeting && (
-                                                    <ActionIcon
-                                                        size="xs"
-                                                        variant="subtle"
-                                                        color="gray"
-                                                        aria-label={`Edit ${meeting.courseCode} ${meeting.sessionType}`}
-                                                        onClick={() =>
-                                                            onEditMeeting(meetingIndex)
-                                                        }
-                                                    >
-                                                        <IconPencil size={12} />
-                                                    </ActionIcon>
-                                                )}
-                                            </Group>
-                                            <Text fz={11} lh={1.3} lineClamp={2}>
-                                                {meeting.courseName}
-                                            </Text>
-                                            <Text fz={11} c="dimmed" lh={1.3}>
-                                                {style.label} · {formatGroup(meeting.groupNumber)}
-                                            </Text>
-                                            <Text fz={11} lh={1.3}>
-                                                {meeting.startTime}–{meeting.endTime}
-                                            </Text>
-                                            <Text fz={11} fw={500} lh={1.3}>
-                                                {meeting.location}
-                                            </Text>
-                                        </Box>
-                                    );
-                                })}
                             </Box>
-                        );
-                    })}
+                        )),
+                    ])}
                 </Box>
             </Box>
         </Stack>
@@ -290,10 +279,10 @@ export function WeeklyScheduleCalendar({
         <Stack gap={16}>
             <Flex justify="space-between" align="flex-end" gap={16} wrap="wrap">
                 <Box>
-                    <Text fz={18} fw={600}>
+                    <Text fz={16} fw={650}>
                         {schedule.term.name}
                     </Text>
-                    <Text fz={13} c="dimmed">
+                    <Text fz={13} c="var(--app-text-muted)">
                         {schedule.student.fullName}
                         {schedule.student.studentId ? ` · ${schedule.student.studentId}` : ""}
                         {schedule.student.major ? ` · ${schedule.student.major}` : ""}
@@ -326,37 +315,33 @@ export function WeeklyScheduleCalendar({
             </Flex>
 
             {schedule.readOnly && (
-                <Text fz={13} c="dimmed">
+                <Text fz={13} c="var(--app-text-muted)">
                     Administrators can view this schedule and cannot change it.
                 </Text>
             )}
 
             {schedule.canEdit && (
-                <Text fz={13} c="dimmed">
+                <Text fz={13} c="var(--app-text-muted)">
                     Move a timeslot or assign a missing session to clear conflicts, then mark the
                     draft ready for student review.
                 </Text>
             )}
 
             {schedule.blockingIssues && schedule.blockingIssues.length > 0 && (
-                <Paper radius="md" p={12} bg="orange.0">
-                    <Text fz={13} fw={600} mb={4}>
-                        Blocking issues
-                    </Text>
-                    {schedule.blockingIssues.map((issue) => (
-                        <Text key={issue} fz={13}>
-                            {issue}
-                        </Text>
-                    ))}
-                </Paper>
+                <Alert color="orange" variant="light" title="Blocking issues">
+                    <Stack gap={2}>
+                        {schedule.blockingIssues.map((issue) => (
+                            <Text key={issue} fz={13}>
+                                {issue}
+                            </Text>
+                        ))}
+                    </Stack>
+                </Alert>
             )}
 
             {schedule.missingSessions && schedule.missingSessions.length > 0 && (
-                <Paper radius="md" p={12} bg="red.0">
+                <Alert color="red" variant="light" title="Missing slots">
                     <Stack gap={8}>
-                        <Text fz={13} fw={600}>
-                            Missing slots
-                        </Text>
                         {schedule.missingSessions.map((slot) => (
                             <Group
                                 key={`${slot.courseCode}-${slot.sessionType}`}
@@ -380,7 +365,7 @@ export function WeeklyScheduleCalendar({
                             </Group>
                         ))}
                     </Stack>
-                </Paper>
+                </Alert>
             )}
 
             <WeeklyScheduleGrid

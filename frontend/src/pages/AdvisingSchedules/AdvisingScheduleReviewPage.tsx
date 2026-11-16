@@ -1,19 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-    ThemeIcon,
-    Title,
-} from "@mantine/core";
-import { IconArrowLeft, IconCircleCheck, IconSend, IconAlertTriangle } from "@tabler/icons-react";
+import { Alert, Badge, Box, Button, Group, Stack, Text, ThemeIcon } from "@mantine/core";
+import { IconArrowLeft, IconSend, IconAlertTriangle } from "@tabler/icons-react";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
 import {
     getAdvisingScheduleDetails,
@@ -23,6 +11,15 @@ import {
 } from "../../api/advisingSchedules.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
+import {
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    RecordRow,
+    SectionLabel,
+    StatStrip,
+} from "../../components/ui/index.tsx";
 
 function issueTitle(issue: AdvisingValidationIssue) {
     if (issue.code === "MISSING_REQUIRED_SLOT") return "Session still needed";
@@ -102,8 +99,9 @@ export function AdvisingScheduleReviewPage() {
             setMarkingReady(false);
         }
     }
+    const warningCount = issues?.filter((issue) => issue.severity !== "blocking").length ?? 0;
     return (
-        <Stack gap="lg">
+        <PageStack>
             <AdvisingScheduleWorkflowHeader
                 studentId={studentId ?? ""}
                 studentName={workflowContext?.student.fullName}
@@ -114,117 +112,107 @@ export function AdvisingScheduleReviewPage() {
                 backTo={slotsPath}
             />
             {error ? (
-                <Alert color="red">{error}</Alert>
+                <ErrorState message={error} />
             ) : issues === null ? (
-                <Group justify="center" py={60}>
-                    <Loader />
-                </Group>
+                <LoadingState label="Validating the draft…" />
             ) : (
-                <Paper withBorder p="xl" radius="lg">
-                    <Stack gap="lg">
-                        <Group justify="space-between" align="flex-start">
-                            <Group gap="sm" align="center">
-                                <ThemeIcon
-                                    size={44}
-                                    radius="xl"
-                                    variant="light"
-                                    color={canSend ? "green" : "red"}
-                                >
-                                    {canSend ? (
-                                        <IconCircleCheck size={24} />
-                                    ) : (
-                                        <IconAlertTriangle size={24} />
-                                    )}
-                                </ThemeIcon>
-                                <Box>
-                                    <Title order={3}>
-                                        {canSend ? "Schedule ready to send" : "Finish the schedule"}
-                                    </Title>
-                                    <Text size="sm" c="dimmed" mt={2}>
-                                        {canSend
-                                            ? "All required sessions have been assigned."
-                                            : `${blockingIssueCount} ${blockingIssueCount === 1 ? "required session still needs" : "required sessions still need"} attention.`}
-                                    </Text>
-                                </Box>
-                            </Group>
-                            <Badge
-                                size="lg"
-                                radius="xl"
-                                variant="light"
-                                color={canSend ? "green" : "red"}
-                            >
+                <>
+                    <StatStrip
+                        items={[
+                            {
+                                label: "Required to resolve",
+                                value: blockingIssueCount,
+                                tone: blockingIssueCount > 0 ? "red" : "green",
+                            },
+                            {
+                                label: "Warnings",
+                                value: warningCount,
+                                tone: warningCount > 0 ? "orange" : "gray",
+                            },
+                        ]}
+                    />
+                    <Panel
+                        title={canSend ? "Schedule ready to send" : "Finish the schedule"}
+                        description={
+                            canSend
+                                ? "All required sessions have been assigned."
+                                : `${blockingIssueCount} ${blockingIssueCount === 1 ? "required session still needs" : "required sessions still need"} attention.`
+                        }
+                        actions={
+                            <Badge size="lg" variant="light" color={canSend ? "green" : "red"}>
                                 {canSend ? "Ready" : `${blockingIssueCount} to resolve`}
                             </Badge>
-                        </Group>
+                        }
+                    >
+                        <Stack gap="lg">
+                            {issues.length > 0 && (
+                                <Stack gap={8}>
+                                    <SectionLabel>
+                                        Validation results · {issues.length}
+                                    </SectionLabel>
+                                    {issues.map((issue, index) => {
+                                        const color =
+                                            issue.severity === "blocking" ? "red" : "orange";
+                                        return (
+                                            <RecordRow key={`${issue.code}-${index}`}>
+                                                <Group gap="sm" align="flex-start" wrap="nowrap">
+                                                    <ThemeIcon
+                                                        size={28}
+                                                        radius="xl"
+                                                        color={color}
+                                                        variant="light"
+                                                    >
+                                                        <IconAlertTriangle size={15} />
+                                                    </ThemeIcon>
+                                                    <Box style={{ flex: 1, minWidth: 0 }}>
+                                                        <Text size="sm" fw={650}>
+                                                            {issueTitle(issue)}
+                                                        </Text>
+                                                        <Text size="sm" c="dimmed" mt={2}>
+                                                            {issue.message}
+                                                        </Text>
+                                                    </Box>
+                                                    <Badge color={color} variant="light" size="sm">
+                                                        {issue.severity === "blocking"
+                                                            ? "Required"
+                                                            : "Warning"}
+                                                    </Badge>
+                                                </Group>
+                                            </RecordRow>
+                                        );
+                                    })}
+                                </Stack>
+                            )}
 
-                        {issues.length > 0 && (
-                            <Stack gap="sm">
-                                {issues.map((issue, index) => {
-                                    const color = issue.severity === "blocking" ? "red" : "orange";
-                                    return (
-                                        <Paper
-                                            key={`${issue.code}-${index}`}
-                                            withBorder
-                                            p="sm"
-                                            radius="md"
-                                            style={{
-                                                borderColor: `var(--mantine-color-${color}-3)`,
-                                                background: `var(--mantine-color-${color}-0)`,
-                                            }}
-                                        >
-                                            <Group gap="sm" align="flex-start" wrap="nowrap">
-                                                <ThemeIcon
-                                                    size={30}
-                                                    radius="xl"
-                                                    color={color}
-                                                    variant="light"
-                                                >
-                                                    <IconAlertTriangle size={16} />
-                                                </ThemeIcon>
-                                                <Box style={{ flex: 1, minWidth: 0 }}>
-                                                    <Text size="sm" fw={700}>
-                                                        {issueTitle(issue)}
-                                                    </Text>
-                                                    <Text size="sm" mt={2}>
-                                                        {issue.message}
-                                                    </Text>
-                                                </Box>
-                                                <Badge color={color} variant="light" size="sm">
-                                                    {issue.severity === "blocking"
-                                                        ? "Required"
-                                                        : "Warning"}
-                                                </Badge>
-                                            </Group>
-                                        </Paper>
-                                    );
-                                })}
-                            </Stack>
-                        )}
+                            {actionError && (
+                                <Alert color="red" variant="light">
+                                    {actionError}
+                                </Alert>
+                            )}
 
-                        {actionError && <Alert color="red">{actionError}</Alert>}
-
-                        <Group justify="flex-end" mt="xs">
-                            <Button
-                                variant="default"
-                                leftSection={<IconArrowLeft size={16} />}
-                                onClick={() => navigate(slotsPath)}
-                            >
-                                Return to slots
-                            </Button>
-                            <Button
-                                color="brand"
-                                size="md"
-                                leftSection={<IconSend size={17} />}
-                                disabled={!canSend}
-                                loading={markingReady}
-                                onClick={() => void markReadyForStudentReview()}
-                            >
-                                Mark ready for student review
-                            </Button>
-                        </Group>
-                    </Stack>
-                </Paper>
+                            <Group justify="flex-end" mt="xs">
+                                <Button
+                                    variant="default"
+                                    leftSection={<IconArrowLeft size={16} />}
+                                    onClick={() => navigate(slotsPath)}
+                                >
+                                    Return to slots
+                                </Button>
+                                <Button
+                                    variant="filled"
+                                    color="brand"
+                                    leftSection={<IconSend size={17} />}
+                                    disabled={!canSend}
+                                    loading={markingReady}
+                                    onClick={() => void markReadyForStudentReview()}
+                                >
+                                    Mark ready for student review
+                                </Button>
+                            </Group>
+                        </Stack>
+                    </Panel>
+                </>
             )}
-        </Stack>
+        </PageStack>
     );
 }

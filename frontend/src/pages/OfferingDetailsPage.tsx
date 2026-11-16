@@ -2,8 +2,6 @@ import { useState, useEffect, useCallback } from "react";
 import { useParams, useNavigate } from "react-router";
 
 import {
-    Paper,
-    Title,
     Text,
     Group,
     Button,
@@ -11,31 +9,34 @@ import {
     Badge,
     Stack,
     Box,
-    Divider,
     Switch,
-    Alert,
-    Loader,
     SimpleGrid,
     ThemeIcon,
-    ScrollArea,
-    Center,
     Tooltip,
     Pagination,
-    Modal,
 } from "@mantine/core";
 
 import {
     IconTrash,
     IconEdit,
-    IconArrowLeft,
     IconBook,
     IconCalendar,
-    IconUsers,
     IconClock,
     IconMapPin,
-    IconAlertCircle,
-    IconUser,
 } from "@tabler/icons-react";
+
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    Panel,
+    PageBack,
+    PageStack,
+    RecordRow,
+    SectionLabel,
+    TableFrame,
+} from "../components/ui/index.tsx";
+import { sessionTypeColor, statusColor } from "../components/ui/status.ts";
 
 import {
     getOffering,
@@ -63,7 +64,6 @@ export default function OfferingDetailsPage() {
 
     const [publishLoading, setPublishLoading] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
-    const [deleteOpened, setDeleteOpened] = useState(false);
     const [slotsPage, setSlotsPage] = useState(1);
 
     const fetchOffering = useCallback(async () => {
@@ -93,8 +93,7 @@ export default function OfferingDetailsPage() {
     }, [id]);
 
     useEffect(() => {
-        const timer = window.setTimeout(() => void fetchOffering(), 0);
-        return () => window.clearTimeout(timer);
+        void fetchOffering();
     }, [fetchOffering]);
 
     const handlePublishToggle = async (value: boolean) => {
@@ -121,7 +120,6 @@ export default function OfferingDetailsPage() {
 
         try {
             await deleteOffering(id);
-            setDeleteOpened(false);
             navigate("/course-offerings");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to delete offering");
@@ -131,64 +129,37 @@ export default function OfferingDetailsPage() {
 
     if (loading) {
         return (
-            <Center py={80}>
-                <Stack align="center" gap="sm">
-                    <Loader size="md" />
-                    <Text size="sm" c="dimmed">
-                        Loading course offering...
-                    </Text>
-                </Stack>
-            </Center>
+            <PageStack>
+                <LoadingState label="Loading course offering…" />
+            </PageStack>
         );
     }
 
     if (error && !offering) {
         return (
-            <Stack gap="md">
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                    w="fit-content"
-                >
-                    Back to Course Offerings
-                </Button>
+            <PageStack>
+                <PageBack to="/course-offerings" label="Back" />
 
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Unable to load course offering"
-                >
-                    {error}
-                </Alert>
-
-                <Button variant="light" onClick={fetchOffering} w="fit-content">
-                    Retry
-                </Button>
-            </Stack>
+                <ErrorState message={error} onRetry={() => void fetchOffering()} />
+            </PageStack>
         );
     }
 
     if (!offering) {
         return (
-            <Stack align="center" py={80}>
-                <ThemeIcon size={56} radius="xl" variant="light" color="gray">
-                    <IconBook size={28} />
-                </ThemeIcon>
-
-                <Title order={3}>Course offering not found</Title>
-
-                <Text c="dimmed">
-                    This course offering may have been deleted or is no longer available.
-                </Text>
-
-                <Button
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                >
-                    Back to Course Offerings
-                </Button>
-            </Stack>
+            <PageStack>
+                <PageBack to="/course-offerings" label="Back" />
+                <EmptyState
+                    title="Course offering not found"
+                    description="This course offering may have been deleted or is no longer available."
+                    icon={IconBook}
+                    action={
+                        <Button variant="default" onClick={() => navigate("/course-offerings")}>
+                            Back to Course Offerings
+                        </Button>
+                    }
+                />
+            </PageStack>
         );
     }
 
@@ -201,35 +172,27 @@ export default function OfferingDetailsPage() {
     const showingSlotsTo = Math.min(slotsPage * SLOTS_PER_PAGE, offering.slots.length);
 
     return (
-        <Stack gap="lg">
-            {/* ================= HEADER ================= */}
+        <PageStack>
+            <Group justify="space-between" align="center" wrap="wrap" gap="sm">
+                <PageBack to="/course-offerings" label="Back" />
 
-            <Group justify="space-between" wrap="wrap" gap="sm">
-                <Button
-                    variant="subtle"
-                    size="sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                >
-                    Back to Course Offerings
-                </Button>
-
-                <Group gap="sm">
+                <Group gap="sm" wrap="wrap">
                     <Button
                         variant="light"
                         color="red"
-                        size="sm"
-                        w={160}
                         leftSection={<IconTrash size={16} />}
                         loading={deleteLoading}
-                        onClick={() => setDeleteOpened(true)}
+                        onClick={() => {
+                            if (confirm("Are you sure you want to delete this course offering?")) {
+                                void handleDelete();
+                            }
+                        }}
                     >
                         Delete
                     </Button>
 
                     <Button
-                        size="sm"
-                        w={160}
+                        color="brand"
                         leftSection={<IconEdit size={16} />}
                         onClick={() => navigate(`/course-offerings/${offering._id}/edit`)}
                     >
@@ -238,56 +201,48 @@ export default function OfferingDetailsPage() {
                 </Group>
             </Group>
 
-            {/* ================= ERROR ================= */}
-
             {error && (
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Something went wrong"
-                    withCloseButton
-                    onClose={() => setError(null)}
-                >
-                    {error}
-                </Alert>
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        void fetchOffering();
+                    }}
+                />
             )}
 
-            {/* ================= GENERAL DETAILS ================= */}
+            {/* GENERAL DETAILS */}
 
-            <Paper withBorder radius="lg" p="md">
-                <Stack gap="md">
-                    <Group justify="space-between" align="center" wrap="wrap" gap="sm">
-                        <Box>
-                            <Title order={4}>General Information</Title>
-
-                            <Text size="sm" c="dimmed">
-                                Course, term, instructors, and eligible groups
+            <Panel
+                title="General Information"
+                description="Course, term, instructors, and eligible groups"
+                actions={
+                    <Group gap="sm" align="center">
+                        <Stack gap={4} align="flex-start">
+                            <Text size="sm" fw={600}>
+                                Publication status
                             </Text>
-                        </Box>
-
-                        <Group gap="sm" align="center">
-                            <Stack gap={4} align="flex-start">
-                                <Text size="sm" fw={600}>Publication status</Text>
-                                <Badge
-                                    variant="light"
-                                    color={offering.isPublished ? "green" : "gray"}
-                                >
-                                    {offering.isPublished ? "Published" : "Draft"}
-                                </Badge>
-                            </Stack>
-                            <Switch
-                                checked={offering.isPublished}
-                                onChange={(event) => handlePublishToggle(event.currentTarget.checked)}
-                                disabled={publishLoading}
-                                size="sm"
-                            />
-                        </Group>
+                            <Badge
+                                variant="light"
+                                color={statusColor(offering.isPublished ? "Published" : "Draft")}
+                            >
+                                {offering.isPublished ? "Published" : "Draft"}
+                            </Badge>
+                        </Stack>
+                        <Switch
+                            checked={offering.isPublished}
+                            onChange={(event) => handlePublishToggle(event.currentTarget.checked)}
+                            disabled={publishLoading}
+                            size="sm"
+                        />
                     </Group>
-
+                }
+            >
+                <Stack gap="md">
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
-                        <Paper withBorder radius="md" p="sm">
+                        <RecordRow>
                             <Group gap="sm">
-                                <ThemeIcon size={34} radius="md" variant="light" color="blue">
+                                <ThemeIcon size={34} radius="md" variant="light" color="brand">
                                     <IconBook size={18} />
                                 </ThemeIcon>
 
@@ -303,11 +258,11 @@ export default function OfferingDetailsPage() {
                                     </Text>
                                 </Box>
                             </Group>
-                        </Paper>
+                        </RecordRow>
 
-                        <Paper withBorder radius="md" p="sm">
+                        <RecordRow>
                             <Group gap="sm">
-                                <ThemeIcon size={34} radius="md" variant="light" color="violet">
+                                <ThemeIcon size={34} radius="md" variant="light" color="brand">
                                     <IconCalendar size={18} />
                                 </ThemeIcon>
 
@@ -323,253 +278,206 @@ export default function OfferingDetailsPage() {
                                     </Text>
                                 </Box>
                             </Group>
-                        </Paper>
-
+                        </RecordRow>
                     </SimpleGrid>
 
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                         <Box>
-                            <Group gap={6} mb={6}>
-                                <IconUser size={16} />
-                                <Text size="sm" fw={600}>Assigned Instructors</Text>
-                            </Group>
+                            <SectionLabel>Assigned instructors</SectionLabel>
 
                             {offering.assignedInstructors?.length ? (
                                 <Group gap={6}>
                                     {offering.assignedInstructors.map((instructorId, index) => {
-                                        const instructor = instructors.find((u) => u.id === instructorId);
+                                        const instructor = instructors.find(
+                                            (u) => u.id === instructorId,
+                                        );
                                         return (
-                                            <Badge key={`${instructorId}-${index}`} variant="light" size="md">
+                                            <Badge
+                                                key={`${instructorId}-${index}`}
+                                                variant="light"
+                                                color="gray"
+                                                size="md"
+                                            >
                                                 {instructor ? instructor.fullName : instructorId}
                                             </Badge>
                                         );
                                     })}
                                 </Group>
                             ) : (
-                                <Text size="sm" c="dimmed">No instructors assigned.</Text>
+                                <Text size="sm" c="dimmed">
+                                    No instructors assigned.
+                                </Text>
                             )}
                         </Box>
 
                         <Box>
-                            <Group gap={6} mb={6}>
-                                <IconUsers size={16} />
-                                <Text size="sm" fw={600}>Eligible Groups</Text>
-                            </Group>
+                            <SectionLabel>Eligible groups</SectionLabel>
 
                             {offering.eligibleGroups?.length ? (
                                 <Group gap={6}>
                                     {offering.eligibleGroups.map((group, index) => (
-                                        <Badge key={`${group}-${index}`} variant="outline" size="md">
+                                        <Badge
+                                            key={`${group}-${index}`}
+                                            variant="light"
+                                            color="gray"
+                                            size="md"
+                                        >
                                             {group}
                                         </Badge>
                                     ))}
                                 </Group>
                             ) : (
-                                <Text size="sm" c="dimmed">No eligible groups specified.</Text>
+                                <Text size="sm" c="dimmed">
+                                    No eligible groups specified.
+                                </Text>
                             )}
                         </Box>
                     </SimpleGrid>
                 </Stack>
-            </Paper>
+            </Panel>
 
-            {/* ================= SLOTS ================= */}
+            {/* SLOTS */}
 
-            <Paper withBorder radius="lg" p="lg">
-                <Stack gap="lg">
-                    <Group justify="space-between">
-                        <Box>
-                            <Title order={4}>Scheduled Slots</Title>
-
-                            <Text size="sm" c="dimmed" mt={2}>
-                                Lecture, tutorial, and lab groups belonging to this offering.
-                            </Text>
-                        </Box>
-
-                        <Badge variant="light" size="lg">
-                            {offering.slots.length} {offering.slots.length === 1 ? "slot" : "slots"}
-                        </Badge>
-                    </Group>
-
-                    <Divider />
-
-                    {offering.slots.length === 0 ? (
-                        <Stack align="center" py="xl" gap="xs">
-                            <ThemeIcon size={48} radius="xl" variant="light" color="gray">
-                                <IconCalendar size={24} />
-                            </ThemeIcon>
-
-                            <Text fw={600}>No slots scheduled</Text>
-
-                            <Text size="sm" c="dimmed">
-                                This offering does not have any lecture, tutorial, or lab slots.
-                            </Text>
-                        </Stack>
-                    ) : (
-                        <ScrollArea>
-                            <Table
-                                verticalSpacing="md"
-                                horizontalSpacing="md"
-                                highlightOnHover
-                                miw={850}
-                            >
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th ta="center">Type</Table.Th>
-
-                                        <Table.Th ta="center">Group</Table.Th>
-
-                                        <Table.Th ta="center">Day</Table.Th>
-
-                                        <Table.Th ta="center">Time</Table.Th>
-
-                                        <Table.Th ta="center">Room</Table.Th>
-
-                                        <Table.Th ta="center">Capacity</Table.Th>
-
-                                        <Table.Th ta="center">Assigned</Table.Th>
-
-                                        <Table.Th ta="center">Remaining</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-
-                                <Table.Tbody>
-                                    {visibleSlots.map((slot) => {
-                                        const remaining =
-                                            slot.remainingCapacity ??
-                                            slot.maxCapacity - slot.assignedCount;
-
-                                        const isFull = remaining <= 0;
-
-                                        return (
-                                            <Table.Tr key={slot.id}>
-                                                <Table.Td ta="center">
-                                                    <Badge
-                                                        variant="light"
-                                                        color={
-                                                            slot.type === "Lecture"
-                                                                ? "blue"
-                                                                : slot.type === "Tutorial"
-                                                                  ? "violet"
-                                                                  : "orange"
-                                                        }
-                                                    >
-                                                        {slot.type}
-                                                    </Badge>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.groupNumber}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconCalendar size={15} />
-
-                                                        <Text size="sm">{slot.day}</Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconClock size={15} />
-
-                                                        <Text size="sm">
-                                                            {slot.startTime} - {slot.endTime}
-                                                        </Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconMapPin size={15} />
-
-                                                        <Text size="sm">{slot.room}</Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.maxCapacity}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.assignedCount}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Tooltip
-                                                        label={
-                                                            isFull
-                                                                ? "No remaining capacity"
-                                                                : `${remaining} seats available`
-                                                        }
-                                                    >
-                                                        <Badge
-                                                            color={
-                                                                isFull
-                                                                    ? "red"
-                                                                    : remaining <= 5
-                                                                      ? "yellow"
-                                                                      : "green"
-                                                            }
-                                                            variant="light"
-                                                        >
-                                                            {remaining}
-                                                        </Badge>
-                                                    </Tooltip>
-                                                </Table.Td>
-                                            </Table.Tr>
-                                        );
-                                    })}
-                                </Table.Tbody>
-                            </Table>
-                        </ScrollArea>
-                    )}
-
-                    {offering.slots.length > SLOTS_PER_PAGE && (
-                        <Group
-                            justify="center"
-                            pt="md"
-                            style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
-                        >
-                            <Text size="sm" c="dimmed">
-                                Showing {showingSlotsFrom}–{showingSlotsTo} of {offering.slots.length}
-                            </Text>
-                            <Pagination
-                                total={totalSlotPages}
-                                value={slotsPage}
-                                onChange={setSlotsPage}
-                            />
-                        </Group>
-                    )}
-                </Stack>
-            </Paper>
-
-            <Modal
-                opened={deleteOpened}
-                onClose={() => !deleteLoading && setDeleteOpened(false)}
-                title="Delete this course offering?"
-                closeOnClickOutside={!deleteLoading}
-                closeOnEscape={!deleteLoading}
+            <Panel
+                flush
+                title="Scheduled Slots"
+                description={`Lecture, tutorial, and lab groups belonging to this offering · ${offering.slots.length} ${offering.slots.length === 1 ? "slot" : "slots"}`}
             >
-                <Stack gap="lg">
-                    <Text size="sm">
-                        This removes the offering and its scheduled slots. This action cannot be undone.
-                    </Text>
-                    <Group justify="flex-end">
-                        <Button
-                            variant="default"
-                            disabled={deleteLoading}
-                            onClick={() => setDeleteOpened(false)}
+                {offering.slots.length === 0 ? (
+                    <EmptyState
+                        title="No slots scheduled"
+                        description="This offering does not have any lecture, tutorial, or lab slots."
+                        icon={IconCalendar}
+                    />
+                ) : (
+                    <TableFrame>
+                        <Table
+                            className="ui-table"
+                            verticalSpacing="md"
+                            horizontalSpacing="md"
+                            highlightOnHover
+                            miw={850}
                         >
-                            Keep offering
-                        </Button>
-                        <Button color="red" loading={deleteLoading} onClick={() => void handleDelete()}>
-                            Delete offering
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th ta="center">Type</Table.Th>
 
-        </Stack>
+                                    <Table.Th ta="center">Group</Table.Th>
+
+                                    <Table.Th ta="center">Day</Table.Th>
+
+                                    <Table.Th ta="center">Time</Table.Th>
+
+                                    <Table.Th ta="center">Room</Table.Th>
+
+                                    <Table.Th ta="center">Capacity</Table.Th>
+
+                                    <Table.Th ta="center">Assigned</Table.Th>
+
+                                    <Table.Th ta="center">Remaining</Table.Th>
+                                </Table.Tr>
+                            </Table.Thead>
+
+                            <Table.Tbody>
+                                {visibleSlots.map((slot) => {
+                                    const remaining =
+                                        slot.remainingCapacity ??
+                                        slot.maxCapacity - slot.assignedCount;
+
+                                    const isFull = remaining <= 0;
+
+                                    return (
+                                        <Table.Tr key={slot.id}>
+                                            <Table.Td ta="center">
+                                                <Badge
+                                                    variant="light"
+                                                    color={sessionTypeColor(slot.type)}
+                                                >
+                                                    {slot.type}
+                                                </Badge>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.groupNumber}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconCalendar size={15} />
+
+                                                    <Text size="sm">{slot.day}</Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconClock size={15} />
+
+                                                    <Text size="sm">
+                                                        {slot.startTime} - {slot.endTime}
+                                                    </Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconMapPin size={15} />
+
+                                                    <Text size="sm">{slot.room}</Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.maxCapacity}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.assignedCount}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Tooltip
+                                                    label={
+                                                        isFull
+                                                            ? "No remaining capacity"
+                                                            : `${remaining} seats available`
+                                                    }
+                                                >
+                                                    <Badge
+                                                        color={
+                                                            isFull
+                                                                ? "red"
+                                                                : remaining <= 5
+                                                                  ? "orange"
+                                                                  : "green"
+                                                        }
+                                                        variant="light"
+                                                    >
+                                                        {remaining}
+                                                    </Badge>
+                                                </Tooltip>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    );
+                                })}
+                            </Table.Tbody>
+                        </Table>
+                    </TableFrame>
+                )}
+
+                {offering.slots.length > SLOTS_PER_PAGE && (
+                    <Group justify="space-between" px={20} py={12} gap={12} wrap="wrap">
+                        <Text size="sm" c="dimmed">
+                            Showing {showingSlotsFrom}–{showingSlotsTo} of {offering.slots.length}
+                        </Text>
+                        <Pagination
+                            total={totalSlotPages}
+                            value={slotsPage}
+                            onChange={setSlotsPage}
+                        />
+                    </Group>
+                )}
+            </Panel>
+        </PageStack>
     );
 }

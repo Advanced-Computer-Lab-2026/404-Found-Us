@@ -1,26 +1,25 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    ScrollArea,
-    Stack,
-    Text,
-} from "@mantine/core";
-import { IconAlertCircle, IconChevronLeft, IconFileText } from "@tabler/icons-react";
+import { Badge, Button, Group, ScrollArea, SimpleGrid, Stack, Text } from "@mantine/core";
+import { IconFileText } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
     getAdvisingStudentAcademicHistory,
     type AdvisingStudentAcademicHistory,
 } from "../api/advisors.ts";
+import {
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+    RecordRow,
+    StatStrip,
+} from "../components/ui/index.tsx";
 
 function formatOptionalNumber(value: number | null): string {
     if (value == null || Number.isNaN(value)) {
@@ -63,11 +62,9 @@ export function AcademicHistoryPage() {
 
     useEffect(() => {
         if (!resolvedStudentId) {
-            const timer = window.setTimeout(() => {
-                setLoading(false);
-                setError("No student selected.");
-            }, 0);
-            return () => window.clearTimeout(timer);
+            setLoading(false);
+            setError("No student selected.");
+            return;
         }
 
         const id = resolvedStudentId;
@@ -127,66 +124,27 @@ export function AcademicHistoryPage() {
         navigate("/transcript");
     }
 
-    function backLabel() {
-        if (user?.role === "Advisor") {
-            return "Student details";
-        }
-
-        if (user?.role === "Coordinator") {
-            return "Advising history";
-        }
-
-        return "My profile";
-    }
-
     return (
-        <Stack gap={24}>
-            <Stack gap={8} align="flex-start">
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={handleBack}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    {backLabel()}
-                </Button>
+        <PageStack>
+            <Group justify="space-between" align="center" gap="md" wrap="wrap">
+                {routeStudentId ? <PageBack onClick={handleBack} label="Back" /> : <span />}
 
-                <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap" w="100%">
-                    <AppHeader
-                        title="Academic History"
-                        subtitle="Completed, current, and remaining curriculum courses"
-                    />
+                {resolvedStudentId && (
+                    <Button
+                        variant="light"
+                        color="brand"
+                        leftSection={<IconFileText size={18} />}
+                        onClick={handleViewTranscript}
+                    >
+                        View transcript
+                    </Button>
+                )}
+            </Group>
 
-                    {resolvedStudentId && (
-                        <Button
-                            variant="light"
-                            color="brand"
-                            radius="md"
-                            leftSection={<IconFileText size={18} />}
-                            onClick={handleViewTranscript}
-                        >
-                            View transcript
-                        </Button>
-                    )}
-                </Flex>
-            </Stack>
-
-            {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
-            )}
+            {loading && <LoadingState />}
 
             {error && !loading && (
-                <Alert
-                    icon={<IconAlertCircle size={18} />}
-                    color="red"
-                    title="Unable to load academic history"
-                >
-                    {error}
-                </Alert>
+                <ErrorState message={`Unable to load academic history. ${error}`} />
             )}
 
             {!loading && !error && history && (
@@ -206,7 +164,7 @@ export function AcademicHistoryPage() {
                                 secondary={`${course.courseName} · ${course.creditHours} credit hrs${course.termName ? ` · ${course.termName}` : ""}`}
                                 trailing={
                                     course.grade ? (
-                                        <Badge variant="light" radius="xl" size="lg" color="blue">
+                                        <Badge variant="light" size="lg" color="brand">
                                             {course.grade}
                                         </Badge>
                                     ) : undefined
@@ -257,69 +215,41 @@ export function AcademicHistoryPage() {
                     </CourseSection>
                 </>
             )}
-        </Stack>
+        </PageStack>
     );
 }
 
 function SummaryCard({ history }: { history: AdvisingStudentAcademicHistory }) {
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Stack gap={20}>
-                <div>
-                    <Text fw={600} fz={20}>
-                        {history.fullName}
-                    </Text>
-                    <Text fz={13} c="dimmed" mt={4}>
-                        {history.studentId} · {history.major}
-                    </Text>
-                </div>
+        <>
+            <StatStrip
+                items={[
+                    { label: "GPA", value: formatGpa(history.gpa), tone: "brand" },
+                    {
+                        label: "Completed hours",
+                        value: formatOptionalNumber(history.completedHours),
+                        tone: "brand",
+                    },
+                    {
+                        label: "Current semester",
+                        value: `Sem ${history.currentSemester}`,
+                        tone: "gray",
+                    },
+                ]}
+            />
 
-                <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-                        gap: 20,
-                        borderTop: "1px solid var(--mantine-color-gray-2)",
-                        paddingTop: 20,
-                    }}
-                >
-                    <SummaryField label="Assigned advisor">
-                        {history.assignedAdvisor?.fullName ?? "Unassigned"}
-                    </SummaryField>
+            <Panel title={history.fullName} description={`${history.studentId} · ${history.major}`}>
+                <Stack gap={20}>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
+                        <Field label="Assigned advisor">
+                            {history.assignedAdvisor?.fullName ?? "Unassigned"}
+                        </Field>
 
-                    <SummaryField label="Major">{history.major}</SummaryField>
-
-                    <SummaryField label="GPA">{formatGpa(history.gpa)}</SummaryField>
-
-                    <SummaryField label="Completed hours">
-                        {formatOptionalNumber(history.completedHours)}
-                    </SummaryField>
-
-                    <SummaryField label="Current semester">
-                        Sem {history.currentSemester}
-                    </SummaryField>
-                </Box>
-            </Stack>
-        </Paper>
-    );
-}
-
-function SummaryField({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div>
-            <Text fz={12} c="dimmed" mb={6}>
-                {label}
-            </Text>
-            <Text fz={14} fw={600}>
-                {children}
-            </Text>
-        </div>
+                        <Field label="Major">{history.major}</Field>
+                    </SimpleGrid>
+                </Stack>
+            </Panel>
+        </>
     );
 }
 
@@ -339,32 +269,17 @@ function CourseSection({
     const hasItems = !empty;
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fz={18} fw={600}>
-                {title}
-            </Text>
-            <Text fz={13} c="dimmed" mt={4} mb={16}>
-                {subtitle}
-            </Text>
-
+        <Panel title={title} description={subtitle}>
             {!hasItems ? (
-                <Text fz={14} c="dimmed">
-                    {emptyMessage}
-                </Text>
+                <EmptyState title={emptyMessage} />
             ) : (
                 <ScrollArea.Autosize mah={420} type="auto">
-                    <Stack gap={10} pr={4}>
+                    <Stack gap={8} pr={4}>
                         {children}
                     </Stack>
                 </ScrollArea.Autosize>
             )}
-        </Paper>
+        </Panel>
     );
 }
 
@@ -378,26 +293,19 @@ function CourseRow({
     trailing?: ReactNode;
 }) {
     return (
-        <Flex
-            align="center"
-            justify="space-between"
-            gap={12}
-            p="12px 14px"
-            style={{
-                border: "1px solid var(--mantine-color-gray-2)",
-                borderRadius: 16,
-            }}
-        >
-            <div>
-                <Text fz={14} fw={600}>
-                    {primary}
-                </Text>
-                <Text fz={13} c="dimmed" mt={2}>
-                    {secondary}
-                </Text>
-            </div>
+        <RecordRow>
+            <Group justify="space-between" wrap="nowrap" gap={12}>
+                <div>
+                    <Text fz={14} fw={600}>
+                        {primary}
+                    </Text>
+                    <Text fz={13} c="dimmed" mt={2}>
+                        {secondary}
+                    </Text>
+                </div>
 
-            {trailing}
-        </Flex>
+                {trailing}
+            </Group>
+        </RecordRow>
     );
 }

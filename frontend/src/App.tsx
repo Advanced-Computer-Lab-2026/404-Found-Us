@@ -1,4 +1,4 @@
-import { Navigate, Route, Routes, useParams } from "react-router";
+import { Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
@@ -11,6 +11,7 @@ import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
 import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
 import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
+import DraftSchedulePage from "./pages/DraftSchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
 import { TranscriptPage } from "./pages/TranscriptPage.tsx";
@@ -40,17 +41,6 @@ import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
 import { GraduationPlanReviewPage } from "./pages/GraduationPlanReviewPage.tsx";
 import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
 import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
-
-function LegacyDraftScheduleRedirect() {
-    const { studentId = "" } = useParams<{ studentId: string }>();
-    return (
-        <Navigate
-            to={`/advising-students/${encodeURIComponent(studentId)}/advising-schedule/courses`}
-            replace
-        />
-    );
-}
-
 export function App() {
     return (
         <AuthProvider>
@@ -110,7 +100,7 @@ export function App() {
                     />
                     <Route
                         path="/advising-students/:studentId/draft-schedule"
-                        element={<LegacyDraftScheduleRedirect />}
+                        element={<DraftSchedulePage />}
                     />
                     <Route path="/swap-schedule" element={<SwapSchedulePage />} />
                     <Route path="/available-swaps" element={<OpenSwapRequestsPage />} />

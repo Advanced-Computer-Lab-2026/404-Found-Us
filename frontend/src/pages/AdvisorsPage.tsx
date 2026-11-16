@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useState } from "react";
-import { Alert, Button, Group, Loader, Paper, Stack, Table, Text } from "@mantine/core";
-import { IconAlertCircle, IconUserMinus, IconUserPlus } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
+import { Button, Table, Text } from "@mantine/core";
+import { IconUserMinus, IconUserPlus } from "@tabler/icons-react";
 import { ManageAdvisorModal } from "../components/ManageAdvisorModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAdvisorsInSystem, type AdvisorSummary } from "../api/advisorManagement.ts";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    TableFrame,
+} from "../components/ui/index.tsx";
 
 export function AdvisorsPage() {
     const { user } = useAuth();
@@ -23,69 +30,75 @@ export function AdvisorsPage() {
     }, []);
 
     useEffect(() => {
-        const timer = window.setTimeout(() => void load(), 0);
-        return () => window.clearTimeout(timer);
-    }, [load]);
+        let cancelled = false;
+        getAdvisorsInSystem()
+            .then((data) => {
+                if (!cancelled) {
+                    setAdvisors(data);
+                    setError(null);
+                }
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) {
+                    setError(err instanceof Error ? err.message : "Failed to load advisors.");
+                }
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, []);
 
     if (user?.role !== "Coordinator") {
         return (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                Only Coordinators can manage advisors.
-            </Alert>
+            <PageStack>
+                <ErrorState message="Only Coordinators can manage advisors." />
+            </PageStack>
         );
     }
 
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Advisors"
-                subtitle="Add advisors to the advising system or remove them"
-            />
-
-            <Paper
-                bg="var(--app-surface)"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{ borderColor: "var(--mantine-color-gray-1)" }}
+        <PageStack>
+            <Panel
+                flush
+                title="Advisors in the advising system"
+                description={
+                    advisors
+                        ? `${advisors.length} ${advisors.length === 1 ? "advisor" : "advisors"}`
+                        : undefined
+                }
+                actions={
+                    <>
+                        <Button
+                            variant="default"
+                            leftSection={<IconUserMinus size={18} />}
+                            onClick={() => setModal("remove")}
+                        >
+                            Remove advisor
+                        </Button>
+                        <Button
+                            color="brand"
+                            leftSection={<IconUserPlus size={18} />}
+                            onClick={() => setModal("add")}
+                        >
+                            Add advisor
+                        </Button>
+                    </>
+                }
             >
-                <Stack gap={18}>
-                    <Group justify="space-between">
-                        <Text fw={600} fz={16}>
-                            Advisors in the advising system
-                        </Text>
+                {error && <ErrorState message={error} />}
 
-                        <Group gap={10}>
-                            <Button
-                                leftSection={<IconUserPlus size={18} />}
-                                onClick={() => setModal("add")}
-                            >
-                                Add advisor
-                            </Button>
-                            <Button
-                                variant="default"
-                                leftSection={<IconUserMinus size={18} />}
-                                onClick={() => setModal("remove")}
-                            >
-                                Remove advisor
-                            </Button>
-                        </Group>
-                    </Group>
+                {!error && advisors === null && <LoadingState />}
 
-                    {error && (
-                        <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                            {error}
-                        </Alert>
-                    )}
+                {advisors !== null && advisors.length === 0 && (
+                    <EmptyState
+                        title="No advisors yet"
+                        description="No advisors are in the advising system yet."
+                    />
+                )}
 
-                    {!error && advisors === null && <Loader color="brand" />}
-
-                    {advisors !== null && advisors.length === 0 && (
-                        <Text c="dimmed">No advisors are in the advising system yet.</Text>
-                    )}
-
-                    {advisors !== null && advisors.length > 0 && (
-                        <Table verticalSpacing="sm">
+                {advisors !== null && advisors.length > 0 && (
+                    <TableFrame>
+                        <Table className="ui-table" verticalSpacing="sm">
                             <Table.Thead>
                                 <Table.Tr>
                                     <Table.Th>Name</Table.Th>
@@ -109,9 +122,9 @@ export function AdvisorsPage() {
                                 ))}
                             </Table.Tbody>
                         </Table>
-                    )}
-                </Stack>
-            </Paper>
+                    </TableFrame>
+                )}
+            </Panel>
 
             <ManageAdvisorModal
                 mode="add"
@@ -125,6 +138,6 @@ export function AdvisorsPage() {
                 onClose={() => setModal(null)}
                 onDone={() => void load()}
             />
-        </Stack>
+        </PageStack>
     );
 }

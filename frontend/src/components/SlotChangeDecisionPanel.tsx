@@ -3,10 +3,8 @@ import {
     Alert,
     Badge,
     Button,
-    Center,
     Divider,
     Group,
-    Loader,
     Radio,
     Stack,
     Table,
@@ -14,6 +12,7 @@ import {
     Textarea,
 } from "@mantine/core";
 import { IconCheck, IconX } from "@tabler/icons-react";
+import { ErrorState, LoadingState, TableFrame } from "./ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     approveSlotChangeRequest,
@@ -94,12 +93,8 @@ export function SlotChangeDecisionPanel({
         <Stack gap={12}>
             <Divider label="Compare and decide" labelPosition="left" />
 
-            {!comparison && !error && (
-                <Center py={16}>
-                    <Loader color="brand" size="sm" />
-                </Center>
-            )}
-            {comparison?.warning && <Alert color="yellow">{comparison.warning}</Alert>}
+            {!comparison && !error && <LoadingState />}
+            {comparison?.warning && <Alert color="orange">{comparison.warning}</Alert>}
 
             {comparison && current && !comparison.warning && (
                 <>
@@ -116,72 +111,76 @@ export function SlotChangeDecisionPanel({
                         </Text>
                     ) : (
                         <Radio.Group value={selected} onChange={setSelected}>
-                            <Table>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th />
-                                        <Table.Th>Slot</Table.Th>
-                                        <Table.Th>Seats left</Table.Th>
-                                        <Table.Th>Timetable</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {comparison.alternatives.map((slot) => (
-                                        <Table.Tr key={slot.slotId}>
-                                            <Table.Td>
-                                                <Radio
-                                                    value={slot.slotId}
-                                                    disabled={!slot.available}
-                                                    aria-label={`Group ${slot.groupNumber}`}
-                                                />
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={14} fw={600}>
-                                                    {slot.day} {slot.startTime}-{slot.endTime}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    Group {slot.groupNumber} · {slot.location}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge
-                                                    variant="light"
-                                                    color={
-                                                        slot.seatsRemaining > 0 ? "green" : "red"
-                                                    }
-                                                >
-                                                    {slot.seatsRemaining} / {slot.maxCapacity}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {slot.clashes.length === 0 ? (
-                                                    <Text fz={13} c="green">
-                                                        No clash
-                                                    </Text>
-                                                ) : (
-                                                    slot.clashes.map((clash) => (
-                                                        <Text
-                                                            key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
-                                                            fz={13}
-                                                            c="red"
-                                                        >
-                                                            Clashes with {clash.courseCode}{" "}
-                                                            {clash.sessionType} ({clash.day}{" "}
-                                                            {clash.startTime})
-                                                        </Text>
-                                                    ))
-                                                )}
-                                            </Table.Td>
+                            <TableFrame>
+                                <Table className="ui-table">
+                                    <Table.Thead>
+                                        <Table.Tr>
+                                            <Table.Th />
+                                            <Table.Th>Slot</Table.Th>
+                                            <Table.Th>Seats left</Table.Th>
+                                            <Table.Th>Timetable</Table.Th>
                                         </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
+                                    </Table.Thead>
+                                    <Table.Tbody>
+                                        {comparison.alternatives.map((slot) => (
+                                            <Table.Tr key={slot.slotId}>
+                                                <Table.Td>
+                                                    <Radio
+                                                        value={slot.slotId}
+                                                        disabled={!slot.available}
+                                                        aria-label={`Group ${slot.groupNumber}`}
+                                                    />
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    <Text fz={14} fw={600}>
+                                                        {slot.day} {slot.startTime}-{slot.endTime}
+                                                    </Text>
+                                                    <Text fz={12} c="dimmed">
+                                                        Group {slot.groupNumber} · {slot.location}
+                                                    </Text>
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    <Badge
+                                                        variant="light"
+                                                        color={
+                                                            slot.seatsRemaining > 0
+                                                                ? "green"
+                                                                : "red"
+                                                        }
+                                                    >
+                                                        {slot.seatsRemaining} / {slot.maxCapacity}
+                                                    </Badge>
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    {slot.clashes.length === 0 ? (
+                                                        <Text fz={13} c="green">
+                                                            No clash
+                                                        </Text>
+                                                    ) : (
+                                                        slot.clashes.map((clash) => (
+                                                            <Text
+                                                                key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
+                                                                fz={13}
+                                                                c="red"
+                                                            >
+                                                                Clashes with {clash.courseCode}{" "}
+                                                                {clash.sessionType} ({clash.day}{" "}
+                                                                {clash.startTime})
+                                                            </Text>
+                                                        ))
+                                                    )}
+                                                </Table.Td>
+                                            </Table.Tr>
+                                        ))}
+                                    </Table.Tbody>
+                                </Table>
+                            </TableFrame>
                         </Radio.Group>
                     )}
                 </>
             )}
 
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
             <Textarea
                 label="Response note (optional)"
@@ -205,7 +204,7 @@ export function SlotChangeDecisionPanel({
                     Reject
                 </Button>
                 <Button
-                    color="green"
+                    color="brand"
                     leftSection={<IconCheck size={16} />}
                     loading={sending === "approve"}
                     disabled={sending !== null || !selected}

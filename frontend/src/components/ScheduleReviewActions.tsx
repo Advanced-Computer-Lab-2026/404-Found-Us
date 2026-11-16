@@ -1,6 +1,7 @@
 import { useState } from "react";
-import { Alert, Button, Group, Modal, Paper, Stack, Text, Textarea } from "@mantine/core";
+import { Button, Group, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconCheck, IconMessage } from "@tabler/icons-react";
+import { ErrorState, Panel } from "./ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import { acceptMySchedule, requestScheduleChange, type WeeklySchedule } from "../api/schedules.ts";
 
@@ -59,12 +60,16 @@ export function ScheduleReviewActions({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Panel
+            title="Review your schedule"
+            description="Accept it to make this your official schedule, or request a change and describe what you need."
+        >
             <Stack gap={12}>
-                <BoxHeading />
-                {error && <Alert color="red">{error}</Alert>}
+                {error && !opened && <ErrorState message={error} />}
                 <Group gap={12}>
                     <Button
+                        variant="filled"
+                        color="brand"
                         leftSection={<IconCheck size={16} />}
                         loading={accepting}
                         onClick={() => void handleAccept()}
@@ -84,19 +89,13 @@ export function ScheduleReviewActions({
                 </Group>
             </Stack>
 
-            <Modal
-                opened={opened}
-                onClose={() => setOpened(false)}
-                title="Request a change"
-                radius="lg"
-                centered
-            >
+            <Modal opened={opened} onClose={() => setOpened(false)} title="Request a change">
                 <Stack gap={14}>
                     <Text fz={14} c="dimmed">
                         Tell your advisor what to change. The schedule goes back to them and stays
                         hidden until they mark it ready again.
                     </Text>
-                    {error && <Alert color="red">{error}</Alert>}
+                    {error && <ErrorState message={error} />}
                     <Textarea
                         label="What should change?"
                         placeholder="Please move the Tuesday lecture to Thursday morning."
@@ -116,18 +115,6 @@ export function ScheduleReviewActions({
                     </Group>
                 </Stack>
             </Modal>
-        </Paper>
-    );
-}
-
-function BoxHeading() {
-    return (
-        <Stack gap={4}>
-            <Text fw={600}>Review your schedule</Text>
-            <Text fz={13} c="dimmed">
-                Accept it to make this your official schedule, or request a change and describe what
-                you need.
-            </Text>
-        </Stack>
+        </Panel>
     );
 }

@@ -1,23 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
-import { AppHeader } from "../components/AppHeader.tsx";
+import { WeeklyScheduleGrid, type ScheduleCalendarMeeting } from "../components/WeeklySchedule.tsx";
 import {
-    WeeklyScheduleGrid,
-    type ScheduleCalendarMeeting,
-} from "../components/WeeklySchedule.tsx";
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageStack,
+    Panel,
+    RecordRow,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 import { ApiError } from "../api/client.ts";
 import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import {
@@ -52,8 +46,7 @@ function formatCreatedAt(value: string): string {
 
 function sortSlots(slots: ResolvedSlot[]) {
     return [...slots].sort((a, b) => {
-        const dayDifference =
-            DAY_ORDER.indexOf(a.slot.day) - DAY_ORDER.indexOf(b.slot.day);
+        const dayDifference = DAY_ORDER.indexOf(a.slot.day) - DAY_ORDER.indexOf(b.slot.day);
         if (dayDifference !== 0) return dayDifference;
         return a.slot.startTime.localeCompare(b.slot.startTime);
     });
@@ -77,8 +70,7 @@ function OpenSwapRequestCard({
             return offering && slot ? [{ course: offering.course, slot }] : [];
         }),
     );
-    const unavailableSlotCount =
-        request.schedule.allocatedSlots.length - resolvedSlots.length;
+    const unavailableSlotCount = request.schedule.allocatedSlots.length - resolvedSlots.length;
     const meetings: ScheduleCalendarMeeting[] = resolvedSlots.map(({ course, slot }) => ({
         courseCode: course.courseCode,
         courseName: course.courseName,
@@ -93,8 +85,7 @@ function OpenSwapRequestCard({
         ...REQUEST_WEEK_DAYS,
         ...DAY_ORDER.filter(
             (day) =>
-                !REQUEST_WEEK_DAYS.includes(day) &&
-                meetings.some((meeting) => meeting.day === day),
+                !REQUEST_WEEK_DAYS.includes(day) && meetings.some((meeting) => meeting.day === day),
         ),
     ];
     const week = weekDays.map((day) => ({
@@ -103,44 +94,33 @@ function OpenSwapRequestCard({
     }));
 
     return (
-        <Paper radius="xl" p={24} withBorder>
-            <Stack gap={18}>
-                <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
-                    <Box>
-                        <Group gap={10}>
-                            <Text fz={20} fw={700}>
-                                Currently in Group {request.currentGroup}
-                            </Text>
-                            <Badge color="green" variant="light">
-                                Open
-                            </Badge>
-                        </Group>
-                        <Text fz={13} c="dimmed" mt={4}>
-                            Wants to move to one of the groups below
+        <RecordRow>
+            <Stack gap={16}>
+                <Group justify="space-between" align="flex-start" wrap="nowrap" gap={12}>
+                    <Box miw={0}>
+                        <Text fz={14} fw={650}>
+                            Currently in Group {request.currentGroup}
+                        </Text>
+                        <Text fz={12} c="dimmed">
+                            Wants to move to one of the groups below · Posted{" "}
+                            {formatCreatedAt(request.createdAt)}
                         </Text>
                     </Box>
-                    <Text fz={13} c="dimmed">
-                        Posted {formatCreatedAt(request.createdAt)}
-                    </Text>
+                    <Badge color={statusColor("Open")} variant="light">
+                        Open
+                    </Badge>
                 </Group>
-
-                <Box>
-                    <Text fz={14} fw={600} mb={8}>
-                        Requested groups
-                    </Text>
+                <Field label="Requested groups">
                     <Group gap={8}>
                         {request.desiredGroups.map((group) => (
-                            <Badge key={group} color="brand" variant="light" size="lg">
+                            <Badge key={group} color="gray" variant="light">
                                 Group {group}
                             </Badge>
                         ))}
                     </Group>
-                </Box>
+                </Field>
 
-                <Box>
-                    <Text fz={14} fw={600} mb={8}>
-                        Schedule
-                    </Text>
+                <Field label="Schedule">
                     {resolvedSlots.length === 0 ? (
                         <Text fz={13} c="dimmed">
                             No timetable slots are available for this schedule.
@@ -154,19 +134,15 @@ function OpenSwapRequestCard({
                             {unavailableSlotCount === 1 ? "slot are" : "slots are"} unavailable.
                         </Text>
                     )}
-                </Box>
+                </Field>
 
                 <Group justify="flex-end">
-                    <Button
-                        color="brand"
-                        loading={completing}
-                        onClick={onComplete}
-                    >
+                    <Button color="brand" variant="light" loading={completing} onClick={onComplete}>
                         Complete swap
                     </Button>
                 </Group>
             </Stack>
-        </Paper>
+        </RecordRow>
     );
 }
 
@@ -184,10 +160,7 @@ export function OpenSwapRequestsPage() {
         if (user?.role !== "Normal Student") return;
         let cancelled = false;
 
-        Promise.all([
-            getOpenSwapRequests(),
-            getOfferings({ populateCourse: true }),
-        ])
+        Promise.all([getOpenSwapRequests(), getOfferings({ populateCourse: true })])
             .then(([result, availableOfferings]) => {
                 if (!cancelled) {
                     setRequests(result.requests);
@@ -240,17 +213,16 @@ export function OpenSwapRequestsPage() {
     }
 
     if (user?.role !== "Normal Student") {
-        return <Alert color="red">Only normal students can view available swap requests.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only normal students can view available swap requests." />
+            </PageStack>
+        );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Available swaps"
-                subtitle="Open requests from students with the same courses who want to join your group"
-            />
-
-            <Alert color="blue" variant="light">
+        <PageStack>
+            <Alert color="brand" variant="light">
                 Requests are shown anonymously. Only requests compatible with your processed
                 schedule and current group appear here.
             </Alert>
@@ -263,41 +235,32 @@ export function OpenSwapRequestsPage() {
                 </Alert>
             )}
 
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
-            {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            <Panel
+                title="Available swap requests"
+                description={
+                    requests
+                        ? `${requests.length} compatible open ${requests.length === 1 ? "request" : "requests"}`
+                        : undefined
+                }
+                actions={
+                    <Button component={Link} to="/swap-schedule" variant="default">
+                        Manage your swap request
+                    </Button>
+                }
+            >
+                {!requests && !error && <LoadingState label="Loading swap requests…" />}
 
-            {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32} withBorder>
-                    <Stack gap={12} align="flex-start">
-                        <Text fw={600}>No available swap requests</Text>
-                        <Text fz={14} c="dimmed">
-                            There are no open requests that match your current group and registered
-                            courses.
-                        </Text>
-                        <Button component={Link} to="/swap-schedule" color="brand" variant="light">
-                            Manage your swap request
-                        </Button>
-                    </Stack>
-                </Paper>
-            )}
+                {requests && requests.length === 0 && (
+                    <EmptyState
+                        title="No available swap requests"
+                        description="There are no open requests that match your current group and registered courses."
+                    />
+                )}
 
-            {requests && requests.length > 0 && (
-                <>
-                    <Group justify="space-between" wrap="wrap">
-                        <Text fz={14} c="dimmed">
-                            {requests.length} compatible open{" "}
-                            {requests.length === 1 ? "request" : "requests"}
-                        </Text>
-                        <Button component={Link} to="/swap-schedule" color="brand" variant="light">
-                            Manage your swap request
-                        </Button>
-                    </Group>
-                    <Stack gap={16}>
+                {requests && requests.length > 0 && (
+                    <Stack gap={8}>
                         {requests.map((request) => (
                             <OpenSwapRequestCard
                                 key={request.id}
@@ -311,8 +274,8 @@ export function OpenSwapRequestsPage() {
                             />
                         ))}
                     </Stack>
-                </>
-            )}
+                )}
+            </Panel>
 
             <Modal
                 opened={selectedRequest !== null}
@@ -323,8 +286,6 @@ export function OpenSwapRequestsPage() {
                     }
                 }}
                 title="Complete this schedule swap?"
-                centered
-                radius="lg"
                 size="sm"
                 closeOnClickOutside={!completingId}
                 closeOnEscape={!completingId}
@@ -334,9 +295,9 @@ export function OpenSwapRequestsPage() {
                     <Stack gap={18}>
                         {completionError && <Alert color="red">{completionError}</Alert>}
                         <Text fz={14}>
-                            You and the student currently in Group {selectedRequest.currentGroup} will
-                            exchange study groups and all timetable sessions. Your registered courses
-                            will stay the same. This change takes effect immediately.
+                            You and the student currently in Group {selectedRequest.currentGroup}{" "}
+                            will exchange study groups and all timetable sessions. Your registered
+                            courses will stay the same. This change takes effect immediately.
                         </Text>
                         <Group justify="flex-end" gap={10}>
                             <Button
@@ -360,6 +321,6 @@ export function OpenSwapRequestsPage() {
                     </Stack>
                 )}
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

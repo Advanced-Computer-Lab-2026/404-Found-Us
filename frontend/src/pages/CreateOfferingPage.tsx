@@ -1,23 +1,9 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Paper,
-    Stack,
-    Loader,
-    Center,
-    Button,
-} from "@mantine/core";
-
-import { IconAlertCircle, IconArrowLeft } from "@tabler/icons-react";
-import {
-    createOffering,
-    getOffering,
-    updateOffering,
-    type CourseOffering,
-} from "../api/offerings";
+import { createOffering, getOffering, updateOffering, type CourseOffering } from "../api/offerings";
 import { getCourse } from "../api/courses";
 import OfferingForm from "../components/offerings/OfferingForm";
+import { ErrorState, LoadingState, PageBack, PageStack } from "../components/ui/index.tsx";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
 
@@ -72,9 +58,7 @@ export default function CreateOfferingPage() {
         setError(null);
 
         try {
-            const offering = id
-                ? await updateOffering(id, data)
-                : await createOffering(data);
+            const offering = id ? await updateOffering(id, data) : await createOffering(data);
 
             navigate(`/course-offerings/${offering._id}`);
         } catch (err: unknown) {
@@ -89,49 +73,25 @@ export default function CreateOfferingPage() {
     };
 
     return (
-        <Stack gap="lg">
-            <Button
-                variant="subtle"
-                size="sm"
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate(isEditing ? `/course-offerings/${id}` : "/course-offerings")}
-                w="fit-content"
-            >
-                Back to Course Offerings
-            </Button>
+        <PageStack>
+            <PageBack
+                to={isEditing ? `/course-offerings/${id}` : "/course-offerings"}
+                label="Back"
+            />
 
-            {/* ================= ERROR ================= */}
+            {error && <ErrorState message={error} />}
 
-            {error && (
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title={`Unable to ${isEditing ? "edit" : "create"} course offering`}
-                    withCloseButton
-                    onClose={() => setError(null)}
-                >
-                    {error}
-                </Alert>
-            )}
+            {initialLoading && <LoadingState />}
 
-            {initialLoading && (
-                <Center py={50}>
-                    <Loader color="brand" />
-                </Center>
-            )}
-
-            {/* ================= COURSE + TERM + SLOTS ================= */}
-
+            {/* COURSE + TERM + SLOTS */}
             {!initialLoading && (!isEditing || initialData) && (
-                <Paper withBorder radius="lg" p="xl">
-                    <OfferingForm
-                        initialData={initialData ?? undefined}
-                        lockedCourseLabel={lockedCourseLabel}
-                        onSubmit={handleSubmit}
-                        isLoading={loading}
-                    />
-                </Paper>
+                <OfferingForm
+                    initialData={initialData ?? undefined}
+                    lockedCourseLabel={lockedCourseLabel}
+                    onSubmit={handleSubmit}
+                    isLoading={loading}
+                />
             )}
-        </Stack>
+        </PageStack>
     );
 }

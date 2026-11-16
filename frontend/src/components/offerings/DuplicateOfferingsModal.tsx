@@ -1,20 +1,10 @@
 import { useState } from "react";
-import {
-    Modal,
-    Button,
-    Select,
-    Stack,
-    Group,
-    Text,
-    Box,
-    Divider,
-    Alert,
-    ScrollArea,
-} from "@mantine/core";
+import { Modal, Button, Select, Stack, Group, Text, Box, Divider, ScrollArea } from "@mantine/core";
 import { IconCopy, IconAlertCircle, IconCheck, IconX } from "@tabler/icons-react";
 import { duplicateOfferings, type DuplicateOfferingsResponse } from "../../api/offerings";
 import { listTerms, type Term } from "../../api/terms";
 import { TERM_SEASONS, type TermSeason } from "@404-found-us/shared";
+import { ErrorState } from "../ui/index.tsx";
 
 interface DuplicateOfferingsModalProps {
     onCompleted?: () => void;
@@ -86,7 +76,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
 
     return (
         <>
-            <Button variant="outline" leftSection={<IconCopy size={16} />} onClick={handleOpen}>
+            <Button variant="default" leftSection={<IconCopy size={16} />} onClick={handleOpen}>
                 Duplicate offerings
             </Button>
 
@@ -96,12 +86,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                     setOpened(false);
                     reset();
                 }}
-                title={
-                    <Text fw={700} size="xl">
-                        Duplicate Course Offerings
-                    </Text>
-                }
-                centered
+                title="Duplicate Course Offerings"
             >
                 {!result && !error && (
                     <Stack gap="md">
@@ -150,13 +135,14 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
 
                         <Group justify="flex-end" mt="md">
                             <Button
-                                variant="subtle"
+                                variant="default"
                                 onClick={() => setOpened(false)}
                                 disabled={loading}
                             >
                                 Cancel
                             </Button>
                             <Button
+                                color="brand"
                                 onClick={handleSubmit}
                                 loading={loading}
                                 disabled={
@@ -171,14 +157,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                     </Stack>
                 )}
 
-                {error && (
-                    <Stack gap="md">
-                        <Alert color="red" icon={<IconAlertCircle size={16} />} title="Error">
-                            {error}
-                        </Alert>
-                        <Button onClick={reset}>Try Again</Button>
-                    </Stack>
-                )}
+                {error && <ErrorState message={error} onRetry={reset} />}
 
                 {result && (
                     <Stack gap="md">
@@ -230,6 +209,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
 
                         <Group justify="flex-end" mt="md">
                             <Button
+                                variant="default"
                                 onClick={() => {
                                     setOpened(false);
                                     reset();

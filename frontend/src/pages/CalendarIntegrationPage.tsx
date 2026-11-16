@@ -1,21 +1,9 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import {
-    Alert,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-    ThemeIcon,
-} from "@mantine/core";
+import { Alert, Box, Button, Group, Modal, Stack, Text, ThemeIcon } from "@mantine/core";
 import { IconAlertTriangle, IconBrandGoogle, IconCheck } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
+import { EmptyState, ErrorState, LoadingState, PageStack, Panel } from "../components/ui/index.tsx";
 import {
     disconnectCalendar,
     getCalendarStatus,
@@ -27,8 +15,6 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 
 const PROVIDER = "google";
-const MODAL_STYLES = { title: { fontWeight: 600 } };
-
 type Feedback = { color: "green" | "red" | "orange"; message: string };
 
 // Short codes the server's OAuth callback sends the browser back with.
@@ -263,15 +249,12 @@ export function CalendarIntegrationPage() {
     const connection = google?.connection;
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader title="Google Calendar" subtitle="Sync your schedule to your calendar" />
-
+        <PageStack>
             <Stack gap={16} w="100%" maw={520} mx="auto">
-                {loadError && <Alert color="red">{loadError}</Alert>}
+                {loadError && <ErrorState message={loadError} />}
                 {feedback && (
                     <Alert
                         color={feedback.color}
-                        radius="lg"
                         withCloseButton
                         closeButtonLabel="Dismiss"
                         onClose={() => setFeedback(null)}
@@ -280,22 +263,12 @@ export function CalendarIntegrationPage() {
                     </Alert>
                 )}
 
-                {!allowed && (
-                    <Paper radius="xl" p={32}>
-                        <Text ta="center" c="dimmed">
-                            Available to students only.
-                        </Text>
-                    </Paper>
-                )}
+                {!allowed && <EmptyState title="Available to students only." />}
 
-                {allowed && !status && !loadError && (
-                    <Center py={40}>
-                        <Loader color="brand" />
-                    </Center>
-                )}
+                {allowed && !status && !loadError && <LoadingState />}
 
                 {google && (
-                    <Paper radius="xl" p={{ base: 20, sm: 28 }}>
+                    <Panel>
                         {connection ? (
                             <ConnectedCard
                                 connection={connection}
@@ -312,7 +285,7 @@ export function CalendarIntegrationPage() {
                                 onConnect={() => setPrivacyOpen(true)}
                             />
                         )}
-                    </Paper>
+                    </Panel>
                 )}
             </Stack>
 
@@ -320,10 +293,7 @@ export function CalendarIntegrationPage() {
                 opened={privacyOpen}
                 onClose={() => setPrivacyOpen(false)}
                 title="Your account stays private."
-                centered
-                radius="lg"
                 size="sm"
-                styles={MODAL_STYLES}
                 closeButtonProps={{ "aria-label": "Close" }}
                 closeOnClickOutside={!redirecting}
                 closeOnEscape={!redirecting}
@@ -357,10 +327,7 @@ export function CalendarIntegrationPage() {
                 opened={disconnectOpen}
                 onClose={() => setDisconnectOpen(false)}
                 title="Disconnect Google Calendar?"
-                centered
-                radius="lg"
                 size="sm"
-                styles={MODAL_STYLES}
                 closeButtonProps={{ "aria-label": "Close" }}
             >
                 <Stack gap={20}>
@@ -381,6 +348,6 @@ export function CalendarIntegrationPage() {
                     </Group>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

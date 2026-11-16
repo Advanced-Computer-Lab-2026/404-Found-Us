@@ -1,24 +1,11 @@
-import { Button } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { PageBack } from "./ui/index.tsx";
 
 interface BackNavigationProps {
     label?: string;
     to?: string;
 }
 
-export function BackNavigation({ label = "My profile", to = "/profile" }: BackNavigationProps) {
-    const navigate = useNavigate();
-
-    return (
-        <Button
-            variant="subtle"
-            color="gray"
-            leftSection={<IconArrowLeft size={16} />}
-            onClick={() => navigate(to)}
-            style={{ width: "fit-content" }}
-        >
-            {label}
-        </Button>
-    );
+/** Legacy wrapper; renders the shared quiet back link. */
+export function BackNavigation({ label = "Back", to = "/profile" }: BackNavigationProps) {
+    return <PageBack to={to} label={label} />;
 }

@@ -4,15 +4,14 @@ import {
     Alert,
     Badge,
     Box,
-    Center,
     Group,
     Loader,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
 } from "@mantine/core";
 import { IconBook2, IconClock, IconMapPin, IconUser } from "@tabler/icons-react";
+import { EmptyState, ErrorState, Panel, RecordRow, StatStrip } from "./ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     getCourseSessions,
@@ -20,11 +19,12 @@ import {
     type RegisteredCourse,
 } from "../api/scheduleCourses.ts";
 import type { SessionType } from "../api/schedules.ts";
+import { sessionTypeColor } from "./ui/status.ts";
 
 const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {
-    lecture: { label: "Lecture", color: "brand" },
-    tutorial: { label: "Tutorial", color: "orange" },
-    lab: { label: "Lab", color: "green" },
+    lecture: { label: "Lecture", color: sessionTypeColor("lecture") },
+    tutorial: { label: "Tutorial", color: sessionTypeColor("tutorial") },
+    lab: { label: "Lab", color: sessionTypeColor("lab") },
 };
 
 const SESSION_ORDER: SessionType[] = ["lecture", "tutorial", "lab"];
@@ -44,7 +44,7 @@ function SessionGroup({
     const { label, color } = SESSION_LABELS[sessionType];
 
     return (
-        <Paper radius="lg" p={16} bg="var(--paper-cool)">
+        <RecordRow>
             <Stack gap={10}>
                 <Group gap={8}>
                     <Badge color={color} variant="light">
@@ -72,17 +72,17 @@ function SessionGroup({
                             {session.day} · Group {session.groupNumber}
                         </Text>
                         <Group gap={6} wrap="nowrap">
-                            <IconClock size={14} color="var(--mantine-color-gray-6)" />
+                            <IconClock size={14} color="var(--app-text-muted)" />
                             <Text fz={13}>
                                 {session.startTime} – {session.endTime}
                             </Text>
                         </Group>
                         <Group gap={6} wrap="nowrap">
-                            <IconMapPin size={14} color="var(--mantine-color-gray-6)" />
+                            <IconMapPin size={14} color="var(--app-text-muted)" />
                             <Text fz={13}>{session.location}</Text>
                         </Group>
                         <Group gap={6} wrap="nowrap">
-                            <IconUser size={14} color="var(--mantine-color-gray-6)" />
+                            <IconUser size={14} color="var(--app-text-muted)" />
                             <Text fz={13}>
                                 {session.instructor ?? "Instructor to be announced"}
                             </Text>
@@ -90,7 +90,7 @@ function SessionGroup({
                     </Stack>
                 ))}
             </Stack>
-        </Paper>
+        </RecordRow>
     );
 }
 
@@ -105,13 +105,16 @@ function CourseSessionDetails({
 }) {
     if (loading) {
         return (
-            <Center py={24}>
+            <Group justify="center" gap={10} py={20} role="status" aria-live="polite">
                 <Loader color="brand" size="sm" />
-            </Center>
+                <Text fz={13} c="var(--app-text-muted)">
+                    Loading sessions…
+                </Text>
+            </Group>
         );
     }
 
-    if (error) return <Alert color="red">{error}</Alert>;
+    if (error) return <ErrorState message={error} />;
     if (!sessions) return null;
 
     return (
@@ -169,88 +172,99 @@ export function RegisteredCourses({
     }
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={20}>
-                <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
-                    <Box>
-                        <Text fz={18} fw={600}>
-                            Registered courses
-                        </Text>
-                        <Text fz={13} c="dimmed">
-                            Select a course to see its lecture, tutorial, and lab details.
-                        </Text>
-                    </Box>
+        <Stack gap={16}>
+            <StatStrip
+                items={[
+                    {
+                        label: "Total registered credit hours",
+                        value: totalCreditHours,
+                        tone: "brand",
+                    },
+                    {
+                        label: courses.length === 1 ? "Registered course" : "Registered courses",
+                        value: courses.length,
+                        tone: "gray",
+                    },
+                ]}
+            />
 
-                    <Paper radius="lg" px={20} py={14} bg="brand.0" withBorder={false}>
-                        <Text fz={12} fw={600} c="brand.7" tt="uppercase">
-                            Total registered credit hours
-                        </Text>
-                        <Group gap={8} align="baseline">
-                            <Text fz={32} fw={700} lh={1.1} c="brand.8">
-                                {totalCreditHours}
-                            </Text>
-                            <Text fz={13} c="brand.7">
-                                across {courses.length}{" "}
-                                {courses.length === 1 ? "course" : "courses"}
-                            </Text>
-                        </Group>
-                    </Paper>
-                </Group>
+            <Panel
+                title="Registered courses"
+                description="Select a course to see its lecture, tutorial, and lab details."
+            >
+                <Stack gap={14}>
+                    {!creditHoursComplete && (
+                        <Alert color="orange" variant="light">
+                            Some courses have no credit hours recorded yet, so this total may be
+                            incomplete.
+                        </Alert>
+                    )}
 
-                {!creditHoursComplete && (
-                    <Alert color="orange">
-                        Some courses have no credit hours recorded yet, so this total may be
-                        incomplete.
-                    </Alert>
-                )}
+                    {courses.length === 0 && (
+                        <EmptyState
+                            icon={IconBook2}
+                            title="No registered courses"
+                            description="You have no registered courses for this term."
+                        />
+                    )}
 
-                {courses.length === 0 && (
-                    <Text fz={14} c="dimmed">
-                        You have no registered courses for this term.
-                    </Text>
-                )}
-
-                {courses.length > 0 && (
-                    <Accordion
-                        value={opened}
-                        onChange={handleChange}
-                        variant="separated"
-                        radius="lg"
-                        chevronPosition="right"
-                    >
-                        {courses.map((course) => (
-                            <Accordion.Item key={course.courseCode} value={course.courseCode}>
-                                <Accordion.Control icon={<IconBook2 size={18} />}>
-                                    <Group justify="space-between" wrap="nowrap" pr={8}>
-                                        <Box>
-                                            <Text fz={15} fw={600}>
-                                                {course.courseCode}
-                                            </Text>
-                                            <Text fz={13} c="dimmed">
-                                                {course.courseName}
-                                            </Text>
-                                        </Box>
-                                        <Badge
-                                            variant="light"
-                                            color={course.creditHours === null ? "gray" : "brand"}
-                                            size="lg"
+                    {courses.length > 0 && (
+                        <Accordion
+                            value={opened}
+                            onChange={handleChange}
+                            variant="separated"
+                            chevronPosition="right"
+                            styles={{
+                                item: {
+                                    background: "var(--app-surface)",
+                                    border: "1px solid var(--ui-line)",
+                                    borderRadius: "var(--ui-radius-record)",
+                                },
+                                control: { borderRadius: "var(--ui-radius-record)" },
+                            }}
+                        >
+                            {courses.map((course) => (
+                                <Accordion.Item key={course.courseCode} value={course.courseCode}>
+                                    <Accordion.Control icon={<IconBook2 size={18} />}>
+                                        <Group
+                                            justify="space-between"
+                                            wrap="nowrap"
+                                            pr={8}
+                                            gap={12}
                                         >
-                                            {creditLabel(course.creditHours)}
-                                        </Badge>
-                                    </Group>
-                                </Accordion.Control>
-                                <Accordion.Panel>
-                                    <CourseSessionDetails
-                                        sessions={loaded[course.courseCode]}
-                                        error={errors[course.courseCode]}
-                                        loading={loading === course.courseCode}
-                                    />
-                                </Accordion.Panel>
-                            </Accordion.Item>
-                        ))}
-                    </Accordion>
-                )}
-            </Stack>
-        </Paper>
+                                            <Box miw={0}>
+                                                <Text fz={14} fw={650}>
+                                                    {course.courseCode}
+                                                </Text>
+                                                <Text fz={13} c="var(--app-text-muted)">
+                                                    {course.courseName}
+                                                </Text>
+                                            </Box>
+                                            <Badge
+                                                variant="light"
+                                                color={
+                                                    course.creditHours === null ? "gray" : "brand"
+                                                }
+                                                size="lg"
+                                                style={{ flexShrink: 0 }}
+                                            >
+                                                {creditLabel(course.creditHours)}
+                                            </Badge>
+                                        </Group>
+                                    </Accordion.Control>
+                                    <Accordion.Panel>
+                                        <CourseSessionDetails
+                                            sessions={loaded[course.courseCode]}
+                                            error={errors[course.courseCode]}
+                                            loading={loading === course.courseCode}
+                                        />
+                                    </Accordion.Panel>
+                                </Accordion.Item>
+                            ))}
+                        </Accordion>
+                    )}
+                </Stack>
+            </Panel>
+        </Stack>
     );
 }

@@ -1,23 +1,24 @@
-import { Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Badge, Box, Button, Group, Stack, Text } from "@mantine/core";
 import { IconMapPin, IconUser } from "@tabler/icons-react";
 import type { EligibleGroup, GroupSession, GroupWeekDay } from "../api/swaps.ts";
 import type { SessionType } from "../api/schedules.ts";
+import { Panel } from "./ui/index.tsx";
 
 const SESSION_STYLE: Record<SessionType, { label: string; bg: string; border: string }> = {
     lecture: {
         label: "Lecture",
         bg: "var(--mantine-color-brand-0)",
-        border: "var(--mantine-color-brand-5)",
+        border: "var(--mantine-color-brand-2)",
     },
     tutorial: {
         label: "Tutorial",
         bg: "var(--mantine-color-orange-0)",
-        border: "var(--mantine-color-orange-5)",
+        border: "var(--mantine-color-orange-2)",
     },
     lab: {
         label: "Lab",
         bg: "var(--mantine-color-green-0)",
-        border: "var(--mantine-color-green-6)",
+        border: "var(--mantine-color-green-2)",
     },
 };
 
@@ -28,8 +29,8 @@ function SessionBlock({ session }: { session: GroupSession }) {
         <Box
             style={{
                 background: style.bg,
-                borderLeft: `3px solid ${style.border}`,
-                borderRadius: 8,
+                border: `1px solid ${style.border}`,
+                borderRadius: 12,
                 padding: "8px 10px",
             }}
         >
@@ -49,14 +50,14 @@ function SessionBlock({ session }: { session: GroupSession }) {
                 {session.startTime} – {session.endTime}
             </Text>
             <Group gap={4} wrap="nowrap">
-                <IconMapPin size={11} color="var(--mantine-color-gray-6)" />
+                <IconMapPin size={11} color="var(--app-text-muted)" />
                 <Text fz={11} lh={1.4}>
                     {session.location}
                 </Text>
             </Group>
             {session.instructor && (
                 <Group gap={4} wrap="nowrap">
-                    <IconUser size={11} color="var(--mantine-color-gray-6)" />
+                    <IconUser size={11} color="var(--app-text-muted)" />
                     <Text fz={11} c="dimmed" lh={1.4} lineClamp={1}>
                         {session.instructor}
                     </Text>
@@ -71,7 +72,7 @@ function DayColumn({ day }: { day: GroupWeekDay }) {
         <Stack gap={8} style={{ minWidth: 0 }}>
             <Box
                 style={{
-                    borderBottom: "1px solid var(--mantine-color-gray-2)",
+                    borderBottom: "1px solid var(--app-border)",
                     paddingBottom: 6,
                 }}
             >
@@ -83,8 +84,8 @@ function DayColumn({ day }: { day: GroupWeekDay }) {
             {day.isDayOff ? (
                 <Box
                     style={{
-                        background: "var(--mantine-color-gray-0)",
-                        borderRadius: 8,
+                        border: "1px dashed var(--app-border)",
+                        borderRadius: 12,
                         padding: "12px 8px",
                     }}
                 >
@@ -125,12 +126,12 @@ export function SwapGroupCard({
     const { lecture, tutorial, lab } = group.sessionCounts;
 
     return (
-        <Paper radius="xl" p={24} withBorder>
+        <Panel>
             <Stack gap={18}>
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
                         <Group gap={10} align="center">
-                            <Text fz={20} fw={700}>
+                            <Text fz={16} fw={650}>
                                 Group {group.studyGroup}
                             </Text>
                             <Badge variant="light" color="gray">
@@ -170,7 +171,7 @@ export function SwapGroupCard({
 
                 <Group gap={6}>
                     {group.courseCodes.map((courseCode) => (
-                        <Badge key={courseCode} variant="outline" color="brand" radius="sm">
+                        <Badge key={courseCode} variant="light" color="gray">
                             {courseCode}
                         </Badge>
                     ))}
@@ -191,6 +192,6 @@ export function SwapGroupCard({
                     </Box>
                 </Box>
             </Stack>
-        </Paper>
+        </Panel>
     );
 }

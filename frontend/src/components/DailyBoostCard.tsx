@@ -1,7 +1,8 @@
 import { useState } from "react";
-import { ActionIcon, Box, Group, Paper, Skeleton, Text, ThemeIcon, Tooltip } from "@mantine/core";
-import { IconBulb, IconRefresh, IconSparkles } from "@tabler/icons-react";
+import { ActionIcon, Box, Group, Skeleton, Text, Tooltip } from "@mantine/core";
+import { IconRefresh, IconSparkles } from "@tabler/icons-react";
 import type { Profile, ProfileSummary } from "../api/profile.ts";
+import { Panel, RecordRow } from "./ui/index.tsx";
 import { formatMotivation, getMotivationMessage, getMotivationPool } from "../utils/motivation.ts";
 
 export function DailyBoostCard({
@@ -36,47 +37,41 @@ export function DailyBoostCard({
         : null;
     if (!message) return null;
     return (
-        <Paper
-            withBorder
-            radius="lg"
-            p={{ base: "md", sm: "xl" }}
-            className={`profile-section daily-boost ${className ?? ""}`}
-        >
-            <Group justify="space-between" mb="md">
-                <Group gap="sm">
-                    <ThemeIcon variant="light" color="brand" size={40} radius="md">
-                        <IconBulb size={20} />
-                    </ThemeIcon>
-                    <Text component="h2" fw={650} fz={19}>
-                        Daily boost
-                    </Text>
-                </Group>
+        <Panel
+            className={className}
+            title="Daily boost"
+            actions={
                 <Tooltip label="Show another message">
                     <ActionIcon
                         variant="subtle"
-                        color="brand"
+                        color="gray"
                         aria-label="Show another message"
                         onClick={() => setOffset((value) => value + 1)}
                     >
                         <IconRefresh size={18} />
                     </ActionIcon>
                 </Tooltip>
-            </Group>
-            <Box aria-live="polite" className="daily-boost-message">
-                <Group gap={6}>
-                    <IconSparkles size={16} />
-                    <Text fw={700} fz={16}>
-                        {message.title}
-                    </Text>
-                </Group>
-                <Text size="sm" lh={1.6} mt="xs" className="daily-boost-text">
-                    {message.text}
-                </Text>
-            </Box>
-        </Paper>
+            }
+        >
+            <RecordRow>
+                <Box aria-live="polite">
+                    <Group gap={8} wrap="nowrap" align="flex-start">
+                        <IconSparkles size={16} color="var(--accent-600)" style={{ marginTop: 3, flexShrink: 0 }} />
+                        <Box miw={0}>
+                            <Text fw={650} fz={15}>
+                                {message.title}
+                            </Text>
+                            <Text fz={14} lh={1.55} c="var(--app-text-muted)" mt={4}>
+                                {message.text}
+                            </Text>
+                        </Box>
+                    </Group>
+                </Box>
+            </RecordRow>
+        </Panel>
     );
 }
 
 export function DailyBoostSkeleton() {
-    return <Skeleton height={190} radius="lg" />;
+    return <Skeleton height={160} radius={24} />;
 }

@@ -1,9 +1,13 @@
-import { Avatar, Box, Button, Group, Text } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { Avatar, Group, Text } from "@mantine/core";
+import { Field, PageBack, Panel } from "./ui/index.tsx";
 
 type Step = 1 | 2 | 3;
 
+/*
+ * Top of every advising-schedule step: the back link and the student/term
+ * summary. The page title and the Courses / Slots / Review progress ribbon are
+ * rendered by the shared layout, so they are not repeated here.
+ */
 export function AdvisingScheduleWorkflowHeader({
     studentId,
     studentName,
@@ -20,7 +24,6 @@ export function AdvisingScheduleWorkflowHeader({
     step: Step;
     backTo: string;
 }) {
-    const navigate = useNavigate();
     const name = studentName ?? "Advising student";
     const initials = name
         .trim()
@@ -30,62 +33,32 @@ export function AdvisingScheduleWorkflowHeader({
         .map((part) => part[0])
         .join("")
         .toUpperCase();
+
     return (
-        <Box>
-            <Button
-                variant="subtle"
-                color="brand"
-                size="compact-sm"
-                px={0}
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate(backTo)}
-            >
-                Back
-            </Button>
-            <Group
-                justify="space-between"
-                mt="sm"
-                gap="md"
-                wrap="wrap"
-                px="md"
-                py="sm"
-                style={{
-                    background: "var(--app-surface)",
-                    border: "1px solid var(--app-border)",
-                    borderRadius: 8,
-                }}
-            >
-                <Group gap="sm" wrap="nowrap">
-                    <Avatar color="brand" radius="xl" size={40}>
-                        {initials}
-                    </Avatar>
-                    <Box>
-                        <Text fw={700}>{name}</Text>
-                        <Text size="sm" c="dimmed">
-                            {studentId}
-                            {major ? ` · ${major}` : ""}
-                        </Text>
-                    </Box>
-                </Group>
-                <Group gap="lg">
-                    {semester !== undefined && (
-                        <Box>
-                            <Text size="xs" c="dimmed">
-                                Current semester
+        <>
+            <PageBack to={backTo} label="Back" />
+            <Panel>
+                <Group justify="space-between" gap="md" wrap="wrap">
+                    <Group gap="sm" wrap="nowrap" miw={0}>
+                        <Avatar color="brand" radius="xl" size={40}>
+                            {initials}
+                        </Avatar>
+                        <div style={{ minWidth: 0 }}>
+                            <Text fw={650} fz={15} truncate>
+                                {name}
                             </Text>
-                            <Text fw={700}>Semester {semester}</Text>
-                        </Box>
-                    )}
-                    {termName && (
-                        <Box>
-                            <Text size="xs" c="dimmed">
-                                Academic term
+                            <Text fz={13} c="dimmed" truncate>
+                                {studentId}
+                                {major ? ` · ${major}` : ""}
                             </Text>
-                            <Text fw={700}>{termName}</Text>
-                        </Box>
-                    )}
+                        </div>
+                    </Group>
+                    <Group gap={32} wrap="wrap">
+                        {semester !== undefined && <Field label="Current semester">Semester {semester}</Field>}
+                        {termName && <Field label="Academic term">{termName}</Field>}
+                    </Group>
                 </Group>
-            </Group>
-        </Box>
+            </Panel>
+        </>
     );
 }

@@ -1,21 +1,19 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Center,
-    Group,
-    Loader,
-    SimpleGrid,
-    Stack,
-    Table,
-    Tabs,
-    Text,
-    UnstyledButton,
-} from "@mantine/core";
-import { IconChevronRight } from "@tabler/icons-react";
+import { Badge, Box, SimpleGrid, Stack, Table, Tabs, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    CountCard as SharedCountCard,
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    SectionLabel,
+    StatStrip,
+    TableFrame,
+    type StatTone,
+} from "../components/ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import {
@@ -25,6 +23,7 @@ import {
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { getSwapRequests, type StaffSwapRequest } from "../api/swaps.ts";
+import { statusColor } from "../components/ui/status.ts";
 
 /*
  * Req 122: the Coordinator's pending-work dashboard. It reads the existing
@@ -68,13 +67,6 @@ function isPending(student: StudentDirectoryEntry): boolean {
     return !SETTLED_STATUSES.has(student.workflowStatus);
 }
 
-function statusColor(status: string): string {
-    if (SETTLED_STATUSES.has(status)) return "green";
-    if (status === "Not Started") return "gray";
-    if (status === "Reopened") return "red";
-    return "orange";
-}
-
 interface DashboardData {
     students: StudentDirectoryEntry[];
     slotChanges: StaffSlotChangeRequest[];
@@ -107,58 +99,24 @@ function CountCard(props: {
     selected: boolean;
     onToggle: () => void;
 }) {
-    const empty = props.count === 0;
     return (
-        <UnstyledButton
+        <SharedCountCard
+            label={props.label}
+            detail={props.detail ?? plural(props.count, props.unit)}
+            count={props.count}
+            tone={props.color as StatTone}
+            selected={props.selected}
             onClick={props.onToggle}
-            disabled={empty}
-            px={12}
-            py={10}
-            style={{
-                borderRadius: 12,
-                border: `1px solid ${props.selected ? "var(--mantine-color-brand-5)" : "var(--mantine-color-gray-2)"}`,
-                background: props.selected ? "var(--mantine-color-brand-0)" : undefined,
-                cursor: empty ? "default" : "pointer",
-                opacity: empty ? 0.45 : 1,
-            }}
-        >
-            <Group justify="space-between" wrap="nowrap" gap={8}>
-                <Box miw={0}>
-                    <Text fz={13} fw={500} truncate>
-                        {props.label}
-                    </Text>
-                    <Text fz={12} c="dimmed" truncate>
-                        {props.detail ?? plural(props.count, props.unit)}
-                    </Text>
-                </Box>
-                <Group gap={4} wrap="nowrap">
-                    <Badge variant="light" color={empty ? "gray" : props.color} size="lg">
-                        {props.count}
-                    </Badge>
-                    {!empty && (
-                        <IconChevronRight
-                            size={14}
-                            style={{
-                                opacity: 0.5,
-                                transition: "transform 150ms ease",
-                                transform: props.selected ? "rotate(90deg)" : undefined,
-                            }}
-                        />
-                    )}
-                </Group>
-            </Group>
-        </UnstyledButton>
+        />
     );
 }
 
 /** The details block under a card grid: a title line plus the table. */
 function Details({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Box mt={12} p={12} style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={12} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
-                {title}
-            </Text>
-            {children}
+        <Box mt={12}>
+            <SectionLabel>{title}</SectionLabel>
+            <TableFrame>{children}</TableFrame>
         </Box>
     );
 }
@@ -212,7 +170,11 @@ function StudentsTable({
                                 <Table.Td>{student.studentType}</Table.Td>
                                 <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
                                 <Table.Td>
-                                    <Badge variant="light" size="sm" color={statusColor(student.workflowStatus)}>
+                                    <Badge
+                                        variant="light"
+                                        size="sm"
+                                        color={statusColor(student.workflowStatus)}
+                                    >
                                         {student.workflowStatus}
                                     </Badge>
                                 </Table.Td>
@@ -334,7 +296,9 @@ function SwapsTable({
                             </Table.Td>
                             <Table.Td>{request.fromGroup || "-"}</Table.Td>
                             <Table.Td fw={500}>{request.toGroup}</Table.Td>
-                            <Table.Td c="dimmed">{plural(request.courseCodes.length, "course")}</Table.Td>
+                            <Table.Td c="dimmed">
+                                {plural(request.courseCodes.length, "course")}
+                            </Table.Td>
                             <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                 {formatDate(request.createdAt)}
                             </Table.Td>
@@ -367,29 +331,29 @@ export function PendingWorkDashboardPage() {
     }, []);
 
     const header = (
-        <AppHeader
-            title="Pending work"
-            subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
-        />
+        <>
+            <AppHeader
+                title="Pending work"
+                subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
+            />
+        </>
     );
 
     if (error) {
         return (
-            <Stack gap={24}>
+            <PageStack>
                 {header}
-                <Alert color="red">{error}</Alert>
-            </Stack>
+                <ErrorState message={error} />
+            </PageStack>
         );
     }
 
     if (!data) {
         return (
-            <Stack gap={24} style={{ flex: 1 }}>
+            <PageStack>
                 {header}
-                <Center style={{ flex: 1 }}>
-                    <Loader color="brand" />
-                </Center>
-            </Stack>
+                <LoadingState label="Loading pending work…" />
+            </PageStack>
         );
     }
 
@@ -419,7 +383,10 @@ export function PendingWorkDashboardPage() {
     }
 
     // By Advisor: each advisor with assigned advising students, plus "No advisor".
-    const byAdvisor = new Map<string, { id: string | null; name: string; students: StudentDirectoryEntry[] }>();
+    const byAdvisor = new Map<
+        string,
+        { id: string | null; name: string; students: StudentDirectoryEntry[] }
+    >();
     for (const student of advising) {
         const key = student.assignedAdvisor?.id ?? "none";
         const group = byAdvisor.get(key) ?? {
@@ -435,7 +402,11 @@ export function PendingWorkDashboardPage() {
     const totals = [
         { label: "Students", count: students.length, color: "brand" },
         { label: "With pending work", count: students.filter(isPending).length, color: "orange" },
-        { label: "With a blocking step", count: students.filter((s) => s.blockingStep).length, color: "red" },
+        {
+            label: "With a blocking step",
+            count: students.filter((s) => s.blockingStep).length,
+            color: "red",
+        },
         {
             label: "With requests awaiting action",
             count: students.filter((s) => awaitingActionOf(s).length > 0).length,
@@ -450,14 +421,19 @@ export function PendingWorkDashboardPage() {
 
     // A grid of status cards for one student type, with the selected status's
     // students shown right under the grid.
-    const statusGrid = (keyPrefix: string, title: string, list: StudentDirectoryEntry[], statuses: string[]) => {
+    const statusGrid = (
+        keyPrefix: string,
+        title: string,
+        list: StudentDirectoryEntry[],
+        statuses: string[],
+    ) => {
         const selected = statuses.find((status) => openRow === `${keyPrefix}:${status}`);
         const selectedStudents = selected ? list.filter((s) => s.workflowStatus === selected) : [];
         return (
             <Box>
-                <Text fz={12} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
+                <SectionLabel>
                     {title} · {plural(list.length, "student")}
-                </Text>
+                </SectionLabel>
                 <SimpleGrid cols={CARD_COLS} spacing={8}>
                     {statuses.map((status) => {
                         const matching = list.filter((s) => s.workflowStatus === status);
@@ -476,7 +452,9 @@ export function PendingWorkDashboardPage() {
                     })}
                 </SimpleGrid>
                 {selected && (
-                    <Details title={`${title}: ${selected} · ${plural(selectedStudents.length, "student")}`}>
+                    <Details
+                        title={`${title}: ${selected} · ${plural(selectedStudents.length, "student")}`}
+                    >
                         <StudentsTable
                             students={selectedStudents}
                             awaitingActionOf={awaitingActionOf}
@@ -520,33 +498,36 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(changeRequests.length, "advising student")} sent a draft back`,
             count: changeRequests.length,
             color: "orange",
-            table: <StudentsTable students={changeRequests} awaitingActionOf={awaitingActionOf} onOpen={openStudent} />,
+            table: (
+                <StudentsTable
+                    students={changeRequests}
+                    awaitingActionOf={awaitingActionOf}
+                    onOpen={openStudent}
+                />
+            ),
         },
     ];
     const selectedRequest = requestCards.find((card) => card.key === openRow);
 
-    const selectedAdvisor = advisorGroups.find((group) => openRow === `advisor:${group.id ?? "none"}`);
+    const selectedAdvisor = advisorGroups.find(
+        (group) => openRow === `advisor:${group.id ?? "none"}`,
+    );
 
     return (
-        <Stack gap={16}>
+        <PageStack>
             {header}
 
             {/* Totals */}
-            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={12}>
-                {totals.map(({ label, count, color }) => (
-                    <Box key={label} bg="var(--app-surface)" py={16} px={12} ta="center" style={{ borderRadius: 20 }}>
-                        <Text fz={26} fw={600} c={color} lh={1.1}>
-                            {count}
-                        </Text>
-                        <Text fz={12} c="dimmed" mt={4}>
-                            {label}
-                        </Text>
-                    </Box>
-                ))}
-            </SimpleGrid>
+            <StatStrip
+                items={totals.map(({ label, count, color }) => ({
+                    label,
+                    value: count,
+                    tone: color as StatTone,
+                }))}
+            />
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box bg="var(--app-surface)" px={20} py={16} style={{ borderRadius: 24 }}>
+            <Panel>
                 <Tabs
                     value={tab}
                     onChange={(value) => {
@@ -564,7 +545,12 @@ export function PendingWorkDashboardPage() {
                     <Tabs.Panel value="type">
                         <Stack gap={16}>
                             {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
-                            {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
+                            {statusGrid(
+                                "advising",
+                                "Advising students",
+                                advising,
+                                ADVISING_STATUSES,
+                            )}
                         </Stack>
                     </Tabs.Panel>
 
@@ -592,9 +578,10 @@ export function PendingWorkDashboardPage() {
 
                     <Tabs.Panel value="advisor">
                         {advisorGroups.length === 0 ? (
-                            <Text c="dimmed" fz={14}>
-                                No advising students yet.
-                            </Text>
+                            <EmptyState
+                                title="No advising students yet"
+                                description="Advising students appear here once they are assigned to an Advisor."
+                            />
                         ) : (
                             <>
                                 <SimpleGrid cols={CARD_COLS} spacing={8}>
@@ -603,7 +590,10 @@ export function PendingWorkDashboardPage() {
                                         const slots = pendingSlotChanges.filter(
                                             (r) => (r.advisor?.id ?? null) === group.id,
                                         ).length;
-                                        const parts = [plural(group.students.length, "student"), `${pending} pending`];
+                                        const parts = [
+                                            plural(group.students.length, "student"),
+                                            `${pending} pending`,
+                                        ];
                                         if (slots > 0) parts.push(plural(slots, "slot change"));
                                         return (
                                             <CountCard
@@ -613,8 +603,12 @@ export function PendingWorkDashboardPage() {
                                                 unit="pending"
                                                 detail={parts.join(" · ")}
                                                 color={pending ? "orange" : "green"}
-                                                selected={openRow === `advisor:${group.id ?? "none"}`}
-                                                onToggle={() => toggle(`advisor:${group.id ?? "none"}`)}
+                                                selected={
+                                                    openRow === `advisor:${group.id ?? "none"}`
+                                                }
+                                                onToggle={() =>
+                                                    toggle(`advisor:${group.id ?? "none"}`)
+                                                }
                                             />
                                         );
                                     })}
@@ -634,7 +628,7 @@ export function PendingWorkDashboardPage() {
                         )}
                     </Tabs.Panel>
                 </Tabs>
-            </Box>
-        </Stack>
+            </Panel>
+        </PageStack>
     );
 }

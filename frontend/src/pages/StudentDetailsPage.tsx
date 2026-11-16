@@ -1,40 +1,40 @@
-import { useEffect, useState, type ComponentType } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
+    Avatar,
+    Badge,
     Box,
     Button,
     Divider,
     Flex,
     Grid,
-    Loader,
-    Paper,
+    Group,
+    Modal,
     Stack,
     Text,
-    Title,
-    Badge,
-    Modal,
-    Group,
-    Alert,
 } from "@mantine/core";
 import {
     IconUser,
     IconSchool,
     IconCalendar,
     IconChecklist,
-    IconAlertCircle,
     IconHistory,
     IconFileText,
 } from "@tabler/icons-react";
-import { BackNavigation } from "../components/BackNavigation.tsx";
+import {
+    PageBack,
+    PageStack,
+    Panel,
+    Field,
+    RecordRow,
+    LoadingState,
+    ErrorState,
+} from "../components/ui/index.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
-function statusColor(status: string): string {
-    if (status === "Approved" || status === "Settled") return "green";
-    if (status === "No request" || status === "Not applicable") return "gray";
-    return "yellow";
-}
+import { statusColor } from "../components/ui/status.ts";
 
 function InfoField({
     label,
@@ -43,20 +43,17 @@ function InfoField({
 }: {
     label: string;
     value: string | number | null;
-    icon?: ComponentType<{ size?: number; color?: string }>;
+    icon?: typeof IconUser;
 }) {
     return (
-        <Box>
-            <Text fz={12} c="dimmed" fw={500} mb={4}>
-                {label}
-            </Text>
+        <Field label={label}>
             <Flex align="center" gap={8}>
-                {Icon && <Icon size={16} color="var(--mantine-color-dimmed)" />}
+                {Icon && <Icon size={16} color="var(--app-text-muted)" />}
                 <Text fz={14} fw={600}>
                     {value || "-"}
                 </Text>
             </Flex>
-        </Box>
+        </Field>
     );
 }
 
@@ -68,14 +65,12 @@ export function StudentDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
     const [confirmOpened, setConfirmOpened] = useState(false);
     const [successOpened, setSuccessOpened] = useState(false);
 
     // Advisors reach this page from their advising-students list.
     const isAdvisor = currentUser?.role === "Advisor";
     const backTo = isAdvisor ? "/advising-students" : "/students";
-    const backLabel = isAdvisor ? "Back to Advising Students" : "Back to Directory";
 
     useEffect(() => {
         async function loadStudent() {
@@ -110,17 +105,16 @@ export function StudentDetailsPage() {
     }
 
     async function performStatusUpdate(nextStatus: boolean) {
-        if (!student) return;
-        setActionError(null);
+        if (!student) return; // This also fixes your 'possibly null' error
         try {
             setUpdating(true);
             await updateAccountStatus(student.id, nextStatus);
             setStudent((prev) => (prev ? { ...prev, isActive: nextStatus } : null));
+
+            // Replace alert with this:
             setSuccessOpened(true);
         } catch (err) {
-            setActionError(
-                err instanceof Error ? err.message : "Failed to update account status.",
-            );
+            alert(err instanceof Error ? err.message : "Failed to update account status.");
         } finally {
             setUpdating(false);
         }
@@ -128,21 +122,18 @@ export function StudentDetailsPage() {
 
     if (loading) {
         return (
-            <Flex justify="center" align="center" h="calc(100vh - 100px)">
-                <Loader color="brand" />
-            </Flex>
+            <PageStack>
+                <LoadingState label="Loading student…" />
+            </PageStack>
         );
     }
 
     if (error || !student) {
         return (
-            <Stack align="center" justify="center" h="calc(100vh - 100px)">
-                <IconAlertCircle size={48} color="red" />
-                <Text fz="lg" fw={600}>
-                    {error || "Student not found"}
-                </Text>
-                <BackNavigation label={backLabel} to={backTo} />
-            </Stack>
+            <PageStack>
+                <PageBack to={backTo} label="Back" />
+                <ErrorState message={error || "Student not found"} />
+            </PageStack>
         );
     }
 
@@ -150,21 +141,15 @@ export function StudentDetailsPage() {
     // Sub-pages for advising students live under /advising-students.
     const studentPath = `/advising-students/${encodeURIComponent(student.studentId)}`;
     const pendingRequests = student.pendingRequestTypes ?? [];
+    const initials = student.fullName
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((p) => p[0]?.toUpperCase())
+        .join("");
 
     return (
-        <Stack gap={24}>
-            <BackNavigation label={backLabel} to={backTo} />
-
-            {actionError && (
-                <Alert
-                    color="red"
-                    title="Account status was not updated"
-                    withCloseButton
-                    onClose={() => setActionError(null)}
-                >
-                    {actionError}
-                </Alert>
-            )}
+        <PageStack>
+            <PageBack to={backTo} label="Back" />
 
             {isAdvising && (
                 <Flex justify="space-between" align="flex-start" gap="md" wrap="wrap">
@@ -178,29 +163,29 @@ export function StudentDetailsPage() {
                             Academic History
                         </Button>
 
-            <Button
-                variant="light"
-                color="brand"
-                leftSection={<IconFileText size={18} />}
-                onClick={() => navigate(`${studentPath}/transcript`)}
-            >
-                Transcript
-            </Button>
+                        <Button
+                            variant="light"
+                            color="brand"
+                            leftSection={<IconFileText size={18} />}
+                            onClick={() => navigate(`${studentPath}/transcript`)}
+                        >
+                            Transcript
+                        </Button>
 
-            {/* Req 103: the student's own advisor plans it, in the 8th semester */}
-            {currentUser?.role === "Advisor" &&
-                student.assignedAdvisor?.id === currentUser.id &&
-                student.currentSemester === 8 && (
-                <Button
-                    variant="light"
-                    color="brand"
-                    leftSection={<IconSchool size={18} />}
-                    onClick={() => navigate(`${studentPath}/graduation-plan`)}
-                >
-                    Graduation plan
-                </Button>
-            )}
-        </Group>
+                        {/* Req 103: the student's own advisor plans it, in the 8th semester */}
+                        {currentUser?.role === "Advisor" &&
+                            student.assignedAdvisor?.id === currentUser.id &&
+                            student.currentSemester === 8 && (
+                                <Button
+                                    variant="light"
+                                    color="brand"
+                                    leftSection={<IconSchool size={18} />}
+                                    onClick={() => navigate(`${studentPath}/graduation-plan`)}
+                                >
+                                    Graduation plan
+                                </Button>
+                            )}
+                    </Group>
 
                     {(currentUser?.role === "Advisor" || currentUser?.role === "Coordinator") && (
                         <AdvisingScheduleAction studentId={student.studentId} />
@@ -210,34 +195,19 @@ export function StudentDetailsPage() {
 
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
-                    <Paper
-                        radius={24}
-                        p="xl"
-                        withBorder
-                        style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                    >
+                    <Panel>
                         <Stack align="center" gap="md" mb="xl">
-                            <Box
-                                w={100}
-                                h={100}
-                                style={{
-                                    borderRadius: "50%",
-                                    background: "var(--mantine-color-brand-0)",
-                                    display: "flex",
-                                    alignItems: "center",
-                                    justifyContent: "center",
-                                    fontSize: 32,
-                                    fontWeight: 600,
-                                    color: "var(--mantine-color-brand)",
-                                }}
+                            <Avatar
+                                size={100}
+                                color="brand"
+                                variant="light"
+                                radius="50%"
+                                fz={32}
+                                fw={600}
                             >
-                                {student.fullName
-                                    .split(/\s+/)
-                                    .slice(0, 2)
-                                    .map((p) => p[0]?.toUpperCase())
-                                    .join("")}
-                            </Box>
-                            <Text fw={700} fz="xl" ta="center">
+                                {initials}
+                            </Avatar>
+                            <Text fw={600} fz={22} ta="center">
                                 {student.fullName}
                             </Text>
                             <Text fz="sm" c="dimmed" ta="center">
@@ -261,21 +231,12 @@ export function StudentDetailsPage() {
                                 icon={IconCalendar}
                             />
                         </Stack>
-                    </Paper>
+                    </Panel>
                 </Grid.Col>
 
                 <Grid.Col span={{ base: 12, md: 8 }}>
                     <Stack gap="lg">
-                        <Paper
-                            radius={24}
-                            p="xl"
-                            withBorder
-                            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                        >
-                            <Title order={4} mb="lg">
-                                Academic & Workflow Status
-                            </Title>
-
+                        <Panel title="Academic & Workflow Status">
                             <Grid>
                                 <Grid.Col span={6}>
                                     <InfoField
@@ -285,31 +246,26 @@ export function StudentDetailsPage() {
                                     />
                                 </Grid.Col>
                                 <Grid.Col span={6}>
-                                    <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
-                                            Workflow Status
-                                        </Text>
-                                        <Flex align="center" gap={8}>
-                                            <Badge variant="light" color="brand">
-                                                {student.workflowStatus}
-                                            </Badge>
-                                        </Flex>
-                                    </Box>
+                                    <Field label="Workflow Status">
+                                        <Badge
+                                            variant="light"
+                                            color={statusColor(student.workflowStatus)}
+                                        >
+                                            {student.workflowStatus}
+                                        </Badge>
+                                    </Field>
                                 </Grid.Col>
                                 <Grid.Col span={6}>
-                                    <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
-                                            Account Status
-                                        </Text>
-                                        <Flex align="center" gap={8}>
-                                            <Badge
-                                                color={student.isActive ? "green" : "red"}
-                                                variant="filled"
-                                            >
-                                                {student.isActive ? "Active" : "Inactive"}
-                                            </Badge>
-                                        </Flex>
-                                    </Box>
+                                    <Field label="Account Status">
+                                        <Badge
+                                            color={statusColor(
+                                                student.isActive ? "Active" : "Inactive",
+                                            )}
+                                            variant="light"
+                                        >
+                                            {student.isActive ? "Active" : "Inactive"}
+                                        </Badge>
+                                    </Field>
                                 </Grid.Col>
                                 <Grid.Col span={12}>
                                     <Divider my="md" />
@@ -328,33 +284,24 @@ export function StudentDetailsPage() {
                                     />
                                 </Grid.Col>
                             </Grid>
-                        </Paper>
+                        </Panel>
 
                         {currentUser?.role === "Administrator" && (
-                            <Paper
-                                radius={24}
-                                p="xl"
-                                withBorder
-                                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                            >
-                                <Title order={4} mb="lg">
-                                    Account Management
-                                </Title>
-                                <Flex align="center" justify="space-between">
-                                    <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
-                                            Current Status
-                                        </Text>
+                            <Panel title="Account Management">
+                                <Flex align="center" justify="space-between" gap="md" wrap="wrap">
+                                    <Field label="Current Status">
                                         <Badge
-                                            color={student.isActive ? "green" : "red"}
-                                            variant="filled"
+                                            color={statusColor(
+                                                student.isActive ? "Active" : "Inactive",
+                                            )}
+                                            variant="light"
                                         >
                                             {student.isActive ? "Active" : "Inactive"}
                                         </Badge>
-                                    </Box>
+                                    </Field>
                                     <Button
-                                        color={student.isActive ? "red" : "green"}
-                                        variant="filled"
+                                        color={student.isActive ? "red" : "brand"}
+                                        variant={student.isActive ? "light" : "filled"}
                                         onClick={handleToggleStatus}
                                         loading={updating}
                                     >
@@ -363,75 +310,43 @@ export function StudentDetailsPage() {
                                             : "Activate Account"}
                                     </Button>
                                 </Flex>
-                            </Paper>
+                            </Panel>
                         )}
 
                         {student.assignedAdvisor && (
-                            <Paper
-                                radius={24}
-                                p="xl"
-                                withBorder
-                                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                            >
-                                <Title order={4} mb="lg">
-                                    Assigned Advisor
-                                </Title>
-                                <Flex align="center" gap="md">
-                                    <Box
-                                        w={48}
-                                        h={48}
-                                        style={{
-                                            borderRadius: "50%",
-                                            background: "var(--mantine-color-gray-1)",
-                                            display: "flex",
-                                            alignItems: "center",
-                                            justifyContent: "center",
-                                        }}
-                                    >
-                                        <IconUser size={24} color="var(--mantine-color-dimmed)" />
-                                    </Box>
-                                    <Box>
-                                        <Text fw={600}>{student.assignedAdvisor.fullName}</Text>
-                                        <Text fz="sm" c="dimmed">
-                                            {student.assignedAdvisor.email}
-                                        </Text>
-                                    </Box>
-                                </Flex>
-                            </Paper>
+                            <Panel title="Assigned Advisor">
+                                <RecordRow>
+                                    <Flex align="center" gap="md">
+                                        <Avatar size={48} color="gray" variant="light" radius="50%">
+                                            <IconUser size={24} />
+                                        </Avatar>
+                                        <Box miw={0}>
+                                            <Text fw={600}>{student.assignedAdvisor.fullName}</Text>
+                                            <Text fz="sm" c="dimmed">
+                                                {student.assignedAdvisor.email}
+                                            </Text>
+                                        </Box>
+                                    </Flex>
+                                </RecordRow>
+                            </Panel>
                         )}
 
                         <AdvisorHistoryCard student={student} />
 
                         {student.advisingReasons && student.advisingReasons.length > 0 && (
-                            <Paper
-                                radius={24}
-                                p="xl"
-                                withBorder
-                                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                            >
-                                <Title order={4} mb="lg">
-                                    Advising Reasons
-                                </Title>
+                            <Panel title="Advising Reasons">
                                 <Flex gap="sm" wrap="wrap">
                                     {student.advisingReasons.map((reason, idx) => (
-                                        <Badge key={idx} variant="outline" color="gray">
+                                        <Badge key={idx} variant="light" color="gray">
                                             {reason}
                                         </Badge>
                                     ))}
                                 </Flex>
-                            </Paper>
+                            </Panel>
                         )}
 
                         {isAdvising && (
-                            <Paper
-                                radius={24}
-                                p="xl"
-                                withBorder
-                                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                            >
-                                <Title order={4} mb="lg">
-                                    Pending Requests
-                                </Title>
+                            <Panel title="Pending Requests">
                                 {pendingRequests.length === 0 ? (
                                     <Text fz={14} c="dimmed">
                                         No pending requests
@@ -439,17 +354,21 @@ export function StudentDetailsPage() {
                                 ) : (
                                     <Stack gap="sm">
                                         {pendingRequests.map((request) => (
-                                            <Flex
-                                                key={request}
-                                                align="center"
-                                                justify="space-between"
-                                                gap="md"
-                                            >
-                                                <Text fw={600}>{request}</Text>
-                                                <Badge variant="light" color="yellow">
-                                                    Pending
-                                                </Badge>
-                                            </Flex>
+                                            <RecordRow key={request}>
+                                                <Flex
+                                                    align="center"
+                                                    justify="space-between"
+                                                    gap="md"
+                                                >
+                                                    <Text fw={600}>{request}</Text>
+                                                    <Badge
+                                                        variant="light"
+                                                        color={statusColor("Pending")}
+                                                    >
+                                                        Pending
+                                                    </Badge>
+                                                </Flex>
+                                            </RecordRow>
                                         ))}
                                         {student.blockingStep && (
                                             <Text fz={13} c="dimmed" mt={4}>
@@ -458,51 +377,40 @@ export function StudentDetailsPage() {
                                         )}
                                     </Stack>
                                 )}
-                            </Paper>
+                            </Panel>
                         )}
 
                         {isAdvising && (
-                            <Paper
-                                radius={24}
-                                p="xl"
-                                withBorder
-                                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                            >
-                                <Title order={4} mb="lg">
-                                    Extra Hours
-                                </Title>
+                            <Panel title="Extra Hours">
                                 <Grid>
                                     <Grid.Col span={6}>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
-                                            Approval Status
-                                        </Text>
-                                        <Badge
-                                            variant="light"
-                                            color={statusColor(student.extraHours.approval)}
-                                        >
-                                            {student.extraHours.approval}
-                                        </Badge>
+                                        <Field label="Approval Status">
+                                            <Badge
+                                                variant="light"
+                                                color={statusColor(student.extraHours.approval)}
+                                            >
+                                                {student.extraHours.approval}
+                                            </Badge>
+                                        </Field>
                                     </Grid.Col>
                                     <Grid.Col span={6}>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
-                                            Settlement Status
-                                        </Text>
-                                        <Badge
-                                            variant="light"
-                                            color={statusColor(student.extraHours.settlement)}
-                                        >
-                                            {student.extraHours.settlement}
-                                        </Badge>
+                                        <Field label="Settlement Status">
+                                            <Badge
+                                                variant="light"
+                                                color={statusColor(student.extraHours.settlement)}
+                                            >
+                                                {student.extraHours.settlement}
+                                            </Badge>
+                                        </Field>
                                     </Grid.Col>
                                 </Grid>
-                            </Paper>
+                            </Panel>
                         )}
+
                         <Modal
                             opened={confirmOpened}
                             onClose={() => setConfirmOpened(false)}
                             title="Confirm Account Deactivation"
-                            centered
-                            radius={24}
                         >
                             <Stack gap="md">
                                 <Text>
@@ -511,7 +419,7 @@ export function StudentDetailsPage() {
                                 </Text>
                                 <Group justify="flex-end" mt="xl">
                                     <Button
-                                        variant="subtle"
+                                        variant="default"
                                         onClick={() => setConfirmOpened(false)}
                                     >
                                         Cancel
@@ -526,17 +434,11 @@ export function StudentDetailsPage() {
                 </Grid.Col>
             </Grid>
 
-            <Modal
-                opened={successOpened}
-                onClose={() => setSuccessOpened(false)}
-                title="Success!"
-                centered
-                radius={24}
-            >
+            <Modal opened={successOpened} onClose={() => setSuccessOpened(false)} title="Success!">
                 <Stack gap="md">
                     <Text>The account status has been updated successfully.</Text>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

@@ -1,64 +1,52 @@
 import { useCallback, useEffect, useState } from "react";
+import { useNavigate, type NavigateFunction } from "react-router";
 
-import { Alert, Box, Flex, Loader, Paper, Stack, Text, TextInput, Select, UnstyledButton } from "@mantine/core";
-import { IconAlertCircle, IconChevronRight, IconSearch } from "@tabler/icons-react";
+import {
+    Avatar,
+    Badge,
+    Box,
+    Flex,
+    Select,
+    SimpleGrid,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { IconChevronRight, IconSearch } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    PageStack,
+    Panel,
+    TableFrame,
+    LoadingState,
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 import {
     getStudents,
     getAdvisorOptions,
     type StudentDirectoryEntry,
     type StudentFilters,
 } from "../api/students.ts";
-import { useNavigate, type NavigateFunction } from "react-router";
-/* -------------------------------------------------------------------------- */
-/* Table Layout                                                               */
-/* -------------------------------------------------------------------------- */
-const studentTableColumns =
-    "minmax(200px, 2fr) 90px 90px 80px 70px minmax(110px, 1fr) minmax(150px, 1.2fr) 110px 24px";
-function StudentsTableHeader() {
-    return (
-        <Box
-            px="lg"
-            py={14}
-            bg="var(--paper-cool)"
-            style={{
-                borderBottom: "1px solid var(--mantine-color-gray-2)",
-                display: "grid",
-                gridTemplateColumns: studentTableColumns,
-                alignItems: "center",
-                columnGap: 12,
-            }}
-        >
-            <HeaderCell label="Student" />
-            <HeaderCell label="ID" />
-            <HeaderCell label="Type" />
-            <HeaderCell label="Major" />
-            <HeaderCell label="Sem" />
-            <HeaderCell label="Advisor" />
-            <HeaderCell label="Workflow Status" />
-            <HeaderCell label="Last Update" />
-        </Box>
-    );
-}
 
-function HeaderCell({ label }: { label: string }) {
-    return (
-        <Box>
-            <Text fz={11} fw={500} c="dimmed" tt="uppercase" lts={0.6}>
-                {label}
-            </Text>
-        </Box>
-    );
-}
+const EMPTY_FILTERS: StudentFilters = {
+    studentType: "",
+    assignedAdvisor: "",
+    major: "",
+    currentSemester: "",
+    academicStanding: "",
+    workflowStatus: "",
+    blockingStep: "",
+    accountStatus: undefined,
+};
 
 function StudentRow({
     student,
-    last,
     navigate,
 }: {
     student: StudentDirectoryEntry;
-    last: boolean;
     navigate: NavigateFunction;
 }) {
     const initials = student.fullName
@@ -69,116 +57,69 @@ function StudentRow({
         .join("");
 
     return (
-        <UnstyledButton
-            component="button"
-            type="button"
-            className="student-directory-row"
-            px="lg"
-            py={13}
+        <Table.Tr
+            style={{ cursor: "pointer" }}
             onClick={() => navigate(`/students/${student.studentId}`)}
-            style={{
-                borderBottom: last ? undefined : "1px solid var(--mantine-color-gray-2)",
-                display: "grid",
-                gridTemplateColumns: studentTableColumns,
-                alignItems: "center",
-                columnGap: 12,
-            }}
         >
-            {/* Student Name & Email */}
-            <Flex align="center" gap={12} style={{ minWidth: 0 }}>
-                <Flex
-                    w={42}
-                    h={42}
-                    align="center"
-                    justify="center"
-                    style={{
-                        borderRadius: "50%",
-                        background: "var(--mantine-color-brand-0)",
-                        flexShrink: 0,
-                    }}
-                >
-                    <Text fw={500} fz={14} c="brand">
+            <Table.Td pl={20}>
+                <Flex align="center" gap={12} style={{ minWidth: 0 }}>
+                    <Avatar color="brand" variant="light" radius="xl" size={36}>
                         {initials}
-                    </Text>
+                    </Avatar>
+                    <Box miw={0} maw={168}>
+                        <Text fw={600} fz={14} truncate>
+                            {student.fullName}
+                        </Text>
+                        <Text fz={12} c="dimmed" truncate>
+                            {student.email}
+                        </Text>
+                    </Box>
                 </Flex>
-                <Box miw={0} style={{ overflow: "hidden" }}>
-                    <Text fw={600} fz={14} truncate>
-                        {student.fullName}
-                    </Text>
-                    <Text fz={12} c="dimmed" mt={2} truncate>
-                        {student.email}
-                    </Text>
-                </Box>
-            </Flex>
-
-            {/* ID */}
-            <Text fz={13} fw={500}>
+            </Table.Td>
+            <Table.Td fz={13} fw={500} className="ui-nowrap">
                 {student.studentId}
-            </Text>
-
-            {/* Type */}
-            <Text fz={13} c="dimmed">
+            </Table.Td>
+            <Table.Td fz={13} c="dimmed">
                 {student.studentType}
-            </Text>
-
-            {/* Major */}
-            <Text fz={13} c="dimmed">
-                {student.major}
-            </Text>
-
-            {/* Semester */}
-            <Text fz={13} c="dimmed">
-                Sem {student.currentSemester}
-            </Text>
-
-            {/* Advisor */}
-            <Text fz={13} c="dimmed" truncate>
-                {student.assignedAdvisor?.fullName ?? "-"}
-            </Text>
-
-            {/* Workflow Status */}
-            <Box style={{ minWidth: 0 }}>
-                <Text fz={13} fw={500} truncate>
-                    {student.workflowStatus}
+            </Table.Td>
+            <Table.Td fz={13} c="dimmed" className="ui-nowrap">
+                {student.major} · Sem {student.currentSemester}
+            </Table.Td>
+            <Table.Td fz={13} c="dimmed">
+                <Text fz={13} truncate maw={140}>
+                    {student.assignedAdvisor?.fullName ?? "-"}
                 </Text>
-                <Text fz={11} c="dimmed" truncate>
+            </Table.Td>
+            <Table.Td>
+                <Badge variant="light" color={statusColor(student.workflowStatus)}>
+                    {student.workflowStatus}
+                </Badge>
+                <Text fz={12} c="dimmed" mt={4} truncate maw={170}>
                     {student.blockingStep ?? "-"}
                 </Text>
-            </Box>
-
-            {/* Last Updated */}
-            <Text fz={13} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+            </Table.Td>
+            <Table.Td fz={13} c="dimmed" miw={84}>
                 {student.lastUpdated
                     ? new Date(student.lastUpdated).toLocaleString([], {
                           dateStyle: "short",
                           timeStyle: "short",
                       })
                     : "-"}
-            </Text>
-
-            <Flex justify="flex-end" pr={12}>
-                <IconChevronRight size={18} color="var(--mantine-color-dark-5)" />
-            </Flex>
-        </UnstyledButton>
+            </Table.Td>
+            <Table.Td pr={20}>
+                <IconChevronRight size={16} color="var(--app-text-muted)" />
+            </Table.Td>
+        </Table.Tr>
     );
 }
+
 export function StudentDirectoryPage() {
     const navigate = useNavigate();
     const [students, setStudents] = useState<StudentDirectoryEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [advisorError, setAdvisorError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
-    const [filters, setFilters] = useState<StudentFilters>({
-        studentType: "",
-        assignedAdvisor: "",
-        major: "",
-        currentSemester: "",
-        academicStanding: "",
-        workflowStatus: "",
-        blockingStep: "",
-        accountStatus: undefined,
-    });
+    const [filters, setFilters] = useState<StudentFilters>(EMPTY_FILTERS);
 
     const loadStudents = useCallback(
         async (searchTerm?: string, currentFilters: StudentFilters = {}) => {
@@ -210,227 +151,198 @@ export function StudentDirectoryPage() {
             try {
                 const options = await getAdvisorOptions();
                 setAdvisorOptions(
-                    options.map((advisor) => ({
-                        id: advisor.id,
-                        fullName: advisor.fullName,
+                    options.map((a: { _id?: string; id?: string; fullName: string }) => ({
+                        id: (a._id || a.id) as string,
+                        fullName: a.fullName,
                     })),
                 );
             } catch (err) {
-                setAdvisorError(
-                    err instanceof Error ? err.message : "Advisor filters are temporarily unavailable.",
-                );
+                console.error("Failed to load advisors", err);
             }
         }
         fetchAdvisors();
     }, []);
 
+    const hasFilters =
+        search !== "" ||
+        Object.values(filters).some((value) => value !== "" && value !== undefined);
+    const clearFilters = () => {
+        setSearch("");
+        setFilters(EMPTY_FILTERS);
+    };
+
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Student Directory"
-                subtitle="View all GUC students and their current scheduling workflow
-  status"
-            />
+        <PageStack>
+            <FilterPanel active={hasFilters} onClear={clearFilters}>
+                <TextInput
+                    aria-label="Search students"
+                    placeholder="Search by student ID, name or GUC email"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(event) => setSearch(event.currentTarget.value)}
+                />
 
-            {advisorError && (
-                <Alert color="orange" title="Advisor filter unavailable" withCloseButton onClose={() => setAdvisorError(null)}>
-                    Student records are still available. {advisorError}
-                </Alert>
-            )}
-
-            <Paper
-                bg="var(--app-surface)"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-            >
-                <Stack gap={16} mb={16}>
-                    <TextInput
-                        placeholder="Search by student ID, name or GUC email"
-                        leftSection={<IconSearch size={18} />}
-                        value={search}
-                        onChange={(event) => setSearch(event.currentTarget.value)}
-
-                        radius="md"
-                        styles={{ input: { height: 45 } }}
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing={12}>
+                    <Select
+                        label="Advisor"
+                        placeholder="All advisors"
+                        data={advisorOptions.map((a) => ({ value: a.id, label: a.fullName }))}
+                        value={filters.assignedAdvisor || null}
+                        onChange={(val) =>
+                            setFilters((f) => ({ ...f, assignedAdvisor: val || "" }))
+                        }
+                        clearable
+                    />
+                    <Select
+                        label="Student type"
+                        placeholder="All types"
+                        data={["Normal", "Advising"]}
+                        value={filters.studentType || null}
+                        onChange={(val) => setFilters((f) => ({ ...f, studentType: val || "" }))}
+                        clearable
+                    />
+                    <Select
+                        label="Major"
+                        placeholder="All majors"
+                        data={["CS", "DMET"]}
+                        value={filters.major || null}
+                        onChange={(val) => setFilters((f) => ({ ...f, major: val || "" }))}
+                        clearable
+                    />
+                    <Select
+                        label="Semester"
+                        placeholder="All semesters"
+                        data={Array.from({ length: 10 }, (_, i) => String(i + 1))}
+                        value={filters.currentSemester || null}
+                        onChange={(val) =>
+                            setFilters((f) => ({ ...f, currentSemester: val || "" }))
+                        }
+                        clearable
                     />
 
-                    <Flex gap={12} wrap="wrap">
-                        <Select
-                            label="Advisor"
-                            placeholder="All Advisors"
-                            data={advisorOptions.map((a) => ({ value: a.id, label: a.fullName }))}
-                            value={filters.assignedAdvisor}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, assignedAdvisor: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                        <Select
-                            label="Student Type"
-                            placeholder="All Types"
-                            data={["Normal", "Advising"]}
-                            value={filters.studentType}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, studentType: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                        <Select
-                            label="Major"
-                            placeholder="All Majors"
-                            data={["CS", "DMET"]}
-                            value={filters.major}
-                            onChange={(val) => setFilters((f) => ({ ...f, major: val || "" }))}
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                        <Select
-                            label="Semester"
-                            placeholder="All Semesters"
-                            data={Array.from({ length: 10 }, (_, i) => String(i + 1))}
-                            value={filters.currentSemester}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, currentSemester: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
+                    <Select
+                        label="Standing"
+                        placeholder="All standings"
+                        data={["Good Academic Standing", "Probation"]}
+                        value={filters.academicStanding || null}
+                        onChange={(val) =>
+                            setFilters((f) => ({ ...f, academicStanding: val || "" }))
+                        }
+                        clearable
+                    />
 
-                        <Select
-                            label="Standing"
-                            placeholder="All Standings"
-                            data={["Good Academic Standing", "Probation"]}
-                            value={filters.academicStanding}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, academicStanding: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
+                    <Select
+                        label="Workflow status"
+                        placeholder="All statuses"
+                        data={[
+                            "Schedule Assigned",
+                            "Swap Request Open",
+                            "Swap Completed",
+                            "Swap Withdrawn",
+                            "Swap Expired",
+                            "Not Started",
+                            "Draft",
+                            "Ready for Student Review",
+                            "Change Request Pending",
+                            "Pending Approval",
+                            "Awaiting Payment Choice",
+                            "Deferred to Next Installment",
+                            "Ready to Process",
+                            "Processed",
+                            "Reopened",
+                        ]}
+                        value={filters.workflowStatus || null}
+                        onChange={(val) => setFilters((f) => ({ ...f, workflowStatus: val || "" }))}
+                        clearable
+                    />
+                    <Select
+                        label="Account status"
+                        placeholder="All statuses"
+                        data={[
+                            { value: "active", label: "Active" },
+                            { value: "inactive", label: "Inactive" },
+                        ]}
+                        value={filters.accountStatus ?? null}
+                        onChange={(val) =>
+                            setFilters((f) => ({ ...f, accountStatus: val || undefined }))
+                        }
+                        clearable
+                    />
+                    <Select
+                        label="Blocking step"
+                        placeholder="All blocking steps"
+                        data={[
+                            "Awaiting Swap Completion",
+                            "Awaiting Draft Creation",
+                            "Awaiting Draft Completion",
+                            "Major Declaration Required",
+                            "Schedule Validation Issue",
+                            "Awaiting Student Review",
+                            "Awaiting Slot-Change Decision",
+                            "Awaiting Coordinator Approval",
+                            "Awaiting Payment Choice",
+                            "Awaiting Payment Completion",
+                            "Awaiting Schedule Processing",
+                        ]}
+                        value={filters.blockingStep || null}
+                        onChange={(val) => setFilters((f) => ({ ...f, blockingStep: val || "" }))}
+                        clearable
+                    />
+                </SimpleGrid>
+            </FilterPanel>
 
-                        <Select
-                            label="Workflow Status"
-                            placeholder="All Statuses"
-                            data={[
-                                "Schedule Assigned",
-                                "Swap Request Open",
-                                "Swap Completed",
-                                "Swap Withdrawn",
-                                "Swap Expired",
-                                "Not Started",
-                                "Draft",
-                                "Ready for Student Review",
-                                "Change Request Pending",
-                                "Pending Approval",
-                                "Awaiting Payment Choice",
-                                "Deferred to Next Installment",
-                                "Ready to Process",
-                                "Processed",
-                                "Reopened",
-                            ]}
-                            value={filters.workflowStatus}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, workflowStatus: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                        <Select
-                            label="Account Status"
-                            placeholder="All Statuses"
-                            data={[
-                                { value: "active", label: "Active" },
-                                { value: "inactive", label: "Inactive" },
-                            ]}
-                            value={filters.accountStatus}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, accountStatus: val || undefined }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                        <Select
-                            label="Blocking Step"
-                            placeholder="All Blocking Steps"
-                            data={[
-                                "Awaiting Swap Completion",
-                                "Awaiting Draft Creation",
-                                "Awaiting Draft Completion",
-                                "Major Declaration Required",
-                                "Schedule Validation Issue",
-                                "Awaiting Student Review",
-                                "Awaiting Slot-Change Decision",
-                                "Awaiting Coordinator Approval",
-                                "Awaiting Payment Choice",
-                                "Awaiting Payment Completion",
-                                "Awaiting Schedule Processing",
-                            ]}
-                            value={filters.blockingStep || null}
-                            onChange={(val) =>
-                                setFilters((f) => ({ ...f, blockingStep: val || "" }))
-                            }
-                            clearable
-                            radius="md"
-                            style={{ flex: "1 1 180px" }}
-                        />
-                    </Flex>
-                </Stack>
+            <Panel
+                flush
+                title="Students"
+                description={
+                    loading || error
+                        ? undefined
+                        : `${students.length} ${students.length === 1 ? "student" : "students"}`
+                }
+            >
+                {loading && <LoadingState label="Loading students…" />}
 
-                <Box
-                    style={{
-                        border: "1px solid var(--mantine-color-gray-2)",
-                        borderRadius: 18,
-                        overflow: "hidden",
-                    }}
-                >
-                    {loading && (
-                        <Box ta="center" py={50}>
-                            <Loader color="brand" />
-                        </Box>
-                    )}
+                {error && !loading && <ErrorState message={error} />}
 
-                    {error && !loading && (
-                        <Box p="lg">
-                            <Alert icon={<IconAlertCircle size={18} />} color="red" title="Error">
-                                {error}
-                            </Alert>
-                        </Box>
-                    )}
+                {!loading && !error && students.length === 0 && (
+                    <EmptyState
+                        title="No students found"
+                        description={
+                            hasFilters
+                                ? "Try a different search or clear the filters."
+                                : "No students found in the directory."
+                        }
+                    />
+                )}
 
-                    {!loading && !error && students.length === 0 && (
-                        <Box ta="center" py={50}>
-                            <Text c="dimmed">No students found in the directory.</Text>
-                        </Box>
-                    )}
-
-                    {!loading && !error && students.length > 0 && (
-                        <Box>
-                            <StudentsTableHeader />
-                            <Stack gap={0}>
-                                {students.map((student, index) => (
+                {!loading && !error && students.length > 0 && (
+                    <TableFrame>
+                        <Table className="ui-table" verticalSpacing="sm" highlightOnHover miw={900}>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th pl={20}>Student</Table.Th>
+                                    <Table.Th>ID</Table.Th>
+                                    <Table.Th>Type</Table.Th>
+                                    <Table.Th>Major · Sem</Table.Th>
+                                    <Table.Th>Advisor</Table.Th>
+                                    <Table.Th>Workflow Status</Table.Th>
+                                    <Table.Th>Last Update</Table.Th>
+                                    <Table.Th aria-label="Open" />
+                                </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {students.map((student) => (
                                     <StudentRow
                                         key={student.id}
                                         student={student}
-                                        last={index === students.length - 1}
-                                        navigate={navigate} // <--- Add this line
+                                        navigate={navigate}
                                     />
                                 ))}
-                            </Stack>
-                        </Box>
-                    )}
-                </Box>
-            </Paper>
-        </Stack>
+                            </Table.Tbody>
+                        </Table>
+                    </TableFrame>
+                )}
+            </Panel>
+        </PageStack>
     );
 }

@@ -3,27 +3,32 @@ import { useLocation, useNavigate, useParams } from "react-router";
 import {
     Alert,
     Badge,
-    Box,
     Button,
-    Center,
     Group,
-    Loader,
     Modal,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
     Textarea,
 } from "@mantine/core";
-import { IconArrowLeft, IconCheck, IconX } from "@tabler/icons-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     decideGraduationPlan,
     getGraduationPlanDetail,
     type GraduationPlanDetail,
 } from "../api/graduationPlans.ts";
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    ErrorState,
+    Field,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+    RecordRow,
+} from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { statusColor, statusLabel } from "../components/ui/status.ts";
 
 function errorMessage(error: unknown) {
     return error instanceof ApiError ? error.message : "Could not load this graduation plan.";
@@ -95,137 +100,88 @@ export function GraduationPlanReviewPage() {
 
     if (loading) {
         return (
-            <Center py={80}>
-                <Loader color="brand" />
-            </Center>
+            <PageStack>
+                <LoadingState label="Loading graduation plan…" />
+            </PageStack>
         );
     }
     if (error && !data) {
         return (
-            <Stack>
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={17} />}
-                    onClick={() => navigate(returnTo)}
-                >
-                    Back to graduation plans
-                </Button>
-                <Alert color="red">{error}</Alert>
-            </Stack>
+            <PageStack>
+                <PageBack to={returnTo} label="Back" />
+                <ErrorState message={error} />
+            </PageStack>
         );
     }
     if (!data) return null;
 
     return (
-        <Stack gap={24} className="page-stack graduation-review-page">
-            <Box>
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={17} />}
-                    onClick={() => navigate(returnTo)}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Back to graduation plans
-                </Button>
-            </Box>
-            <AppHeader
-                title={`${data.student.fullName}'s graduation plan`}
-                subtitle={`${data.student.studentId} · ${data.student.major} · submitted by ${data.advisor.fullName}`}
-            />
+        <PageStack>
+            <PageBack to={returnTo} label="Back" />
+
             {error && (
                 <Alert color="red" withCloseButton onClose={() => setError(null)}>
                     {error}
                 </Alert>
             )}
 
-            <Paper className="review-summary" p="xl" withBorder>
-                <Group justify="space-between" align="flex-start" wrap="wrap">
-                    <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
-                        <Box>
-                            <Text className="metric-label">Status</Text>
-                            <Badge mt={4} color={data.status === "accepted" ? "green" : "blue"}>
-                                {data.status === "submitted" ? "Awaiting decision" : data.status}
-                            </Badge>
-                        </Box>
-                        <Box>
-                            <Text className="metric-label">Submission</Text>
-                            <Text fw={600}>#{data.submissionCount}</Text>
-                        </Box>
-                        <Box>
-                            <Text className="metric-label">Submitted</Text>
-                            <Text fw={600}>{formatDate(data.submittedAt)}</Text>
-                        </Box>
-                        <Box>
-                            <Text className="metric-label">Advisor email</Text>
-                            <Text fw={600}>{data.advisor.email}</Text>
-                        </Box>
-                    </SimpleGrid>
-                    {coordinator && data.status === "submitted" && (
-                        <Group>
-                            <Button
-                                color="red"
-                                variant="light"
-                                leftSection={<IconX size={17} />}
-                                onClick={() => setDecision("rejected")}
-                            >
-                                Reject plan
-                            </Button>
-                            <Button
-                                color="green"
-                                leftSection={<IconCheck size={17} />}
-                                onClick={() => setDecision("accepted")}
-                            >
-                                Accept plan
-                            </Button>
-                        </Group>
-                    )}
-                </Group>
-            </Paper>
+            <Panel
+                title={`${data.student.fullName}'s graduation plan`}
+                description={`${data.student.studentId} · ${data.student.major} · submitted by ${data.advisor.fullName}`}
+            >
+                <SimpleGrid cols={{ base: 2, md: 4 }} spacing="lg">
+                    <Field label="Status">
+                        <Badge color={statusColor(data.status)} variant="light">
+                            {data.status === "submitted"
+                                ? "Awaiting decision"
+                                : statusLabel(data.status)}
+                        </Badge>
+                    </Field>
+                    <Field label="Submission">#{data.submissionCount}</Field>
+                    <Field label="Submitted">{formatDate(data.submittedAt)}</Field>
+                    <Field label="Advisor email">{data.advisor.email}</Field>
+                </SimpleGrid>
+            </Panel>
 
             <SimpleGrid cols={{ base: 1, md: 3 }} spacing="md">
                 {[...data.plan.terms]
                     .sort((a, b) => SEASON_ORDER[a.season] - SEASON_ORDER[b.season])
                     .map((term) => (
-                        <Paper key={term.key} className="term-card" p="lg" withBorder>
-                            <Group justify="space-between" align="flex-start">
-                                <Box>
-                                    <Text fw={700} fz={18}>
-                                        {term.season}
-                                    </Text>
-                                    <Text fz={13} c="dimmed">
-                                        {term.academicYear} · Semester{" "}
-                                        {term.season === "Summer" ? 11 : term.semester}
-                                    </Text>
-                                </Box>
+                        <Panel
+                            key={term.key}
+                            title={term.season}
+                            description={`${term.academicYear} · Semester ${term.season === "Summer" ? 11 : term.semester}`}
+                            actions={
                                 <Badge variant="light">
                                     {term.totalCredits}/{term.creditLimit} h
                                 </Badge>
-                            </Group>
-                            <Stack gap={8} mt="md">
+                            }
+                        >
+                            <Stack gap={8}>
                                 {term.courses.length === 0 && (
                                     <Text c="dimmed" fz={14}>
                                         No courses
                                     </Text>
                                 )}
                                 {term.courses.map((course) => (
-                                    <Box
-                                        key={course.courseCode}
-                                        className="course-list-item"
-                                        p="sm"
-                                    >
+                                    <RecordRow key={course.courseCode}>
                                         <Group justify="space-between" wrap="nowrap">
                                             <Text fw={600}>{course.courseCode}</Text>
-                                            <Badge size="xs" color={course.fixed ? "gray" : "red"}>
+                                            <Badge
+                                                size="xs"
+                                                variant="light"
+                                                color={course.fixed ? "gray" : "red"}
+                                            >
                                                 {course.fixed ? "Regular" : "Repeated"}
                                             </Badge>
                                         </Group>
                                         <Text fz={13} c="dimmed">
                                             {course.courseName} · {course.creditHours} h
                                         </Text>
-                                    </Box>
+                                    </RecordRow>
                                 ))}
                             </Stack>
-                        </Paper>
+                        </Panel>
                     ))}
             </SimpleGrid>
 
@@ -240,19 +196,15 @@ export function GraduationPlanReviewPage() {
             )}
 
             {data.reviewHistory.length > 0 && (
-                <Paper className="review-history" p="xl" withBorder>
-                    <Text fw={700} fz={18} mb="md">
-                        Review history
-                    </Text>
+                <Panel title="Review history">
                     <Stack gap="sm">
                         {[...data.reviewHistory].reverse().map((review, index) => (
-                            <Box
-                                key={`${review.decidedAt}-${index}`}
-                                className="history-list-item"
-                                p="sm"
-                            >
+                            <RecordRow key={`${review.decidedAt}-${index}`}>
                                 <Group justify="space-between">
-                                    <Badge color={review.decision === "accepted" ? "green" : "red"}>
+                                    <Badge
+                                        variant="light"
+                                        color={review.decision === "accepted" ? "green" : "red"}
+                                    >
                                         {review.decision} · submission #{review.submissionNumber}
                                     </Badge>
                                     <Text fz={12} c="dimmed">
@@ -262,10 +214,32 @@ export function GraduationPlanReviewPage() {
                                 <Text fz={14} mt={6}>
                                     {review.responseNote}
                                 </Text>
-                            </Box>
+                            </RecordRow>
                         ))}
                     </Stack>
-                </Paper>
+                </Panel>
+            )}
+
+            {coordinator && data.status === "submitted" && (
+                <Panel title="Decision">
+                    <Group justify="flex-end">
+                        <Button
+                            color="red"
+                            variant="light"
+                            leftSection={<IconX size={17} />}
+                            onClick={() => setDecision("rejected")}
+                        >
+                            Reject plan
+                        </Button>
+                        <Button
+                            color="brand"
+                            leftSection={<IconCheck size={17} />}
+                            onClick={() => setDecision("accepted")}
+                        >
+                            Accept plan
+                        </Button>
+                    </Group>
+                </Panel>
             )}
 
             <Modal
@@ -276,8 +250,6 @@ export function GraduationPlanReviewPage() {
                         ? "Accept this graduation plan?"
                         : "Return this plan for correction?"
                 }
-                centered
-                radius="lg"
             >
                 <Stack>
                     <Text fz={14}>
@@ -298,7 +270,7 @@ export function GraduationPlanReviewPage() {
                             Cancel
                         </Button>
                         <Button
-                            color={decision === "accepted" ? "green" : "red"}
+                            color={decision === "accepted" ? "brand" : "red"}
                             loading={busy}
                             disabled={note.trim().length < 5}
                             onClick={() => void submitDecision()}
@@ -308,6 +280,6 @@ export function GraduationPlanReviewPage() {
                     </Group>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

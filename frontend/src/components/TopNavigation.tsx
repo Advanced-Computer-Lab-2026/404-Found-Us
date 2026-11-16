@@ -95,15 +95,9 @@ const roleGroups = (role?: string): NavGroup[] => {
         ];
     }
     return [
-        {
-            label: "My studies",
-            items: [
-                item("My schedule", "/schedule", IconCalendar),
-                item("Calendar sync", "/calendar-integration", IconCalendarShare),
-            ],
-        },
+        { label: "My studies", items: studentCore },
         { label: "Schedule changes", items: [item("Request a swap", "/swap-schedule", IconArrowsLeftRight), item("Available swaps", "/available-swaps", IconList), item("My swap requests", "/my-swap-requests", IconArrowsLeftRight)] },
-        { label: "Account", items: [item("Notifications", "/notifications", IconBell)] },
+        { label: "Account", items: [item("Wallet & payments", "/wallet", IconWallet), item("Notifications", "/notifications", IconBell)] },
     ];
 };
 
@@ -149,7 +143,7 @@ export function TopNavigation() {
                 <nav className="side-nav" aria-label="Primary navigation">
                     {groups.map((group) => (
                         <section key={group.label} className="side-nav-group">
-                            <Text component="div" className="side-nav-label">{group.label}</Text>
+                            <Text component="h2" className="side-nav-label">{group.label}</Text>
                             {group.items.map((entry) => {
                                 const Icon = entry.icon;
                                 const active = isActivePath(location.pathname, entry.to);
@@ -218,7 +212,7 @@ export function TopNavigation() {
                         <div><Text className="mobile-app-title" truncate>{currentPage.title}</Text><Text className="mobile-app-section" truncate>{currentPage.section}</Text></div>
                     </Group>
                     <Indicator disabled={!hasUnread} size={8} color="yellow" offset={3}>
-                        <Tooltip label="Notifications"><ActionIcon variant="subtle" color="white" aria-label="Open notifications" onClick={() => go("/notifications")}><IconBell size={21} /></ActionIcon></Tooltip>
+                        <Tooltip label="Notifications"><ActionIcon variant="subtle" color="gray.0" aria-label="Open notifications" onClick={() => go("/notifications")}><IconBell size={21} /></ActionIcon></Tooltip>
                     </Indicator>
                 </Group>
             </Box>

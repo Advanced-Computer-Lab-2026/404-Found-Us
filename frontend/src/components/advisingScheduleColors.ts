@@ -5,77 +5,40 @@ export type AdvisingScheduleColor = {
     text: string;
 };
 
+/*
+ * Each course gets one hue from the theme scale. The fills are mixed into the
+ * semantic paper surface and the text is mixed into the semantic ink, so the
+ * same hue stays distinct and readable in both light and dark appearances.
+ */
+const brand6 = "var(--mantine-color-brand-6)";
+const green6 = "var(--mantine-color-green-6)";
+const orange6 = "var(--mantine-color-orange-6)";
+const brand8 = "var(--mantine-color-brand-8)";
+const green8 = "var(--mantine-color-green-8)";
+const orange8 = "var(--mantine-color-orange-8)";
+
+const mix = (first: string, second: string) => `color-mix(in srgb, ${first} 50%, ${second})`;
+
+function course(hue: string, strength: number): AdvisingScheduleColor {
+    return {
+        bg: `color-mix(in srgb, ${hue} ${strength}%, var(--app-surface))`,
+        selectedBg: `color-mix(in srgb, ${hue} ${strength * 2.2}%, var(--app-surface))`,
+        border: hue,
+        text: `color-mix(in srgb, ${hue} 42%, var(--app-text))`,
+    };
+}
+
 const COLOR_SET: AdvisingScheduleColor[] = [
-    {
-        bg: "var(--mantine-color-brand-0)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-brand-0) 78%, var(--mantine-color-brand-6))",
-        border: "var(--mantine-color-brand-6)",
-        text: "var(--mantine-color-brand-9)",
-    },
-    {
-        bg: "var(--mantine-color-green-0)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-green-0) 78%, var(--mantine-color-green-6))",
-        border: "var(--mantine-color-green-6)",
-        text: "var(--mantine-color-green-9)",
-    },
-    {
-        bg: "var(--mantine-color-orange-0)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-orange-0) 78%, var(--mantine-color-orange-6))",
-        border: "var(--mantine-color-orange-6)",
-        text: "var(--mantine-color-orange-9)",
-    },
-    {
-        bg: "color-mix(in srgb, var(--mantine-color-brand-0) 55%, var(--mantine-color-green-0))",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-brand-1) 55%, var(--mantine-color-green-1))",
-        border: "color-mix(in srgb, var(--mantine-color-brand-6) 55%, var(--mantine-color-green-6))",
-        text: "var(--mantine-color-brand-9)",
-    },
-    {
-        bg: "color-mix(in srgb, var(--mantine-color-brand-0) 55%, var(--mantine-color-orange-0))",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-brand-1) 55%, var(--mantine-color-orange-1))",
-        border: "color-mix(in srgb, var(--mantine-color-brand-6) 55%, var(--mantine-color-orange-6))",
-        text: "var(--mantine-color-orange-9)",
-    },
-    {
-        bg: "color-mix(in srgb, var(--mantine-color-green-0) 55%, var(--mantine-color-orange-0))",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-green-1) 55%, var(--mantine-color-orange-1))",
-        border: "color-mix(in srgb, var(--mantine-color-green-6) 55%, var(--mantine-color-orange-6))",
-        text: "var(--mantine-color-green-9)",
-    },
-    {
-        bg: "var(--mantine-color-brand-2)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-brand-2) 78%, var(--mantine-color-brand-8))",
-        border: "var(--mantine-color-brand-8)",
-        text: "var(--mantine-color-brand-9)",
-    },
-    {
-        bg: "var(--mantine-color-green-2)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-green-2) 78%, var(--mantine-color-green-8))",
-        border: "var(--mantine-color-green-8)",
-        text: "var(--mantine-color-green-9)",
-    },
-    {
-        bg: "var(--mantine-color-orange-2)",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-orange-2) 78%, var(--mantine-color-orange-8))",
-        border: "var(--mantine-color-orange-8)",
-        text: "var(--mantine-color-orange-9)",
-    },
-    {
-        bg: "color-mix(in srgb, var(--mantine-color-brand-2) 55%, var(--mantine-color-green-2))",
-        selectedBg:
-            "color-mix(in srgb, var(--mantine-color-brand-3) 55%, var(--mantine-color-green-3))",
-        border: "color-mix(in srgb, var(--mantine-color-brand-8) 55%, var(--mantine-color-green-8))",
-        text: "var(--mantine-color-brand-9)",
-    },
+    course(brand6, 12),
+    course(green6, 12),
+    course(orange6, 12),
+    course(mix(brand6, green6), 12),
+    course(mix(brand6, orange6), 12),
+    course(mix(green6, orange6), 12),
+    course(brand8, 20),
+    course(green8, 20),
+    course(orange8, 20),
+    course(mix(brand8, green8), 20),
 ];
 
 export function advisingScheduleColor(

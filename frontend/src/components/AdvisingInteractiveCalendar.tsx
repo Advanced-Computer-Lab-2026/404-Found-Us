@@ -49,11 +49,12 @@ export function AdvisingInteractiveCalendar({
     message?: string | null;
     successMessage?: string | null;
 }) {
-    const desktopTimetable = useMediaQuery("(min-width: 80em)");
+    const phone = useMediaQuery("(max-width: 48em)");
     const [shuffleState, setShuffleState] = useState<{
         context: string;
         indexes: Record<string, number>;
     }>({ context: "", indexes: {} });
+    const [showUnmatched, setShowUnmatched] = useState(false);
     const [shuffling, setShuffling] = useState<{ context: string; key: string } | null>(null);
     const courseColorOrder = courses.map((course) => course.courseCode || id(course.course));
     const selectedSlotKey = schedule.selectedSlots
@@ -163,27 +164,24 @@ export function AdvisingInteractiveCalendar({
                     style={{
                         minWidth: 0,
                         width: "100%",
-                        height: 50,
-                        padding: "2px 4px",
-                        borderRadius: 5,
-                        border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
+                        minHeight: 38,
+                        padding: "3px 4px",
+                        borderRadius: 6,
+                        border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--ui-line-strong)"}`,
                         background: selected
                             ? color.selectedBg
                             : full
-                              ? "var(--mantine-color-gray-1)"
-                              : "rgba(255,255,255,.72)",
+                              ? "var(--ui-subtle)"
+                              : "var(--app-surface)",
                         color: full
-                            ? "var(--mantine-color-gray-6)"
+                            ? "var(--app-text-muted)"
                             : selected
                               ? color.text
-                              : "inherit",
+                              : "var(--app-text)",
                         cursor: busy || (!selected && full) ? "not-allowed" : "pointer",
                         opacity: full ? 0.7 : 1,
                         outlineOffset: 2,
                         textAlign: "center",
-                        boxShadow: selected
-                            ? `0 0 0 2px ${color.border}, var(--mantine-shadow-xs)`
-                            : undefined,
                         display: "flex",
                         flexDirection: "column",
                         alignItems: "center",
@@ -225,24 +223,19 @@ export function AdvisingInteractiveCalendar({
         return (
             <Box
                 key={`${cell.key}|${id(choice.slot.id)}`}
+                className={animate ? "advising-course-card is-shuffling" : "advising-course-card"}
                 style={{
                     padding: 4,
                     boxSizing: "border-box",
-                    border: "1px solid var(--mantine-color-gray-3)",
-                    borderLeft: `5px solid ${color.border}`,
+                    border: `1px solid ${color.border}`,
                     borderRadius: 10,
                     background: color.bg,
                     minWidth: 0,
-                    boxShadow:
-                        conflictCount > 0
-                            ? `3px 3px 0 color-mix(in srgb, ${color.border} 68%, transparent)`
-                            : undefined,
-                    animation: animate ? "advising-conflict-shuffle 280ms ease" : undefined,
                 }}
             >
-                <Group justify="space-between" gap={3} wrap="nowrap">
-                    <Group gap={3} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
-                        <Text size="xs" fw={750} truncate style={{ color: color.text }}>
+                <Group justify="space-between" gap={3} wrap="nowrap" align="flex-start">
+                    <Group gap={3} wrap="nowrap" align="flex-start" style={{ minWidth: 0, flex: 1 }}>
+                        <Text size="xs" fw={750} style={{ color: color.text, overflowWrap: "anywhere", lineHeight: 1.2 }}>
                             {cell.course.courseCode}
                         </Text>
                         {selected && <IconCheck size={13} stroke={3} color={color.text} aria-hidden />}
@@ -257,6 +250,9 @@ export function AdvisingInteractiveCalendar({
                                 aria-label={`Show next option (${conflictCount} more available)`}
                             >
                                 <IconArrowsShuffle size={14} />
+                                <Text component="span" fz={11} fw={650} ml={3}>
+                                    {conflictCount}
+                                </Text>
                             </Button>
                         </Tooltip>
                     )}
@@ -267,122 +263,77 @@ export function AdvisingInteractiveCalendar({
     }
     return (
         <Box>
-            <style>{`@keyframes advising-conflict-shuffle { from { opacity: .25; transform: translateX(18px) rotate(1deg); } to { opacity: 1; transform: translateX(0); } }`}</style>
+            <style>{`
+                @keyframes advising-conflict-shuffle { from { opacity: .25; transform: translateX(18px); } to { opacity: 1; transform: translateX(0); } }
+                .advising-course-card.is-shuffling { animation: advising-conflict-shuffle 280ms cubic-bezier(0.22, 1, 0.36, 1); }
+                @media (prefers-reduced-motion: reduce) { .advising-course-card.is-shuffling { animation: none; } }
+            `}</style>
             {unmatched.length > 0 && (
-                <Alert
-                    color="yellow"
-                    p="xs"
-                    mb={6}
-                    title="Sessions that do not match a timetable slot"
-                >
-                    {unmatched.map(({ course, slot }) => (
-                        <Text key={`${id(course.course)}-${id(slot.id)}`} size="xs">
-                            {course.courseCode} · {slot.type} G{slot.groupNumber} · {slot.day} ·{" "}
-                            {slot.startTime}–{slot.endTime}
+                <Alert color="orange" variant="light" p="xs" mb={8}>
+                    <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Text size="sm" fw={600}>
+                            {unmatched.length} {unmatched.length === 1 ? "session does" : "sessions do"} not
+                            match a timetable slot
                         </Text>
-                    ))}
+                        <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            color="orange"
+                            onClick={() => setShowUnmatched((open) => !open)}
+                            aria-expanded={showUnmatched}
+                        >
+                            {showUnmatched ? "Hide" : "Show"}
+                        </Button>
+                    </Group>
+                    {showUnmatched &&
+                        unmatched.map(({ course, slot }) => (
+                            <Text key={`${id(course.course)}-${id(slot.id)}`} size="xs" mt={4}>
+                                {course.courseCode} · {slot.type} G{slot.groupNumber} · {slot.day} ·{" "}
+                                {slot.startTime}–{slot.endTime}
+                            </Text>
+                        ))}
                 </Alert>
             )}
             {loading && (
-                <Alert color="brand" p="xs" mb={6} icon={<Loader size={14} />}>
+                <Alert color="brand" variant="light" p="xs" mb={8} icon={<Loader size={14} color="brand" />}>
                     Updating schedule…
                 </Alert>
             )}
             {!loading && message && (
-                <Alert color="red" p="xs" mb={6}>
+                <Alert color="red" variant="light" p="xs" mb={8}>
                     {message}
                 </Alert>
             )}
             {!loading && successMessage && (
-                <Alert color="teal" p="xs" mb={6} icon={<IconCheck size={14} />}>
+                <Alert color="green" variant="light" p="xs" mb={8} icon={<IconCheck size={14} />}>
                     {successMessage}
                 </Alert>
             )}
-            <Box
-                style={{
-                    overflowX: "auto",
-                    border: "1px solid var(--mantine-color-gray-3)",
-                    borderRadius: 10,
-                }}
-            >
+            <Box className="slot-grid-frame" style={phone ? { overflowX: "auto" } : undefined}>
                 <Box
+                    className="slot-grid"
                     style={{
-                        width: "100%",
-                        minWidth: desktopTimetable ? 0 : 980,
-                        display: "grid",
-                        gridTemplateColumns: "92px repeat(6, minmax(0, 1fr))",
+                        gridTemplateColumns: "84px repeat(6, minmax(0, 1fr))",
+                        minWidth: phone ? 640 : undefined,
                     }}
                 >
-                    <Box
-                        style={{
-                            padding: 6,
-                            textAlign: "center",
-                            background: "var(--mantine-color-gray-0)",
-                            borderBottom: "1px solid var(--mantine-color-gray-3)",
-                        }}
-                    >
-                        <Text size="sm" fw={700}>
-                            Slot
-                        </Text>
+                    <Box className="slot-head">
+                        <Text className="slot-head-text">Slot</Text>
                     </Box>
                     {DAYS.map((day) => (
-                        <Box
-                            key={day}
-                            style={{
-                                padding: "6px 2px",
-                                textAlign: "center",
-                                background: "var(--mantine-color-gray-0)",
-                                borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                borderLeft: "1px solid var(--mantine-color-gray-3)",
-                            }}
-                        >
-                            <Text size="sm" fw={700}>
-                                {day}
-                            </Text>
+                        <Box key={day} className="slot-head">
+                            <Text className="slot-head-text">{day}</Text>
                         </Box>
                     ))}
                     {ADVISING_SCHEDULE_SLOTS.flatMap((slot) => [
-                        <Box
-                            key={slot.label}
-                            style={{
-                                padding: "6px 4px",
-                                background: "var(--mantine-color-gray-0)",
-                                borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                textAlign: "center",
-                                position: "relative",
-                            }}
-                        >
-                            <Text size="xl" fw={800} style={{ lineHeight: 1.1 }}>
-                                {slot.label.replace("Slot ", "")}
-                            </Text>
-                            <Text
-                                size="xs"
-                                fw={600}
-                                c="gray.7"
-                                style={{
-                                    position: "absolute",
-                                    bottom: 3,
-                                    whiteSpace: "nowrap",
-                                    lineHeight: 1.2,
-                                }}
-                            >
+                        <Box key={slot.label} className="slot-rowhead">
+                            <Text className="slot-number">{slot.label.replace("Slot ", "")}</Text>
+                            <Text className="slot-time">
                                 {slot.startTime} – {slot.endTime}
                             </Text>
                         </Box>,
                         ...DAYS.map((day) => (
-                            <Box
-                                key={`${slot.label}-${day}`}
-                                style={{
-                                    minHeight: 70,
-                                    padding: 3,
-                                    borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                    borderLeft: "1px solid var(--mantine-color-gray-3)",
-                                }}
-                            >
+                            <Box key={`${slot.label}-${day}`} className="slot-cell">
                                 <Box style={{ display: "grid", gap: 3 }}>
                                     {(() => {
                                         const time = `${slot.startTime} to ${slot.endTime}`;

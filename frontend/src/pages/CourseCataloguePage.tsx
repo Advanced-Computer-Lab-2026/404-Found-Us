@@ -1,14 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import {
     ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
-    Center,
-    Flex,
     Group,
-    Loader,
     Modal,
     NumberInput,
     Select,
@@ -16,9 +13,27 @@ import {
     Table,
     Text,
     TextInput,
+    SimpleGrid,
+    VisuallyHidden,
 } from "@mantine/core";
-import { IconEdit, IconPlus, IconSearch, IconTrash, IconUpload } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    IconEdit,
+    IconPlus,
+    IconSearch,
+    IconTrash,
+    IconUpload,
+    IconBook,
+} from "@tabler/icons-react";
+import {
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    Panel,
+    PageStack,
+    RecordRow,
+    TableFrame,
+} from "../components/ui/index.tsx";
 import {
     createCourse,
     deleteCourse,
@@ -101,7 +116,7 @@ export function CourseCataloguePage() {
     const [importErrors, setImportErrors] = useState<ImportError[] | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
 
-    const fetchCourses = useCallback(() => {
+    function fetchCourses() {
         setLoading(true);
         return listCourses({
             search: search || undefined,
@@ -115,12 +130,11 @@ export function CourseCataloguePage() {
             })
             .catch((err) => setError(errorMessage(err, "Failed to load courses")))
             .finally(() => setLoading(false));
-    }, [facultyFilter, search, seasonFilter, typeFilter]);
+    }
 
     useEffect(() => {
-        const timer = window.setTimeout(() => void fetchCourses(), 0);
-        return () => window.clearTimeout(timer);
-    }, [fetchCourses]);
+        void fetchCourses();
+    }, [search, facultyFilter, typeFilter, seasonFilter]);
 
     function updateHours(
         field: "lectureHours" | "tutorialHours" | "labHours",
@@ -263,24 +277,16 @@ export function CourseCataloguePage() {
         }
     }
 
-    const typeBadgeColor: Record<CourseType, string> = {
-        core: "blue",
-        elective: "cyan",
-        huma: "grape",
-        project: "orange",
-    };
-
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Course Catalogue"
-                subtitle="Baseline course registry and curriculum catalogue"
-            />
-
+        <PageStack>
             {error && (
-                <Alert color="red" withCloseButton onClose={() => setError(null)}>
-                    {error}
-                </Alert>
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        void fetchCourses();
+                    }}
+                />
             )}
 
             {success && (
@@ -289,156 +295,204 @@ export function CourseCataloguePage() {
                 </Alert>
             )}
 
-            {/* Controls Bar */}
-            <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
-                <Group gap={12} wrap="wrap">
-                    <TextInput
-                        placeholder="Search by code or title..."
-                        leftSection={<IconSearch size={16} />}
-                        value={search}
-                        onChange={(e) => setSearch(e.currentTarget.value)}
-                        w={260}
-                    />
+            <FilterPanel
+                active={
+                    search !== "" ||
+                    facultyFilter !== null ||
+                    typeFilter !== null ||
+                    seasonFilter !== null
+                }
+                onClear={() => {
+                    setSearch("");
+                    setFacultyFilter(null);
+                    setTypeFilter(null);
+                    setSeasonFilter(null);
+                }}
+            >
+                <TextInput
+                    aria-label="Search courses"
+                    placeholder="Search by code or title…"
+                    leftSection={<IconSearch size={16} />}
+                    value={search}
+                    onChange={(e) => setSearch(e.currentTarget.value)}
+                />
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={12}>
                     <Select
-                        placeholder="Faculty"
+                        label="Faculty"
+                        placeholder="All faculties"
                         clearable
                         data={["MET", "DMET", "General"]}
                         value={facultyFilter}
                         onChange={setFacultyFilter}
-                        w={140}
                     />
                     <Select
-                        placeholder="Course Type"
+                        label="Course type"
+                        placeholder="All types"
                         clearable
                         data={COURSE_TYPES}
                         value={typeFilter}
                         onChange={setTypeFilter}
-                        w={160}
                     />
                     <Select
-                        placeholder="Season"
+                        label="Season"
+                        placeholder="All seasons"
                         clearable
                         data={OFFERING_SEASONS}
                         value={seasonFilter}
                         onChange={setSeasonFilter}
-                        w={140}
                     />
-                </Group>
-
-                {isAdmin && (
-                    <Group gap={12}>
-                        <Button
-                            variant="outline"
-                            leftSection={<IconUpload size={16} />}
-                            onClick={() => setImportModalOpen(true)}
-                        >
-                            Import CSV
-                        </Button>
-                        <Button leftSection={<IconPlus size={16} />} onClick={openAddModal}>
-                            Add Course
-                        </Button>
-                    </Group>
-                )}
-            </Flex>
+                </SimpleGrid>
+            </FilterPanel>
 
             {/* Courses Table */}
-            <Box bg="var(--app-surface)" p={20} style={{ borderRadius: 16 }}>
+            <Panel
+                flush
+                title="Courses"
+                description={
+                    courses
+                        ? `${courses.length} ${courses.length === 1 ? "course" : "courses"}`
+                        : undefined
+                }
+                actions={
+                    isAdmin ? (
+                        <>
+                            <Button
+                                variant="default"
+                                leftSection={<IconUpload size={16} />}
+                                onClick={() => setImportModalOpen(true)}
+                            >
+                                Import CSV
+                            </Button>
+                            <Button
+                                color="brand"
+                                leftSection={<IconPlus size={16} />}
+                                onClick={openAddModal}
+                            >
+                                Add Course
+                            </Button>
+                        </>
+                    ) : undefined
+                }
+            >
                 {loading && !courses ? (
-                    <Center py={48}>
-                        <Loader />
-                    </Center>
+                    <LoadingState label="Loading courses…" />
                 ) : courses && courses.length > 0 ? (
-                    <Table verticalSpacing="sm" highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Code</Table.Th>
-                                <Table.Th>Title</Table.Th>
-                                <Table.Th>Credits</Table.Th>
-                                <Table.Th>Type</Table.Th>
-                                <Table.Th>Faculty</Table.Th>
-                                <Table.Th>Semester</Table.Th>
-                                <Table.Th>Season</Table.Th>
-                                <Table.Th>Prerequisites</Table.Th>
-                                {isAdmin && (
-                                    <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>
-                                )}
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {courses.map((course) => (
-                                <Table.Tr key={course._id}>
-                                    <Table.Td fw={600}>{course.courseCode}</Table.Td>
-                                    <Table.Td>{course.courseName}</Table.Td>
-                                    <Table.Td>
-                                        <Group gap={6} wrap="nowrap">
-                                            <Text fw={600} fz="sm">
-                                                {course.creditHours}
-                                            </Text>
-                                            <Text c="dimmed" fz="xs">
-                                                ({course.lectureHours ?? 0}L ·{" "}
-                                                {course.tutorialHours ?? 0}T ·{" "}
-                                                {course.labHours ?? 0}Lab)
-                                            </Text>
-                                        </Group>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Badge
-                                            color={typeBadgeColor[course.courseType]}
-                                            variant="light"
-                                        >
-                                            {course.courseType}
-                                        </Badge>
-                                    </Table.Td>
-                                    <Table.Td>{course.faculty}</Table.Td>
-                                    <Table.Td>Sem {course.recommendedSemester}</Table.Td>
-                                    <Table.Td>{course.offeringSeason}</Table.Td>
-                                    <Table.Td>
-                                        {course.prerequisites.length > 0 ? (
-                                            <Group gap={4}>
-                                                {course.prerequisites.map((prereq) => (
-                                                    <Badge key={prereq} size="xs" variant="outline">
-                                                        {prereq}
-                                                    </Badge>
-                                                ))}
-                                            </Group>
-                                        ) : (
-                                            <Text c="dimmed" fz="xs">
-                                                None
-                                            </Text>
-                                        )}
-                                    </Table.Td>
+                    <TableFrame>
+                        <Table
+                            className="ui-table"
+                            verticalSpacing="sm"
+                            horizontalSpacing="sm"
+                            highlightOnHover
+                            miw={880}
+                        >
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th pl={20}>Code</Table.Th>
+                                    <Table.Th>Title</Table.Th>
+                                    <Table.Th>Credits</Table.Th>
+                                    <Table.Th>Type</Table.Th>
+                                    <Table.Th>Faculty</Table.Th>
+                                    <Table.Th>Semester</Table.Th>
+                                    <Table.Th>Season</Table.Th>
+                                    <Table.Th>Prerequisites</Table.Th>
                                     {isAdmin && (
-                                        <Table.Td style={{ textAlign: "right" }}>
-                                            <Group gap={8} justify="flex-end">
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    color="blue"
-                                                    onClick={() => openEditModal(course)}
-                                                    title="Edit course"
-                                                >
-                                                    <IconEdit size={16} />
-                                                </ActionIcon>
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    color="red"
-                                                    onClick={() => openDeleteModal(course)}
-                                                    title="Delete course"
-                                                >
-                                                    <IconTrash size={16} />
-                                                </ActionIcon>
-                                            </Group>
-                                        </Table.Td>
+                                        <Table.Th className="ui-actions-cell" pr={20}>
+                                            <VisuallyHidden>Actions</VisuallyHidden>
+                                        </Table.Th>
                                     )}
                                 </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {courses.map((course) => (
+                                    <Table.Tr key={course._id}>
+                                        <Table.Td pl={20} fw={600} className="ui-nowrap">
+                                            {course.courseCode}
+                                        </Table.Td>
+                                        <Table.Td>{course.courseName}</Table.Td>
+                                        <Table.Td>
+                                            <Stack gap={0}>
+                                                <Text fw={600} fz="sm">
+                                                    {course.creditHours}
+                                                </Text>
+                                                <Text c="dimmed" fz="xs" className="ui-nowrap">
+                                                    ({course.lectureHours ?? 0}L ·{" "}
+                                                    {course.tutorialHours ?? 0}T ·{" "}
+                                                    {course.labHours ?? 0}Lab)
+                                                </Text>
+                                            </Stack>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Badge color="gray" variant="light">
+                                                {COURSE_TYPES.find(
+                                                    (type) => type.value === course.courseType,
+                                                )?.label ?? course.courseType}
+                                            </Badge>
+                                        </Table.Td>
+                                        <Table.Td>{course.faculty}</Table.Td>
+                                        <Table.Td className="ui-nowrap">
+                                            Sem {course.recommendedSemester}
+                                        </Table.Td>
+                                        <Table.Td>{course.offeringSeason}</Table.Td>
+                                        <Table.Td>
+                                            {course.prerequisites.length > 0 ? (
+                                                <Group gap={4}>
+                                                    {course.prerequisites.map((prereq) => (
+                                                        <Badge
+                                                            key={prereq}
+                                                            size="xs"
+                                                            variant="light"
+                                                            color="gray"
+                                                        >
+                                                            {prereq}
+                                                        </Badge>
+                                                    ))}
+                                                </Group>
+                                            ) : (
+                                                <Text c="dimmed" fz="xs">
+                                                    None
+                                                </Text>
+                                            )}
+                                        </Table.Td>
+                                        {isAdmin && (
+                                            <Table.Td className="ui-actions-cell" pr={20}>
+                                                <Group gap={4} justify="flex-end" wrap="nowrap">
+                                                    <ActionIcon
+                                                        variant="subtle"
+                                                        color="gray"
+                                                        className="ui-row-action"
+                                                        onClick={() => openEditModal(course)}
+                                                        title="Edit course"
+                                                        aria-label={`Edit ${course.courseCode}`}
+                                                    >
+                                                        <IconEdit size={16} />
+                                                    </ActionIcon>
+                                                    <ActionIcon
+                                                        variant="subtle"
+                                                        color="gray"
+                                                        className="ui-row-action"
+                                                        data-tone="danger"
+                                                        onClick={() => openDeleteModal(course)}
+                                                        title="Delete course"
+                                                        aria-label={`Delete ${course.courseCode}`}
+                                                    >
+                                                        <IconTrash size={16} />
+                                                    </ActionIcon>
+                                                </Group>
+                                            </Table.Td>
+                                        )}
+                                    </Table.Tr>
+                                ))}
+                            </Table.Tbody>
+                        </Table>
+                    </TableFrame>
                 ) : (
-                    <Center py={48}>
-                        <Text c="dimmed">No courses found matching criteria.</Text>
-                    </Center>
+                    <EmptyState
+                        icon={IconBook}
+                        title="No courses found"
+                        description="No courses match these filters."
+                    />
                 )}
-            </Box>
+            </Panel>
 
             {/* CSV Import Modal */}
             <Modal
@@ -497,7 +551,7 @@ export function CourseCataloguePage() {
                             htmlFor="csv-upload"
                             loading={importLoading}
                             variant="light"
-                            color="blue"
+                            color="brand"
                             size="md"
                         >
                             {importLoading ? "Importing..." : "Select CSV File"}
@@ -522,7 +576,7 @@ export function CourseCataloguePage() {
                 size="lg"
             >
                 <Stack gap={16}>
-                    {formError && <Alert color="red">{formError}</Alert>}
+                    {formError && <ErrorState message={formError} />}
 
                     <Group grow>
                         <TextInput
@@ -545,19 +599,12 @@ export function CourseCataloguePage() {
                         />
                     </Group>
 
-                    <Box
-                        p={14}
-                        style={{
-                            borderRadius: 12,
-                            backgroundColor: "var(--mantine-color-gray-0)",
-                            border: "1px solid var(--mantine-color-gray-2)",
-                        }}
-                    >
+                    <RecordRow>
                         <Group justify="space-between" mb={10}>
                             <Text fz="sm" fw={600}>
                                 Credit Hours Breakdown
                             </Text>
-                            <Badge color="blue" variant="light" size="lg">
+                            <Badge color="brand" variant="light" size="lg">
                                 Total: {formData.creditHours}{" "}
                                 {formData.creditHours === 1 ? "Credit Hour" : "Credit Hours"}
                             </Badge>
@@ -591,7 +638,7 @@ export function CourseCataloguePage() {
                                 onChange={(val) => updateHours("labHours", val)}
                             />
                         </Group>
-                    </Box>
+                    </RecordRow>
 
                     <Group grow>
                         <Select
@@ -654,7 +701,7 @@ export function CourseCataloguePage() {
                         <Button variant="default" onClick={() => setOpened(false)}>
                             Cancel
                         </Button>
-                        <Button loading={saving} onClick={handleSubmit}>
+                        <Button color="brand" loading={saving} onClick={handleSubmit}>
                             {editingCourse ? "Save Changes" : "Create Course"}
                         </Button>
                     </Group>
@@ -686,7 +733,7 @@ export function CourseCataloguePage() {
                     </Group>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }
 export default CourseCataloguePage;

@@ -13,6 +13,7 @@ import "@fontsource/newsreader/700.css";
 import "@mantine/core/styles.css";
 import "./tokens.css";
 import "./index.css";
+import "./ui.css";
 
 import { theme } from "./theme.ts";
 import { App } from "./App.tsx";

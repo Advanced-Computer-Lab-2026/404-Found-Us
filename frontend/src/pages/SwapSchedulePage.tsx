@@ -1,20 +1,16 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Button, Group, Stack, Text } from "@mantine/core";
 import { IconCalendarOff, IconInfoCircle, IconSend } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
 import { SwapGroupCard } from "../components/SwapGroupCard.tsx";
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
+import {
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageStack,
+    Panel,
+} from "../components/ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import {
@@ -23,7 +19,6 @@ import {
     type EligibleGroupsResponse,
     type SwapRequest,
 } from "../api/swaps.ts";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 
 function errorMessage(err: unknown): string {
@@ -42,50 +37,42 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
     const deadline = data.swapDeadline ?? data.term?.swapDeadline ?? null;
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={14}>
-                <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
-                    <Box>
-                        <Text fz={18} fw={600}>
-                            Your current registration
-                        </Text>
-                        <Text fz={13} c="dimmed">
-                            {data.term?.name ?? "Current term"}
-                            {data.currentStudyGroup && ` · Group ${data.currentStudyGroup}`}
-                        </Text>
-                    </Box>
-                    <Group gap={8}>
-                        {deadline && (
-                            <Badge
-                                size="lg"
-                                variant="light"
-                                color={data.swapDeadlinePassed ? "red" : "teal"}
-                            >
-                                Swap deadline: {formatDeadline(deadline)}
-                            </Badge>
-                        )}
-                        <Badge size="lg" variant="light" color="brand">
-                            {data.groups.length} eligible{" "}
-                            {data.groups.length === 1 ? "group" : "groups"}
+        <Panel
+            title="Your current registration"
+            description={`${data.term?.name ?? "Current term"}${
+                data.currentStudyGroup ? ` · Group ${data.currentStudyGroup}` : ""
+            }`}
+            actions={
+                <Group gap={8}>
+                    {deadline && (
+                        <Badge
+                            size="lg"
+                            variant="light"
+                            color={data.swapDeadlinePassed ? "red" : "green"}
+                        >
+                            Swap deadline: {formatDeadline(deadline)}
                         </Badge>
-                    </Group>
+                    )}
+                    <Badge size="lg" variant="light" color="brand">
+                        {data.groups.length} eligible{" "}
+                        {data.groups.length === 1 ? "group" : "groups"}
+                    </Badge>
                 </Group>
-
-                <Box>
-                    <Text fz={12} fw={600} c="dimmed" tt="uppercase" mb={6}>
-                        Your registered courses
-                    </Text>
+            }
+        >
+            <Stack gap={14}>
+                <Field label="Your registered courses">
                     <Group gap={6}>
                         {data.registeredCourseCodes.map((courseCode) => (
-                            <Badge key={courseCode} variant="light" color="brand" radius="sm">
+                            <Badge key={courseCode} variant="light" color="gray">
                                 {courseCode}
                             </Badge>
                         ))}
                     </Group>
-                </Box>
+                </Field>
 
                 {data.swapDeadlinePassed && (
-                    <Alert color="red" icon={<IconInfoCircle size={18} />} radius="lg">
+                    <Alert color="red" icon={<IconInfoCircle size={18} />}>
                         The whole-schedule swap deadline
                         {deadline ? ` (${formatDeadline(deadline)})` : ""} has passed for this
                         academic term. You can still view eligible destination schedules, but swap
@@ -93,29 +80,7 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                     </Alert>
                 )}
             </Stack>
-        </Paper>
-    );
-}
-
-function EmptyState({ reason }: { reason: string | null }) {
-    return (
-        <Paper radius="xl" p={40}>
-            <Stack align="center" gap={10}>
-                <IconCalendarOff size={32} color="var(--mantine-color-gray-5)" />
-                <Text fw={600} fz={16}>
-                    No eligible groups for a whole-schedule swap
-                </Text>
-                <Text fz={14} c="dimmed" ta="center" maw={520}>
-                    {reason ??
-                        "No standard group this term is registered for exactly your set of courses."}
-                </Text>
-                <Text fz={13} c="dimmed" ta="center" maw={520}>
-                    A group is only eligible when its courses match yours exactly. If you need a
-                    different timetable, ask your academic advisor about a single-session swap
-                    instead.
-                </Text>
-            </Stack>
-        </Paper>
+        </Panel>
     );
 }
 
@@ -137,7 +102,9 @@ export function SwapSchedulePage() {
             .then(([groupsResult, scheduleResult]) => {
                 if (cancelled) return;
                 if (scheduleResult.kind !== "standard" || scheduleResult.status !== "processed") {
-                    setUnavailable("A processed standard schedule is required before requesting a swap.");
+                    setUnavailable(
+                        "A processed standard schedule is required before requesting a swap.",
+                    );
                     return;
                 }
                 setData(groupsResult);
@@ -193,67 +160,54 @@ export function SwapSchedulePage() {
     }
 
     if (user?.role !== "Normal Student") {
-        return <Alert color="red">Only authenticated normal students can submit swap requests.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only authenticated normal students can submit swap requests." />
+            </PageStack>
+        );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <BackNavigation label="My Schedule" to="/schedule" />
-            <AppHeader
-                title="Whole-schedule swap"
-                subtitle="Request to move your complete processed schedule to an eligible group"
-            />
-
-            {error && <Alert color="red">{error}</Alert>}
+        <PageStack>
+            {error && <ErrorState message={error} />}
 
             {unavailable && (
-                <Paper radius="xl" p={32}>
-                    <Stack align="center" gap={8}>
-                        <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
-                        <Text fw={600}>Swap unavailable</Text>
-                        <Text fz={14} c="dimmed" ta="center">
-                            {unavailable}
-                        </Text>
-                    </Stack>
-                </Paper>
+                <EmptyState
+                    icon={IconCalendarOff}
+                    title="Swap unavailable"
+                    description={unavailable}
+                />
             )}
 
-            {!data && !error && !unavailable && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            {!data && !error && !unavailable && <LoadingState />}
 
             {data && schedule && (
                 <>
                     <CurrentRegistration data={data} />
 
-                    <Paper radius="xl" p={24} withBorder>
-                        <Stack gap={12}>
-                            <Box>
-                                <Text fz={18} fw={600}>
-                                    Your schedule
-                                </Text>
-                            </Box>
-                            <WeeklyScheduleCalendar
-                                schedule={schedule}
-                                showScheduleMetadata={false}
-                            />
-                        </Stack>
-                    </Paper>
+                    <Panel title="Your schedule">
+                        <WeeklyScheduleCalendar schedule={schedule} showScheduleMetadata={false} />
+                    </Panel>
 
                     {openRequest && (
                         <Alert color="brand">
                             You already have an open request from group {openRequest.fromGroup} for{" "}
-                            {openRequest.desiredGroups?.join(", ") || openRequest.toGroup}. Change the
-                            selection below and submit to update that request.
+                            {openRequest.desiredGroups?.join(", ") || openRequest.toGroup}. Change
+                            the selection below and submit to update that request.
                         </Alert>
                     )}
 
                     {data.groups.length === 0 ? (
-                        <EmptyState reason={data.emptyReason} />
+                        <EmptyState
+                            icon={IconCalendarOff}
+                            title="No eligible groups for a whole-schedule swap"
+                            description={`${
+                                data.emptyReason ??
+                                "No standard group this term is registered for exactly your set of courses."
+                            } A group is only eligible when its courses match yours exactly. If you need a different timetable, ask your academic advisor about a single-session swap instead.`}
+                        />
                     ) : (
-                        <Stack gap={20}>
+                        <Stack gap={16}>
                             <Text fz={14} c="dimmed">
                                 Select one or more destination groups. Every option is checked
                                 against the existing swap eligibility rules.
@@ -288,6 +242,6 @@ export function SwapSchedulePage() {
                     )}
                 </>
             )}
-        </Stack>
+        </PageStack>
     );
 }

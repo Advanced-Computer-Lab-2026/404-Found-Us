@@ -72,7 +72,7 @@ export function SlotChangeRequestModal({
     }
 
     return (
-        <Modal opened={opened} onClose={handleClose} title="Request a slot change" radius="lg">
+        <Modal opened={opened} onClose={handleClose} title="Request a slot change">
             <Stack gap={16}>
                 <Text fz={13} c="dimmed">
                     Your advisor reviews the request. The slot stays the same until they approve a
@@ -104,10 +104,11 @@ export function SlotChangeRequestModal({
                 />
 
                 <Group justify="flex-end">
-                    <Button variant="subtle" color="gray" onClick={handleClose}>
+                    <Button variant="default" onClick={handleClose}>
                         Cancel
                     </Button>
                     <Button
+                        color="brand"
                         leftSection={<IconSend size={16} />}
                         loading={sending}
                         onClick={() => void handleSubmit()}

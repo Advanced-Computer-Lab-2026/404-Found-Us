@@ -1,6 +1,14 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Center, Loader, Paper, Stack, Table, Text } from "@mantine/core";
-import { AppHeader } from "../components/AppHeader.tsx";
+import { Badge, Table, Text } from "@mantine/core";
+import { IconInbox } from "@tabler/icons-react";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    TableFrame,
+} from "../components/ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import { getSwapRequests, type StaffSwapRequest } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -29,72 +37,91 @@ export function SwapRequestsPage() {
     }, []);
 
     if (user?.role !== "Advisor" && user?.role !== "Coordinator") {
-        return <Alert color="red">Only advisors and coordinators can review swap requests.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only advisors and coordinators can review swap requests." />
+            </PageStack>
+        );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Swap requests"
-                subtitle="Normal students asking to move into another standard group"
-            />
-            {error && <Alert color="red">{error}</Alert>}
-            {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
-            {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32}>
-                    <Text c="dimmed">No open whole-schedule swap requests.</Text>
-                </Paper>
-            )}
-            {requests && requests.length > 0 && (
-                <Paper radius="xl" p={24}>
-                    <Table>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Student</Table.Th>
-                                <Table.Th>From</Table.Th>
-                                <Table.Th>Requested groups</Table.Th>
-                                <Table.Th>Courses</Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {requests.map((request) => (
-                                <Table.Tr key={request.id}>
-                                    <Table.Td>
-                                        <Text fw={600}>
-                                            {request.student?.fullName ?? "Student"}
-                                        </Text>
-                                        <Text fz={13} c="dimmed">
-                                            {request.student?.studentId ?? request.student?.email}
-                                        </Text>
-                                    </Table.Td>
-                                    <Table.Td>{request.fromGroup}</Table.Td>
-                                    <Table.Td>
-                                        {(request.desiredGroups?.length
-                                            ? request.desiredGroups
-                                            : [request.toGroup]
-                                        ).map((group) => (
-                                            <Badge key={group} variant="light" color="brand" mr={6}>
-                                                {group}
-                                            </Badge>
-                                        ))}
-                                    </Table.Td>
-                                    <Table.Td>
-                                        {request.courseCodes.map((code) => (
-                                            <Badge key={code} variant="light" mr={6}>
-                                                {code}
-                                            </Badge>
-                                        ))}
-                                    </Table.Td>
+        <PageStack>
+            <Panel
+                flush
+                title="Open swap requests"
+                description={`Normal students asking to move into another standard group${
+                    requests
+                        ? ` · ${requests.length} ${requests.length === 1 ? "request" : "requests"}`
+                        : ""
+                }`}
+            >
+                {error && <ErrorState message={error} />}
+                {!requests && !error && <LoadingState label="Loading swap requests…" />}
+                {requests && requests.length === 0 && (
+                    <EmptyState
+                        icon={IconInbox}
+                        title="No open whole-schedule swap requests"
+                        description="Normal students asking to move into another standard group will appear here."
+                    />
+                )}
+                {requests && requests.length > 0 && (
+                    <TableFrame>
+                        <Table className="ui-table" highlightOnHover miw={640}>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th pl={20}>Student</Table.Th>
+                                    <Table.Th>From</Table.Th>
+                                    <Table.Th>Requested groups</Table.Th>
+                                    <Table.Th>Courses</Table.Th>
                                 </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </Paper>
-            )}
-        </Stack>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {requests.map((request) => (
+                                    <Table.Tr key={request.id}>
+                                        <Table.Td pl={20}>
+                                            <Text fw={600} fz={14}>
+                                                {request.student?.fullName ?? "Student"}
+                                            </Text>
+                                            <Text fz={13} c="dimmed" className="ui-nowrap">
+                                                {request.student?.studentId ??
+                                                    request.student?.email}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>{request.fromGroup}</Table.Td>
+                                        <Table.Td>
+                                            {(request.desiredGroups?.length
+                                                ? request.desiredGroups
+                                                : [request.toGroup]
+                                            ).map((group) => (
+                                                <Badge
+                                                    key={group}
+                                                    variant="light"
+                                                    color="gray"
+                                                    mr={6}
+                                                >
+                                                    {group}
+                                                </Badge>
+                                            ))}
+                                        </Table.Td>
+                                        <Table.Td>
+                                            {request.courseCodes.map((code) => (
+                                                <Badge
+                                                    key={code}
+                                                    variant="light"
+                                                    color="gray"
+                                                    mr={6}
+                                                >
+                                                    {code}
+                                                </Badge>
+                                            ))}
+                                        </Table.Td>
+                                    </Table.Tr>
+                                ))}
+                            </Table.Tbody>
+                        </Table>
+                    </TableFrame>
+                )}
+            </Panel>
+        </PageStack>
     );
 }

@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
 import {
-    Alert,
     Box,
     Button,
-    Divider,
     Group,
-    Loader,
     Modal,
     NumberInput,
-    Paper,
     MultiSelect,
     Select,
     SimpleGrid,
@@ -17,7 +13,8 @@ import {
     TextInput,
     Tooltip,
 } from "@mantine/core";
-import { IconAlertCircle, IconLock, IconPlus } from "@tabler/icons-react";
+import { IconCalendar, IconLock, IconPlus } from "@tabler/icons-react";
+import { EmptyState, ErrorState, LoadingState, Panel, RecordRow } from "../ui/index.tsx";
 
 import { listCourses, type Course } from "../../api/courses";
 
@@ -534,415 +531,379 @@ export default function OfferingForm({
     };
 
     if (loadingOptions) {
-        return (
-            <Stack align="center" py="xl">
-                <Loader size="sm" />
-                <Text size="sm" c="dimmed">
-                    Loading courses and academic terms...
-                </Text>
-            </Stack>
-        );
+        return <LoadingState label="Loading courses and academic terms..." />;
     }
 
     return (
         <Stack gap="lg">
-            {optionsError && (
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Unable to load options"
-                >
-                    {optionsError}
-                </Alert>
-            )}
+            {optionsError && <ErrorState message={optionsError} />}
 
-            <Box>
-                <Text fw={600} size="md">
-                    General Information
-                </Text>
-                <Text size="sm" c="dimmed" mt={2}></Text>
-            </Box>
+            <Panel title="General Information">
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                    <Tooltip
+                        label="The course cannot be changed after slots have been generated, because the required slot types and counts depend on the selected course."
+                        disabled={slots.length === 0}
+                        multiline
+                        w={360}
+                        position="top-start"
+                        withArrow
+                    >
+                        <Box style={{ cursor: slots.length > 0 ? "help" : undefined }}>
+                            {slots.length > 0 ? (
+                                <TextInput
+                                    label="Course"
+                                    required
+                                    value={
+                                        selectedCourse
+                                            ? `${selectedCourse.courseCode} — ${selectedCourse.courseName}`
+                                            : (lockedCourseLabel ?? "Loading course…")
+                                    }
+                                    disabled
+                                />
+                            ) : (
+                                <Select
+                                    label="Course"
+                                    placeholder="Select a course"
+                                    searchable
+                                    clearable={Boolean(course)}
+                                    required
+                                    value={course}
+                                    onChange={(value) => {
+                                        setCourse(value ?? "");
+                                        setCourseError(null);
+                                    }}
+                                    data={courseOptions}
+                                    disabled={isLoading}
+                                    nothingFoundMessage="No courses found"
+                                    error={courseError}
+                                />
+                            )}
+                        </Box>
+                    </Tooltip>
 
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Tooltip
-                    label="The course cannot be changed after slots have been generated, because the required slot types and counts depend on the selected course."
-                    disabled={slots.length === 0}
-                    multiline
-                    w={360}
-                    position="top-start"
-                    withArrow
-                >
-                    <Box style={{ cursor: slots.length > 0 ? "help" : undefined }}>
-                        {slots.length > 0 ? (
-                            <TextInput
-                                label="Course"
-                                required
-                                value={
-                                    (selectedCourse
-                                        ? `${selectedCourse.courseCode} — ${selectedCourse.courseName}`
-                                        : lockedCourseLabel ?? "Loading course…")
-                                }
-                                disabled
-                            />
-                        ) : (
+                    <Select
+                        label="Academic Term"
+                        placeholder="Select an academic term"
+                        searchable
+                        clearable={Boolean(term)}
+                        required
+                        value={term}
+                        onChange={(value) => {
+                            setTerm(value ?? "");
+                            setTermError(null);
+                        }}
+                        data={termOptions}
+                        disabled={isLoading}
+                        nothingFoundMessage="No academic terms found"
+                        error={termError}
+                    />
+                </SimpleGrid>
+
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                    <MultiSelect
+                        label="Assigned Instructors"
+                        placeholder={
+                            assignedInstructors.length > 0 ? undefined : "Select instructors"
+                        }
+                        required
+                        searchable={assignedInstructors.length === 0}
+                        clearable
+                        value={assignedInstructors}
+                        onChange={(values) => {
+                            setAssignedInstructors(values);
+                            setInstructorsError(null);
+                        }}
+                        data={instructorsOptions}
+                        disabled={isLoading}
+                        error={instructorsError}
+                    />
+
+                    <Stack gap="xs">
+                        <Group align="flex-start" wrap="nowrap">
                             <Select
-                                label="Course"
-                                placeholder="Select a course"
-                                searchable
-                                clearable={Boolean(course)}
+                                label="Major"
+                                placeholder="Select a major"
                                 required
-                                value={course}
+                                value={newMajor}
                                 onChange={(value) => {
-                                    setCourse(value ?? "");
-                                    setCourseError(null);
+                                    setNewMajor(value);
+                                    setMajorError(null);
                                 }}
-                                data={courseOptions}
+                                data={ELIGIBLE_MAJORS}
                                 disabled={isLoading}
-                                nothingFoundMessage="No courses found"
-                                error={courseError}
+                                style={{ flex: 1 }}
+                                error={majorError}
                             />
+
+                            <NumberInput
+                                label="Semester"
+                                placeholder="e.g. 7"
+                                required
+                                min={1}
+                                max={10}
+                                allowDecimal={false}
+                                allowNegative={false}
+                                value={newSemester}
+                                onChange={(value) => {
+                                    setNewSemester(value);
+                                    setSemesterError(null);
+                                }}
+                                disabled={isLoading}
+                                style={{ flex: 1 }}
+                                error={semesterError}
+                            />
+
+                            <Button
+                                color="brand"
+                                size="compact-sm"
+                                mt={32}
+                                aria-label="Add eligible major and semester"
+                                title="Add eligible major and semester"
+                                onClick={handleAddEligibleGroup}
+                                disabled={isLoading}
+                            >
+                                <IconPlus size={16} />
+                            </Button>
+                        </Group>
+
+                        {eligibleGroupsError && (
+                            <Text size="sm" c="red">
+                                {eligibleGroupsError}
+                            </Text>
                         )}
-                    </Box>
-                </Tooltip>
 
-                <Select
-                    label="Academic Term"
-                    placeholder="Select an academic term"
-                    searchable
-                    clearable={Boolean(term)}
-                    required
-                    value={term}
-                    onChange={(value) => {
-                        setTerm(value ?? "");
-                        setTermError(null);
-                    }}
-                    data={termOptions}
-                    disabled={isLoading}
-                    nothingFoundMessage="No academic terms found"
-                    error={termError}
-                />
-            </SimpleGrid>
+                        {eligibleGroups.length > 0 && (
+                            <Stack gap="xs">
+                                {eligibleGroups.map(([major, semester], index) => (
+                                    <Group key={`${major}-${semester}`} justify="space-between">
+                                        <Text size="sm">
+                                            {major} — Semester {semester}
+                                        </Text>
 
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <MultiSelect
-                    label="Assigned Instructors"
-                    placeholder={assignedInstructors.length > 0 ? undefined : "Select instructors"}
-                    required
-                    searchable={assignedInstructors.length === 0}
-                    clearable
-                    value={assignedInstructors}
-                    onChange={(values) => {
-                        setAssignedInstructors(values);
-                        setInstructorsError(null);
-                    }}
-                    data={instructorsOptions}
-                    disabled={isLoading}
-                    error={instructorsError}
-                />
+                                        <Button
+                                            variant="subtle"
+                                            color="red"
+                                            size="xs"
+                                            onClick={() =>
+                                                setEligibleGroups((current) =>
+                                                    current.filter((_, i) => i !== index),
+                                                )
+                                            }
+                                            disabled={isLoading}
+                                        >
+                                            Remove
+                                        </Button>
+                                    </Group>
+                                ))}
+                            </Stack>
+                        )}
+                    </Stack>
+                </SimpleGrid>
+            </Panel>
 
-                <Stack gap="xs">
-                    <Group align="flex-start" wrap="nowrap">
-                        <Select
-                            label="Major"
-                            placeholder="Select a major"
-                            required
-                            value={newMajor}
-                            onChange={(value) => {
-                                setNewMajor(value);
-                                setMajorError(null);
-                            }}
-                            data={ELIGIBLE_MAJORS}
-                            disabled={isLoading}
-                            style={{ flex: 1 }}
-                            error={majorError}
-                        />
-
-                        <NumberInput
-                            label="Semester"
-                            placeholder="e.g. 7"
-                            required
-                            min={1}
-                            max={10}
-                            allowDecimal={false}
-                            allowNegative={false}
-                            value={newSemester}
-                            onChange={(value) => {
-                                setNewSemester(value);
-                                setSemesterError(null);
-                            }}
-                            disabled={isLoading}
-                            style={{ flex: 1 }}
-                            error={semesterError}
-                        />
-
-                        <Button
-                            size="compact-sm"
-                            mt={32}
-                            aria-label="Add eligible major and semester"
-                            title="Add eligible major and semester"
-                            onClick={handleAddEligibleGroup}
-                            disabled={isLoading}
-                        >
-                            <IconPlus size={16} />
-                        </Button>
-                    </Group>
-
-                    {eligibleGroupsError && (
-                        <Text size="sm" c="red">
-                            {eligibleGroupsError}
-                        </Text>
-                    )}
-
-                    {eligibleGroups.length > 0 && (
-                        <Stack gap="xs">
-                            {eligibleGroups.map(([major, semester], index) => (
-                                <Group key={`${major}-${semester}`} justify="space-between">
-                                    <Text size="sm">
-                                        {major} — Semester {semester}
-                                    </Text>
-
-                                    <Button
-                                        variant="subtle"
-                                        color="red"
-                                        size="xs"
-                                        onClick={() =>
-                                            setEligibleGroups((current) =>
-                                                current.filter((_, i) => i !== index),
-                                            )
-                                        }
-                                        disabled={isLoading}
-                                    >
-                                        Remove
-                                    </Button>
-                                </Group>
-                            ))}
-                        </Stack>
-                    )}
-                </Stack>
-            </SimpleGrid>
-
-            <Divider />
-
-            <Box>
-                <Group justify="space-between" mb="xs">
-                    <Box>
-                        <Text fw={600} size="md">
-                            Slots
-                        </Text>
-                        <Text size="sm" c="dimmed" mt={2}>
-                            Add a group to automatically generate its required lecture, tutorial,
-                            and lab slots.
-                        </Text>
-                    </Box>
-
-                    <Group gap="xs">
-                        <Button
-                            variant="light"
-                            leftSection={<IconPlus size={16} />}
-                            onClick={openAddSlotModal}
-                            disabled={isLoading || !!optionsError}
-                        >
-                            Add Slot(s)
-                        </Button>
-                    </Group>
-                </Group>
-
+            <Panel
+                title="Slots"
+                description="Add a group to automatically generate its required lecture, tutorial, and lab slots."
+                actions={
+                    <Button
+                        variant="default"
+                        leftSection={<IconPlus size={16} />}
+                        onClick={openAddSlotModal}
+                        disabled={isLoading || !!optionsError}
+                    >
+                        Add Slot(s)
+                    </Button>
+                }
+            >
                 {slotsError && (
-                    <Text size="sm" c="red">
+                    <Text size="sm" c="red" mb="sm">
                         {slotsError}
                     </Text>
                 )}
-            </Box>
 
-            {slots.length === 0 ? (
-                <Paper withBorder radius="md" p="lg">
-                    <Text size="sm" c="dimmed" ta="center">
-                        No slots have been added. Click Add Slot(s) to choose a group number and
-                        generate its slots.
-                    </Text>
-                </Paper>
-            ) : (
-                <Stack gap="md">
-                    {slots.map((slot, index) => (
-                        <Paper
-                            key={slot.id}
-                            withBorder
-                            radius="md"
-                            p="md"
-                            style={{
-                                backgroundColor: "var(--mantine-primary-color-light)",
-                                borderColor: "var(--mantine-primary-color-light-hover)",
-                            }}
-                        >
-                            <Stack gap="md">
-                                <Group>
-                                    <Text fw={600}>
-                                        {slot.type} — Group {slot.groupNumber}
-                                    </Text>
-                                </Group>
+                {slots.length === 0 ? (
+                    <EmptyState
+                        title="No slots have been added."
+                        description="Click Add Slot(s) to choose a group number and generate its slots."
+                        icon={IconCalendar}
+                    />
+                ) : (
+                    <Stack gap="md">
+                        {slots.map((slot, index) => (
+                            <RecordRow key={slot.id}>
+                                <Stack gap="md">
+                                    <Group>
+                                        <Text fw={600}>
+                                            {slot.type} — Group {slot.groupNumber}
+                                        </Text>
+                                    </Group>
 
-                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
-                                    <Select
-                                        label="Day"
-                                        data={DAYS}
-                                        required
-                                        value={slot.day}
-                                        onChange={(value) =>
-                                            updateSlot(index, {
-                                                day: (value as SlotDay) ?? "Saturday",
-                                            })
-                                        }
-                                        disabled={isLoading}
-                                    />
+                                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
+                                        <Select
+                                            label="Day"
+                                            data={DAYS}
+                                            required
+                                            value={slot.day}
+                                            onChange={(value) =>
+                                                updateSlot(index, {
+                                                    day: (value as SlotDay) ?? "Saturday",
+                                                })
+                                            }
+                                            disabled={isLoading}
+                                        />
 
-                                    <Select
-                                        label="Slot"
-                                        placeholder="Select 1 to 5"
-                                        data={ADVISING_SCHEDULE_SLOTS.map((_, slotIndex) => ({
-                                            value: String(slotIndex + 1),
-                                            label: String(slotIndex + 1),
-                                        }))}
-                                        required
-                                        allowDeselect={false}
-                                        value={(() => {
-                                            const selectedIndex = ADVISING_SCHEDULE_SLOTS.findIndex(
-                                                (time) =>
-                                                    time.startTime === slot.startTime &&
-                                                    time.endTime === slot.endTime,
-                                            );
-                                            return selectedIndex >= 0
-                                                ? String(selectedIndex + 1)
-                                                : null;
-                                        })()}
-                                        onChange={(value) => {
-                                            const selectedTime = value
-                                                ? ADVISING_SCHEDULE_SLOTS[Number(value) - 1]
-                                                : undefined;
-                                            if (!selectedTime) return;
+                                        <Select
+                                            label="Slot"
+                                            placeholder="Select 1 to 5"
+                                            data={ADVISING_SCHEDULE_SLOTS.map((_, slotIndex) => ({
+                                                value: String(slotIndex + 1),
+                                                label: String(slotIndex + 1),
+                                            }))}
+                                            required
+                                            allowDeselect={false}
+                                            value={(() => {
+                                                const selectedIndex =
+                                                    ADVISING_SCHEDULE_SLOTS.findIndex(
+                                                        (time) =>
+                                                            time.startTime === slot.startTime &&
+                                                            time.endTime === slot.endTime,
+                                                    );
+                                                return selectedIndex >= 0
+                                                    ? String(selectedIndex + 1)
+                                                    : null;
+                                            })()}
+                                            onChange={(value) => {
+                                                const selectedTime = value
+                                                    ? ADVISING_SCHEDULE_SLOTS[Number(value) - 1]
+                                                    : undefined;
+                                                if (!selectedTime) return;
 
-                                            updateSlot(index, {
-                                                startTime: selectedTime.startTime,
-                                                endTime: selectedTime.endTime,
-                                            });
-                                            setSlotError(slot.id, "startTime", null);
-                                            setSlotError(slot.id, "endTime", null);
-                                        }}
-                                        disabled={isLoading}
-                                        error={
-                                            slotErrors[slot.id]?.startTime ??
-                                            slotErrors[slot.id]?.endTime
-                                        }
-                                    />
+                                                updateSlot(index, {
+                                                    startTime: selectedTime.startTime,
+                                                    endTime: selectedTime.endTime,
+                                                });
+                                                setSlotError(slot.id, "startTime", null);
+                                                setSlotError(slot.id, "endTime", null);
+                                            }}
+                                            disabled={isLoading}
+                                            error={
+                                                slotErrors[slot.id]?.startTime ??
+                                                slotErrors[slot.id]?.endTime
+                                            }
+                                        />
 
-                                    <TextInput
-                                        label="Start Time (read-only)"
-                                        type="time"
-                                        required
-                                        value={slot.startTime}
-                                        readOnly
-                                        aria-readonly="true"
-                                        rightSection={<IconLock size={15} />}
-                                        rightSectionPointerEvents="none"
-                                        disabled={isLoading}
-                                    />
+                                        <TextInput
+                                            label="Start Time (read-only)"
+                                            type="time"
+                                            required
+                                            value={slot.startTime}
+                                            readOnly
+                                            aria-readonly="true"
+                                            rightSection={<IconLock size={15} />}
+                                            rightSectionPointerEvents="none"
+                                            disabled={isLoading}
+                                        />
 
-                                    <TextInput
-                                        label="End Time (read-only)"
-                                        type="time"
-                                        required
-                                        value={slot.endTime}
-                                        readOnly
-                                        aria-readonly="true"
-                                        rightSection={<IconLock size={15} />}
-                                        rightSectionPointerEvents="none"
-                                        disabled={isLoading}
-                                    />
-                                </SimpleGrid>
+                                        <TextInput
+                                            label="End Time (read-only)"
+                                            type="time"
+                                            required
+                                            value={slot.endTime}
+                                            readOnly
+                                            aria-readonly="true"
+                                            rightSection={<IconLock size={15} />}
+                                            rightSectionPointerEvents="none"
+                                            disabled={isLoading}
+                                        />
+                                    </SimpleGrid>
 
-                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                                    <TextInput
-                                        label="Room"
-                                        placeholder="e.g. H3"
-                                        required
-                                        value={slot.room}
-                                        onChange={(event) => {
-                                            updateSlot(index, {
-                                                room: event.currentTarget.value,
-                                            });
-                                            setSlotError(slot.id, "room", null);
-                                        }}
-                                        disabled={isLoading}
-                                        error={slotErrors[slot.id]?.room}
-                                    />
+                                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
+                                        <TextInput
+                                            label="Room"
+                                            placeholder="e.g. H3"
+                                            required
+                                            value={slot.room}
+                                            onChange={(event) => {
+                                                updateSlot(index, {
+                                                    room: event.currentTarget.value,
+                                                });
+                                                setSlotError(slot.id, "room", null);
+                                            }}
+                                            disabled={isLoading}
+                                            error={slotErrors[slot.id]?.room}
+                                        />
 
-                                    <NumberInput
-                                        label="Maximum Capacity"
-                                        required
-                                        min={1}
-                                        allowDecimal={false}
-                                        allowNegative={false}
-                                        value={slot.maxCapacity}
-                                        onChange={(value) => {
-                                            const maxCapacity =
-                                                typeof value === "number" ? value : 0;
-                                            updateSlot(index, {
-                                                maxCapacity,
-                                            });
-                                            setSlotError(
-                                                slot.id,
-                                                "maxCapacity",
-                                                Number.isInteger(maxCapacity) && maxCapacity >= 1
-                                                    ? null
-                                                    : "Enter a whole number of at least 1.",
-                                            );
-                                            setSlotError(
-                                                slot.id,
-                                                "assignedCount",
-                                                slot.assignedCount > maxCapacity
-                                                    ? "Cannot exceed maximum capacity."
-                                                    : null,
-                                            );
-                                        }}
-                                        disabled={isLoading}
-                                        error={slotErrors[slot.id]?.maxCapacity}
-                                    />
+                                        <NumberInput
+                                            label="Maximum Capacity"
+                                            required
+                                            min={1}
+                                            allowDecimal={false}
+                                            allowNegative={false}
+                                            value={slot.maxCapacity}
+                                            onChange={(value) => {
+                                                const maxCapacity =
+                                                    typeof value === "number" ? value : 0;
+                                                updateSlot(index, {
+                                                    maxCapacity,
+                                                });
+                                                setSlotError(
+                                                    slot.id,
+                                                    "maxCapacity",
+                                                    Number.isInteger(maxCapacity) &&
+                                                        maxCapacity >= 1
+                                                        ? null
+                                                        : "Enter a whole number of at least 1.",
+                                                );
+                                                setSlotError(
+                                                    slot.id,
+                                                    "assignedCount",
+                                                    slot.assignedCount > maxCapacity
+                                                        ? "Cannot exceed maximum capacity."
+                                                        : null,
+                                                );
+                                            }}
+                                            disabled={isLoading}
+                                            error={slotErrors[slot.id]?.maxCapacity}
+                                        />
 
-                                    <NumberInput
-                                        label="Assigned Count"
-                                        required
-                                        min={0}
-                                        allowDecimal={false}
-                                        allowNegative={false}
-                                        value={slot.assignedCount}
-                                        onChange={(value) => {
-                                            const assignedCount =
-                                                typeof value === "number" ? value : 0;
-                                            updateSlot(index, {
-                                                assignedCount,
-                                            });
-                                            setSlotError(
-                                                slot.id,
-                                                "assignedCount",
-                                                !Number.isInteger(assignedCount) ||
-                                                    assignedCount < 0
-                                                    ? "Enter a non-negative whole number."
-                                                    : assignedCount > slot.maxCapacity
-                                                      ? "Cannot exceed maximum capacity."
-                                                      : null,
-                                            );
-                                        }}
-                                        disabled={isLoading}
-                                        error={slotErrors[slot.id]?.assignedCount}
-                                    />
-                                </SimpleGrid>
-                            </Stack>
-                        </Paper>
-                    ))}
-                </Stack>
-            )}
+                                        <NumberInput
+                                            label="Assigned Count"
+                                            required
+                                            min={0}
+                                            allowDecimal={false}
+                                            allowNegative={false}
+                                            value={slot.assignedCount}
+                                            onChange={(value) => {
+                                                const assignedCount =
+                                                    typeof value === "number" ? value : 0;
+                                                updateSlot(index, {
+                                                    assignedCount,
+                                                });
+                                                setSlotError(
+                                                    slot.id,
+                                                    "assignedCount",
+                                                    !Number.isInteger(assignedCount) ||
+                                                        assignedCount < 0
+                                                        ? "Enter a non-negative whole number."
+                                                        : assignedCount > slot.maxCapacity
+                                                          ? "Cannot exceed maximum capacity."
+                                                          : null,
+                                                );
+                                            }}
+                                            disabled={isLoading}
+                                            error={slotErrors[slot.id]?.assignedCount}
+                                        />
+                                    </SimpleGrid>
+                                </Stack>
+                            </RecordRow>
+                        ))}
+                    </Stack>
+                )}
+            </Panel>
 
-            <Group justify="flex-end" mt="sm">
+            <Group justify="flex-end">
                 <Button
+                    color="brand"
                     onClick={handleSubmit}
                     loading={isLoading}
                     disabled={loadingOptions || !!optionsError}
@@ -955,7 +916,6 @@ export default function OfferingForm({
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
                 title="Add Group Slots"
-                centered
             >
                 <Stack gap="md">
                     <Text size="sm" c="dimmed">
@@ -980,7 +940,7 @@ export default function OfferingForm({
                     />
 
                     {selectedCourse && (
-                        <Paper withBorder radius="md" p="sm">
+                        <RecordRow>
                             <Text size="sm" fw={600} mb="xs">
                                 Slots to generate
                             </Text>
@@ -991,7 +951,7 @@ export default function OfferingForm({
                             <Text size="sm">Tutorials: {getTutorialSlotCount(selectedCourse)}</Text>
 
                             <Text size="sm">Labs: {getSlotCount(selectedCourse.labHours)}</Text>
-                        </Paper>
+                        </RecordRow>
                     )}
 
                     <Group justify="flex-end">
@@ -1000,6 +960,7 @@ export default function OfferingForm({
                         </Button>
 
                         <Button
+                            color="brand"
                             onClick={handleGenerateSlots}
                             loading={generatingSlots}
                             disabled={!selectedCourse}

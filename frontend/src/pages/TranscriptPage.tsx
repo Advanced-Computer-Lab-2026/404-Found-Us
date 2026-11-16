@@ -1,21 +1,8 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-} from "@mantine/core";
-import { IconAlertCircle, IconChevronLeft, IconDownload } from "@tabler/icons-react";
+import { Badge, Button, Box, Group, Select, SimpleGrid, Stack, Table } from "@mantine/core";
+import { IconDownload } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
     downloadAdvisingStudentTranscriptPdf,
@@ -23,6 +10,18 @@ import {
     type AdvisingStudentTranscript,
     type TranscriptTerm,
 } from "../api/advisors.ts";
+import {
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+    StatStrip,
+    TableFrame,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 
 function formatOptionalNumber(value: number | null): string {
     if (value == null || Number.isNaN(value)) {
@@ -38,19 +37,6 @@ function formatGpa(value: number | null): string {
     }
 
     return value.toFixed(2);
-}
-
-function statusColor(status: string): string {
-    switch (status) {
-        case "completed":
-            return "green";
-        case "failed":
-            return "red";
-        case "current":
-            return "blue";
-        default:
-            return "gray";
-    }
 }
 
 // Req 55: transcript for one attended academic year
@@ -196,58 +182,26 @@ export function TranscriptPage() {
     }
 
     return (
-        <Stack gap={24}>
-            <Stack gap={8} align="flex-start">
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={handleBack}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Academic history
-                </Button>
-
-                <AppHeader
-                    title="Transcript"
-                    subtitle="Results for an attended academic year, including makeup exams"
-                />
-            </Stack>
-
-            {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
+        <PageStack>
+            {isStaffView && resolvedStudentId && (
+                <Box className="print-hidden">
+                    <PageBack onClick={handleBack} label="Back" />
+                </Box>
             )}
 
-            {error && !loading && (
-                <Alert
-                    icon={<IconAlertCircle size={18} />}
-                    color="red"
-                    title="Unable to load transcript"
-                >
-                    {error}
-                </Alert>
-            )}
+            {loading && <LoadingState />}
+
+            {error && !loading && <ErrorState message={`Unable to load transcript. ${error}`} />}
 
             {!loading && !error && summary && (
                 <>
                     <SummaryCard summary={summary} />
 
-                    <Paper
-                        bg="var(--app-surface)"
-                        radius={24}
-                        p="lg"
-                        withBorder
-                        style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                    >
+                    <Panel>
                         {summary.academicYears.length === 0 ? (
-                            <Text fz={14} c="dimmed">
-                                No attended academic years found.
-                            </Text>
+                            <EmptyState title="No attended academic years found." />
                         ) : (
-                            <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap">
+                            <Group justify="space-between" align="flex-end" gap="md" wrap="wrap">
                                 <Select
                                     label="Academic year"
                                     data={summary.academicYears}
@@ -262,8 +216,8 @@ export function TranscriptPage() {
                                 />
 
                                 <Button
+                                    className="print-hidden"
                                     color="brand"
-                                    radius="md"
                                     leftSection={<IconDownload size={18} />}
                                     onClick={() => void handleDownload()}
                                     loading={downloading}
@@ -271,41 +225,24 @@ export function TranscriptPage() {
                                 >
                                     Download PDF
                                 </Button>
-                            </Flex>
+                            </Group>
                         )}
 
                         {downloadError && (
-                            <Alert
-                                icon={<IconAlertCircle size={18} />}
-                                color="red"
-                                title="Unable to download transcript"
-                                mt="md"
-                            >
-                                {downloadError}
-                            </Alert>
+                            <ErrorState
+                                message={`Unable to download transcript. ${downloadError}`}
+                            />
                         )}
-                    </Paper>
+                    </Panel>
 
-                    {yearLoading && (
-                        <Flex justify="center" py={40}>
-                            <Loader color="brand" />
-                        </Flex>
-                    )}
+                    {yearLoading && <LoadingState />}
 
                     {yearError && !yearLoading && (
-                        <Alert
-                            icon={<IconAlertCircle size={18} />}
-                            color="red"
-                            title="Unable to load the selected year"
-                        >
-                            {yearError}
-                        </Alert>
+                        <ErrorState message={`Unable to load the selected year. ${yearError}`} />
                     )}
 
                     {!yearLoading && !yearError && selectedYear && terms.length === 0 && (
-                        <Text fz={14} c="dimmed">
-                            No transcript records found for {selectedYear}.
-                        </Text>
+                        <EmptyState title={`No transcript records found for ${selectedYear}.`} />
                     )}
 
                     {!yearLoading &&
@@ -315,121 +252,82 @@ export function TranscriptPage() {
                         ))}
                 </>
             )}
-        </Stack>
+        </PageStack>
     );
 }
 
 function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Stack gap={20}>
-                <div>
-                    <Text fw={600} fz={20}>
-                        {summary.fullName}
-                    </Text>
-                    <Text fz={13} c="dimmed" mt={4}>
-                        {summary.studentId} · {summary.major}
-                    </Text>
-                </div>
+        <>
+            <StatStrip
+                items={[
+                    { label: "GPA", value: formatGpa(summary.gpa), tone: "brand" },
+                    {
+                        label: "Completed hours",
+                        value: formatOptionalNumber(summary.completedHours),
+                        tone: "brand",
+                    },
+                    {
+                        label: "Current semester",
+                        value: `Sem ${summary.currentSemester}`,
+                        tone: "gray",
+                    },
+                ]}
+            />
 
-                <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-                        gap: 20,
-                        borderTop: "1px solid var(--mantine-color-gray-2)",
-                        paddingTop: 20,
-                    }}
-                >
-                    <SummaryField label="Assigned advisor">
-                        {summary.assignedAdvisor?.fullName ?? "Unassigned"}
-                    </SummaryField>
+            <Panel title={summary.fullName} description={`${summary.studentId} · ${summary.major}`}>
+                <Stack gap={20}>
+                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="lg">
+                        <Field label="Assigned advisor">
+                            {summary.assignedAdvisor?.fullName ?? "Unassigned"}
+                        </Field>
 
-                    <SummaryField label="Major">{summary.major}</SummaryField>
-
-                    <SummaryField label="GPA">{formatGpa(summary.gpa)}</SummaryField>
-
-                    <SummaryField label="Completed hours">
-                        {formatOptionalNumber(summary.completedHours)}
-                    </SummaryField>
-
-                    <SummaryField label="Current semester">
-                        Sem {summary.currentSemester}
-                    </SummaryField>
-                </Box>
-            </Stack>
-        </Paper>
-    );
-}
-
-function SummaryField({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div>
-            <Text fz={12} c="dimmed" mb={6}>
-                {label}
-            </Text>
-            <Text fz={14} fw={600}>
-                {children}
-            </Text>
-        </div>
+                        <Field label="Major">{summary.major}</Field>
+                    </SimpleGrid>
+                </Stack>
+            </Panel>
+        </>
     );
 }
 
 function TermCard({ term }: { term: TranscriptTerm }) {
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fz={18} fw={600}>
-                {term.termName}
-            </Text>
-            <Text fz={13} c="dimmed" mt={4} mb={16}>
-                {term.season}
-            </Text>
-
-            <Table.ScrollContainer minWidth={560}>
-                <Table verticalSpacing="sm">
-                    <Table.Thead>
-                        <Table.Tr>
-                            <Table.Th>Course</Table.Th>
-                            <Table.Th>Course name</Table.Th>
-                            <Table.Th>Credit hours</Table.Th>
-                            <Table.Th>Grade</Table.Th>
-                            <Table.Th>Status</Table.Th>
-                        </Table.Tr>
-                    </Table.Thead>
-
-                    <Table.Tbody>
-                        {term.courses.map((course) => (
-                            <Table.Tr key={course.courseCode}>
-                                <Table.Td fw={600}>{course.courseCode}</Table.Td>
-                                <Table.Td>{course.courseName}</Table.Td>
-                                <Table.Td>{course.creditHours}</Table.Td>
-                                <Table.Td>{course.grade ?? "—"}</Table.Td>
-                                <Table.Td>
-                                    <Badge
-                                        variant="light"
-                                        color={statusColor(course.status)}
-                                        tt="capitalize"
-                                    >
-                                        {course.status}
-                                    </Badge>
-                                </Table.Td>
+        <Panel flush title={term.termName} description={term.season}>
+            <TableFrame>
+                <Table.ScrollContainer minWidth={560}>
+                    <Table verticalSpacing="sm">
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Course</Table.Th>
+                                <Table.Th>Course name</Table.Th>
+                                <Table.Th>Credit hours</Table.Th>
+                                <Table.Th>Grade</Table.Th>
+                                <Table.Th>Status</Table.Th>
                             </Table.Tr>
-                        ))}
-                    </Table.Tbody>
-                </Table>
-            </Table.ScrollContainer>
-        </Paper>
+                        </Table.Thead>
+
+                        <Table.Tbody>
+                            {term.courses.map((course) => (
+                                <Table.Tr key={course.courseCode}>
+                                    <Table.Td fw={600}>{course.courseCode}</Table.Td>
+                                    <Table.Td>{course.courseName}</Table.Td>
+                                    <Table.Td>{course.creditHours}</Table.Td>
+                                    <Table.Td>{course.grade ?? "—"}</Table.Td>
+                                    <Table.Td>
+                                        <Badge
+                                            variant="light"
+                                            color={statusColor(course.status)}
+                                            tt="capitalize"
+                                        >
+                                            {course.status}
+                                        </Badge>
+                                    </Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            </TableFrame>
+        </Panel>
     );
 }

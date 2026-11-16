@@ -1,19 +1,9 @@
 import { useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Group,
-    Loader,
-    Modal,
-    Stack,
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { Alert, Badge, Button, Group, Loader, Modal, Stack, Text, TextInput } from "@mantine/core";
 import { IconAlertCircle, IconCheck } from "@tabler/icons-react";
 import { addAdvisor, removeAdvisor } from "../api/advisorManagement.ts";
 import { useAdvisorLookup } from "../hooks/useAdvisorLookup.ts";
+import { RecordRow } from "./ui/index.tsx";
 
 interface Props {
     mode: "add" | "remove";
@@ -88,8 +78,6 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
             opened={opened}
             onClose={handleClose}
             title={adding ? "Add advisor" : "Remove advisor"}
-            centered
-            radius="lg"
         >
             <Stack gap="md">
                 <Text fz={14} c="dimmed">
@@ -131,13 +119,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                 )}
 
                 {advisor && (
-                    <Box
-                        p="md"
-                        style={{
-                            border: "1px solid var(--mantine-color-gray-3)",
-                            borderRadius: 12,
-                        }}
-                    >
+                    <RecordRow>
                         <Text fz={12} c="dimmed">
                             Full name
                         </Text>
@@ -156,7 +138,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                                 ? "In the advising system"
                                 : "Not in the advising system"}
                         </Badge>
-                    </Box>
+                    </RecordRow>
                 )}
 
                 {hint && (

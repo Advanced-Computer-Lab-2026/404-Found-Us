@@ -6,6 +6,7 @@ import {
     type AdvisorSummary,
     type AssignmentRow,
 } from "../api/advisorManagement.ts";
+import { RecordRow } from "./ui/index.tsx";
 
 interface Props {
     student: AssignmentRow | null;
@@ -56,11 +57,9 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
             opened={student !== null}
             onClose={onClose}
             title={student?.assignedAdvisor ? "Reassign advisor" : "Assign advisor"}
-            centered
-            radius="lg"
         >
             <Stack gap="md">
-                <div>
+                <RecordRow>
                     <Text fw={600} fz={16}>
                         {student?.fullName}
                     </Text>
@@ -72,7 +71,7 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
                     <Text fz={13} c="dimmed" mt={4}>
                         Current advisor: {student?.assignedAdvisor?.fullName ?? "Unassigned"}
                     </Text>
-                </div>
+                </RecordRow>
 
                 <Select
                     label="New advisor"
@@ -96,6 +95,7 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
                     </Button>
 
                     <Button
+                        color="brand"
                         loading={submitting}
                         disabled={advisorId === null}
                         onClick={() => void submit()}

@@ -3,11 +3,8 @@ import {
     ActionIcon,
     Alert,
     Badge,
-    Box,
     Button,
-    Center,
     Group,
-    Loader,
     Modal,
     Select,
     Stack,
@@ -15,9 +12,9 @@ import {
     Table,
     Text,
     TextInput,
+    VisuallyHidden,
 } from "@mantine/core";
 import { IconEdit, IconPlus } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createTerm,
     listTerms,
@@ -28,6 +25,15 @@ import {
     TERM_SEASONS,
 } from "../api/terms.ts";
 import { ApiError } from "../api/client.ts";
+import {
+    EmptyState,
+    ErrorState,
+    LoadingState,
+    PageStack,
+    Panel,
+    TableFrame,
+} from "../components/ui/index.tsx";
+import { statusColor } from "../components/ui/status.ts";
 
 type DateField =
     "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
@@ -214,135 +220,120 @@ export function TermManagementPage() {
     }
 
     if (error) {
-        return <Alert color="red">{error}</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message={error} />
+            </PageStack>
+        );
     }
-
-    const header = (
-        <AppHeader
-            title="Academic terms"
-            subtitle="Manage term dates, teaching periods and deadlines"
-        />
-    );
 
     if (!terms) {
         return (
-            <Stack gap={24} style={{ flex: 1 }}>
-                {header}
-                <Box
-                    bg="var(--app-surface)"
-                    p={24}
-                    style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
-                >
-                    <Center style={{ flex: 1 }}>
-                        <Loader color="brand" />
-                    </Center>
-                </Box>
-            </Stack>
+            <PageStack>
+                <LoadingState label="Loading terms…" />
+            </PageStack>
         );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            {header}
+        <PageStack>
+            {success && (
+                <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
+                    {success}
+                </Alert>
+            )}
 
-            <Box
-                bg="var(--app-surface)"
-                p={24}
-                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+            <Panel
+                flush
+                title="Terms"
+                description={`${terms.length} ${terms.length === 1 ? "term" : "terms"}`}
+                actions={
+                    <Button
+                        color="brand"
+                        leftSection={<IconPlus size={16} />}
+                        onClick={() => openModal()}
+                    >
+                        Add term
+                    </Button>
+                }
             >
-                <Stack gap={12} style={{ flex: 1 }}>
-                    {success && (
-                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
-                            {success}
-                        </Alert>
-                    )}
-
-                    <Group justify="space-between">
-                        <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
-                            {terms.length} {terms.length === 1 ? "term" : "terms"}
-                        </Text>
-                        <Button leftSection={<IconPlus size={16} />} onClick={() => openModal()}>
-                            Add term
-                        </Button>
-                    </Group>
-
-                    {terms.length === 0 ? (
-                        <Text c="dimmed" fz={14} ta="center" py={24}>
-                            No terms yet. Add one to get started.
-                        </Text>
-                    ) : (
-                        <Table.ScrollContainer minWidth={640}>
-                            <Table verticalSpacing="sm" highlightOnHover>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Term</Table.Th>
-                                        <Table.Th>Dates</Table.Th>
-                                        <Table.Th>Deadlines</Table.Th>
-                                        <Table.Th>Status</Table.Th>
-                                        <Table.Th />
+                {terms.length === 0 ? (
+                    <EmptyState title="No terms yet" description="Add one to get started." />
+                ) : (
+                    <TableFrame>
+                        <Table verticalSpacing="sm" highlightOnHover miw={640}>
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th pl={20}>Term</Table.Th>
+                                    <Table.Th>Dates</Table.Th>
+                                    <Table.Th>Deadlines</Table.Th>
+                                    <Table.Th>Status</Table.Th>
+                                    <Table.Th className="ui-actions-cell" pr={20}>
+                                        <VisuallyHidden>Actions</VisuallyHidden>
+                                    </Table.Th>
+                                </Table.Tr>
+                            </Table.Thead>
+                            <Table.Tbody>
+                                {terms.map((term) => (
+                                    <Table.Tr key={term._id}>
+                                        <Table.Td pl={20}>
+                                            <Text fz={14} fw={500}>
+                                                {term.name}
+                                            </Text>
+                                            <Text fz={12} c="dimmed">
+                                                {term.season} {term.academicYear}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text fz={13}>
+                                                Term: {formatDate(term.termStart)} –{" "}
+                                                {formatDate(term.termEnd)}
+                                            </Text>
+                                            <Text fz={12} c="dimmed">
+                                                Teaching: {formatDate(term.teachingStart)} –{" "}
+                                                {formatDate(term.teachingEnd)}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text fz={13}>
+                                                Advising: {formatDate(term.advisingDeadline)}
+                                            </Text>
+                                            <Text fz={12} c="dimmed">
+                                                Swap: {formatDate(term.swapDeadline)}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Badge
+                                                variant="light"
+                                                color={statusColor(
+                                                    term.isActive ? "Active" : "Inactive",
+                                                )}
+                                            >
+                                                {term.isActive ? "Active" : "Inactive"}
+                                            </Badge>
+                                        </Table.Td>
+                                        <Table.Td className="ui-actions-cell" pr={20}>
+                                            <ActionIcon
+                                                variant="subtle"
+                                                color="gray"
+                                                aria-label={`Edit ${term.name}`}
+                                                onClick={() => openModal(term)}
+                                            >
+                                                <IconEdit size={16} />
+                                            </ActionIcon>
+                                        </Table.Td>
                                     </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {terms.map((term) => (
-                                        <Table.Tr key={term._id}>
-                                            <Table.Td>
-                                                <Text fz={14} fw={500}>
-                                                    {term.name}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    {term.season} {term.academicYear}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={13}>
-                                                    Term: {formatDate(term.termStart)} –{" "}
-                                                    {formatDate(term.termEnd)}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    Teaching: {formatDate(term.teachingStart)} –{" "}
-                                                    {formatDate(term.teachingEnd)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={13}>
-                                                    Advising: {formatDate(term.advisingDeadline)}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    Swap: {formatDate(term.swapDeadline)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge
-                                                    variant="light"
-                                                    color={term.isActive ? "green" : "gray"}
-                                                >
-                                                    {term.isActive ? "Active" : "Inactive"}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    aria-label={`Edit ${term.name}`}
-                                                    onClick={() => openModal(term)}
-                                                >
-                                                    <IconEdit size={16} />
-                                                </ActionIcon>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
-                    )}
-                </Stack>
-            </Box>
+                                ))}
+                            </Table.Tbody>
+                        </Table>
+                    </TableFrame>
+                )}
+            </Panel>
 
             <Modal
                 opened={opened}
                 onClose={() => setOpened(false)}
                 title={editingTerm ? "Edit term" : "Add term"}
-                radius={24}
-                centered
             >
                 <Stack gap={12}>
                     <TextInput
@@ -410,15 +401,15 @@ export function TermManagementPage() {
                     )}
 
                     <Group justify="flex-end" mt={12}>
-                        <Button variant="subtle" onClick={() => setOpened(false)}>
+                        <Button variant="default" onClick={() => setOpened(false)}>
                             Cancel
                         </Button>
-                        <Button loading={saving} onClick={() => void handleSubmit()}>
+                        <Button color="brand" loading={saving} onClick={() => void handleSubmit()}>
                             Save term
                         </Button>
                     </Group>
                 </Stack>
             </Modal>
-        </Stack>
+        </PageStack>
     );
 }

@@ -1,31 +1,21 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-} from "@mantine/core";
+import { Badge, Select, SimpleGrid, Table, Text, VisuallyHidden } from "@mantine/core";
 import { IconEye } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
+import { listExitExamRequests, type ExitExamRequest } from "../api/exitExams.ts";
 import {
-    listExitExamRequests,
-    type ExitExamRequest,
-    type ExitExamStatus,
-} from "../api/exitExams.ts";
-import { AppHeader } from "../components/AppHeader.tsx";
+    EmptyState,
+    ErrorState,
+    FilterPanel,
+    LoadingState,
+    PageStack,
+    Panel,
+    RowAction,
+    TableFrame,
+} from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-
-function color(status: ExitExamStatus) {
-    return status === "approved" ? "green" : status === "rejected" ? "red" : "orange";
-}
+import { statusColor, statusLabel } from "../components/ui/status.ts";
 
 export function ExitExamRequestsPage() {
     const { user } = useAuth();
@@ -76,23 +66,21 @@ export function ExitExamRequestsPage() {
 
     if (!advisor && !coordinator)
         return (
-            <Alert color="red">Only Advisors and Coordinators can view exit-exam requests.</Alert>
+            <PageStack>
+                <ErrorState message="Only Advisors and Coordinators can view exit-exam requests." />
+            </PageStack>
         );
 
     return (
-        <Stack gap={20}>
-            <AppHeader
-                title="Exit-exam requests"
-                subtitle={
-                    coordinator
-                        ? "Review eligible exceptions requested by Advisors"
-                        : "Track exit-exam requests for your students"
-                }
-            />
-            <Paper radius="xl" p="lg" withBorder>
-                <Group justify="space-between" align="flex-end">
+        <PageStack>
+            <FilterPanel
+                active={!coordinator && Boolean(status)}
+                onClear={() => setParams(new URLSearchParams(), { replace: true })}
+            >
+                <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing={12}>
                     <Select
                         label="Request status"
+                        placeholder="All statuses"
                         value={status ?? null}
                         clearable={!coordinator}
                         data={[
@@ -106,52 +94,61 @@ export function ExitExamRequestsPage() {
                             setParams(next, { replace: true });
                         }}
                     />
-                    <Text fz={14} c="dimmed" role="status">
-                        {items.length} matching requests
-                    </Text>
-                </Group>
-            </Paper>
-            {error && <Alert color="red">{error}</Alert>}
-            {loading ? (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
-            ) : items.length === 0 ? (
-                <Paper radius="xl" p={40} withBorder>
-                    <Text fw={600} ta="center">
-                        No matching exit-exam requests
-                    </Text>
-                    <Text fz={14} c="dimmed" ta="center" mt={4}>
-                        {coordinator
-                            ? "New Advisor requests will appear here automatically."
-                            : "Eligible requests can be started from a student's graduation plan."}
-                    </Text>
-                </Paper>
-            ) : (
-                <Paper radius="xl" p="md" withBorder>
-                    <Table.ScrollContainer minWidth={850}>
-                        <Table verticalSpacing="md" highlightOnHover>
+                </SimpleGrid>
+            </FilterPanel>
+
+            <Panel
+                flush
+                title="Requests"
+                description={
+                    loading
+                        ? undefined
+                        : `${items.length} matching ${items.length === 1 ? "request" : "requests"}`
+                }
+            >
+                {error && <ErrorState message={error} />}
+
+                {loading ? (
+                    <LoadingState label="Loading requests…" />
+                ) : items.length === 0 ? (
+                    <EmptyState
+                        title="No matching exit-exam requests"
+                        description={
+                            coordinator
+                                ? "New Advisor requests will appear here automatically."
+                                : "Eligible requests can be started from a student's graduation plan."
+                        }
+                    />
+                ) : (
+                    <TableFrame>
+                        <Table highlightOnHover miw={820}>
                             <Table.Thead>
                                 <Table.Tr>
-                                    <Table.Th>Student</Table.Th>
+                                    <Table.Th pl={20}>Student</Table.Th>
                                     <Table.Th>Course</Table.Th>
                                     <Table.Th>Advisor</Table.Th>
                                     <Table.Th>Requested</Table.Th>
                                     <Table.Th>Status</Table.Th>
-                                    <Table.Th>Action</Table.Th>
+                                    <Table.Th className="ui-actions-cell" pr={20}>
+                                        <VisuallyHidden>Action</VisuallyHidden>
+                                    </Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
                                 {items.map((item) => (
                                     <Table.Tr key={item.id}>
-                                        <Table.Td>
-                                            <Text fw={600}>{item.student.fullName}</Text>
-                                            <Text fz={13} c="dimmed">
+                                        <Table.Td pl={20}>
+                                            <Text fw={600} fz={14}>
+                                                {item.student.fullName}
+                                            </Text>
+                                            <Text fz={13} c="dimmed" className="ui-nowrap">
                                                 {item.student.studentId}
                                             </Text>
                                         </Table.Td>
                                         <Table.Td>
-                                            <Text fw={600}>{item.course.courseCode}</Text>
+                                            <Text fw={600} fz={14} className="ui-nowrap">
+                                                {item.course.courseCode}
+                                            </Text>
                                             <Text fz={13} c="dimmed">
                                                 {item.course.courseName}
                                             </Text>
@@ -162,17 +159,17 @@ export function ExitExamRequestsPage() {
                                                 {item.advisor.email}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>
+                                        <Table.Td className="ui-nowrap">
                                             {new Date(item.createdAt).toLocaleString()}
                                         </Table.Td>
                                         <Table.Td>
-                                            <Badge color={color(item.status)}>{item.status}</Badge>
+                                            <Badge color={statusColor(item.status)} variant="light">
+                                                {statusLabel(item.status)}
+                                            </Badge>
                                         </Table.Td>
-                                        <Table.Td>
-                                            <Button
-                                                variant="light"
-                                                size="xs"
-                                                leftSection={<IconEye size={15} />}
+                                        <Table.Td className="ui-actions-cell" pr={20}>
+                                            <RowAction
+                                                leftSection={<IconEye size={14} />}
                                                 onClick={() =>
                                                     navigate(`/exit-exam-requests/${item.id}`, {
                                                         state: {
@@ -182,15 +179,15 @@ export function ExitExamRequestsPage() {
                                                 }
                                             >
                                                 Review
-                                            </Button>
+                                            </RowAction>
                                         </Table.Td>
                                     </Table.Tr>
                                 ))}
                             </Table.Tbody>
                         </Table>
-                    </Table.ScrollContainer>
-                </Paper>
-            )}
-        </Stack>
+                    </TableFrame>
+                )}
+            </Panel>
+        </PageStack>
     );
 }

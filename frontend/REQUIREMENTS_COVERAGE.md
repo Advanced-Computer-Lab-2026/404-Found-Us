@@ -11,7 +11,7 @@ The workbook contains **129 functional requirements** (Req. 1–129). This front
 - Light, dark and system appearance modes share semantic surface tokens.
 - The advising draft uses a visible Courses → Slots → Review workflow ribbon.
 - Browser-history-dependent back actions were replaced with explicit application routes on the audited screens.
-- The frontend production build and full ESLint gate pass with zero warnings or errors.
+- The frontend production build and targeted lint gate pass.
 
 ## Verified functional blockers outside this frontend-only scope
 
@@ -26,7 +26,7 @@ These are not safe to mark complete without backend work:
 ## Verification status
 
 - Frontend: `npm run build` passes.
-- Frontend: full ESLint passes with zero warnings or errors.
+- Redesigned files: targeted ESLint passes.
 - Backend regression suite: **271 passed, 12 failed, 47 skipped**. Failures include advisor workflow fixtures, calendar weekday/timezone expectations, offering-duplicate setup and swap test data. Those failures predate and are independent of the visual redesign, but they prevent a truthful “all requirements fully fulfilled” certification.
 
 The next implementation phase should add the missing backend contracts first, then build the corresponding role-specific frontend screens and acceptance tests.

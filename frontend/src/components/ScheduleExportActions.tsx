@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Alert, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Button, Group, Stack } from "@mantine/core";
 import { IconDownload, IconPrinter } from "@tabler/icons-react";
 import type { RegisteredCourse } from "../api/scheduleCourses.ts";
 import type { WeeklySchedule } from "../api/schedules.ts";
+import { ErrorState, Panel } from "./ui/index.tsx";
 import { buildSchedulePdf, scheduleFileName } from "../utils/schedulePdf.ts";
 
 /** Class added to <body> so the print stylesheet can isolate the schedule container. */
@@ -53,17 +54,13 @@ export function ScheduleExportActions({
     }
 
     return (
-        <Paper radius="xl" p={24} className="print-hidden">
+        <Panel
+            className="print-hidden"
+            title="Export your schedule"
+            description="Print the weekly calendar, or download a PDF with your courses, credit hours, and every assigned session."
+        >
             <Stack gap={12}>
-                <div>
-                    <Text fw={600}>Export your schedule</Text>
-                    <Text fz={13} c="dimmed">
-                        Print the weekly calendar, or download a PDF with your courses, credit
-                        hours, and every assigned session.
-                    </Text>
-                </div>
-
-                {error && <Alert color="red">{error}</Alert>}
+                {error && <ErrorState message={error} />}
 
                 <Group gap={12}>
                     <Button
@@ -73,11 +70,16 @@ export function ScheduleExportActions({
                     >
                         Print Schedule
                     </Button>
-                    <Button leftSection={<IconDownload size={16} />} onClick={handleDownload}>
+                    <Button
+                        variant="filled"
+                        color="brand"
+                        leftSection={<IconDownload size={16} />}
+                        onClick={handleDownload}
+                    >
                         Download Schedule
                     </Button>
                 </Group>
             </Stack>
-        </Paper>
+        </Panel>
     );
 }

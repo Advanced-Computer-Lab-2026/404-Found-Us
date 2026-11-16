@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text } from "@mantine/core";
+import { Badge, Button, Group, Modal, Stack, Table, Text } from "@mantine/core";
 import type { AdvisingSchedule, AdvisingOfferingSlot } from "../api/advisingSchedules.ts";
 import {
     assignAdvisingSlot,
@@ -7,6 +7,7 @@ import {
     getAdvisingCourseSlots,
     removeAdvisingSlot,
 } from "../api/advisingSchedules.ts";
+import { ErrorState, LoadingState, TableFrame } from "./ui/index.tsx";
 
 interface Props {
     studentId: string;
@@ -38,26 +39,23 @@ export function AdvisingSlotManager({
     useEffect(() => {
         if (!opened) return;
         let cancelled = false;
-        const timer = window.setTimeout(() => {
-            setError(null);
-            setSlots(null);
-            void getAdvisingCourseSlots(studentId, termId, course.course)
-                .then((result) => {
-                    if (!cancelled)
-                        setSlots({
-                            offeringId: result.offering._id,
-                            required: result.course.requiredSessionTypes,
-                            slots: result.offering.slots,
-                        });
-                })
-                .catch((reason: unknown) => {
-                    if (!cancelled)
-                        setError(reason instanceof Error ? reason.message : "Unable to load slots.");
-                });
-        }, 0);
+        setError(null);
+        setSlots(null);
+        void getAdvisingCourseSlots(studentId, termId, course.course)
+            .then((result) => {
+                if (!cancelled)
+                    setSlots({
+                        offeringId: result.offering._id,
+                        required: result.course.requiredSessionTypes,
+                        slots: result.offering.slots,
+                    });
+            })
+            .catch((reason: unknown) => {
+                if (!cancelled)
+                    setError(reason instanceof Error ? reason.message : "Unable to load slots.");
+            });
         return () => {
             cancelled = true;
-            window.clearTimeout(timer);
         };
     }, [opened, studentId, termId, course.course, schedule.updatedAt]);
 
@@ -113,90 +111,109 @@ export function AdvisingSlotManager({
                 size="xl"
             >
                 <Stack gap="md">
-                    <Text size="sm" c="dimmed">
+                    <Text fz={13} c="dimmed">
                         Required session types: {slots?.required.join(", ") || "loading…"}. Full
                         slots remain visible but cannot be selected.
                     </Text>
-                    {error && <Alert color="red">{error}</Alert>}
+                    {error && <ErrorState message={error} />}
                     {!slots ? (
-                        <Group justify="center">
-                            <Loader size="sm" />
-                        </Group>
+                        <LoadingState label="Loading slots…" />
                     ) : (
-                        <Table striped withTableBorder>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Type</Table.Th>
-                                    <Table.Th>Group</Table.Th>
-                                    <Table.Th>Time / room</Table.Th>
-                                    <Table.Th>Capacity</Table.Th>
-                                    <Table.Th>Action</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {slots.slots.map((slot) => {
-                                    const current = assigned.find(
-                                        (entry) => entry.slotId === slot.id,
-                                    );
-                                    const sameType = assigned.find(
-                                        (entry) =>
-                                            slots.slots.find(
-                                                (candidate) => candidate.id === entry.slotId,
-                                            )?.type === slot.type,
-                                    );
-                                    const full = slot.remainingCapacity <= 0 && !current;
-                                    return (
-                                        <Table.Tr key={slot.id}>
-                                            <Table.Td>
-                                                <Badge color={full ? "red" : "blue"}>
-                                                    {slot.type}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td>{slot.groupNumber}</Table.Td>
-                                            <Table.Td>
-                                                {slot.day} {slot.startTime}–{slot.endTime}
-                                                <br />
-                                                <Text size="xs" c="dimmed">
-                                                    {slot.room}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {slot.assignedCount}/{slot.maxCapacity}{" "}
-                                                <Text span c={full ? "red" : "green"}>
-                                                    ({slot.remainingCapacity} left)
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Group gap="xs">
-                                                    {current ? (
-                                                        <Button
+                        <TableFrame>
+                            <Table className="ui-table">
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Type</Table.Th>
+                                        <Table.Th>Group</Table.Th>
+                                        <Table.Th>Time / room</Table.Th>
+                                        <Table.Th>Capacity</Table.Th>
+                                        <Table.Th>Action</Table.Th>
+                                    </Table.Tr>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {slots.slots.map((slot) => {
+                                        const current = assigned.find(
+                                            (entry) => entry.slotId === slot.id,
+                                        );
+                                        const sameType = assigned.find(
+                                            (entry) =>
+                                                slots.slots.find(
+                                                    (candidate) => candidate.id === entry.slotId,
+                                                )?.type === slot.type,
+                                        );
+                                        const full = slot.remainingCapacity <= 0 && !current;
+                                        return (
+                                            <Table.Tr key={slot.id}>
+                                                <Table.Td>
+                                                    <Badge
+                                                        variant="light"
+                                                        color={full ? "red" : "brand"}
+                                                    >
+                                                        {slot.type}
+                                                    </Badge>
+                                                </Table.Td>
+                                                <Table.Td>{slot.groupNumber}</Table.Td>
+                                                <Table.Td>
+                                                    {slot.day} {slot.startTime}–{slot.endTime}
+                                                    <br />
+                                                    <Text fz={12} c="dimmed">
+                                                        {slot.room}
+                                                    </Text>
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    {slot.assignedCount}/{slot.maxCapacity}{" "}
+                                                    {full ? (
+                                                        <Badge
+                                                            variant="light"
                                                             color="red"
-                                                            size="compact-xs"
-                                                            loading={pending === slot.id}
-                                                            onClick={() => void remove(slot.id)}
+                                                            size="sm"
                                                         >
-                                                            Remove
-                                                        </Button>
+                                                            Full
+                                                        </Badge>
                                                     ) : (
-                                                        <Button
-                                                            size="compact-xs"
-                                                            loading={pending === slot.id}
-                                                            disabled={disabled || full}
-                                                            onClick={() =>
-                                                                void mutate(slot, sameType?.slotId)
-                                                            }
-                                                        >
-                                                            {" "}
-                                                            {sameType ? "Change" : "Assign"}
-                                                        </Button>
+                                                        <Text span c="dimmed">
+                                                            ({slot.remainingCapacity} left)
+                                                        </Text>
                                                     )}
-                                                </Group>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    );
-                                })}
-                            </Table.Tbody>
-                        </Table>
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    <Group gap="xs">
+                                                        {current ? (
+                                                            <Button
+                                                                variant="light"
+                                                                color="red"
+                                                                size="compact-xs"
+                                                                loading={pending === slot.id}
+                                                                onClick={() => void remove(slot.id)}
+                                                            >
+                                                                Remove
+                                                            </Button>
+                                                        ) : (
+                                                            <Button
+                                                                variant="filled"
+                                                                color="brand"
+                                                                size="compact-xs"
+                                                                loading={pending === slot.id}
+                                                                disabled={disabled || full}
+                                                                onClick={() =>
+                                                                    void mutate(
+                                                                        slot,
+                                                                        sameType?.slotId,
+                                                                    )
+                                                                }
+                                                            >
+                                                                {" "}
+                                                                {sameType ? "Change" : "Assign"}
+                                                            </Button>
+                                                        )}
+                                                    </Group>
+                                                </Table.Td>
+                                            </Table.Tr>
+                                        );
+                                    })}
+                                </Table.Tbody>
+                            </Table>
+                        </TableFrame>
                     )}
                 </Stack>
             </Modal>

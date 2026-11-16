@@ -95,16 +95,7 @@ export function ForgotPasswordPage() {
 
     return (
         <AuthLayout>
-            <Paper
-                className="auth-card"
-                radius="xl"
-                p={48}
-                w={496}
-                style={{
-                    boxShadow:
-                        "0px 3px 10px 0px rgba(31,71,140,0.07), 0px 24px 60px -14px rgba(31,71,140,0.14)",
-                }}
-            >
+            <Paper className="auth-card" radius="xl" p={48} w={496}>
                 <Box component="form" onSubmit={step === "request" ? handleRequest : handleVerify}>
                     <Stack gap={20}>
                         <Anchor component={Link} to="/login" fz={13} fw={500}>
@@ -115,9 +106,6 @@ export function ForgotPasswordPage() {
                         </Anchor>
 
                         <Stack gap={6}>
-                            <Text fz={11} fw={600} c="brand.7" tt="uppercase" lts={0.66}>
-                                {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
-                            </Text>
                             <Text className="auth-title">
                                 {step === "request"
                                     ? "Forgot your password?"
@@ -128,13 +116,12 @@ export function ForgotPasswordPage() {
                                     ? "Enter your GUC email and we'll send you a 6-digit code."
                                     : `We sent a 6-digit code to ${email}. It expires in 10 minutes.`}
                             </Text>
+                            <Text fz={12} c="dimmed">
+                                {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
+                            </Text>
                         </Stack>
 
-                        {error && (
-                            <Alert color="red" radius="md">
-                                {error}
-                            </Alert>
-                        )}
+                        {error && <Alert color="red">{error}</Alert>}
 
                         {step === "request" ? (
                             <>

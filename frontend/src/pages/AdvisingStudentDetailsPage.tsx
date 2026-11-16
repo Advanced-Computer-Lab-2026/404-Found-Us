@@ -1,31 +1,27 @@
 import { useEffect, useState } from "react";
-import type { ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Avatar, Badge, Box, Button, Flex, Group, Stack, Text } from "@mantine/core";
 
 import {
-    IconAlertCircle,
     IconCalendarPlus,
-    IconChevronLeft,
     IconCircleCheck,
+    IconAlertCircle,
     IconHistory,
 } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
+import {
+    ErrorState,
+    Field,
+    LoadingState,
+    PageBack,
+    PageStack,
+    Panel,
+} from "../components/ui/index.tsx";
 
 import { getAdvisingStudent, type AdvisingStudentDetails } from "../api/advisors.ts";
+import { statusColor } from "../components/ui/status.ts";
 
 export function AdvisingStudentDetailsPage() {
     const navigate = useNavigate();
@@ -74,23 +70,14 @@ export function AdvisingStudentDetailsPage() {
     }, [studentId]);
 
     return (
-        <Stack gap={24}>
+        <PageStack>
             {/* Top navigation */}
-            <Stack gap={8} align="flex-start">
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate("/advising-students")}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Advising Students
-                </Button>
+            <Group justify="space-between" align="center" gap="sm" wrap="wrap">
+                <PageBack to="/advising-students" label="Back" />
 
                 {/* Academic History + Transcript */}
                 {student && (
-                    <Flex gap="sm" wrap="wrap">
+                    <Group gap="sm">
                         <Button
                             variant="light"
                             color="brand"
@@ -120,32 +107,15 @@ export function AdvisingStudentDetailsPage() {
                         >
                             Transcript
                         </Button>
-                    </Flex>
+                    </Group>
                 )}
-
-                <AppHeader
-                    title="Student Details"
-                    subtitle="Academic and advising information for this student"
-                />
-            </Stack>
+            </Group>
 
             {/* Loading */}
-            {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
-            )}
+            {loading && <LoadingState label="Loading student…" />}
 
             {/* Error */}
-            {error && !loading && (
-                <Alert
-                    icon={<IconAlertCircle size={18} />}
-                    color="red"
-                    title="Unable to load student"
-                >
-                    {error}
-                </Alert>
-            )}
+            {error && !loading && <ErrorState message={<>Unable to load student. {error}</>} />}
 
             {/* Student details */}
             {!loading && !error && student && (
@@ -161,26 +131,14 @@ export function AdvisingStudentDetailsPage() {
                         }
                     />
 
-                    <Box
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: "repeat(12, 1fr)",
-                            gap: 24,
-                        }}
-                    >
-                        <Box
-                            style={{
-                                gridColumn: "9 / 13",
-                            }}
-                        >
-                            <MandatoryCoursesCard
-    studentId={student.studentId}
-    layout="card"
-    addingCourseId={null}
-    selectionDisabled={true}
-    onAdd={() => {}}
-/>
-                        </Box>
+                    <Box>
+                        <MandatoryCoursesCard
+                            studentId={student.studentId}
+                            layout="card"
+                            addingCourseId={null}
+                            selectionDisabled={true}
+                            onAdd={() => {}}
+                        />
                     </Box>
 
                     {/*
@@ -189,7 +147,7 @@ export function AdvisingStudentDetailsPage() {
                      */}
                 </>
             )}
-        </Stack>
+        </PageStack>
     );
 }
 
@@ -214,34 +172,14 @@ function ProfileCard({
     const workflowStatus = student.workflowStatus ?? "Not Started";
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{
-                borderColor: "var(--mantine-color-gray-1)",
-            }}
-        >
+        <Panel>
             <Stack gap={24}>
                 <Flex align="center" gap={16} wrap="wrap">
-                    <Flex
-                        w={64}
-                        h={64}
-                        align="center"
-                        justify="center"
-                        style={{
-                            borderRadius: "50%",
-                            background: "var(--mantine-color-brand-0)",
-                            flexShrink: 0,
-                        }}
-                    >
-                        <Text fw={600} fz={22} c="brand">
-                            {initials}
-                        </Text>
-                    </Flex>
+                    <Avatar size={64} color="brand" variant="light" radius="50%" fz={22} fw={600}>
+                        {initials}
+                    </Avatar>
 
-                    <div>
+                    <Box miw={0}>
                         <Text fw={600} fz={22}>
                             {student.fullName}
                         </Text>
@@ -249,13 +187,11 @@ function ProfileCard({
                         <Text fz={13} c="dimmed" mt={2}>
                             {student.email}
                         </Text>
-                    </div>
+                    </Box>
 
                     <Stack gap={8} align="flex-end" ml="auto">
                         <Button
                             color="brand"
-                            radius="md"
-                            size="md"
                             leftSection={<IconCalendarPlus size={18} />}
                             onClick={onCreateSchedule}
                         >
@@ -274,7 +210,7 @@ function ProfileCard({
                         display: "grid",
                         gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
                         gap: 20,
-                        borderTop: "1px solid var(--mantine-color-gray-2)",
+                        borderTop: "1px solid var(--ui-line)",
                     }}
                 >
                     <Field label="Student ID">
@@ -303,10 +239,7 @@ function ProfileCard({
                     </Field>
 
                     <Field label="Workflow status">
-                        <StatusPill
-                            label={workflowStatus}
-                            color={getWorkflowColor(workflowStatus)}
-                        />
+                        <StatusPill label={workflowStatus} color={statusColor(workflowStatus)} />
 
                         <Text
                             fz={12}
@@ -355,26 +288,14 @@ function ProfileCard({
                         ) : (
                             <Flex gap={6} wrap="wrap">
                                 {student.pendingRequestTypes.map((request) => (
-                                    <StatusPill key={request} label={request} color="yellow" />
+                                    <StatusPill key={request} label={request} color="orange" />
                                 ))}
                             </Flex>
                         )}
                     </Field>
                 </Box>
             </Stack>
-        </Paper>
-    );
-}
-
-function Field({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <div>
-            <Text fz={12} c="dimmed" mb={6}>
-                {label}
-            </Text>
-
-            {children}
-        </div>
+        </Panel>
     );
 }
 
@@ -386,7 +307,6 @@ function StatusPill({ label, color }: { label: string; color: string }) {
     return (
         <Badge
             variant="light"
-            radius="xl"
             size="lg"
             color={color}
             tt="none"
@@ -402,39 +322,6 @@ function StatusPill({ label, color }: { label: string; color: string }) {
             {label}
         </Badge>
     );
-}
-
-function getWorkflowColor(status: string): string {
-    switch (status) {
-        case "Not Started":
-            return "gray";
-
-        case "Draft":
-        case "Ready for Student Review":
-            return "blue";
-
-        case "Change Request Pending":
-        case "Pending Approval":
-            return "orange";
-
-        case "Awaiting Payment Choice":
-            return "yellow";
-
-        case "Deferred to Next Installment":
-            return "grape";
-
-        case "Ready to Process":
-            return "teal";
-
-        case "Processed":
-            return "green";
-
-        case "Reopened":
-            return "red";
-
-        default:
-            return "blue";
-    }
 }
 
 function formatRelativeTime(dateString: string): string {

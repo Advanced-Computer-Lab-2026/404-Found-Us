@@ -1,17 +1,15 @@
 import { useEffect, useState } from "react";
+import { Alert, Badge, Box, Group, Stack, Text } from "@mantine/core";
 import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
-import { AppHeader } from "../components/AppHeader.tsx";
+    EmptyState,
+    ErrorState,
+    Field,
+    LoadingState,
+    PageStack,
+    Panel,
+    RecordRow,
+    RowAction,
+} from "../components/ui/index.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     SLOT_CHANGE_STATUS_BADGES,
@@ -63,83 +61,103 @@ export function SlotChangeRequestsPage() {
     }
 
     if (user?.role !== "Advising Student") {
-        return <Alert color="red">Only advising students have slot-change requests.</Alert>;
+        return (
+            <PageStack>
+                <ErrorState message="Only advising students have slot-change requests." />
+            </PageStack>
+        );
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Slot-change requests"
-                subtitle="Requests to change one lecture, tutorial or lab slot in your schedule"
-            />
-            {error && <Alert color="red">{error}</Alert>}
-            {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+        <PageStack>
+            {error && <ErrorState message={error} />}
+            {!requests && !error && <LoadingState />}
             {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32}>
-                    <Text c="dimmed">
-                        You have not requested any slot changes. You can send one from My schedule
-                        while it is Ready for Student Review.
-                    </Text>
-                </Paper>
+                <EmptyState
+                    title="You have not requested any slot changes"
+                    description="You can send one from My schedule while it is Ready for Student Review."
+                />
             )}
-            {requests?.map((request) => {
-                const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
-                return (
-                    <Paper key={request.id} radius="xl" p={24}>
-                        <Stack gap={10}>
-                            <Group justify="space-between" wrap="nowrap">
-                                <Box>
-                                    <Text fw={600}>
-                                        {request.courseCode} {request.sessionType}
-                                    </Text>
-                                    <Text fz={13} c="dimmed">
-                                        {request.courseName} · sent{" "}
-                                        {new Date(request.createdAt).toLocaleString()}
-                                    </Text>
-                                </Box>
-                                <Badge variant="light" color={badge.color}>
-                                    {badge.label}
-                                </Badge>
-                            </Group>
+            {requests && requests.length > 0 && (
+                <Panel
+                    title="Slot-change requests"
+                    description={`${requests.length} ${requests.length === 1 ? "request" : "requests"}`}
+                >
+                    <Stack gap={8}>
+                        {requests.map((request) => {
+                            const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
+                            return (
+                                <RecordRow key={request.id}>
+                                    <Stack gap={10}>
+                                        <Group
+                                            justify="space-between"
+                                            align="flex-start"
+                                            wrap="nowrap"
+                                            gap={12}
+                                        >
+                                            <Box miw={0}>
+                                                <Text fz={14} fw={650}>
+                                                    {request.courseCode} {request.sessionType}
+                                                </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    {request.courseName} · sent{" "}
+                                                    {new Date(request.createdAt).toLocaleString()}
+                                                </Text>
+                                            </Box>
+                                            <Badge variant="light" color={badge.color}>
+                                                {badge.label}
+                                            </Badge>
+                                        </Group>
 
-                            <Text fz={14}>Current slot: {formatSlot(request.currentSlot)}</Text>
-                            {request.note && <Text fz={14}>Your note: {request.note}</Text>}
-
-                            {request.response && (
-                                <Alert color={badge.color} variant="light" title="Advisor response">
-                                    <Stack gap={4}>
-                                        {request.response.message && (
-                                            <Text fz={14}>{request.response.message}</Text>
+                                        <Field label="Current slot">
+                                            {formatSlot(request.currentSlot)}
+                                        </Field>
+                                        {request.note && (
+                                            <Field label="Your note">{request.note}</Field>
                                         )}
-                                        {request.response.replacementSlot && (
-                                            <Text fz={14}>
-                                                Replacement slot:{" "}
-                                                {formatSlot(request.response.replacementSlot)}
-                                            </Text>
+
+                                        {request.response && (
+                                            <Alert
+                                                color={badge.color}
+                                                variant="light"
+                                                title="Advisor response"
+                                            >
+                                                <Stack gap={4}>
+                                                    {request.response.message && (
+                                                        <Text fz={14}>
+                                                            {request.response.message}
+                                                        </Text>
+                                                    )}
+                                                    {request.response.replacementSlot && (
+                                                        <Text fz={14}>
+                                                            Replacement slot:{" "}
+                                                            {formatSlot(
+                                                                request.response.replacementSlot,
+                                                            )}
+                                                        </Text>
+                                                    )}
+                                                </Stack>
+                                            </Alert>
+                                        )}
+
+                                        {request.status === "pending" && (
+                                            <Group justify="flex-end">
+                                                <RowAction
+                                                    tone="danger"
+                                                    loading={withdrawing === request.id}
+                                                    onClick={() => void handleWithdraw(request.id)}
+                                                >
+                                                    Withdraw request
+                                                </RowAction>
+                                            </Group>
                                         )}
                                     </Stack>
-                                </Alert>
-                            )}
-
-                            {request.status === "pending" && (
-                                <Button
-                                    variant="light"
-                                    color="red"
-                                    w="fit-content"
-                                    loading={withdrawing === request.id}
-                                    onClick={() => void handleWithdraw(request.id)}
-                                >
-                                    Withdraw request
-                                </Button>
-                            )}
-                        </Stack>
-                    </Paper>
-                );
-            })}
-        </Stack>
+                                </RecordRow>
+                            );
+                        })}
+                    </Stack>
+                </Panel>
+            )}
+        </PageStack>
     );
 }

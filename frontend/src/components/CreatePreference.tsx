@@ -9,8 +9,6 @@ import {
     CloseButton,
     Flex,
     Group,
-    Loader,
-    Paper,
     Stack,
     TagsInput,
     Text,
@@ -37,6 +35,7 @@ import {
     type SchedulingPreferencesInput,
     type UnmetPreference,
 } from "../api/schedules.ts";
+import { ErrorState, Field, LoadingState, Panel, RecordRow } from "./ui/index.tsx";
 
 const PREFERENCE_LABELS: Record<string, string> = {
     desiredDaysOff: "Desired days off",
@@ -123,48 +122,19 @@ export function CreatePreference({ studentId }: { studentId: string }) {
     }
 
     return (
-        <Paper
-            bg="var(--app-surface)"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
+        <Panel
+            title="Student preferences"
+            description={
+                preferences?.updatedAt
+                    ? `In priority order · Updated ${new Date(preferences.updatedAt).toLocaleString()}`
+                    : "In priority order"
+            }
         >
-            <Flex justify="space-between" align="flex-start" gap={12}>
-                <div>
-                    <Text fz={18} fw={600}>
-                        Student Preferences
-                    </Text>
-
-                    <Text fz={13} c="dimmed" mt={4}>
-                        In priority order
-                    </Text>
-                </div>
-
-                {preferences?.updatedAt && (
-                    <Text fz={12} c="dimmed" ta="right">
-                        Updated
-                        <br />
-                        {new Date(preferences.updatedAt).toLocaleString()}
-                    </Text>
-                )}
-            </Flex>
-
-            <Stack gap={10} mt={18}>
-                {loading && (
-                    <Flex justify="center" py={24}>
-                        <Loader size="sm" color="brand" />
-                    </Flex>
-                )}
+            <Stack gap={8}>
+                {loading && <LoadingState label="Loading preferences…" />}
 
                 {error && !loading && (
-                    <Alert
-                        icon={<IconAlertCircle size={18} />}
-                        color="red"
-                        title="Unable to load preferences"
-                    >
-                        {error}
-                    </Alert>
+                    <ErrorState message={`Unable to load preferences. ${error}`} />
                 )}
 
                 {!loading && !error && !preferences && (
@@ -176,65 +146,50 @@ export function CreatePreference({ studentId }: { studentId: string }) {
                 {!loading &&
                     !error &&
                     rows.map((row, index) => (
-                        <Flex
-                            key={row.key}
-                            gap={12}
-                            align="flex-start"
-                            p="12px 14px"
-                            style={{
-                                border: "1px solid var(--mantine-color-gray-2)",
-                                borderRadius: 16,
-                            }}
-                        >
-                            <Flex
-                                w={26}
-                                h={26}
-                                align="center"
-                                justify="center"
-                                style={{
-                                    borderRadius: "50%",
-                                    background: "var(--mantine-color-brand-0)",
-                                    flexShrink: 0,
-                                }}
-                            >
-                                <Text fz={12} fw={600} c="brand">
+                        <RecordRow key={row.key}>
+                            <Flex gap={12} align="flex-start">
+                                <Badge
+                                    variant="light"
+                                    color="brand"
+                                    circle
+                                    size="md"
+                                    style={{ flexShrink: 0 }}
+                                >
                                     {row.ranked ? index + 1 : "–"}
-                                </Text>
+                                </Badge>
+
+                                <div style={{ minWidth: 0 }}>
+                                    <Text fz={14} fw={650}>
+                                        {PREFERENCE_LABELS[row.key]}
+                                        {!row.ranked && (
+                                            <Text component="span" fz={12} fw={400} c="dimmed">
+                                                {" "}
+                                                · not ranked
+                                            </Text>
+                                        )}
+                                    </Text>
+
+                                    <Text fz={13} c="dimmed" mt={2}>
+                                        {row.values.join(", ")}
+                                    </Text>
+                                </div>
                             </Flex>
-
-                            <div>
-                                <Text fz={14} fw={600}>
-                                    {PREFERENCE_LABELS[row.key]}
-                                    {!row.ranked && (
-                                        <Text component="span" fz={12} fw={400} c="dimmed">
-                                            {" "}
-                                            · not ranked
-                                        </Text>
-                                    )}
-                                </Text>
-
-                                <Text fz={13} c="dimmed" mt={2}>
-                                    {row.values.join(", ")}
-                                </Text>
-                            </div>
-                        </Flex>
+                        </RecordRow>
                     ))}
 
                 {!loading && !error && preferences?.notes && (
-                    <Stack gap={4} p="12px 14px" bg="var(--paper-cool)" style={{ borderRadius: 16 }}>
-                        <Text fz={12} c="dimmed">
-                            Note from student
-                        </Text>
-
-                        <Text fz={13}>{preferences.notes}</Text>
-                    </Stack>
+                    <RecordRow>
+                        <Field label="Note from student">
+                            <Text fz={13}>{preferences.notes}</Text>
+                        </Field>
+                    </RecordRow>
                 )}
             </Stack>
 
             <Text fz={12} c="dimmed" mt={14}>
                 Preferences are optional and never override academic or scheduling rules.
             </Text>
-        </Paper>
+        </Panel>
     );
 }
 
@@ -331,7 +286,7 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
     return (
         <Alert
             variant="light"
-            color="yellow"
+            color="orange"
             icon={<IconInfoCircle size={18} />}
             title="Preference conflicts"
         >
@@ -443,22 +398,14 @@ export function MyPreferencesForm({
     }
 
     if (loading) {
-        return (
-            <Flex justify="center" py={24}>
-                <Loader size="sm" color="brand" />
-            </Flex>
-        );
+        return <LoadingState label="Loading preferences…" />;
     }
 
     if (error || !data) {
         return (
-            <Alert
-                icon={<IconAlertCircle size={18} />}
-                color="red"
-                title="Unable to load scheduling preferences"
-            >
-                {error ?? "Preferences are unavailable."}
-            </Alert>
+            <ErrorState
+                message={`Unable to load scheduling preferences. ${error ?? "Preferences are unavailable."}`}
+            />
         );
     }
 
@@ -473,26 +420,21 @@ export function MyPreferencesForm({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Panel
+            title="Scheduling preferences"
+            description={`${data.term.name}${
+                data.preferences
+                    ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
+                    : ""
+            }`}
+            actions={
+                <Badge variant="light" color={closed ? "gray" : "green"} size="lg">
+                    {deadlineLabel}
+                </Badge>
+            }
+        >
             <Stack gap={20}>
-                <Flex justify="space-between" align="flex-start" gap={12} wrap="wrap">
-                    <div>
-                        <Text fz={18} fw={600}>
-                            Scheduling preferences
-                        </Text>
-                        <Text fz={13} c="dimmed" mt={4}>
-                            {data.term.name}
-                            {data.preferences &&
-                                ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`}
-                        </Text>
-                    </div>
-
-                    <Badge variant="light" color={closed ? "gray" : "green"} size="lg">
-                        {deadlineLabel}
-                    </Badge>
-                </Flex>
-
-                <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />}>
+                <Alert variant="light" color="brand" icon={<IconInfoCircle size={18} />}>
                     Preferences are optional and not guaranteed. Your advisor tries to meet them
                     when possible, but they cannot override mandatory courses, prerequisites,
                     published offerings, capacity, timetable clashes, credit-hour limits or approved
@@ -566,41 +508,34 @@ export function MyPreferencesForm({
                     )}
 
                     {ranking.map((category, index) => (
-                        <Flex
-                            key={category}
-                            align="center"
-                            gap={12}
-                            p="8px 12px"
-                            style={{
-                                border: "1px solid var(--mantine-color-gray-2)",
-                                borderRadius: 16,
-                            }}
-                        >
-                            <Text fz={13} fw={600} c="brand" w={20}>
-                                {index + 1}
-                            </Text>
-                            <Text fz={14} style={{ flex: 1 }}>
-                                {PREFERENCE_LABELS[category]}
-                            </Text>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
-                                disabled={closed || index === 0}
-                                onClick={() => move(category, -1)}
-                            >
-                                <IconArrowUp size={16} />
-                            </ActionIcon>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
-                                disabled={closed || index === ranking.length - 1}
-                                onClick={() => move(category, 1)}
-                            >
-                                <IconArrowDown size={16} />
-                            </ActionIcon>
-                        </Flex>
+                        <RecordRow key={category}>
+                            <Flex align="center" gap={12}>
+                                <Text fz={13} fw={650} c="brand" w={20}>
+                                    {index + 1}
+                                </Text>
+                                <Text fz={14} style={{ flex: 1 }}>
+                                    {PREFERENCE_LABELS[category]}
+                                </Text>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
+                                    disabled={closed || index === 0}
+                                    onClick={() => move(category, -1)}
+                                >
+                                    <IconArrowUp size={16} />
+                                </ActionIcon>
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="gray"
+                                    aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
+                                    disabled={closed || index === ranking.length - 1}
+                                    onClick={() => move(category, 1)}
+                                >
+                                    <IconArrowDown size={16} />
+                                </ActionIcon>
+                            </Flex>
+                        </RecordRow>
                     ))}
                 </Stack>
 
@@ -640,6 +575,8 @@ export function MyPreferencesForm({
 
                 {!closed && (
                     <Button
+                        variant="filled"
+                        color="brand"
                         leftSection={<IconDeviceFloppy size={16} />}
                         w="fit-content"
                         loading={saving}
@@ -649,7 +586,7 @@ export function MyPreferencesForm({
                     </Button>
                 )}
             </Stack>
-        </Paper>
+        </Panel>
     );
 }
 

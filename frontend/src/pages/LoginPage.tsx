@@ -61,16 +61,7 @@ export function LoginPage() {
 
     return (
         <AuthLayout>
-            <Paper
-                className="auth-card"
-                radius="xl"
-                p={48}
-                w={496}
-                style={{
-                    boxShadow:
-                        "0px 3px 10px 0px rgba(31,71,140,0.07), 0px 24px 60px -14px rgba(31,71,140,0.14)",
-                }}
-            >
+            <Paper className="auth-card" radius="xl" p={48} w={496}>
                 <Box component="form" onSubmit={handleSubmit}>
                     <Stack gap={24}>
                         <Stack gap={16}>
@@ -93,11 +84,7 @@ export function LoginPage() {
                             </Stack>
                         </Stack>
 
-                        {error && (
-                            <Alert color="red" radius="md">
-                                {error}
-                            </Alert>
-                        )}
+                        {error && <Alert color="red">{error}</Alert>}
 
                         <Stack gap={16}>
                             <TextInput
@@ -136,12 +123,12 @@ export function LoginPage() {
                             gap={10}
                             align="flex-start"
                             wrap="nowrap"
-                            bg="var(--paper-cool)"
+                            bg="var(--ui-subtle)"
                             p={12}
                             style={{ borderRadius: 12 }}
                         >
-                            <IconLock size={16} color="var(--mantine-color-gray-7)" />
-                            <Text fz={12} c="gray.6" lh={1.35}>
+                            <IconLock size={16} color="var(--app-text-muted)" />
+                            <Text fz={12} c="var(--app-text-muted)" lh={1.35}>
                                 Accounts are issued by the university. If you can&rsquo;t sign in,
                                 contact your administrator.
                             </Text>
@@ -153,8 +140,6 @@ export function LoginPage() {
                 opened={showTestAccounts}
                 onClose={() => setShowTestAccounts(false)}
                 title="Test accounts"
-                centered
-                radius="lg"
             >
                 <Stack gap={8}>
                     {DEV_TEST_ACCOUNTS.map((account) => (
