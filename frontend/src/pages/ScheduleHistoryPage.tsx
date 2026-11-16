@@ -4,11 +4,13 @@ import {
     Alert,
     Badge,
     Box,
+    Button,
     Flex,
     Group,
     Loader,
     Pagination,
     Paper,
+    Select,
     Stack,
     Text,
     TextInput,
@@ -16,13 +18,22 @@ import {
     UnstyledButton,
 } from "@mantine/core";
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
-import { IconAlertCircle, IconChevronRight, IconSearch } from "@tabler/icons-react";
+import {
+    IconAlertCircle,
+    IconChevronRight,
+    IconDownload,
+    IconFilter,
+    IconSearch,
+} from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import {
+    downloadScheduleHistoryPdf,
     getScheduleHistory,
     getStudentScheduleHistory,
+    type ScheduleHistoryAction,
     type ScheduleHistoryEntry,
+    type ScheduleHistoryFilters,
     type ScheduleHistoryStudent,
     type ScheduleHistoryVersion,
 } from "../api/scheduleHistory.ts";
@@ -38,6 +49,8 @@ import {
  *  - ScheduleHistoryPage: every advising student with their most recent entry.
  *  - StudentScheduleHistoryPage: one student's versions, with the schedule as it
  *    was at each one.
+ * Req 124: filter by action type and date range. Req 125: search by student ID
+ * or staff name or GUC email. Req 126: export the matching entries as a PDF.
  */
 
 const STUDENTS_PER_PAGE = 10;
@@ -55,6 +68,110 @@ type VersionList = Awaited<ReturnType<typeof getStudentScheduleHistory>>;
 
 function errorMessage(error: unknown): string {
     return error instanceof Error ? error.message : "Could not load the schedule history.";
+}
+
+// Req 124: the action type and an inclusive date range. "" means no filter.
+type Filters = { action: ScheduleHistoryAction | ""; from: string; to: string };
+const NO_FILTERS: Filters = { action: "", from: "", to: "" };
+const DAY = /^\d{4}-\d{2}-\d{2}$/;
+
+function countFilters(filters: Filters): number {
+    return [filters.action, filters.from, filters.to].filter(Boolean).length;
+}
+
+// Filters arrive in the URL when a student is opened from a filtered list.
+function filtersFromUrl(params: URLSearchParams): Filters {
+    const action = params.get("action");
+    const day = (name: string) => (DAY.test(params.get(name) ?? "") ? params.get(name)! : "");
+    return {
+        action: action === "Processed" || action === "Reopened" ? action : "",
+        from: day("from"),
+        to: day("to"),
+    };
+}
+
+// The action and date inputs, shared by both screens. Picking a start date
+// after the end date (or the reverse) clears the other one, so the range is
+// never reversed.
+function FilterFields({
+    filters,
+    onChange,
+    width,
+}: {
+    filters: Filters;
+    onChange(next: Filters): void;
+    width?: number;
+}) {
+    return (
+        <>
+            <Select
+                label="Action"
+                placeholder="All actions"
+                data={["Processed", "Reopened"]}
+                value={filters.action || null}
+                onChange={(value) =>
+                    onChange({ ...filters, action: (value ?? "") as Filters["action"] })
+                }
+                clearable
+                radius="md"
+                w={width}
+            />
+            <TextInput
+                type="date"
+                label="From"
+                value={filters.from}
+                max={filters.to || undefined}
+                onChange={(event) => {
+                    const from = event.currentTarget.value;
+                    onChange({
+                        ...filters,
+                        from,
+                        to: from && filters.to && from > filters.to ? "" : filters.to,
+                    });
+                }}
+                radius="md"
+                w={width}
+            />
+            <TextInput
+                type="date"
+                label="To"
+                value={filters.to}
+                min={filters.from || undefined}
+                onChange={(event) => {
+                    const to = event.currentTarget.value;
+                    onChange({
+                        ...filters,
+                        to,
+                        from: to && filters.from && to < filters.from ? "" : filters.from,
+                    });
+                }}
+                radius="md"
+                w={width}
+            />
+        </>
+    );
+}
+
+// Req 126: downloads the entries that match the given search and filters.
+function useHistoryExport() {
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState<string | null>(null);
+
+    async function exportPdf(filters: ScheduleHistoryFilters & { studentId?: string }) {
+        setExporting(true);
+        setExportError(null);
+        try {
+            await downloadScheduleHistoryPdf(filters);
+        } catch (error) {
+            setExportError(
+                error instanceof Error ? error.message : "Could not export the schedule history.",
+            );
+        } finally {
+            setExporting(false);
+        }
+    }
+
+    return { exporting, exportError, exportPdf, clearExportError: () => setExportError(null) };
 }
 
 function formatDate(value: string): string {
@@ -281,14 +398,24 @@ export function ScheduleHistoryPage() {
 
     const [search, setSearch] = useState("");
     const [debouncedSearch] = useDebouncedValue(search, 250);
+    const [filters, setFilters] = useState<Filters>(NO_FILTERS);
     const [page, setPage] = useState(1);
     const [result, setResult] = useState<Loaded<StudentList> | null>(null);
-    const key = `${debouncedSearch.trim()}|${page}`;
+    const { exporting, exportError, exportPdf, clearExportError } = useHistoryExport();
+    const { action, from, to } = filters;
+    const key = `${debouncedSearch.trim()}|${action}|${from}|${to}|${page}`;
 
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
-        getScheduleHistory({ search: debouncedSearch, page, pageSize: STUDENTS_PER_PAGE })
+        getScheduleHistory({
+            search: debouncedSearch,
+            action,
+            from,
+            to,
+            page,
+            pageSize: STUDENTS_PER_PAGE,
+        })
             .then((data) => {
                 if (!cancelled) setResult({ key, search: debouncedSearch.trim(), data });
             })
@@ -298,7 +425,7 @@ export function ScheduleHistoryPage() {
         return () => {
             cancelled = true;
         };
-    }, [allowed, debouncedSearch, page, key]);
+    }, [allowed, debouncedSearch, action, from, to, page, key]);
 
     if (!allowed) return <NotAllowed />;
 
@@ -309,6 +436,8 @@ export function ScheduleHistoryPage() {
     const students = data?.students ?? [];
     const paging = data?.pagination;
     const first = paging ? (paging.page - 1) * paging.pageSize + 1 : 0;
+    // With a search or filter, each row shows the student's newest matching entry.
+    const narrowed = Boolean(debouncedSearch.trim()) || countFilters(filters) > 0;
 
     const panel = (
         <Paper
@@ -319,15 +448,29 @@ export function ScheduleHistoryPage() {
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
         >
             <style>{hoverStyles}</style>
-            <Group justify="space-between" gap={12} mb={14}>
+            <Group justify="space-between" gap={12} mb={12}>
                 <Group gap={8}>
                     <Text fw={700}>Advising students</Text>
                     <Badge variant="light">{paging ? paging.total : "Loading"} results</Badge>
                     {loading && data && <Loader size={14} color="brand" />}
                 </Group>
+                {/* Req 126: every matching entry, for all students. */}
+                <Button
+                    variant="default"
+                    radius="md"
+                    leftSection={<IconDownload size={16} />}
+                    loading={exporting}
+                    disabled={!paging || paging.total === 0}
+                    onClick={() => void exportPdf({ search: debouncedSearch, action, from, to })}
+                >
+                    Export PDF
+                </Button>
+            </Group>
+
+            <Flex gap={12} wrap="wrap" align="flex-end" mb={14}>
                 <TextInput
-                    aria-label="Search schedule history"
-                    placeholder="Search by student name, ID or email, or staff name or email"
+                    label="Search"
+                    placeholder="Student name, ID or email, or staff name or email"
                     leftSection={<IconSearch size={17} />}
                     value={search}
                     onChange={(event) => {
@@ -336,9 +479,42 @@ export function ScheduleHistoryPage() {
                     }}
                     maxLength={100}
                     radius="md"
-                    style={{ flex: "1 1 320px", maxWidth: 460 }}
+                    style={{ flex: "1 1 300px" }}
                 />
-            </Group>
+                <FilterFields
+                    filters={filters}
+                    onChange={(next) => {
+                        setFilters(next);
+                        setPage(1);
+                    }}
+                    width={160}
+                />
+                <Button
+                    variant="subtle"
+                    radius="md"
+                    disabled={!search && countFilters(filters) === 0}
+                    onClick={() => {
+                        setSearch("");
+                        setFilters(NO_FILTERS);
+                        setPage(1);
+                    }}
+                >
+                    Reset
+                </Button>
+            </Flex>
+
+            {exportError && (
+                <Alert
+                    icon={<IconAlertCircle size={18} />}
+                    color="red"
+                    title="Export failed"
+                    mb={14}
+                    withCloseButton
+                    onClose={clearExportError}
+                >
+                    {exportError}
+                </Alert>
+            )}
 
             <Box
                 style={{
@@ -364,8 +540,8 @@ export function ScheduleHistoryPage() {
                 {data && !error && students.length === 0 && (
                     <Box ta="center" py={40} px="lg">
                         <Text c="gray.7" fz={15}>
-                            {debouncedSearch.trim()
-                                ? "No students match your search."
+                            {narrowed
+                                ? "No students match your search and filters."
                                 : "No schedule has been processed or reopened yet."}
                         </Text>
                     </Box>
@@ -389,7 +565,7 @@ export function ScheduleHistoryPage() {
                                 <HeaderCell label="Student" />
                                 <HeaderCell label="ID" />
                                 <HeaderCell label="Version" />
-                                <HeaderCell label="Last action" />
+                                <HeaderCell label={narrowed ? "Latest match" : "Last action"} />
                                 <HeaderCell label="By" />
                                 <HeaderCell label="Date & time" />
                                 <HeaderCell label="Reopening reason" />
@@ -402,14 +578,20 @@ export function ScheduleHistoryPage() {
                                 wide={wide}
                                 last={index === students.length - 1}
                                 onOpen={() => {
-                                    // Req 125: a row found through a staff member opens
-                                    // on that staff member's versions.
-                                    const staffSearch = row.matchedStaff ? result?.search : "";
+                                    // The filters carry into the student's screen, and
+                                    // so does the search when it matched a staff member
+                                    // (Req 125), so it opens on the matching versions.
+                                    const carried = new URLSearchParams();
+                                    if (row.matchedStaff && result?.search) {
+                                        carried.set("search", result.search);
+                                    }
+                                    if (action) carried.set("action", action);
+                                    if (from) carried.set("from", from);
+                                    if (to) carried.set("to", to);
+                                    const query = carried.toString();
                                     navigate(
                                         `/schedule-history/${encodeURIComponent(row.studentId)}` +
-                                            (staffSearch
-                                                ? `?search=${encodeURIComponent(staffSearch)}`
-                                                : ""),
+                                            (query ? `?${query}` : ""),
                                     );
                                 }}
                             />
@@ -742,21 +924,29 @@ export function StudentScheduleHistoryPage() {
     const allowed = canViewHistory(user?.role);
     const wide = useMediaQuery("(min-width: 62em)", true, { getInitialValueInEffect: false });
 
-    // The students' list passes ?search= when the student was found through a
-    // staff member, so the versions open already filtered.
+    // The students' list passes its filters in the URL, and its search when the
+    // student was found through a staff member, so the versions open on the
+    // entries that matched there.
     const [params] = useSearchParams();
     const [search, setSearch] = useState(() => params.get("search") ?? "");
     const [debouncedSearch] = useDebouncedValue(search, 250);
+    const [filters, setFilters] = useState<Filters>(() => filtersFromUrl(params));
+    const [filtersOpen, setFiltersOpen] = useState(() => countFilters(filtersFromUrl(params)) > 0);
     const [page, setPage] = useState(1);
     const [result, setResult] = useState<Loaded<VersionList> | null>(null);
     const [selectedId, setSelectedId] = useState<string | null>(null);
-    const key = `${studentId}|${debouncedSearch.trim()}|${page}`;
+    const { exporting, exportError, exportPdf, clearExportError } = useHistoryExport();
+    const { action, from, to } = filters;
+    const key = `${studentId}|${debouncedSearch.trim()}|${action}|${from}|${to}|${page}`;
 
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
         getStudentScheduleHistory(studentId, {
             search: debouncedSearch,
+            action,
+            from,
+            to,
             page,
             pageSize: VERSIONS_PER_PAGE,
         })
@@ -769,7 +959,7 @@ export function StudentScheduleHistoryPage() {
         return () => {
             cancelled = true;
         };
-    }, [allowed, studentId, debouncedSearch, page, key]);
+    }, [allowed, studentId, debouncedSearch, action, from, to, page, key]);
 
     if (!allowed) return <NotAllowed />;
 
@@ -808,6 +998,8 @@ export function StudentScheduleHistoryPage() {
     // page falls back to the first version shown.
     const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null;
     const divider = "1px solid var(--mantine-color-gray-2)";
+    const filterCount = countFilters(filters);
+    const narrowed = Boolean(debouncedSearch.trim()) || filterCount > 0;
 
     return (
         <Stack gap={16}>
@@ -840,8 +1032,8 @@ export function StudentScheduleHistoryPage() {
                         {!error && selected && <VersionSchedule version={selected} wide={wide} />}
                         {!error && !selected && (
                             <Text c="gray.7" fz={15} py={30} ta="center">
-                                {debouncedSearch.trim()
-                                    ? "No versions match your search."
+                                {narrowed
+                                    ? "No versions match your search and filters."
                                     : "This student's schedule has not been processed or reopened yet."}
                             </Text>
                         )}
@@ -877,8 +1069,75 @@ export function StudentScheduleHistoryPage() {
                         maxLength={100}
                         radius="md"
                         size="sm"
-                        mb={10}
+                        mb={8}
                     />
+                    <Group gap={8} mb={10} grow>
+                        {/* Req 124: the filters stay folded away until asked for. */}
+                        <Button
+                            variant={filterCount > 0 ? "light" : "default"}
+                            size="xs"
+                            radius="md"
+                            leftSection={<IconFilter size={14} />}
+                            aria-expanded={filtersOpen}
+                            onClick={() => setFiltersOpen((open) => !open)}
+                        >
+                            Filters{filterCount > 0 ? ` (${filterCount})` : ""}
+                        </Button>
+                        {/* Req 126: this student's matching versions. */}
+                        <Button
+                            variant="default"
+                            size="xs"
+                            radius="md"
+                            leftSection={<IconDownload size={14} />}
+                            loading={exporting}
+                            disabled={pagination.total === 0}
+                            onClick={() =>
+                                void exportPdf({
+                                    studentId,
+                                    search: debouncedSearch,
+                                    action,
+                                    from,
+                                    to,
+                                })
+                            }
+                        >
+                            Export PDF
+                        </Button>
+                    </Group>
+                    {filtersOpen && (
+                        <Stack gap={8} mb={12}>
+                            <FilterFields
+                                filters={filters}
+                                onChange={(next) => {
+                                    setFilters(next);
+                                    setPage(1);
+                                }}
+                            />
+                            <Button
+                                variant="subtle"
+                                size="compact-sm"
+                                w="fit-content"
+                                disabled={filterCount === 0}
+                                onClick={() => {
+                                    setFilters(NO_FILTERS);
+                                    setPage(1);
+                                }}
+                            >
+                                Clear filters
+                            </Button>
+                        </Stack>
+                    )}
+                    {exportError && (
+                        <Alert
+                            color="red"
+                            title="Export failed"
+                            mb={10}
+                            withCloseButton
+                            onClose={clearExportError}
+                        >
+                            {exportError}
+                        </Alert>
+                    )}
                     <Stack gap={6} style={{ opacity: loading ? 0.6 : 1 }}>
                         {entries.map((entry) => {
                             const active = entry.id === selected?.id;
@@ -923,9 +1182,7 @@ export function StudentScheduleHistoryPage() {
                         })}
                         {entries.length === 0 && (
                             <Text fz={14} c="gray.7" ta="center" py={16}>
-                                {debouncedSearch.trim()
-                                    ? "No matching versions."
-                                    : "No versions yet."}
+                                {narrowed ? "No matching versions." : "No versions yet."}
                             </Text>
                         )}
                     </Stack>

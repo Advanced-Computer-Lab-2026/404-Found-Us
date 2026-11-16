@@ -10,6 +10,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { AdvisingSchedule } from "./AdvisingSchedule.js";
 import { AdvisingScheduleHistory } from "./AdvisingScheduleHistory.js";
+import { loadHistoryExport } from "./advisingScheduleHistory.route.js";
 
 const PASSWORD = "Password123!";
 const BASE = "/api/advising-schedules/schedule-history";
@@ -350,6 +351,172 @@ describe("Schedule processing and reopening history (Req 123)", () => {
         const unknown = await agent.get(`${BASE}/students/00-00000`);
         expect(unknown.status).toBe(404);
         expect(unknown.body.error).toBe("Student not found");
+    });
+
+    const studentIds = (res: { body: { students: { studentId: string }[] } }) =>
+        res.body.students.map((row) => row.studentId);
+    const versions = (res: { body: { entries: { action: string; scheduleVersion: number }[] } }) =>
+        res.body.entries.map((entry) => [entry.action, entry.scheduleVersion]);
+
+    it("shows each student's most recent matching entry (Req 124)", async () => {
+        const agent = await login(COORDINATOR);
+
+        // The coordinator's reopening is older than the student's latest entry.
+        const byStaff = await agent.get(BASE).query({ search: "mona" });
+        expect(byStaff.body.students[0]).toMatchObject({
+            studentId: "64-00001",
+            entryCount: 1,
+            latest: { action: "Reopened", scheduleVersion: 2, staffFullName: "Mona Coordinator" },
+        });
+
+        const reopened = await agent.get(BASE).query({ action: "Reopened" });
+        expect(studentIds(reopened)).toEqual(["64-00001"]);
+        expect(reopened.body.students[0].latest.action).toBe("Reopened");
+        expect(reopened.body.pagination.total).toBe(1);
+
+        const processed = await agent.get(BASE).query({ action: "Processed" });
+        expect(studentIds(processed)).toEqual(["64-00001", "61-09310"]);
+        expect(processed.body.students[0]).toMatchObject({
+            entryCount: 2,
+            latest: { action: "Processed", scheduleVersion: 2 },
+        });
+    });
+
+    it("filters the list by a date range that includes both days (Req 124)", async () => {
+        const agent = await login(COORDINATOR);
+        // 64-00001 has entries on 1, 5 and 10 Nov; 61-09310 on 3 Nov.
+
+        const oneDay = await agent.get(BASE).query({ from: "2026-11-03", to: "2026-11-03" });
+        expect(studentIds(oneDay)).toEqual(["61-09310"]);
+
+        const fromOnly = await agent.get(BASE).query({ from: "2026-11-04" });
+        expect(studentIds(fromOnly)).toEqual(["64-00001"]);
+        expect(fromOnly.body.students[0].entryCount).toBe(2);
+
+        const toOnly = await agent.get(BASE).query({ to: "2026-11-04" });
+        expect(studentIds(toOnly)).toEqual(["61-09310", "64-00001"]);
+        expect(toOnly.body.students[1].latest.scheduleVersion).toBe(1);
+
+        const combined = await agent
+            .get(BASE)
+            .query({ from: "2026-11-05", to: "2026-11-05", action: "Reopened", search: "youssef" });
+        expect(studentIds(combined)).toEqual(["64-00001"]);
+
+        const none = await agent.get(BASE).query({ from: "2026-12-01" });
+        expect(none.body.students).toEqual([]);
+        expect(none.body.pagination.total).toBe(0);
+    });
+
+    it("filters a student's versions by action and date range (Req 124)", async () => {
+        const agent = await login(ADMIN);
+        const path = `${BASE}/students/64-00001`;
+
+        expect(versions(await agent.get(path).query({ action: "Processed" }))).toEqual([
+            ["Processed", 2],
+            ["Processed", 1],
+        ]);
+        expect(versions(await agent.get(path).query({ action: "Reopened" }))).toEqual([
+            ["Reopened", 2],
+        ]);
+        expect(
+            versions(await agent.get(path).query({ from: "2026-11-05", to: "2026-11-10" })),
+        ).toEqual([
+            ["Processed", 2],
+            ["Reopened", 2],
+        ]);
+
+        const narrowed = await agent.get(path).query({ action: "Processed", search: "v1" });
+        expect(versions(narrowed)).toEqual([["Processed", 1]]);
+        // Still the student's newest entry, although the filter hides it.
+        expect(narrowed.body.latestEntryId).not.toBe(narrowed.body.entries[0].id);
+    });
+
+    it("rejects an unknown action, a malformed date and a reversed range", async () => {
+        const agent = await login(COORDINATOR);
+        const invalid = [
+            { action: "Deleted" },
+            { from: "16-11-2026" },
+            { to: "yesterday" },
+            { from: "2026-11-10", to: "2026-11-01" },
+        ];
+
+        for (const path of [BASE, `${BASE}/students/64-00001`, `${BASE}/export`]) {
+            for (const query of invalid) {
+                expect((await agent.get(path).query(query)).status).toBe(400);
+            }
+        }
+        expect((await agent.get(`${BASE}/export`).query({ timeZone: "Mars/Olympus" })).status).toBe(
+            400,
+        );
+    });
+
+    it("exports every matching entry, one line per action (Req 126)", async () => {
+        const all = await loadHistoryExport({ search: "" });
+        expect(all?.total).toBe(4);
+        expect(all?.rows.map((row) => [row.studentId, row.action, row.scheduleVersion])).toEqual([
+            ["64-00001", "Processed", 2],
+            ["64-00001", "Reopened", 2],
+            ["61-09310", "Processed", 1],
+            ["64-00001", "Processed", 1],
+        ]);
+        expect(all?.rows[1]).toMatchObject({
+            studentName: "Youssef Ali",
+            staffFullName: "Mona Coordinator",
+            staffEmail: COORDINATOR,
+            staffRole: "Coordinator",
+            reason: "Wrong lab (group 2).",
+        });
+        expect(all?.rows[0]?.reason).toBeNull();
+
+        // The same search and filters as the list.
+        const filtered = await loadHistoryExport({
+            search: "ahmed",
+            action: "Processed",
+            from: "2026-11-02",
+        });
+        expect(filtered?.total).toBe(1);
+        expect(filtered?.rows.map((row) => [row.studentId, row.scheduleVersion])).toEqual([
+            ["64-00001", 2],
+        ]);
+
+        // One student's versions, with the version search.
+        const oneStudent = await loadHistoryExport({ search: "mona", studentId: "64-00001" });
+        expect(oneStudent?.rows.map((row) => row.action)).toEqual(["Reopened"]);
+        expect(oneStudent?.rows[0]?.studentName).toBe("Youssef Ali");
+
+        expect(await loadHistoryExport({ search: "", studentId: "00-00000" })).toBeNull();
+    });
+
+    it("downloads the export as a PDF for Coordinators and Administrators only", async () => {
+        const path = `${BASE}/export`;
+        expect((await request(app).get(path)).status).toBe(401);
+        expect((await (await login(ADVISOR)).get(path)).status).toBe(403);
+        expect((await (await login(STUDENT)).get(path)).status).toBe(403);
+
+        for (const email of [COORDINATOR, ADMIN]) {
+            const res = await (await login(email))
+                .get(path)
+                .query({ action: "Reopened", timeZone: "Africa/Cairo" })
+                .responseType("blob");
+            expect(res.status).toBe(200);
+            expect(res.headers["content-type"]).toBe("application/pdf");
+            expect(res.headers["content-disposition"]).toMatch(
+                /^attachment; filename="schedule-history-\d{4}-\d{2}-\d{2}\.pdf"$/,
+            );
+            expect((res.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+        }
+
+        const agent = await login(COORDINATOR);
+        const oneStudent = await agent.get(path).query({ studentId: "64-00001" }).responseType("blob");
+        expect(oneStudent.status).toBe(200);
+        expect(oneStudent.headers["content-disposition"]).toContain("schedule-history-64-00001-");
+
+        // Nothing matches: still a valid, empty report.
+        const empty = await agent.get(path).query({ from: "2026-12-01" }).responseType("blob");
+        expect(empty.status).toBe(200);
+        expect((empty.body as Buffer).subarray(0, 5).toString()).toBe("%PDF-");
+
+        expect((await agent.get(path).query({ studentId: "00-00000" })).status).toBe(404);
     });
 
     it("records a copy of the schedule when a processed schedule is reopened", async () => {
