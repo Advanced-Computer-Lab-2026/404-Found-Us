@@ -18,6 +18,7 @@ import { IconArrowUpRight, IconDownload, IconRefresh } from "@tabler/icons-react
 import {
     getPayments,
     downloadPaymentDocument,
+    cancelPendingPayment,
     reconcilePayments,
     settleExtraHours,
     retryPaymentActivation,
@@ -52,6 +53,7 @@ export function ExtraHoursPaymentsPanel({ onSettled }: { onSettled: () => void }
     const [method, setMethod] = useState("Wallet");
     const [confirmed, setConfirmed] = useState(false);
     const [saving, setSaving] = useState(false);
+    const [cancelNotice, setCancelNotice] = useState<string | null>(null);
     const [actionError, setActionError] = useState<string | null>(null);
     const [activating, setActivating] = useState<string | null>(null);
     const [downloading, setDownloading] = useState<string | null>(null);
@@ -69,10 +71,31 @@ export function ExtraHoursPaymentsPanel({ onSettled }: { onSettled: () => void }
         data?.requests.some((request) => request.settlementStatus === "Pending"),
     );
 
+    // Stripe's cancel link: the student left checkout without paying. Expire the open session so
+    // the attempt shows as Cancelled and the request can be paid again.
+    useEffect(() => {
+        if (new URLSearchParams(window.location.search).get("paymentReturn") !== "cancelled") return;
+        window.history.replaceState(null, "", window.location.pathname);
+        cancelPendingPayment()
+            .then((result) =>
+                setCancelNotice(
+                    result.paid
+                        ? "Your payment had already gone through, so it was recorded as paid."
+                        : "Payment cancelled. You can choose a payment option and try again.",
+                ),
+            )
+            .catch(() =>
+                setCancelNotice(
+                    "You left Stripe without paying. If a payment is still pending it will expire shortly; you can then try again.",
+                ),
+            )
+            .finally(() => setRefresh((value) => value + 1));
+    }, []);
+
     useEffect(() => {
         let cancelled = false;
         const shouldReconcile =
-            pending || new URLSearchParams(window.location.search).has("paymentReturn");
+            pending || new URLSearchParams(window.location.search).get("paymentReturn") === "1";
         (shouldReconcile ? reconcilePayments().catch(() => null) : Promise.resolve(null))
             .then(() => getPayments(page))
             .then((result) => {
@@ -158,7 +181,12 @@ export function ExtraHoursPaymentsPanel({ onSettled }: { onSettled: () => void }
     const gatewayLocked = Boolean(selected && data?.openGatewayRequestIds.includes(selected._id));
     return (
         <Stack gap={20}>
-            {new URLSearchParams(window.location.search).get("paymentReturn") && (
+            {cancelNotice && (
+                <Alert color="yellow" role="status">
+                    {cancelNotice}
+                </Alert>
+            )}
+            {new URLSearchParams(window.location.search).get("paymentReturn") === "1" && (
                 <Alert color="blue">
                     You have returned from Stripe. Payment is confirmed only after its verified
                     server callback or backend payment inquiry confirms it. This page refreshes

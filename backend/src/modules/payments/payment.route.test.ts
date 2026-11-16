@@ -42,6 +42,7 @@ describe("extra-hours settlement", () => {
     const WEBHOOK_SECRET = "whsec_fixture";
     let createMock: ReturnType<typeof vi.spyOn>;
     let retrieveMock: ReturnType<typeof vi.spyOn>;
+    let expireMock: ReturnType<typeof vi.spyOn>;
     let stripeSessions = 0;
 
     beforeAll(async () => {
@@ -119,6 +120,7 @@ describe("extra-hours settlement", () => {
     beforeEach(() => {
         createMock?.mockRestore();
         retrieveMock?.mockRestore();
+        expireMock?.mockRestore();
         createMock = vi
             .spyOn(getStripe().checkout.sessions, "create")
             .mockImplementation((async () => {
@@ -126,10 +128,12 @@ describe("extra-hours settlement", () => {
                 return { id, url: `https://checkout.stripe.com/c/pay/${id}` };
             }) as never);
         retrieveMock = vi.spyOn(getStripe().checkout.sessions, "retrieve");
+        expireMock = vi.spyOn(getStripe().checkout.sessions, "expire");
     });
     afterAll(async () => {
         createMock?.mockRestore();
         retrieveMock?.mockRestore();
+        expireMock?.mockRestore();
         if (replSet) await stopTestServer(replSet);
     });
 
@@ -656,6 +660,41 @@ describe("extra-hours settlement", () => {
             );
         },
     );
+    it("cancels an abandoned checkout on the Stripe cancel return so the request can be paid again", async () => {
+        const f = await fixture();
+        await f.agent.post(f.path).send({ method: "Stripe" }).expect(200);
+        const sent = createMock.mock.calls[0]![0] as Stripe.Checkout.SessionCreateParams;
+        expect(sent.cancel_url).toContain("paymentReturn=cancelled");
+        expect(sent.success_url).not.toBe(sent.cancel_url);
+        const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+        expireMock.mockResolvedValue(stripeSession(payment!.gatewayOrderId!, "expired") as never);
+        await request(app).post("/api/payments/cancel-pending").expect(401);
+        const other = await fixture();
+        expect((await other.agent.post("/api/payments/cancel-pending").expect(200)).body).toEqual({
+            cancelled: false,
+        });
+        const response = await f.agent.post("/api/payments/cancel-pending").expect(200);
+        expect(response.body).toMatchObject({ cancelled: true, paid: false });
+        expect(expireMock).toHaveBeenCalledWith(payment!.gatewayOrderId);
+        expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Cancelled");
+        expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(4);
+        // The late expired webhook is a no-op, and the request is payable again.
+        await settle(payment!.gatewayOrderId!, "Cancelled").expect(200);
+        expect(await PaymentCallbackEvent.countDocuments({ payment: payment!._id })).toBe(1);
+        await f.agent.post(f.path).send({ method: "Stripe" }).expect(200);
+        expect(createMock).toHaveBeenCalledTimes(2);
+    });
+    it("settles as paid, not cancelled, when the checkout was paid before the cancel return", async () => {
+        const f = await fixture();
+        await f.agent.post(f.path).send({ method: "Stripe" }).expect(200);
+        const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+        expireMock.mockRejectedValue(new Error("This Checkout Session is already complete"));
+        retrieveMock.mockResolvedValue(stripeSession(payment!.gatewayOrderId!, "paid") as never);
+        const response = await f.agent.post("/api/payments/cancel-pending").expect(200);
+        expect(response.body).toMatchObject({ cancelled: false, paid: true });
+        expect((await PaymentRecord.findById(payment!._id))?.status).toBe("Paid");
+        expect((await AdvisingSchedule.findById(f.draft._id))?.additionalCourses).toHaveLength(5);
+    });
     it("requires an actual next installment and confirmation before deferral", async () => {
         const f = await fixture();
         await f.agent.post(f.path).send({ method: "Deferred" }).expect(400);

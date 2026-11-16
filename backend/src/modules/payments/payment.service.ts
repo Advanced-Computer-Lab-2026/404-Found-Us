@@ -14,7 +14,13 @@ import {
     StudentInstallment,
     PaymentCallbackEvent,
 } from "./PaymentRecord.js";
-import { createStripeCheckout, StripeCreationError, stripeConfigured } from "./stripe.js";
+import {
+    createStripeCheckout,
+    getStripe,
+    sessionOutcome,
+    StripeCreationError,
+    stripeConfigured,
+} from "./stripe.js";
 import { checkExtraHours, priceLine } from "../advising_requests/extraHours.helpers.js";
 import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
 import { calculate } from "../advisors/Calculations.js";
@@ -498,4 +504,36 @@ export async function finishGatewayPayment(
             return;
         throw error;
     }
+}
+
+// The student came back from Stripe without paying (Checkout's cancel link). Expire the open
+// session so the attempt becomes Cancelled and the request can be paid again. If the session
+// was actually paid in the meantime, settle it as Paid instead of cancelling.
+export async function cancelPendingGatewayPayment(studentId: string) {
+    const payment = await PaymentRecord.findOne({
+        student: studentId,
+        method: "Stripe",
+        active: true,
+        status: "Pending",
+        gatewayOrderId: { $exists: true },
+    });
+    if (!payment?.gatewayOrderId) return { cancelled: false };
+    const stripe = getStripe();
+    let session;
+    try {
+        session = await stripe.checkout.sessions.expire(payment.gatewayOrderId);
+    } catch {
+        // Stripe refuses to expire a session that is already complete or expired: read its real state.
+        session = await stripe.checkout.sessions.retrieve(payment.gatewayOrderId);
+    }
+    const result = sessionOutcome(session);
+    if (result.pending)
+        throw new PaymentError(409, "Stripe has not confirmed this checkout yet. Try again shortly");
+    await finishGatewayPayment(
+        session.id,
+        result.transactionId,
+        payment.amountCents,
+        result.outcome,
+    );
+    return { cancelled: result.outcome === "Cancelled", paid: result.outcome === "Paid" };
 }

@@ -70,6 +70,10 @@ export interface PaymentsPage {
 }
 export const reconcilePayments = () =>
     apiRequest<{ checked: boolean; message?: string }>("/payments/reconcile", { method: "POST" });
+export const cancelPendingPayment = () =>
+    apiRequest<{ cancelled: boolean; paid?: boolean }>("/payments/cancel-pending", {
+        method: "POST",
+    });
 export const getPayments = (page = 1) =>
     apiRequest<PaymentsPage>(`/payments/me?page=${page}&pageSize=8`);
 export const retryPaymentActivation = (requestId: string) =>

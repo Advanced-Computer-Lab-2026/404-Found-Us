@@ -98,7 +98,8 @@ It prints `Your webhook signing secret is whsec_…`. That value must match `STR
 - The app creates a Stripe Checkout Session for the approved amount (taken from the server, never from the browser) and redirects to Stripe.
 - Stripe calls `POST /api/payments/webhook`. The body is verified with the webhook secret, then the payment is marked Paid and the approved courses are added to the student's draft.
 - If a webhook is missed (for example `stripe listen` was not running), the page's payment-status refresh (`POST /api/payments/reconcile`) asks Stripe for the session and settles from the real state. Redirect parameters are never trusted.
-- An abandoned checkout stays `Pending` until the Stripe session expires (30 minutes), then becomes `Cancelled`. A failed or cancelled payment can be retried from the page.
+- Stripe's **back** link returns to `/wallet?paymentReturn=cancelled`. The page calls `POST /api/payments/cancel-pending`, which expires the open Checkout Session, marks the attempt `Cancelled` and makes the request payable again. If the session was paid in the meantime it is settled as Paid instead. A closed tab (no return) stays `Pending` until the session expires after 30 minutes, then becomes `Cancelled`.
+- A card decline stays on Stripe's page; it is recorded only if the session later expires. A failed or cancelled payment can be retried from the page.
 
 ### Test cards
 
@@ -110,7 +111,7 @@ Use any future expiry date, any 3-digit CVC and any postal code.
 | `4000 0000 0000 0002` | Declined on purpose: Stripe shows "card declined" and you stay on its page |
 | `4000 0000 0000 9995` | Declined on purpose: insufficient funds |
 
-The two decline cards are meant to fail on Stripe's side. The payment stays `Pending` in the app, with no money taken, until you retry with a working card or the session expires.
+The two decline cards are meant to fail on Stripe's side. The payment stays `Pending` in the app, with no money taken, until you retry with a working card, click Stripe's back link, or the session expires.
 
 More cards are listed in the [Stripe testing docs](https://docs.stripe.com/testing).
 

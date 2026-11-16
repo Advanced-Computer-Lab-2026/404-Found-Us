@@ -51,7 +51,7 @@ export async function createStripeCheckout(input: {
                 ],
                 expires_at: Math.floor(Date.now() / 1000) + 30 * 60,
                 success_url: `${base}/wallet?paymentReturn=1`,
-                cancel_url: `${base}/wallet?paymentReturn=1`,
+                cancel_url: `${base}/wallet?paymentReturn=cancelled`,
             },
             { idempotencyKey: `checkout-${input.reference}` },
         );

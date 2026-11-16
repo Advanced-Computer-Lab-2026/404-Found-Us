@@ -8,6 +8,7 @@ import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { PaymentRecord, DeferredCharge, StudentInstallment } from "./PaymentRecord.js";
 import {
     PaymentError,
+    cancelPendingGatewayPayment,
     finishGatewayPayment,
     settleWithoutGateway,
     startGatewayPayment,
@@ -174,6 +175,14 @@ paymentRouter.get("/me", async (req, res, next) => {
 paymentRouter.post("/reconcile", async (req, res, next) => {
     try {
         res.json(await reconcileStudentPayment(String(req.user!._id)));
+    } catch (error) {
+        next(error);
+    }
+});
+
+paymentRouter.post("/cancel-pending", async (req, res, next) => {
+    try {
+        res.json(await cancelPendingGatewayPayment(String(req.user!._id)));
     } catch (error) {
         next(error);
     }
