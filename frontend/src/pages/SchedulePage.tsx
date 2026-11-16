@@ -158,7 +158,7 @@ function CreditHoursCard() {
 
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p={24}
             h="100%"
@@ -685,7 +685,7 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                                 }}
                                 style={{
                                     textAlign: "left",
-                                    background: "white",
+                                    background: "var(--app-surface)",
                                     border: "1px solid var(--mantine-color-gray-2)",
                                     borderRadius: 16,
                                     padding: 16,

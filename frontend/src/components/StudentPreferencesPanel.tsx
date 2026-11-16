@@ -98,7 +98,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
 
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p={20}
             withBorder
@@ -186,7 +186,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                     ))}
 
                 {!loading && !error && preferences?.notes && (
-                    <Stack gap={4} p="12px 14px" bg="gray.0" style={{ borderRadius: 16 }}>
+                    <Stack gap={4} p="12px 14px" bg="var(--paper-cool)" style={{ borderRadius: 16 }}>
                         <Text fz={12} c="dimmed">
                             Note from student
                         </Text>

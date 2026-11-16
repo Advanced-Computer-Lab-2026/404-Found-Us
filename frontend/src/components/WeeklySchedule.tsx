@@ -174,10 +174,10 @@ export function WeeklyScheduleGrid({
                                 h={height}
                                 style={{
                                     background: day.isDayOff
-                                        ? "var(--mantine-color-gray-0)"
-                                        : "white",
-                                    borderLeft: "1px solid var(--mantine-color-gray-2)",
-                                    borderTop: "1px solid var(--mantine-color-gray-2)",
+                                        ? "var(--paper-cool)"
+                                        : "var(--app-surface)",
+                                    borderLeft: "1px solid var(--app-border)",
+                                    borderTop: "1px solid var(--app-border)",
                                     borderRadius: 12,
                                 }}
                             >

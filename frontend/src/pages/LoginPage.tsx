@@ -136,7 +136,7 @@ export function LoginPage() {
                             gap={10}
                             align="flex-start"
                             wrap="nowrap"
-                            bg="gray.0"
+                            bg="var(--paper-cool)"
                             p={12}
                             style={{ borderRadius: 12 }}
                         >

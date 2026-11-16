@@ -21,6 +21,7 @@ import {
     Center,
     Tooltip,
     Pagination,
+    Modal,
 } from "@mantine/core";
 
 import {
@@ -62,6 +63,7 @@ export default function OfferingDetailsPage() {
 
     const [publishLoading, setPublishLoading] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const [deleteOpened, setDeleteOpened] = useState(false);
     const [slotsPage, setSlotsPage] = useState(1);
 
     const fetchOffering = useCallback(async () => {
@@ -91,7 +93,8 @@ export default function OfferingDetailsPage() {
     }, [id]);
 
     useEffect(() => {
-        void fetchOffering();
+        const timer = window.setTimeout(() => void fetchOffering(), 0);
+        return () => window.clearTimeout(timer);
     }, [fetchOffering]);
 
     const handlePublishToggle = async (value: boolean) => {
@@ -118,6 +121,7 @@ export default function OfferingDetailsPage() {
 
         try {
             await deleteOffering(id);
+            setDeleteOpened(false);
             navigate("/course-offerings");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to delete offering");
@@ -218,11 +222,7 @@ export default function OfferingDetailsPage() {
                         w={160}
                         leftSection={<IconTrash size={16} />}
                         loading={deleteLoading}
-                        onClick={() => {
-                            if (confirm("Are you sure you want to delete this course offering?")) {
-                                void handleDelete();
-                            }
-                        }}
+                        onClick={() => setDeleteOpened(true)}
                     >
                         Delete
                     </Button>
@@ -543,6 +543,32 @@ export default function OfferingDetailsPage() {
                     )}
                 </Stack>
             </Paper>
+
+            <Modal
+                opened={deleteOpened}
+                onClose={() => !deleteLoading && setDeleteOpened(false)}
+                title="Delete this course offering?"
+                closeOnClickOutside={!deleteLoading}
+                closeOnEscape={!deleteLoading}
+            >
+                <Stack gap="lg">
+                    <Text size="sm">
+                        This removes the offering and its scheduled slots. This action cannot be undone.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button
+                            variant="default"
+                            disabled={deleteLoading}
+                            onClick={() => setDeleteOpened(false)}
+                        >
+                            Keep offering
+                        </Button>
+                        <Button color="red" loading={deleteLoading} onClick={() => void handleDelete()}>
+                            Delete offering
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
         </Stack>
     );

@@ -5,16 +5,12 @@ import {
     Avatar,
     Box,
     Burger,
-    Button,
-    Collapse,
-    Divider,
-    Flex,
+    Drawer,
     Group,
     Indicator,
     Menu,
-    SimpleGrid,
+    ScrollArea,
     Text,
-    ThemeIcon,
     Tooltip,
     UnstyledButton,
 } from "@mantine/core";
@@ -25,13 +21,14 @@ import {
     IconCalendar,
     IconCalendarShare,
     IconCertificate,
-    IconChevronDown,
-    IconDots,
+    IconChevronRight,
+    IconDeviceDesktop,
     IconLayoutDashboard,
     IconList,
     IconLogout,
+    IconMoon,
     IconPalette,
-    IconSettings,
+    IconSun,
     IconTemplate,
     IconUser,
     IconUserCheck,
@@ -45,6 +42,7 @@ import {
     PALETTES,
     useThemePreferences,
     type PaletteId,
+    type ThemeMode,
 } from "../context/ThemePreferencesContext.tsx";
 import { pageHeaderMeta } from "./pageHeaderMeta.ts";
 
@@ -54,107 +52,81 @@ interface NavItem {
     icon: ComponentType<{ size?: number }>;
 }
 
-const COMMON_STUDENT_ITEMS: NavItem[] = [
-    { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
-    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
-    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Academic History", to: "/academic-history", icon: IconBook },
+interface NavGroup {
+    label: string;
+    items: NavItem[];
+}
+
+const item = (label: string, to: string, icon: NavItem["icon"]): NavItem => ({ label, to, icon });
+
+const studentCore = [
+    item("My schedule", "/schedule", IconCalendar),
+    item("Academic history", "/academic-history", IconBook),
+    item("Calendar sync", "/calendar-integration", IconCalendarShare),
 ];
 
-const NORMAL_STUDENT_ITEMS: NavItem[] = [
-    ...COMMON_STUDENT_ITEMS,
-    { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
-    { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
-];
-
-const ADVISING_STUDENT_ITEMS: NavItem[] = [
-    ...COMMON_STUDENT_ITEMS,
-    { label: "Transcript", to: "/transcript", icon: IconCertificate },
-    { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
-    { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
-];
-
-const ADMIN_ITEMS: NavItem[] = [
-    { label: "Term Management", to: "/academicterm", icon: IconCalendar },
-    { label: "Course Catalogue", to: "/courses", icon: IconBook },
-    { label: "Student Directory", to: "/students", icon: IconList },
-    { label: "User Management", to: "/user-management", icon: IconUsers },
-    { label: "Course Offerings", to: "/course-offerings", icon: IconBook },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-];
-
-const ADVISOR_ITEMS: NavItem[] = [
-    { label: "Advising students", to: "/advising-students", icon: IconUsers },
-    { label: "Graduation plans", to: "/graduation-plans", icon: IconList },
-    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconCertificate },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
-    { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
-
-const COORDINATOR_ITEMS: NavItem[] = [
-    { label: "Advisors", to: "/advisors", icon: IconUsers },
-    { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
-    { label: "Student Directory", to: "/students", icon: IconList },
-    { label: "Graduation plan reviews", to: "/graduation-plans", icon: IconCertificate },
-    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
-    { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
-    { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
-    { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
-];
-
-const PRIMARY_ITEM_COUNT = 6;
+const roleGroups = (role?: string): NavGroup[] => {
+    if (role === "Administrator") {
+        return [
+            { label: "University records", items: [item("Students", "/students", IconUsers), item("Users", "/user-management", IconUserCheck), item("Academic terms", "/academicterm", IconCalendar)] },
+            { label: "Academic structure", items: [item("Course catalogue", "/courses", IconBook), item("Course offerings", "/course-offerings", IconList), item("Schedules", "/schedule", IconCalendar)] },
+            { label: "Oversight", items: [item("Activity history", "/advising-history", IconCertificate), item("Notifications", "/notifications", IconBell)] },
+        ];
+    }
+    if (role === "Coordinator") {
+        return [
+            { label: "Today's work", items: [item("Pending work", "/pending-work", IconLayoutDashboard), item("Students", "/students", IconUsers), item("Schedules", "/schedule", IconCalendar)] },
+            { label: "Advising operations", items: [item("Advisors", "/advisors", IconUserCheck), item("Assign advisors", "/advisor-assignments", IconUserPlus), item("Schedule templates", "/schedule-templates", IconTemplate), item("Slot changes", "/slot-change-review", IconArrowsLeftRight), item("Swap requests", "/swap-requests", IconArrowsLeftRight)] },
+            { label: "Completion", items: [item("Graduation plans", "/graduation-plans", IconCertificate), item("Exit exams", "/exit-exam-requests", IconBook), item("Activity history", "/advising-history", IconList), item("Notifications", "/notifications", IconBell)] },
+        ];
+    }
+    if (role === "Advisor") {
+        return [
+            { label: "Student work", items: [item("Advising students", "/advising-students", IconUsers), item("Schedules", "/schedule", IconCalendar), item("Slot changes", "/slot-change-review", IconArrowsLeftRight)] },
+            { label: "Completion", items: [item("Graduation plans", "/graduation-plans", IconCertificate), item("Exit exams", "/exit-exam-requests", IconBook), item("Activity history", "/advising-history", IconList)] },
+            { label: "Updates", items: [item("Swap requests", "/swap-requests", IconArrowsLeftRight), item("Notifications", "/notifications", IconBell)] },
+        ];
+    }
+    if (role === "Advising Student") {
+        return [
+            { label: "My studies", items: studentCore },
+            { label: "Advising", items: [item("My advisor", "/my-advisor", IconUserCheck), item("Transcript", "/transcript", IconCertificate), item("Slot-change requests", "/slot-change-requests", IconArrowsLeftRight)] },
+            { label: "Account", items: [item("Wallet & payments", "/wallet", IconWallet), item("Notifications", "/notifications", IconBell)] },
+        ];
+    }
+    return [
+        {
+            label: "My studies",
+            items: [
+                item("My schedule", "/schedule", IconCalendar),
+                item("Calendar sync", "/calendar-integration", IconCalendarShare),
+            ],
+        },
+        { label: "Schedule changes", items: [item("Request a swap", "/swap-schedule", IconArrowsLeftRight), item("Available swaps", "/available-swaps", IconList), item("My swap requests", "/my-swap-requests", IconArrowsLeftRight)] },
+        { label: "Account", items: [item("Notifications", "/notifications", IconBell)] },
+    ];
+};
 
 function initials(fullName: string): string {
-    return fullName
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join("");
+    return fullName.trim().split(/\s+/).slice(0, 2).map((part) => part[0]?.toUpperCase()).join("");
 }
 
 function isActivePath(pathname: string, destination: string): boolean {
     return pathname === destination || pathname.startsWith(`${destination}/`);
 }
 
-function roleItems(role: string | undefined): NavItem[] {
-    if (role === "Advisor") return ADVISOR_ITEMS;
-    if (role === "Coordinator") return COORDINATOR_ITEMS;
-    if (role === "Administrator") return ADMIN_ITEMS;
-    if (role === "Advising Student") return ADVISING_STUDENT_ITEMS;
-    if (role === "Normal Student") return NORMAL_STUDENT_ITEMS;
-    return COMMON_STUDENT_ITEMS;
-}
-
 export function TopNavigation() {
     const location = useLocation();
     const navigate = useNavigate();
     const { user, logout } = useAuth();
-    const { palette, setPalette, reset } = useThemePreferences();
+    const { palette, mode, setPalette, setMode, reset } = useThemePreferences();
     const [mobileOpened, setMobileOpened] = useState(false);
-    const [themeMenuOpen, setThemeMenuOpen] = useState(false);
     const [hasUnread, setHasUnread] = useState(false);
-
-    const items = roleItems(user?.role);
-    const pageHeader = pageHeaderMeta(location.pathname, user?.role);
-    const PageIcon = pageHeader.icon;
-    const primaryItems = items.slice(0, PRIMARY_ITEM_COUNT);
-    const overflowItems = items.slice(PRIMARY_ITEM_COUNT);
+    const groups = roleGroups(user?.role);
+    const currentPage = pageHeaderMeta(location.pathname, user?.role);
 
     useEffect(() => {
-        listNotifications()
-            .then((response) => setHasUnread(response.notifications.some((item) => !item.isRead)))
-            .catch(() => undefined);
+        listNotifications().then((response) => setHasUnread(response.notifications.some((entry) => !entry.isRead))).catch(() => undefined);
     }, []);
 
     function go(to: string) {
@@ -167,249 +139,90 @@ export function TopNavigation() {
         navigate("/login");
     }
 
-    const navButton = (item: NavItem, compact = false) => {
-        const Icon = item.icon;
-        const active = isActivePath(location.pathname, item.to);
-        return (
-            <UnstyledButton
-                key={item.to}
-                className={`top-nav-link ${active ? "is-active" : ""} ${compact ? "is-compact" : ""}`}
-                onClick={() => go(item.to)}
-                aria-current={active ? "page" : undefined}
-            >
-                <Icon size={compact ? 20 : 21} />
-                <span>{item.label}</span>
-            </UnstyledButton>
-        );
-    };
+    const nav = (
+        <>
+            <button type="button" className="registrar-brand" onClick={() => go("/profile")}>
+                <span className="registrar-mark" aria-hidden="true">404</span>
+                <span><strong>Found Us</strong><small>University system</small></span>
+            </button>
+            <ScrollArea className="side-nav-scroll" type="auto" scrollbarSize={6}>
+                <nav className="side-nav" aria-label="Primary navigation">
+                    {groups.map((group) => (
+                        <section key={group.label} className="side-nav-group">
+                            <Text component="div" className="side-nav-label">{group.label}</Text>
+                            {group.items.map((entry) => {
+                                const Icon = entry.icon;
+                                const active = isActivePath(location.pathname, entry.to);
+                                return (
+                                    <UnstyledButton key={entry.to} className={`side-nav-link ${active ? "is-active" : ""}`} onClick={() => go(entry.to)} aria-current={active ? "page" : undefined}>
+                                        <Icon size={19} /><span>{entry.label}</span>
+                                        {entry.to === "/notifications" && hasUnread && <span className="side-nav-unread" aria-label="Unread notifications" />}
+                                    </UnstyledButton>
+                                );
+                            })}
+                        </section>
+                    ))}
+                </nav>
+            </ScrollArea>
+            <div className="side-nav-footer">
+                {user && (
+                    <Menu position="top-start" width={268} shadow="lg" radius="md">
+                        <Menu.Target>
+                            <UnstyledButton className="side-account" aria-label="Open account menu">
+                                <Avatar size={38} color="brand" radius="sm">{initials(user.fullName)}</Avatar>
+                                <span className="side-account-copy"><strong>{user.fullName}</strong><small>{user.role}</small></span>
+                                <IconChevronRight size={16} />
+                            </UnstyledButton>
+                        </Menu.Target>
+                        <Menu.Dropdown p="sm">
+                            <Menu.Label>Appearance</Menu.Label>
+                            <div className="mode-control" role="radiogroup" aria-label="Color mode">
+                                {([["light", IconSun, "Light"], ["dark", IconMoon, "Dark"], ["auto", IconDeviceDesktop, "Auto"]] as const).map(([value, Icon, label]) => (
+                                    <button key={value} type="button" className={mode === value ? "is-active" : ""} role="radio" aria-checked={mode === value} onClick={() => setMode(value as ThemeMode)}>
+                                        <Icon size={15} />{label}
+                                    </button>
+                                ))}
+                            </div>
+                            <Menu.Label mt="md">Accent</Menu.Label>
+                            <div className="palette-grid" role="radiogroup" aria-label="Accent color">
+                                {PALETTES.map(([id, label]) => (
+                                    <button key={id} type="button" role="radio" aria-checked={palette === id} aria-label={`${label} accent`} className={`palette-swatch ${palette === id ? "is-selected" : ""}`} style={{ "--swatch": `var(--palette-${id})` } as CSSProperties} onClick={() => setPalette(id as PaletteId)}>
+                                        <span /><Text size="xs">{label}</Text>
+                                    </button>
+                                ))}
+                            </div>
+                            <Menu.Divider />
+                            <Menu.Item leftSection={<IconUser size={16} />} onClick={() => go("/profile")}>My profile</Menu.Item>
+                            <Menu.Item leftSection={<IconPalette size={16} />} onClick={reset}>Reset appearance</Menu.Item>
+                            <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => void handleLogout()}>Log out</Menu.Item>
+                        </Menu.Dropdown>
+                    </Menu>
+                )}
+            </div>
+        </>
+    );
 
     return (
-        <Box component="header" className="top-navigation print-hidden">
-            <Box className="top-nav-inner">
-                <Flex
-                    className="top-nav-main"
-                    align="center"
-                    gap={{ base: 10, lg: 18 }}
-                    wrap="nowrap"
-                >
-                    <Group className="top-nav-page-header" gap={14} wrap="nowrap">
-                        <ThemeIcon size={54} radius={14} color="brand" variant="light">
-                            <PageIcon size={27} />
-                        </ThemeIcon>
-                        <Box className="top-nav-page-copy">
-                            <Text className="top-nav-page-section">{pageHeader.section}</Text>
-                            <Text className="top-nav-page-title" truncate>
-                                {pageHeader.title}
-                            </Text>
-                            <Text className="top-nav-page-subtitle" visibleFrom="sm" truncate>
-                                {pageHeader.subtitle}
-                            </Text>
-                        </Box>
-                    </Group>
-
-                    <Box style={{ flex: 1 }} />
-
-                    <Group gap={4} wrap="nowrap">
-                        <Menu
-                            shadow="lg"
-                            width={themeMenuOpen ? 272 : 190}
-                            position="bottom-end"
-                            closeOnItemClick={false}
-                            onChange={(opened) => {
-                                if (!opened) setThemeMenuOpen(false);
-                            }}
-                        >
-                            <Menu.Target>
-                                <Tooltip label="Settings">
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="gray"
-                                        size={44}
-                                        radius="xl"
-                                        aria-label="Settings"
-                                    >
-                                        <IconSettings size={22} />
-                                    </ActionIcon>
-                                </Tooltip>
-                            </Menu.Target>
-                            <Menu.Dropdown p="md">
-                                {!themeMenuOpen ? (
-                                    <Menu.Item
-                                        leftSection={<IconPalette size={16} />}
-                                        onClick={() => setThemeMenuOpen(true)}
-                                    >
-                                        Change theme
-                                    </Menu.Item>
-                                ) : (
-                                    <>
-                                        <Text size="sm" fw={700} mb="sm">
-                                            Choose a color theme
-                                        </Text>
-                                        <div
-                                            className="palette-grid"
-                                            role="radiogroup"
-                                            aria-label="Color theme"
-                                        >
-                                            {PALETTES.map(([id, label]) => (
-                                                <button
-                                                    key={id}
-                                                    type="button"
-                                                    role="radio"
-                                                    aria-checked={palette === id}
-                                                    aria-label={`${label} theme`}
-                                                    className={`palette-swatch ${palette === id ? "is-selected" : ""}`}
-                                                    style={
-                                                        {
-                                                            "--swatch": `var(--palette-${id})`,
-                                                        } as CSSProperties
-                                                    }
-                                                    onClick={() => setPalette(id as PaletteId)}
-                                                >
-                                                    <span />
-                                                    <Text size="xs">{label}</Text>
-                                                </button>
-                                            ))}
-                                        </div>
-                                        <Button
-                                            variant="subtle"
-                                            size="compact-sm"
-                                            mt="sm"
-                                            px={0}
-                                            onClick={reset}
-                                        >
-                                            Reset to default
-                                        </Button>
-                                    </>
-                                )}
-                            </Menu.Dropdown>
-                        </Menu>
-
-                        <Indicator disabled={!hasUnread} size={8} offset={4} color="brand">
-                            <Tooltip label="Notifications">
-                                <ActionIcon
-                                    variant="subtle"
-                                    color="gray"
-                                    size={44}
-                                    radius="xl"
-                                    aria-label="Open notifications"
-                                    onClick={() => go("/notifications")}
-                                >
-                                    <IconBell size={23} />
-                                </ActionIcon>
-                            </Tooltip>
-                        </Indicator>
-
-                        {user && (
-                            <Menu shadow="lg" width={220} position="bottom-end" radius="lg">
-                                <Menu.Target>
-                                    <UnstyledButton
-                                        className="top-nav-account"
-                                        aria-label="Open user menu"
-                                    >
-                                        <Avatar radius="xl" color="brand" size={44}>
-                                            {initials(user.fullName)}
-                                        </Avatar>
-                                        <Box visibleFrom="md" className="top-nav-account-copy">
-                                            <Text fz={15} fw={650} lh={1.25} truncate>
-                                                {user.fullName}
-                                            </Text>
-                                            <Text fz={13} c="dimmed" lh={1.3}>
-                                                {user.role}
-                                            </Text>
-                                        </Box>
-                                        <IconChevronDown
-                                            className="top-nav-account-chevron"
-                                            size={15}
-                                        />
-                                    </UnstyledButton>
-                                </Menu.Target>
-                                <Menu.Dropdown p={8}>
-                                    <Box px="sm" py={6} hiddenFrom="md">
-                                        <Text fz={13} fw={650}>
-                                            {user.fullName}
-                                        </Text>
-                                        <Text fz={11} c="dimmed">
-                                            {user.role}
-                                        </Text>
-                                    </Box>
-                                    <Divider my={6} hiddenFrom="md" />
-                                    <Menu.Item
-                                        leftSection={<IconUser size={16} />}
-                                        onClick={() => go("/profile")}
-                                    >
-                                        My profile
-                                    </Menu.Item>
-                                    <Menu.Item
-                                        leftSection={<IconBell size={16} />}
-                                        onClick={() => go("/notifications")}
-                                    >
-                                        Notifications
-                                    </Menu.Item>
-                                    <Menu.Divider />
-                                    <Menu.Item
-                                        color="red"
-                                        leftSection={<IconLogout size={16} />}
-                                        onClick={() => void handleLogout()}
-                                    >
-                                        Log out
-                                    </Menu.Item>
-                                </Menu.Dropdown>
-                            </Menu>
-                        )}
-
+        <>
+            <Box component="aside" className="registrar-sidebar print-hidden" visibleFrom="md">{nav}</Box>
+            <Box component="header" className="mobile-app-bar print-hidden" hiddenFrom="md">
+                <Group justify="space-between" wrap="nowrap">
+                    <Group gap="sm" wrap="nowrap">
                         <Burger
-                            hiddenFrom="xl"
                             opened={mobileOpened}
-                            onClick={() => setMobileOpened((current) => !current)}
-                            size="md"
-                            color="var(--mantine-color-gray-7)"
+                            onClick={() => setMobileOpened((opened) => !opened)}
                             aria-label={mobileOpened ? "Close navigation" : "Open navigation"}
+                            color="white"
+                            size="sm"
                         />
+                        <div><Text className="mobile-app-title" truncate>{currentPage.title}</Text><Text className="mobile-app-section" truncate>{currentPage.section}</Text></div>
                     </Group>
-                </Flex>
-
-                <Group gap={6} wrap="nowrap" visibleFrom="xl" className="top-nav-desktop">
-                    {primaryItems.map((item) => navButton(item))}
-                    {overflowItems.length > 0 && (
-                        <Menu position="bottom-start" width={250} shadow="lg" radius="lg">
-                            <Menu.Target>
-                                <UnstyledButton
-                                    className={`top-nav-link ${overflowItems.some((item) => isActivePath(location.pathname, item.to)) ? "is-active" : ""}`}
-                                >
-                                    <IconDots size={21} />
-                                    <span>More</span>
-                                </UnstyledButton>
-                            </Menu.Target>
-                            <Menu.Dropdown p={8}>
-                                {overflowItems.map((item) => {
-                                    const Icon = item.icon;
-                                    return (
-                                        <Menu.Item
-                                            key={item.to}
-                                            leftSection={<Icon size={20} />}
-                                            onClick={() => go(item.to)}
-                                            className={
-                                                isActivePath(location.pathname, item.to)
-                                                    ? "top-nav-menu-active"
-                                                    : undefined
-                                            }
-                                        >
-                                            {item.label}
-                                        </Menu.Item>
-                                    );
-                                })}
-                            </Menu.Dropdown>
-                        </Menu>
-                    )}
+                    <Indicator disabled={!hasUnread} size={8} color="yellow" offset={3}>
+                        <Tooltip label="Notifications"><ActionIcon variant="subtle" color="white" aria-label="Open notifications" onClick={() => go("/notifications")}><IconBell size={21} /></ActionIcon></Tooltip>
+                    </Indicator>
                 </Group>
-
-                <Collapse expanded={mobileOpened} hiddenFrom="xl">
-                    <Divider my="md" />
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={6}>
-                        {items.map((item) => navButton(item, true))}
-                    </SimpleGrid>
-                </Collapse>
             </Box>
-        </Box>
+            <Drawer opened={mobileOpened} onClose={() => setMobileOpened(false)} size="min(88vw, 340px)" withCloseButton={false} classNames={{ content: "mobile-nav-drawer", body: "mobile-nav-body" }}>{nav}</Drawer>
+        </>
     );
 }

@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
     ActionIcon,
     Alert,
@@ -101,7 +101,7 @@ export function CourseCataloguePage() {
     const [importErrors, setImportErrors] = useState<ImportError[] | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
 
-    function fetchCourses() {
+    const fetchCourses = useCallback(() => {
         setLoading(true);
         return listCourses({
             search: search || undefined,
@@ -115,11 +115,12 @@ export function CourseCataloguePage() {
             })
             .catch((err) => setError(errorMessage(err, "Failed to load courses")))
             .finally(() => setLoading(false));
-    }
+    }, [facultyFilter, search, seasonFilter, typeFilter]);
 
     useEffect(() => {
-        void fetchCourses();
-    }, [search, facultyFilter, typeFilter, seasonFilter]);
+        const timer = window.setTimeout(() => void fetchCourses(), 0);
+        return () => window.clearTimeout(timer);
+    }, [fetchCourses]);
 
     function updateHours(
         field: "lectureHours" | "tutorialHours" | "labHours",
@@ -341,7 +342,7 @@ export function CourseCataloguePage() {
             </Flex>
 
             {/* Courses Table */}
-            <Box bg="white" p={20} style={{ borderRadius: 16 }}>
+            <Box bg="var(--app-surface)" p={20} style={{ borderRadius: 16 }}>
                 {loading && !courses ? (
                     <Center py={48}>
                         <Loader />

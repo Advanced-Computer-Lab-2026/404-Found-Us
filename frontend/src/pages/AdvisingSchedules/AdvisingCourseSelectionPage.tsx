@@ -201,11 +201,6 @@ export function AdvisingCourseSelectionPage({
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const [addingCourseId, setAddingCourseId] = useState<string | null>(null);
-    const [removingCourseId, setRemovingCourseId] = useState<string | null>(null);
-    const [addError, setAddError] = useState<string | null>(null);
-    const [additionalOptions, setAdditionalOptions] =
-        useState<EligibleAdditionalCoursesResponse | null>(null);
     const [courseOptions, setCourseOptions] = useState<{
         additional: EligibleAdditionalCoursesResponse;
         mandatory: MandatoryCourseCandidate[];
@@ -277,19 +272,23 @@ export function AdvisingCourseSelectionPage({
 
     useEffect(() => {
         let cancelled = false;
-        setCourseOptions(null);
-        setAdditionalError(null);
-
-        if (!loadedStudentId || !loadedTermId) {
-            setAdditionalLoading(false);
-            return;
-        }
-
-        const student = loadedStudentId;
-        const term = loadedTermId;
-        setAdditionalLoading(true);
 
         async function loadOptions() {
+            await Promise.resolve();
+            if (cancelled) return;
+
+            setCourseOptions(null);
+            setAdditionalError(null);
+
+            if (!loadedStudentId || !loadedTermId) {
+                setAdditionalLoading(false);
+                return;
+            }
+
+            const student = loadedStudentId;
+            const term = loadedTermId;
+            setAdditionalLoading(true);
+
             try {
                 const [additional, mandatory] = await Promise.all([
                     getEligibleAdditionalCourses(student, term),
@@ -513,7 +512,7 @@ export function AdvisingCourseSelectionPage({
     styles={{ title: { fontWeight: 600, fontSize: 20 } }}
 >
     <Stack gap="lg">
-        <Text size="sm" c="#667085" lh={1.6}>
+        <Text size="sm" c="dimmed" lh={1.6}>
             Your course selection has unsaved changes.
             Save your draft before leaving?
         </Text>
@@ -535,7 +534,7 @@ export function AdvisingCourseSelectionPage({
             <Button
                 variant="subtle"
                 color="red"
-                c="#d65b5b"
+                c="red.6"
                 size="sm"
                 radius="md"
                 disabled={savingDraft}
@@ -590,7 +589,7 @@ export function AdvisingCourseSelectionPage({
                 <Group justify="center" py={60}>
                     <Loader color="brand" />
 
-                    <Text size="sm" c="#667085">
+                    <Text size="sm" c="dimmed">
                         Loading advising schedule…
                     </Text>
                 </Group>
@@ -654,7 +653,7 @@ export function AdvisingCourseSelectionPage({
                         .advising-course-selection .available-course-scroll::-webkit-scrollbar-thumb,
                         .advising-course-selection .mandatory-course-list div:has(> table)::-webkit-scrollbar-thumb,
                         .advising-course-selection .selected-course-scroll::-webkit-scrollbar-thumb {
-                            background: #c4cdd9;
+                            background: var(--app-border);
                             border-radius: 8px;
                             min-height: 32px;
                         }
@@ -663,7 +662,7 @@ export function AdvisingCourseSelectionPage({
                             position: sticky;
                             top: 0;
                             z-index: 1;
-                            background: #f7f9fc;
+                            background: var(--paper-cool);
                         }
                         .advising-course-selection .mandatory-course-list th,
                         .advising-course-selection .mandatory-course-list td {
@@ -688,7 +687,7 @@ export function AdvisingCourseSelectionPage({
                                     <Title order={4} fz={20} fw={600}>Course selection</Title>
 
                                {isReadOnly ? (
-    <Text size="sm" c="#667085">
+    <Text size="sm" c="dimmed">
         View the saved courses in Selected Courses.
         Course selection is unavailable for this schedule.
     </Text>
@@ -696,7 +695,7 @@ export function AdvisingCourseSelectionPage({
     <Stack gap="sm">
         <Tabs value={activeTab} onChange={setActiveTab} color="brand" keepMounted={false}
             styles={{
-                list: { borderColor: "#e3e7ef", gap: 24 },
+                list: { borderColor: "var(--app-border)", gap: 24 },
                 tab: { padding: "10px 0 12px", fontWeight: 600, fontSize: 15 },
                 panel: { paddingTop: 14 },
             }}
@@ -730,11 +729,11 @@ export function AdvisingCourseSelectionPage({
                     {additionalLoading && courseOptions === null ? (
                         <Group justify="center" py={40}>
                             <Loader size="sm" color="brand" />
-                            <Text size="sm" c="#667085">Loading eligible courses…</Text>
+                            <Text size="sm" c="dimmed">Loading eligible courses…</Text>
                         </Group>
                     ) : additionalError ? (
                         <Alert color="red" title="Unable to load courses">
-                            <Text size="sm" c="#667085">{additionalError}</Text>
+                            <Text size="sm" c="dimmed">{additionalError}</Text>
                             <Button mt="sm" size="compact-sm" variant="light"
                                 onClick={() => setAdditionalAttempt((value) => value + 1)}
                             >Retry</Button>
@@ -749,17 +748,18 @@ export function AdvisingCourseSelectionPage({
                                     px={10}
                                     py={8}
                                     style={{
-                                        background: "#fff8eb",
-                                        borderLeft: "3px solid #e7bf70",
+                                        background:
+                                            "color-mix(in srgb, var(--mantine-color-orange-8) 12%, var(--app-surface))",
+                                        borderLeft: "3px solid var(--mantine-color-orange-5)",
                                         borderRadius: 6,
                                     }}
                                 >
                                     <IconLock
                                         size={16}
-                                        color="#94651f"
+                                        color="var(--mantine-color-orange-8)"
                                         style={{ flexShrink: 0 }}
                                     />
-                                    <Text size="sm" c="#795b22" lh={1.5}>
+                                    <Text size="sm" c="var(--mantine-color-orange-9)" lh={1.5}>
                                         <Text component="span" inherit fw={600}>
                                             Add all mandatory courses first
                                         </Text>
@@ -786,17 +786,17 @@ export function AdvisingCourseSelectionPage({
                                 <Table miw={440} verticalSpacing={12} horizontalSpacing={8}
                                    styles={{
     th: {
-        color: "#667085",
+        color: "var(--app-text-muted)",
         fontSize: 12,
         fontWeight: 600,
         textTransform: "uppercase",
         letterSpacing: 0.4,
-        background: "#f7f9fc",
+        background: "var(--paper-cool)",
         paddingTop: 12,
         paddingBottom: 12,
     },
     td: {
-        borderColor: "#edf0f5",
+        borderColor: "var(--app-border)",
     },
 }}
                                 >
@@ -819,12 +819,12 @@ export function AdvisingCourseSelectionPage({
                                                                                     return (
                                                 <Table.Tr
                                                 key={course._id}
-                                                style={{ backgroundColor: "white" }}>
+                                                style={{ backgroundColor: "var(--app-surface)" }}>
                                                     <Table.Td>
                                                         <Text size="sm" fw={600} lh={1.35}>{course.courseCode}</Text>
-                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}>{course.courseName}</Text>
+                                                        <Text size="sm" c="dimmed" mt={3} lh={1.5}>{course.courseName}</Text>
                                                       {course.recommendedSemester !== null && (
-                                                        <Text size="xs" c="#667085" mt={5}>
+                                                        <Text size="xs" c="dimmed" mt={5}>
                                                             Semester {course.recommendedSemester}
                                                         </Text>
                                                     )}
@@ -843,15 +843,15 @@ export function AdvisingCourseSelectionPage({
                                                             styles={{
                                                                 root: course.isAdded
                                                                     ? {
-                                                                        backgroundColor: "#eaf2ff",
-                                                                        color: "#527cb5",
+                                                                        backgroundColor: "var(--accent-50)",
+                                                                        color: "var(--accent-700)",
                                                                         opacity: 1,
                                                                     }
                                                                     : undefined,
                                                             }}
                                                             onClick={() => handleAddCourse(course._id, "Additional")}
                                                         >
-                                                            {course.isAdded ? "✓ Added" : "Add"}
+                                                            {course.isAdded ? "Added" : "Add"}
                                                         </Button>
                                                             </span>
                                                         </Tooltip>
@@ -867,7 +867,7 @@ export function AdvisingCourseSelectionPage({
                                 <Stack gap={4} py="xl" align="center">
                                     <Text size="sm" fw={600}>{additionalSearch.trim()
                                         ? "No matching courses" : "No eligible additional courses"}</Text>
-                                    <Text size="sm" c="#667085">
+                                    <Text size="sm" c="dimmed">
                                         {additionalSearch.trim()
                                             ? "Try another course name or code."
                                             : "No additional courses are available for this student and term."}
@@ -904,7 +904,7 @@ export function AdvisingCourseSelectionPage({
                                         <Group gap={8} align="baseline">
                                             <Title order={4} fz={20} fw={600}>Selected courses</Title>
                                             {selectedCourses.length > 0 && (
-                                                <Text size="xs" c="#667085">
+                                                <Text size="xs" c="dimmed">
                                                     {selectedCourses.length} selected
                                                 </Text>
                                             )}
@@ -932,19 +932,19 @@ export function AdvisingCourseSelectionPage({
                                         style={{
                                             borderRadius: 12,
                                             background: exceedsBase
-                                                ? "var(--mantine-color-orange-0)"
-                                                : "var(--mantine-color-brand-0)",
+                                                ? "color-mix(in srgb, var(--mantine-color-orange-6) 12%, var(--app-surface))"
+                                                : "color-mix(in srgb, var(--accent-600) 10%, var(--app-surface))",
                                         }}
                                     >
                                         <Stack gap={4}>
-                                            <Text size="xs" fw={600} c={exceedsBase ? "orange.8" : "brand.8"}>
+                                            <Text size="xs" fw={600} c="var(--app-text)">
                                                 Credit Allowance
                                             </Text>
                                             <Group gap={4} align="baseline">
                                                 <Text fz={24} fw={700} lh={1}>
                                                     {selectedHours}
                                                 </Text>
-                                                <Text size="sm" c="#667085">
+                                                <Text size="sm" c="dimmed">
                                                     / {baseAllowedHours ?? "—"} credit hrs
                                                 </Text>
                                             </Group>
@@ -979,7 +979,7 @@ export function AdvisingCourseSelectionPage({
                                     <Divider />
 
                                     {selectedCourses.length === 0 ? (
-                                        <Text size="sm" c="#667085" py={4}>
+                                        <Text size="sm" c="dimmed" py={4}>
                                             No courses selected.
                                         </Text>
                                     ) : (
@@ -1031,7 +1031,7 @@ export function AdvisingCourseSelectionPage({
     {course.category}
 </Badge>
                                                         </Group>
-                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}
+                                                        <Text size="sm" c="dimmed" mt={3} lh={1.5}
                                                           style={{ overflowWrap: "break-word" }}>
                                                             {course.courseName}
                                                         </Text>
@@ -1052,7 +1052,7 @@ export function AdvisingCourseSelectionPage({
                                                             style={{ whiteSpace: "nowrap" }}
                                                         >
                                                             {course.creditHours}
-                                                            <Text component="span" size="xs" c="#667085" fw={400}> hrs</Text>
+                                                            <Text component="span" size="xs" c="dimmed" fw={400}> hrs</Text>
                                                         </Text>
                                                         {!isReadOnly && (
                                                             <Tooltip label="Remove from draft" withArrow>
@@ -1084,7 +1084,7 @@ export function AdvisingCourseSelectionPage({
 {!isReadOnly && (
     <Box aria-live="polite">
         {additionalLoading ? (
-            <Text size="xs" c="#667085">
+            <Text size="xs" c="dimmed">
                 Checking mandatory courses…
             </Text>
         ) : additionalError || !courseOptions ? (
@@ -1109,17 +1109,18 @@ export function AdvisingCourseSelectionPage({
                 px={12}
                 py={8}
                 style={{
-                    background: "#fff8eb",
+                    background:
+                        "color-mix(in srgb, var(--mantine-color-orange-8) 12%, var(--app-surface))",
                     borderRadius: 10,
                 }}
             >
                 <Group gap={7} wrap="nowrap">
                     <IconAlertTriangle
                         size={15}
-                        color="#9a6700"
+                        color="var(--mantine-color-orange-8)"
                         style={{ flexShrink: 0 }}
                     />
-                    <Text size="xs" c="#795b22" lh={1.4}>
+                    <Text size="xs" c="var(--mantine-color-orange-9)" lh={1.4}>
                         {missingMandatoryCount} mandatory{" "}
                         {missingMandatoryCount === 1 ? "course" : "courses"} remaining
                     </Text>
@@ -1131,7 +1132,7 @@ export function AdvisingCourseSelectionPage({
     </Box>
 )}
 
-                                    <Text size="xs" c="#667085" role="status">
+                                    <Text size="xs" c="dimmed" role="status">
                                         {hasUnsavedChanges ? "Unsaved changes" : formatSavedTime(data.schedule.updatedAt)}
                                     </Text>
 

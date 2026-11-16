@@ -16,8 +16,7 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconArrowLeft, IconEdit, IconPlus } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createTerm,
@@ -25,6 +24,7 @@ import {
     updateTerm,
     type Term,
     type TermInput,
+    type TermSeason,
     TERM_SEASONS,
 } from "../api/terms.ts";
 import { ApiError } from "../api/client.ts";
@@ -49,6 +49,8 @@ const DATE_ROWS: { field: DateField; label: string }[][] = [
 
 const SORTED_SEASONS = [...TERM_SEASONS].sort((a, b) => b.length - a.length);
 
+type TermFormData = Omit<TermInput, "season"> & { season: TermSeason | "" };
+
 function extractSeason(termName: string): (typeof TERM_SEASONS)[number] | null {
     const trimmed = termName.trim().toLowerCase();
     for (const season of SORTED_SEASONS) {
@@ -68,12 +70,12 @@ function inferAcademicYear(season: string, yearStr: string): string | null {
     return `${year - 1}/${year}`;
 }
 
-function emptyForm(): TermInput {
+function emptyForm(): TermFormData {
     const now = new Date();
     return {
         name: "",
         academicYear: "",
-        season: "" as any,
+        season: "",
         termStart: now,
         termEnd: now,
         teachingStart: now,
@@ -110,7 +112,6 @@ function errorMessage(err: unknown, fallback: string): string {
 }
 
 export function TermManagementPage() {
-    const navigate = useNavigate();
     const [terms, setTerms] = useState<Term[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
@@ -118,7 +119,7 @@ export function TermManagementPage() {
     const [opened, setOpened] = useState(false);
     const [editingTerm, setEditingTerm] = useState<Term | null>(null);
     const [saving, setSaving] = useState(false);
-    const [formData, setFormData] = useState<TermInput>(emptyForm);
+    const [formData, setFormData] = useState<TermFormData>(emptyForm);
 
     function refresh() {
         return listTerms()
@@ -167,7 +168,7 @@ export function TermManagementPage() {
             return {
                 ...prev,
                 name: newName,
-                season: (matchedSeason ?? "") as any,
+                season: matchedSeason ?? "",
                 academicYear,
             };
         });
@@ -187,14 +188,20 @@ export function TermManagementPage() {
     }
 
     async function handleSubmit() {
+        if (!formData.season) {
+            setFormError("Enter a term name that begins with a valid season.");
+            return;
+        }
+
         setSaving(true);
         setFormError(null);
+        const payload: TermInput = { ...formData, season: formData.season };
         try {
             if (editingTerm) {
-                await updateTerm(editingTerm._id, formData);
+                await updateTerm(editingTerm._id, payload);
                 setSuccess("Term updated");
             } else {
-                await createTerm(formData);
+                await createTerm(payload);
                 setSuccess("Term created");
             }
             setOpened(false);
@@ -211,21 +218,10 @@ export function TermManagementPage() {
     }
 
     const header = (
-        <>
-            <AppHeader
-                title="Academic terms"
-                subtitle="Manage term dates, teaching periods and deadlines"
-            />
-            <Button
-                variant="subtle"
-                color="gray"
-                leftSection={<IconArrowLeft size={16} />}
-                w="fit-content"
-                onClick={() => navigate(-1)}
-            >
-                Back
-            </Button>
-        </>
+        <AppHeader
+            title="Academic terms"
+            subtitle="Manage term dates, teaching periods and deadlines"
+        />
     );
 
     if (!terms) {
@@ -233,7 +229,7 @@ export function TermManagementPage() {
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
                 <Box
-                    bg="white"
+                    bg="var(--app-surface)"
                     p={24}
                     style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
                 >
@@ -250,7 +246,7 @@ export function TermManagementPage() {
             {header}
 
             <Box
-                bg="white"
+                bg="var(--app-surface)"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
             >

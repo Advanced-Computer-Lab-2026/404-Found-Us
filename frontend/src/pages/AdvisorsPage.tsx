@@ -23,7 +23,8 @@ export function AdvisorsPage() {
     }, []);
 
     useEffect(() => {
-        void load();
+        const timer = window.setTimeout(() => void load(), 0);
+        return () => window.clearTimeout(timer);
     }, [load]);
 
     if (user?.role !== "Coordinator") {
@@ -42,7 +43,7 @@ export function AdvisorsPage() {
             />
 
             <Paper
-                bg="white"
+                bg="var(--app-surface)"
                 radius={24}
                 p="lg"
                 withBorder

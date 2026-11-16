@@ -44,7 +44,7 @@ function SessionGroup({
     const { label, color } = SESSION_LABELS[sessionType];
 
     return (
-        <Paper radius="lg" p={16} bg="gray.0">
+        <Paper radius="lg" p={16} bg="var(--paper-cool)">
             <Stack gap={10}>
                 <Group gap={8}>
                     <Badge color={color} variant="light">

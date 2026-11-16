@@ -124,20 +124,25 @@ export function MandatoryCoursesCard({
 
     useEffect(() => {
         let cancelled = false;
-        setRequestDetails(null);
-        setRequestError(null);
-        if (!viewTarget || viewTarget.studentId !== studentId) {
-            setRequestLoading(false);
-            return;
-        }
-        setRequestLoading(true);
-        getMandatoryCourseRemovalRequest(viewTarget.studentId, viewTarget.courseId)
-            .then((details) => { if (!cancelled) setRequestDetails(details); })
-            .catch((err: unknown) => {
-                if (!cancelled) setRequestError(err instanceof Error ? err.message : "Unable to load the request.");
-            })
-            .finally(() => { if (!cancelled) setRequestLoading(false); });
-        return () => { cancelled = true; };
+        const timer = window.setTimeout(() => {
+            setRequestDetails(null);
+            setRequestError(null);
+            if (!viewTarget || viewTarget.studentId !== studentId) {
+                setRequestLoading(false);
+                return;
+            }
+            setRequestLoading(true);
+            getMandatoryCourseRemovalRequest(viewTarget.studentId, viewTarget.courseId)
+                .then((details) => { if (!cancelled) setRequestDetails(details); })
+                .catch((err: unknown) => {
+                    if (!cancelled) setRequestError(err instanceof Error ? err.message : "Unable to load the request.");
+                })
+                .finally(() => { if (!cancelled) setRequestLoading(false); });
+        }, 0);
+        return () => {
+            cancelled = true;
+            window.clearTimeout(timer);
+        };
     }, [viewTarget, studentId, requestAttempt]);
 
 
@@ -361,7 +366,7 @@ export function MandatoryCoursesCard({
                     h={26}
                     px={6}
                     aria-label={`${course.courseCode} already added to draft`}
-                    style={{ background: "#edf4ff", color: "#416ba5", borderRadius: 8 }}
+                    style={{ background: "var(--accent-50)", color: "var(--accent-700)", borderRadius: 8 }}
                 >
                     <IconCheck size={13} />
                     <Text fz={13} fw={500} lh={1}>Added</Text>
@@ -398,8 +403,8 @@ export function MandatoryCoursesCard({
                         justifyContent: "center",
                         ...(selected
                             ? {
-                                  backgroundColor: "#eaf2ff",
-                                  color: "#527cb5",
+                                  backgroundColor: "var(--accent-50)",
+                                  color: "var(--accent-700)",
                                   opacity: 1,
                               }
                             : {}),
@@ -551,35 +556,35 @@ export function MandatoryCoursesCard({
             <Stack gap="md">
                 <style>{`
                     .mandatory-course-removal-action:not(:disabled):not([data-disabled]) {
-    color: #4a5a73;              /* Text (slate) */
-    border: 1px solid #c3cddb;   /* Border (light grey-blue) */
-    background: #eef2f6;         /* Light slate fill */
+    color: var(--app-text-muted);              /* Text (slate) */
+    border: 1px solid var(--app-border);   /* Border (light grey-blue) */
+    background: var(--paper-cool);         /* Light slate fill */
     transition: background-color 150ms ease, border-color 150ms ease, color 150ms ease;
 }
 
 .mandatory-course-removal-action:not(:disabled):not([data-disabled]):hover {
-    color: #34425a;              /* Hover text */
-    border-color: #9fb0c7;       /* Hover border */
-    background: #e2e8f0;         /* Hover background */
+    color: var(--app-text);              /* Hover text */
+    border-color: var(--accent-300);       /* Hover border */
+    background: var(--accent-50);         /* Hover background */
     text-decoration: none;
 }
 
 .mandatory-course-removal-action:focus-visible {
-    outline: 2px solid #4a5a73;  /* Keyboard focus ring */
+    outline: 2px solid var(--app-text-muted);  /* Keyboard focus ring */
     outline-offset: 2px;
 }
                     .mandatory-request-status:not(:disabled):not([data-disabled]) {
-                        background: #fff3cd;
-                        color: #854d0e;
+                        background: var(--mantine-color-orange-0);
+                        color: var(--mantine-color-orange-9);
                         cursor: pointer;
                         transition: background-color 150ms ease;
                     }
                     .mandatory-request-status:not(:disabled):not([data-disabled]):hover,
                     .mandatory-request-status[aria-expanded="true"] {
-                        background: #ffe59a;
+                        background: var(--mantine-color-orange-1);
                     }
                     .mandatory-request-status:focus-visible {
-                        outline: 2px solid #946200;
+                        outline: 2px solid var(--mantine-color-orange-7);
                         outline-offset: 2px;
                     }
                 `}</style>
@@ -767,12 +772,12 @@ export function MandatoryCoursesCard({
                                         style={{ tableLayout: "fixed", width: "100%", minWidth: 340 }}
                                         styles={{
                                             th: {
-                                                color: "#8894a8",
+                                                color: "var(--app-text-muted)",
                                                 fontSize: 11,
                                                 textTransform: "uppercase",
-                                                background: "#f7f9fc",
+                                                background: "var(--paper-cool)",
                                             },
-                                            td: { borderColor: "#edf0f5", overflowWrap: "anywhere", verticalAlign: "top" },
+                                            td: { borderColor: "var(--app-border)", overflowWrap: "anywhere", verticalAlign: "top" },
                                         }}
                                     >
 
@@ -795,7 +800,7 @@ export function MandatoryCoursesCard({
                                                 <Table.Tr
                                                     key={course.courseId}
                                                     style={{
-                                                        backgroundColor: "white",
+                                                        backgroundColor: "var(--app-surface)",
                                                     }}
                                                 >
                                                     <Table.Td>

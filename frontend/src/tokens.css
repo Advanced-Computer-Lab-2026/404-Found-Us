@@ -1,10 +1,9 @@
 /*
- * App-level tokens from the Figma Foundations page that aren't native Mantine
- * CSS variables (colors, radius, and most semantic tokens map directly onto
- * the Mantine theme in theme.ts and need no separate declaration here).
+ * Registrar Almanac tokens. Accent palettes remain user-selectable while the
+ * paper, ink, navigation, and semantic state colors stay stable across roles.
  */
 :root {
-    --palette-sky: #2c5fb0;
+    --palette-sky: #8b2e3c;
     --palette-indigo: #4f46e5;
     --palette-violet: #7c3aed;
     --palette-emerald: #047857;
@@ -12,16 +11,16 @@
     --palette-rose: #be123c;
     --palette-sunset: #b45309;
     --palette-graphite: #334155;
-    --accent-50: #eef5ff;
-    --accent-100: #dcebff;
-    --accent-200: #c0daff;
-    --accent-300: #a1c7ff;
-    --accent-400: #85b6ff;
-    --accent-500: #6aa5ff;
-    --accent-600: #2c5fb0;
-    --accent-700: #1f4785;
-    --accent-800: #173866;
-    --accent-900: #102849;
+    --accent-50: #fbf1f2;
+    --accent-100: #f3dfe2;
+    --accent-200: #e6bdc4;
+    --accent-300: #d694a0;
+    --accent-400: #c36f7f;
+    --accent-500: #ad4d60;
+    --accent-600: #8b2e3c;
+    --accent-700: #742432;
+    --accent-800: #5e1c28;
+    --accent-900: #42121b;
     --accent: var(--accent-600);
     --accent-hover: var(--accent-700);
     --accent-active: var(--accent-800);
@@ -29,15 +28,22 @@
     --accent-soft-foreground: var(--accent-700);
     --accent-contrast: #fff;
     --ring: var(--accent-400);
-    --progress-fill: linear-gradient(90deg, var(--accent-400), var(--accent-600));
-    --app-canvas: #f6f7fb;
-    --app-surface: #ffffff;
-    --app-text: #172033;
-    --app-text-muted: #667085;
-    --app-border: #e4e7ec;
-    --profile-hero-start: #f7faff;
-    --profile-hero-end: #eef5ff;
-    --profile-shadow: 0 12px 32px rgba(38, 64, 110, 0.08);
+    --progress-fill: var(--accent-600);
+    --registrar-navy: #18253a;
+    --registrar-navy-soft: #263852;
+    --registrar-gold: #c9a55a;
+    --paper: #f4f0e6;
+    --paper-raised: #fffdf8;
+    --paper-cool: #e8edf0;
+    --app-canvas: var(--paper);
+    --app-surface: var(--paper-raised);
+    --app-text: #18253a;
+    --app-text-muted: #66717d;
+    --app-border: #cec6b5;
+    --profile-hero-start: #f8f4ea;
+    --profile-hero-end: #ece6d8;
+    --profile-shadow: 0 12px 30px rgba(24, 37, 58, 0.1);
+    --focus-ring: color-mix(in srgb, var(--accent-500) 48%, white);
 }
 
 html[data-palette="indigo"] {
@@ -140,36 +146,27 @@ html[data-palette] {
     --mantine-color-brand-7: var(--accent-700);
     --mantine-color-brand-8: var(--accent-800);
     --mantine-color-brand-9: var(--accent-900);
-    --app-canvas: color-mix(in srgb, var(--accent-50) 12%, #f6f7fb);
-    --profile-hero-start: color-mix(in srgb, var(--accent-50) 70%, #fff);
-    --profile-hero-end: var(--accent-50);
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    html {
-        transition:
-            background-color 200ms ease,
-            color 200ms ease;
-    }
-    html *,
-    html *::before,
-    html *::after {
-        transition-property: background-color, border-color, color;
-        transition-duration: 200ms;
-    }
+    --profile-hero-start: color-mix(in srgb, var(--accent-50) 35%, #f8f4ea);
+    --profile-hero-end: color-mix(in srgb, var(--accent-50) 48%, #ece6d8);
 }
 
 [data-mantine-color-scheme="dark"] {
-    --app-canvas: #111827;
-    --app-surface: #182235;
-    --app-text: #f6f8fc;
-    --profile-hero-start: #1a2944;
-    --profile-hero-end: #17213a;
-    --profile-shadow: 0 12px 32px rgba(0, 0, 0, 0.26);
+    --paper: #111924;
+    --paper-raised: #182332;
+    --paper-cool: #223041;
+    --app-canvas: var(--paper);
+    --app-surface: var(--paper-raised);
+    --app-text: #f3eee4;
+    --app-text-muted: #abb5c1;
+    --app-border: #39495b;
+    --registrar-navy: #0c121c;
+    --registrar-navy-soft: #172538;
+    --profile-hero-start: #1d2a3c;
+    --profile-hero-end: #182332;
+    --profile-shadow: 0 14px 34px rgba(0, 0, 0, 0.32);
 }
 [data-mantine-color-scheme="dark"][data-palette] {
-    --app-canvas: color-mix(in srgb, var(--accent-900) 25%, #111827);
-    --app-surface: #182235;
-    --profile-hero-start: color-mix(in srgb, var(--accent-900) 60%, #182235);
-    --profile-hero-end: color-mix(in srgb, var(--accent-800) 55%, #182235);
+    --accent-soft-foreground: var(--accent-300);
+    --profile-hero-start: color-mix(in srgb, var(--accent-900) 35%, #1d2a3c);
+    --profile-hero-end: color-mix(in srgb, var(--accent-900) 22%, #182332);
 }

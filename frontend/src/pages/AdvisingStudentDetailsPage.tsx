@@ -215,7 +215,7 @@ function ProfileCard({
 
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p="lg"
             withBorder

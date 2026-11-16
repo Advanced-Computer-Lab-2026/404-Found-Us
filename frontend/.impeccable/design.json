@@ -1,0 +1,165 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-16T14:13:28+02:00",
+  "title": "Design System: 404 Found Us — Registrar Almanac",
+  "extensions": {
+    "colorMeta": {
+      "registrar-navy": { "role": "primary", "displayName": "Registrar Navy", "canonical": "#18253a", "tonalRamp": ["#0c121c", "#18253a", "#263852", "#3d5069", "#64758a", "#93a0ae", "#c6ced7", "#f3f5f7"] },
+      "registrar-navy-soft": { "role": "primary", "displayName": "Registrar Navy Soft", "canonical": "#263852", "tonalRamp": ["#101923", "#1a293c", "#263852", "#40556f", "#687b91", "#97a5b5", "#c8d0d9", "#f2f5f7"] },
+      "registrar-burgundy": { "role": "primary", "displayName": "Registrar Burgundy", "canonical": "#8b2e3c", "tonalRamp": ["#42121b", "#5e1c28", "#742432", "#8b2e3c", "#ad4d60", "#d694a0", "#f3dfe2", "#fbf1f2"] },
+      "registrar-burgundy-deep": { "role": "primary", "displayName": "Registrar Burgundy Deep", "canonical": "#742432", "tonalRamp": ["#310c13", "#4a141e", "#5e1c28", "#742432", "#9a4050", "#c27683", "#e7bac1", "#f8edef"] },
+      "accent-indigo": { "role": "primary", "displayName": "Indigo Accent", "canonical": "#4f46e5", "tonalRamp": ["#1e1b4b", "#312e81", "#3730a3", "#4f46e5", "#818cf8", "#a5b4fc", "#e0e7ff", "#eef2ff"] },
+      "accent-violet": { "role": "primary", "displayName": "Violet Accent", "canonical": "#7c3aed", "tonalRamp": ["#2e1065", "#4c1d95", "#5b21b6", "#7c3aed", "#a78bfa", "#c4b5fd", "#ede9fe", "#f5f3ff"] },
+      "accent-emerald": { "role": "primary", "displayName": "Emerald Accent", "canonical": "#047857", "tonalRamp": ["#022c22", "#064e3b", "#065f46", "#047857", "#10b981", "#6ee7b7", "#d1fae5", "#ecfdf5"] },
+      "accent-teal": { "role": "primary", "displayName": "Teal Accent", "canonical": "#0f766e", "tonalRamp": ["#042f2e", "#134e4a", "#115e59", "#0f766e", "#14b8a6", "#5eead4", "#ccfbf1", "#f0fdfa"] },
+      "accent-rose": { "role": "primary", "displayName": "Rose Accent", "canonical": "#be123c", "tonalRamp": ["#4c0519", "#881337", "#9f1239", "#be123c", "#f43f5e", "#fda4af", "#ffe4e6", "#fff1f2"] },
+      "accent-sunset": { "role": "primary", "displayName": "Sunset Accent", "canonical": "#b45309", "tonalRamp": ["#451a03", "#78350f", "#92400e", "#b45309", "#f97316", "#fdba74", "#ffedd5", "#fff7ed"] },
+      "accent-graphite": { "role": "primary", "displayName": "Graphite Accent", "canonical": "#334155", "tonalRamp": ["#020617", "#0f172a", "#1e293b", "#334155", "#64748b", "#cbd5e1", "#f1f5f9", "#f8fafc"] },
+      "archive-gold": { "role": "secondary", "displayName": "Archive Gold", "canonical": "#c9a55a", "tonalRamp": ["#35280e", "#57431b", "#79602b", "#9f803d", "#c9a55a", "#dcc284", "#eee0b7", "#fbf6e8"] },
+      "warm-paper": { "role": "neutral", "displayName": "Warm Paper", "canonical": "#f4f0e6", "tonalRamp": ["#24221e", "#45423b", "#6d685f", "#979187", "#beb8ad", "#d9d4ca", "#ece8df", "#f4f0e6"] },
+      "raised-paper": { "role": "neutral", "displayName": "Raised Paper", "canonical": "#fffdf8", "tonalRamp": ["#292722", "#4a4740", "#746f66", "#9f998f", "#c8c2b8", "#e3ded5", "#f3efe8", "#fffdf8"] },
+      "cool-paper": { "role": "neutral", "displayName": "Cool Paper", "canonical": "#e8edf0", "tonalRamp": ["#1b2226", "#364146", "#56636a", "#7d8990", "#a6b0b6", "#c8d0d4", "#dce3e7", "#f2f6f8"] },
+      "slate-ink": { "role": "neutral", "displayName": "Slate Ink", "canonical": "#18253a", "tonalRamp": ["#0c121c", "#18253a", "#263852", "#3d5069", "#64758a", "#93a0ae", "#c6ced7", "#f3f5f7"] },
+      "muted-slate": { "role": "neutral", "displayName": "Muted Slate", "canonical": "#66717d", "tonalRamp": ["#171c22", "#303842", "#4a5561", "#66717d", "#87919c", "#aeb6bf", "#d5dae0", "#f3f5f7"] },
+      "ledger-line": { "role": "neutral", "displayName": "Ledger Line", "canonical": "#cec6b5", "tonalRamp": ["#28251f", "#4a453b", "#6e6759", "#928a79", "#b5ad9c", "#cec6b5", "#e6e0d4", "#f7f4ed"] },
+      "dark-canvas": { "role": "neutral", "displayName": "Dark Canvas", "canonical": "#111924", "tonalRamp": ["#090d13", "#111924", "#213044", "#3b4b60", "#647286", "#939eac", "#c8ced6", "#f2f4f6"] },
+      "dark-surface": { "role": "neutral", "displayName": "Dark Surface", "canonical": "#182332", "tonalRamp": ["#0b1017", "#182332", "#2a3a4d", "#46586c", "#6e7d8e", "#9da7b3", "#d0d5da", "#f4f6f7"] },
+      "dark-cool-paper": { "role": "neutral", "displayName": "Dark Cool Paper", "canonical": "#223041", "tonalRamp": ["#0d131b", "#182330", "#223041", "#405267", "#68798c", "#98a5b2", "#cbd2d9", "#f3f5f7"] },
+      "dark-text": { "role": "neutral", "displayName": "Dark Mode Text", "canonical": "#f3eee4", "tonalRamp": ["#25221e", "#48423a", "#6f675b", "#978e80", "#beb6a8", "#d9d2c7", "#e9e4da", "#f3eee4"] },
+      "dark-muted": { "role": "neutral", "displayName": "Dark Mode Muted Text", "canonical": "#abb5c1", "tonalRamp": ["#20262d", "#3f4852", "#606b77", "#83909d", "#abb5c1", "#c2cad2", "#dce1e6", "#f5f7f8"] },
+      "dark-ledger-line": { "role": "neutral", "displayName": "Dark Ledger Line", "canonical": "#39495b", "tonalRamp": ["#10161d", "#25313f", "#39495b", "#566a7f", "#7b8c9d", "#a6b2be", "#d2d8de", "#f4f6f7"] },
+      "dark-registrar-navy": { "role": "primary", "displayName": "Dark Registrar Navy", "canonical": "#0c121c", "tonalRamp": ["#070a0f", "#0c121c", "#1b293b", "#34465c", "#5c6e82", "#8d9bab", "#c3cbd3", "#f2f4f6"] },
+      "dark-registrar-navy-soft": { "role": "primary", "displayName": "Dark Registrar Navy Soft", "canonical": "#172538", "tonalRamp": ["#090f17", "#172538", "#2b3d54", "#465b73", "#6e8093", "#9ba8b6", "#cbd1d7", "#f3f5f7"] },
+      "semantic-accent": { "role": "primary", "displayName": "Runtime Accent", "canonical": "var(--accent-600)", "tonalRamp": ["#42121b", "#5e1c28", "#742432", "#8b2e3c", "#ad4d60", "#d694a0", "#f3dfe2", "#fbf1f2"] },
+      "semantic-accent-hover": { "role": "primary", "displayName": "Runtime Accent Hover", "canonical": "var(--accent-700)", "tonalRamp": ["#310c13", "#4a141e", "#5e1c28", "#742432", "#9a4050", "#c27683", "#e7bac1", "#f8edef"] },
+      "semantic-canvas": { "role": "neutral", "displayName": "Runtime Canvas", "canonical": "var(--app-canvas)", "tonalRamp": ["#111924", "#2d3134", "#5a5b58", "#888681", "#b8b3aa", "#d7d1c6", "#e9e4da", "#f4f0e6"] },
+      "semantic-surface": { "role": "neutral", "displayName": "Runtime Surface", "canonical": "var(--app-surface)", "tonalRamp": ["#182332", "#343a40", "#60605d", "#8d8a84", "#b9b4aa", "#d8d2c8", "#eee9e1", "#fffdf8"] },
+      "semantic-text": { "role": "neutral", "displayName": "Runtime Text", "canonical": "var(--app-text)", "tonalRamp": ["#18253a", "#344155", "#596577", "#818b99", "#abb3be", "#d0d5db", "#e7eaed", "#f3eee4"] },
+      "semantic-muted": { "role": "neutral", "displayName": "Runtime Muted Text", "canonical": "var(--app-text-muted)", "tonalRamp": ["#20262d", "#3f4852", "#606b77", "#66717d", "#8c97a2", "#abb5c1", "#dce1e6", "#f5f7f8"] },
+      "semantic-border": { "role": "neutral", "displayName": "Runtime Border", "canonical": "var(--app-border)", "tonalRamp": ["#24292f", "#39495b", "#626b71", "#8a8e8e", "#b3b0a9", "#cec6b5", "#e6e0d4", "#f7f4ed"] },
+      "semantic-navigation": { "role": "primary", "displayName": "Runtime Navigation", "canonical": "var(--registrar-navy)", "tonalRamp": ["#0c121c", "#18253a", "#263852", "#3d5069", "#64758a", "#93a0ae", "#c6ced7", "#f3f5f7"] },
+      "semantic-gold": { "role": "secondary", "displayName": "Runtime Archive Gold", "canonical": "var(--registrar-gold)", "tonalRamp": ["#35280e", "#57431b", "#79602b", "#9f803d", "#c9a55a", "#dcc284", "#eee0b7", "#fbf6e8"] }
+    },
+    "typographyMeta": {
+      "display": { "displayName": "Editorial Display", "purpose": "Page identity, authentication statements and institutional marks." },
+      "title": { "displayName": "Record Title", "purpose": "Section and brand headings." },
+      "body": { "displayName": "Operational Body", "purpose": "Forms, records, tables and explanatory copy." },
+      "label": { "displayName": "Ledger Label", "purpose": "Navigation groups, metadata and compact structural context." }
+    },
+    "shadows": [
+      { "name": "overlay-lift", "value": "0 18px 46px rgba(24, 37, 58, 0.14)", "purpose": "Authentication card and transient elevated overlays." },
+      { "name": "control-lift", "value": "0 3px 8px rgba(24, 37, 58, 0.12)", "purpose": "Selected segmented appearance control." }
+    ],
+    "motion": [
+      { "name": "ink-slide", "value": "260ms cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Current workflow-step underline; disabled for reduced motion." },
+      { "name": "state-change", "value": "160ms ease-out", "purpose": "Navigation hover and selected-state color changes." }
+    ],
+    "breakpoints": [
+      { "name": "mobile", "value": "48em" },
+      { "name": "shell-collapse", "value": "62em" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single dominant action within a decision area.",
+      "html": "<button class=\"ds-button-primary\">Save changes</button>",
+      "css": ".ds-button-primary{min-height:42px;border:0;border-radius:7px;padding:0 18px;background:var(--accent-600,#8b2e3c);color:#fffdf8;font:650 15px Urbanist,sans-serif;cursor:pointer;transition:background-color 160ms ease-out}.ds-button-primary:hover{background:var(--accent-700,#742432)}.ds-button-primary:active{background:var(--accent-800,#5e1c28)}.ds-button-primary:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,var(--accent-500,#ad4d60) 48%,white));outline-offset:3px}"
+    },
+    {
+      "name": "Outline Button",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "A bounded secondary action on a working surface.",
+      "html": "<button class=\"ds-button-outline\">View details</button>",
+      "css": ".ds-button-outline{min-height:42px;border:1px solid var(--accent-600,#8b2e3c);border-radius:7px;padding:0 18px;background:transparent;color:var(--accent-600,#8b2e3c);font:650 15px Urbanist,sans-serif;cursor:pointer;transition:background-color 160ms ease-out}.ds-button-outline:hover{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 7%,transparent)}.ds-button-outline:active{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 13%,transparent)}.ds-button-outline:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,#ad4d60 48%,white));outline-offset:3px}"
+    },
+    {
+      "name": "Light Button",
+      "kind": "button",
+      "refersTo": "button-light",
+      "description": "A quiet action that still carries the selected accent.",
+      "html": "<button class=\"ds-button-light\">Review request</button>",
+      "css": ".ds-button-light{min-height:42px;border:0;border-radius:7px;padding:0 18px;background:color-mix(in srgb,var(--accent-600,#8b2e3c) 10%,transparent);color:var(--accent-700,#742432);font:650 15px Urbanist,sans-serif;cursor:pointer;transition:background-color 160ms ease-out}.ds-button-light:hover{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 16%,transparent)}.ds-button-light:active{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 22%,transparent)}.ds-button-light:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,#ad4d60 48%,white));outline-offset:3px}"
+    },
+    {
+      "name": "Subtle Button",
+      "kind": "button",
+      "refersTo": "button-subtle",
+      "description": "A low-emphasis navigation or reversible utility action.",
+      "html": "<button class=\"ds-button-subtle\">Back</button>",
+      "css": ".ds-button-subtle{min-height:42px;border:0;border-radius:7px;padding:0 18px;background:transparent;color:var(--accent-700,#742432);font:650 15px Urbanist,sans-serif;cursor:pointer;transition:background-color 160ms ease-out}.ds-button-subtle:hover{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 8%,transparent)}.ds-button-subtle:active{background:color-mix(in srgb,var(--accent-600,#8b2e3c) 14%,transparent)}.ds-button-subtle:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,#ad4d60 48%,white));outline-offset:3px}"
+    },
+    {
+      "name": "Record Surface",
+      "kind": "card",
+      "refersTo": "surface-record",
+      "description": "A bordered academic or operational record, flat at rest.",
+      "html": "<section class=\"ds-record\"><strong>Ready for student review</strong><span>All required slots are assigned.</span></section>",
+      "css": ".ds-record{display:grid;gap:6px;padding:24px;border:1px solid var(--app-border,#cec6b5);border-radius:10px;background:var(--app-surface,#fffdf8);color:var(--app-text,#18253a);font-family:Urbanist,sans-serif}.ds-record strong{font:600 22px Newsreader,Georgia,serif}.ds-record span{color:var(--app-text-muted,#66717d);font-size:14px}"
+    },
+    {
+      "name": "Text Field",
+      "kind": "input",
+      "refersTo": "input-default",
+      "description": "The canonical search and form field.",
+      "html": "<label class=\"ds-field\"><span>Student ID</span><input placeholder=\"64-12345\"></label>",
+      "css": ".ds-field{display:grid;gap:6px;color:var(--app-text,#18253a);font:600 13px Urbanist,sans-serif}.ds-field input{border:1px solid var(--app-border,#cec6b5);border-radius:7px;padding:10px 12px;background:var(--app-surface,#fffdf8);color:var(--app-text,#18253a);font:400 15px Urbanist,sans-serif}.ds-field input:focus{outline:0;border-color:var(--accent-600,#8b2e3c);box-shadow:0 0 0 3px var(--focus-ring,color-mix(in srgb,var(--accent-500,#ad4d60) 48%,white))}"
+    },
+    {
+      "name": "Active Navigation Row",
+      "kind": "nav",
+      "refersTo": "navigation-active",
+      "description": "The selected destination in the registrar rail.",
+      "html": "<a class=\"ds-nav-active\" href=\"#\"><svg viewBox=\"0 0 24 24\" aria-hidden=\"true\"><path d=\"M4 4h6v6H4zm10 0h6v6h-6zM4 14h6v6H4zm10 0h6v6h-6z\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\"/></svg><span>Pending work</span></a>",
+      "css": ".ds-nav-active{position:relative;display:flex;align-items:center;gap:11px;padding:9px 11px;border-radius:7px;background:#f4f0e6;color:#18253a;text-decoration:none;font:600 14px Urbanist,sans-serif}.ds-nav-active::after{position:absolute;top:9px;right:7px;bottom:9px;width:3px;border-radius:2px;background:var(--accent-600,#8b2e3c);content:\"\"}.ds-nav-active svg{width:19px;height:19px}.ds-nav-active:hover{background:#fffdf8}.ds-nav-active:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,#ad4d60 48%,white));outline-offset:3px}"
+    },
+    {
+      "name": "Status Chip",
+      "kind": "chip",
+      "description": "A compact status label that always names the state.",
+      "html": "<span class=\"ds-status\">Pending approval</span>",
+      "css": ".ds-status{display:inline-flex;align-items:center;min-height:24px;padding:2px 8px;border-radius:6px;background:#fff6e8;color:#744a09;font:700 12px Urbanist,sans-serif}.ds-status:focus-visible{outline:3px solid color-mix(in srgb,#c9a55a 50%,white);outline-offset:2px}"
+    },
+    {
+      "name": "Workflow Ribbon",
+      "kind": "custom",
+      "description": "Courses, Slots and Review shown as a continuous progress record.",
+      "html": "<nav class=\"ds-workflow\"><button class=\"ds-is-complete\"><b>1</b>Courses</button><button class=\"ds-is-current\"><b>2</b>Slots</button><button disabled><b>3</b>Review</button></nav>",
+      "css": ".ds-workflow{display:flex;overflow:auto;border-bottom:3px solid var(--registrar-navy,#18253a);background:var(--paper-cool,#e8edf0)}.ds-workflow button{position:relative;display:flex;align-items:center;gap:9px;min-height:48px;padding:0 22px;border:0;border-right:1px solid var(--app-border,#cec6b5);background:transparent;color:var(--app-text-muted,#66717d);font:700 13px Urbanist,sans-serif}.ds-workflow b{display:grid;place-items:center;width:21px;height:21px;border:1px solid currentColor;border-radius:50%;font-size:11px}.ds-workflow .ds-is-complete{color:var(--app-text,#18253a)}.ds-workflow .ds-is-current{background:var(--accent-600,#8b2e3c);color:#fff}.ds-workflow .ds-is-current::after{position:absolute;right:0;bottom:-3px;left:0;height:3px;background:var(--registrar-gold,#c9a55a);animation:ds-ink 260ms cubic-bezier(.16,1,.3,1);content:\"\"}.ds-workflow button:focus-visible{outline:3px solid var(--focus-ring,color-mix(in srgb,#ad4d60 48%,white));outline-offset:-3px}@keyframes ds-ink{from{clip-path:inset(0 100% 0 0)}to{clip-path:inset(0)}}@media(prefers-reduced-motion:reduce){.ds-workflow .ds-is-current::after{animation:none}}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Registrar Almanac",
+    "overview": "404 Found Us treats university operations as a living academic record. A deep institutional rail frames warm paper workspaces; editorial headings establish place and consequence, while compact sans-serif controls keep repetitive staff work fast. The result is serious enough for administration, but clear and supportive for students.\n\nThe system is information-dense without feeling compressed. Rules, statuses, deadlines, and next actions are visible before decoration. Individual pages may vary in density, but they share one shell, one page masthead, semantic working surfaces, and explicit routes through multi-step work.",
+    "keyCharacteristics": [
+      "Institutional navy structure with warm, paper-like working surfaces.",
+      "Burgundy for decisions and current state; muted gold for deadlines and institutional marks.",
+      "Editorial display type paired with compact, practical controls.",
+      "Flat records, fine rules, and restrained corners instead of floating card piles.",
+      "Role-aware navigation and responsive workflows that remain reversible."
+    ],
+    "rules": [
+      { "name": "The Ink Rarity Rule", "body": "Burgundy should identify the current decision or state, not color every interactive element.", "section": "colors" },
+      { "name": "The Paper Continuity Rule", "body": "New surfaces must use semantic paper tokens so light and dark appearances remain parallel.", "section": "colors" },
+      { "name": "The One Editorial Moment Rule", "body": "Use the serif for hierarchy and identity; controls and data remain sans-serif.", "section": "typography" },
+      { "name": "The Flat Record Rule", "body": "A record at rest uses a border or tonal change, not a decorative shadow.", "section": "elevation" }
+    ],
+    "dos": [
+      "Do begin every routed workspace with the shared masthead and accurate page context.",
+      "Do use semantic surface and text tokens for every new light/dark surface.",
+      "Do keep statuses, deadlines, constraints, and next actions explicit in words.",
+      "Do place dense records in responsive tables or scroll containers.",
+      "Do preserve explicit in-app return routes for multi-step workflows."
+    ],
+    "donts": [
+      "Don't rebuild the portal as interchangeable KPI cards under a generic top navigation.",
+      "Don't add gradients, ornamental glass, or shadows to static records.",
+      "Don't use serif type for controls, tables, or long operational copy.",
+      "Don't rely on color alone for workflow or request status.",
+      "Don't hardcode white surfaces or dark text outside semantic tokens."
+    ]
+  }
+}

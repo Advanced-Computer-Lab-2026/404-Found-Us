@@ -206,7 +206,7 @@ export function WalletPage() {
                                         <Box
                                             px="lg"
                                             py={14}
-                                            bg="gray.0"
+                                            bg="var(--paper-cool)"
                                             style={{
                                                 borderBottom:
                                                     "1px solid var(--mantine-color-gray-2)",

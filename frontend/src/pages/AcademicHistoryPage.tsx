@@ -63,9 +63,11 @@ export function AcademicHistoryPage() {
 
     useEffect(() => {
         if (!resolvedStudentId) {
-            setLoading(false);
-            setError("No student selected.");
-            return;
+            const timer = window.setTimeout(() => {
+                setLoading(false);
+                setError("No student selected.");
+            }, 0);
+            return () => window.clearTimeout(timer);
         }
 
         const id = resolvedStudentId;
@@ -262,7 +264,7 @@ export function AcademicHistoryPage() {
 function SummaryCard({ history }: { history: AdvisingStudentAcademicHistory }) {
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p="lg"
             withBorder
@@ -338,7 +340,7 @@ function CourseSection({
 
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p="lg"
             withBorder

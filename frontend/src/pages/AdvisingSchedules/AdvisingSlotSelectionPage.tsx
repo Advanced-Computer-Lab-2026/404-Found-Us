@@ -281,7 +281,7 @@ export function AdvisingSlotSelectionPage() {
                             backTo={`${workflowBase}/courses${workflowQuery}`}
                         />
                         <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
-                            <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
+                            <Box p="lg" style={{ borderBottom: "1px solid var(--app-border)" }}>
                                 <Group justify="space-between" align="center">
                                     <Text fw={700}>Advising Students Timetable Creation</Text>
                                     <Group gap="sm">
@@ -322,9 +322,9 @@ export function AdvisingSlotSelectionPage() {
                                 <Box
                                     p="lg"
                                     style={{
-                                        background: "#FCFCFB",
-                                        borderLeft: narrow ? undefined : "1px solid #E5E7EB",
-                                        borderTop: narrow ? "1px solid #E5E7EB" : undefined,
+                                        background: "var(--app-surface)",
+                                        borderLeft: narrow ? undefined : "1px solid var(--app-border)",
+                                        borderTop: narrow ? "1px solid var(--app-border)" : undefined,
                                     }}
                                 >
                                     <Stack gap="md">
@@ -461,7 +461,7 @@ export function AdvisingSlotSelectionPage() {
                                                 })}
                                         </Box>
                                         {selected && changing && (
-                                            <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
+                                            <Box pt="sm" style={{ borderTop: "1px solid var(--app-border)" }}>
                                                 <Text size="sm" fw={700}>
                                                     Change session
                                                 </Text>
@@ -496,7 +496,7 @@ export function AdvisingSlotSelectionPage() {
                             <Group
                                 justify="flex-end"
                                 p="lg"
-                                style={{ borderTop: "1px solid #E5E7EB" }}
+                                style={{ borderTop: "1px solid var(--app-border)" }}
                             >
                                 <Button
                                     color="brand"

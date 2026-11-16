@@ -4,7 +4,6 @@ import {
     Alert,
     Badge,
     Box,
-    Button,
     Center,
     Group,
     Loader,
@@ -15,7 +14,7 @@ import {
     Text,
     UnstyledButton,
 } from "@mantine/core";
-import { IconArrowLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconChevronRight } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
@@ -368,21 +367,10 @@ export function PendingWorkDashboardPage() {
     }, []);
 
     const header = (
-        <>
-            <AppHeader
-                title="Pending work"
-                subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
-            />
-            <Button
-                variant="subtle"
-                color="gray"
-                leftSection={<IconArrowLeft size={16} />}
-                w="fit-content"
-                onClick={() => navigate(-1)}
-            >
-                Back
-            </Button>
-        </>
+        <AppHeader
+            title="Pending work"
+            subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
+        />
     );
 
     if (error) {
@@ -412,7 +400,7 @@ export function PendingWorkDashboardPage() {
     // Requests awaiting action, looked up by student ID.
     const pendingSlotChanges = slotChanges.filter((r) => r.status === "pending");
     const resolvedSlotChanges = slotChanges.filter((r) => r.status !== "pending");
-    const openSwaps = swaps.filter((r) => r.status === "pending");
+    const openSwaps = swaps.filter((r) => r.status === "Open");
     const slotChangeCount = new Map<string, number>();
     for (const request of pendingSlotChanges) {
         const id = request.student?.studentId;
@@ -546,7 +534,7 @@ export function PendingWorkDashboardPage() {
             {/* Totals */}
             <SimpleGrid cols={{ base: 2, md: 4 }} spacing={12}>
                 {totals.map(({ label, count, color }) => (
-                    <Box key={label} bg="white" py={16} px={12} ta="center" style={{ borderRadius: 20 }}>
+                    <Box key={label} bg="var(--app-surface)" py={16} px={12} ta="center" style={{ borderRadius: 20 }}>
                         <Text fz={26} fw={600} c={color} lh={1.1}>
                             {count}
                         </Text>
@@ -558,7 +546,7 @@ export function PendingWorkDashboardPage() {
             </SimpleGrid>
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
+            <Box bg="var(--app-surface)" px={20} py={16} style={{ borderRadius: 24 }}>
                 <Tabs
                     value={tab}
                     onChange={(value) => {

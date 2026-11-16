@@ -10,19 +10,17 @@ import {
     type MantineColorsTuple,
 } from "@mantine/core";
 
-// Color scales and tokens copied verbatim from the Figma file's "Foundations" page
-// (fileKey BnLROPGCLg9IPa8RcSH8xZ, node 0:1) — Mantine 10-shade tuples.
 const brand: MantineColorsTuple = [
-    "#eef5ff",
-    "#dcebff",
-    "#c0daff",
-    "#a1c7ff",
-    "#85b6ff",
-    "#6aa5ff",
-    "#4f8ef0",
-    "#3a76d6",
-    "#2c5fb0",
-    "#1f4785",
+    "#fbf1f2",
+    "#f3dfe2",
+    "#e6bdc4",
+    "#d694a0",
+    "#c36f7f",
+    "#ad4d60",
+    "#8b2e3c",
+    "#742432",
+    "#5e1c28",
+    "#42121b",
 ];
 
 const gray: MantineColorsTuple = [
@@ -79,11 +77,11 @@ const red: MantineColorsTuple = [
 
 export const theme = createTheme({
     fontFamily: "Urbanist, sans-serif",
-    headings: { fontFamily: "Urbanist, sans-serif", fontWeight: "700" },
+    headings: { fontFamily: "Newsreader, Georgia, serif", fontWeight: "600" },
     primaryColor: "brand",
-    primaryShade: 5,
+    primaryShade: 6,
     colors: { brand, gray, green, orange, red },
-    radius: { sm: "8px", md: "12px", lg: "16px", xl: "24px" },
+    radius: { sm: "6px", md: "10px", lg: "14px", xl: "18px" },
     defaultRadius: "md",
     components: {
         Badge: Badge.extend({ defaultProps: { tt: "none", radius: "sm" } }),
@@ -91,7 +89,7 @@ export const theme = createTheme({
             defaultProps: { radius: "md" },
             styles: { root: { fontWeight: 650 } },
         }),
-        Paper: Paper.extend({ defaultProps: { radius: "md" } }),
+        Paper: Paper.extend({ defaultProps: { radius: "sm" } }),
         TextInput: TextInput.extend({ defaultProps: { size: "md" } }),
         Select: Select.extend({ defaultProps: { size: "md" } }),
         Textarea: Textarea.extend({ defaultProps: { size: "md" } }),

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useNavigate, useParams } from "react-router";
 import {
     Alert,
     Badge,
@@ -56,7 +56,6 @@ function statusColor(status: string): string {
 // Req 55: transcript for one attended academic year
 export function TranscriptPage() {
     const navigate = useNavigate();
-    const location = useLocation();
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
     const { user } = useAuth();
 
@@ -81,16 +80,19 @@ export function TranscriptPage() {
     const [downloadError, setDownloadError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!resolvedStudentId) {
-            setLoading(false);
-            setError("No student selected.");
-            return;
-        }
-
-        const id = resolvedStudentId;
         let cancelled = false;
 
         async function loadYears() {
+            await Promise.resolve();
+            if (cancelled) return;
+
+            if (!resolvedStudentId) {
+                setLoading(false);
+                setError("No student selected.");
+                return;
+            }
+
+            const id = resolvedStudentId;
             try {
                 setLoading(true);
                 setError(null);
@@ -120,16 +122,19 @@ export function TranscriptPage() {
     }, [resolvedStudentId]);
 
     useEffect(() => {
-        if (!resolvedStudentId || !selectedYear) {
-            setTerms([]);
-            return;
-        }
-
-        const id = resolvedStudentId;
-        const year = selectedYear;
         let cancelled = false;
 
         async function loadYear() {
+            await Promise.resolve();
+            if (cancelled) return;
+
+            if (!resolvedStudentId || !selectedYear) {
+                setTerms([]);
+                return;
+            }
+
+            const id = resolvedStudentId;
+            const year = selectedYear;
             try {
                 setYearLoading(true);
                 setYearError(null);
@@ -180,12 +185,6 @@ export function TranscriptPage() {
     }
 
     function handleBack() {
-        // Return to wherever the transcript was opened from
-        if (location.key !== "default") {
-            navigate(-1);
-            return;
-        }
-
         if (isStaffView && resolvedStudentId) {
             navigate(
                 `/advising-students/${encodeURIComponent(resolvedStudentId)}/academic-history`,
@@ -207,7 +206,7 @@ export function TranscriptPage() {
                     onClick={handleBack}
                     styles={{ root: { paddingLeft: 0 } }}
                 >
-                    Back
+                    Academic history
                 </Button>
 
                 <AppHeader
@@ -237,7 +236,7 @@ export function TranscriptPage() {
                     <SummaryCard summary={summary} />
 
                     <Paper
-                        bg="white"
+                        bg="var(--app-surface)"
                         radius={24}
                         p="lg"
                         withBorder
@@ -323,7 +322,7 @@ export function TranscriptPage() {
 function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p="lg"
             withBorder
@@ -385,7 +384,7 @@ function SummaryField({ label, children }: { label: string; children: ReactNode 
 function TermCard({ term }: { term: TranscriptTerm }) {
     return (
         <Paper
-            bg="white"
+            bg="var(--app-surface)"
             radius={24}
             p="lg"
             withBorder

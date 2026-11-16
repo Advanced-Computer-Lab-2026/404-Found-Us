@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import {
     ActionIcon,
@@ -33,6 +33,7 @@ import {
     IconCopy,
     IconExternalLink,
     IconCalendar,
+    IconChevronRight,
     IconLock,
     IconMail,
     IconRefresh,
@@ -40,6 +41,7 @@ import {
     IconShieldCheck,
     IconUsers,
     IconArrowsLeftRight,
+    IconUserCheck,
 } from "@tabler/icons-react";
 import { ExtraHoursWalletBanner } from "../components/ExtraHoursWalletBanner.tsx";
 import { DailyBoostCard } from "../components/DailyBoostCard.tsx";
@@ -125,26 +127,73 @@ function StatusBadge({ children, color = "green" }: { children: ReactNode; color
             color={color}
             radius="xl"
             size="lg"
-            leftSection={<IconCircleCheck size={13} />}
+            leftSection={
+                color === "green" ? <IconCircleCheck size={13} /> : <IconAlertCircle size={13} />
+            }
         >
             {children}
         </Badge>
     );
 }
+
+const ROLE_CONTEXT: Record<string, string> = {
+    "Normal Student": "Your academic progress, schedule, and university activity in one place.",
+    "Advising Student": "Your academic progress and advising support, connected in one workspace.",
+    Advisor: "Your advising caseload, student activity, and follow-up work at a glance.",
+    Coordinator: "A concise view of advising operations and work requiring coordination.",
+    Administrator: "Your university operations, account activity, and system access overview.",
+};
 function ScheduleWeekPreview({
     schedule,
     loading,
+    unavailable,
+    onRetry,
 }: {
     schedule: WeeklySchedule | null;
     loading: boolean;
+    unavailable: boolean;
+    onRetry: () => void;
 }) {
     if (loading) {
         return (
-            <Box className="schedule-week-preview" aria-label="Loading weekly schedule">
+            <Box
+                className="schedule-week-preview"
+                role="status"
+                aria-live="polite"
+                aria-label="Loading weekly schedule"
+            >
                 {Array.from({ length: 3 }, (_, index) => (
                     <Skeleton key={index} height={78} radius="md" />
                 ))}
             </Box>
+        );
+    }
+
+    if (unavailable) {
+        return (
+            <Center py="lg">
+                <Stack align="center" gap="sm">
+                    <ThemeIcon size={42} radius="xl" variant="light" color="orange">
+                        <IconAlertCircle size={20} />
+                    </ThemeIcon>
+                    <Box ta="center">
+                        <Text size="sm" fw={700}>
+                            Schedule unavailable
+                        </Text>
+                        <Text size="sm" c="dimmed" mt={2}>
+                            We couldn’t load today’s classes.
+                        </Text>
+                    </Box>
+                    <Button
+                        variant="subtle"
+                        size="compact-sm"
+                        leftSection={<IconRefresh size={14} />}
+                        onClick={onRetry}
+                    >
+                        Try again
+                    </Button>
+                </Stack>
+            </Center>
         );
     }
 
@@ -222,10 +271,8 @@ function StatCard({
     onClick?: () => void;
 }) {
     return (
-        <Paper
-            withBorder
-            radius="lg"
-            p="md"
+        <Box
+            p={{ base: "md", sm: "lg" }}
             className="profile-stat"
             component={onClick ? "button" : "div"}
             onClick={onClick}
@@ -269,13 +316,14 @@ function StatCard({
                     bottom
                 )}
             </Box>
-        </Paper>
+        </Box>
     );
 }
 function ProfileSkeleton() {
     return (
-        <Stack gap="lg" aria-label="Loading profile">
-            <Skeleton height={220} radius="lg" />
+        <Stack gap="lg" role="status" aria-live="polite" aria-label="Loading profile">
+            <Skeleton height={238} radius="lg" />
+            <Skeleton height={190} radius="lg" />
             <Grid>
                 <Grid.Col span={{ base: 12, md: 7 }}>
                     <Skeleton height={310} radius="lg" />
@@ -288,47 +336,102 @@ function ProfileSkeleton() {
     );
 }
 
+function SecurityCard({ onChangePassword }: { onChangePassword: () => void }) {
+    return (
+        <SectionCard
+            title="Security"
+            icon={<IconShieldCheck size={20} />}
+            className="profile-security"
+        >
+            <Stack gap="md">
+                <Group align="flex-start" wrap="nowrap">
+                    <ThemeIcon variant="light" color="green" radius="md" size={40}>
+                        <IconLock size={20} />
+                    </ThemeIcon>
+                    <Box>
+                        <Text fw={650}>Password protected</Text>
+                        <Text size="sm" c="dimmed" mt={3}>
+                            Resetting your password requires a verification code sent to your
+                            university email.
+                        </Text>
+                    </Box>
+                </Group>
+                <Divider />
+                <Button
+                    variant="default"
+                    fullWidth
+                    leftSection={<IconLock size={16} />}
+                    onClick={onChangePassword}
+                >
+                    Change password
+                </Button>
+            </Stack>
+        </SectionCard>
+    );
+}
+
 export function ProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [summary, setSummary] = useState<ProfileSummary | null>(null);
+    const [summaryLoading, setSummaryLoading] = useState(true);
     const [weeklySchedule, setWeeklySchedule] = useState<WeeklySchedule | null>(null);
     const [scheduleLoading, setScheduleLoading] = useState(false);
+    const [scheduleUnavailable, setScheduleUnavailable] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isRetrying, setIsRetrying] = useState(false);
     const [confirmOpen, setConfirmOpen] = useState(false);
     const { logout } = useAuth();
     const navigate = useNavigate();
-    async function loadProfile(retrying = false) {
-        setIsRetrying(retrying);
-        setError(null);
+    const loadSummary = useCallback(async () => {
+        setSummaryLoading(true);
         try {
-            const next = await getProfile();
-            setProfile(next);
-            void getProfileSummary()
-                .then(setSummary)
-                .catch(() => setSummary(null));
-            if (next.studentId) {
-                setScheduleLoading(true);
-                void getMySchedule()
-                    .then(setWeeklySchedule)
-                    .catch(() => setWeeklySchedule(null))
-                    .finally(() => setScheduleLoading(false));
-            }
-        } catch (err) {
-            setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "We couldn't load your profile. Please try again.",
-            );
+            setSummary(await getProfileSummary());
+        } catch {
+            setSummary(null);
         } finally {
-            setIsRetrying(false);
+            setSummaryLoading(false);
         }
-    }
+    }, []);
+    const loadSchedule = useCallback(async () => {
+        setScheduleLoading(true);
+        setScheduleUnavailable(false);
+        try {
+            setWeeklySchedule(await getMySchedule());
+        } catch {
+            setWeeklySchedule(null);
+            setScheduleUnavailable(true);
+        } finally {
+            setScheduleLoading(false);
+        }
+    }, []);
+    const loadProfile = useCallback(
+        async (retrying = false) => {
+            setIsRetrying(retrying);
+            setError(null);
+            try {
+                const next = await getProfile();
+                setProfile(next);
+                void loadSummary();
+                if (next.studentId) {
+                    void loadSchedule();
+                }
+            } catch (err) {
+                setError(
+                    err instanceof ApiError
+                        ? err.message
+                        : "We couldn't load your profile. Please try again.",
+                );
+            } finally {
+                setIsRetrying(false);
+            }
+        },
+        [loadSchedule, loadSummary],
+    );
     useEffect(() => {
         // Initial profile hydration synchronizes this view with the profile API.
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void loadProfile();
-    }, []);
+    }, [loadProfile]);
     async function handleChangePassword() {
         if (!profile) return;
         navigate("/forgot-password", { state: { email: profile.email } });
@@ -381,303 +484,520 @@ export function ProfilePage() {
         major = MAJOR_NAMES[profile.major ?? ""] ?? profile.major,
         student = summary?.student,
         standingColor = profile.academicStanding === "Probation" ? "red" : "green";
+    const overviewItemCount = isStudent
+        ? 4
+        : profile.role === "Advisor"
+          ? 3
+          : profile.role === "Coordinator" || profile.role === "Administrator"
+            ? 4
+            : 1;
+    const primaryAction = isStudent
+        ? { label: "Open today's schedule", path: "/schedule", icon: <IconCalendar size={17} /> }
+        : profile.role === "Advisor"
+          ? {
+                label: "Review advising students",
+                path: "/advising-students",
+                icon: <IconUsers size={17} />,
+            }
+          : profile.role === "Coordinator"
+            ? {
+                  label: summary?.operations?.unassignedStudents
+                      ? "Review student assignments"
+                      : "Open pending work",
+                  path: summary?.operations?.unassignedStudents
+                      ? "/advisor-assignments"
+                      : "/pending-work",
+                  icon: <IconUserCheck size={17} />,
+              }
+            : profile.role === "Administrator"
+              ? {
+                    label: "Manage university users",
+                    path: "/user-management",
+                    icon: <IconUsers size={17} />,
+                }
+              : {
+                    label: "Review notifications",
+                    path: "/notifications",
+                    icon: <IconBell size={17} />,
+                };
     return (
         <Stack gap="xl" w="100%" style={{ flex: 1 }} className="profile-dashboard">
             {isAdvisingStudent && <ExtraHoursWalletBanner showWalletLink />}
-            <Paper withBorder radius="lg" p={{ base: "md", sm: "xl" }} className="profile-hero">
-                <Group justify="space-between" align="center" wrap="wrap" gap="lg">
-                    <Group gap="md" align="center" wrap="nowrap">
-                        <Box className="profile-avatar-wrap">
-                            <Avatar
-                                size={76}
-                                radius="xl"
-                                color="brand"
-                                className="profile-avatar"
-                                aria-label={`${profile.fullName}'s initials`}
-                            >
-                                <Text fz={26} fw={700}>
-                                    {initials(profile.fullName)}
-                                </Text>
-                            </Avatar>
-                            <Tooltip label={profile.isActive ? "Active" : "Inactive"}>
-                                <Box
-                                    className={`profile-status-dot ${profile.isActive ? "is-active" : "is-inactive"}`}
-                                />
-                            </Tooltip>
-                        </Box>
-                        <Stack gap={7} className="profile-identity" style={{ minWidth: 0 }}>
-                            <Text component="h1" fz={{ base: 25, sm: 31 }} fw={700}>
-                                {profile.fullName}
-                            </Text>
-                            <Group gap={6}>
-                                <IconMail size={16} aria-hidden="true" />
-                                <Text size="sm" c="dimmed">
-                                    {profile.email}
-                                </Text>
-                                <CopyButton value={profile.email}>
-                                    {({ copied, copy }) => (
-                                        <Tooltip label={copied ? "Copied" : "Copy email"}>
-                                            <ActionIcon
-                                                aria-label="Copy university email"
-                                                variant="subtle"
-                                                size="sm"
-                                                onClick={copy}
-                                            >
-                                                {copied ? (
-                                                    <IconCheck size={15} />
-                                                ) : (
-                                                    <IconCopy size={15} />
-                                                )}
-                                            </ActionIcon>
-                                        </Tooltip>
-                                    )}
-                                </CopyButton>
-                            </Group>
-                        </Stack>
-                    </Group>
-                </Group>
-            </Paper>
-            {summary && (
-                <Grid gap={{ base: "md", sm: "xl" }} className="profile-stats-grid">
-                    {/* Advisors have 3 cards (4 columns each); students and coordinators have 4 (3 each). */}
-                    <Grid.Col span={{ base: 12, xs: 6, md: summary.advisor ? 4 : 3 }}>
-                        <StatCard
-                            icon={<IconBell size={20} />}
-                            label="Notifications"
-                            value={summary.unreadNotifications}
-                            context={
-                                summary.unreadNotifications
-                                    ? "Unread messages"
-                                    : "You're all caught up"
-                            }
-                            color={summary.unreadNotifications ? "orange" : "green"}
-                            onClick={() => navigate("/notifications")}
-                            bottom={
-                                <Text size="xs" c="brand.7" fw={700}>
-                                    View all notifications
-                                </Text>
-                            }
-                        />
-                    </Grid.Col>
-                    {student && (
-                        <>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconBook size={20} />}
-                                    label="Current GPA"
-                                    value={student.gpa?.toFixed(2) ?? "—"}
-                                    context="out of 4.0"
-                                    progress={student.gpa ? student.gpa * 25 : 0}
-                                    bottom={`${student.gpa?.toFixed(2) ?? "0.00"} / 4.0`}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconSchool size={20} />}
-                                    label="Completed hours"
-                                    value={student.completedHours ?? 0}
-                                    context="toward your degree"
-                                    progress={Math.min(
-                                        100,
-                                        ((student.completedHours ?? 0) / 140) * 100,
-                                    )}
-                                    color="green"
-                                    bottom={`${student.completedHours ?? 0} / 140 hrs`}
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconCoin size={20} />}
-                                    label="Wallet balance"
-                                    value={`${(student.walletBalance ?? 0).toLocaleString()} EGP`}
-                                    context="Available credit"
-                                    color="orange"
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            Available to use
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                        </>
-                    )}
-                    {summary.advisor && (
-                        <>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-                                <StatCard
-                                    icon={<IconUsers size={20} />}
-                                    label="Assigned students"
-                                    value={summary.advisor.assignedStudents}
-                                    context="Active advising caseload"
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            Student support overview
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 4 }}>
-                                <StatCard
-                                    icon={<IconBriefcase size={20} />}
-                                    label="Advising membership"
-                                    value={summary.advisor.inAdvisingSystem ? "Active" : "Inactive"}
-                                    context="Advising system access"
-                                    color={summary.advisor.inAdvisingSystem ? "green" : "gray"}
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            System access status
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                        </>
-                    )}
-                    {summary.operations && (
-                        <>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconUsers size={20} />}
-                                    label="Active advisors"
-                                    value={summary.operations.activeAdvisors}
-                                    context="In the advising system"
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            Current term
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconBuildingCommunity size={20} />}
-                                    label="Advising students"
-                                    value={summary.operations.advisingStudents}
-                                    context="Currently supported"
-                                    color="green"
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            Currently supported
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                            <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
-                                <StatCard
-                                    icon={<IconAlertCircle size={20} />}
-                                    label="Unassigned students"
-                                    value={summary.operations.unassignedStudents}
-                                    context="Require an assignment"
-                                    color={
-                                        summary.operations.unassignedStudents ? "orange" : "green"
-                                    }
-                                    bottom={
-                                        <Text size="xs" c="dimmed">
-                                            Needs attention
-                                        </Text>
-                                    }
-                                />
-                            </Grid.Col>
-                        </>
-                    )}
-                </Grid>
+            {!profile.isActive && (
+                <Alert
+                    color="red"
+                    radius="lg"
+                    icon={<IconAlertCircle size={19} />}
+                    title="Account inactive"
+                >
+                    Your account is currently inactive. Some university services may be unavailable;
+                    contact the administration if you believe this is an error.
+                </Alert>
             )}
+            {profile.academicStanding === "Probation" && (
+                <Alert
+                    color="orange"
+                    radius="lg"
+                    icon={<IconAlertCircle size={19} />}
+                    title="Academic attention recommended"
+                >
+                    Your academic standing is currently probation. Review your progress and connect
+                    with your advisor for the next steps.
+                </Alert>
+            )}
+            <Paper withBorder radius="lg" p={{ base: "md", sm: "xl" }} className="profile-hero">
+                <Grid align="stretch" gap={{ base: "lg", md: "xl" }}>
+                    <Grid.Col span={{ base: 12, md: 8 }}>
+                        <Group
+                            gap="lg"
+                            align="center"
+                            wrap="nowrap"
+                            className="profile-hero-identity"
+                        >
+                            <Box className="profile-avatar-wrap">
+                                <Avatar
+                                    size={76}
+                                    radius="xl"
+                                    color="brand"
+                                    className="profile-avatar"
+                                    aria-label={`${profile.fullName}'s initials`}
+                                >
+                                    <Text fz={26} fw={700}>
+                                        {initials(profile.fullName)}
+                                    </Text>
+                                </Avatar>
+                                <Tooltip label={profile.isActive ? "Active" : "Inactive"}>
+                                    <Box
+                                        className={`profile-status-dot ${profile.isActive ? "is-active" : "is-inactive"}`}
+                                    />
+                                </Tooltip>
+                            </Box>
+                            <Stack gap={7} className="profile-identity" style={{ minWidth: 0 }}>
+                                <Group gap="xs">
+                                    <Badge variant="light" color="brand" radius="xl">
+                                        {profile.role}
+                                    </Badge>
+                                    <StatusBadge color={profile.isActive ? "green" : "red"}>
+                                        {profile.isActive ? "Active account" : "Inactive account"}
+                                    </StatusBadge>
+                                </Group>
+                                <Text component="h2" fz={{ base: 27, sm: 34 }} fw={700} lh={1.15}>
+                                    {profile.fullName}
+                                </Text>
+                                <Group gap={6} wrap="nowrap" className="profile-email-row">
+                                    <IconMail size={16} aria-hidden="true" />
+                                    <Text size="sm" c="dimmed" truncate>
+                                        {profile.email}
+                                    </Text>
+                                    <CopyButton value={profile.email}>
+                                        {({ copied, copy }) => (
+                                            <Tooltip label={copied ? "Copied" : "Copy email"}>
+                                                <ActionIcon
+                                                    aria-label="Copy university email"
+                                                    variant="subtle"
+                                                    size="sm"
+                                                    onClick={copy}
+                                                >
+                                                    {copied ? (
+                                                        <IconCheck size={15} />
+                                                    ) : (
+                                                        <IconCopy size={15} />
+                                                    )}
+                                                </ActionIcon>
+                                            </Tooltip>
+                                        )}
+                                    </CopyButton>
+                                </Group>
+                                <Text size="sm" c="dimmed" maw={620} lh={1.55}>
+                                    {ROLE_CONTEXT[profile.role] ??
+                                        "Your university profile, activity, and account access in one place."}
+                                </Text>
+                            </Stack>
+                        </Group>
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, md: 4 }}>
+                        <Stack justify="space-between" gap="lg" className="profile-next-step">
+                            <Box>
+                                <Text fw={700}>Continue your work</Text>
+                                <Text size="sm" c="dimmed" mt={4} lh={1.5}>
+                                    {isStudent
+                                        ? "See today’s classes and stay on top of your academic day."
+                                        : "Open the area most relevant to your responsibilities today."}
+                                </Text>
+                            </Box>
+                            <Button
+                                rightSection={<IconChevronRight size={16} />}
+                                leftSection={primaryAction.icon}
+                                onClick={() => navigate(primaryAction.path)}
+                            >
+                                {primaryAction.label}
+                            </Button>
+                        </Stack>
+                    </Grid.Col>
+                </Grid>
+            </Paper>
+            <Paper withBorder radius="lg" className="profile-overview">
+                <Group
+                    justify="space-between"
+                    align="flex-end"
+                    p={{ base: "md", sm: "xl" }}
+                    pb={{ base: "sm", sm: "md" }}
+                >
+                    <Box>
+                        <Text component="h2" fw={700} fz={21}>
+                            {isStudent ? "Academic overview" : "Operational overview"}
+                        </Text>
+                        <Text size="sm" c="dimmed" mt={3}>
+                            {isStudent
+                                ? "Your progress, account activity, and available university credit."
+                                : "The responsibilities and activity connected to your role."}
+                        </Text>
+                    </Box>
+                    <Text size="xs" c="dimmed" className="profile-overview-context">
+                        Current portal snapshot
+                    </Text>
+                </Group>
+                {summaryLoading ? (
+                    <Grid
+                        gap={0}
+                        className={`profile-stats-grid ${profile.role === "Advisor" ? "is-advisor" : ""}`}
+                        role="status"
+                        aria-live="polite"
+                        aria-label="Loading profile overview"
+                    >
+                        {Array.from({ length: overviewItemCount }, (_, index) => (
+                            <Grid.Col
+                                key={index}
+                                span={{
+                                    base: 12,
+                                    xs: overviewItemCount === 4 ? 6 : 12,
+                                    md:
+                                        overviewItemCount === 4
+                                            ? 3
+                                            : overviewItemCount === 3
+                                              ? 4
+                                              : 12,
+                                }}
+                            >
+                                <Box p={{ base: "md", sm: "lg" }}>
+                                    <Skeleton height={128} radius="md" />
+                                </Box>
+                            </Grid.Col>
+                        ))}
+                    </Grid>
+                ) : summary ? (
+                    <Grid
+                        gap={0}
+                        className={`profile-stats-grid ${profile.role === "Advisor" ? "is-advisor" : ""}`}
+                    >
+                        {/* Advisors have 3 cards (4 columns each); students and coordinators have 4 (3 each). */}
+                        <Grid.Col
+                            span={{
+                                base: 12,
+                                xs: summary.advisor || (!summary.operations && !student) ? 12 : 6,
+                                md: summary.advisor ? 4 : summary.operations || student ? 3 : 12,
+                            }}
+                        >
+                            <StatCard
+                                icon={<IconBell size={20} />}
+                                label="Notifications"
+                                value={summary.unreadNotifications}
+                                context={
+                                    summary.unreadNotifications
+                                        ? "Unread messages"
+                                        : "You're all caught up"
+                                }
+                                color={summary.unreadNotifications ? "orange" : "green"}
+                                onClick={() => navigate("/notifications")}
+                                bottom={
+                                    <Text size="xs" c="brand.7" fw={700}>
+                                        View all notifications
+                                    </Text>
+                                }
+                            />
+                        </Grid.Col>
+                        {student && (
+                            <>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconBook size={20} />}
+                                        label="Current GPA"
+                                        value={student.gpa?.toFixed(2) ?? "—"}
+                                        context="out of 4.0"
+                                        progress={student.gpa ? student.gpa * 25 : 0}
+                                        bottom={`${student.gpa?.toFixed(2) ?? "0.00"} / 4.0`}
+                                    />
+                                </Grid.Col>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconSchool size={20} />}
+                                        label="Completed hours"
+                                        value={student.completedHours ?? 0}
+                                        context="toward your degree"
+                                        progress={Math.min(
+                                            100,
+                                            ((student.completedHours ?? 0) / 140) * 100,
+                                        )}
+                                        color="green"
+                                        bottom={`${student.completedHours ?? 0} / 140 hrs`}
+                                    />
+                                </Grid.Col>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconCoin size={20} />}
+                                        label="Wallet balance"
+                                        value={`${(student.walletBalance ?? 0).toLocaleString()} EGP`}
+                                        context="Available credit"
+                                        color="orange"
+                                        onClick={() => navigate("/wallet")}
+                                        bottom={
+                                            <Text size="xs" c="brand.7" fw={700}>
+                                                View wallet
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                            </>
+                        )}
+                        {summary.advisor && (
+                            <>
+                                <Grid.Col span={{ base: 12, xs: 12, md: 4 }}>
+                                    <StatCard
+                                        icon={<IconUsers size={20} />}
+                                        label="Assigned students"
+                                        value={summary.advisor.assignedStudents}
+                                        context="Active advising caseload"
+                                        onClick={() => navigate("/advising-students")}
+                                        bottom={
+                                            <Text size="xs" c="brand.7" fw={700}>
+                                                Review advising students
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                                <Grid.Col span={{ base: 12, xs: 12, md: 4 }}>
+                                    <StatCard
+                                        icon={<IconBriefcase size={20} />}
+                                        label="Advising membership"
+                                        value={
+                                            summary.advisor.inAdvisingSystem ? "Active" : "Inactive"
+                                        }
+                                        context="Advising system access"
+                                        color={summary.advisor.inAdvisingSystem ? "green" : "gray"}
+                                        bottom={
+                                            <Text size="xs" c="dimmed">
+                                                System access status
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                            </>
+                        )}
+                        {summary.operations && (
+                            <>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconUsers size={20} />}
+                                        label="Active advisors"
+                                        value={summary.operations.activeAdvisors}
+                                        context="In the advising system"
+                                        bottom={
+                                            <Text size="xs" c="dimmed">
+                                                Current term
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconBuildingCommunity size={20} />}
+                                        label="Advising students"
+                                        value={summary.operations.advisingStudents}
+                                        context="Currently supported"
+                                        color="green"
+                                        bottom={
+                                            <Text size="xs" c="dimmed">
+                                                Currently supported
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                                <Grid.Col span={{ base: 12, xs: 6, md: 3 }}>
+                                    <StatCard
+                                        icon={<IconAlertCircle size={20} />}
+                                        label="Unassigned students"
+                                        value={summary.operations.unassignedStudents}
+                                        context="Require an assignment"
+                                        color={
+                                            summary.operations.unassignedStudents
+                                                ? "orange"
+                                                : "green"
+                                        }
+                                        onClick={
+                                            profile.role === "Coordinator"
+                                                ? () => navigate("/advisor-assignments")
+                                                : undefined
+                                        }
+                                        bottom={
+                                            <Text
+                                                size="xs"
+                                                c={
+                                                    profile.role === "Coordinator"
+                                                        ? "brand.7"
+                                                        : "dimmed"
+                                                }
+                                                fw={
+                                                    profile.role === "Coordinator" ? 700 : undefined
+                                                }
+                                            >
+                                                {profile.role === "Coordinator"
+                                                    ? "Review assignments"
+                                                    : "Needs attention"}
+                                            </Text>
+                                        }
+                                    />
+                                </Grid.Col>
+                            </>
+                        )}
+                    </Grid>
+                ) : (
+                    <Center py="xl" px="md">
+                        <Stack align="center" gap="sm" ta="center">
+                            <ThemeIcon variant="light" color="orange" radius="xl" size={42}>
+                                <IconAlertCircle size={20} />
+                            </ThemeIcon>
+                            <Box>
+                                <Text fw={700}>Overview unavailable</Text>
+                                <Text size="sm" c="dimmed" mt={2}>
+                                    Your profile is available, but this snapshot could not be
+                                    loaded.
+                                </Text>
+                            </Box>
+                            <Button
+                                variant="subtle"
+                                size="compact-sm"
+                                leftSection={<IconRefresh size={14} />}
+                                onClick={() => void loadSummary()}
+                            >
+                                Try again
+                            </Button>
+                        </Stack>
+                    </Center>
+                )}
+            </Paper>
             <Grid gap={{ base: "md", sm: "xl" }} className="profile-lower-grid">
                 {/* The left column only has student cards, so staff skip it. */}
                 {isStudent && (
-                <Grid.Col span={{ base: 12, md: 7 }} className="profile-grid-column">
-                    <Stack gap="xl" className="profile-column">
-                        {isStudent && (
-                            <SectionCard
-                                title="Academic information"
-                                icon={<IconSchool size={20} />}
-                                className="profile-academic"
-                            >
-                                <Grid gap="lg" mb="md">
-                                    <Grid.Col span={{ base: 12, xs: 6 }}>
-                                        <Detail label="Student type">
-                                            <Text fw={600}>{profile.studentType ?? "—"}</Text>
-                                        </Detail>
-                                    </Grid.Col>
-                                    <Grid.Col span={{ base: 12, xs: 6 }}>
-                                        <Detail label="Major">
-                                            <Text fw={600}>{major ?? "—"}</Text>
-                                        </Detail>
-                                    </Grid.Col>
-                                    <Grid.Col span={{ base: 12, xs: 6 }}>
-                                        <Detail label="Current semester">
-                                            <Text fw={600}>
-                                                Semester {profile.currentSemester ?? "—"}
-                                            </Text>
-                                        </Detail>
-                                    </Grid.Col>
-                                    <Grid.Col span={{ base: 12, xs: 6 }}>
-                                        <Detail label="Academic standing">
-                                            <StatusBadge color={standingColor}>
-                                                {profile.academicStanding ?? "—"}
-                                            </StatusBadge>
-                                        </Detail>
-                                    </Grid.Col>
-                                    {isAdvisingStudent && (
+                    <Grid.Col span={{ base: 12, md: 7 }} className="profile-grid-column">
+                        <Stack gap="xl" className="profile-column">
+                            {isStudent && (
+                                <SectionCard
+                                    title="Academic information"
+                                    icon={<IconSchool size={20} />}
+                                    className="profile-academic"
+                                >
+                                    <Grid gap="lg" mb="md">
                                         <Grid.Col span={{ base: 12, xs: 6 }}>
-                                            <Detail label="Assigned advisor">
+                                            <Detail label="Student type">
+                                                <Text fw={600}>{profile.studentType ?? "—"}</Text>
+                                            </Detail>
+                                        </Grid.Col>
+                                        <Grid.Col span={{ base: 12, xs: 6 }}>
+                                            <Detail label="Major">
+                                                <Text fw={600}>{major ?? "—"}</Text>
+                                            </Detail>
+                                        </Grid.Col>
+                                        <Grid.Col span={{ base: 12, xs: 6 }}>
+                                            <Detail label="Current semester">
                                                 <Text fw={600}>
-                                                    {profile.assignedAdvisor?.fullName ??
-                                                        "Not yet assigned"}
+                                                    Semester {profile.currentSemester ?? "—"}
                                                 </Text>
-                                                {profile.assignedAdvisor && (
-                                                    <Text size="xs" c="dimmed">
-                                                        {profile.assignedAdvisor.email}
+                                            </Detail>
+                                        </Grid.Col>
+                                        <Grid.Col span={{ base: 12, xs: 6 }}>
+                                            <Detail label="Academic standing">
+                                                <StatusBadge color={standingColor}>
+                                                    {profile.academicStanding ?? "—"}
+                                                </StatusBadge>
+                                            </Detail>
+                                        </Grid.Col>
+                                        {isAdvisingStudent && (
+                                            <Grid.Col span={{ base: 12, xs: 6 }}>
+                                                <Detail label="Assigned advisor">
+                                                    <Text fw={600}>
+                                                        {profile.assignedAdvisor?.fullName ??
+                                                            "Not yet assigned"}
                                                     </Text>
+                                                    {profile.assignedAdvisor && (
+                                                        <Button
+                                                            component="a"
+                                                            href={`mailto:${profile.assignedAdvisor.email}`}
+                                                            variant="subtle"
+                                                            size="compact-sm"
+                                                            leftSection={<IconMail size={14} />}
+                                                            className="profile-inline-action"
+                                                        >
+                                                            Contact advisor
+                                                        </Button>
+                                                    )}
+                                                    {!profile.assignedAdvisor && (
+                                                        <Text size="xs" c="orange.8" fw={600}>
+                                                            Assignment is pending. Check My advisor
+                                                            for updates.
+                                                        </Text>
+                                                    )}
+                                                </Detail>
+                                            </Grid.Col>
+                                        )}
+                                        {isAdvisingStudent && profile.advisingReasons?.length ? (
+                                            <Grid.Col span={12}>
+                                                <Detail label="Advising reasons">
+                                                    <Text fw={500}>
+                                                        {profile.advisingReasons.join(", ")}
+                                                    </Text>
+                                                </Detail>
+                                            </Grid.Col>
+                                        ) : null}
+                                    </Grid>
+                                    <Box className="semester-progress">
+                                        <Group justify="space-between" mb={6}>
+                                            <Text size="xs" c="dimmed">
+                                                Semester {profile.currentSemester ?? "—"} of 10
+                                            </Text>
+                                            <Text size="xs" c="dimmed">
+                                                {Math.min(
+                                                    100,
+                                                    ((profile.currentSemester ?? 0) / 10) * 100,
                                                 )}
-                                            </Detail>
-                                        </Grid.Col>
-                                    )}
-                                    {isAdvisingStudent && profile.advisingReasons?.length ? (
-                                        <Grid.Col span={12}>
-                                            <Detail label="Advising reasons">
-                                                <Text fw={500}>
-                                                    {profile.advisingReasons.join(", ")}
-                                                </Text>
-                                            </Detail>
-                                        </Grid.Col>
-                                    ) : null}
-                                </Grid>
-                                <Box className="semester-progress">
-                                    <Group justify="space-between" mb={6}>
-                                        <Text size="xs" c="dimmed">
-                                            Semester {profile.currentSemester ?? "—"} of 10
-                                        </Text>
-                                        <Text size="xs" c="dimmed">
-                                            {Math.min(
+                                                %
+                                            </Text>
+                                        </Group>
+                                        <Progress
+                                            value={Math.min(
                                                 100,
                                                 ((profile.currentSemester ?? 0) / 10) * 100,
                                             )}
-                                            %
-                                        </Text>
-                                    </Group>
-                                    <Progress
-                                        value={Math.min(
-                                            100,
-                                            ((profile.currentSemester ?? 0) / 10) * 100,
-                                        )}
-                                        size={8}
-                                        radius="xl"
-                                        aria-label="Semester progress"
-                                    />
-                                </Box>
-                            </SectionCard>
-                        )}
-                        {isStudent && (
-                            <DailyBoostCard
-                                profile={profile}
-                                summary={summary}
-                                className="profile-boost"
-                            />
-                        )}
-                    </Stack>
-                </Grid.Col>
+                                            size={8}
+                                            radius="xl"
+                                            aria-label="Semester progress"
+                                        />
+                                    </Box>
+                                </SectionCard>
+                            )}
+                            {isStudent && (
+                                <DailyBoostCard
+                                    profile={profile}
+                                    summary={summary}
+                                    className="profile-boost"
+                                />
+                            )}
+                        </Stack>
+                    </Grid.Col>
                 )}
-                <Grid.Col span={{ base: 12, md: isStudent ? 5 : 12 }} className="profile-grid-column">
+                <Grid.Col
+                    span={{ base: 12, md: isStudent ? 5 : 8 }}
+                    className="profile-grid-column"
+                >
                     <Stack gap="xl" className="profile-column">
                         <SectionCard
                             title="Recent activity"
@@ -708,7 +1028,52 @@ export function ProfilePage() {
                                 </Group>
                             }
                         >
-                            {!summary?.recentNotifications.length ? (
+                            {summaryLoading ? (
+                                <Stack
+                                    gap="md"
+                                    role="status"
+                                    aria-live="polite"
+                                    aria-label="Loading recent activity"
+                                >
+                                    {Array.from({ length: 3 }, (_, index) => (
+                                        <Group key={index} wrap="nowrap" align="flex-start">
+                                            <Skeleton circle height={32} />
+                                            <Box style={{ flex: 1 }}>
+                                                <Skeleton height={14} width="48%" />
+                                                <Skeleton height={11} mt={9} />
+                                                <Skeleton height={11} width="28%" mt={7} />
+                                            </Box>
+                                        </Group>
+                                    ))}
+                                </Stack>
+                            ) : !summary ? (
+                                <Center py="xl">
+                                    <Stack align="center" gap="sm" ta="center">
+                                        <ThemeIcon
+                                            size={44}
+                                            radius="xl"
+                                            variant="light"
+                                            color="orange"
+                                        >
+                                            <IconAlertCircle size={22} />
+                                        </ThemeIcon>
+                                        <Box>
+                                            <Text fw={600}>Activity unavailable</Text>
+                                            <Text size="sm" c="dimmed" mt={2}>
+                                                Refresh the portal snapshot to try again.
+                                            </Text>
+                                        </Box>
+                                        <Button
+                                            variant="subtle"
+                                            size="compact-sm"
+                                            leftSection={<IconRefresh size={14} />}
+                                            onClick={() => void loadSummary()}
+                                        >
+                                            Try again
+                                        </Button>
+                                    </Stack>
+                                </Center>
+                            ) : !summary.recentNotifications.length ? (
                                 <Center py="xl">
                                     <Stack align="center" gap="xs">
                                         <ThemeIcon
@@ -758,10 +1123,12 @@ export function ProfilePage() {
                                                             {notification.title}
                                                         </Text>
                                                         {!notification.isRead && (
-                                                            <Box
-                                                                className="unread-dot"
-                                                                aria-label="Unread"
-                                                            />
+                                                            <Text
+                                                                component="span"
+                                                                className="unread-label"
+                                                            >
+                                                                Unread
+                                                            </Text>
                                                         )}
                                                     </Group>
                                                     <Text size="xs" c="dimmed" lineClamp={2} mt={3}>
@@ -784,54 +1151,43 @@ export function ProfilePage() {
                         </SectionCard>
                     </Stack>
                 </Grid.Col>
+                {!isStudent && (
+                    <Grid.Col span={{ base: 12, md: 4 }} className="profile-grid-column">
+                        <SecurityCard onChangePassword={() => setConfirmOpen(true)} />
+                    </Grid.Col>
+                )}
             </Grid>
-            <Grid gap={{ base: "md", sm: "xl" }} className="profile-summary-security-grid">
-                {isStudent && (
+            {isStudent && (
+                <Grid gap={{ base: "md", sm: "xl" }} className="profile-summary-security-grid">
                     <Grid.Col span={{ base: 12, md: 7 }}>
                         <SectionCard
                             title="Schedule summary"
                             icon={<IconCalendar size={20} />}
                             className="schedule-summary"
+                            action={
+                                <Button
+                                    variant="subtle"
+                                    size="compact-sm"
+                                    rightSection={<IconChevronRight size={14} />}
+                                    onClick={() => navigate("/schedule")}
+                                >
+                                    Open schedule
+                                </Button>
+                            }
                         >
                             <ScheduleWeekPreview
                                 schedule={weeklySchedule}
                                 loading={scheduleLoading}
+                                unavailable={scheduleUnavailable}
+                                onRetry={() => void loadSchedule()}
                             />
                         </SectionCard>
                     </Grid.Col>
-                )}
-                <Grid.Col span={{ base: 12, md: isStudent ? 5 : 12 }}>
-                    <SectionCard
-                        title="Security"
-                        icon={<IconShieldCheck size={20} />}
-                        className="profile-security"
-                    >
-                        <Stack gap="md">
-                            <Group align="flex-start" wrap="nowrap">
-                                <ThemeIcon variant="light" color="green" radius="md" size={40}>
-                                    <IconLock size={20} />
-                                </ThemeIcon>
-                                <Box>
-                                    <Text fw={650}>Password protected</Text>
-                                    <Text size="sm" c="dimmed" mt={3}>
-                                        Resetting your password requires a verification code sent to
-                                        your university email.
-                                    </Text>
-                                </Box>
-                            </Group>
-                            <Divider />
-                            <Button
-                                variant="default"
-                                fullWidth
-                                leftSection={<IconLock size={16} />}
-                                onClick={() => setConfirmOpen(true)}
-                            >
-                                Change password
-                            </Button>
-                        </Stack>
-                    </SectionCard>
-                </Grid.Col>
-            </Grid>
+                    <Grid.Col span={{ base: 12, md: 5 }}>
+                        <SecurityCard onChangePassword={() => setConfirmOpen(true)} />
+                    </Grid.Col>
+                </Grid>
+            )}
             <Modal
                 opened={confirmOpen}
                 onClose={() => setConfirmOpen(false)}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 
-import { Alert, Box, Flex, Loader, Paper, Stack, Text, TextInput, Select } from "@mantine/core";
+import { Alert, Box, Flex, Loader, Paper, Stack, Text, TextInput, Select, UnstyledButton } from "@mantine/core";
 import { IconAlertCircle, IconChevronRight, IconSearch } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -10,9 +10,7 @@ import {
     type StudentDirectoryEntry,
     type StudentFilters,
 } from "../api/students.ts";
-import {
-    useNavigate, // <--- Add this
-} from "react-router";
+import { useNavigate, type NavigateFunction } from "react-router";
 /* -------------------------------------------------------------------------- */
 /* Table Layout                                                               */
 /* -------------------------------------------------------------------------- */
@@ -23,7 +21,7 @@ function StudentsTableHeader() {
         <Box
             px="lg"
             py={14}
-            bg="gray.0"
+            bg="var(--paper-cool)"
             style={{
                 borderBottom: "1px solid var(--mantine-color-gray-2)",
                 display: "grid",
@@ -61,7 +59,7 @@ function StudentRow({
 }: {
     student: StudentDirectoryEntry;
     last: boolean;
-    navigate: any;
+    navigate: NavigateFunction;
 }) {
     const initials = student.fullName
         .trim()
@@ -71,12 +69,14 @@ function StudentRow({
         .join("");
 
     return (
-        <Box
+        <UnstyledButton
+            component="button"
+            type="button"
+            className="student-directory-row"
             px="lg"
             py={13}
-            onClick={() => navigate(`/students/${student.studentId}`)} // <--- Add this
+            onClick={() => navigate(`/students/${student.studentId}`)}
             style={{
-                cursor: "pointer", // <--- Add this
                 borderBottom: last ? undefined : "1px solid var(--mantine-color-gray-2)",
                 display: "grid",
                 gridTemplateColumns: studentTableColumns,
@@ -159,7 +159,7 @@ function StudentRow({
             <Flex justify="flex-end" pr={12}>
                 <IconChevronRight size={18} color="var(--mantine-color-dark-5)" />
             </Flex>
-        </Box>
+        </UnstyledButton>
     );
 }
 export function StudentDirectoryPage() {
@@ -167,6 +167,7 @@ export function StudentDirectoryPage() {
     const [students, setStudents] = useState<StudentDirectoryEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [advisorError, setAdvisorError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [filters, setFilters] = useState<StudentFilters>({
         studentType: "",
@@ -209,10 +210,15 @@ export function StudentDirectoryPage() {
             try {
                 const options = await getAdvisorOptions();
                 setAdvisorOptions(
-                    options.map((a: any) => ({ id: a._id || a.id, fullName: a.fullName })),
+                    options.map((advisor) => ({
+                        id: advisor.id,
+                        fullName: advisor.fullName,
+                    })),
                 );
             } catch (err) {
-                console.error("Failed to load advisors", err);
+                setAdvisorError(
+                    err instanceof Error ? err.message : "Advisor filters are temporarily unavailable.",
+                );
             }
         }
         fetchAdvisors();
@@ -226,8 +232,14 @@ export function StudentDirectoryPage() {
   status"
             />
 
+            {advisorError && (
+                <Alert color="orange" title="Advisor filter unavailable" withCloseButton onClose={() => setAdvisorError(null)}>
+                    Student records are still available. {advisorError}
+                </Alert>
+            )}
+
             <Paper
-                bg="white"
+                bg="var(--app-surface)"
                 radius={24}
                 p="lg"
                 withBorder

@@ -34,6 +34,7 @@ export default function CourseOfferingsPage() {
     const [offerings, setOfferings] = useState<CourseOffering[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [referenceError, setReferenceError] = useState<string | null>(null);
     const [isPublishedOnly, setIsPublishedOnly] = useState(false);
     const [refreshKey, setRefreshKey] = useState(0);
     const [courses, setCourses] = useState<Course[]>([]);
@@ -59,7 +60,9 @@ export default function CourseOfferingsPage() {
                 }
             })
             .catch((err: unknown) => {
-                console.error("Failed to load course catalogue:", err);
+                setReferenceError(
+                    err instanceof Error ? err.message : "The course catalogue could not be loaded.",
+                );
             });
 
         return () => {
@@ -70,7 +73,11 @@ export default function CourseOfferingsPage() {
     useEffect(() => {
         listTerms()
             .then(setTerms)
-            .catch((err: unknown) => console.error("Failed to load academic terms:", err));
+            .catch((err: unknown) =>
+                setReferenceError(
+                    err instanceof Error ? err.message : "Academic term filters could not be loaded.",
+                ),
+            );
     }, []);
 
     useEffect(() => {
@@ -180,6 +187,17 @@ export default function CourseOfferingsPage() {
                 title="Course Offerings"
                 subtitle="Manage course offerings and their lecture, tutorial, and lab slots"
             />
+
+            {referenceError && (
+                <Alert
+                    color="orange"
+                    title="Some filters are unavailable"
+                    withCloseButton
+                    onClose={() => setReferenceError(null)}
+                >
+                    Course offerings are still available. {referenceError}
+                </Alert>
+            )}
 
             {/* FILTER TOOLBAR */}
             <Paper withBorder radius="lg" px="lg" py="md">

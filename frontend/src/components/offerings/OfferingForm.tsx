@@ -798,7 +798,7 @@ export default function OfferingForm({
                                     <Select
                                         label="Slot"
                                         placeholder="Select 1 to 5"
-                                        data={ADVISING_SCHEDULE_SLOTS.map((time, slotIndex) => ({
+                                        data={ADVISING_SCHEDULE_SLOTS.map((_, slotIndex) => ({
                                             value: String(slotIndex + 1),
                                             label: String(slotIndex + 1),
                                         }))}

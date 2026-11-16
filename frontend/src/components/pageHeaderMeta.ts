@@ -304,7 +304,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
         return page(
             "Student success",
             "Advising history",
-            "Past advising records and decisions",
+            "Review academic records across advising students",
             IconBook2,
         );
     if (/^\/advising-history\/[^/]+$/.test(path))

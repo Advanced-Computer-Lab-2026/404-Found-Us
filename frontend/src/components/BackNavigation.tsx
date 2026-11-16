@@ -7,7 +7,7 @@ interface BackNavigationProps {
     to?: string;
 }
 
-export function BackNavigation({ label = "Back", to }: BackNavigationProps) {
+export function BackNavigation({ label = "My profile", to = "/profile" }: BackNavigationProps) {
     const navigate = useNavigate();
 
     return (
@@ -15,7 +15,7 @@ export function BackNavigation({ label = "Back", to }: BackNavigationProps) {
             variant="subtle"
             color="gray"
             leftSection={<IconArrowLeft size={16} />}
-            onClick={() => (to ? navigate(to) : navigate(-1))}
+            onClick={() => navigate(to)}
             style={{ width: "fit-content" }}
         >
             {label}

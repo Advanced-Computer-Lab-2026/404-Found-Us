@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import {
     ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
+    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
@@ -22,7 +22,12 @@ import {
     type ScheduleTemplate,
     type ScheduleTemplateRequest,
 } from "../api/scheduleTemplates.ts";
-import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
+import {
+    getOfferings,
+    type CourseOfferingCourse,
+    type CourseOfferingSlot,
+    type CourseOfferingWithCourse,
+} from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import { ApiError } from "../api/client.ts";
@@ -56,23 +61,32 @@ const toMin = (t: string) => {
     return h * 60 + m;
 };
 
-const isPublished = (o: unknown) => (o as any).isPublished === true;
-const courseOf = (o: unknown): any => (o as any).course ?? {};
-const offeringTermId = (o: unknown) => String((o as any).term?._id ?? (o as any).term);
+type TemplateCourse = CourseOfferingCourse & {
+    recommendedSemester?: number;
+    faculty?: string;
+    offeringSeason?: string;
+    creditHours?: number;
+    courseType?: string;
+};
 
-function courseLabel(o: unknown) {
-    const c = courseOf(o);
+const isPublished = (offering: CourseOfferingWithCourse) => offering.isPublished;
+const courseOf = (offering: CourseOfferingWithCourse) =>
+    offering.course as TemplateCourse;
+const offeringTermId = (offering: CourseOfferingWithCourse) => offering.term;
+
+function courseLabel(offering: CourseOfferingWithCourse) {
+    const c = courseOf(offering);
     return `${c.courseCode} – ${c.courseName}`;
 }
 
-function slotText(s: any) {
-    return `${s.type} · ${s.day} ${s.startTime}–${s.endTime}${s.room ? ` · ${s.room}` : ""}`;
+function slotText(slot: CourseOfferingSlot) {
+    return `${slot.type} · ${slot.day} ${slot.startTime}–${slot.endTime}${slot.room ? ` · ${slot.room}` : ""}`;
 }
 
 /** Winter / Spring / Summer, read from term.season if it exists, otherwise from the term name. */
 function seasonOfTerm(term?: Term): string | null {
     if (!term) return null;
-    const source = String((term as any).season ?? term.name ?? "");
+    const source = String(term.season ?? term.name ?? "");
     const match = source.match(/winter|spring|summer/i);
     return match ? match[0].toLowerCase() : null;
 }
@@ -133,37 +147,37 @@ export function ScheduleTemplatesPage() {
     }, [success]);
 
     useEffect(() => {
-        if (!assignTemplate) {
-            setAssignableStudents([]);
-            return;
-        }
+        if (!assignTemplate) return;
 
         let cancelled = false;
-        setLoadingAssignableStudents(true);
-        getStudents(undefined, {
-            studentType: "Normal",
-            major: assignTemplate.major,
-            currentSemester: assignTemplate.semester,
-            accountStatus: "active",
-        })
-            .then((students) => {
-                if (!cancelled) {
-                    setAssignableStudents(
-                        students.sort((a, b) => a.fullName.localeCompare(b.fullName)),
-                    );
-                }
+        const timer = window.setTimeout(() => {
+            setLoadingAssignableStudents(true);
+            getStudents(undefined, {
+                studentType: "Normal",
+                major: assignTemplate.major,
+                currentSemester: assignTemplate.semester,
+                accountStatus: "active",
             })
-            .catch((err: unknown) => {
-                if (!cancelled) {
-                    setAssignError(errorMessage(err, "Unable to load matching students"));
-                }
-            })
-            .finally(() => {
-                if (!cancelled) setLoadingAssignableStudents(false);
-            });
+                .then((students) => {
+                    if (!cancelled) {
+                        setAssignableStudents(
+                            students.sort((a, b) => a.fullName.localeCompare(b.fullName)),
+                        );
+                    }
+                })
+                .catch((err: unknown) => {
+                    if (!cancelled) {
+                        setAssignError(errorMessage(err, "Unable to load matching students"));
+                    }
+                })
+                .finally(() => {
+                    if (!cancelled) setLoadingAssignableStudents(false);
+                });
+        }, 0);
 
         return () => {
             cancelled = true;
+            window.clearTimeout(timer);
         };
     }, [assignTemplate]);
 
@@ -191,7 +205,7 @@ export function ScheduleTemplatesPage() {
         const groups = new Set<string>();
         offerings
             .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
-            .forEach((o) => o.slots.forEach((s: any) => groups.add(String(s.groupNumber))));
+            .forEach((o) => o.slots.forEach((slot) => groups.add(String(slot.groupNumber))));
         if (draft.studyGroup) groups.add(draft.studyGroup);
         return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     }, [offerings, draft.term, draft.studyGroup]);
@@ -211,7 +225,7 @@ export function ScheduleTemplatesPage() {
                 (!season ||
                     !c.offeringSeason ||
                     String(c.offeringSeason).toLowerCase().includes(season)) &&
-                o.slots.some((s: any) => s.groupNumber === draft.studyGroup)
+                o.slots.some((slot) => slot.groupNumber === draft.studyGroup)
             );
         });
     }, [
@@ -242,7 +256,7 @@ export function ScheduleTemplatesPage() {
     const conflictSlotIds = useMemo(() => {
         const resolved = draft.allocatedSlots
             .map((s) => offeringById.get(s.offeringId)?.slots.find((x) => x.id === s.slotId))
-            .filter(Boolean) as any[];
+            .filter((slot): slot is CourseOfferingSlot => Boolean(slot));
         const found = new Set<string>();
         resolved.forEach((a, i) =>
             resolved.forEach((b, j) => {
@@ -297,7 +311,7 @@ export function ScheduleTemplatesPage() {
         const offering = offeringById.get(offeringId);
         if (!offering) return;
         const newSlots = offering.slots
-            .filter((s: any) => s.groupNumber === draft.studyGroup)
+            .filter((slot) => slot.groupNumber === draft.studyGroup)
             .map((s) => ({ offeringId: offering._id, slotId: s.id }));
         setDraft((d) => ({ ...d, allocatedSlots: [...d.allocatedSlots, ...newSlots] }));
     }
@@ -395,7 +409,7 @@ export function ScheduleTemplatesPage() {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
-                <Box bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
+                <Box bg="var(--app-surface)" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
                     <Center style={{ flex: 1 }}>
                         <Loader color="brand" />
                     </Center>
@@ -418,7 +432,7 @@ export function ScheduleTemplatesPage() {
             {header}
 
             <Box
-                bg="white"
+                bg="var(--app-surface)"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
             >

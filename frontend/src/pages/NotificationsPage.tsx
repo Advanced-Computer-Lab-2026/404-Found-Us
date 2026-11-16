@@ -98,7 +98,7 @@ export function NotificationsPage() {
                     subtitle="Updates about your schedule, requests and payments"
                 />
                 <Box
-                    bg="white"
+                    bg="var(--app-surface)"
                     p={24}
                     style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
                 >
@@ -144,7 +144,7 @@ export function NotificationsPage() {
             />
 
             <Box
-                bg="white"
+                bg="var(--app-surface)"
                 p={24}
                 style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
             >
@@ -203,7 +203,7 @@ export function NotificationsPage() {
                                                 align="flex-start"
                                                 p={12}
                                                 px={16}
-                                                bg={n.isRead ? "white" : "gray.0"}
+                                                bg={n.isRead ? "var(--app-surface)" : "var(--paper-cool)"}
                                                 style={{
                                                     borderRadius: 12,
                                                     cursor: n.isRead ? "default" : "pointer",

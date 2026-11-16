@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentType } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
     Box,
@@ -14,6 +14,7 @@ import {
     Badge,
     Modal,
     Group,
+    Alert,
 } from "@mantine/core";
 import {
     IconUser,
@@ -42,7 +43,7 @@ function InfoField({
 }: {
     label: string;
     value: string | number | null;
-    icon?: any;
+    icon?: ComponentType<{ size?: number; color?: string }>;
 }) {
     return (
         <Box>
@@ -67,6 +68,7 @@ export function StudentDetailsPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
+    const [actionError, setActionError] = useState<string | null>(null);
     const [confirmOpened, setConfirmOpened] = useState(false);
     const [successOpened, setSuccessOpened] = useState(false);
 
@@ -108,16 +110,17 @@ export function StudentDetailsPage() {
     }
 
     async function performStatusUpdate(nextStatus: boolean) {
-        if (!student) return; // This also fixes your 'possibly null' error
+        if (!student) return;
+        setActionError(null);
         try {
             setUpdating(true);
             await updateAccountStatus(student.id, nextStatus);
             setStudent((prev) => (prev ? { ...prev, isActive: nextStatus } : null));
-
-            // Replace alert with this:
             setSuccessOpened(true);
         } catch (err) {
-            alert(err instanceof Error ? err.message : "Failed to update account status.");
+            setActionError(
+                err instanceof Error ? err.message : "Failed to update account status.",
+            );
         } finally {
             setUpdating(false);
         }
@@ -151,6 +154,17 @@ export function StudentDetailsPage() {
     return (
         <Stack gap={24}>
             <BackNavigation label={backLabel} to={backTo} />
+
+            {actionError && (
+                <Alert
+                    color="red"
+                    title="Account status was not updated"
+                    withCloseButton
+                    onClose={() => setActionError(null)}
+                >
+                    {actionError}
+                </Alert>
+            )}
 
             {isAdvising && (
                 <Flex justify="space-between" align="flex-start" gap="md" wrap="wrap">

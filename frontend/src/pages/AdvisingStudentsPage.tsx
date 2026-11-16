@@ -313,7 +313,7 @@ export function AdvisingStudentsPage() {
 
             {/* Filters + table + pagination, all in one card */}
             <Paper
-                bg="white"
+                bg="var(--app-surface)"
                 radius={24}
                 p="lg"
                 withBorder
@@ -612,7 +612,7 @@ function FilterSelect({
             flex="1 1 160px"
             px={16}
             py={9}
-            bg="white"
+            bg="var(--app-surface)"
             style={{
                 border: "1px solid var(--mantine-color-gray-3)",
                 borderRadius: 14,
@@ -711,7 +711,7 @@ function StudentsTableHeader() {
         <Box
             px="lg"
             h={HEADER_HEIGHT}
-            bg="gray.0"
+            bg="var(--paper-cool)"
             style={{
                 borderBottom:
                     "1px solid var(--mantine-color-gray-2)",

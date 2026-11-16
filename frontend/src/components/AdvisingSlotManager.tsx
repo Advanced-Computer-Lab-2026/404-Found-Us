@@ -38,23 +38,26 @@ export function AdvisingSlotManager({
     useEffect(() => {
         if (!opened) return;
         let cancelled = false;
-        setError(null);
-        setSlots(null);
-        void getAdvisingCourseSlots(studentId, termId, course.course)
-            .then((result) => {
-                if (!cancelled)
-                    setSlots({
-                        offeringId: result.offering._id,
-                        required: result.course.requiredSessionTypes,
-                        slots: result.offering.slots,
-                    });
-            })
-            .catch((reason: unknown) => {
-                if (!cancelled)
-                    setError(reason instanceof Error ? reason.message : "Unable to load slots.");
-            });
+        const timer = window.setTimeout(() => {
+            setError(null);
+            setSlots(null);
+            void getAdvisingCourseSlots(studentId, termId, course.course)
+                .then((result) => {
+                    if (!cancelled)
+                        setSlots({
+                            offeringId: result.offering._id,
+                            required: result.course.requiredSessionTypes,
+                            slots: result.offering.slots,
+                        });
+                })
+                .catch((reason: unknown) => {
+                    if (!cancelled)
+                        setError(reason instanceof Error ? reason.message : "Unable to load slots.");
+                });
+        }, 0);
         return () => {
             cancelled = true;
+            window.clearTimeout(timer);
         };
     }, [opened, studentId, termId, course.course, schedule.updatedAt]);
 

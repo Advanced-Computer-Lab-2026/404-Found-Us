@@ -1,5 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
+import {
+    Alert,
+    Badge,
+    Button,
+    Center,
+    Loader,
+    Paper,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
+import { IconArrowRight, IconSearch } from "@tabler/icons-react";
 import { getAdvisingStudentsForHistory } from "../api/advisors";
 
 interface AdvisingStudent {
@@ -34,7 +47,8 @@ export function AdvisingHistoryListPage() {
             }
         }
 
-        void loadStudents();
+        const timer = window.setTimeout(() => void loadStudents(), 0);
+        return () => window.clearTimeout(timer);
     }, []);
 
     const filteredStudents = students.filter((student) => {
@@ -57,153 +71,81 @@ export function AdvisingHistoryListPage() {
 
     if (loading) {
         return (
-            <main style={{ padding: "2rem" }}>
-                <h1>Advising Students Academic History</h1>
-                <p>Loading advising students...</p>
-            </main>
+            <Center py={80}>
+                <Stack align="center" gap="sm">
+                    <Loader color="brand" />
+                    <Text c="dimmed">Loading student histories…</Text>
+                </Stack>
+            </Center>
         );
     }
 
     if (error) {
         return (
-            <main style={{ padding: "2rem" }}>
-                <h1>Advising Students Academic History</h1>
-                <p>{error}</p>
-            </main>
+            <Alert color="red" title="Unable to load academic histories">
+                {error}
+            </Alert>
         );
     }
 
     return (
-        <main style={{ padding: "2rem" }}>
-            <h1>Advising Students Academic History</h1>
+        <Stack gap="lg">
+            <TextInput
+                aria-label="Search academic histories"
+                placeholder="Search by name, student ID or major"
+                leftSection={<IconSearch size={17} />}
+                value={search}
+                onChange={(event) => setSearch(event.currentTarget.value)}
+                maw={520}
+            />
 
-            <p>Select an advising student to view their academic history.</p>
-
-            <div style={{ marginBottom: "1.5rem" }}>
-                <input
-                    type="text"
-                    value={search}
-                    onChange={(event) => setSearch(event.target.value)}
-                    placeholder="Search by name, ID, or major..."
-                    style={{
-                        width: "100%",
-                        maxWidth: "450px",
-                        padding: "0.75rem",
-                        fontSize: "1rem",
-                    }}
-                />
-            </div>
-
-            {filteredStudents.length === 0 ? (
-                <p>No advising students found.</p>
-            ) : (
-                <div style={{ overflowX: "auto" }}>
-                    <table
-                        style={{
-                            width: "100%",
-                            borderCollapse: "collapse",
-                        }}
-                    >
-                        <thead>
-                            <tr>
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Student ID
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Name
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Major
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Semester
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    GPA
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Completed Hours
-                                </th>
-
-                                <th
-                                    style={{
-                                        textAlign: "left",
-                                        padding: "0.75rem",
-                                    }}
-                                >
-                                    Action
-                                </th>
-                            </tr>
-                        </thead>
-
-                        <tbody>
+            <Paper withBorder p={0} style={{ overflow: "hidden" }}>
+                <Table.ScrollContainer minWidth={760}>
+                    <Table verticalSpacing="sm" highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Student</Table.Th>
+                                <Table.Th>Major</Table.Th>
+                                <Table.Th>Semester</Table.Th>
+                                <Table.Th>GPA</Table.Th>
+                                <Table.Th>Completed hours</Table.Th>
+                                <Table.Th />
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
                             {filteredStudents.map((student) => (
-                                <tr key={student.studentId}>
-                                    <td style={{ padding: "0.75rem" }}>{student.studentId}</td>
-
-                                    <td style={{ padding: "0.75rem" }}>{student.fullName}</td>
-
-                                    <td style={{ padding: "0.75rem" }}>{student.major}</td>
-
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.currentSemester}
-                                    </td>
-
-                                    <td style={{ padding: "0.75rem" }}>{student.gpa ?? "—"}</td>
-
-                                    <td style={{ padding: "0.75rem" }}>
-                                        {student.completedHours ?? "—"}
-                                    </td>
-
-                                    <td style={{ padding: "0.75rem" }}>
-                                        <button
-                                            type="button"
+                                <Table.Tr key={student.studentId}>
+                                    <Table.Td>
+                                        <Text fw={650}>{student.fullName}</Text>
+                                        <Text size="xs" c="dimmed">{student.studentId}</Text>
+                                    </Table.Td>
+                                    <Table.Td><Badge variant="light">{student.major}</Badge></Table.Td>
+                                    <Table.Td>{student.currentSemester}</Table.Td>
+                                    <Table.Td>{student.gpa?.toFixed(2) ?? "—"}</Table.Td>
+                                    <Table.Td>{student.completedHours ?? "—"}</Table.Td>
+                                    <Table.Td>
+                                        <Button
+                                            size="compact-sm"
+                                            variant="subtle"
+                                            rightSection={<IconArrowRight size={15} />}
                                             onClick={() => openAcademicHistory(student.studentId)}
                                         >
-                                            View Academic History
-                                        </button>
-                                    </td>
-                                </tr>
+                                            View history
+                                        </Button>
+                                    </Table.Td>
+                                </Table.Tr>
                             ))}
-                        </tbody>
-                    </table>
-                </div>
-            )}
-        </main>
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+
+                {filteredStudents.length === 0 && (
+                    <Stack align="center" gap={4} p={42}>
+                        <Text fw={650}>No matching students</Text>
+                        <Text size="sm" c="dimmed">Try a different name, ID or major.</Text>
+                    </Stack>
+                )}
+            </Paper>
+        </Stack>
     );
 }
