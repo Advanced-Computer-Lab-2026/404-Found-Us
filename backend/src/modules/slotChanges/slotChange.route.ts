@@ -99,6 +99,21 @@ async function notifySlotChangeStaff(
     );
 }
 
+// The student is told their request is waiting (shown in notifications, not on the schedule page).
+async function notifyStudentOfSubmission(
+    student: UserDocument,
+    request: SlotChangeRequestDocument,
+): Promise<void> {
+    await Notification.create({
+        userId: student._id,
+        type: "REQUEST",
+        title: "Slot-change request sent",
+        body: `Your ${request.courseCode} ${request.sessionType} request is waiting for your advisor. Your schedule stays in review until they are answered.`,
+        link: { kind: "slot-change-request", id: request._id.toString() },
+        dedupeKey: `slot-change-submitted:${request._id.toString()}`,
+    });
+}
+
 /**
  * POST /api/slot-changes
  *
@@ -242,6 +257,7 @@ slotChangeRouter.post("/", requireAuth, async (req, res, next) => {
         }
         await syncPendingRequestType(student);
         await notifySlotChangeStaff(student, request);
+        await notifyStudentOfSubmission(student, request);
 
         res.status(201).json({ request: presentSlotChangeRequest(request) });
     } catch (error) {

@@ -77,7 +77,13 @@ function escapeRegex(value: string): string {
 async function presentSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
-    term: { _id: unknown; name: string; academicYear: string; season: string },
+    term: {
+        _id: unknown;
+        name: string;
+        academicYear: string;
+        season: string;
+        advisingDeadline?: Date | null;
+    },
     viewerRole: UserRole,
 ) {
     const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
@@ -116,7 +122,11 @@ async function presentSchedule(
             viewerRole === "Advising Student" ||
             viewerRole === "Normal Student",
         canEdit,
-        canRespond: viewerRole === "Advising Student" && isCompletedDraft(schedule),
+        // Req 40: slot-change requests close at the advising deadline.
+        canRespond:
+            viewerRole === "Advising Student" &&
+            isCompletedDraft(schedule) &&
+            isBeforeDeadline(term.advisingDeadline),
         revisionComments: (schedule.revisionComments ?? []).map((comment) => ({
             body: comment.body,
             createdAt: comment.createdAt.toISOString(),

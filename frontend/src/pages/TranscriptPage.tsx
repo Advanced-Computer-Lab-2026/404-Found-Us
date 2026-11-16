@@ -76,6 +76,10 @@ export function TranscriptPage() {
     const [yearLoading, setYearLoading] = useState(false);
     const [yearError, setYearError] = useState<string | null>(null);
 
+    // 6c: which part of the year (Winter, Spring, ...) is shown; defaults to the first one.
+    const [selectedSeason, setSelectedSeason] = useState<TranscriptTerm["season"] | null>(null);
+    const activeTerm = terms.find((term) => term.season === selectedSeason) ?? terms[0] ?? null;
+
     // Req 56: PDF download of the displayed year
     const [downloading, setDownloading] = useState(false);
     const [downloadError, setDownloadError] = useState<string | null>(null);
@@ -199,16 +203,19 @@ export function TranscriptPage() {
     return (
         <Stack gap={24}>
             <Stack gap={8} align="flex-start">
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={handleBack}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Back
-                </Button>
+                {/* Staff come here from a student's details; students use the sidebar. */}
+                {isStaffView && (
+                    <Button
+                        variant="subtle"
+                        color="brand"
+                        size="compact-md"
+                        leftSection={<IconChevronLeft size={18} />}
+                        onClick={handleBack}
+                        styles={{ root: { paddingLeft: 0 } }}
+                    >
+                        Back
+                    </Button>
+                )}
 
                 <AppHeader
                     title="Transcript"
@@ -234,34 +241,26 @@ export function TranscriptPage() {
 
             {!loading && !error && summary && (
                 <>
-                    <SummaryCard summary={summary} />
-
-                    <Paper
-                        bg="white"
-                        radius={24}
-                        p="lg"
-                        withBorder
-                        style={{ borderColor: "var(--mantine-color-gray-1)" }}
-                    >
+                    <SummaryCard summary={summary}>
                         {summary.academicYears.length === 0 ? (
-                            <Text fz={14} c="dimmed">
+                            <Text fz={14} c="dimmed" ml="auto">
                                 No attended academic years found.
                             </Text>
                         ) : (
-                            <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap">
+                            <Flex ml="auto" align="flex-end" gap={10}>
                                 <Select
                                     label="Academic year"
                                     data={summary.academicYears}
                                     value={selectedYear}
                                     onChange={(year) => {
                                         setSelectedYear(year);
+                                        setSelectedSeason(null);
                                         setDownloadError(null);
                                     }}
                                     allowDeselect={false}
-                                    w={260}
-                                    maw="100%"
+                                    w={170}
+                                    radius="md"
                                 />
-
                                 <Button
                                     color="brand"
                                     radius="md"
@@ -274,18 +273,17 @@ export function TranscriptPage() {
                                 </Button>
                             </Flex>
                         )}
+                    </SummaryCard>
 
-                        {downloadError && (
-                            <Alert
-                                icon={<IconAlertCircle size={18} />}
-                                color="red"
-                                title="Unable to download transcript"
-                                mt="md"
-                            >
-                                {downloadError}
-                            </Alert>
-                        )}
-                    </Paper>
+                    {downloadError && (
+                        <Alert
+                            icon={<IconAlertCircle size={18} />}
+                            color="red"
+                            title="Unable to download transcript"
+                        >
+                            {downloadError}
+                        </Alert>
+                    )}
 
                     {yearLoading && (
                         <Flex justify="center" py={40}>
@@ -309,117 +307,128 @@ export function TranscriptPage() {
                         </Text>
                     )}
 
-                    {!yearLoading &&
-                        !yearError &&
-                        terms.map((term) => (
-                            <TermCard key={`${selectedYear}-${term.season}`} term={term} />
-                        ))}
+                    {!yearLoading && !yearError && activeTerm && (
+                        <>
+                            {/* 6c: the year's parts side by side; one shown at a time */}
+                            <Flex gap={8} wrap="wrap">
+                                {terms.map((term) => {
+                                    const active = term.season === activeTerm.season;
+                                    return (
+                                        <Button
+                                            key={term.season}
+                                            radius="xl"
+                                            variant={active ? "filled" : "white"}
+                                            color={active ? "brand" : "gray"}
+                                            onClick={() => setSelectedSeason(term.season)}
+                                            aria-pressed={active}
+                                        >
+                                            {term.season} · {term.courses.length}
+                                        </Button>
+                                    );
+                                })}
+                            </Flex>
+
+                            <TermCard term={activeTerm} />
+                        </>
+                    )}
                 </>
             )}
         </Stack>
     );
 }
 
-function SummaryCard({ summary }: { summary: AdvisingStudentTranscript }) {
+function SummaryCard({
+    summary,
+    children,
+}: {
+    summary: AdvisingStudentTranscript;
+    children: ReactNode;
+}) {
     return (
-        <Paper
-            bg="white"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Stack gap={20}>
-                <div>
-                    <Text fw={600} fz={20}>
+        <Paper radius={24} p="16px 22px">
+            <Flex align="center" gap={24} wrap="wrap">
+                <Box miw={200}>
+                    <Text fw={600} fz={18}>
                         {summary.fullName}
                     </Text>
-                    <Text fz={13} c="dimmed" mt={4}>
+                    <Text fz={12} c="dimmed">
                         {summary.studentId} · {summary.major}
                     </Text>
-                </div>
-
-                <Box
-                    style={{
-                        display: "grid",
-                        gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))",
-                        gap: 20,
-                        borderTop: "1px solid var(--mantine-color-gray-2)",
-                        paddingTop: 20,
-                    }}
-                >
-                    <SummaryField label="Assigned advisor">
-                        {summary.assignedAdvisor?.fullName ?? "Unassigned"}
-                    </SummaryField>
-
-                    <SummaryField label="Major">{summary.major}</SummaryField>
-
-                    <SummaryField label="GPA">{formatGpa(summary.gpa)}</SummaryField>
-
-                    <SummaryField label="Completed hours">
-                        {formatOptionalNumber(summary.completedHours)}
-                    </SummaryField>
-
-                    <SummaryField label="Current semester">
-                        Sem {summary.currentSemester}
-                    </SummaryField>
                 </Box>
-            </Stack>
+
+                <SummaryField label="Assigned advisor">
+                    {summary.assignedAdvisor?.fullName ?? "Unassigned"}
+                </SummaryField>
+                <SummaryField label="GPA">{formatGpa(summary.gpa)}</SummaryField>
+                <SummaryField label="Completed hours">
+                    {formatOptionalNumber(summary.completedHours)}
+                </SummaryField>
+                <SummaryField label="Current semester">Sem {summary.currentSemester}</SummaryField>
+
+                {children}
+            </Flex>
         </Paper>
     );
 }
 
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
-        <div>
-            <Text fz={12} c="dimmed" mb={6}>
+        <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
+            <Text fz={11} c="dimmed">
                 {label}
             </Text>
-            <Text fz={14} fw={600}>
+            <Text fz={15} fw={700}>
                 {children}
             </Text>
-        </div>
+        </Box>
     );
 }
 
 function TermCard({ term }: { term: TranscriptTerm }) {
-    return (
-        <Paper
-            bg="white"
-            radius={24}
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Text fz={18} fw={600}>
-                {term.termName}
-            </Text>
-            <Text fz={13} c="dimmed" mt={4} mb={16}>
-                {term.season}
-            </Text>
+    const hours = term.courses.reduce((total, course) => total + course.creditHours, 0);
+    const failed = term.courses.filter((course) => course.status === "failed").length;
 
-            <Table.ScrollContainer minWidth={560}>
-                <Table verticalSpacing="sm">
+    return (
+        <Paper radius={24} p="16px 24px">
+            <Flex justify="space-between" align="baseline" gap={12} wrap="wrap">
+                <Text fz={18} fw={600}>
+                    {term.termName}
+                </Text>
+                <Text fz={13} c="dimmed">
+                    {term.courses.length} {term.courses.length === 1 ? "course" : "courses"} ·{" "}
+                    {hours} credit hrs{failed > 0 ? ` · ${failed} failed` : ""}
+                </Text>
+            </Flex>
+
+            <Table.ScrollContainer minWidth={560} mt={6}>
+                <Table verticalSpacing={10} horizontalSpacing={0} highlightOnHover>
                     <Table.Thead>
                         <Table.Tr>
-                            <Table.Th>Course</Table.Th>
-                            <Table.Th>Course name</Table.Th>
-                            <Table.Th>Credit hours</Table.Th>
-                            <Table.Th>Grade</Table.Th>
-                            <Table.Th>Status</Table.Th>
+                            {["Course", "Name", "Credit hrs", "Grade", "Status"].map((column) => (
+                                <Table.Th
+                                    key={column}
+                                    fz={12}
+                                    c="dimmed"
+                                    tt="uppercase"
+                                    style={{ letterSpacing: 0.3 }}
+                                >
+                                    {column}
+                                </Table.Th>
+                            ))}
                         </Table.Tr>
                     </Table.Thead>
 
                     <Table.Tbody>
                         {term.courses.map((course) => (
                             <Table.Tr key={course.courseCode}>
-                                <Table.Td fw={600}>{course.courseCode}</Table.Td>
+                                <Table.Td fw={700}>{course.courseCode}</Table.Td>
                                 <Table.Td>{course.courseName}</Table.Td>
-                                <Table.Td>{course.creditHours}</Table.Td>
-                                <Table.Td>{course.grade ?? "—"}</Table.Td>
+                                <Table.Td c="dimmed">{course.creditHours}</Table.Td>
+                                <Table.Td fw={700}>{course.grade ?? "—"}</Table.Td>
                                 <Table.Td>
                                     <Badge
                                         variant="light"
+                                        radius="sm"
                                         color={statusColor(course.status)}
                                         tt="capitalize"
                                     >

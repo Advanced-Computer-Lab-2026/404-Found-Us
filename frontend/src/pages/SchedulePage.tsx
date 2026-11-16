@@ -28,11 +28,8 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
 import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx";
-import {
-    MyPreferencesForm,
-    PreferenceConflictsAlert,
-    UnmetPreferencesAlert,
-} from "../components/CreatePreference.tsx";
+import { AdvisingStudentSchedule } from "../components/AdvisingStudentSchedule.tsx";
+import { PreferenceConflictsAlert } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
@@ -55,7 +52,6 @@ import {
     getStudentSchedule,
     listScheduleStudents,
     type ScheduleStudent,
-    type UnmetPreference,
     type WeeklySchedule,
 } from "../api/schedules.ts";
 import {
@@ -958,21 +954,6 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
     );
 }
 
-// Req 57: the advising student's schedule with their preferences form, shown
-// even before a schedule exists. Unmet preferences are repeated above the
-// calendar once the schedule is released.
-function AdvisingStudentSchedule() {
-    const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
-
-    return (
-        <Stack gap={24}>
-            <UnmetPreferencesAlert items={unmetPreferences} />
-            <ScheduleResult />
-            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
-        </Stack>
-    );
-}
-
 export function SchedulePage({ slotSelection = false }: { slotSelection?: boolean }) {
     const { user } = useAuth();
 
@@ -995,13 +976,17 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
 
+    const isAdvisingStudent = user?.role === "Advising Student";
+
     const subtitle = slotSelection
         ? "Assign and review every required session, then mark the schedule ready for student review"
         : staff
           ? user?.role === "Administrator"
               ? "Read-only weekly schedules for students"
               : "Weekly schedules for advising students"
-          : "Your semester schedule, project arrangements, and registered courses";
+          : isAdvisingStudent
+            ? "Your advising schedule, slot changes and preferences"
+            : "Your semester schedule, project arrangements, and registered courses";
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -1031,7 +1016,7 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
                 </Button>
             )}
 
-            {user?.role === "Advising Student" ? (
+            {isAdvisingStudent ? (
                 <AdvisingStudentSchedule />
             ) : (
                 !staff && <ScheduleResult />

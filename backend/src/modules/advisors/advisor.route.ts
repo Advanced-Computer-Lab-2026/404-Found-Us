@@ -867,6 +867,36 @@ advisorRouter.get<{ studentId: string }>(
                 }))
                 .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
+            // Failed or unattended and not passed or retaken since; one entry per course.
+            const failedByCourse = new Map<
+                string,
+                {
+                    courseCode: string;
+                    courseName: string;
+                    creditHours: number;
+                    termName: string | null;
+                    grade: string | null;
+                    status: "failed" | "unattended";
+                }
+            >();
+            for (const record of populatedRecords) {
+                if (record.status !== "failed" && record.status !== "unattended") continue;
+                const courseId = record.course._id.toString();
+                if (resolvedCourseIds.has(courseId)) continue;
+                if (failedByCourse.get(courseId)?.status === "failed") continue;
+                failedByCourse.set(courseId, {
+                    courseCode: record.course.courseCode,
+                    courseName: record.course.courseName,
+                    creditHours: record.course.creditHours,
+                    termName: record.term?.name ?? null,
+                    grade: record.grade ?? null,
+                    status: record.status,
+                });
+            }
+            const failedCourses = [...failedByCourse.values()].sort((a, b) =>
+                a.courseCode.localeCompare(b.courseCode),
+            );
+
             // Catalogue courses for this major
             const catalogueCourses = await Course.find({
                 faculty: student.student.major,
@@ -895,6 +925,7 @@ advisorRouter.get<{ studentId: string }>(
                 completedCourses,
                 currentCourses,
                 remainingCourses,
+                failedCourses,
             });
         } catch (error) {
             next(error);
