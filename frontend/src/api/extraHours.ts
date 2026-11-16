@@ -247,3 +247,41 @@ export function decideExtraHoursRequest(
         body: input,
     });
 }
+
+// Req 95: one step in a request's status and decision history.
+export interface ExtraHoursHistoryEntry {
+    at: string;
+    event: string;
+    note: string | null;
+    /** Who did it; null for steps the system takes on its own. */
+    by: { fullName: string; role: string } | null;
+}
+
+export interface ExtraHoursHistoryRequest {
+    id: string;
+    student: { fullName: string; studentId: string | null };
+    requestedBy: string | null;
+    term: string | null;
+    purpose: string;
+    totalHours: number;
+    totalCost: number;
+    courses: { courseCode: string; courseName: string; hours: number }[];
+    status: ExtraHoursStatus;
+    settlementStatus: string | null;
+    responseNote: string | null;
+    submittedAt: string;
+    decidedAt: string | null;
+    history: ExtraHoursHistoryEntry[];
+}
+
+// Req 95: a student gets their own requests; an Advisor or Coordinator names
+// the student (university ID) or a single request.
+export function getExtraHoursHistory(
+    scope: { studentId?: string; requestId?: string } = {},
+): Promise<{ requests: ExtraHoursHistoryRequest[] }> {
+    const params = new URLSearchParams();
+    if (scope.studentId) params.set("studentId", scope.studentId);
+    if (scope.requestId) params.set("requestId", scope.requestId);
+    const query = params.toString();
+    return apiRequest(query ? `/extra-hours/history?${query}` : "/extra-hours/history");
+}

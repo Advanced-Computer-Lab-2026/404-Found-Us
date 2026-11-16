@@ -24,6 +24,7 @@ import { useNavigate } from "react-router";
 import type { StudentDetails } from "../api/students.ts";
 import { AdvisingScheduleAction } from "./AdvisingScheduleAction.tsx";
 import { AdvisorHistoryCard } from "./AdvisorHistoryCard.tsx";
+import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
 import { NormalBachelorAssignment } from "./NormalBachelorAssignment.tsx";
 
@@ -285,6 +286,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                     </Stack>
                                 </Paper>
                             )}
+                            <ExtraHoursHistory studentId={student.studentId} />
                             <AdvisorHistoryCard student={student} />
                         </Stack>
                     </div>
