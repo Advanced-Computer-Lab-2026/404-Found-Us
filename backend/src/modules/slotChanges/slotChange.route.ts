@@ -2,6 +2,7 @@ import { Router } from "express";
 import mongoose, { type Types } from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { Notification } from "../notifications/Notification.js";
+import { notify } from "../notifications/notify.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { isBeforeDeadline } from "../terms/term.utils.js";
 import { SESSION_TYPES, StudentSchedule, type SessionType } from "../schedules/StudentSchedule.js";
@@ -312,6 +313,18 @@ slotChangeRouter.patch("/:id/withdraw", requireAuth, async (req, res, next) => {
         await request.save();
 
         await syncPendingRequestType(viewer);
+
+        // Req 119: the assigned Advisor hears when a request is withdrawn.
+        if (viewer.student.assignedAdvisorId) {
+            const slot = request.currentSlot;
+            await notify(viewer.student.assignedAdvisorId, {
+                type: "REQUEST",
+                title: "Slot-change request withdrawn",
+                body: `${viewer.fullName} (${viewer.student.studentId ?? "unknown"}) withdrew their request to change ${request.courseCode} ${request.sessionType} on ${slot.day} ${slot.startTime}.`,
+                link: { kind: "slot-change-request", id: request._id.toString() },
+                event: `slot-change-withdrawn:${request._id.toString()}`,
+            });
+        }
 
         res.json({ request: presentSlotChangeRequest(request) });
     } catch (error) {

@@ -24,6 +24,7 @@ import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { settledExtraHours } from "./settledAllowance.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
+import { Notification } from "../notifications/Notification.js";
 
 describe("extra-hours settlement", () => {
     let app: Express;
@@ -504,6 +505,11 @@ describe("extra-hours settlement", () => {
         const history = await f.agent.get("/api/payments/me").expect(200);
         expect(history.body.nextInstallment.outstandingExtraHoursCents).toBe(0);
         expect(history.body.records[0].reversal.kind).toBe("Deferred Cancellation");
+        // Req 117: one notification for the deferred charge and one for its cancellation.
+        const titles = (await Notification.find({ userId: f.student._id, type: "PAYMENT" }))
+            .map((note) => note.title)
+            .sort();
+        expect(titles).toEqual(["Charge deferred to next installment", "Deferred charge cancelled"]);
         await staff.get(`/api/extra-hours/${f.approvedRequest._id}`).expect(200);
     });
 
@@ -517,6 +523,10 @@ describe("extra-hours settlement", () => {
         expect((await ExtraHoursRequest.findById(f.approvedRequest._id))?.settlementStatus).toBe(
             "Paid",
         );
+        // Req 117: the refused second attempt does not add a second notification.
+        const notes = await Notification.find({ userId: f.student._id, type: "PAYMENT" });
+        expect(notes.map((note) => note.title)).toEqual(["Payment completed"]);
+        expect(notes[0]!.body).toContain("EGP");
         const summary = await advisorAgent
             .get(`/api/advising-schedules/${f.student.student!.studentId}?termId=${term._id}`)
             .expect(200);
@@ -705,6 +715,9 @@ describe("extra-hours settlement", () => {
         expect(saved?.settlementStatus).toBe("Paid");
         expect(saved?.activationIssue).toBeTruthy();
         expect(saved?.activatedAt).toBeUndefined();
+        expect(
+            await Notification.countDocuments({ userId: f.student._id, title: "Payment completed" }),
+        ).toBe(1);
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
         await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "draft" } });
         await f.agent.post(`/api/payments/${f.approvedRequest._id}/activate`).expect(200);

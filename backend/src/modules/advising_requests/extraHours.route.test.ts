@@ -13,6 +13,7 @@ import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { PaymentRecord } from "../payments/PaymentRecord.js";
+import { Notification } from "../notifications/Notification.js";
 
 const PASSWORD = "Password123!";
 
@@ -368,8 +369,14 @@ describe("Extra hours request API", () => {
                 .send({ decision: "Approved", responseNote: "Reviewed" }),
         ]);
         expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-        expect(["Approved", "Withdrawn"]).toContain(
-            (await ExtraHoursRequest.findById(r._id))?.status,
-        );
+        const saved = await ExtraHoursRequest.findById(r._id);
+        expect(["Approved", "Withdrawn"]).toContain(saved?.status);
+
+        // Req 117: the student is told about a decision, and only when one was made.
+        const decisions = await Notification.find({
+            userId: r.student,
+            dedupeKey: `extra-hours-decision:${r._id}:${r.student}`,
+        });
+        expect(decisions).toHaveLength(saved?.status === "Approved" ? 1 : 0);
     });
 });

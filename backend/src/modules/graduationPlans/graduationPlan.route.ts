@@ -1,5 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { notifyCoordinators } from "../notifications/notify.js";
 import { User } from "../users/User.js";
 import { GraduationPlan, type GraduationPlanDocument } from "./GraduationPlan.js";
 import { PlanningRefusal, loadPlanningContext, type PlanningContext } from "./graduationPlanData.js";
@@ -313,6 +314,15 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
             { _id: context.student._id },
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+
+        // Req 120: every Coordinator hears that a plan is waiting for a decision.
+        await notifyCoordinators({
+            type: "REQUEST",
+            title: "Graduation plan submitted",
+            body: `${req.user!.fullName} submitted a graduation plan for ${context.student.fullName} (${context.student.student?.studentId ?? "unknown"}). It is waiting for your decision.`,
+            link: { kind: "graduation-plan", id: submitted._id.toString() },
+            event: `graduation-plan-submitted:${submitted._id.toString()}:${submittedAt.getTime()}`,
+        });
 
         res.json({
             student: presentStudent(context),

@@ -9,6 +9,7 @@ import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
+import { Notification } from "../notifications/Notification.js";
 import { GraduationPlan } from "./GraduationPlan.js";
 
 const PASSWORD = "Password123!";
@@ -459,6 +460,14 @@ describe("Graduation plans (Req 103)", () => {
             expect(submitted.body.saved.status).toBe("submitted");
             expect(submitted.body.saved.submittedAt).toBeTruthy();
             expect(submitted.body.plan.complete).toBe(true);
+
+            // Req 120: every Coordinator is told a plan is waiting, and nobody else.
+            const notes = await Notification.find({ title: "Graduation plan submitted" });
+            const coordinatorIds = await User.find({ role: "Coordinator", isActive: true }).distinct("_id");
+            expect(coordinatorIds.length).toBeGreaterThan(0);
+            expect(notes.map((note) => note.userId.toString()).sort()).toEqual(
+                coordinatorIds.map(String).sort(),
+            );
 
             const reopened = await advisor.get(base);
             expect(reopened.body.saved.status).toBe("submitted");

@@ -9,6 +9,7 @@ import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { reverseExtraHours } from "../payments/paymentReversal.js";
 import { PaymentRecord, DeferredCharge } from "../payments/PaymentRecord.js";
 import { PaymentError } from "../payments/payment.service.js";
+import { notify } from "../notifications/notify.js";
 import { validateNormalBachelorRequest } from "../scheduleTemplates/normalBachelor.js";
 
 export const extraHoursRouter = Router();
@@ -392,6 +393,18 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
             });
             return;
         }
+
+        // Req 117: the student hears the Coordinator's decision.
+        await notify(updatedRequest.student, {
+            type: "REQUEST",
+            title: `Extra-hours request ${decision.toLowerCase()}`,
+            body:
+                decision === "Approved"
+                    ? `Your request for ${updatedRequest.totalHours} extra hours was approved. Choose how to settle it to activate the courses.`
+                    : `Your request for ${updatedRequest.totalHours} extra hours was rejected. Coordinator's note: ${updatedRequest.responseNote}`,
+            link: { kind: "extra-hours-request", id: updatedRequest._id.toString() },
+            event: `extra-hours-decision:${updatedRequest._id.toString()}`,
+        });
 
         res.json({
             message: `Extra-hours request ${decision.toLowerCase()} successfully`,

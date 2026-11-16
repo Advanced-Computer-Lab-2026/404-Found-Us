@@ -6,6 +6,7 @@ import mongoose from "mongoose";
 import { extraHoursContext, ExtraHoursError, quoteExtraHours } from "./extraHours.service.js";
 import { bachelorCategory } from "../advising_schedule/bachelorRules.js";
 import { PaymentRecord, DeferredCharge } from "../payments/PaymentRecord.js";
+import { notifyCoordinators } from "../notifications/notify.js";
 
 export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
     try {
@@ -138,6 +139,14 @@ export const submitExtraHours: RequestHandler = async (req, res, next) => {
                 graduatingWithinYear: context.graduatingWithinYear,
                 passed: true,
             },
+        });
+        // Req 120: every Coordinator hears that a request needs a decision.
+        await notifyCoordinators({
+            type: "REQUEST",
+            title: "Extra-hours request",
+            body: `${req.user.fullName} requested ${quote.totalHours} extra hours for ${context.student.fullName} (${context.student.student?.studentId ?? "unknown"}). It is waiting for your decision.`,
+            link: { kind: "extra-hours-request", id: request._id.toString() },
+            event: `extra-hours-request:${request._id.toString()}`,
         });
         res.status(201).json({ request });
     } catch (error) {

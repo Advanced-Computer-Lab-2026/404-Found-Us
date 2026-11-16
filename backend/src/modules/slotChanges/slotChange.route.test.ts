@@ -345,6 +345,12 @@ describe("Advising-student slot-change requests", () => {
 
             const again = await student.patch(`/api/slot-changes/${id}/withdraw`);
             expect(again.status).toBe(409);
+
+            // Req 119: only the assigned Advisor is told, and only once.
+            const notes = await Notification.find({ title: "Slot-change request withdrawn" });
+            expect(notes).toHaveLength(1);
+            expect(notes[0]!.userId.toString()).toBe(advisorId.toString());
+            expect(notes[0]!.link).toMatchObject({ kind: "slot-change-request", id });
         });
 
         it("refuses to withdraw approved, rejected or someone else's requests", async () => {
