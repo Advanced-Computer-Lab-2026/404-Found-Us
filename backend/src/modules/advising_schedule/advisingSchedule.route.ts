@@ -34,7 +34,12 @@ import {
 
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 import { bachelorRouter } from "./bachelor.route.js";
+import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
 export const advisingScheduleRouter = Router();
+
+// Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
+// never read as a student ID.
+advisingScheduleRouter.use("/schedule-history", scheduleHistoryRouter);
 
 const reopenScheduleBodySchema = z.object({
     termId: z.string().min(1),
@@ -1845,6 +1850,11 @@ export async function processAdvisingSchedule(
                         studentId: studentProfile.studentId,
                         action: "Processed",
                         scheduleVersion: processedSchedule.version,
+                        // Req 123: keep a copy of the schedule that was processed.
+                        scheduleSnapshot: {
+                            registeredCourses: snapshot.registeredCourses,
+                            meetings: snapshot.meetings,
+                        },
                         staffFullName: actor.fullName,
                         staffEmail: actor.email,
                         staffRole,
@@ -1974,6 +1984,8 @@ export async function reopenAdvisingSchedule(
             student.student.workflow.updatedAt = new Date();
             await student.save({ session: dbSession });
 
+            // Req 123: keep a copy of the processed schedule that is being reopened.
+            const reopenedCopy = studentSchedule.toObject();
             await AdvisingScheduleHistory.create(
                 [
                     {
@@ -1982,6 +1994,10 @@ export async function reopenAdvisingSchedule(
                         studentId: student.student.studentId,
                         action: "Reopened",
                         scheduleVersion: reopenedSchedule.version,
+                        scheduleSnapshot: {
+                            registeredCourses: reopenedCopy.registeredCourses,
+                            meetings: reopenedCopy.meetings,
+                        },
                         reason: normalizedReason,
                         staffFullName: actor.fullName,
                         staffEmail: actor.email,

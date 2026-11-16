@@ -28,6 +28,7 @@ import {
     IconUserCheck,
     IconList,
     IconTemplate,
+    IconHistory,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
@@ -100,6 +101,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBell,
     },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -132,6 +134,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
     { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
     ];
