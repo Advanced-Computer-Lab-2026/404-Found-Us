@@ -8,6 +8,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { User } from "../users/User.js";
 import { WalletTransaction } from "../wallet/WalletTransaction.js";
+import { historyEntry } from "../advising_requests/extraHoursHistory.js";
 import { formatEgp, notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 import {
     DeferredCharge,
@@ -330,6 +331,15 @@ export async function settleWithoutGateway(
         request.paymentId = payment!._id;
         request.settlementOption = method === "Deferred" ? "Next Installment" : "Pay Now";
         request.settlementStatus = method === "Deferred" ? "Deferred to Next Installment" : "Paid";
+        request.history.push(
+            method === "Deferred"
+                ? historyEntry(
+                      "Deferred to Next Installment",
+                      studentId,
+                      `${formatEgp(amountCents)} added to the installment "${installment!.label}".`,
+                  )
+                : historyEntry("Paid", studentId, `${formatEgp(amountCents)} paid from the wallet.`),
+        );
         await request.save({ session });
         return payment!;
     });
@@ -428,7 +438,16 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
                 );
                 await ExtraHoursRequest.updateOne(
                     { _id: attempt.request, paymentId: attempt._id },
-                    { $set: { settlementStatus: "Failed" } },
+                    {
+                        $set: { settlementStatus: "Failed" },
+                        $push: {
+                            history: historyEntry(
+                                "Failed",
+                                null,
+                                "The payment gateway refused to open a checkout. No money was taken.",
+                            ),
+                        },
+                    },
                     { session },
                 );
             });
@@ -551,6 +570,15 @@ export async function finishGatewayPayment(
             payment.gatewayTransactionId = transactionId;
             payment.settledAt = new Date();
             request.settlementStatus = outcome;
+            request.history.push(
+                historyEntry(
+                    outcome,
+                    payment.student,
+                    outcome === "Paid"
+                        ? `${formatEgp(payment.amountCents)} paid online.${request.activationIssue ? ` Activation needs review: ${request.activationIssue}` : ""}`
+                        : `The online payment ${outcome === "Failed" ? "failed" : "was cancelled"}. No money was taken.`,
+                ),
+            );
             await payment.save({ session });
             await request.save({ session });
             return { payment, needsReview: false };

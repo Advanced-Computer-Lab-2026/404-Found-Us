@@ -7,6 +7,7 @@ import { AdvisingSchedule } from "../modules/advising_schedule/AdvisingSchedule.
 import ExtraHoursRequest from "../modules/advising_requests/ExtraHoursRequest.js";
 import { PaymentRecord, StudentInstallment } from "../modules/payments/PaymentRecord.js";
 import { settleWithoutGateway } from "../modules/payments/payment.service.js";
+import { historyEntry } from "../modules/advising_requests/extraHoursHistory.js";
 
 // Isolated UI fixtures. Failed/Cancelled records are synthetic, never provider transactions.
 if (env.NODE_ENV === "production" || !env.PAYMOB_SECRET_KEY?.includes("sk_test_"))
@@ -97,6 +98,10 @@ try {
                 responseNote: "TEST ONLY: payment scenario fixture",
                 decidedAt: new Date(),
                 settlementStatus: "Awaiting Payment Choice",
+                history: [
+                    historyEntry("Approved", null, "TEST ONLY: payment scenario fixture"),
+                    historyEntry("Awaiting Payment Choice"),
+                ],
             });
         if (scenario === "deferred") {
             await StudentInstallment.updateOne(
@@ -132,6 +137,9 @@ try {
             scenarioRequest.paymentId = payment._id;
             scenarioRequest.settlementStatus = status;
             scenarioRequest.settlementOption = "Pay Now";
+            scenarioRequest.history.push(
+                historyEntry(status, student._id, "Synthetic test attempt. No money was taken."),
+            );
             await scenarioRequest.save();
         }
         console.log(`${scenario}: ${email} (${student.student!.studentId})`);

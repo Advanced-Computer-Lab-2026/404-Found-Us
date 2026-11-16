@@ -73,10 +73,20 @@ export async function resetApprovedPayments(): Promise<ResetSummary> {
         summary.paymentsDeleted += (
             await PaymentRecord.deleteMany({ request: request._id })
         ).deletedCount;
+        // Req 95: the history goes back to the point where the request was
+        // approved and waiting for a payment choice. (Reload it: the reversal
+        // above added a step to the stored history.)
+        const stored = (await ExtraHoursRequest.findById(request._id))?.history ?? [];
+        const awaiting = stored.findIndex((entry) => entry.event === "Awaiting Payment Choice");
+        const history = awaiting >= 0 ? stored.slice(0, awaiting + 1) : [];
         await ExtraHoursRequest.updateOne(
             { _id: request._id },
             {
-                $set: { status: "Approved", settlementStatus: "Awaiting Payment Choice" },
+                $set: {
+                    status: "Approved",
+                    settlementStatus: "Awaiting Payment Choice",
+                    history,
+                },
                 $unset: { settlementOption: "", paymentId: "", activatedAt: "", activationIssue: "" },
             },
         );

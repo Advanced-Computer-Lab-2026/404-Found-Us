@@ -151,27 +151,23 @@ describe("Extra hours request API", () => {
 
     it("rejects a course already selected in the draft", async () => {
         const draft = await AdvisingSchedule.findOne({ studentId, termId });
-        const response = await advisorAgent
-            .post("/api/extra-hours")
-            .send({
-                studentId,
-                termId,
-                courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }],
-            });
+        const response = await advisorAgent.post("/api/extra-hours").send({
+            studentId,
+            termId,
+            courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }],
+        });
         expect(response.status).toBe(409);
     });
 
     it("does not accept a graduation checkbox to bypass the non-graduating limit", async () => {
         await Course.updateOne({ _id: courseId }, { $set: { creditHours: 4 } });
         try {
-            const response = await advisorAgent
-                .post("/api/extra-hours")
-                .send({
-                    studentId,
-                    termId,
-                    graduatingWithinYear: true,
-                    courses: [{ courseId: String(courseId), hours: 1 }],
-                });
+            const response = await advisorAgent.post("/api/extra-hours").send({
+                studentId,
+                termId,
+                graduatingWithinYear: true,
+                courses: [{ courseId: String(courseId), hours: 1 }],
+            });
             expect(response.status).toBe(409);
         } finally {
             await Course.updateOne({ _id: courseId }, { $set: { creditHours: 3 } });
@@ -286,6 +282,9 @@ describe("Extra hours request API", () => {
         expect(saved?.status).toBe("Withdrawn");
         expect(saved?.withdrawnAt).toBeInstanceOf(Date);
         expect(String(saved?.withdrawnBy)).toBe(String(saved?.advisor));
+        // Req 95: only the decision and payment states are recorded, so a
+        // withdrawal adds nothing to the history.
+        expect(saved?.history).toHaveLength(0);
         expect(
             (await AdvisingSchedule.findOne({ studentId, termId }).lean())?.additionalCourses,
         ).toEqual(before?.additionalCourses);
@@ -303,6 +302,7 @@ describe("Extra hours request API", () => {
                 courses: [{ courseId: String(courseId) }],
             })
             .expect(201);
+        expect(replacement.body.request.history).toEqual([]);
         await ExtraHoursRequest.deleteOne({ _id: replacement.body.request._id });
     });
     it.each(["Approved", "Rejected"] as const)(

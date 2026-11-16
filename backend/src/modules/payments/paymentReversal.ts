@@ -9,6 +9,7 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
 import { WalletTransaction } from "../wallet/WalletTransaction.js";
+import { historyEntry } from "../advising_requests/extraHoursHistory.js";
 import { formatEgp, notify } from "../notifications/notify.js";
 
 // Cancelling the request and reversing its settlement are one atomic operation.
@@ -163,6 +164,15 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
         await payment.save({ session });
         request.status = "Cancelled";
         request.settlementStatus = refund ? "Refunded to Wallet" : "Deferred Charge Cancelled";
+        request.history.push(
+            historyEntry(
+                refund ? "Refunded" : "Cancelled",
+                actor,
+                refund
+                    ? `Request cancelled and ${formatEgp(payment.amountCents)} refunded to the wallet. Reason: ${reason}`
+                    : `Request cancelled and the ${formatEgp(payment.amountCents)} deferred charge removed. Reason: ${reason}`,
+            ),
+        );
         await request.save({ session });
         await User.updateOne(
             { _id: request.student },
