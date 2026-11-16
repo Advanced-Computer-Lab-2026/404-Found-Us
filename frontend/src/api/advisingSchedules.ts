@@ -358,3 +358,47 @@ export function saveDraftCourses(
         },
     );
 }
+export interface AdvisingScheduleListRow {
+    studentId: string;
+    fullName: string;
+    email: string;
+    major: string;
+    currentSemester: number;
+    schedule: {
+        id: string;
+        status: AdvisingScheduleStatus;
+        updatedAt: string;
+    } | null;
+}
+
+export interface AdvisingScheduleListResponse {
+    term: {
+        id: string;
+        name: string;
+        isActive: boolean;
+    };
+    students: AdvisingScheduleListRow[];
+}
+
+
+export function listAdvisingScheduleStudents(
+    search = "",
+    termId?: string,
+): Promise<AdvisingScheduleListResponse> {
+    const params = new URLSearchParams();
+
+    if (search.trim()) {
+        params.set("search", search.trim());
+    }
+
+    if (termId) {
+        params.set("termId", termId);
+    }
+
+    const query = params.toString();
+
+    return apiRequest(
+        `/advising-schedules${query ? `?${query}` : ""}`,
+    );
+}
+

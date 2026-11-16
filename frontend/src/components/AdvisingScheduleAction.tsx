@@ -15,8 +15,18 @@ interface ActionState {
     schedule: AdvisingSchedule | null;
 }
 
-export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
+export function AdvisingScheduleAction({
+    studentId,
+    returnTo,
+}: {
+    studentId: string;
+    returnTo?: string;
+}) {
     const navigate = useNavigate();
+    const returnQuery =
+    returnTo === "/schedule"
+        ? `&returnTo=${encodeURIComponent(returnTo)}`
+        : "";
     const [state, setState] = useState<ActionState | null>(null);
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
@@ -76,7 +86,7 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
                 await createAdvisingDraft(studentId, state.termId);
                 navigate(
                     `/advising-students/${encodeURIComponent(studentId)}` +
-                        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
+                        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}${returnQuery}`,
                 );
                 return;
             }
@@ -88,7 +98,7 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
 
             navigate(
                 `/advising-students/${encodeURIComponent(studentId)}` +
-                    `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
+                    `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}${returnQuery}`,
             );
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to open schedule.");
