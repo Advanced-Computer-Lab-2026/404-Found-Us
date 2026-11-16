@@ -191,6 +191,20 @@ export function StudentDetailsPage() {
                     Graduation plan
                 </Button>
             )}
+
+            {/* Req 123: this student's processing and reopening history */}
+            {currentUser?.role === "Administrator" && (
+                <Button
+                    variant="light"
+                    color="brand"
+                    leftSection={<IconCalendar size={18} />}
+                    onClick={() =>
+                        navigate(`/schedule-history/${encodeURIComponent(student.studentId)}`)
+                    }
+                >
+                    Schedule history
+                </Button>
+            )}
         </Group>
 
                     {(currentUser?.role === "Advisor" || currentUser?.role === "Coordinator") && (

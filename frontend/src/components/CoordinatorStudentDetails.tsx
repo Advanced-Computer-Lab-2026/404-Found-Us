@@ -88,6 +88,20 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         </Box>
                     </Group>
                     <Group gap={8} className="student-primary-actions">
+                        {/* Req 123: this student's processing and reopening history */}
+                        {advising && (
+                            <Button
+                                variant="light"
+                                leftSection={<IconHistory size={16} />}
+                                onClick={() =>
+                                    navigate(
+                                        `/schedule-history/${encodeURIComponent(student.studentId)}`,
+                                    )
+                                }
+                            >
+                                Schedule history
+                            </Button>
+                        )}
                         {advising ? (
                             <AdvisingScheduleAction studentId={student.studentId} />
                         ) : (
