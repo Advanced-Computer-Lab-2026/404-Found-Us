@@ -7,21 +7,13 @@ import {
     Button,
     Center,
     Flex,
-    Group,
     Loader,
-    Modal,
     Paper,
     Stack,
     Tabs,
     Text,
-    Textarea,
 } from "@mantine/core";
-import {
-    IconAlertCircle,
-    IconArrowsLeftRight,
-    IconCalendarOff,
-    IconMessage,
-} from "@tabler/icons-react";
+import { IconArrowsLeftRight, IconCalendarOff, IconLock } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     getRegisteredCourses,
@@ -30,7 +22,6 @@ import {
 import {
     getMyPreferences,
     getMySchedule,
-    requestScheduleChange,
     type MyPreferences,
     type ScheduleMeeting,
     type UnmetPreference,
@@ -41,7 +32,7 @@ import { MyPreferencesForm, UnmetPreferencesAlert } from "./CreatePreference.tsx
 import { RegisteredCourses } from "./RegisteredCourses.tsx";
 import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
 import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
-import { SlotChangeRequestModal } from "./SlotChangeRequestModal.tsx";
+import { SlotChangePanel } from "./SlotChangePanel.tsx";
 import { meetingKey } from "./meetingKey.ts";
 import { StudentTimetable } from "./StudentTimetable.tsx";
 import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
@@ -152,16 +143,11 @@ export function AdvisingStudentSchedule() {
     const [requests, setRequests] = useState<SlotChangeRequest[]>([]);
     const [requestsError, setRequestsError] = useState<string | null>(null);
 
-    const [slotChangeOpen, setSlotChangeOpen] = useState(false);
-    const [slotChangeFor, setSlotChangeFor] = useState<ScheduleMeeting | null>(null);
-    const [slotChangeOpenings, setSlotChangeOpenings] = useState(0);
-    const [slotChangeSent, setSlotChangeSent] = useState(false);
-
-    const [sendBackOpen, setSendBackOpen] = useState(false);
-    const [comment, setComment] = useState("");
-    const [sending, setSending] = useState(false);
-    const [actionError, setActionError] = useState<string | null>(null);
-    const [sentBack, setSentBack] = useState<string | null>(null);
+    // Req 40 on the timetable: pick a class, then send from the side panel.
+    // ?pick=1 (from the Slot-change requests page) opens pick mode straight away.
+    const [picking, setPicking] = useState(() => params.get("pick") === "1");
+    const [picked, setPicked] = useState<ScheduleMeeting | null>(null);
+    const [sentFor, setSentFor] = useState<string | null>(null);
 
     const loadRequests = useCallback(() => {
         getMySlotChangeRequests()
@@ -216,7 +202,7 @@ export function AdvisingStudentSchedule() {
     const phase: Phase =
         schedule?.status === "processed"
             ? "processed"
-            : schedule?.status === "ready_for_review" && !sentBack
+            : schedule?.status === "ready_for_review"
               ? "review"
               : "preparing";
 
@@ -243,6 +229,19 @@ export function AdvisingStudentSchedule() {
             (current) => {
                 const next = new URLSearchParams(current);
                 next.set("tab", value);
+                next.delete("pick");
+                return next;
+            },
+            { replace: true },
+        );
+    }
+
+    // Drops ?pick=1 so a reload doesn't reopen pick mode.
+    function clearPickParam() {
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                next.delete("pick");
                 return next;
             },
             { replace: true },
@@ -250,29 +249,16 @@ export function AdvisingStudentSchedule() {
     }
 
     function openSlotChange(meeting: ScheduleMeeting | null) {
-        setSlotChangeFor(meeting);
-        setSlotChangeOpenings((count) => count + 1);
-        setSlotChangeOpen(true);
+        setPicked(meeting);
+        setSentFor(null);
+        setPicking(true);
+        selectTab("schedule");
     }
 
-    async function handleSendBack() {
-        const trimmed = comment.trim();
-        if (!trimmed) {
-            setActionError("Describe the change you need");
-            return;
-        }
-        setSending(true);
-        setActionError(null);
-        try {
-            const result = await requestScheduleChange(trimmed);
-            setSendBackOpen(false);
-            setComment("");
-            setSentBack(result.message);
-        } catch (err) {
-            setActionError(errorMessage(err));
-        } finally {
-            setSending(false);
-        }
+    function cancelSlotChange() {
+        setPicking(false);
+        setPicked(null);
+        clearPickParam();
     }
 
     if (!scheduleLoaded) {
@@ -287,6 +273,8 @@ export function AdvisingStudentSchedule() {
 
     const deadline = preferences?.advisingDeadline ?? null;
     const remaining = deadline ? daysLeft(deadline) : null;
+    // In review, but the advising deadline has passed: no more slot-change requests.
+    const reviewClosed = phase === "review" && preferences !== null && !preferences.isOpen;
     const step = currentStep(phase, Boolean(preferences?.preferences));
 
     const title =
@@ -299,12 +287,13 @@ export function AdvisingStudentSchedule() {
     let subtitle: string;
     if (phase === "processed") {
         subtitle =
-            "Your advisor has processed it. You can print or download it from the Courses tab.";
+            "Your advisor has processed it. You can print or download it from the Schedule tab.";
     } else if (phase === "review") {
-        subtitle =
-            deadline && remaining !== null && remaining >= 0
-                ? `Review it before ${formatDeadline(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
-                : "Ask for a different slot, or send it back to your advisor with a comment.";
+        subtitle = reviewClosed
+            ? "The review period has ended. Your advisor will process your schedule."
+            : deadline && remaining !== null && remaining >= 0
+              ? `Review it before ${formatDeadline(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
+              : "Check your classes. You can ask for a different slot before the deadline.";
     } else if (preferences?.isOpen && deadline) {
         subtitle = `You can send scheduling preferences until ${formatDeadline(deadline)}.`;
     } else {
@@ -328,56 +317,21 @@ export function AdvisingStudentSchedule() {
                         </Box>
 
                         {canRespond && (
-                            <Group gap={12}>
-                                <Button
-                                    variant="default"
-                                    size="md"
-                                    leftSection={<IconMessage size={16} />}
-                                    onClick={() => {
-                                        setActionError(null);
-                                        setSendBackOpen(true);
-                                    }}
-                                >
-                                    Send back
-                                </Button>
-                                <Button
-                                    size="md"
-                                    leftSection={<IconArrowsLeftRight size={16} />}
-                                    onClick={() => openSlotChange(null)}
-                                >
-                                    Request slot change
-                                </Button>
-                            </Group>
+                            <Button
+                                size="md"
+                                leftSection={<IconArrowsLeftRight size={16} />}
+                                onClick={() => openSlotChange(null)}
+                            >
+                                Request slot change
+                            </Button>
                         )}
                     </Flex>
 
                     <ProgressSteps step={step} />
 
-                    {sentBack && (
-                        <Alert color="brand" variant="light" title="Sent back to your advisor">
-                            {sentBack}. Your advisor can see your comment and update the draft. It
-                            stays hidden until they mark it ready for review again.
-                        </Alert>
-                    )}
-
-                    {phase === "review" && pendingRequests.length > 0 && (
-                        <Alert color="orange" variant="light" icon={<IconAlertCircle size={18} />}>
-                            <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                                <Text fz={14}>
-                                    {pendingRequests.length === 1
-                                        ? `Your ${pendingRequests[0]!.courseCode} ${pendingRequests[0]!.sessionType} request is waiting for your advisor.`
-                                        : `${pendingRequests.length} slot-change requests are waiting for your advisor.`}{" "}
-                                    Your schedule stays in review until they are answered.
-                                </Text>
-                                <Button
-                                    variant="subtle"
-                                    color="orange"
-                                    size="compact-sm"
-                                    onClick={() => selectTab("requests")}
-                                >
-                                    View request
-                                </Button>
-                            </Flex>
+                    {reviewClosed && deadline && (
+                        <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
+                            Slot-change requests closed on {formatDeadline(deadline)}.
                         </Alert>
                     )}
 
@@ -434,37 +388,100 @@ export function AdvisingStudentSchedule() {
                 <Tabs.Panel value="schedule">
                     {schedule && phase !== "preparing" ? (
                         <Stack gap={20}>
-                            {slotChangeSent && (
-                                <Alert color="green" variant="light" className="print-hidden">
-                                    Request sent. You can follow it in the Slot changes tab.
+                            {sentFor && (
+                                <Alert
+                                    color="green"
+                                    variant="light"
+                                    className="print-hidden"
+                                    withCloseButton
+                                    onClose={() => setSentFor(null)}
+                                >
+                                    Request sent for {sentFor}. It's marked “Change pending” on your
+                                    timetable until your advisor answers. You can follow it, or
+                                    withdraw it, in the Slot changes tab.
                                 </Alert>
                             )}
 
-                            <Box id="printable-schedule">
-                                {useSlotGrid ? (
-                                    <StudentTimetable
-                                        schedule={schedule}
-                                        pendingKeys={pendingKeys}
-                                        onRequestChange={canRespond ? openSlotChange : undefined}
-                                    />
-                                ) : (
-                                    <Paper radius="xl" p={24}>
-                                        <WeeklyScheduleCalendar schedule={schedule} />
-                                    </Paper>
-                                )}
-                            </Box>
+                            {picking && canRespond && (
+                                <Flex
+                                    className="print-hidden"
+                                    justify="space-between"
+                                    align="center"
+                                    gap={12}
+                                    p="12px 18px"
+                                    bg="brand.6"
+                                    c="white"
+                                    style={{ borderRadius: 18 }}
+                                >
+                                    <Flex align="center" gap={10}>
+                                        <IconArrowsLeftRight size={18} />
+                                        <Text fz={15} fw={600}>
+                                            Click the lecture, tutorial or lab you want to change
+                                        </Text>
+                                    </Flex>
+                                    <Button
+                                        variant="outline"
+                                        color="white"
+                                        size="sm"
+                                        onClick={cancelSlotChange}
+                                    >
+                                        Cancel
+                                    </Button>
+                                </Flex>
+                            )}
 
-                            <SlotChangeRequestModal
-                                key={slotChangeOpenings}
-                                meetings={schedule.meetings}
-                                opened={slotChangeOpen}
-                                initialMeeting={slotChangeFor}
-                                onClose={() => setSlotChangeOpen(false)}
-                                onSubmitted={() => {
-                                    setSlotChangeSent(true);
-                                    loadRequests();
-                                }}
-                            />
+                            <Flex
+                                gap={16}
+                                align="stretch"
+                                direction={{ base: "column", lg: "row" }}
+                            >
+                                <Box id="printable-schedule" style={{ flex: 1, minWidth: 0 }}>
+                                    {useSlotGrid ? (
+                                        <StudentTimetable
+                                            schedule={schedule}
+                                            pendingKeys={pendingKeys}
+                                            onRequestChange={
+                                                canRespond ? openSlotChange : undefined
+                                            }
+                                            picking={picking && canRespond}
+                                            selectedKey={picked ? meetingKey(picked) : null}
+                                            onSelect={setPicked}
+                                        />
+                                    ) : (
+                                        <Paper radius="xl" p={24}>
+                                            <WeeklyScheduleCalendar schedule={schedule} />
+                                        </Paper>
+                                    )}
+                                </Box>
+
+                                {picking && canRespond && (
+                                    <Box w={{ base: "100%", lg: 330 }} style={{ flexShrink: 0 }}>
+                                        <SlotChangePanel
+                                            meeting={picked}
+                                            deadlineLabel={
+                                                deadline ? formatDeadline(deadline) : null
+                                            }
+                                            onSent={(meeting) => {
+                                                setPicking(false);
+                                                clearPickParam();
+                                                setPicked(null);
+                                                setSentFor(
+                                                    `${meeting.courseCode} ${meeting.sessionType}`,
+                                                );
+                                                loadRequests();
+                                            }}
+                                        />
+                                    </Box>
+                                )}
+                            </Flex>
+
+                            {courses && !picking && (
+                                <ScheduleExportActions
+                                    schedule={schedule}
+                                    courses={courses.courses}
+                                    totalCreditHours={courses.totalRegisteredCreditHours}
+                                />
+                            )}
                         </Stack>
                     ) : (
                         <Paper radius="xl" p={40}>
@@ -505,18 +522,23 @@ export function AdvisingStudentSchedule() {
                                 </Paper>
                             )
                         )}
-                        {courses && schedule && phase !== "preparing" && (
-                            <ScheduleExportActions
-                                schedule={schedule}
-                                courses={courses.courses}
-                                totalCreditHours={courses.totalRegisteredCreditHours}
-                            />
-                        )}
                     </Stack>
                 </Tabs.Panel>
 
                 <Tabs.Panel value="requests">
                     <Stack gap={20}>
+                        {canRespond && (
+                            <Flex justify="flex-end">
+                                <Button
+                                    leftSection={<IconArrowsLeftRight size={16} />}
+                                    onClick={() => openSlotChange(null)}
+                                >
+                                    {requests.length > 0
+                                        ? "Request another slot change"
+                                        : "Request slot change"}
+                                </Button>
+                            </Flex>
+                        )}
                         {requestsError && <Alert color="red">{requestsError}</Alert>}
                         <SlotChangeRequestList
                             requests={requests}
@@ -543,39 +565,6 @@ export function AdvisingStudentSchedule() {
                     </Stack>
                 </Tabs.Panel>
             </Tabs>
-
-            <Modal
-                opened={sendBackOpen}
-                onClose={() => setSendBackOpen(false)}
-                title="Send your schedule back"
-                radius="lg"
-                centered
-            >
-                <Stack gap={14}>
-                    <Text fz={14} c="dimmed">
-                        Tell your advisor what to change. The schedule goes back to them and stays
-                        hidden until they mark it ready again.
-                    </Text>
-                    {actionError && <Alert color="red">{actionError}</Alert>}
-                    <Textarea
-                        label="What should change?"
-                        placeholder="Please move the Tuesday lecture to Thursday morning."
-                        minRows={4}
-                        maxLength={1000}
-                        value={comment}
-                        onChange={(event) => setComment(event.currentTarget.value)}
-                        required
-                    />
-                    <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setSendBackOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button loading={sending} onClick={() => void handleSendBack()}>
-                            Send to advisor
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
         </Stack>
     );
 }

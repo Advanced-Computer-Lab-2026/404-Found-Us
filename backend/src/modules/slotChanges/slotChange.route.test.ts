@@ -216,6 +216,12 @@ describe("Advising-student slot-change requests", () => {
             const recipients = notes.map((note) => note.userId.toString());
             expect(recipients).toContain(advisorId.toString());
             expect(recipients).not.toContain(otherAdvisorId.toString());
+
+            // The student hears that the request is waiting.
+            const own = await Notification.find({ userId: owner!._id });
+            expect(own.map((note) => note.body)).toContain(
+                "Your CSEN 301 lecture request is waiting for your advisor. Your schedule stays in review until they are answered.",
+            );
         });
 
         it("refuses a second pending request for the same slot", async () => {
@@ -283,6 +289,11 @@ describe("Advising-student slot-change requests", () => {
             );
             try {
                 const student = await login("slot.student@student.guc.edu.eg");
+                const before = await student.get("/api/schedules/me");
+                expect(before.status).toBe(200);
+                // The schedule no longer offers the request button once the deadline passes.
+                expect(before.body.canRespond).toBe(false);
+
                 const res = await student
                     .post("/api/slot-changes")
                     .send({ ...SUNDAY_LECTURE, courseCode: "MATH 301", day: "Tuesday" });

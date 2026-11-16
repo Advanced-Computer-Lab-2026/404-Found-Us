@@ -1,8 +1,11 @@
 import { useEffect, useState } from "react";
-import { Alert, Center, Loader, Stack } from "@mantine/core";
+import { Link } from "react-router";
+import { Alert, Button, Center, Flex, Loader, Stack } from "@mantine/core";
+import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeRequestList } from "../components/SlotChangeRequestList.tsx";
 import { ApiError } from "../api/client.ts";
+import { getMySchedule } from "../api/schedules.ts";
 import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -16,8 +19,16 @@ export function SlotChangeRequestsPage() {
     const [requests, setRequests] = useState<SlotChangeRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
 
+    // Whether the schedule still takes requests (Ready for Student Review, before the deadline).
+    const [canRequest, setCanRequest] = useState(false);
+
     useEffect(() => {
         let cancelled = false;
+        getMySchedule()
+            .then((schedule) => {
+                if (!cancelled) setCanRequest(Boolean(schedule.canRespond));
+            })
+            .catch(() => undefined);
         getMySlotChangeRequests()
             .then((result) => {
                 if (!cancelled) setRequests(result.requests);
@@ -36,10 +47,23 @@ export function SlotChangeRequestsPage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Slot-change requests"
-                subtitle="Requests to change one lecture, tutorial or lab slot in your schedule"
-            />
+            <Flex justify="space-between" align="flex-end" gap="md" wrap="wrap">
+                <AppHeader
+                    title="Slot-change requests"
+                    subtitle="Requests to change one lecture, tutorial or lab slot in your schedule"
+                />
+                {canRequest && (
+                    <Button
+                        component={Link}
+                        to="/schedule?tab=schedule&pick=1"
+                        leftSection={<IconArrowsLeftRight size={16} />}
+                    >
+                        {requests && requests.length > 0
+                            ? "Request another slot change"
+                            : "Request slot change"}
+                    </Button>
+                )}
+            </Flex>
             {error && <Alert color="red">{error}</Alert>}
             {!requests && !error && (
                 <Center py={40}>

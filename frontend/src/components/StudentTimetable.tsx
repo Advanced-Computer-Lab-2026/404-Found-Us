@@ -8,6 +8,7 @@ import {
     Stack,
     Text,
     Tooltip,
+    UnstyledButton,
 } from "@mantine/core";
 import { IconArrowsLeftRight } from "@tabler/icons-react";
 import type { ScheduleMeeting, WeeklySchedule } from "../api/schedules.ts";
@@ -38,32 +39,45 @@ function MeetingCard({
     color,
     pending,
     onRequestChange,
+    picking,
+    selected,
+    onSelect,
 }: {
     meeting: ScheduleMeeting;
     color: (typeof COURSE_COLORS)[number];
     pending: boolean;
     onRequestChange?: (meeting: ScheduleMeeting) => void;
+    picking: boolean;
+    selected: boolean;
+    onSelect?: (meeting: ScheduleMeeting) => void;
 }) {
     const label = `${SESSION_LABEL[meeting.sessionType]} · Group ${meeting.groupNumber}`;
+    const pickable = picking && !pending && Boolean(onSelect);
 
-    return (
+    const card = (
         <Box
             h="100%"
             p={6}
             style={{
-                border: `1px solid ${color.line}`,
+                border: selected
+                    ? "3px solid var(--mantine-color-brand-6)"
+                    : `1px solid ${color.line}`,
+                boxShadow: selected ? "0 0 0 4px var(--mantine-color-brand-1)" : undefined,
                 background: color.bg,
                 borderRadius: 12,
                 display: "flex",
                 flexDirection: "column",
                 gap: 5,
+                opacity: picking && pending ? 0.45 : 1,
+                cursor: pickable ? "pointer" : picking ? "not-allowed" : undefined,
+                transition: "box-shadow 120ms ease",
             }}
         >
             <Flex justify="space-between" align="center" gap={4}>
                 <Text fz={12} fw={700} c={color.text} truncate>
                     {meeting.courseCode}
                 </Text>
-                {onRequestChange && !pending && (
+                {onRequestChange && !pending && !picking && (
                     <Tooltip label="Ask for a different slot" withArrow>
                         <ActionIcon
                             size={22}
@@ -119,6 +133,20 @@ function MeetingCard({
             </Box>
         </Box>
     );
+
+    if (!pickable) return card;
+
+    return (
+        <UnstyledButton
+            h="100%"
+            w="100%"
+            onClick={() => onSelect?.(meeting)}
+            aria-pressed={selected}
+            aria-label={`Change ${meeting.courseCode} ${label}, ${meeting.day} ${meeting.startTime}`}
+        >
+            {card}
+        </UnstyledButton>
+    );
 }
 
 /**
@@ -129,10 +157,17 @@ export function StudentTimetable({
     schedule,
     pendingKeys,
     onRequestChange,
+    picking = false,
+    selectedKey = null,
+    onSelect,
 }: {
     schedule: WeeklySchedule;
     pendingKeys: ReadonlySet<string>;
     onRequestChange?: (meeting: ScheduleMeeting) => void;
+    // Slot-change pick mode: classes become clickable and the chosen one is outlined.
+    picking?: boolean;
+    selectedKey?: string | null;
+    onSelect?: (meeting: ScheduleMeeting) => void;
 }) {
     const codes = [...new Set(schedule.meetings.map((meeting) => meeting.courseCode))];
     const colorOf = (code: string) =>
@@ -251,6 +286,9 @@ export function StudentTimetable({
                                                     color={colorOf(meeting.courseCode)}
                                                     pending={pendingKeys.has(meetingKey(meeting))}
                                                     onRequestChange={onRequestChange}
+                                                    picking={picking}
+                                                    selected={selectedKey === meetingKey(meeting)}
+                                                    onSelect={onSelect}
                                                 />
                                             ))}
                                         </Stack>
