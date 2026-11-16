@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 import {
     Avatar,
@@ -90,6 +90,7 @@ const PENDING_REQUEST_TYPES = [
 
 export function AdvisingStudentsPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useAuth();
     const myId = user?.id;
 
@@ -228,7 +229,7 @@ export function AdvisingStudentsPage() {
     const quickFilteredStudents = scope === "mine" ? myStudents : students;
 
     // Always as many rows as fit on screen; the rest go to the next pages.
-    const perPage = fitRows;
+    const perPage = Math.min(fitRows, 10);
     const totalRows = quickFilteredStudents.length;
     const totalPages = Math.max(1, Math.ceil(totalRows / perPage));
     const currentPage = Math.min(page, totalPages);
@@ -420,6 +421,11 @@ export function AdvisingStudentsPage() {
                                                     `/advising-students/${encodeURIComponent(
                                                         student.studentId,
                                                     )}`,
+                                                    {
+                                                        state: {
+                                                            returnTo: `${location.pathname}${location.search}`,
+                                                        },
+                                                    },
                                                 )
                                             }
                                         />

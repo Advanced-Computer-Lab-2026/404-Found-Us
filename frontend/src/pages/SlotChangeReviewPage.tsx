@@ -33,6 +33,8 @@ import {
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -129,6 +131,7 @@ export function SlotChangeReviewPage() {
     const [error, setError] = useState<string | null>(null);
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
     const [openId, setOpenId] = useState<string | null>(null);
+    const pagination = useListPagination(requests ?? [], JSON.stringify(filters));
 
     useEffect(() => {
         if (!isCoordinator) return;
@@ -249,6 +252,7 @@ export function SlotChangeReviewPage() {
                     />
                 )}
                 {requests && requests.length > 0 && (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" highlightOnHover miw={760}>
                             <Table.Thead>
@@ -262,7 +266,7 @@ export function SlotChangeReviewPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {requests.map((request) => {
+                                {pagination.items.map((request) => {
                                     const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
                                     return (
                                         <Table.Tr
@@ -271,6 +275,10 @@ export function SlotChangeReviewPage() {
                                             style={{ cursor: "pointer" }}
                                         >
                                             <Table.Td pl={20}>
+                                                {request.student?.studentId ? (
+                                                <StudentProfileLink
+                                                    studentId={request.student.studentId}
+                                                >
                                                 <Text fw={600} fz={14}>
                                                     {request.student?.fullName ?? "Student"}
                                                 </Text>
@@ -278,6 +286,10 @@ export function SlotChangeReviewPage() {
                                                     {request.student?.studentId ??
                                                         request.student?.email}
                                                 </Text>
+                                                </StudentProfileLink>
+                                                ) : (
+                                                    <Text fw={600} fz={14}>Student</Text>
+                                                )}
                                             </Table.Td>
                                             <Table.Td className="ui-nowrap">
                                                 {request.courseCode} {request.sessionType}
@@ -301,6 +313,8 @@ export function SlotChangeReviewPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
 

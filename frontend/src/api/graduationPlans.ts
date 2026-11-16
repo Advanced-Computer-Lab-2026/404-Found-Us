@@ -203,6 +203,7 @@ export interface GraduationPlanFilters {
     submittedTo?: string;
     search?: string;
     page?: number;
+    pageSize?: number;
 }
 
 export function listGraduationPlans(filters: GraduationPlanFilters = {}) {

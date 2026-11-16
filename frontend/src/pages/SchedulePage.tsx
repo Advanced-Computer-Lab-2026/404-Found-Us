@@ -67,6 +67,9 @@ import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.t
 
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
+import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
@@ -609,12 +612,18 @@ function scheduleBadge(student: ScheduleStudent): { color: string; label: string
     };
 }
 
-function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
+function StudentDirectory({
+    role,
+}: {
+    role?: string;
+}) {
     const [search, setSearch] = useState("");
 
     const [students, setStudents] = useState<ScheduleStudent[] | null>(null);
 
     const [error, setError] = useState<string | null>(null);
+    const pagination = useListPagination(students ?? [], search);
+    const usesAdvisingWorkflow = role === "Advisor" || role === "Coordinator";
 
     useEffect(() => {
         let cancelled = false;
@@ -676,21 +685,22 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                 )}
 
                 {students && students.length > 0 && (
+                    <>
                     <Stack gap={8}>
-                        {students.map((student) => {
+                        {pagination.items.map((student) => {
                             const badge = scheduleBadge(student);
 
                             return (
                                 <RecordRow
                                     key={student.studentId ?? student.email}
-                                    onClick={() => {
-                                        if (student.studentId) {
-                                            onSelect(student.studentId);
-                                        }
-                                    }}
                                 >
                                     <Group justify="space-between" wrap="nowrap" gap={12}>
                                         <Box miw={0}>
+                                            {student.studentId ? (
+                                            <StudentProfileLink
+                                                studentId={student.studentId}
+                                                directory="advising-students"
+                                            >
                                             <Text fz={14} fw={650}>
                                                 {student.fullName}
                                             </Text>
@@ -699,16 +709,29 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                                                 {student.studentId} · {student.major} · Semester{" "}
                                                 {student.currentSemester}
                                             </Text>
+                                            </StudentProfileLink>
+                                            ) : (
+                                                <Text fz={14} fw={650}>{student.fullName}</Text>
+                                            )}
                                         </Box>
 
-                                        <Badge variant="light" color={badge.color}>
-                                            {badge.label}
-                                        </Badge>
+                                        <Stack gap={8} align="flex-end">
+                                            <Badge variant="light" color={badge.color}>
+                                                {badge.label}
+                                            </Badge>
+                                            {usesAdvisingWorkflow && student.studentId && (
+                                                <AdvisingScheduleAction
+                                                    studentId={student.studentId}
+                                                />
+                                            )}
+                                        </Stack>
                                     </Group>
                                 </RecordRow>
                             );
                         })}
                     </Stack>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </Stack>
@@ -749,7 +772,8 @@ export function SchedulePage() {
 
     const canCreateSchedule = canViewMandatoryCourses;
 
-    const title = staff ? "Schedules" : "My schedule";
+    const title =
+        user?.role === "Coordinator" ? "Students schedules" : staff ? "Schedules" : "My schedule";
 
     const subtitle = staff
         ? user?.role === "Administrator"
@@ -791,7 +815,9 @@ export function SchedulePage() {
             )}
 
             {staff && !selectedId && (
-                <StudentDirectory onSelect={(studentId) => setParams({ student: studentId })} />
+                <StudentDirectory
+                    role={user?.role}
+                />
             )}
         </PageStack>
     );

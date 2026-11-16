@@ -34,6 +34,7 @@ import {
     TableFrame,
 } from "../components/ui/index.tsx";
 import { statusColor } from "../components/ui/status.ts";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 type DateField =
     "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
@@ -126,6 +127,7 @@ export function TermManagementPage() {
     const [editingTerm, setEditingTerm] = useState<Term | null>(null);
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<TermFormData>(emptyForm);
+    const pagination = useListPagination(terms ?? []);
 
     function refresh() {
         return listTerms()
@@ -260,6 +262,7 @@ export function TermManagementPage() {
                 {terms.length === 0 ? (
                     <EmptyState title="No terms yet" description="Add one to get started." />
                 ) : (
+                    <>
                     <TableFrame>
                         <Table verticalSpacing="sm" highlightOnHover miw={640}>
                             <Table.Thead>
@@ -274,7 +277,7 @@ export function TermManagementPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {terms.map((term) => (
+                                {pagination.items.map((term) => (
                                     <Table.Tr key={term._id}>
                                         <Table.Td pl={20}>
                                             <Text fz={14} fw={500}>
@@ -327,6 +330,8 @@ export function TermManagementPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
 

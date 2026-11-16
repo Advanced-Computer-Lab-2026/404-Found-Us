@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import { Alert, Badge, Box, Button, Group, Stack, Text, ThemeIcon } from "@mantine/core";
 import { IconArrowLeft, IconSend, IconAlertTriangle } from "@tabler/icons-react";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
@@ -33,6 +33,8 @@ export function AdvisingScheduleReviewPage() {
     const { studentId } = useParams<{ studentId: string }>();
     const [params] = useSearchParams();
     const navigate = useNavigate();
+    const location = useLocation();
+    const workflowState = location.state as { workflowReturnTo?: string } | null;
     const requestedTermId = params.get("termId");
     const [termId, setTermId] = useState<string | null>(null);
     const [issues, setIssues] = useState<AdvisingValidationIssue[] | null>(null);
@@ -88,7 +90,11 @@ export function AdvisingScheduleReviewPage() {
         setActionError(null);
         try {
             await markAdvisingScheduleReadyForReview(studentId, resolvedTermId);
-            navigate(studentPath);
+            navigate(studentPath, {
+                state: workflowState?.workflowReturnTo
+                    ? { returnTo: workflowState.workflowReturnTo }
+                    : undefined,
+            });
         } catch (reason) {
             setActionError(
                 reason instanceof Error
@@ -194,7 +200,7 @@ export function AdvisingScheduleReviewPage() {
                                 <Button
                                     variant="default"
                                     leftSection={<IconArrowLeft size={16} />}
-                                    onClick={() => navigate(slotsPath)}
+                                    onClick={() => navigate(slotsPath, { state: location.state })}
                                 >
                                     Return to slots
                                 </Button>

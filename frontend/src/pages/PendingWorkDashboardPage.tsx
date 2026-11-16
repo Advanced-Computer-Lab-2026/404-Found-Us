@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { Badge, Box, SimpleGrid, Stack, Table, Tabs, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -316,6 +316,7 @@ function SwapsTable({
 
 export function PendingWorkDashboardPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [data, setData] = useState<DashboardData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<string | null>("type");
@@ -415,7 +416,11 @@ export function PendingWorkDashboardPage() {
     ];
 
     const openStudent = (studentId: string | null | undefined) => {
-        if (studentId) navigate(`/students/${studentId}`);
+        if (studentId) {
+            navigate(`/students/${studentId}`, {
+                state: { returnTo: `${location.pathname}${location.search}` },
+            });
+        }
     };
     const toggle = (key: string) => setOpenRow((current) => (current === key ? null : key));
 

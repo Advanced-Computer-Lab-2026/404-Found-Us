@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import { Badge, Button, Group, ScrollArea, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconFileText } from "@tabler/icons-react";
 
@@ -39,6 +39,7 @@ function formatGpa(value: number | null): string {
 
 export function AcademicHistoryPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
     const { user } = useAuth();
 
@@ -117,7 +118,9 @@ export function AcademicHistoryPage() {
     // Req 55: open this student's transcript
     function handleViewTranscript() {
         if (isStaffView && resolvedStudentId) {
-            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}/transcript`);
+            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}/transcript`, {
+                state: { returnTo: `${location.pathname}${location.search}` },
+            });
             return;
         }
 

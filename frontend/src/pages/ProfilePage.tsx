@@ -9,7 +9,6 @@ import {
     Button,
     CopyButton,
     Group,
-    Modal,
     Progress,
     SimpleGrid,
     Skeleton,
@@ -28,7 +27,6 @@ import {
     IconExternalLink,
     IconCalendar,
     IconChevronRight,
-    IconLock,
     IconMail,
     IconUsers,
     IconArrowsLeftRight,
@@ -57,7 +55,6 @@ import {
 import { markNotificationRead } from "../api/notifications.ts";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import { ApiError } from "../api/client.ts";
-import { useAuth } from "../context/AuthContext.tsx";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
@@ -169,39 +166,6 @@ function ScheduleWeekPreview({
     );
 }
 
-function SecurityCard({ onChangePassword }: { onChangePassword: () => void }) {
-    return (
-        <Panel title="Security" h="100%">
-            <Stack gap={12}>
-                <RecordRow>
-                    <Group align="flex-start" wrap="nowrap" gap={12}>
-                        <ThemeIcon variant="light" color="green" radius="md" size={36}>
-                            <IconLock size={18} />
-                        </ThemeIcon>
-                        <Box miw={0}>
-                            <Text fz={14} fw={650}>
-                                Password protected
-                            </Text>
-                            <Text fz={13} c="var(--app-text-muted)" mt={2}>
-                                Resetting your password requires a verification code sent to your
-                                university email.
-                            </Text>
-                        </Box>
-                    </Group>
-                </RecordRow>
-                <Button
-                    variant="default"
-                    fullWidth
-                    leftSection={<IconLock size={16} />}
-                    onClick={onChangePassword}
-                >
-                    Change password
-                </Button>
-            </Stack>
-        </Panel>
-    );
-}
-
 export function ProfilePage() {
     const [profile, setProfile] = useState<Profile | null>(null);
     const [summary, setSummary] = useState<ProfileSummary | null>(null);
@@ -211,8 +175,6 @@ export function ProfilePage() {
     const [scheduleUnavailable, setScheduleUnavailable] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [isRetrying, setIsRetrying] = useState(false);
-    const [confirmOpen, setConfirmOpen] = useState(false);
-    const { logout } = useAuth();
     const navigate = useNavigate();
     const loadSummary = useCallback(async () => {
         setSummaryLoading(true);
@@ -264,11 +226,6 @@ export function ProfilePage() {
         // eslint-disable-next-line react-hooks/set-state-in-effect
         void loadProfile();
     }, [loadProfile]);
-    async function handleChangePassword() {
-        if (!profile) return;
-        navigate("/forgot-password", { state: { email: profile.email } });
-        await logout();
-    }
     async function markAllRead() {
         if (!summary) return;
         const unread = summary.recentNotifications.filter((item) => !item.isRead);
@@ -721,22 +678,11 @@ export function ProfilePage() {
                     {activityPanel}
                 </SimpleGrid>
             ) : (
-                <SimpleGrid
-                    cols={{ base: 1, md: 2 }}
-                    spacing={16}
-                    style={{ alignItems: "stretch" }}
-                >
-                    {activityPanel}
-                    <SecurityCard onChangePassword={() => setConfirmOpen(true)} />
-                </SimpleGrid>
+                activityPanel
             )}
 
             {isStudent && (
-                <SimpleGrid
-                    cols={{ base: 1, md: 2 }}
-                    spacing={16}
-                    style={{ alignItems: "stretch" }}
-                >
+                <SimpleGrid cols={1} spacing={16} style={{ alignItems: "stretch" }}>
                     <Panel
                         title="Schedule summary"
                         actions={
@@ -757,33 +703,8 @@ export function ProfilePage() {
                             onRetry={() => void loadSchedule()}
                         />
                     </Panel>
-                    <SecurityCard onChangePassword={() => setConfirmOpen(true)} />
                 </SimpleGrid>
             )}
-            <Modal
-                opened={confirmOpen}
-                onClose={() => setConfirmOpen(false)}
-                title="Change password"
-            >
-                <Stack gap="md">
-                    <Text size="sm">
-                        You’ll be signed out and taken to password reset. A 6-digit code will be
-                        sent to {profile.email}.
-                    </Text>
-                    <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setConfirmOpen(false)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            variant="filled"
-                            color="brand"
-                            onClick={() => void handleChangePassword()}
-                        >
-                            Log out and continue
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
         </PageStack>
     );
 }

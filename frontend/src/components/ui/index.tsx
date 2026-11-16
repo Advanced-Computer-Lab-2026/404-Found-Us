@@ -27,7 +27,7 @@ import {
     type BoxProps,
 } from "@mantine/core";
 import { IconAlertCircle, IconArrowLeft, IconChevronRight, IconInbox } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 
 /* ---------------------------------------------------------------- Page --- */
 
@@ -59,13 +59,37 @@ export function PageBack({
     onClick?: () => void;
 }) {
     const navigate = useNavigate();
+    const location = useLocation();
+    const state = location.state as { returnTo?: unknown } | null;
+    const stateReturnTo =
+        typeof state?.returnTo === "string" &&
+        state.returnTo.startsWith("/") &&
+        !state.returnTo.startsWith("//") &&
+        state.returnTo !== `${location.pathname}${location.search}`
+            ? state.returnTo
+            : null;
+
+    function handleBack() {
+        if (stateReturnTo) {
+            navigate(stateReturnTo);
+        } else if (location.key !== "default") {
+            navigate(-1);
+        } else if (onClick) {
+            onClick();
+        } else if (to) {
+            navigate(to);
+        } else {
+            navigate("/profile");
+        }
+    }
+
     return (
         <Button
             variant="subtle"
             color="gray"
             className="ui-back"
             leftSection={<IconArrowLeft size={16} />}
-            onClick={onClick ?? (() => (to ? navigate(to) : navigate(-1)))}
+            onClick={handleBack}
         >
             {label}
         </Button>

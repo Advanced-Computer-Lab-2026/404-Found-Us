@@ -19,6 +19,7 @@ import {
     type SlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -30,6 +31,7 @@ export function SlotChangeRequestsPage() {
     const [requests, setRequests] = useState<SlotChangeRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [withdrawing, setWithdrawing] = useState<string | null>(null);
+    const pagination = useListPagination(requests ?? []);
 
     useEffect(() => {
         let cancelled = false;
@@ -84,7 +86,7 @@ export function SlotChangeRequestsPage() {
                     description={`${requests.length} ${requests.length === 1 ? "request" : "requests"}`}
                 >
                     <Stack gap={8}>
-                        {requests.map((request) => {
+                        {pagination.items.map((request) => {
                             const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
                             return (
                                 <RecordRow key={request.id}>
@@ -156,6 +158,7 @@ export function SlotChangeRequestsPage() {
                             );
                         })}
                     </Stack>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
                 </Panel>
             )}
         </PageStack>

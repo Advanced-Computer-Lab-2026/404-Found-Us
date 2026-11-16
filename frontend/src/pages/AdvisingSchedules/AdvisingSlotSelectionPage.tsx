@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useLocation, useNavigate, useParams, useSearchParams } from "react-router";
 import {
     Badge,
     Box,
@@ -48,6 +48,7 @@ export function AdvisingSlotSelectionPage() {
     const { studentId } = useParams<{ studentId: string }>();
     const [params] = useSearchParams();
     const navigate = useNavigate();
+    const location = useLocation();
     const narrow = useMediaQuery("(max-width: 75em)");
     const [data, setData] = useState<Data | null>(null);
     const [catalogue, setCatalogue] = useState<Record<string, AdvisingCourseSlots>>({});
@@ -253,12 +254,6 @@ export function AdvisingSlotSelectionPage() {
                                 >
                                     Try again
                                 </Button>
-                                <Button
-                                    variant="default"
-                                    onClick={() => navigate("/advising-students")}
-                                >
-                                    Back to students
-                                </Button>
                             </Group>
                         </Stack>
                     </Panel>
@@ -455,7 +450,11 @@ export function AdvisingSlotSelectionPage() {
                                 variant="filled"
                                 color="brand"
                                 rightSection={<IconArrowRight size={16} />}
-                                onClick={() => navigate(`${workflowBase}/review${workflowQuery}`)}
+                                onClick={() =>
+                                    navigate(`${workflowBase}/review${workflowQuery}`, {
+                                        state: location.state,
+                                    })
+                                }
                             >
                                 Continue to review
                             </Button>

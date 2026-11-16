@@ -21,6 +21,7 @@ import {
     type OpenSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 const DAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const REQUEST_WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -155,6 +156,7 @@ export function OpenSwapRequestsPage() {
     const [completingId, setCompletingId] = useState<string | null>(null);
     const [completionError, setCompletionError] = useState<string | null>(null);
     const [completionResult, setCompletionResult] = useState<CompleteSwapResponse | null>(null);
+    const pagination = useListPagination(requests ?? []);
 
     useEffect(() => {
         if (user?.role !== "Normal Student") return;
@@ -261,7 +263,7 @@ export function OpenSwapRequestsPage() {
 
                 {requests && requests.length > 0 && (
                     <Stack gap={8}>
-                        {requests.map((request) => (
+                        {pagination.items.map((request) => (
                             <OpenSwapRequestCard
                                 key={request.id}
                                 request={request}
@@ -275,6 +277,7 @@ export function OpenSwapRequestsPage() {
                         ))}
                     </Stack>
                 )}
+                <ListPagination {...pagination} onChange={pagination.setPage} />
             </Panel>
 
             <Modal

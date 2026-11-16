@@ -38,7 +38,7 @@ const TYPE_FILTERS: { value: NotificationType; label: string }[] = [
     { value: "PAYMENT", label: "Payments" },
 ];
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 function formatTimestamp(iso: string): string {
     const date = new Date(iso);

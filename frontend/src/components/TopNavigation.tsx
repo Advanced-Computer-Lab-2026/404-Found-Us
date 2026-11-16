@@ -5,11 +5,14 @@ import {
     Avatar,
     Box,
     Burger,
+    Button,
     Drawer,
     Group,
     Indicator,
     Menu,
+    Modal,
     ScrollArea,
+    Stack,
     Text,
     Tooltip,
     UnstyledButton,
@@ -25,6 +28,7 @@ import {
     IconDeviceDesktop,
     IconLayoutDashboard,
     IconList,
+    IconLock,
     IconLogout,
     IconMoon,
     IconPalette,
@@ -116,6 +120,7 @@ export function TopNavigation() {
     const { palette, mode, setPalette, setMode, reset } = useThemePreferences();
     const [mobileOpened, setMobileOpened] = useState(false);
     const [hasUnread, setHasUnread] = useState(false);
+    const [changePasswordOpen, setChangePasswordOpen] = useState(false);
     const groups = roleGroups(user?.role);
     const currentPage = pageHeaderMeta(location.pathname, user?.role);
 
@@ -131,6 +136,12 @@ export function TopNavigation() {
     async function handleLogout() {
         await logout();
         navigate("/login");
+    }
+
+    async function handleChangePassword() {
+        if (!user) return;
+        navigate("/forgot-password", { state: { email: user.email } });
+        await logout();
     }
 
     const nav = (
@@ -188,6 +199,7 @@ export function TopNavigation() {
                             <Menu.Divider />
                             <Menu.Item leftSection={<IconUser size={16} />} onClick={() => go("/profile")}>My profile</Menu.Item>
                             <Menu.Item leftSection={<IconPalette size={16} />} onClick={reset}>Reset appearance</Menu.Item>
+                            <Menu.Item leftSection={<IconLock size={16} />} onClick={() => setChangePasswordOpen(true)}>Change password</Menu.Item>
                             <Menu.Item color="red" leftSection={<IconLogout size={16} />} onClick={() => void handleLogout()}>Log out</Menu.Item>
                         </Menu.Dropdown>
                     </Menu>
@@ -217,6 +229,18 @@ export function TopNavigation() {
                 </Group>
             </Box>
             <Drawer opened={mobileOpened} onClose={() => setMobileOpened(false)} size="min(88vw, 340px)" withCloseButton={false} classNames={{ content: "mobile-nav-drawer", body: "mobile-nav-body" }}>{nav}</Drawer>
+            <Modal opened={changePasswordOpen} onClose={() => setChangePasswordOpen(false)} title="Change password">
+                <Stack gap="md">
+                    <Text size="sm">
+                        You’ll be signed out and taken to password reset. A 6-digit code will be
+                        sent to {user?.email}.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setChangePasswordOpen(false)}>Cancel</Button>
+                        <Button color="brand" onClick={() => void handleChangePassword()}>Log out and continue</Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </>
     );
 }

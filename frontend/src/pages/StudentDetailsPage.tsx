@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useLocation, useNavigate, useParams } from "react-router";
 import {
     Avatar,
     Badge,
@@ -26,11 +26,9 @@ import {
     PageStack,
     Panel,
     Field,
-    RecordRow,
     LoadingState,
     ErrorState,
 } from "../components/ui/index.tsx";
-import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
@@ -57,9 +55,18 @@ function InfoField({
     );
 }
 
+function SectionHeading({ children }: { children: string }) {
+    return (
+        <Text component="h2" fw={700} fz={18} mb="md">
+            {children}
+        </Text>
+    );
+}
+
 export function StudentDetailsPage() {
     const { studentId } = useParams<{ studentId: string }>();
     const navigate = useNavigate();
+    const location = useLocation();
     const { user: currentUser } = useAuth();
     const [student, setStudent] = useState<StudentDetails | null>(null);
     const [loading, setLoading] = useState(true);
@@ -70,7 +77,8 @@ export function StudentDetailsPage() {
 
     // Advisors reach this page from their advising-students list.
     const isAdvisor = currentUser?.role === "Advisor";
-    const backTo = isAdvisor ? "/advising-students" : "/students";
+    const routeState = location.state as { returnTo?: string } | null;
+    const backTo = routeState?.returnTo ?? (isAdvisor ? "/advising-students" : "/students");
 
     useEffect(() => {
         async function loadStudent() {
@@ -140,6 +148,9 @@ export function StudentDetailsPage() {
     const isAdvising = student.studentType === "Advising";
     // Sub-pages for advising students live under /advising-students.
     const studentPath = `/advising-students/${encodeURIComponent(student.studentId)}`;
+    const profileReturnState = {
+        returnTo: `${location.pathname}${location.search}`,
+    };
     const pendingRequests = student.pendingRequestTypes ?? [];
     const initials = student.fullName
         .split(/\s+/)
@@ -158,7 +169,11 @@ export function StudentDetailsPage() {
                             variant="light"
                             color="brand"
                             leftSection={<IconHistory size={18} />}
-                            onClick={() => navigate(`${studentPath}/academic-history`)}
+                            onClick={() =>
+                                navigate(`${studentPath}/academic-history`, {
+                                    state: profileReturnState,
+                                })
+                            }
                         >
                             Academic History
                         </Button>
@@ -167,7 +182,11 @@ export function StudentDetailsPage() {
                             variant="light"
                             color="brand"
                             leftSection={<IconFileText size={18} />}
-                            onClick={() => navigate(`${studentPath}/transcript`)}
+                            onClick={() =>
+                                navigate(`${studentPath}/transcript`, {
+                                    state: profileReturnState,
+                                })
+                            }
                         >
                             Transcript
                         </Button>
@@ -180,7 +199,11 @@ export function StudentDetailsPage() {
                                     variant="light"
                                     color="brand"
                                     leftSection={<IconSchool size={18} />}
-                                    onClick={() => navigate(`${studentPath}/graduation-plan`)}
+                                    onClick={() =>
+                                        navigate(`${studentPath}/graduation-plan`, {
+                                            state: profileReturnState,
+                                        })
+                                    }
                                 >
                                     Graduation plan
                                 </Button>
@@ -193,246 +216,179 @@ export function StudentDetailsPage() {
                 </Flex>
             )}
 
-            <Grid>
-                <Grid.Col span={{ base: 12, md: 4 }}>
-                    <Panel>
-                        <Stack align="center" gap="md" mb="xl">
-                            <Avatar
-                                size={100}
-                                color="brand"
-                                variant="light"
-                                radius="50%"
-                                fz={32}
-                                fw={600}
-                            >
-                                {initials}
-                            </Avatar>
-                            <Text fw={600} fz={22} ta="center">
-                                {student.fullName}
-                            </Text>
-                            <Text fz="sm" c="dimmed" ta="center">
-                                {student.email}
-                            </Text>
-                        </Stack>
-
-                        <Divider mb="lg" />
-
-                        <Stack gap="lg">
-                            <InfoField
-                                label="Student ID"
-                                value={student.studentId}
-                                icon={IconUser}
-                            />
+            <Panel>
+                <Flex align="center" gap="lg" wrap="wrap">
+                    <Avatar
+                        size={88}
+                        color="brand"
+                        variant="light"
+                        radius="50%"
+                        fz={30}
+                        fw={600}
+                    >
+                        {initials}
+                    </Avatar>
+                    <Box miw={220} style={{ flex: 1 }}>
+                        <Text fw={700} fz={24}>{student.fullName}</Text>
+                        <Text fz="sm" c="dimmed">{student.email}</Text>
+                    </Box>
+                    <Grid style={{ flex: 2, minWidth: 420 }}>
+                        <Grid.Col span={{ base: 6, sm: 3 }}>
+                            <InfoField label="Student ID" value={student.studentId} icon={IconUser} />
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 6, sm: 3 }}>
                             <InfoField label="Student Type" value={student.studentType} />
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 6, sm: 3 }}>
                             <InfoField label="Major" value={student.major} icon={IconSchool} />
-                            <InfoField
-                                label="Semester"
-                                value={`Sem ${student.currentSemester}`}
-                                icon={IconCalendar}
-                            />
-                        </Stack>
-                    </Panel>
-                </Grid.Col>
+                        </Grid.Col>
+                        <Grid.Col span={{ base: 6, sm: 3 }}>
+                            <InfoField label="Semester" value={`Sem ${student.currentSemester}`} icon={IconCalendar} />
+                        </Grid.Col>
+                    </Grid>
+                </Flex>
 
-                <Grid.Col span={{ base: 12, md: 8 }}>
-                    <Stack gap="lg">
-                        <Panel title="Academic & Workflow Status">
-                            <Grid>
-                                <Grid.Col span={6}>
-                                    <InfoField
-                                        label="Academic Standing"
-                                        value={student.academicStanding}
-                                        icon={IconChecklist}
-                                    />
-                                </Grid.Col>
-                                <Grid.Col span={6}>
-                                    <Field label="Workflow Status">
-                                        <Badge
-                                            variant="light"
-                                            color={statusColor(student.workflowStatus)}
-                                        >
-                                            {student.workflowStatus}
-                                        </Badge>
-                                    </Field>
-                                </Grid.Col>
-                                <Grid.Col span={6}>
-                                    <Field label="Account Status">
-                                        <Badge
-                                            color={statusColor(
-                                                student.isActive ? "Active" : "Inactive",
-                                            )}
-                                            variant="light"
-                                        >
-                                            {student.isActive ? "Active" : "Inactive"}
-                                        </Badge>
-                                    </Field>
-                                </Grid.Col>
-                                <Grid.Col span={12}>
-                                    <Divider my="md" />
-                                </Grid.Col>
-                                <Grid.Col span={12}>
-                                    <InfoField label="Blocking Step" value={student.blockingStep} />
-                                </Grid.Col>
-                                <Grid.Col span={12}>
-                                    <InfoField
-                                        label="Last Updated"
-                                        value={
-                                            student.lastUpdated
-                                                ? new Date(student.lastUpdated).toLocaleString()
-                                                : null
-                                        }
-                                    />
-                                </Grid.Col>
-                            </Grid>
-                        </Panel>
+                <Divider my="xl" />
+                <SectionHeading>Academic & Workflow Status</SectionHeading>
+                <Grid>
+                    <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+                        <InfoField label="Academic Standing" value={student.academicStanding} icon={IconChecklist} />
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+                        <Field label="Workflow Status">
+                            <Badge variant="light" color={statusColor(student.workflowStatus)}>{student.workflowStatus}</Badge>
+                        </Field>
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, sm: 6, lg: 4 }}>
+                        <Field label="Account Status">
+                            <Badge variant="light" color={statusColor(student.isActive ? "Active" : "Inactive")}>
+                                {student.isActive ? "Active" : "Inactive"}
+                            </Badge>
+                        </Field>
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, sm: 6 }}>
+                        <InfoField label="Blocking Step" value={student.blockingStep} />
+                    </Grid.Col>
+                    <Grid.Col span={{ base: 12, sm: 6 }}>
+                        <InfoField label="Last Updated" value={student.lastUpdated ? new Date(student.lastUpdated).toLocaleString() : null} />
+                    </Grid.Col>
+                </Grid>
 
-                        {currentUser?.role === "Administrator" && (
-                            <Panel title="Account Management">
-                                <Flex align="center" justify="space-between" gap="md" wrap="wrap">
-                                    <Field label="Current Status">
-                                        <Badge
-                                            color={statusColor(
-                                                student.isActive ? "Active" : "Inactive",
-                                            )}
-                                            variant="light"
-                                        >
-                                            {student.isActive ? "Active" : "Inactive"}
-                                        </Badge>
-                                    </Field>
-                                    <Button
-                                        color={student.isActive ? "red" : "brand"}
-                                        variant={student.isActive ? "light" : "filled"}
-                                        onClick={handleToggleStatus}
-                                        loading={updating}
-                                    >
-                                        {student.isActive
-                                            ? "Deactivate Account"
-                                            : "Activate Account"}
-                                    </Button>
+                {currentUser?.role === "Administrator" && (
+                    <>
+                        <Divider my="xl" />
+                        <SectionHeading>Account Management</SectionHeading>
+                        <Flex align="center" justify="space-between" gap="md" wrap="wrap">
+                            <Field label="Current Status">
+                                <Badge variant="light" color={statusColor(student.isActive ? "Active" : "Inactive")}>
+                                    {student.isActive ? "Active" : "Inactive"}
+                                </Badge>
+                            </Field>
+                            <Button color={student.isActive ? "red" : "brand"} variant={student.isActive ? "light" : "filled"} onClick={handleToggleStatus} loading={updating}>
+                                {student.isActive ? "Deactivate Account" : "Activate Account"}
+                            </Button>
+                        </Flex>
+                    </>
+                )}
+
+                {student.assignedAdvisor && (
+                    <>
+                        <Divider my="xl" />
+                        <SectionHeading>Assigned Advisor</SectionHeading>
+                        <Flex align="center" gap="md">
+                            <Avatar size={48} color="gray" variant="light" radius="50%"><IconUser size={24} /></Avatar>
+                            <Box miw={0}>
+                                <Text fw={600}>{student.assignedAdvisor.fullName}</Text>
+                                <Text fz="sm" c="dimmed">{student.assignedAdvisor.email}</Text>
+                            </Box>
+                        </Flex>
+                    </>
+                )}
+
+                <Divider my="xl" />
+                <SectionHeading>Advisor History</SectionHeading>
+                {(student.advisorHistory ?? []).length === 0 ? (
+                    <Text fz={14} c="dimmed">No previous advisors</Text>
+                ) : (
+                    <Stack gap={0}>
+                        {(student.advisorHistory ?? []).map((entry, index) => (
+                            <Box key={`${entry.advisorId}-${index}`}>
+                                {index > 0 && <Divider my="md" />}
+                                <Flex justify="space-between" align="center" wrap="wrap" gap="sm">
+                                    <Box>
+                                        <Text fz={14} fw={600}>{entry.fullName}</Text>
+                                        <Text fz={12} c="dimmed">{entry.email}</Text>
+                                    </Box>
+                                    <Group gap="sm">
+                                        <Text fz={12} c="dimmed">
+                                            {new Date(entry.assignedAt).toLocaleDateString()} to {entry.unassignedAt ? new Date(entry.unassignedAt).toLocaleDateString() : "now"}
+                                        </Text>
+                                        {!entry.unassignedAt && <Badge variant="light" color="brand" size="sm">Current</Badge>}
+                                    </Group>
                                 </Flex>
-                            </Panel>
-                        )}
-
-                        {student.assignedAdvisor && (
-                            <Panel title="Assigned Advisor">
-                                <RecordRow>
-                                    <Flex align="center" gap="md">
-                                        <Avatar size={48} color="gray" variant="light" radius="50%">
-                                            <IconUser size={24} />
-                                        </Avatar>
-                                        <Box miw={0}>
-                                            <Text fw={600}>{student.assignedAdvisor.fullName}</Text>
-                                            <Text fz="sm" c="dimmed">
-                                                {student.assignedAdvisor.email}
-                                            </Text>
-                                        </Box>
-                                    </Flex>
-                                </RecordRow>
-                            </Panel>
-                        )}
-
-                        <AdvisorHistoryCard student={student} />
-
-                        {student.advisingReasons && student.advisingReasons.length > 0 && (
-                            <Panel title="Advising Reasons">
-                                <Flex gap="sm" wrap="wrap">
-                                    {student.advisingReasons.map((reason, idx) => (
-                                        <Badge key={idx} variant="light" color="gray">
-                                            {reason}
-                                        </Badge>
-                                    ))}
-                                </Flex>
-                            </Panel>
-                        )}
-
-                        {isAdvising && (
-                            <Panel title="Pending Requests">
-                                {pendingRequests.length === 0 ? (
-                                    <Text fz={14} c="dimmed">
-                                        No pending requests
-                                    </Text>
-                                ) : (
-                                    <Stack gap="sm">
-                                        {pendingRequests.map((request) => (
-                                            <RecordRow key={request}>
-                                                <Flex
-                                                    align="center"
-                                                    justify="space-between"
-                                                    gap="md"
-                                                >
-                                                    <Text fw={600}>{request}</Text>
-                                                    <Badge
-                                                        variant="light"
-                                                        color={statusColor("Pending")}
-                                                    >
-                                                        Pending
-                                                    </Badge>
-                                                </Flex>
-                                            </RecordRow>
-                                        ))}
-                                        {student.blockingStep && (
-                                            <Text fz={13} c="dimmed" mt={4}>
-                                                {student.blockingStep}
-                                            </Text>
-                                        )}
-                                    </Stack>
-                                )}
-                            </Panel>
-                        )}
-
-                        {isAdvising && (
-                            <Panel title="Extra Hours">
-                                <Grid>
-                                    <Grid.Col span={6}>
-                                        <Field label="Approval Status">
-                                            <Badge
-                                                variant="light"
-                                                color={statusColor(student.extraHours.approval)}
-                                            >
-                                                {student.extraHours.approval}
-                                            </Badge>
-                                        </Field>
-                                    </Grid.Col>
-                                    <Grid.Col span={6}>
-                                        <Field label="Settlement Status">
-                                            <Badge
-                                                variant="light"
-                                                color={statusColor(student.extraHours.settlement)}
-                                            >
-                                                {student.extraHours.settlement}
-                                            </Badge>
-                                        </Field>
-                                    </Grid.Col>
-                                </Grid>
-                            </Panel>
-                        )}
-
-                        <Modal
-                            opened={confirmOpened}
-                            onClose={() => setConfirmOpened(false)}
-                            title="Confirm Account Deactivation"
-                        >
-                            <Stack gap="md">
-                                <Text>
-                                    Are you sure you want to deactivate this account? The user will
-                                    no longer be able to log in.
-                                </Text>
-                                <Group justify="flex-end" mt="xl">
-                                    <Button
-                                        variant="default"
-                                        onClick={() => setConfirmOpened(false)}
-                                    >
-                                        Cancel
-                                    </Button>
-                                    <Button color="red" onClick={confirmDeactivation}>
-                                        Deactivate Account
-                                    </Button>
-                                </Group>
-                            </Stack>
-                        </Modal>
+                            </Box>
+                        ))}
                     </Stack>
-                </Grid.Col>
-            </Grid>
+                )}
+
+                {student.advisingReasons && student.advisingReasons.length > 0 && (
+                    <>
+                        <Divider my="xl" />
+                        <SectionHeading>Advising Reasons</SectionHeading>
+                        <Flex gap="sm" wrap="wrap">
+                            {student.advisingReasons.map((reason, idx) => <Badge key={idx} variant="light" color="gray">{reason}</Badge>)}
+                        </Flex>
+                    </>
+                )}
+
+                {isAdvising && (
+                    <>
+                        <Divider my="xl" />
+                        <SectionHeading>Pending Requests</SectionHeading>
+                        {pendingRequests.length === 0 ? (
+                            <Text fz={14} c="dimmed">No pending requests</Text>
+                        ) : (
+                            <Stack gap={0}>
+                                {pendingRequests.map((request, index) => (
+                                    <Box key={request}>
+                                        {index > 0 && <Divider my="md" />}
+                                        <Flex align="center" justify="space-between" gap="md">
+                                            <Text fw={600}>{request}</Text>
+                                            <Badge variant="light" color={statusColor("Pending")}>Pending</Badge>
+                                        </Flex>
+                                    </Box>
+                                ))}
+                                {student.blockingStep && <Text fz={13} c="dimmed" mt="md">{student.blockingStep}</Text>}
+                            </Stack>
+                        )}
+                    </>
+                )}
+
+                {isAdvising && (
+                    <>
+                        <Divider my="xl" />
+                        <SectionHeading>Extra Hours</SectionHeading>
+                        <Grid>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
+                                <Field label="Approval Status"><Badge variant="light" color={statusColor(student.extraHours.approval)}>{student.extraHours.approval}</Badge></Field>
+                            </Grid.Col>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
+                                <Field label="Settlement Status"><Badge variant="light" color={statusColor(student.extraHours.settlement)}>{student.extraHours.settlement}</Badge></Field>
+                            </Grid.Col>
+                        </Grid>
+                    </>
+                )}
+            </Panel>
+
+            <Modal opened={confirmOpened} onClose={() => setConfirmOpened(false)} title="Confirm Account Deactivation">
+                <Stack gap="md">
+                    <Text>Are you sure you want to deactivate this account? The user will no longer be able to log in.</Text>
+                    <Group justify="flex-end" mt="xl">
+                        <Button variant="default" onClick={() => setConfirmOpened(false)}>Cancel</Button>
+                        <Button color="red" onClick={confirmDeactivation}>Deactivate Account</Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <Modal opened={successOpened} onClose={() => setSuccessOpened(false)} title="Success!">
                 <Stack gap="md">

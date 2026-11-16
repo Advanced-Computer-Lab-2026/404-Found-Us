@@ -49,6 +49,7 @@ import {
 } from "../api/courses.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "core", label: "Core" },
@@ -115,6 +116,10 @@ export function CourseCataloguePage() {
     const [importLoading, setImportLoading] = useState(false);
     const [importErrors, setImportErrors] = useState<ImportError[] | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
+    const pagination = useListPagination(
+        courses ?? [],
+        `${search}:${facultyFilter ?? ""}:${typeFilter ?? ""}:${seasonFilter ?? ""}`,
+    );
 
     function fetchCourses() {
         setLoading(true);
@@ -377,6 +382,7 @@ export function CourseCataloguePage() {
                 {loading && !courses ? (
                     <LoadingState label="Loading courses…" />
                 ) : courses && courses.length > 0 ? (
+                    <>
                     <TableFrame>
                         <Table
                             className="ui-table"
@@ -403,7 +409,7 @@ export function CourseCataloguePage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {courses.map((course) => (
+                                {pagination.items.map((course) => (
                                     <Table.Tr key={course._id}>
                                         <Table.Td pl={20} fw={600} className="ui-nowrap">
                                             {course.courseCode}
@@ -485,6 +491,8 @@ export function CourseCataloguePage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 ) : (
                     <EmptyState
                         icon={IconBook}

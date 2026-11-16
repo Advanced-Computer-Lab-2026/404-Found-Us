@@ -19,6 +19,7 @@ import {
     withdrawScheduleSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 function errorMessage(error: unknown): string {
     return error instanceof ApiError ? error.message : "Something went wrong";
@@ -110,6 +111,7 @@ export function MySwapRequestsPage() {
     const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
     const [withdrawError, setWithdrawError] = useState<string | null>(null);
     const [successMessage, setSuccessMessage] = useState<string | null>(null);
+    const pagination = useListPagination(requests ?? []);
 
     useEffect(() => {
         if (user?.role !== "Normal Student") return;
@@ -208,7 +210,7 @@ export function MySwapRequestsPage() {
                     description={`${requests.length} ${requests.length === 1 ? "request" : "requests"}`}
                 >
                     <Stack gap={8}>
-                        {requests.map((request) => (
+                        {pagination.items.map((request) => (
                             <SwapRequestRow
                                 key={request.id}
                                 request={request}
@@ -220,6 +222,7 @@ export function MySwapRequestsPage() {
                             />
                         ))}
                     </Stack>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
                 </Panel>
             )}
 

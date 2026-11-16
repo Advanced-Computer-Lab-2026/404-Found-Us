@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Box, Button, Stack } from "@mantine/core";
 import { IconCalendarEvent } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import { ErrorState } from "./ui/index.tsx";
 import { getActiveTerm } from "../api/terms.ts";
 import {
@@ -18,6 +18,7 @@ interface ActionState {
 
 export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
     const navigate = useNavigate();
+    const location = useLocation();
     const [state, setState] = useState<ActionState | null>(null);
     const [loading, setLoading] = useState(true);
     const [creating, setCreating] = useState(false);
@@ -81,6 +82,7 @@ export function AdvisingScheduleAction({ studentId }: { studentId: string }) {
             navigate(
                 `/advising-students/${encodeURIComponent(studentId)}` +
                     `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
+                { state: { workflowReturnTo: `${location.pathname}${location.search}` } },
             );
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to open schedule.");

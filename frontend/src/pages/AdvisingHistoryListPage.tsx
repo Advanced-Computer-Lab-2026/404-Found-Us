@@ -13,6 +13,8 @@ import {
     RowAction,
     TableFrame,
 } from "../components/ui/index.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 interface AdvisingStudent {
     studentId: string;
@@ -63,6 +65,7 @@ export function AdvisingHistoryListPage() {
             student.major.toLowerCase().includes(query)
         );
     });
+    const pagination = useListPagination(filteredStudents, search);
 
     function openAcademicHistory(studentId: string) {
         navigate(`/advising-history/${encodeURIComponent(studentId)}`);
@@ -99,6 +102,7 @@ export function AdvisingHistoryListPage() {
                         description="Try a different name, ID or major."
                     />
                 ) : (
+                    <>
                     <TableFrame>
                         <Table highlightOnHover miw={720}>
                             <Table.Thead>
@@ -114,15 +118,17 @@ export function AdvisingHistoryListPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {filteredStudents.map((student) => (
+                                {pagination.items.map((student) => (
                                     <Table.Tr key={student.studentId}>
                                         <Table.Td pl={20}>
+                                            <StudentProfileLink studentId={student.studentId}>
                                             <Text fw={600} fz={14}>
                                                 {student.fullName}
                                             </Text>
                                             <Text fz={13} c="dimmed" className="ui-nowrap">
                                                 {student.studentId}
                                             </Text>
+                                            </StudentProfileLink>
                                         </Table.Td>
                                         <Table.Td>
                                             <Badge variant="light" color="gray">
@@ -151,6 +157,8 @@ export function AdvisingHistoryListPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </PageStack>

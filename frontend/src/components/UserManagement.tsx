@@ -14,6 +14,7 @@ import {
     TableFrame,
 } from "./ui/index.tsx";
 import { statusColor } from "./ui/status.ts";
+import { ListPagination, useListPagination } from "./ui/ListPagination.tsx";
 
 export function UserManagement() {
     const { user: me } = useAuth();
@@ -56,6 +57,7 @@ export function UserManagement() {
             (!roleFilter || u.role === roleFilter) &&
             `${u.fullName} ${u.email}`.toLowerCase().includes(search.toLowerCase()),
     );
+    const pagination = useListPagination(shown, `${search}:${roleFilter ?? ""}`);
 
     return (
         <PageStack>
@@ -108,6 +110,7 @@ export function UserManagement() {
                         description="Try a different search or role."
                     />
                 ) : (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" verticalSpacing="sm" highlightOnHover miw={640}>
                             <Table.Thead>
@@ -122,7 +125,7 @@ export function UserManagement() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {shown.map((u) => (
+                                {pagination.items.map((u) => (
                                     <Table.Tr key={u.id}>
                                         <Table.Td pl={20} fw={500}>
                                             {u.fullName}
@@ -153,6 +156,8 @@ export function UserManagement() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </PageStack>

@@ -16,6 +16,8 @@ import {
 } from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { statusColor, statusLabel } from "../components/ui/status.ts";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 export function ExitExamRequestsPage() {
     const { user } = useAuth();
@@ -36,6 +38,7 @@ export function ExitExamRequestsPage() {
     const [items, setItems] = useState<ExitExamRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const pagination = useListPagination(items, status ?? "");
 
     const load = useCallback(
         async (showLoader = true) => {
@@ -120,6 +123,7 @@ export function ExitExamRequestsPage() {
                         }
                     />
                 ) : (
+                    <>
                     <TableFrame>
                         <Table highlightOnHover miw={820}>
                             <Table.Thead>
@@ -135,15 +139,17 @@ export function ExitExamRequestsPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {items.map((item) => (
+                                {pagination.items.map((item) => (
                                     <Table.Tr key={item.id}>
                                         <Table.Td pl={20}>
+                                            <StudentProfileLink studentId={item.student.studentId}>
                                             <Text fw={600} fz={14}>
                                                 {item.student.fullName}
                                             </Text>
                                             <Text fz={13} c="dimmed" className="ui-nowrap">
                                                 {item.student.studentId}
                                             </Text>
+                                            </StudentProfileLink>
                                         </Table.Td>
                                         <Table.Td>
                                             <Text fw={600} fz={14} className="ui-nowrap">
@@ -186,6 +192,8 @@ export function ExitExamRequestsPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </PageStack>

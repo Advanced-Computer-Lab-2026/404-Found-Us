@@ -52,6 +52,7 @@ import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts
 import { listTerms, type Term } from "../api/terms.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import { ApiError } from "../api/client.ts";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 const MAJORS = ["CS", "DMET"];
 
@@ -138,6 +139,14 @@ export function ScheduleTemplatesPage() {
     const [loadingAssignableStudents, setLoadingAssignableStudents] = useState(false);
     const [assignSaving, setAssignSaving] = useState(false);
     const [assignError, setAssignError] = useState<string | null>(null);
+    const pagination = useListPagination(
+        (templates ?? []).filter(
+            (template) =>
+                (!termFilter || termIdOf(template.term) === termFilter) &&
+                (!majorFilter || template.major === majorFilter),
+        ),
+        `${termFilter ?? ""}:${majorFilter ?? ""}`,
+    );
 
     const refresh = () =>
         getScheduleTemplates()
@@ -528,6 +537,7 @@ export function ScheduleTemplatesPage() {
                         }
                     />
                 ) : (
+                    <>
                     <TableFrame>
                         <Table highlightOnHover style={{ minWidth: 760 }}>
                             <Table.Thead>
@@ -542,7 +552,7 @@ export function ScheduleTemplatesPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {visible.map((t) => (
+                                {pagination.items.map((t) => (
                                     <Table.Tr key={t._id}>
                                         <Table.Td pl={20}>
                                             <Text fz={14} fw={600}>
@@ -625,6 +635,8 @@ export function ScheduleTemplatesPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
 

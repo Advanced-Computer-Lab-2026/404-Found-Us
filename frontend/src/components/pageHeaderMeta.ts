@@ -216,7 +216,11 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
     if (path === "/schedule")
         return page(
             "Scheduling",
-            role === "Advisor" ? "Advising schedule" : "My schedule",
+            role === "Coordinator"
+                ? "Students schedules"
+                : role === "Advisor"
+                  ? "Advising schedule"
+                  : "My schedule",
             "Weekly timetable and course activity",
             IconCalendarEvent,
         );

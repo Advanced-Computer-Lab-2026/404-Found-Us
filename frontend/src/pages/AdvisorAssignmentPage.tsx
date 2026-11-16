@@ -19,6 +19,8 @@ import {
     RowAction,
     TableFrame,
 } from "../components/ui/index.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 export function AdvisorAssignmentPage() {
     const { user } = useAuth();
@@ -29,6 +31,7 @@ export function AdvisorAssignmentPage() {
     const [notice, setNotice] = useState<string | null>(null);
     const [selected, setSelected] = useState<AssignmentRow | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
+    const pagination = useListPagination(students ?? [], search);
 
     useEffect(() => {
         let cancelled = false;
@@ -111,6 +114,7 @@ export function AdvisorAssignmentPage() {
                 )}
 
                 {students !== null && students.length > 0 && (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" verticalSpacing="sm">
                             <Table.Thead>
@@ -122,15 +126,17 @@ export function AdvisorAssignmentPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {students.map((student) => (
+                                {pagination.items.map((student) => (
                                     <Table.Tr key={student.studentId}>
                                         <Table.Td>
+                                            <StudentProfileLink studentId={student.studentId}>
                                             <Text fw={500} fz={14}>
                                                 {student.fullName}
                                             </Text>
                                             <Text fz={12} c="dimmed">
                                                 {student.email}
                                             </Text>
+                                            </StudentProfileLink>
                                         </Table.Td>
                                         <Table.Td className="ui-nowrap">
                                             {student.studentId}
@@ -155,6 +161,8 @@ export function AdvisorAssignmentPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
 

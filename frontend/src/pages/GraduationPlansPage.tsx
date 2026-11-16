@@ -28,6 +28,7 @@ import {
 } from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { statusColor, statusLabel } from "../components/ui/status.ts";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 
 function errorMessage(error: unknown) {
     return error instanceof ApiError ? error.message : "Could not load graduation plans.";
@@ -93,8 +94,9 @@ export function GraduationPlansPage() {
                               submittedTo: submittedTo || undefined,
                               search: search.trim() || undefined,
                               page,
+                              pageSize: 10,
                           }
-                        : { scope, page },
+                        : { scope, page, pageSize: 10 },
                 );
                 setData(response);
                 setError(null);
@@ -269,12 +271,14 @@ export function GraduationPlansPage() {
                                 {data.items.map((item) => (
                                     <Table.Tr key={item.id}>
                                         <Table.Td pl={20}>
+                                            <StudentProfileLink studentId={item.student.studentId}>
                                             <Text fw={600} fz={14}>
                                                 {item.student.fullName}
                                             </Text>
                                             <Text fz={13} c="dimmed" className="ui-nowrap">
                                                 {item.student.studentId} · {item.student.major}
                                             </Text>
+                                            </StudentProfileLink>
                                         </Table.Td>
                                         <Table.Td>
                                             <Text fz={14}>{item.advisor.fullName}</Text>

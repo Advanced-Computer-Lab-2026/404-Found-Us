@@ -12,12 +12,14 @@ import {
     Panel,
     TableFrame,
 } from "../components/ui/index.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 export function AdvisorsPage() {
     const { user } = useAuth();
     const [advisors, setAdvisors] = useState<AdvisorSummary[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [modal, setModal] = useState<"add" | "remove" | null>(null);
+    const pagination = useListPagination(advisors ?? []);
 
     const load = useCallback(async () => {
         try {
@@ -97,6 +99,7 @@ export function AdvisorsPage() {
                 )}
 
                 {advisors !== null && advisors.length > 0 && (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" verticalSpacing="sm">
                             <Table.Thead>
@@ -106,7 +109,7 @@ export function AdvisorsPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {advisors.map((advisor) => (
+                                {pagination.items.map((advisor) => (
                                     <Table.Tr key={advisor.id}>
                                         <Table.Td>
                                             <Text fw={500} fz={14}>
@@ -123,6 +126,8 @@ export function AdvisorsPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
 

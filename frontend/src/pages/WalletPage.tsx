@@ -15,7 +15,7 @@ import {
     TableFrame,
 } from "../components/ui/index.tsx";
 
-const PAGE_SIZE = 8;
+const PAGE_SIZE = 10;
 
 function formatMoney(amount: number, currency = "EGP"): string {
     return `${currency} ${amount.toFixed(2)}`;

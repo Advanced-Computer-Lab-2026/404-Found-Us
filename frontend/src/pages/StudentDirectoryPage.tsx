@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useNavigate, type NavigateFunction } from "react-router";
+import { useLocation, useNavigate, type NavigateFunction } from "react-router";
 
 import {
     Avatar,
@@ -30,6 +30,7 @@ import {
     type StudentDirectoryEntry,
     type StudentFilters,
 } from "../api/students.ts";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
 
 const EMPTY_FILTERS: StudentFilters = {
     studentType: "",
@@ -45,9 +46,11 @@ const EMPTY_FILTERS: StudentFilters = {
 function StudentRow({
     student,
     navigate,
+    returnTo,
 }: {
     student: StudentDirectoryEntry;
     navigate: NavigateFunction;
+    returnTo: string;
 }) {
     const initials = student.fullName
         .trim()
@@ -59,7 +62,9 @@ function StudentRow({
     return (
         <Table.Tr
             style={{ cursor: "pointer" }}
-            onClick={() => navigate(`/students/${student.studentId}`)}
+            onClick={() =>
+                navigate(`/students/${student.studentId}`, { state: { returnTo } })
+            }
         >
             <Table.Td pl={20}>
                 <Flex align="center" gap={12} style={{ minWidth: 0 }}>
@@ -115,11 +120,13 @@ function StudentRow({
 
 export function StudentDirectoryPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const [students, setStudents] = useState<StudentDirectoryEntry[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [search, setSearch] = useState("");
     const [filters, setFilters] = useState<StudentFilters>(EMPTY_FILTERS);
+    const pagination = useListPagination(students, `${search}:${JSON.stringify(filters)}`);
 
     const loadStudents = useCallback(
         async (searchTerm?: string, currentFilters: StudentFilters = {}) => {
@@ -316,6 +323,7 @@ export function StudentDirectoryPage() {
                 )}
 
                 {!loading && !error && students.length > 0 && (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" verticalSpacing="sm" highlightOnHover miw={900}>
                             <Table.Thead>
@@ -331,16 +339,19 @@ export function StudentDirectoryPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {students.map((student) => (
+                                {pagination.items.map((student) => (
                                     <StudentRow
                                         key={student.id}
                                         student={student}
                                         navigate={navigate}
+                                        returnTo={`${location.pathname}${location.search}`}
                                     />
                                 ))}
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </PageStack>

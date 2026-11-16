@@ -9,6 +9,8 @@ import {
     Panel,
     TableFrame,
 } from "../components/ui/index.tsx";
+import { ListPagination, useListPagination } from "../components/ui/ListPagination.tsx";
+import { StudentProfileLink } from "../components/StudentProfileLink.tsx";
 import { ApiError } from "../api/client.ts";
 import { getSwapRequests, type StaffSwapRequest } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -21,6 +23,7 @@ export function SwapRequestsPage() {
     const { user } = useAuth();
     const [requests, setRequests] = useState<StaffSwapRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const pagination = useListPagination(requests ?? []);
 
     useEffect(() => {
         let cancelled = false;
@@ -65,6 +68,7 @@ export function SwapRequestsPage() {
                     />
                 )}
                 {requests && requests.length > 0 && (
+                    <>
                     <TableFrame>
                         <Table className="ui-table" highlightOnHover miw={640}>
                             <Table.Thead>
@@ -76,9 +80,14 @@ export function SwapRequestsPage() {
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
-                                {requests.map((request) => (
+                                {pagination.items.map((request) => (
                                     <Table.Tr key={request.id}>
                                         <Table.Td pl={20}>
+                                            {request.student?.studentId ? (
+                                            <StudentProfileLink
+                                                studentId={request.student.studentId}
+                                                directory="students"
+                                            >
                                             <Text fw={600} fz={14}>
                                                 {request.student?.fullName ?? "Student"}
                                             </Text>
@@ -86,6 +95,10 @@ export function SwapRequestsPage() {
                                                 {request.student?.studentId ??
                                                     request.student?.email}
                                             </Text>
+                                            </StudentProfileLink>
+                                            ) : (
+                                                <Text fw={600} fz={14}>Student</Text>
+                                            )}
                                         </Table.Td>
                                         <Table.Td>{request.fromGroup}</Table.Td>
                                         <Table.Td>
@@ -120,6 +133,8 @@ export function SwapRequestsPage() {
                             </Table.Tbody>
                         </Table>
                     </TableFrame>
+                    <ListPagination {...pagination} onChange={pagination.setPage} />
+                    </>
                 )}
             </Panel>
         </PageStack>

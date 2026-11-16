@@ -1,4 +1,4 @@
-import { useParams, useSearchParams, useNavigate } from "react-router";
+import { useLocation, useParams, useSearchParams, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
 import { useBlocker } from "react-router";
 
@@ -190,6 +190,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
     const mandatoryListRef = useFourCourseRows("tbody > tr");
     const selectedListRef = useFourCourseRows(".selected-course-row");
     const navigate = useNavigate();
+    const location = useLocation();
     const { user } = useAuth();
     const [savingDraft, setSavingDraft] = useState(false);
     const saveInFlight = useRef(false);
@@ -514,7 +515,7 @@ export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelecti
         const [path, query = ""] = resolvedSlotsPath.split("?");
         const params = new URLSearchParams(query);
         params.set("termId", data.term._id);
-        navigate(`${path}?${params.toString()}`);
+        navigate(`${path}?${params.toString()}`, { state: location.state });
     }
 
     return (
