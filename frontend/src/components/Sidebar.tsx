@@ -111,6 +111,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
         to: "/advising-students",
         icon: IconUsers,
     },
+    // Req 103-107: straight to the advisor's students and their graduation plans
+    { label: "Graduation plans", to: "/graduation-plans", icon: IconCertificate },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
@@ -123,6 +125,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
     { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
+    // Req 110: every submitted graduation plan and its status
+    { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },
@@ -323,10 +327,16 @@ export function Sidebar() {
                         const Icon = item.icon;
                         const destination = item.to;
 
+                        // A student's graduation plan lives under
+                        // /advising-students/:id but belongs to "Graduation plans".
+                        const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
                         const isActive =
-                            destination != null &&
-                            (location.pathname === destination ||
-                                location.pathname.startsWith(`${destination}/`));
+                            destination === "/graduation-plans"
+                                ? location.pathname === destination || onGraduationPlan
+                                : destination != null &&
+                                  !(onGraduationPlan && destination === "/advising-students") &&
+                                  (location.pathname === destination ||
+                                      location.pathname.startsWith(`${destination}/`));
 
                         const sharedProps = {
                             label: item.label,

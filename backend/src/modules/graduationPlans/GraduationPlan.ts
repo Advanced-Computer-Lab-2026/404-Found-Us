@@ -1,14 +1,32 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
-// draft: private to its advisor, editable and deletable (Req 104-106).
+// draft: private to its advisor, editable and deletable (Req 104-106). A
+//   rejected plan comes back as a draft (Req 113).
 // submitted: read-only while it awaits the Coordinator's decision (Req 107).
-export const GRADUATION_PLAN_STATUSES = ["draft", "submitted"] as const;
+// accepted: the Coordinator confirmed the student can finish within a year (Req 113).
+export const GRADUATION_PLAN_STATUSES = ["draft", "submitted", "accepted"] as const;
 export type GraduationPlanStatus = (typeof GRADUATION_PLAN_STATUSES)[number];
+
+/** Statuses a Coordinator can filter submitted plans by (Req 111); drafts are private. */
+export const SUBMITTED_PLAN_STATUSES = ["submitted", "accepted"] as const;
+
+export const PLAN_REVIEW_OUTCOMES = ["accepted", "rejected"] as const;
+export type PlanReviewOutcome = (typeof PLAN_REVIEW_OUTCOMES)[number];
 
 export interface IGraduationPlacement {
     courseCode: string;
     /** e.g. "Spring 2026/2027", or null while the course is unassigned. */
     termKey: string | null;
+}
+
+/** Req 113: a Coordinator's decision on a submitted plan, with their response note. */
+export interface IGraduationPlanReview {
+    outcome: PlanReviewOutcome;
+    note: string;
+    reviewerId: mongoose.Types.ObjectId;
+    /** Kept so the note still says who wrote it if the account changes. */
+    reviewerName: string;
+    reviewedAt: Date;
 }
 
 /**
@@ -28,6 +46,8 @@ export interface IGraduationPlan {
     submittedAt?: Date;
     /** The full plan as submitted, frozen while it awaits a decision. */
     submittedPlan?: unknown;
+    /** Every decision so far, oldest first; a rejected plan may be resubmitted. */
+    reviews: IGraduationPlanReview[];
     createdAt: Date;
     updatedAt: Date;
 }
@@ -38,6 +58,17 @@ const placementSchema = new mongoose.Schema<IGraduationPlacement>(
     {
         courseCode: { type: String, required: true, trim: true },
         termKey: { type: String, default: null },
+    },
+    { _id: false },
+);
+
+const reviewSchema = new mongoose.Schema<IGraduationPlanReview>(
+    {
+        outcome: { type: String, enum: PLAN_REVIEW_OUTCOMES, required: true },
+        note: { type: String, required: true, trim: true },
+        reviewerId: { type: mongoose.Schema.Types.ObjectId, ref: "User", required: true },
+        reviewerName: { type: String, required: true },
+        reviewedAt: { type: Date, required: true },
     },
     { _id: false },
 );
@@ -64,6 +95,7 @@ const graduationPlanSchema = new mongoose.Schema<IGraduationPlan>(
         placements: { type: [placementSchema], default: [] },
         submittedAt: { type: Date },
         submittedPlan: { type: mongoose.Schema.Types.Mixed },
+        reviews: { type: [reviewSchema], default: [] },
     },
     { timestamps: true },
 );
