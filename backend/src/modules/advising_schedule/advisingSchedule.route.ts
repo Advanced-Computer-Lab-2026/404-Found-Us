@@ -378,7 +378,20 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 });
                 return;
             }
-
+            await User.updateOne(
+    {
+        _id: student._id,
+        "student.workflow.status": "Not Started",
+    },
+    {
+        $set: {
+            "student.workflow.status": "Draft",
+            "student.workflow.termId": term._id,
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
             res.status(created ? 201 : 200).json({
                 message: created
                     ? "Draft schedule created successfully"
@@ -390,6 +403,133 @@ advisingScheduleRouter.post<{ studentId: string }>(
         }
     },
 );
+// Advisor/Coordinator schedule list.
+// Schedule status comes exclusively from AdvisingSchedule.
+advisingScheduleRouter.get("/", requireAuth, async (req, res, next) => {
+    try {
+       if (
+    req.user?.role !== "Advisor" &&
+    req.user?.role !== "Coordinator" 
+   
+) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+}
+
+        const termId = req.query.termId;
+
+        if (
+            termId !== undefined &&
+            (
+                typeof termId !== "string" ||
+                !mongoose.isObjectIdOrHexString(termId)
+            )
+        ) {
+            res.status(400).json({ error: "A valid termId is required" });
+            return;
+        }
+
+        const term = await AcademicTerm.findOne(
+            termId === undefined
+                ? { isActive: true }
+                : { _id: termId },
+        ).select("_id name isActive");
+
+        if (!term) {
+            res.status(404).json({ error: "Academic term not found" });
+            return;
+        }
+
+        const search =
+            typeof req.query.search === "string"
+                ? req.query.search.trim()
+                : "";
+
+        const escapedSearch = search.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&",
+        );
+
+        const students = await User.find({
+            role: "Advising Student",
+            ...(search
+                ? {
+                      $or: [
+                          {
+                              fullName: {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                          {
+                              email: {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                          {
+                              "student.studentId": {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                      ],
+                  }
+                : {}),
+        })
+            .select(
+                "_id fullName email student.studentId student.major student.currentSemester",
+            )
+            .sort({ fullName: 1, _id: 1 });
+
+        const schedules = await AdvisingSchedule.find({
+            termId: term._id,
+            studentId: {
+                $in: students.map((student) => student._id),
+            },
+        }).select("_id studentId status updatedAt");
+
+        const scheduleByStudent = new Map(
+            schedules.map((schedule) => [
+                String(schedule.studentId),
+                schedule,
+            ]),
+        );
+
+        res.json({
+            term: {
+                id: String(term._id),
+                name: term.name,
+                isActive: term.isActive,
+            },
+            students: students
+                .filter((student) => student.student)
+                .map((student) => {
+                    const schedule = scheduleByStudent.get(
+                        String(student._id),
+                    );
+
+                    return {
+                        studentId: student.student!.studentId,
+                        fullName: student.fullName,
+                        email: student.email,
+                        major: student.student!.major,
+                        currentSemester:
+                            student.student!.currentSemester,
+                        schedule: schedule
+                            ? {
+                                  id: String(schedule._id),
+                                  status: schedule.status,
+                                  updatedAt: schedule.updatedAt,
+                              }
+                            : null,
+                    };
+                }),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 // View an existing schedule in any status, including past terms.
 advisingScheduleRouter.get<{ studentId: string }>(
