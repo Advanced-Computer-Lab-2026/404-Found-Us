@@ -37,10 +37,6 @@ import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingC
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
 import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
-import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
-import { GraduationPlanReviewPage } from "./pages/GraduationPlanReviewPage.tsx";
-import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
-import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -82,16 +78,6 @@ export function App() {
                     <Route
                         path="/advising-students/:studentId/graduation-plan"
                         element={<GraduationPlanPage />}
-                    />
-                    <Route path="/graduation-plans" element={<GraduationPlansPage />} />
-                    <Route
-                        path="/graduation-plans/:planId"
-                        element={<GraduationPlanReviewPage />}
-                    />
-                    <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
-                    <Route
-                        path="/exit-exam-requests/:requestId"
-                        element={<ExitExamRequestReviewPage />}
                     />
                     <Route path="/schedule" element={<SchedulePage />} />
                     <Route

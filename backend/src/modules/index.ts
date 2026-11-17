@@ -22,7 +22,6 @@ import { courseScheduleRouter } from "./schedules/course.route.js";
 import { slotChangeRouter } from "./slotChanges/slotChange.route.js";
 import { advisingScheduleRouter } from "./advising_schedule/advisingSchedule.route.js";
 import { graduationPlanRouter } from "./graduationPlans/graduationPlan.route.js";
-import { exitExamRouter } from "./graduationPlans/exitExam.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -48,4 +47,3 @@ apiRouter.use("/schedulecourses", courseScheduleRouter);
 apiRouter.use("/slot-changes", slotChangeRouter);
 apiRouter.use("/advising-schedules", advisingScheduleRouter);
 apiRouter.use("/graduation-plans", graduationPlanRouter);
-apiRouter.use("/exit-exam-requests", exitExamRouter);

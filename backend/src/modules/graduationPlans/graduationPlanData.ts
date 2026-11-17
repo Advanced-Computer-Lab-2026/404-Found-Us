@@ -158,7 +158,7 @@ export async function loadPlanningContext(
 
     const terms: PlanTermSlot[] = slots.map((slot) => {
         // The shell: the student's regular courses for this semester. The
-        // semester 11 Summer term has none.
+        // Summer after semester 8 has none.
         const fixedCourses =
             slot.season === "Summer"
                 ? []
@@ -176,9 +176,7 @@ export async function loadPlanningContext(
 
         // Duplicates are possible in the term list; prefer the one with offerings.
         const matches = configuredTerms
-            .filter(
-                (term) => term.season === slot.season && term.academicYear === slot.academicYear,
-            )
+            .filter((term) => term.season === slot.season && term.academicYear === slot.academicYear)
             .sort(
                 (a, b) =>
                     (offeredCodesByTerm.get(b._id.toString())?.size ?? 0) -

@@ -16,14 +16,12 @@ import {
     SimpleGrid,
     Stack,
     Text,
-    Textarea,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
     IconArrowsExchange,
     IconChevronLeft,
     IconLock,
-    IconCertificate,
     IconRefresh,
     IconSend,
     IconTrash,
@@ -45,11 +43,9 @@ import {
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
-import { requestExitExam } from "../api/exitExams.ts";
 
 // Long enough to read a few warnings; each one can still be closed sooner.
 const TOAST_MS = 15000;
-const SEASON_ORDER = { Winter: 0, Spring: 1, Summer: 2 } as const;
 
 interface Toast {
     id: number;
@@ -69,11 +65,12 @@ function formatDateTime(value: string): string {
     });
 }
 
-/** "Semester 9 · Winter", "Semester 11 · Summer", or just the season if unknown. */
+/** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
 function termTitle(term: PlanTerm): string {
     if (typeof term.semester !== "number") return term.season;
-    const semester = term.season === "Summer" ? 11 : term.semester;
-    return `Semester ${semester} · ${term.season}`;
+    return term.season === "Summer"
+        ? `Summer · after semester ${term.semester}`
+        : `Semester ${term.semester} · ${term.season}`;
 }
 
 function loadColor(term: PlanTerm): string {
@@ -307,8 +304,6 @@ export function GraduationPlanPage() {
     const [dirty, setDirty] = useState(false);
     const [saved, setSaved] = useState<SavedPlan | null>(null);
     const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
-    const [exitExamOpened, setExitExamOpened] = useState(false);
-    const [justification, setJustification] = useState("");
     const [toasts, setToasts] = useState<Toast[]>([]);
 
     // Warnings already shown, so an edit only toasts what is new.
@@ -443,38 +438,17 @@ export function GraduationPlanPage() {
         });
     }
 
-    function handleExitExamRequest() {
-        void run(async () => {
-            await requestExitExam(studentId, justification);
-            const response = await getGraduationPlan(studentId);
-            apply(response);
-            setSaved(response.saved ?? null);
-            setDirty(false);
-            setExitExamOpened(false);
-            setJustification("");
-            setNotice({
-                color: "green",
-                message: "Exit-exam request submitted for coordinator review.",
-            });
-        });
-    }
-
-    const readOnly = saved?.status === "submitted" || saved?.status === "accepted";
+    const readOnly = saved?.status === "submitted";
     const plan = data?.plan;
-    const orderedTerms = plan
-        ? [...plan.terms].sort((a, b) => SEASON_ORDER[a.season] - SEASON_ORDER[b.season])
-        : [];
     const status = !plan
         ? null
-        : saved?.status === "accepted"
-          ? { label: "Accepted", color: "green" }
-          : saved?.status === "submitted"
-            ? { label: "Submitted", color: "brand" }
-            : plan.violations.length > 0
-              ? { label: "Has problems", color: "red" }
-              : plan.complete
-                ? { label: "Complete", color: "green" }
-                : { label: "Incomplete", color: "orange" };
+        : readOnly
+          ? { label: "Submitted", color: "brand" }
+          : plan.violations.length > 0
+          ? { label: "Has problems", color: "red" }
+          : plan.complete
+            ? { label: "Complete", color: "green" }
+            : { label: "Incomplete", color: "orange" };
 
     return (
         <Stack gap={20}>
@@ -496,7 +470,7 @@ export function GraduationPlanPage() {
                 subtitle={
                     data
                         ? `${data.student.fullName} · ${data.student.studentId} · ${data.student.major} semester ${data.student.currentSemester}`
-                        : "Failed courses in Winter, Spring, then Summer of the graduation year"
+                        : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
@@ -529,8 +503,7 @@ export function GraduationPlanPage() {
                                         Failed courses placed
                                     </Text>
                                     <Text fz={22} fw={700}>
-                                        {plan.summary.assignedCourses} /{" "}
-                                        {plan.summary.remainingCourses}
+                                        {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
                                     </Text>
                                 </Box>
                                 <Box>
@@ -538,8 +511,7 @@ export function GraduationPlanPage() {
                                         Credit hours
                                     </Text>
                                     <Text fz={22} fw={700}>
-                                        {plan.summary.assignedCredits} /{" "}
-                                        {plan.summary.remainingCredits}
+                                        {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
                                 <Box>
@@ -556,12 +528,7 @@ export function GraduationPlanPage() {
                                 <Group gap={8}>
                                     <IconLock size={18} color="var(--mantine-color-gray-6)" />
                                     <Text fz={14} c="dimmed">
-                                        {saved?.status === "accepted"
-                                            ? "Accepted plan"
-                                            : "Submitted"}{" "}
-                                        {saved?.submittedAt
-                                            ? formatDateTime(saved.submittedAt)
-                                            : ""}
+                                        Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
                                     </Text>
                                 </Group>
                             ) : (
@@ -613,19 +580,6 @@ export function GraduationPlanPage() {
                                     >
                                         Submit plan
                                     </Button>
-                                    {data.exitExam.eligibility.eligible &&
-                                        data.exitExam.request?.status !== "pending" &&
-                                        data.exitExam.request?.status !== "approved" && (
-                                            <Button
-                                                variant="light"
-                                                color="orange"
-                                                leftSection={<IconCertificate size={18} />}
-                                                disabled={busy}
-                                                onClick={() => setExitExamOpened(true)}
-                                            >
-                                                Request exit exam
-                                            </Button>
-                                        )}
                                 </Group>
                             )}
                         </Group>
@@ -633,85 +587,13 @@ export function GraduationPlanPage() {
 
                     {readOnly && (
                         <Alert color="brand" radius="lg" icon={<IconLock size={20} />}>
-                            {saved?.status === "accepted"
-                                ? "This plan was accepted by the coordinator and is permanently read-only."
-                                : "This plan was submitted and is read-only while it awaits the coordinator's decision."}
+                            This plan was submitted and is read-only while it awaits the
+                            coordinator's decision.
                         </Alert>
-                    )}
-
-                    {!readOnly && saved?.lastReview?.decision === "rejected" && (
-                        <Alert color="red" radius="lg" title="Coordinator requested changes">
-                            {saved.lastReview.responseNote}
-                        </Alert>
-                    )}
-
-                    {!readOnly && !data.exitExam.request && (
-                        <Alert
-                            color={data.exitExam.eligibility.eligible ? "orange" : "gray"}
-                            radius="lg"
-                            title={
-                                data.exitExam.eligibility.eligible
-                                    ? "Eligible for an exit-exam request"
-                                    : "Exit-exam request not available"
-                            }
-                            icon={<IconCertificate size={20} />}
-                        >
-                            {data.exitExam.eligibility.reason}
-                        </Alert>
-                    )}
-
-                    {data.exitExam.request && (
-                        <Alert
-                            color={
-                                data.exitExam.request.status === "approved"
-                                    ? "green"
-                                    : data.exitExam.request.status === "rejected"
-                                      ? "red"
-                                      : "orange"
-                            }
-                            radius="lg"
-                            title={`Exit exam · ${data.exitExam.request.courseCode} · ${data.exitExam.request.status}`}
-                            icon={<IconCertificate size={20} />}
-                        >
-                            <Text fz={14}>{data.exitExam.request.justification}</Text>
-                            {data.exitExam.request.responseNote && (
-                                <Text fz={14} fw={600} mt={6}>
-                                    Coordinator response: {data.exitExam.request.responseNote}
-                                </Text>
-                            )}
-                        </Alert>
-                    )}
-
-                    {plan.exitExam && (
-                        <Paper radius="xl" p={20} withBorder>
-                            <Group justify="space-between" align="flex-start" wrap="wrap">
-                                <Box>
-                                    <Text fz={14} c="dimmed">
-                                        Approved exit-exam representation
-                                    </Text>
-                                    <Text fz={20} fw={700}>
-                                        {plan.exitExam.course.courseCode} ·{" "}
-                                        {plan.exitExam.course.courseName}
-                                    </Text>
-                                    <Text fz={14} mt={4}>
-                                        This course is covered by the approved exit exam and does
-                                        not need a term assignment.
-                                    </Text>
-                                </Box>
-                                <Badge color="green" variant="light" size="lg">
-                                    Approved exception
-                                </Badge>
-                            </Group>
-                        </Paper>
                     )}
 
                     {!readOnly && plan.violations.length > 0 && (
-                        <Alert
-                            color="red"
-                            radius="lg"
-                            icon={<IconAlertTriangle size={20} />}
-                            title="Fix before saving"
-                        >
+                        <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
                                     <Text key={violation.message} fz={15}>
@@ -723,11 +605,11 @@ export function GraduationPlanPage() {
                     )}
 
                     <SimpleGrid cols={{ base: 1, md: 3 }} spacing={16}>
-                        {orderedTerms.map((term) => (
+                        {plan.terms.map((term) => (
                             <TermColumn
                                 key={term.key}
                                 term={term}
-                                terms={orderedTerms}
+                                terms={plan.terms}
                                 busy={busy}
                                 readOnly={readOnly}
                                 onMove={handleMove}
@@ -738,7 +620,7 @@ export function GraduationPlanPage() {
                     {plan.unassigned.length > 0 && (
                         <UnassignedPanel
                             courses={plan.unassigned}
-                            terms={orderedTerms}
+                            terms={plan.terms}
                             busy={busy}
                             readOnly={readOnly}
                             onMove={handleMove}
@@ -767,55 +649,6 @@ export function GraduationPlanPage() {
                         </Button>
                         <Button color="red" onClick={handleDelete}>
                             Delete draft
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
-
-            <Modal
-                opened={exitExamOpened}
-                onClose={() => setExitExamOpened(false)}
-                title="Request an exit exam"
-                centered
-                radius="lg"
-                size="md"
-                styles={{ title: { fontWeight: 600 } }}
-            >
-                <Stack gap={16}>
-                    <Alert color="orange" variant="light">
-                        {data?.exitExam.eligibility.course?.courseCode} is the student's only
-                        remaining failed course. {data?.exitExam.eligibility.reason}
-                    </Alert>
-                    <Box>
-                        <Text fz={14} fw={600} mb={6}>
-                            Why can this course not be placed?{" "}
-                            <Text span c="red">
-                                *
-                            </Text>
-                        </Text>
-                        <Textarea
-                            value={justification}
-                            onChange={(event) => setJustification(event.currentTarget.value)}
-                            minRows={4}
-                            maxLength={2000}
-                            placeholder="Explain the offering, prerequisite, or credit-limit constraint."
-                            aria-label="Exit exam justification"
-                        />
-                        <Text fz={12} c="dimmed" mt={4}>
-                            At least 10 characters · {justification.trim().length}/2000
-                        </Text>
-                    </Box>
-                    <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setExitExamOpened(false)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="orange"
-                            loading={busy}
-                            disabled={justification.trim().length < 10}
-                            onClick={handleExitExamRequest}
-                        >
-                            Submit request
                         </Button>
                     </Group>
                 </Stack>
@@ -864,9 +697,7 @@ export function GraduationPlanPage() {
                         radius="lg"
                         withBorder
                         closeButtonProps={{ "aria-label": "Dismiss" }}
-                        onClose={() =>
-                            setToasts((current) => current.filter((t) => t.id !== toast.id))
-                        }
+                        onClose={() => setToasts((current) => current.filter((t) => t.id !== toast.id))}
                     >
                         <Text fz={15}>{toast.message}</Text>
                     </Notification>
