@@ -70,8 +70,8 @@ export interface PaymentsPage {
 }
 export const reconcilePayments = () =>
     apiRequest<{ checked: boolean; message?: string }>("/payments/reconcile", { method: "POST" });
-export const getPayments = (page = 1) =>
-    apiRequest<PaymentsPage>(`/payments/me?page=${page}&pageSize=8`);
+export const getPayments = (page = 1, pageSize = 8) =>
+    apiRequest<PaymentsPage>(`/payments/me?page=${page}&pageSize=${pageSize}`);
 export const retryPaymentActivation = (requestId: string) =>
     apiRequest<{ message: string }>(`/payments/${encodeURIComponent(requestId)}/activate`, {
         method: "POST",

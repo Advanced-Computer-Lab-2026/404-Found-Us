@@ -9,6 +9,13 @@ import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { reverseExtraHours } from "../payments/paymentReversal.js";
 import { PaymentRecord, DeferredCharge } from "../payments/PaymentRecord.js";
 import { PaymentError } from "../payments/payment.service.js";
+import { notify } from "../notifications/notify.js";
+import {
+    EXTRA_HOURS_EVENTS,
+    historyEntry,
+    historyFromRequest,
+    type ExtraHoursEvent,
+} from "./extraHoursHistory.js";
 import { validateNormalBachelorRequest } from "../scheduleTemplates/normalBachelor.js";
 
 export const extraHoursRouter = Router();
@@ -102,6 +109,154 @@ extraHoursRouter.post("/:id/reversal", requireAuth, async (req, res, next) => {
         res.json(
             await reverseExtraHours(String(req.params.id), String(req.user!._id), reason.trim()),
         );
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * GET /api/extra-hours/history?studentId=&requestId=
+ *
+ * Req 95: the status and decision history of extra-hours requests.
+ * - A student sees their own requests (the query is ignored).
+ * - An Advisor sees the requests of their assigned students and the requests
+ *   they submitted themselves; `studentId` or `requestId` is required.
+ * - A Coordinator sees any student's requests; `studentId` or `requestId` is
+ *   required.
+ * Each request lists every step with its time, who did it and a note: the
+ * Coordinator decision and the settlement states (Awaiting Payment Choice,
+ * Paid, Deferred to Next Installment, Failed, Cancelled, Refunded).
+ */
+/** The history entries Req 95 lists; an older request without any gets them rebuilt. */
+function shownHistory(request: {
+    history: {
+        at: Date;
+        event: string;
+        note?: string | null;
+        byUserId?: { fullName: string; role: string } | null;
+    }[];
+    status: string;
+    decidedAt?: Date | null;
+    responseNote?: string | null;
+    settlementStatus?: string | null;
+    updatedAt?: Date;
+}) {
+    const recorded = request.history.filter((entry) =>
+        (EXTRA_HOURS_EVENTS as readonly string[]).includes(entry.event),
+    );
+    if (recorded.length > 0) {
+        return recorded.map((entry) => ({
+            at: entry.at,
+            event: entry.event as ExtraHoursEvent,
+            note: entry.note ?? null,
+            by: entry.byUserId
+                ? { fullName: entry.byUserId.fullName, role: entry.byUserId.role }
+                : null,
+        }));
+    }
+    return historyFromRequest(request).map((entry) => ({
+        at: entry.at,
+        event: entry.event,
+        note: entry.note ?? null,
+        by: null,
+    }));
+}
+
+extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        const isStudent = viewer.role === "Advising Student" || viewer.role === "Normal Student";
+        const isAdvisor = viewer.role === "Advisor";
+        const isCoordinator = viewer.role === "Coordinator" || viewer.role === "Administrator";
+        if (!isStudent && !isAdvisor && !isCoordinator) {
+            res.status(403).json({ error: "You cannot view extra-hours requests" });
+            return;
+        }
+
+        const filter: Record<string, unknown> = {};
+        if (isStudent) {
+            filter.student = viewer._id;
+        } else {
+            const studentId = String(req.query.studentId ?? "").trim();
+            const requestId = String(req.query.requestId ?? "").trim();
+            if (!studentId && !requestId) {
+                res.status(400).json({ error: "A student ID or request ID is required" });
+                return;
+            }
+            if (requestId) {
+                if (!mongoose.isValidObjectId(requestId)) {
+                    res.status(400).json({ error: "Invalid request ID" });
+                    return;
+                }
+                filter._id = requestId;
+            }
+            if (studentId) {
+                const student = await User.findOne({
+                    "student.studentId": studentId,
+                    role: { $in: ["Advising Student", "Normal Student"] },
+                }).select("_id");
+                if (!student) {
+                    res.status(404).json({ error: "Student not found" });
+                    return;
+                }
+                filter.student = student._id;
+            }
+            if (isAdvisor) {
+                const assigned = await User.find({
+                    "student.assignedAdvisorId": viewer._id,
+                }).distinct("_id");
+                filter.$or = [{ advisor: viewer._id }, { student: { $in: assigned } }];
+            }
+        }
+
+        const requests = await ExtraHoursRequest.find(filter)
+            .populate<{ student: { fullName: string; student?: { studentId?: string } } | null }>(
+                "student",
+                "fullName student.studentId",
+            )
+            .populate<{ advisor: { fullName: string } | null }>("advisor", "fullName")
+            .populate<{ term: { name: string } | null }>("term", "name")
+            .populate<{
+                courses: {
+                    course: { courseCode: string; courseName: string } | null;
+                    hours: number;
+                }[];
+            }>("courses.course", "courseCode courseName")
+            .populate<{
+                history: {
+                    at: Date;
+                    event: string;
+                    note?: string;
+                    byUserId?: { fullName: string; role: string } | null;
+                }[];
+            }>("history.byUserId", "fullName role")
+            .sort({ createdAt: -1 });
+
+        res.json({
+            requests: requests.map((request) => ({
+                id: request._id,
+                student: {
+                    fullName: request.student?.fullName ?? "Unknown student",
+                    studentId: request.student?.student?.studentId ?? null,
+                },
+                requestedBy: request.advisor?.fullName ?? null,
+                term: request.term?.name ?? null,
+                purpose: request.purpose,
+                totalHours: request.totalHours,
+                totalCost: request.totalCost,
+                courses: request.courses.map((line) => ({
+                    courseCode: line.course?.courseCode ?? "Unavailable course",
+                    courseName: line.course?.courseName ?? "",
+                    hours: line.hours,
+                })),
+                status: request.status,
+                settlementStatus: request.settlementStatus || null,
+                responseNote: request.responseNote || null,
+                submittedAt: request.createdAt,
+                decidedAt: request.decidedAt ?? null,
+                history: shownHistory(request),
+            })),
+        });
     } catch (error) {
         next(error);
     }
@@ -379,6 +534,17 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                     responseNote: responseNote.trim(),
                     decidedAt: new Date(),
                 },
+                // Req 95: the decision, then the settlement state it leads to.
+                $push: {
+                    history: {
+                        $each: [
+                            historyEntry(decision, req.user._id, responseNote),
+                            ...(decision === "Approved"
+                                ? [historyEntry("Awaiting Payment Choice")]
+                                : []),
+                        ],
+                    },
+                },
             },
             {
                 new: true,
@@ -392,6 +558,18 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
             });
             return;
         }
+
+        // Req 117: the student hears the Coordinator's decision.
+        await notify(updatedRequest.student, {
+            type: "REQUEST",
+            title: `Extra-hours request ${decision.toLowerCase()}`,
+            body:
+                decision === "Approved"
+                    ? `Your request for ${updatedRequest.totalHours} extra hours was approved. Choose how to settle it to activate the courses.`
+                    : `Your request for ${updatedRequest.totalHours} extra hours was rejected. Coordinator's note: ${updatedRequest.responseNote}`,
+            link: { kind: "extra-hours-request", id: updatedRequest._id.toString() },
+            event: `extra-hours-decision:${updatedRequest._id.toString()}`,
+        });
 
         res.json({
             message: `Extra-hours request ${decision.toLowerCase()} successfully`,

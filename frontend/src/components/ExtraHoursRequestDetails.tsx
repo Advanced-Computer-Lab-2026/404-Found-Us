@@ -25,6 +25,7 @@ import {
 } from "../api/extraHours.ts";
 import "../pages/extraHoursRequests.css";
 import { useAuth } from "../context/AuthContext.tsx";
+import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -529,6 +530,15 @@ export function ExtraHoursRequestDetails({
                                         )
                                     )}
                                 </Stack>
+                            </Paper>
+                            <Paper radius="lg" p={20} bg="gray.0">
+                                <Text fw={600} size="sm" mb={16}>
+                                    Status and decision history
+                                </Text>
+                                <ExtraHoursHistory
+                                    requestId={request._id}
+                                    refreshKey={request.updatedAt}
+                                />
                             </Paper>
                         </Stack>
                     </div>

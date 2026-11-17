@@ -24,6 +24,7 @@ import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { settledExtraHours } from "./settledAllowance.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
+import { Notification } from "../notifications/Notification.js";
 
 describe("extra-hours settlement", () => {
     let app: Express;
@@ -365,17 +366,30 @@ describe("extra-hours settlement", () => {
             totalHours: 6,
             totalCost: 4800,
         });
-        const requestStatus=await advisorAgent.get(`/api/extra-hours/draft-status/${f.student.student!.studentId}?termId=${term._id}`).expect(200);
-        expect(requestStatus.body.request.courses).toEqual(expect.arrayContaining([expect.objectContaining({id:String(extra._id),category:"core"}),expect.objectContaining({id:String(german._id),category:"humanities"})]));
+        const requestStatus = await advisorAgent
+            .get(`/api/extra-hours/draft-status/${f.student.student!.studentId}?termId=${term._id}`)
+            .expect(200);
+        expect(requestStatus.body.request.courses).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ id: String(extra._id), category: "core" }),
+                expect.objectContaining({ id: String(german._id), category: "humanities" }),
+            ]),
+        );
         const reviewPath = `/api/advising-schedules/${f.student.student!.studentId}`;
-        const pendingValidation = await advisorAgent.post(`${reviewPath}/validate`)
-            .send({termId:String(term._id)}).expect(200);
+        const pendingValidation = await advisorAgent
+            .post(`${reviewPath}/validate`)
+            .send({ termId: String(term._id) })
+            .expect(200);
         expect(pendingValidation.body.valid).toBe(false);
-        expect(pendingValidation.body.issues).toEqual(expect.arrayContaining([
-            expect.objectContaining({code:"COURSE_PLAN_INVALID",severity:"blocking"}),
-        ]));
-        await advisorAgent.patch(`${reviewPath}/ready-for-review`)
-            .send({termId:String(term._id)}).expect(409);
+        expect(pendingValidation.body.issues).toEqual(
+            expect.arrayContaining([
+                expect.objectContaining({ code: "COURSE_PLAN_INVALID", severity: "blocking" }),
+            ]),
+        );
+        await advisorAgent
+            .patch(`${reviewPath}/ready-for-review`)
+            .send({ termId: String(term._id) })
+            .expect(409);
         const staff = await reversalAgent("Coordinator");
         await staff
             .patch(`/api/extra-hours/${submitted.body.request._id}/decision`)
@@ -392,23 +406,50 @@ describe("extra-hours settlement", () => {
             .send({ termId: String(term._id) })
             .expect(200);
         await advisorAgent.delete(`${path}?termId=${term._id}`).expect(409);
-        const offering = await CourseOffering.findOne({course:extra._id,term:term._id});
-        offering!.slots.push({id:new mongoose.Types.ObjectId(),type:"Lecture",groupNumber:"1",day:"Sunday",startTime:"10:00",endTime:"11:30",room:"TEST",maxCapacity:1,assignedCount:0});
+        const offering = await CourseOffering.findOne({ course: extra._id, term: term._id });
+        offering!.slots.push({
+            id: new mongoose.Types.ObjectId(),
+            type: "Lecture",
+            groupNumber: "1",
+            day: "Sunday",
+            startTime: "10:00",
+            endTime: "11:30",
+            room: "TEST",
+            maxCapacity: 1,
+            assignedCount: 0,
+        });
         await offering!.save();
         const slot = offering!.slots[0]!;
-        await advisorAgent.post(`${reviewPath}/slots`).send({termId:String(term._id),courseId:String(extra._id),offeringId:String(offering!._id),slotId:String(slot.id)}).expect(201);
-        const readyValidation = await advisorAgent.post(`${reviewPath}/validate`)
-            .send({termId:String(term._id)}).expect(200);
-        expect(readyValidation.body).toMatchObject({valid:true,issues:[]});
-        await advisorAgent.patch(`${reviewPath}/ready-for-review`)
-            .send({termId:String(term._id)}).expect(200);
-        const visible = await StudentSchedule.findOne({studentId:f.student._id,termId:term._id});
-        expect(visible!.registeredCourses.map(c=>c.courseCode)).toContain(project.courseCode);
-        expect(visible!.requiredSessions.some(c=>c.courseCode===project.courseCode)).toBe(false);
+        await advisorAgent
+            .post(`${reviewPath}/slots`)
+            .send({
+                termId: String(term._id),
+                courseId: String(extra._id),
+                offeringId: String(offering!._id),
+                slotId: String(slot.id),
+            })
+            .expect(201);
+        const readyValidation = await advisorAgent
+            .post(`${reviewPath}/validate`)
+            .send({ termId: String(term._id) })
+            .expect(200);
+        expect(readyValidation.body).toMatchObject({ valid: true, issues: [] });
+        await advisorAgent
+            .patch(`${reviewPath}/ready-for-review`)
+            .send({ termId: String(term._id) })
+            .expect(200);
+        const visible = await StudentSchedule.findOne({
+            studentId: f.student._id,
+            termId: term._id,
+        });
+        expect(visible!.registeredCourses.map((c) => c.courseCode)).toContain(project.courseCode);
+        expect(visible!.requiredSessions.some((c) => c.courseCode === project.courseCode)).toBe(
+            false,
+        );
         expect(visible!.meetings).toHaveLength(1);
         // This student's own reservation occupies the last seat and remains valid.
         await f.agent.post("/api/schedules/me/accept").expect(200);
-        await CourseOffering.updateOne({_id:offering!._id},{$set:{slots:[]}});
+        await CourseOffering.updateOne({ _id: offering!._id }, { $set: { slots: [] } });
     });
     it("enforces bachelor course category limits and the 34-hour cap", () => {
         const core = { courseCode: "C", courseName: "Core", courseType: "core", creditHours: 3 };
@@ -504,6 +545,14 @@ describe("extra-hours settlement", () => {
         const history = await f.agent.get("/api/payments/me").expect(200);
         expect(history.body.nextInstallment.outstandingExtraHoursCents).toBe(0);
         expect(history.body.records[0].reversal.kind).toBe("Deferred Cancellation");
+        // Req 117: one notification for the deferred charge and one for its cancellation.
+        const titles = (await Notification.find({ userId: f.student._id, type: "PAYMENT" }))
+            .map((note) => note.title)
+            .sort();
+        expect(titles).toEqual([
+            "Charge deferred to next installment",
+            "Deferred charge cancelled",
+        ]);
         await staff.get(`/api/extra-hours/${f.approvedRequest._id}`).expect(200);
     });
 
@@ -517,6 +566,10 @@ describe("extra-hours settlement", () => {
         expect((await ExtraHoursRequest.findById(f.approvedRequest._id))?.settlementStatus).toBe(
             "Paid",
         );
+        // Req 117: the refused second attempt does not add a second notification.
+        const notes = await Notification.find({ userId: f.student._id, type: "PAYMENT" });
+        expect(notes.map((note) => note.title)).toEqual(["Payment completed"]);
+        expect(notes[0]!.body).toContain("EGP");
         const summary = await advisorAgent
             .get(`/api/advising-schedules/${f.student.student!.studentId}?termId=${term._id}`)
             .expect(200);
@@ -705,6 +758,12 @@ describe("extra-hours settlement", () => {
         expect(saved?.settlementStatus).toBe("Paid");
         expect(saved?.activationIssue).toBeTruthy();
         expect(saved?.activatedAt).toBeUndefined();
+        expect(
+            await Notification.countDocuments({
+                userId: f.student._id,
+                title: "Payment completed",
+            }),
+        ).toBe(1);
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);
         await AdvisingSchedule.updateOne({ _id: f.draft._id }, { $set: { status: "draft" } });
         await f.agent.post(`/api/payments/${f.approvedRequest._id}/activate`).expect(200);
@@ -761,5 +820,180 @@ describe("extra-hours settlement", () => {
         const other = await fixture();
         await other.agent.post("/api/payments/reconcile").expect(200);
         expect(fetchMock).toHaveBeenCalledTimes(2);
+    });
+
+    describe("Req 95: status and decision history", () => {
+        const events = (body: { requests: { history: { event: string }[] }[] }) =>
+            body.requests[0]!.history.map((entry) => entry.event);
+
+        it("records the decision, the payment and the refund with who did each", async () => {
+            const f = await fixture(5000, false);
+            const coordinator = await reversalAgent("Coordinator");
+            await coordinator
+                .patch(`/api/extra-hours/${f.approvedRequest._id}/decision`)
+                .send({ decision: "Approved", responseNote: "Eligible this term" })
+                .expect(200);
+            await f.agent.post(f.path).send({ method: "Wallet" }).expect(200);
+            await coordinator
+                .post(`/api/extra-hours/${f.approvedRequest._id}/reversal`)
+                .send({ confirm: true, reason: "Student dropped the course" })
+                .expect(200);
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(res.body.requests).toHaveLength(1);
+            const [entry] = res.body.requests;
+            expect(entry).toMatchObject({
+                status: "Cancelled",
+                settlementStatus: "Refunded to Wallet",
+                responseNote: "Eligible this term",
+                totalHours: 3,
+                requestedBy: "Payment Advisor",
+            });
+            expect(events(res.body)).toEqual([
+                "Approved",
+                "Awaiting Payment Choice",
+                "Paid",
+                "Refunded",
+            ]);
+            expect(entry.history[0]).toMatchObject({
+                note: "Eligible this term",
+                by: { fullName: "Reversal Staff", role: "Coordinator" },
+            });
+            expect(entry.history[1].by).toBeNull();
+            expect(entry.history[2].by.fullName).toBe(f.student.fullName);
+            expect(entry.history[3].note).toContain("Student dropped the course");
+        });
+
+        it("records a rejection with the Coordinator's note", async () => {
+            const f = await fixture(5000, false);
+            const coordinator = await reversalAgent("Coordinator");
+            await coordinator
+                .patch(`/api/extra-hours/${f.approvedRequest._id}/decision`)
+                .send({ decision: "Rejected", responseNote: "Not eligible" })
+                .expect(200);
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(res.body.requests[0]).toMatchObject({
+                status: "Rejected",
+                settlementStatus: null,
+            });
+            expect(events(res.body)).toEqual(["Rejected"]);
+            expect(res.body.requests[0].history[0].note).toBe("Not eligible");
+        });
+
+        it("records a deferred charge and its cancellation", async () => {
+            const f = await fixture();
+            await StudentInstallment.create({
+                student: f.student._id,
+                label: "Spring installment",
+                dueAt: new Date(Date.now() + 86400000),
+            });
+            await f.agent.post(f.path).send({ method: "Deferred", confirm: true }).expect(200);
+            const coordinator = await reversalAgent("Coordinator");
+            await coordinator
+                .post(`/api/extra-hours/${f.approvedRequest._id}/reversal`)
+                .send({ confirm: true, reason: "Charge withdrawn" })
+                .expect(200);
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(events(res.body)).toEqual(["Deferred to Next Installment", "Cancelled"]);
+            expect(res.body.requests[0].history[0].note).toContain("Spring installment");
+        });
+
+        it("records a failed online payment", async () => {
+            const f = await fixture();
+            await f.agent
+                .post(f.path)
+                .send({ method: "Paymob", phone: "+201000000000" })
+                .expect(200);
+            const payment = await PaymentRecord.findOne({ request: f.approvedRequest._id });
+            await callback(transaction(payment!.gatewayOrderId!, 9950, false)).expect(200);
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(res.body.requests[0].settlementStatus).toBe("Failed");
+            expect(events(res.body)).toEqual(["Failed"]);
+        });
+
+        it("rebuilds the decision and payment state of a request recorded without history", async () => {
+            const f = await fixture();
+            await ExtraHoursRequest.updateOne(
+                { _id: f.approvedRequest._id },
+                { $set: { decidedAt: new Date(), responseNote: "Eligibility confirmed" } },
+            );
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(events(res.body)).toEqual(["Approved", "Awaiting Payment Choice"]);
+            expect(res.body.requests[0].history[0].note).toBe("Eligibility confirmed");
+        });
+
+        it("shows only the events the requirement lists", async () => {
+            const f = await fixture();
+            await ExtraHoursRequest.updateOne(
+                { _id: f.approvedRequest._id },
+                {
+                    $set: {
+                        history: [
+                            { at: new Date(), event: "Approved", note: "Fine" },
+                            { at: new Date(), event: "Awaiting Payment Choice" },
+                        ],
+                    },
+                },
+            );
+            // An entry of a kind that is no longer recorded is left out.
+            await ExtraHoursRequest.collection.updateOne(
+                { _id: f.approvedRequest._id },
+                { $push: { history: { at: new Date(), event: "Submitted" } } as never },
+            );
+
+            const res = await f.agent.get("/api/extra-hours/history").expect(200);
+            expect(events(res.body)).toEqual(["Approved", "Awaiting Payment Choice"]);
+        });
+
+        it("shows each role only the requests it may see", async () => {
+            const f = await fixture();
+            const other = await fixture();
+            const studentNumber = f.student.student!.studentId;
+
+            // A student sees only their own requests, whatever they ask for.
+            const own = await other.agent
+                .get(`/api/extra-hours/history?studentId=${studentNumber}`)
+                .expect(200);
+            expect(own.body.requests.map((r: { id: string }) => r.id)).toEqual([
+                String(other.approvedRequest._id),
+            ]);
+
+            // The assigned Advisor sees the student's requests.
+            const assigned = await advisorAgent
+                .get(`/api/extra-hours/history?studentId=${studentNumber}`)
+                .expect(200);
+            expect(assigned.body.requests).toHaveLength(1);
+            expect(assigned.body.requests[0].student.studentId).toBe(studentNumber);
+
+            // Another Advisor does not.
+            const stranger = await User.create({
+                fullName: "Other Advisor",
+                email: `other.advisor${++sequence}@guc.edu.eg`,
+                role: "Advisor",
+                password,
+            });
+            const strangerAgent = request.agent(app);
+            await strangerAgent
+                .post("/api/auth/login")
+                .send({ email: stranger.email, password: "Password123!" })
+                .expect(200);
+            const hidden = await strangerAgent
+                .get(`/api/extra-hours/history?studentId=${studentNumber}`)
+                .expect(200);
+            expect(hidden.body.requests).toHaveLength(0);
+
+            // A Coordinator sees any student's requests, by student or by request.
+            const coordinator = await reversalAgent("Coordinator");
+            await coordinator.get("/api/extra-hours/history").expect(400);
+            await coordinator.get("/api/extra-hours/history?studentId=00-00000").expect(404);
+            const byRequest = await coordinator
+                .get(`/api/extra-hours/history?requestId=${f.approvedRequest._id}`)
+                .expect(200);
+            expect(byRequest.body.requests).toHaveLength(1);
+        });
     });
 });

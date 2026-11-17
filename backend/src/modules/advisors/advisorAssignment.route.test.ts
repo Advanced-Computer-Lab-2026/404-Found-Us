@@ -7,6 +7,7 @@ import type { MongoMemoryReplSet } from "mongodb-memory-server";
 
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
 import { User } from "../users/User.js";
+import { Notification } from "../notifications/Notification.js";
 import { hashSecret } from "../../utils/hash.js";
 
 const PASSWORD = "Password123!";
@@ -124,6 +125,12 @@ describe("Advisor assignment (Req 14)", () => {
         expect(saved?.student?.assignedAdvisorId?.toString()).toBe(advisorAId);
         expect(saved?.student?.advisorHistory).toHaveLength(1);
         expect(saved?.student?.advisorHistory?.[0]?.unassignedAt).toBeUndefined();
+
+        // Req 119: the Advisor is told about the new student.
+        const notes = await Notification.find({ title: "New advising student assigned" });
+        expect(notes).toHaveLength(1);
+        expect(notes[0]!.userId.toString()).toBe(advisorAId);
+        expect(notes[0]!.body).toContain("64-55555");
     });
 
     it("shows the assigned advisor in the assignments list", async () => {
@@ -166,6 +173,12 @@ describe("Advisor assignment (Req 14)", () => {
         expect(saved?.student?.advisorHistory).toHaveLength(2);
         expect(saved?.student?.advisorHistory?.[0]?.unassignedAt).toBeDefined();
         expect(saved?.student?.advisorHistory?.[1]?.unassignedAt).toBeUndefined();
+
+        // Req 119: the new Advisor is told; the previous one keeps their single notification.
+        const notes = await Notification.find({ title: "New advising student assigned" });
+        expect(notes.map((note) => note.userId.toString()).sort()).toEqual(
+            [advisorAId, advisorBId].sort(),
+        );
 
         // Nothing else about the student changed
         expect(saved?.student?.workflow.status).toBe("Draft");

@@ -7,6 +7,7 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import { notifyCoordinators } from "../notifications/notify.js";
 import { calculate } from "./Calculations.js";
 import {
     TERM_SEASONS,
@@ -659,6 +660,15 @@ if (!reasonText || reasonText.length > 1000) {
         : { explanation: reasonText }),
     status: "Pending",
 });
+
+            // Req 120: every Coordinator hears that a removal request needs a decision.
+            await notifyCoordinators({
+                type: "REQUEST",
+                title: "Mandatory-course removal request",
+                body: `${advisor.fullName} asked to remove ${course.courseCode} from the mandatory courses of ${student.fullName} (${student.student?.studentId ?? "unknown"}). It is waiting for your decision.`,
+                link: { kind: "removal-request", id: removalRequest._id.toString() },
+                event: `removal-request:${removalRequest._id.toString()}`,
+            });
 
 await User.updateOne(
     { _id: student._id },

@@ -27,6 +27,7 @@ import {
 } from "@tabler/icons-react";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
+import { ExtraHoursHistory } from "../components/ExtraHoursHistory.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
@@ -522,6 +523,7 @@ export function StudentDetailsPage() {
                                 </Grid>
                             </Paper>
                         )}
+                        {isAdvisor && <ExtraHoursHistory studentId={student.studentId} />}
                         <Modal
                             opened={confirmOpened}
                             onClose={() => setConfirmOpened(false)}

@@ -9,11 +9,13 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
 import { WalletTransaction } from "../wallet/WalletTransaction.js";
+import { historyEntry } from "../advising_requests/extraHoursHistory.js";
+import { formatEgp, notify } from "../notifications/notify.js";
 
 // Cancelling the request and reversing its settlement are one atomic operation.
 export async function reverseExtraHours(id: string, actor: string, reason: string) {
     if (!mongoose.isValidObjectId(id)) throw new PaymentError(400, "Invalid request ID");
-    return mongoose.connection.transaction(async (session) => {
+    const reversed = await mongoose.connection.transaction(async (session) => {
         const request = await ExtraHoursRequest.findById(id).session(session);
         if (!request) throw new PaymentError(404, "Request not found");
         if (!["Approved", "Cancelled"].includes(request.status))
@@ -162,6 +164,15 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
         await payment.save({ session });
         request.status = "Cancelled";
         request.settlementStatus = refund ? "Refunded to Wallet" : "Deferred Charge Cancelled";
+        request.history.push(
+            historyEntry(
+                refund ? "Refunded" : "Cancelled",
+                actor,
+                refund
+                    ? `Request cancelled and ${formatEgp(payment.amountCents)} refunded to the wallet. Reason: ${reason}`
+                    : `Request cancelled and the ${formatEgp(payment.amountCents)} deferred charge removed. Reason: ${reason}`,
+            ),
+        );
         await request.save({ session });
         await User.updateOne(
             { _id: request.student },
@@ -176,9 +187,29 @@ export async function reverseExtraHours(id: string, actor: string, reason: strin
             { session },
         );
         return {
-            message: refund
-                ? "Request cancelled. The paid amount was refunded to the student's wallet."
-                : "Request cancelled. The outstanding charge was removed from the installment without a wallet credit.",
+            refund,
+            student: request.student,
+            paymentId: payment._id.toString(),
+            amountCents: payment.amountCents,
         };
     });
+
+    // Req 117: the student hears about the refund or the cancelled deferred charge.
+    const { refund } = reversed;
+    const amount = formatEgp(reversed.amountCents);
+    await notify(reversed.student, {
+        type: "PAYMENT",
+        title: refund ? "Payment refunded to your wallet" : "Deferred charge cancelled",
+        body: refund
+            ? `Your extra-hours request was cancelled and ${amount} was refunded to your wallet. Reason: ${reason}`
+            : `Your extra-hours request was cancelled and the ${amount} charge was removed from your installment. Reason: ${reason}`,
+        link: { kind: "payment", id: reversed.paymentId },
+        event: `payment-reversed:${reversed.paymentId}`,
+    });
+
+    return {
+        message: refund
+            ? "Request cancelled. The paid amount was refunded to the student's wallet."
+            : "Request cancelled. The outstanding charge was removed from the installment without a wallet credit.",
+    };
 }

@@ -19,6 +19,7 @@ import { hashSecret } from "../utils/hash.js";
 
 import { seedCourseCatalogue } from "./courses.seed.js";
 import { seedAcademicRecords } from "./records.seed.js";
+import { applyProbationStandings } from "./probationStandings.seed.js";
 import {
     clearSchedules,
     seedAdvisingSchedule,
@@ -636,6 +637,9 @@ async function main(): Promise<void> {
             },
             { student: inactive1 },
         ]);
+
+        // Req 118: each finished semester's standing, for the probation warning.
+        await applyProbationStandings();
 
         await seedWallets({
             advisingStudentId: advising1._id,

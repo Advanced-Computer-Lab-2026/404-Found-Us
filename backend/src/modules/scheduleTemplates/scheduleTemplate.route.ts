@@ -18,6 +18,7 @@ import { User } from "../users/User.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { REQUIRED_CREDIT_HOURS_BY_SEMESTER } from "./semesterCreditRequirements.js";
 import { normalBachelorQuote, requestNormalBachelor } from "./normalBachelor.js";
+import { notifyCoordinators } from "../notifications/notify.js";
 import { calculate } from "../advisors/Calculations.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
@@ -494,7 +495,18 @@ router.patch(
                     courseType: "project",
                     courseName: /bachelor/i,
                 })) {
-                    res.json(await requestNormalBachelor(selectedStudent, String(selectedTemplate._id), req.user!._id));
+                    const result = await requestNormalBachelor(selectedStudent, String(selectedTemplate._id), req.user!._id);
+                    // Req 120: a request that needs a Coordinator's decision was created.
+                    if ("request" in result && result.request) {
+                        await notifyCoordinators({
+                            type: "REQUEST",
+                            title: "Extra-hours request",
+                            body: `${req.user!.fullName} requested ${result.request.totalHours} extra hours of bachelor accompanying courses for ${selectedStudent.fullName} (${selectedStudent.student?.studentId ?? "unknown"}). It is waiting for a decision.`,
+                            link: { kind: "extra-hours-request", id: result.request._id.toString() },
+                            event: `extra-hours-request:${result.request._id.toString()}`,
+                        });
+                    }
+                    res.json(result);
                     return;
                 }
             }

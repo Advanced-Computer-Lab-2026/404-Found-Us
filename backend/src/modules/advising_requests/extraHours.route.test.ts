@@ -13,6 +13,7 @@ import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
 import { PaymentRecord } from "../payments/PaymentRecord.js";
+import { Notification } from "../notifications/Notification.js";
 
 const PASSWORD = "Password123!";
 
@@ -150,27 +151,23 @@ describe("Extra hours request API", () => {
 
     it("rejects a course already selected in the draft", async () => {
         const draft = await AdvisingSchedule.findOne({ studentId, termId });
-        const response = await advisorAgent
-            .post("/api/extra-hours")
-            .send({
-                studentId,
-                termId,
-                courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }],
-            });
+        const response = await advisorAgent.post("/api/extra-hours").send({
+            studentId,
+            termId,
+            courses: [{ courseId: String(draft!.additionalCourses[0]!.course) }],
+        });
         expect(response.status).toBe(409);
     });
 
     it("does not accept a graduation checkbox to bypass the non-graduating limit", async () => {
         await Course.updateOne({ _id: courseId }, { $set: { creditHours: 4 } });
         try {
-            const response = await advisorAgent
-                .post("/api/extra-hours")
-                .send({
-                    studentId,
-                    termId,
-                    graduatingWithinYear: true,
-                    courses: [{ courseId: String(courseId), hours: 1 }],
-                });
+            const response = await advisorAgent.post("/api/extra-hours").send({
+                studentId,
+                termId,
+                graduatingWithinYear: true,
+                courses: [{ courseId: String(courseId), hours: 1 }],
+            });
             expect(response.status).toBe(409);
         } finally {
             await Course.updateOne({ _id: courseId }, { $set: { creditHours: 3 } });
@@ -285,6 +282,9 @@ describe("Extra hours request API", () => {
         expect(saved?.status).toBe("Withdrawn");
         expect(saved?.withdrawnAt).toBeInstanceOf(Date);
         expect(String(saved?.withdrawnBy)).toBe(String(saved?.advisor));
+        // Req 95: only the decision and payment states are recorded, so a
+        // withdrawal adds nothing to the history.
+        expect(saved?.history).toHaveLength(0);
         expect(
             (await AdvisingSchedule.findOne({ studentId, termId }).lean())?.additionalCourses,
         ).toEqual(before?.additionalCourses);
@@ -302,6 +302,7 @@ describe("Extra hours request API", () => {
                 courses: [{ courseId: String(courseId) }],
             })
             .expect(201);
+        expect(replacement.body.request.history).toEqual([]);
         await ExtraHoursRequest.deleteOne({ _id: replacement.body.request._id });
     });
     it.each(["Approved", "Rejected"] as const)(
@@ -368,8 +369,14 @@ describe("Extra hours request API", () => {
                 .send({ decision: "Approved", responseNote: "Reviewed" }),
         ]);
         expect(results.map((result) => result.status).sort()).toEqual([200, 409]);
-        expect(["Approved", "Withdrawn"]).toContain(
-            (await ExtraHoursRequest.findById(r._id))?.status,
-        );
+        const saved = await ExtraHoursRequest.findById(r._id);
+        expect(["Approved", "Withdrawn"]).toContain(saved?.status);
+
+        // Req 117: the student is told about a decision, and only when one was made.
+        const decisions = await Notification.find({
+            userId: r.student,
+            dedupeKey: `extra-hours-decision:${r._id}:${r.student}`,
+        });
+        expect(decisions).toHaveLength(saved?.status === "Approved" ? 1 : 0);
     });
 });
