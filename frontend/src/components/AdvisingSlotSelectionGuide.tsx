@@ -10,7 +10,7 @@ import {
     ThemeIcon,
     Tooltip,
 } from "@mantine/core";
-import { IconArrowsShuffle, IconClick, IconHelpCircle } from "@tabler/icons-react";
+import { IconClick, IconHelpCircle, IconListDetails } from "@tabler/icons-react";
 
 const guideItems = [
     {
@@ -23,7 +23,7 @@ const guideItems = [
     },
     {
         title: "Browse other options",
-        detail: "Use the shuffle icon when a time has more than one available group.",
+        detail: "Press a multiple-options slot to view every available group in a popup list.",
     },
 ];
 
@@ -109,7 +109,7 @@ export function AdvisingSlotSelectionGuide() {
                                                 aria-hidden
                                             >
                                                 {index === 2 ? (
-                                                    <IconArrowsShuffle size={13} />
+                                                    <IconListDetails size={13} />
                                                 ) : (
                                                     <IconClick size={13} />
                                                 )}

@@ -35,7 +35,6 @@ import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
 import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
 import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
-import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
 export function App() {
     return (
@@ -110,10 +109,6 @@ export function App() {
                     <Route
                         path="/advising-students/:studentId/advising-schedule/slots"
                         element={<AdvisingSlotSelectionPage />}
-                    />
-                    <Route
-                        path="/advising-students/:studentId/advising-schedule/review"
-                        element={<AdvisingScheduleReviewPage />}
                     />
                 </Route>
 
