@@ -450,6 +450,11 @@ export function AdvisingSlotSelectionPage() {
                                                 )
                                                 .map((course) => {
                                                     const courseId = id(course.course);
+                                                    const mandatory =
+                                                        data.schedule.mandatoryCourses.some(
+                                                            (entry) =>
+                                                                id(entry.course) === courseId,
+                                                        );
                                                     const courseIssues =
                                                         validationDisplay.byCourse.get(courseId) ??
                                                         [];
@@ -520,9 +525,35 @@ export function AdvisingSlotSelectionPage() {
                                                                         >
                                                                             {course.courseCode}
                                                                         </Text>
-                                                                        <Text size="xs" c="dimmed">
-                                                                            {course.creditHours} hr
-                                                                        </Text>
+                                                                        <Group
+                                                                            gap={4}
+                                                                            wrap="nowrap"
+                                                                        >
+                                                                            <Badge
+                                                                                size="xs"
+                                                                                variant="light"
+                                                                                color={
+                                                                                    mandatory
+                                                                                        ? "orange"
+                                                                                        : "blue"
+                                                                                }
+                                                                            >
+                                                                                {mandatory
+                                                                                    ? "Mandatory"
+                                                                                    : "Additional"}
+                                                                            </Badge>
+                                                                            <Text
+                                                                                size="xs"
+                                                                                c="dimmed"
+                                                                                style={{
+                                                                                    whiteSpace:
+                                                                                        "nowrap",
+                                                                                }}
+                                                                            >
+                                                                                {course.creditHours}{" "}
+                                                                                hr
+                                                                            </Text>
+                                                                        </Group>
                                                                     </Group>
                                                                     <Text size="xs" lineClamp={2}>
                                                                         {course.courseName}
