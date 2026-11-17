@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-
+import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import {listAdvisingScheduleStudents,} from "../api/advisingSchedules.ts";
 import {
     Alert,
     Anchor,
@@ -846,6 +847,10 @@ function scheduleBadge(student: ScheduleStudent): { color: string; label: string
 }
 
 function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
+     const { user } = useAuth();
+
+    const canManageAdvisingSchedule =
+        user?.role === "Advisor" || user?.role === "Coordinator";
     const [search, setSearch] = useState("");
 
     const [students, setStudents] = useState<ScheduleStudent[] | null>(null);
@@ -853,20 +858,42 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
     const [error, setError] = useState<string | null>(null);
 
     useEffect(() => {
-        let cancelled = false;
+    let cancelled = false;
 
-        listScheduleStudents(search)
-            .then((result) => {
-                if (!cancelled) setStudents(result.students);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
-            });
+    const labels = {
+        draft: "Draft",
+        ready_for_review: "Ready for Student Review",
+        processed: "Processed",
+    };
 
-        return () => {
-            cancelled = true;
-        };
-    }, [search]);
+    const request = canManageAdvisingSchedule
+        ? listAdvisingScheduleStudents(search).then((result) => ({
+              students: result.students.map((student) => ({
+                  ...student,
+                  role: "Advising Student",
+                  schedulePhase: student.schedule?.status ?? null,
+                  scheduleStatus: student.schedule
+                      ? labels[student.schedule.status]
+                      : "No schedule",
+                  visibleToStudent:
+                      student.schedule?.status === "ready_for_review" ||
+                      student.schedule?.status === "processed",
+              })),
+          }))
+        : listScheduleStudents(search);
+
+    request
+        .then((result) => {
+            if (!cancelled) setStudents(result.students);
+        })
+        .catch((err: unknown) => {
+            if (!cancelled) setError(errorMessage(err));
+        });
+
+    return () => {
+        cancelled = true;
+    };
+}, [search, canManageAdvisingSchedule]);
 
     return (
         <Paper radius="xl" p={24}>
@@ -930,19 +957,26 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                                             </Badge>
                                         </Table.Td>
                                         <Table.Td>
-                                            <Button
-                                                variant="light"
-                                                size="xs"
-                                                disabled={!student.studentId}
-                                                onClick={() => {
-                                                    if (student.studentId)
-                                                        onSelect(student.studentId);
-                                                }}
-                                                aria-label={"View schedule for " + student.fullName}
-                                            >
-                                                View schedule
-                                            </Button>
-                                        </Table.Td>
+    {canManageAdvisingSchedule &&
+    student.role === "Advising Student" &&
+    student.studentId ? (
+        <AdvisingScheduleAction studentId={student.studentId} returnTo="/schedule"/>
+    ) : (
+        <Button
+            variant="light"
+            size="xs"
+            disabled={!student.studentId}
+            onClick={() => {
+                if (student.studentId) {
+                    onSelect(student.studentId);
+                }
+            }}
+            aria-label={"View schedule for " + student.fullName}
+        >
+            View schedule
+        </Button>
+    )}
+</Table.Td>
                                     </Table.Tr>
                                 );
                             })}

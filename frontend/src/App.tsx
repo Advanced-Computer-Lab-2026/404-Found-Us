@@ -17,6 +17,8 @@ import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
 import { TranscriptPage } from "./pages/TranscriptPage.tsx";
 import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
+import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
+import { SubmittedGraduationPlansPage } from "./pages/SubmittedGraduationPlansPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
@@ -43,6 +45,7 @@ import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
 import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
+import { ScheduleHistoryPage, StudentScheduleHistoryPage } from "./pages/ScheduleHistoryPage.tsx";
 export function App() {
     return (
         <AuthProvider>
@@ -80,6 +83,15 @@ export function App() {
                     <Route
                         path="/advising-students/:studentId/transcript"
                         element={<TranscriptPage />}
+                    />
+                    <Route path="/graduation-plans" element={<GraduationPlansPage />} />
+                    <Route
+                        path="/graduation-plans/submitted"
+                        element={<SubmittedGraduationPlansPage />}
+                    />
+                    <Route
+                        path="/graduation-plans/submitted/:planId"
+                        element={<GraduationPlanPage />}
                     />
                     <Route
                         path="/advising-students/:studentId/graduation-plan"
@@ -124,6 +136,12 @@ export function App() {
                     <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                     <Route path="/my-advisor" element={<MyAdvisorPage />} />
                     <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                    {/* Req 123: history of schedule processing and reopening actions */}
+                    <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
+                    <Route
+                        path="/schedule-history/:studentId"
+                        element={<StudentScheduleHistoryPage />}
+                    />
                     <Route path="/students" element={<StudentDirectoryPage />} />
                     <Route path="/students/:studentId" element={<StudentDetailsPage />} />
 
