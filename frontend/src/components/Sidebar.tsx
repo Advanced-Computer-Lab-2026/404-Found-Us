@@ -28,6 +28,7 @@ import {
     IconUserCheck,
     IconList,
     IconTemplate,
+    IconHistory,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
@@ -42,7 +43,6 @@ interface NavItem {
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
-    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
@@ -52,6 +52,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
+    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
     { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
 ];
@@ -100,6 +101,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBell,
     },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -136,6 +138,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
     { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
     ];

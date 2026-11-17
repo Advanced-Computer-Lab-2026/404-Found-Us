@@ -27,13 +27,19 @@ export function SlotChangeRequestModal({
     opened,
     onClose,
     onSubmitted,
+    initialMeeting,
 }: {
     meetings: ScheduleMeeting[];
     opened: boolean;
     onClose: () => void;
     onSubmitted: () => void;
+    // Pre-selects the slot when the dialog is opened from that slot on the timetable;
+    // the caller remounts the dialog (key) for each opening.
+    initialMeeting?: ScheduleMeeting | null;
 }) {
-    const [selected, setSelected] = useState<string | null>(null);
+    const [selected, setSelected] = useState<string | null>(
+        initialMeeting ? meetingKey(initialMeeting) : null,
+    );
     const [note, setNote] = useState("");
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);

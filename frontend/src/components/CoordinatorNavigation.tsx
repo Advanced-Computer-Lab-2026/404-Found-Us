@@ -15,6 +15,7 @@ const destinations = [
     { value: "/pending-work", label: "Pending work" },
     { value: "/notifications", label: "Notifications" },
     { value: "/advising-history", label: "Advising history" },
+    { value: "/schedule-history", label: "Schedule history" },
     { value: "/financial-records", label: "Financial records" },
     { value: "/removal-requests", label: "Removal requests" },
 ];

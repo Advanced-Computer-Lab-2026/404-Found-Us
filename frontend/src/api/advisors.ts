@@ -197,6 +197,17 @@ export interface AdvisingStudentAcademicHistory {
     completedCourses: AcademicHistoryCompletedCourse[];
     currentCourses: AcademicHistoryCurrentCourse[];
     remainingCourses: AcademicHistoryRemainingCourse[];
+    // Failed or unattended and not passed since
+    failedCourses: AcademicHistoryFailedCourse[];
+}
+
+export interface AcademicHistoryFailedCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    termName: string | null;
+    grade: string | null;
+    status: "failed" | "unattended";
 }
 
 // Req 54: completed, current, and remaining courses for an advising student

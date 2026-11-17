@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, afterAll, describe, it, expect, vi } from "vitest";
 import request from "supertest";
 import type { Express } from "express";
 import type { Types } from "mongoose";
@@ -216,6 +216,12 @@ describe("Advising-student slot-change requests", () => {
             const recipients = notes.map((note) => note.userId.toString());
             expect(recipients).toContain(advisorId.toString());
             expect(recipients).not.toContain(otherAdvisorId.toString());
+
+            // The student hears that the request is waiting.
+            const own = await Notification.find({ userId: owner!._id });
+            expect(own.map((note) => note.body)).toContain(
+                "Your CSEN 301 lecture request is waiting for your advisor. Your schedule stays in review until they are answered.",
+            );
         });
 
         it("refuses a second pending request for the same slot", async () => {
@@ -238,6 +244,44 @@ describe("Advising-student slot-change requests", () => {
             expect(res.status).toBe(409);
         });
 
+        it("does not create a request if the schedule changes status during submission", async () => {
+            const studentRecord = await createAdvisingStudent({
+                email: "slot.concurrent@student.guc.edu.eg",
+                fullName: "Concurrent Status Student",
+                studentId: "64-40005",
+                advisor: advisorId,
+                status: "ready_for_review",
+            });
+            const schedule = await StudentSchedule.findOne({ studentId: studentRecord._id });
+            expect(schedule).not.toBeNull();
+
+            const originalUpdate = StudentSchedule.findOneAndUpdate.bind(StudentSchedule);
+            const guardSpy = vi.spyOn(StudentSchedule, "findOneAndUpdate");
+            guardSpy.mockImplementationOnce((...args) => {
+                const query = originalUpdate(...args);
+                const execute = query.exec.bind(query);
+                vi.spyOn(query, "exec").mockImplementation(async (...execArgs) => {
+                    await StudentSchedule.collection.updateOne(
+                        { _id: schedule!._id },
+                        { $set: { status: "processed" } },
+                    );
+                    return execute(...execArgs);
+                });
+                return query;
+            });
+
+            try {
+                const student = await login("slot.concurrent@student.guc.edu.eg");
+                const res = await student.post("/api/slot-changes").send(SUNDAY_LECTURE);
+                expect(res.status).toBe(409);
+                expect(
+                    await SlotChangeRequest.countDocuments({ studentId: studentRecord._id }),
+                ).toBe(0);
+            } finally {
+                guardSpy.mockRestore();
+            }
+        });
+
         it("is closed after the advising deadline", async () => {
             await AcademicTerm.updateOne(
                 { _id: termId },
@@ -245,6 +289,11 @@ describe("Advising-student slot-change requests", () => {
             );
             try {
                 const student = await login("slot.student@student.guc.edu.eg");
+                const before = await student.get("/api/schedules/me");
+                expect(before.status).toBe(200);
+                // The schedule no longer offers the request button once the deadline passes.
+                expect(before.body.canRespond).toBe(false);
+
                 const res = await student
                     .post("/api/slot-changes")
                     .send({ ...SUNDAY_LECTURE, courseCode: "MATH 301", day: "Tuesday" });

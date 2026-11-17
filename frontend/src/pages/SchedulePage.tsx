@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 
@@ -10,27 +10,26 @@ import {
     Button,
     Center,
     Grid,
+    Modal,
     Progress,
     Group,
     Loader,
     Paper,
     Stack,
     Text,
+    Textarea,
     TextInput,
     Table,
 } from "@mantine/core";
 
-import { IconArrowLeft, IconCalendarOff, IconSearch, IconSend } from "@tabler/icons-react";
+import { IconArrowLeft, IconCalendarOff, IconSearch } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
 import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx";
-import {
-    MyPreferencesForm,
-    PreferenceConflictsAlert,
-    UnmetPreferencesAlert,
-} from "../components/CreatePreference.tsx";
+import { AdvisingStudentSchedule } from "../components/AdvisingStudentSchedule.tsx";
+import { PreferenceConflictsAlert } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
@@ -52,11 +51,14 @@ import {
     getMySchedule,
     getStudentSchedule,
     listScheduleStudents,
-    markScheduleReadyForReview,
     type ScheduleStudent,
-    type UnmetPreference,
     type WeeklySchedule,
 } from "../api/schedules.ts";
+import {
+    processAdvisingSchedule,
+    reopenAdvisingSchedule,
+} from "../api/advisingSchedules.ts";
+import { getStudentById } from "../api/students.ts";
 
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
@@ -70,7 +72,7 @@ function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
-function ReadyForReviewAction({
+function ProcessScheduleAction({
     studentId,
     schedule,
     onUpdated,
@@ -79,70 +81,222 @@ function ReadyForReviewAction({
     schedule: WeeklySchedule;
     onUpdated: (schedule: WeeklySchedule) => void;
 }) {
+    const [confirmationOpen, setConfirmationOpen] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const submittingRef = useRef(false);
 
-    if (schedule.status !== "draft" || !schedule.canEdit) {
-        return null;
-    }
+    async function handleProcess() {
+        if (submittingRef.current) return;
 
-    const blockers = [
-        ...(schedule.blockingIssues ?? []),
-        ...(schedule.missingSessions ?? []).map(
-            (slot) =>
-                `${slot.courseCode} ${slot.sessionType}: ${slot.assigned} of ${slot.required} assigned`,
-        ),
-    ];
-
-    async function handleClick() {
+        submittingRef.current = true;
         setSubmitting(true);
         setError(null);
-
         try {
-            onUpdated(await markScheduleReadyForReview(studentId));
+            const processed = await processAdvisingSchedule(studentId, schedule.term.id);
+            if (processed.status !== "processed") {
+                setError("The server did not confirm that the schedule was processed.");
+                return;
+            }
+
+            onUpdated(await getStudentSchedule(studentId));
+            setConfirmationOpen(false);
         } catch (err) {
             setError(errorMessage(err));
         } finally {
+            submittingRef.current = false;
             setSubmitting(false);
         }
     }
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={12}>
-                <Box>
-                    <Text fw={600}>Release this draft to the student</Text>
+        <>
+            <Paper radius="xl" p={24}>
+                <Stack gap={12}>
+                    <Box>
+                        <Text fw={600}>Process this schedule</Text>
+                        <Text fz={13} c="dimmed">
+                            Processing finalizes the schedule. The student can view and download
+                            it, but cannot submit pre-processing slot-change requests.
+                        </Text>
+                    </Box>
+                    {error && !confirmationOpen && <Alert color="red">{error}</Alert>}
+                    <Button w="fit-content" onClick={() => setConfirmationOpen(true)}>
+                        Process Schedule
+                    </Button>
+                </Stack>
+            </Paper>
 
-                    <Text fz={13} c="dimmed">
-                        A draft stays hidden until you mark it Ready for Student Review.
+            <Modal
+                opened={confirmationOpen}
+                onClose={() => {
+                    if (!submitting) setConfirmationOpen(false);
+                }}
+                title="Process this schedule?"
+                centered
+                radius="lg"
+                size="sm"
+            >
+                <Stack gap={16}>
+                    <Text fz={14}>
+                        This finalizes the schedule. Any pending slot-change request or unresolved
+                        approval/payment choice must be resolved before processing.
                     </Text>
-                </Box>
+                    {error && <Alert color="red">{error}</Alert>}
+                    <Group justify="flex-end" gap={10}>
+                        <Button
+                            variant="default"
+                            disabled={submitting}
+                            onClick={() => setConfirmationOpen(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            loading={submitting}
+                            disabled={submitting}
+                            onClick={() => void handleProcess()}
+                        >
+                            Confirm processing
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+        </>
+    );
+}
 
-                {error && <Alert color="red">{error}</Alert>}
+function ReopenScheduleAction({
+    studentId,
+    schedule,
+    onUpdated,
+    onReopened,
+}: {
+    studentId: string;
+    schedule: WeeklySchedule;
+    onUpdated: (schedule: WeeklySchedule) => void;
+    onReopened: () => void;
+}) {
+    const [opened, setOpened] = useState(false);
+    const [reason, setReason] = useState("");
+    const [reasonError, setReasonError] = useState<string | null>(null);
+    const [submitting, setSubmitting] = useState(false);
+    const [error, setError] = useState<string | null>(null);
+    const submittingRef = useRef(false);
 
-                {!schedule.canMarkReadyForReview && blockers.length > 0 && (
-                    <Alert color="orange" title="Resolve these first">
-                        <Stack gap={2}>
-                            {blockers.map((item) => (
-                                <Text key={item} fz={13}>
-                                    {item}
-                                </Text>
-                            ))}
-                        </Stack>
-                    </Alert>
-                )}
+    function closeDialog() {
+        if (submittingRef.current) return;
+        setOpened(false);
+        setReason("");
+        setReasonError(null);
+    }
 
-                <Button
-                    leftSection={<IconSend size={16} />}
-                    w="fit-content"
-                    disabled={!schedule.canMarkReadyForReview}
-                    loading={submitting}
-                    onClick={() => void handleClick()}
-                >
-                    Mark Ready for Student Review
-                </Button>
-            </Stack>
-        </Paper>
+    async function handleReopen() {
+        if (submittingRef.current) return;
+
+        const trimmedReason = reason.trim();
+        if (!trimmedReason) {
+            setReasonError("A reason is required to reopen this schedule.");
+            return;
+        }
+
+        submittingRef.current = true;
+        setSubmitting(true);
+        setError(null);
+        setReasonError(null);
+        try {
+            const reopened = await reopenAdvisingSchedule(
+                studentId,
+                schedule.term.id,
+                trimmedReason,
+            );
+            if (reopened.status !== "draft") {
+                setError("The server did not confirm that the schedule was reopened.");
+                return;
+            }
+
+            onUpdated(await getStudentSchedule(studentId));
+            onReopened();
+            setOpened(false);
+            setReason("");
+        } catch (err) {
+            setError(errorMessage(err));
+        } finally {
+            submittingRef.current = false;
+            setSubmitting(false);
+        }
+    }
+
+    return (
+        <>
+            <Paper radius="xl" p={24}>
+                <Stack gap={12}>
+                    <Box>
+                        <Text fw={600}>Reopen this schedule</Text>
+                        <Text fz={13} c="dimmed">
+                            Reopening returns it to a hidden draft. The student will not see it
+                            again until it is completed, validated, and marked Ready for Student
+                            Review.
+                        </Text>
+                    </Box>
+                    {error && !opened && <Alert color="red">{error}</Alert>}
+                    <Button
+                        w="fit-content"
+                        onClick={() => {
+                            setError(null);
+                            setReason("");
+                            setReasonError(null);
+                            setOpened(true);
+                        }}
+                    >
+                        Reopen Schedule
+                    </Button>
+                </Stack>
+            </Paper>
+
+            <Modal
+                opened={opened}
+                onClose={closeDialog}
+                title="Reopen this processed schedule?"
+                centered
+                radius="lg"
+                size="sm"
+            >
+                <Stack gap={16}>
+                    <Text fz={14} c="dimmed">
+                        The schedule will return to Draft and be hidden from the student until it
+                        is ready for review again.
+                    </Text>
+                    {error && <Alert color="red">{error}</Alert>}
+                    <Textarea
+                        label="Reason for reopening"
+                        placeholder="Explain why this schedule needs to be reopened."
+                        value={reason}
+                        onChange={(event) => {
+                            const value = event.currentTarget.value;
+                            setReason(value);
+                            if (value.trim()) setReasonError(null);
+                        }}
+                        error={reasonError}
+                        required
+                        maxLength={1000}
+                        autosize
+                        minRows={3}
+                    />
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" disabled={submitting} onClick={closeDialog}>
+                            Cancel
+                        </Button>
+                        <Button
+                            loading={submitting}
+                            disabled={submitting}
+                            onClick={() => void handleReopen()}
+                        >
+                            Reopen Schedule
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+        </>
     );
 }
 
@@ -197,7 +351,14 @@ function ScheduleResult({
     showMandatoryCourses?: boolean;
     canCreate?: boolean;
 }) {
+    const { user } = useAuth();
+    const navigate = useNavigate();
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
+    const [advisorAssignment, setAdvisorAssignment] = useState<{
+        key: string;
+        advisorId: string | null;
+        error: string | null;
+    } | null>(null);
 
     const [error, setError] = useState<string | null>(null);
 
@@ -214,6 +375,36 @@ function ScheduleResult({
     const [changeRequestSent, setChangeRequestSent] = useState<string | null>(null);
     const [slotChangeOpen, setSlotChangeOpen] = useState(false);
     const [slotChangeSent, setSlotChangeSent] = useState(false);
+
+    useEffect(() => {
+        if (!studentId || user?.role !== "Advisor" || !user.id) return;
+
+        let cancelled = false;
+        const key = `${studentId}:${user.id}`;
+        getStudentById(studentId)
+            .then((student) => {
+                if (!cancelled) {
+                    setAdvisorAssignment({
+                        key,
+                        advisorId: student.assignedAdvisor?.id ?? null,
+                        error: null,
+                    });
+                }
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) {
+                    setAdvisorAssignment({
+                        key,
+                        advisorId: null,
+                        error: errorMessage(err),
+                    });
+                }
+            });
+
+        return () => {
+            cancelled = true;
+        };
+    }, [studentId, user?.id, user?.role]);
 
     // Registered courses and credit hours are only exposed for the signed-in
     // student's own schedule, so staff viewing a student skip this call.
@@ -419,6 +610,15 @@ function ScheduleResult({
 
     const reviewBlock = (
         <Stack gap={24} className="print-hidden">
+            {studentId &&
+                user?.role === "Advisor" &&
+                advisorAssignment?.key === `${studentId}:${user.id}` &&
+                advisorAssignment.error && (
+                    <Alert color="red">
+                        Unable to verify the student assignment: {advisorAssignment.error}
+                    </Alert>
+                )}
+
             {(schedule.revisionComments?.length ?? 0) > 0 && (
                 <Paper radius="xl" p={24}>
                     <Stack gap={10}>
@@ -436,10 +636,7 @@ function ScheduleResult({
             )}
 
             {!studentId && schedule.canRespond && (
-                <ScheduleReviewActions
-                    onAccepted={setSchedule}
-                    onChangeRequested={setChangeRequestSent}
-                />
+                <ScheduleReviewActions onChangeRequested={setChangeRequestSent} />
             )}
 
             {/* Req 40: ask to change one slot while the schedule is Ready for Student Review */}
@@ -480,6 +677,12 @@ function ScheduleResult({
             )}
         </Stack>
     );
+
+    const currentAdvisorAssignment =
+        advisorAssignment?.key === `${studentId}:${user?.id}` ? advisorAssignment : null;
+    const canManageAdvisingSchedule =
+        user?.role === "Coordinator" ||
+        (user?.role === "Advisor" && currentAdvisorAssignment?.advisorId === user.id);
 
     const coursesBlock = (
         <>
@@ -579,13 +782,33 @@ function ScheduleResult({
                 />
             )}
 
-            {studentId && (
-                <ReadyForReviewAction
-                    studentId={studentId}
-                    schedule={schedule}
-                    onUpdated={setSchedule}
-                />
-            )}
+            {studentId &&
+                schedule.kind === "advising" &&
+                schedule.status === "ready_for_review" &&
+            canManageAdvisingSchedule && (
+                    <ProcessScheduleAction
+                        studentId={studentId}
+                        schedule={schedule}
+                        onUpdated={setSchedule}
+                    />
+                )}
+
+            {studentId &&
+                schedule.kind === "advising" &&
+                schedule.status === "processed" &&
+                canManageAdvisingSchedule && (
+                    <ReopenScheduleAction
+                        studentId={studentId}
+                        schedule={schedule}
+                        onUpdated={setSchedule}
+                        onReopened={() =>
+                            navigate(
+                                `/advising-students/${encodeURIComponent(studentId)}` +
+                                    `/advising-schedule/courses?termId=${encodeURIComponent(schedule.term.id)}`,
+                            )
+                        }
+                    />
+                )}
 
             {studentId && editor && (
                 <DraftMeetingModal
@@ -731,21 +954,6 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
     );
 }
 
-// Req 57: the advising student's schedule with their preferences form, shown
-// even before a schedule exists. Unmet preferences are repeated above the
-// calendar once the schedule is released.
-function AdvisingStudentSchedule() {
-    const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
-
-    return (
-        <Stack gap={24}>
-            <UnmetPreferencesAlert items={unmetPreferences} />
-            <ScheduleResult />
-            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
-        </Stack>
-    );
-}
-
 export function SchedulePage({ slotSelection = false }: { slotSelection?: boolean }) {
     const { user } = useAuth();
 
@@ -768,13 +976,17 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
 
+    const isAdvisingStudent = user?.role === "Advising Student";
+
     const subtitle = slotSelection
         ? "Assign and review every required session, then mark the schedule ready for student review"
         : staff
           ? user?.role === "Administrator"
               ? "Read-only weekly schedules for students"
               : "Weekly schedules for advising students"
-          : "Your semester schedule, project arrangements, and registered courses";
+          : isAdvisingStudent
+            ? "Your advising schedule, slot changes and preferences"
+            : "Your semester schedule, project arrangements, and registered courses";
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -804,7 +1016,7 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
                 </Button>
             )}
 
-            {user?.role === "Advising Student" ? (
+            {isAdvisingStudent ? (
                 <AdvisingStudentSchedule />
             ) : (
                 !staff && <ScheduleResult />
