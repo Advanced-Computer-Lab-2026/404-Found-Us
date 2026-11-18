@@ -19,6 +19,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconAlertCircle, IconRefresh, IconSearch, IconSend } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
+import { AppHeader } from "../../components/AppHeader.tsx";
 import { AdvisingSlotSelectionGuide } from "../../components/AdvisingSlotSelectionGuide.tsx";
 import { StudentPreferencesPanel } from "../../components/StudentPreferencesPanel.tsx";
 import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
@@ -304,6 +305,10 @@ export function AdvisingSlotSelectionPage() {
     }
     return (
         <Stack gap="md" style={{ maxWidth: "100%" }}>
+            <AppHeader
+                title="Advising Schedule"
+                subtitle="Select courses and timetable sessions for the advising student"
+            />
             {loading && !data ? (
                 <Group justify="center" py={80}>
                     <Loader />

@@ -8,7 +8,11 @@ import { calculateCreditAllowance } from "./creditAllowance.js";
 import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
-import { CourseOffering } from "../offerings/CourseOffering.js";
+import {
+    CourseOffering,
+    findOfferingSession,
+    getAllOfferingSessions,
+} from "../offerings/CourseOffering.js";
 import { Notification } from "../notifications/Notification.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import {
@@ -1616,7 +1620,7 @@ async function buildStudentScheduleSnapshot(
     const meetings = schedule.selectedSlots.map((selected) => {
         const course = courseById.get(String(selected.course));
         const offering = offeringById.get(String(selected.offering));
-        const slot = offering?.slots.find((candidate) => candidate.id.equals(selected.slotId));
+        const slot = offering ? findOfferingSession(offering, selected.slotId) : undefined;
         if (!course || !slot) {
             throw new AdvisingSlotError("An assigned slot can no longer be displayed", 409);
         }
@@ -1701,7 +1705,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 },
                 offering: {
                     _id: offering._id,
-                    slots: offering.slots.map((slot) => ({
+                    slots: getAllOfferingSessions(offering).map((slot) => ({
                         ...slot,
                         remainingCapacity: slot.maxCapacity - slot.assignedCount,
                     })),
@@ -1762,7 +1766,9 @@ async function mutateSlot(
                     term: termId,
                     isPublished: true,
                 }).session(session);
-                const candidate = offering?.slots.find((entry) => entry.id.equals(targetSlotId));
+                const candidate = offering
+                    ? findOfferingSession(offering, targetSlotId)
+                    : undefined;
                 if (!offering || !candidate)
                     throw new AdvisingSlotError(
                         "The requested slot is not part of a published offering for this course",

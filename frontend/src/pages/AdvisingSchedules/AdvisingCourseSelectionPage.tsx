@@ -1,6 +1,6 @@
 import { useParams, useSearchParams, useNavigate } from "react-router";
 import { useEffect, useRef, useState } from "react";
-import {useBlocker} from "react-router";
+import { useBlocker } from "react-router";
 
 import {
     Alert,
@@ -42,12 +42,10 @@ import {
     type EligibleAdditionalCoursesResponse,
     saveDraftCourses,
 } from "../../api/advisingSchedules.ts";
-import {
-    getMandatoryCourseCandidates,
-    type MandatoryCourseCandidate,
-} from "../../api/advisors.ts";
+import { getMandatoryCourseCandidates, type MandatoryCourseCandidate } from "../../api/advisors.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
+import { AppHeader } from "../../components/AppHeader.tsx";
 
 import { useAuth } from "../../context/AuthContext.tsx";
 interface PageData {
@@ -136,9 +134,11 @@ function useFourCourseRows(rowSelector: string) {
             if (!container) return;
             const rows = Array.from(container.querySelectorAll<HTMLElement>(rowSelector));
             const header = container.querySelector("thead");
-            const height = rows.slice(0, 4).reduce(
-                (total, row) => total + row.getBoundingClientRect().height, 0,
-            ) + (header?.getBoundingClientRect().height ?? 0);
+            const height =
+                rows
+                    .slice(0, 4)
+                    .reduce((total, row) => total + row.getBoundingClientRect().height, 0) +
+                (header?.getBoundingClientRect().height ?? 0);
 
             if (height > 0) {
                 container.style.setProperty("--course-list-height", `${Math.ceil(height) + 1}px`);
@@ -158,7 +158,11 @@ function useFourCourseRows(rowSelector: string) {
         }
 
         const mutationObserver = new MutationObserver(observeRows);
-        mutationObserver.observe(container, { childList: true, subtree: true, characterData: true });
+        mutationObserver.observe(container, {
+            childList: true,
+            subtree: true,
+            characterData: true,
+        });
         observeRows();
         return () => {
             resizeObserver.disconnect();
@@ -174,9 +178,7 @@ interface AdvisingCourseSelectionPageProps {
     slotsPath?: string;
 }
 
-export function AdvisingCourseSelectionPage({
-    slotsPath,
-}: AdvisingCourseSelectionPageProps = {}) {
+export function AdvisingCourseSelectionPage({ slotsPath }: AdvisingCourseSelectionPageProps = {}) {
     const availableListRef = useFourCourseRows("tbody > tr");
     const mandatoryListRef = useFourCourseRows("tbody > tr");
     const selectedListRef = useFourCourseRows(".selected-course-row");
@@ -317,12 +319,14 @@ export function AdvisingCourseSelectionPage({
     const selectedCourses = draftCourses ?? savedCourses;
     const hasUnsavedChanges =
         selectedCourses.length !== savedCourses.length ||
-        selectedCourses.some((course) => !savedCourses.some(
-            (saved) => saved.course === course.course && saved.category === course.category,
-        ));
+        selectedCourses.some(
+            (course) =>
+                !savedCourses.some(
+                    (saved) => saved.course === course.course && saved.category === course.category,
+                ),
+        );
 
-   
-        const blocker = useBlocker(hasUnsavedChanges);
+    const blocker = useBlocker(hasUnsavedChanges);
     useEffect(() => {
         if (!hasUnsavedChanges) return;
 
@@ -335,17 +339,14 @@ export function AdvisingCourseSelectionPage({
         return () => window.removeEventListener("beforeunload", confirmUnload);
     }, [hasUnsavedChanges]);
 
-    const isReadOnly = data !== null && (
-        data.schedule.status !== "draft" || !data.term.isActive
-    );
-    const selectedHours = selectedCourses.reduce(
-        (total, course) => total + course.creditHours, 0,
-    );
+    const isReadOnly = data !== null && (data.schedule.status !== "draft" || !data.term.isActive);
+    const selectedHours = selectedCourses.reduce((total, course) => total + course.creditHours, 0);
     const baseAllowedHours = data?.creditSummary.baseAllowedHours ?? null;
     const exceedsBase = baseAllowedHours !== null && selectedHours > baseAllowedHours;
 
     const selectedMandatoryIds = new Set(
-        selectedCourses.filter((course) => course.category === "Mandatory")
+        selectedCourses
+            .filter((course) => course.category === "Mandatory")
             .map((course) => course.course),
     );
     const requiredMandatoryIds = new Set([
@@ -365,14 +366,17 @@ export function AdvisingCourseSelectionPage({
         (course) => course.category === "Additional",
     );
     const additionalCourseRows = new Map<string, AdditionalCourseRow>(
-        (courseOptions?.additional.courses ?? []).map((course) => [course._id, {
-            _id: course._id,
-            courseCode: course.courseCode,
-            courseName: course.courseName,
-            creditHours: course.creditHours,
-            recommendedSemester: course.recommendedSemester ?? null,
-            isAdded: false,
-        }]),
+        (courseOptions?.additional.courses ?? []).map((course) => [
+            course._id,
+            {
+                _id: course._id,
+                courseCode: course.courseCode,
+                courseName: course.courseName,
+                creditHours: course.creditHours,
+                recommendedSemester: course.recommendedSemester ?? null,
+                isAdded: false,
+            },
+        ]),
     );
 
     for (const course of [...savedAdditionalCourses, ...selectedAdditionalCourses]) {
@@ -394,9 +398,10 @@ export function AdvisingCourseSelectionPage({
 
     const query = additionalSearch.trim().toLowerCase();
     const filteredAdditionalCourses = [...additionalCourseRows.values()]
-        .filter((course) =>
-            course.courseCode.toLowerCase().includes(query) ||
-            course.courseName.toLowerCase().includes(query),
+        .filter(
+            (course) =>
+                course.courseCode.toLowerCase().includes(query) ||
+                course.courseName.toLowerCase().includes(query),
         )
         .sort((first, second) => first.courseCode.localeCompare(second.courseCode));
 
@@ -407,36 +412,47 @@ export function AdvisingCourseSelectionPage({
     }
 
     function handleAddCourse(courseId: string, category: SelectedCourse["category"]) {
-        if (!data || isReadOnly || savingDraft || !courseOptions || baseAllowedHours === null) return;
+        if (!data || isReadOnly || savingDraft || !courseOptions || baseAllowedHours === null)
+            return;
         if (selectedCourses.some((course) => course.course === courseId)) return;
 
         if (category === "Mandatory") {
-            const candidate = courseOptions.mandatory.find((course) => course.courseId === courseId);
+            const candidate = courseOptions.mandatory.find(
+                (course) => course.courseId === courseId,
+            );
             if (!candidate) return;
 
-            editCourses([...selectedCourses, {
-                course: candidate.courseId,
-                courseCode: candidate.courseCode,
-                courseName: candidate.courseName,
-                creditHours: candidate.creditHours,
-                category,
-            }]);
+            editCourses([
+                ...selectedCourses,
+                {
+                    course: candidate.courseId,
+                    courseCode: candidate.courseCode,
+                    courseName: candidate.courseName,
+                    creditHours: candidate.creditHours,
+                    category,
+                },
+            ]);
             return;
         }
 
         const candidate = additionalCourseRows.get(courseId);
         if (
-            mandatoryOutstanding || !candidate ||
+            mandatoryOutstanding ||
+            !candidate ||
             selectedHours + candidate.creditHours > baseAllowedHours
-        ) return;
+        )
+            return;
 
-        editCourses([...selectedCourses, {
-            course: candidate._id,
-            courseCode: candidate.courseCode,
-            courseName: candidate.courseName,
-            creditHours: candidate.creditHours,
-            category,
-        }]);
+        editCourses([
+            ...selectedCourses,
+            {
+                course: candidate._id,
+                courseCode: candidate.courseCode,
+                courseName: candidate.courseName,
+                creditHours: candidate.creditHours,
+                category,
+            },
+        ]);
     }
 
     function handleRemoveCourse(courseId: string) {
@@ -459,12 +475,16 @@ export function AdvisingCourseSelectionPage({
                 mandatoryCourseIds: [...selectedMandatoryIds],
                 additionalCourseIds: selectedAdditionalCourses.map((course) => course.course),
             });
-            setData((current) => current ? { ...current, ...details } : current);
+            setData((current) => (current ? { ...current, ...details } : current));
             setDraftCourses(null);
             setDraftMessage("Draft saved. You can return to it later.");
             return true;
         } catch (err) {
-            setDraftError(err instanceof Error ? err.message : "Unable to save the draft. Your changes are still here.");
+            setDraftError(
+                err instanceof Error
+                    ? err.message
+                    : "Unable to save the draft. Your changes are still here.",
+            );
             return false;
         } finally {
             saveInFlight.current = false;
@@ -491,100 +511,100 @@ export function AdvisingCourseSelectionPage({
         navigate(`${path}?${params.toString()}`);
     }
 
-
-
     return (
         <Stack gap={14}>
-           <Modal
-    opened={blocker.state === "blocked"}
-    onClose={() => {
-        if (blocker.state === "blocked" && !saveInFlight.current) {
-            blocker.reset();
-        }
-    }}
-    title="Save your changes?"
-    size={520}
-    radius="lg"
-    padding="lg"
-    centered
-    closeOnEscape={!savingDraft}
-    closeOnClickOutside={!savingDraft}
-    withCloseButton={!savingDraft}
-    styles={{ title: { fontWeight: 600, fontSize: 20 } }}
->
-    <Stack gap="lg">
-        <Text size="sm" c="#667085" lh={1.6}>
-            Your course selection has unsaved changes.
-            Save your draft before leaving?
-        </Text>
-
-        {draftError && (
-            <Alert color="red" title="Draft could not be saved">
-                {draftError}
-            </Alert>
-        )}
-
-        <Divider />
-
-        <Flex
-            direction={{ base: "column-reverse", xs: "row" }}
-            align={{ base: "stretch", xs: "center" }}
-            justify="space-between"
-            gap="sm"
-        >
-            <Button
-                variant="subtle"
-                color="red"
-                c="#d65b5b"
-                size="sm"
-                radius="md"
-                disabled={savingDraft}
-                onClick={() => {
-                    if (blocker.state === "blocked") {
-                        blocker.proceed();
+            <AppHeader
+                title="Advising Schedule"
+                subtitle="Select courses and timetable sessions for the advising student"
+            />
+            <Modal
+                opened={blocker.state === "blocked"}
+                onClose={() => {
+                    if (blocker.state === "blocked" && !saveInFlight.current) {
+                        blocker.reset();
                     }
                 }}
+                title="Save your changes?"
+                size={520}
+                radius="lg"
+                padding="lg"
+                centered
+                closeOnEscape={!savingDraft}
+                closeOnClickOutside={!savingDraft}
+                withCloseButton={!savingDraft}
+                styles={{ title: { fontWeight: 600, fontSize: 20 } }}
             >
-                Discard
-            </Button>
+                <Stack gap="lg">
+                    <Text size="sm" c="#667085" lh={1.6}>
+                        Your course selection has unsaved changes. Save your draft before leaving?
+                    </Text>
 
-            <Group gap="xs" wrap="nowrap">
-                <Button
-                    variant="default"
-                    size="sm"
-                    radius="md"
-                    disabled={savingDraft}
-                    onClick={() => {
-                        if (blocker.state === "blocked") {
-                            blocker.reset();
-                        }
-                    }}
-                >
-                    Keep editing
-                </Button>
+                    {draftError && (
+                        <Alert color="red" title="Draft could not be saved">
+                            {draftError}
+                        </Alert>
+                    )}
 
-                <Button
-                    color="brand"
-                    size="sm"
-                    radius="md"
-                    loading={savingDraft}
-                    onClick={async () => {
-                        if (saveInFlight.current) return;
+                    <Divider />
 
-                        const saved = await handleSaveDraft();
+                    <Flex
+                        direction={{ base: "column-reverse", xs: "row" }}
+                        align={{ base: "stretch", xs: "center" }}
+                        justify="space-between"
+                        gap="sm"
+                    >
+                        <Button
+                            variant="subtle"
+                            color="red"
+                            c="#d65b5b"
+                            size="sm"
+                            radius="md"
+                            disabled={savingDraft}
+                            onClick={() => {
+                                if (blocker.state === "blocked") {
+                                    blocker.proceed();
+                                }
+                            }}
+                        >
+                            Discard
+                        </Button>
 
-                        if (saved && blocker.state === "blocked") {
-                            blocker.proceed();
-                        }
-                    }}
-                >
-                    Save and leave
-                </Button>
-            </Group>
-        </Flex>
-    </Stack>
-</Modal>
-            
+                        <Group gap="xs" wrap="nowrap">
+                            <Button
+                                variant="default"
+                                size="sm"
+                                radius="md"
+                                disabled={savingDraft}
+                                onClick={() => {
+                                    if (blocker.state === "blocked") {
+                                        blocker.reset();
+                                    }
+                                }}
+                            >
+                                Keep editing
+                            </Button>
+
+                            <Button
+                                color="brand"
+                                size="sm"
+                                radius="md"
+                                loading={savingDraft}
+                                onClick={async () => {
+                                    if (saveInFlight.current) return;
+
+                                    const saved = await handleSaveDraft();
+
+                                    if (saved && blocker.state === "blocked") {
+                                        blocker.proceed();
+                                    }
+                                }}
+                            >
+                                Save and leave
+                            </Button>
+                        </Group>
+                    </Flex>
+                </Stack>
+            </Modal>
 
             {loading ? (
                 <Group justify="center" py={60}>
@@ -621,7 +641,6 @@ export function AdvisingCourseSelectionPage({
                         step={1}
                         backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
                     />
-                    
 
                     {isReadOnly && (
                         <Alert color="blue" title="Read-only schedule">
@@ -685,202 +704,399 @@ export function AdvisingCourseSelectionPage({
                                 }}
                             >
                                 <Stack gap={12}>
-                                    <Title order={4} fz={20} fw={600}>Course selection</Title>
+                                    <Title order={4} fz={20} fw={600}>
+                                        Course selection
+                                    </Title>
 
-                               {isReadOnly ? (
-    <Text size="sm" c="#667085">
-        View the saved courses in Selected Courses.
-        Course selection is unavailable for this schedule.
-    </Text>
-) : (
-    <Stack gap="sm">
-        <Tabs value={activeTab} onChange={setActiveTab} color="brand" keepMounted={false}
-            styles={{
-                list: { borderColor: "#e3e7ef", gap: 24 },
-                tab: { padding: "10px 0 12px", fontWeight: 600, fontSize: 15 },
-                panel: { paddingTop: 14 },
-            }}
-        >
-            <Tabs.List>
-                <Tabs.Tab value="mandatory"
-                    style={{ color: activeTab === "mandatory" ? "var(--mantine-color-brand-7)" : "var(--mantine-color-gray-6)" }}
-                >Mandatory</Tabs.Tab>
-                <Tabs.Tab value="additional"
-                    style={{ color: activeTab === "additional" ? "var(--mantine-color-brand-7)" : "var(--mantine-color-gray-6)" }}
-                >Additional courses</Tabs.Tab>
-            </Tabs.List>
-            <Tabs.Panel value="mandatory">
-                <Box ref={mandatoryListRef} className="mandatory-course-list" role="region" aria-label="Mandatory courses" tabIndex={0}>
-        <MandatoryCoursesCard
-
-         layout="table"
-          canRequestRemoval={user?.role === "Advisor"}
-            key={data.student.studentId}
-            studentId={data.student.studentId}
-            selectedCourseIds={[...selectedMandatoryIds]}
-            addingCourseId={null}
-            selectionDisabled={baseAllowedHours === null || !courseOptions || savingDraft}
-            onAdd={(courseId) => handleAddCourse(courseId, "Mandatory")}
-        />
-                </Box>
-
-            </Tabs.Panel>
-            <Tabs.Panel value="additional">
-                <Stack gap="md">
-                    {additionalLoading && courseOptions === null ? (
-                        <Group justify="center" py={40}>
-                            <Loader size="sm" color="brand" />
-                            <Text size="sm" c="#667085">Loading eligible courses…</Text>
-                        </Group>
-                    ) : additionalError ? (
-                        <Alert color="red" title="Unable to load courses">
-                            <Text size="sm" c="#667085">{additionalError}</Text>
-                            <Button mt="sm" size="compact-sm" variant="light"
-                                onClick={() => setAdditionalAttempt((value) => value + 1)}
-                            >Retry</Button>
-                        </Alert>
-                    ) : (
-                        <>
-                            {mandatoryOutstanding && (
-                                <Group
-                                    gap={8}
-                                    wrap="nowrap"
-                                    role="status"
-                                    px={10}
-                                    py={8}
-                                    style={{
-                                        background: "#fff8eb",
-                                        borderLeft: "3px solid #e7bf70",
-                                        borderRadius: 6,
-                                    }}
-                                >
-                                    <IconLock
-                                        size={16}
-                                        color="#94651f"
-                                        style={{ flexShrink: 0 }}
-                                    />
-                                    <Text size="sm" c="#795b22" lh={1.5}>
-                                        <Text component="span" inherit fw={600}>
-                                            Add all mandatory courses first
+                                    {isReadOnly ? (
+                                        <Text size="sm" c="#667085">
+                                            View the saved courses in Selected Courses. Course
+                                            selection is unavailable for this schedule.
                                         </Text>
-                                        {" to unlock additional courses."}
-                                    </Text>
-                                </Group>
-                            )}
-                            <TextInput
-                                aria-label="Search additional courses"
-                                placeholder="Search course name or code"
-                                leftSection={<IconSearch size={17} />}
-                                value={additionalSearch}
-                                onChange={(event) => setAdditionalSearch(event.currentTarget.value)}
-                                radius="md" size="sm"
-                            />
-                            <Box
-                                ref={availableListRef}
-                                className="available-course-scroll"
-                                role="region"
-                                aria-label="Available additional courses"
-                                tabIndex={0}
-                                style={{ overflowX: "auto" }}
-                            >
-                                <Table miw={440} verticalSpacing={12} horizontalSpacing={8}
-                                   styles={{
-    th: {
-        color: "#667085",
-        fontSize: 12,
-        fontWeight: 600,
-        textTransform: "uppercase",
-        letterSpacing: 0.4,
-        background: "#f7f9fc",
-        paddingTop: 12,
-        paddingBottom: 12,
-    },
-    td: {
-        borderColor: "#edf0f5",
-    },
-}}
-                                >
-                                    <Table.Thead><Table.Tr>
-                                        <Table.Th>Course</Table.Th>
-                                        <Table.Th ta="center" w={120}>Credit hrs</Table.Th>
-                                        <Table.Th ta="center" w={120}>Action</Table.Th>
-                                    </Table.Tr></Table.Thead>
-                                    <Table.Tbody>
-                                        {filteredAdditionalCourses.map((course) => {
-                                           const reason = course.isAdded
-                                            ? null
-                                            : mandatoryOutstanding
-                                            ? "Address mandatory courses first."
-                                            : baseAllowedHours === null
-                                                ? "Credit allowance is unavailable."
-                                                : selectedHours + course.creditHours > baseAllowedHours
-                                                ? "This course exceeds the remaining base allowance."
-                                                : null;
-                                                                                    return (
-                                                <Table.Tr
-                                                key={course._id}
-                                                style={{ backgroundColor: "white" }}>
-                                                    <Table.Td>
-                                                        <Text size="sm" fw={600} lh={1.35}>{course.courseCode}</Text>
-                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}>{course.courseName}</Text>
-                                                      {course.recommendedSemester !== null && (
-                                                        <Text size="xs" c="#667085" mt={5}>
-                                                            Semester {course.recommendedSemester}
-                                                        </Text>
-                                                    )}
-                                                    </Table.Td>
-                                                    <Table.Td ta="center"><Text size="sm" fw={600}>{course.creditHours}</Text></Table.Td>
-                                                    <Table.Td ta="center">
-                                                        <Tooltip label={reason ?? ""} disabled={!reason} withArrow>
-                                                            <span style={{ display: "inline-block" }}>
-                                                                                                                        <Button
-                                                            variant="light"
-                                                            color="brand"
-                                                            radius="md"
-                                                            size="compact-sm"
-                                                            w={84}
-                                                            disabled={course.isAdded || reason !== null || savingDraft}
-                                                            styles={{
-                                                                root: course.isAdded
-                                                                    ? {
-                                                                        backgroundColor: "#eaf2ff",
-                                                                        color: "#527cb5",
-                                                                        opacity: 1,
+                                    ) : (
+                                        <Stack gap="sm">
+                                            <Tabs
+                                                value={activeTab}
+                                                onChange={setActiveTab}
+                                                color="brand"
+                                                keepMounted={false}
+                                                styles={{
+                                                    list: { borderColor: "#e3e7ef", gap: 24 },
+                                                    tab: {
+                                                        padding: "10px 0 12px",
+                                                        fontWeight: 600,
+                                                        fontSize: 15,
+                                                    },
+                                                    panel: { paddingTop: 14 },
+                                                }}
+                                            >
+                                                <Tabs.List>
+                                                    <Tabs.Tab
+                                                        value="mandatory"
+                                                        style={{
+                                                            color:
+                                                                activeTab === "mandatory"
+                                                                    ? "var(--mantine-color-brand-7)"
+                                                                    : "var(--mantine-color-gray-6)",
+                                                        }}
+                                                    >
+                                                        Mandatory
+                                                    </Tabs.Tab>
+                                                    <Tabs.Tab
+                                                        value="additional"
+                                                        style={{
+                                                            color:
+                                                                activeTab === "additional"
+                                                                    ? "var(--mantine-color-brand-7)"
+                                                                    : "var(--mantine-color-gray-6)",
+                                                        }}
+                                                    >
+                                                        Additional courses
+                                                    </Tabs.Tab>
+                                                </Tabs.List>
+                                                <Tabs.Panel value="mandatory">
+                                                    <Box
+                                                        ref={mandatoryListRef}
+                                                        className="mandatory-course-list"
+                                                        role="region"
+                                                        aria-label="Mandatory courses"
+                                                        tabIndex={0}
+                                                    >
+                                                        <MandatoryCoursesCard
+                                                            layout="table"
+                                                            canRequestRemoval={
+                                                                user?.role === "Advisor"
+                                                            }
+                                                            key={data.student.studentId}
+                                                            studentId={data.student.studentId}
+                                                            selectedCourseIds={[
+                                                                ...selectedMandatoryIds,
+                                                            ]}
+                                                            addingCourseId={null}
+                                                            selectionDisabled={
+                                                                baseAllowedHours === null ||
+                                                                !courseOptions ||
+                                                                savingDraft
+                                                            }
+                                                            onAdd={(courseId) =>
+                                                                handleAddCourse(
+                                                                    courseId,
+                                                                    "Mandatory",
+                                                                )
+                                                            }
+                                                        />
+                                                    </Box>
+                                                </Tabs.Panel>
+                                                <Tabs.Panel value="additional">
+                                                    <Stack gap="md">
+                                                        {additionalLoading &&
+                                                        courseOptions === null ? (
+                                                            <Group justify="center" py={40}>
+                                                                <Loader size="sm" color="brand" />
+                                                                <Text size="sm" c="#667085">
+                                                                    Loading eligible courses…
+                                                                </Text>
+                                                            </Group>
+                                                        ) : additionalError ? (
+                                                            <Alert
+                                                                color="red"
+                                                                title="Unable to load courses"
+                                                            >
+                                                                <Text size="sm" c="#667085">
+                                                                    {additionalError}
+                                                                </Text>
+                                                                <Button
+                                                                    mt="sm"
+                                                                    size="compact-sm"
+                                                                    variant="light"
+                                                                    onClick={() =>
+                                                                        setAdditionalAttempt(
+                                                                            (value) => value + 1,
+                                                                        )
                                                                     }
-                                                                    : undefined,
-                                                            }}
-                                                            onClick={() => handleAddCourse(course._id, "Additional")}
-                                                        >
-                                                            {course.isAdded ? "✓ Added" : "Add"}
-                                                        </Button>
-                                                            </span>
-                                                        </Tooltip>
-                                                    </Table.Td>
-                                                </Table.Tr>
-                                            );
-                                        })}
-                                    </Table.Tbody>
-                                </Table>
-                            </Box>
+                                                                >
+                                                                    Retry
+                                                                </Button>
+                                                            </Alert>
+                                                        ) : (
+                                                            <>
+                                                                {mandatoryOutstanding && (
+                                                                    <Group
+                                                                        gap={8}
+                                                                        wrap="nowrap"
+                                                                        role="status"
+                                                                        px={10}
+                                                                        py={8}
+                                                                        style={{
+                                                                            background: "#fff8eb",
+                                                                            borderLeft:
+                                                                                "3px solid #e7bf70",
+                                                                            borderRadius: 6,
+                                                                        }}
+                                                                    >
+                                                                        <IconLock
+                                                                            size={16}
+                                                                            color="#94651f"
+                                                                            style={{
+                                                                                flexShrink: 0,
+                                                                            }}
+                                                                        />
+                                                                        <Text
+                                                                            size="sm"
+                                                                            c="#795b22"
+                                                                            lh={1.5}
+                                                                        >
+                                                                            <Text
+                                                                                component="span"
+                                                                                inherit
+                                                                                fw={600}
+                                                                            >
+                                                                                Add all mandatory
+                                                                                courses first
+                                                                            </Text>
+                                                                            {
+                                                                                " to unlock additional courses."
+                                                                            }
+                                                                        </Text>
+                                                                    </Group>
+                                                                )}
+                                                                <TextInput
+                                                                    aria-label="Search additional courses"
+                                                                    placeholder="Search course name or code"
+                                                                    leftSection={
+                                                                        <IconSearch size={17} />
+                                                                    }
+                                                                    value={additionalSearch}
+                                                                    onChange={(event) =>
+                                                                        setAdditionalSearch(
+                                                                            event.currentTarget
+                                                                                .value,
+                                                                        )
+                                                                    }
+                                                                    radius="md"
+                                                                    size="sm"
+                                                                />
+                                                                <Box
+                                                                    ref={availableListRef}
+                                                                    className="available-course-scroll"
+                                                                    role="region"
+                                                                    aria-label="Available additional courses"
+                                                                    tabIndex={0}
+                                                                    style={{ overflowX: "auto" }}
+                                                                >
+                                                                    <Table
+                                                                        miw={440}
+                                                                        verticalSpacing={12}
+                                                                        horizontalSpacing={8}
+                                                                        styles={{
+                                                                            th: {
+                                                                                color: "#667085",
+                                                                                fontSize: 12,
+                                                                                fontWeight: 600,
+                                                                                textTransform:
+                                                                                    "uppercase",
+                                                                                letterSpacing: 0.4,
+                                                                                background:
+                                                                                    "#f7f9fc",
+                                                                                paddingTop: 12,
+                                                                                paddingBottom: 12,
+                                                                            },
+                                                                            td: {
+                                                                                borderColor:
+                                                                                    "#edf0f5",
+                                                                            },
+                                                                        }}
+                                                                    >
+                                                                        <Table.Thead>
+                                                                            <Table.Tr>
+                                                                                <Table.Th>
+                                                                                    Course
+                                                                                </Table.Th>
+                                                                                <Table.Th
+                                                                                    ta="center"
+                                                                                    w={120}
+                                                                                >
+                                                                                    Credit hrs
+                                                                                </Table.Th>
+                                                                                <Table.Th
+                                                                                    ta="center"
+                                                                                    w={120}
+                                                                                >
+                                                                                    Action
+                                                                                </Table.Th>
+                                                                            </Table.Tr>
+                                                                        </Table.Thead>
+                                                                        <Table.Tbody>
+                                                                            {filteredAdditionalCourses.map(
+                                                                                (course) => {
+                                                                                    const reason =
+                                                                                        course.isAdded
+                                                                                            ? null
+                                                                                            : mandatoryOutstanding
+                                                                                              ? "Address mandatory courses first."
+                                                                                              : baseAllowedHours ===
+                                                                                                  null
+                                                                                                ? "Credit allowance is unavailable."
+                                                                                                : selectedHours +
+                                                                                                        course.creditHours >
+                                                                                                    baseAllowedHours
+                                                                                                  ? "This course exceeds the remaining base allowance."
+                                                                                                  : null;
+                                                                                    return (
+                                                                                        <Table.Tr
+                                                                                            key={
+                                                                                                course._id
+                                                                                            }
+                                                                                            style={{
+                                                                                                backgroundColor:
+                                                                                                    "white",
+                                                                                            }}
+                                                                                        >
+                                                                                            <Table.Td>
+                                                                                                <Text
+                                                                                                    size="sm"
+                                                                                                    fw={
+                                                                                                        600
+                                                                                                    }
+                                                                                                    lh={
+                                                                                                        1.35
+                                                                                                    }
+                                                                                                >
+                                                                                                    {
+                                                                                                        course.courseCode
+                                                                                                    }
+                                                                                                </Text>
+                                                                                                <Text
+                                                                                                    size="sm"
+                                                                                                    c="#667085"
+                                                                                                    mt={
+                                                                                                        3
+                                                                                                    }
+                                                                                                    lh={
+                                                                                                        1.5
+                                                                                                    }
+                                                                                                >
+                                                                                                    {
+                                                                                                        course.courseName
+                                                                                                    }
+                                                                                                </Text>
+                                                                                                {course.recommendedSemester !==
+                                                                                                    null && (
+                                                                                                    <Text
+                                                                                                        size="xs"
+                                                                                                        c="#667085"
+                                                                                                        mt={
+                                                                                                            5
+                                                                                                        }
+                                                                                                    >
+                                                                                                        Semester{" "}
+                                                                                                        {
+                                                                                                            course.recommendedSemester
+                                                                                                        }
+                                                                                                    </Text>
+                                                                                                )}
+                                                                                            </Table.Td>
+                                                                                            <Table.Td ta="center">
+                                                                                                <Text
+                                                                                                    size="sm"
+                                                                                                    fw={
+                                                                                                        600
+                                                                                                    }
+                                                                                                >
+                                                                                                    {
+                                                                                                        course.creditHours
+                                                                                                    }
+                                                                                                </Text>
+                                                                                            </Table.Td>
+                                                                                            <Table.Td ta="center">
+                                                                                                <Tooltip
+                                                                                                    label={
+                                                                                                        reason ??
+                                                                                                        ""
+                                                                                                    }
+                                                                                                    disabled={
+                                                                                                        !reason
+                                                                                                    }
+                                                                                                    withArrow
+                                                                                                >
+                                                                                                    <span
+                                                                                                        style={{
+                                                                                                            display:
+                                                                                                                "inline-block",
+                                                                                                        }}
+                                                                                                    >
+                                                                                                        <Button
+                                                                                                            variant="light"
+                                                                                                            color="brand"
+                                                                                                            radius="md"
+                                                                                                            size="compact-sm"
+                                                                                                            w={
+                                                                                                                84
+                                                                                                            }
+                                                                                                            disabled={
+                                                                                                                course.isAdded ||
+                                                                                                                reason !==
+                                                                                                                    null ||
+                                                                                                                savingDraft
+                                                                                                            }
+                                                                                                            styles={{
+                                                                                                                root: course.isAdded
+                                                                                                                    ? {
+                                                                                                                          backgroundColor:
+                                                                                                                              "#eaf2ff",
+                                                                                                                          color: "#527cb5",
+                                                                                                                          opacity: 1,
+                                                                                                                      }
+                                                                                                                    : undefined,
+                                                                                                            }}
+                                                                                                            onClick={() =>
+                                                                                                                handleAddCourse(
+                                                                                                                    course._id,
+                                                                                                                    "Additional",
+                                                                                                                )
+                                                                                                            }
+                                                                                                        >
+                                                                                                            {course.isAdded
+                                                                                                                ? "✓ Added"
+                                                                                                                : "Add"}
+                                                                                                        </Button>
+                                                                                                    </span>
+                                                                                                </Tooltip>
+                                                                                            </Table.Td>
+                                                                                        </Table.Tr>
+                                                                                    );
+                                                                                },
+                                                                            )}
+                                                                        </Table.Tbody>
+                                                                    </Table>
+                                                                </Box>
 
-                            {filteredAdditionalCourses.length === 0 && (
-                                <Stack gap={4} py="xl" align="center">
-                                    <Text size="sm" fw={600}>{additionalSearch.trim()
-                                        ? "No matching courses" : "No eligible additional courses"}</Text>
-                                    <Text size="sm" c="#667085">
-                                        {additionalSearch.trim()
-                                            ? "Try another course name or code."
-                                            : "No additional courses are available for this student and term."}
-                                    </Text>
-                                </Stack>
-                            )}
-                        </>
-                    )}
-                </Stack>
-            </Tabs.Panel>
-        </Tabs>
-    </Stack>
-)}
+                                                                {filteredAdditionalCourses.length ===
+                                                                    0 && (
+                                                                    <Stack
+                                                                        gap={4}
+                                                                        py="xl"
+                                                                        align="center"
+                                                                    >
+                                                                        <Text size="sm" fw={600}>
+                                                                            {additionalSearch.trim()
+                                                                                ? "No matching courses"
+                                                                                : "No eligible additional courses"}
+                                                                        </Text>
+                                                                        <Text size="sm" c="#667085">
+                                                                            {additionalSearch.trim()
+                                                                                ? "Try another course name or code."
+                                                                                : "No additional courses are available for this student and term."}
+                                                                        </Text>
+                                                                    </Stack>
+                                                                )}
+                                                            </>
+                                                        )}
+                                                    </Stack>
+                                                </Tabs.Panel>
+                                            </Tabs>
+                                        </Stack>
+                                    )}
                                 </Stack>
                             </Paper>
                         </Grid.Col>
@@ -896,13 +1112,11 @@ export function AdvisingCourseSelectionPage({
                                 }}
                             >
                                 <Stack gap={12}>
-                                    <Group
-                                        justify="space-between"
-                                        align="center"
-                                        gap="sm"
-                                    >
+                                    <Group justify="space-between" align="center" gap="sm">
                                         <Group gap={8} align="baseline">
-                                            <Title order={4} fz={20} fw={600}>Selected courses</Title>
+                                            <Title order={4} fz={20} fw={600}>
+                                                Selected courses
+                                            </Title>
                                             {selectedCourses.length > 0 && (
                                                 <Text size="xs" c="#667085">
                                                     {selectedCourses.length} selected
@@ -937,7 +1151,11 @@ export function AdvisingCourseSelectionPage({
                                         }}
                                     >
                                         <Stack gap={4}>
-                                            <Text size="xs" fw={600} c={exceedsBase ? "orange.8" : "brand.8"}>
+                                            <Text
+                                                size="xs"
+                                                fw={600}
+                                                c={exceedsBase ? "orange.8" : "brand.8"}
+                                            >
                                                 Credit Allowance
                                             </Text>
                                             <Group gap={4} align="baseline">
@@ -966,7 +1184,8 @@ export function AdvisingCourseSelectionPage({
 
                                     {data.creditSummary.isOnProbation === true && (
                                         <Text size="xs" c="orange.8">
-                                            Probation · Allowance reduced by 25% and rounded up. No increases permitted.
+                                            Probation · Allowance reduced by 25% and rounded up. No
+                                            increases permitted.
                                         </Text>
                                     )}
 
@@ -1010,9 +1229,10 @@ export function AdvisingCourseSelectionPage({
                                                         columnGap: 16,
                                                         alignItems: "start",
                                                         padding: "12px 0",
-                                                        borderBottom: index < selectedCourses.length - 1
-                                                            ? "1px solid var(--mantine-color-gray-2)"
-                                                            : undefined,
+                                                        borderBottom:
+                                                            index < selectedCourses.length - 1
+                                                                ? "1px solid var(--mantine-color-gray-2)"
+                                                                : undefined,
                                                     }}
                                                 >
                                                     <Box style={{ minWidth: 0 }}>
@@ -1021,18 +1241,27 @@ export function AdvisingCourseSelectionPage({
                                                                 {course.courseCode}
                                                             </Text>
                                                             <Badge
-    size="sm"
-    variant="light"
-    color={course.category === "Mandatory" ? "brand" : "gray"}
-    radius="sm"
-    tt="none"
-    fw={500}
->
-    {course.category}
-</Badge>
+                                                                size="sm"
+                                                                variant="light"
+                                                                color={
+                                                                    course.category === "Mandatory"
+                                                                        ? "brand"
+                                                                        : "gray"
+                                                                }
+                                                                radius="sm"
+                                                                tt="none"
+                                                                fw={500}
+                                                            >
+                                                                {course.category}
+                                                            </Badge>
                                                         </Group>
-                                                        <Text size="sm" c="#667085" mt={3} lh={1.5}
-                                                          style={{ overflowWrap: "break-word" }}>
+                                                        <Text
+                                                            size="sm"
+                                                            c="#667085"
+                                                            mt={3}
+                                                            lh={1.5}
+                                                            style={{ overflowWrap: "break-word" }}
+                                                        >
                                                             {course.courseName}
                                                         </Text>
                                                     </Box>
@@ -1052,11 +1281,26 @@ export function AdvisingCourseSelectionPage({
                                                             style={{ whiteSpace: "nowrap" }}
                                                         >
                                                             {course.creditHours}
-                                                            <Text component="span" size="xs" c="#667085" fw={400}> hrs</Text>
+                                                            <Text
+                                                                component="span"
+                                                                size="xs"
+                                                                c="#667085"
+                                                                fw={400}
+                                                            >
+                                                                {" "}
+                                                                hrs
+                                                            </Text>
                                                         </Text>
                                                         {!isReadOnly && (
-                                                            <Tooltip label="Remove from draft" withArrow>
-                                                                <span style={{ display: "inline-flex" }}>
+                                                            <Tooltip
+                                                                label="Remove from draft"
+                                                                withArrow
+                                                            >
+                                                                <span
+                                                                    style={{
+                                                                        display: "inline-flex",
+                                                                    }}
+                                                                >
                                                                     <ActionIcon
                                                                         className="draft-remove-action"
                                                                         variant="subtle"
@@ -1065,13 +1309,17 @@ export function AdvisingCourseSelectionPage({
                                                                         radius="md"
                                                                         aria-label={`Remove ${course.courseCode} from draft`}
                                                                         disabled={savingDraft}
-                                                                        onClick={() => handleRemoveCourse(course.course)}
+                                                                        onClick={() =>
+                                                                            handleRemoveCourse(
+                                                                                course.course,
+                                                                            )
+                                                                        }
                                                                     >
                                                                         <IconX size={16} />
                                                                     </ActionIcon>
                                                                 </span>
                                                             </Tooltip>
-                                                            )}
+                                                        )}
                                                     </Box>
                                                 </Box>
                                             ))}
@@ -1080,68 +1328,77 @@ export function AdvisingCourseSelectionPage({
 
                                     <Divider />
 
-                                  
-{!isReadOnly && (
-    <Box aria-live="polite">
-        {additionalLoading ? (
-            <Text size="xs" c="#667085">
-                Checking mandatory courses…
-            </Text>
-        ) : additionalError || !courseOptions ? (
-            <Group justify="space-between" gap="xs">
-                <Text size="xs" c="red.7">
-                    Mandatory courses couldn’t be checked.
-                </Text>
-                <Button
-                    variant="subtle"
-                    color="red"
-                    size="compact-xs"
-                    onClick={() => setAdditionalAttempt((value) => value + 1)}
-                >
-                    Retry
-                </Button>
-            </Group>
-        ) : mandatoryOutstanding ? (
-            <Group
-                justify="space-between"
-                wrap="nowrap"
-                gap="xs"
-                px={12}
-                py={8}
-                style={{
-                    background: "#fff8eb",
-                    borderRadius: 10,
-                }}
-            >
-                <Group gap={7} wrap="nowrap">
-                    <IconAlertTriangle
-                        size={15}
-                        color="#9a6700"
-                        style={{ flexShrink: 0 }}
-                    />
-                    <Text size="xs" c="#795b22" lh={1.4}>
-                        {missingMandatoryCount} mandatory{" "}
-                        {missingMandatoryCount === 1 ? "course" : "courses"} remaining
-                    </Text>
-                </Group>
-
-               
-            </Group>
-        ) : null}
-    </Box>
-)}
+                                    {!isReadOnly && (
+                                        <Box aria-live="polite">
+                                            {additionalLoading ? (
+                                                <Text size="xs" c="#667085">
+                                                    Checking mandatory courses…
+                                                </Text>
+                                            ) : additionalError || !courseOptions ? (
+                                                <Group justify="space-between" gap="xs">
+                                                    <Text size="xs" c="red.7">
+                                                        Mandatory courses couldn’t be checked.
+                                                    </Text>
+                                                    <Button
+                                                        variant="subtle"
+                                                        color="red"
+                                                        size="compact-xs"
+                                                        onClick={() =>
+                                                            setAdditionalAttempt(
+                                                                (value) => value + 1,
+                                                            )
+                                                        }
+                                                    >
+                                                        Retry
+                                                    </Button>
+                                                </Group>
+                                            ) : mandatoryOutstanding ? (
+                                                <Group
+                                                    justify="space-between"
+                                                    wrap="nowrap"
+                                                    gap="xs"
+                                                    px={12}
+                                                    py={8}
+                                                    style={{
+                                                        background: "#fff8eb",
+                                                        borderRadius: 10,
+                                                    }}
+                                                >
+                                                    <Group gap={7} wrap="nowrap">
+                                                        <IconAlertTriangle
+                                                            size={15}
+                                                            color="#9a6700"
+                                                            style={{ flexShrink: 0 }}
+                                                        />
+                                                        <Text size="xs" c="#795b22" lh={1.4}>
+                                                            {missingMandatoryCount} mandatory{" "}
+                                                            {missingMandatoryCount === 1
+                                                                ? "course"
+                                                                : "courses"}{" "}
+                                                            remaining
+                                                        </Text>
+                                                    </Group>
+                                                </Group>
+                                            ) : null}
+                                        </Box>
+                                    )}
 
                                     <Text size="xs" c="#667085" role="status">
-                                        {hasUnsavedChanges ? "Unsaved changes" : formatSavedTime(data.schedule.updatedAt)}
+                                        {hasUnsavedChanges
+                                            ? "Unsaved changes"
+                                            : formatSavedTime(data.schedule.updatedAt)}
                                     </Text>
 
                                     {!isReadOnly && (
                                         <Stack gap={8}>
-                                            <Box style={{
-                                                display: "grid",
-                                                gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
-                                                gap: 10,
-                                            }}>
+                                            <Box
+                                                style={{
+                                                    display: "grid",
+                                                    gridTemplateColumns:
+                                                        "repeat(auto-fit, minmax(min(100%, 10rem), 1fr))",
+                                                    gap: 10,
+                                                }}
+                                            >
                                                 <Button
                                                     variant="default"
                                                     radius="md"
@@ -1149,7 +1406,9 @@ export function AdvisingCourseSelectionPage({
                                                     leftSection={<IconDeviceFloppy size={16} />}
                                                     loading={savingDraft}
                                                     disabled={!hasUnsavedChanges || savingDraft}
-                                                    onClick={() => { void handleSaveDraft(); }}
+                                                    onClick={() => {
+                                                        void handleSaveDraft();
+                                                    }}
                                                 >
                                                     Save draft
                                                 </Button>
@@ -1164,8 +1423,13 @@ export function AdvisingCourseSelectionPage({
                                                             color="brand"
                                                             radius="md"
                                                             size="sm"
-                                                            rightSection={<IconArrowRight size={16} />}
-                                                            disabled={slotsDisabledReason !== null || savingDraft}
+                                                            rightSection={
+                                                                <IconArrowRight size={16} />
+                                                            }
+                                                            disabled={
+                                                                slotsDisabledReason !== null ||
+                                                                savingDraft
+                                                            }
                                                             onClick={continueToSlots}
                                                         >
                                                             Continue to slots
@@ -1174,8 +1438,16 @@ export function AdvisingCourseSelectionPage({
                                                 </Tooltip>
                                             </Box>
 
-                                            {draftMessage && <Text size="sm" c="green.8" role="status">{draftMessage}</Text>}
-                                            {draftError && <Alert color="red" title="Draft could not be saved">{draftError}</Alert>}
+                                            {draftMessage && (
+                                                <Text size="sm" c="green.8" role="status">
+                                                    {draftMessage}
+                                                </Text>
+                                            )}
+                                            {draftError && (
+                                                <Alert color="red" title="Draft could not be saved">
+                                                    {draftError}
+                                                </Alert>
+                                            )}
                                         </Stack>
                                     )}
                                 </Stack>

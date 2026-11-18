@@ -1,6 +1,6 @@
-import { Avatar, Box, Button, Group, Text, Title } from "@mantine/core";
-import { IconArrowLeft, IconChevronRight } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { Avatar, Box, Group, Text } from "@mantine/core";
+import { IconChevronRight } from "@tabler/icons-react";
+import { BackNavigation } from "./BackNavigation.tsx";
 
 type Step = 1 | 2;
 
@@ -21,7 +21,6 @@ export function AdvisingScheduleWorkflowHeader({
     step: Step;
     backTo: string;
 }) {
-    const navigate = useNavigate();
     const name = studentName ?? "Advising student";
     const initials = name
         .trim()
@@ -38,19 +37,10 @@ export function AdvisingScheduleWorkflowHeader({
 
     return (
         <Box pb="md" style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}>
-            <Button
-                variant="subtle"
-                color="dark"
-                size="compact-sm"
-                px={0}
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate(backTo)}
-            >
-                Back
-            </Button>
-            <Title order={1} size="h2" mt={8}>
-                Create an advising schedule
-            </Title>
+            <BackNavigation
+                label={step === 1 ? "Student Details" : "Course Selection"}
+                to={backTo}
+            />
             <Group
                 justify="space-between"
                 mt="lg"

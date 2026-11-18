@@ -7,6 +7,8 @@ export interface ScheduleMeeting {
     courseName: string;
     sessionType: SessionType;
     groupNumber: number;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -71,6 +73,11 @@ export interface WeeklySchedule {
     week: ScheduleWeekDay[];
     daysOff: string[];
     meetings: ScheduleMeeting[];
+    registeredCourses?: Array<{
+        courseCode: string;
+        courseName: string;
+        creditHours: number;
+    }>;
     blockingIssues?: string[];
     missingSessions?: MissingSession[];
     requiredSessions?: RequiredSession[];

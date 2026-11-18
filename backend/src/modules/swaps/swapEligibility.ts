@@ -49,6 +49,8 @@ export interface GroupSession {
     courseName: string;
     sessionType: SessionType;
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: WeekDay;
     startTime: string;
     endTime: string;
@@ -79,6 +81,8 @@ export function resolveSession(input: {
         courseName,
         sessionType: toSessionType(slot.type),
         groupNumber: slot.groupNumber,
+        lectureGroupNumber: slot.lectureGroupNumber,
+        tutorialNumber: slot.tutorialNumber,
         day: slot.day as WeekDay,
         startTime: slot.startTime,
         endTime: slot.endTime,

@@ -1,7 +1,23 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-    ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, TextInput, Tooltip,
+    ActionIcon,
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Center,
+    Group,
+    Loader,
+    Modal,
+    NumberInput,
+    Paper,
+    ScrollArea,
+    Select,
+    Stack,
+    Switch,
+    Table,
+    Text,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
@@ -191,7 +207,13 @@ export function ScheduleTemplatesPage() {
         const groups = new Set<string>();
         offerings
             .filter((o) => isPublished(o) && offeringTermId(o) === draft.term)
-            .forEach((o) => o.slots.forEach((s: any) => groups.add(String(s.groupNumber))));
+            .forEach((o) =>
+                o.groups.forEach((group) =>
+                    group.tutorials.forEach((tutorial) =>
+                        groups.add(String(tutorial.tutorialNumber)),
+                    ),
+                ),
+            );
         if (draft.studyGroup) groups.add(draft.studyGroup);
         return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
     }, [offerings, draft.term, draft.studyGroup]);
@@ -211,7 +233,11 @@ export function ScheduleTemplatesPage() {
                 (!season ||
                     !c.offeringSeason ||
                     String(c.offeringSeason).toLowerCase().includes(season)) &&
-                o.slots.some((s: any) => s.groupNumber === draft.studyGroup)
+                o.groups.some((group) =>
+                    group.tutorials.some(
+                        (tutorial) => String(tutorial.tutorialNumber) === draft.studyGroup,
+                    ),
+                )
             );
         });
     }, [
@@ -296,9 +322,16 @@ export function ScheduleTemplatesPage() {
         if (!offeringId) return;
         const offering = offeringById.get(offeringId);
         if (!offering) return;
-        const newSlots = offering.slots
-            .filter((s: any) => s.groupNumber === draft.studyGroup)
-            .map((s) => ({ offeringId: offering._id, slotId: s.id }));
+        const selected = offering.groups.flatMap((group) =>
+            group.tutorials
+                .filter((tutorial) => String(tutorial.tutorialNumber) === draft.studyGroup)
+                .flatMap((tutorial) => [
+                    ...group.lectureSlots,
+                    ...tutorial.tutorialSlots,
+                    ...tutorial.labSlots,
+                ]),
+        );
+        const newSlots = selected.map((s) => ({ offeringId: offering._id, slotId: s.id }));
         setDraft((d) => ({ ...d, allocatedSlots: [...d.allocatedSlots, ...newSlots] }));
     }
 
@@ -788,7 +821,7 @@ export function ScheduleTemplatesPage() {
                             {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
                         </Text>
                     )}
-                     <Select
+                    <Select
                         label="Student"
                         placeholder={
                             loadingAssignableStudents
@@ -811,15 +844,17 @@ export function ScheduleTemplatesPage() {
                         disabled={loadingAssignableStudents || assignableStudents.length === 0}
                         data-autofocus
                     />
-                    
+
                     {assignError && (
                         <Alert color="red" style={{ whiteSpace: "pre-line" }}>
                             {assignError}
                         </Alert>
                     )}
-                 
+
                     <Group justify="flex-end" mt={8}>
-                        <Button variant="subtle" onClick={() => setAssignTemplate(null)}>Cancel</Button>
+                        <Button variant="subtle" onClick={() => setAssignTemplate(null)}>
+                            Cancel
+                        </Button>
                         <Button
                             loading={assignSaving}
                             disabled={!selectedStudentId || loadingAssignableStudents}

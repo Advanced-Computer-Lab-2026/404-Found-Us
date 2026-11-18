@@ -52,6 +52,8 @@ type FormSlot = {
     id: string;
     type: SlotType;
     groupNumber: string;
+    lectureGroupNumber: number;
+    tutorialNumber?: number;
     day: SlotDay;
     startTime: string;
     endTime: string;
@@ -72,11 +74,18 @@ function isEligibleMajor(major: string): boolean {
     return major === "MET" || major === "DMET";
 }
 
-function createSlot(type: SlotType, groupNumber: string): FormSlot {
+function createSlot(
+    type: SlotType,
+    groupNumber: string,
+    lectureGroupNumber: number,
+    tutorialNumber?: number,
+): FormSlot {
     return {
         id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
         type,
         groupNumber,
+        lectureGroupNumber,
+        ...(tutorialNumber ? { tutorialNumber } : {}),
         day: "Saturday",
         startTime: "",
         endTime: "",
@@ -194,6 +203,14 @@ export default function OfferingForm({
             id: slot.id,
             type: slot.type,
             groupNumber: slot.groupNumber,
+            lectureGroupNumber:
+                slot.lectureGroupNumber ??
+                (slot.tutorialNumber
+                    ? Math.floor((slot.tutorialNumber - 1) / 8) + 1
+                    : Number(slot.groupNumber) || 1),
+            tutorialNumber:
+                slot.tutorialNumber ??
+                (slot.type === "Lecture" ? undefined : Number(slot.groupNumber) || 1),
             day: slot.day,
             startTime: slot.startTime,
             endTime: slot.endTime,
@@ -349,40 +366,54 @@ export default function OfferingForm({
             return;
         }
 
-        const groupNumber = String(newGroupNumber).trim();
+        const requestedTutorials = Number(newGroupNumber);
 
-        if (!groupNumber || !/^\d+$/.test(groupNumber) || Number(groupNumber) < 1) {
-            setGroupNumberError("Enter a positive group number.");
-            return;
-        }
-
-        const groupAlreadyExists = slots.some((slot) => slot.groupNumber === groupNumber);
-
-        if (groupAlreadyExists) {
-            setGroupNumberError(`Group ${groupNumber} already has slots. Choose another number.`);
+        if (!Number.isInteger(requestedTutorials) || requestedTutorials < 1) {
+            setGroupNumberError("Enter a positive number of tutorials.");
             return;
         }
 
         const lectureCount = getSlotCount(selectedCourse.lectureHours);
-        const tutorialCount = getTutorialSlotCount(selectedCourse);
+        const tutorialSessionCount = getTutorialSlotCount(selectedCourse);
         const labCount = getSlotCount(selectedCourse.labHours);
+        const groupCount = Math.ceil(requestedTutorials / 8);
 
-        const totalSlots = lectureCount + tutorialCount + labCount;
+        const totalSlots =
+            groupCount * lectureCount + requestedTutorials * (tutorialSessionCount + labCount);
 
         if (totalSlots === 0) {
             setGroupNumberError("This course has no configured lecture, tutorial, or lab hours.");
             return;
         }
 
-        const generatedSlots: FormSlot[] = [
-            ...Array.from({ length: lectureCount }, () => createSlot("Lecture", groupNumber)),
-            ...Array.from({ length: tutorialCount }, () => createSlot("Tutorial", groupNumber)),
-            ...Array.from({ length: labCount }, () => createSlot("Lab", groupNumber)),
-        ];
+        const generatedSlots: FormSlot[] = [];
+        for (let groupNumber = 1; groupNumber <= groupCount; groupNumber += 1) {
+            generatedSlots.push(
+                ...Array.from({ length: lectureCount }, () =>
+                    createSlot("Lecture", String(groupNumber), groupNumber),
+                ),
+            );
+        }
+        for (let tutorialNumber = 1; tutorialNumber <= requestedTutorials; tutorialNumber += 1) {
+            const lectureGroupNumber = Math.floor((tutorialNumber - 1) / 8) + 1;
+            generatedSlots.push(
+                ...Array.from({ length: tutorialSessionCount }, () =>
+                    createSlot(
+                        "Tutorial",
+                        String(tutorialNumber),
+                        lectureGroupNumber,
+                        tutorialNumber,
+                    ),
+                ),
+                ...Array.from({ length: labCount }, () =>
+                    createSlot("Lab", String(tutorialNumber), lectureGroupNumber, tutorialNumber),
+                ),
+            );
+        }
 
         setGeneratingSlots(true);
 
-        setSlots((current) => [...current, ...generatedSlots]);
+        setSlots(generatedSlots);
         setSlotsError(null);
 
         setGeneratingSlots(false);
@@ -521,12 +552,44 @@ export default function OfferingForm({
 
         if (!isValid) return;
 
+        const groupNumbers = [...new Set(slots.map((slot) => slot.lectureGroupNumber))].sort(
+            (a, b) => a - b,
+        );
+        const groups = groupNumbers.map((lectureGroupNumber) => ({
+            id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
+            groupNumber: lectureGroupNumber,
+            lectureSlots: slots.filter(
+                (slot) => slot.type === "Lecture" && slot.lectureGroupNumber === lectureGroupNumber,
+            ),
+            tutorials: [
+                ...new Set(
+                    slots
+                        .filter(
+                            (slot) =>
+                                slot.lectureGroupNumber === lectureGroupNumber &&
+                                slot.tutorialNumber,
+                        )
+                        .map((slot) => slot.tutorialNumber!),
+                ),
+            ].map((tutorialNumber) => ({
+                id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
+                tutorialNumber,
+                tutorialSlots: slots.filter(
+                    (slot) => slot.type === "Tutorial" && slot.tutorialNumber === tutorialNumber,
+                ),
+                labSlots: slots.filter(
+                    (slot) => slot.type === "Lab" && slot.tutorialNumber === tutorialNumber,
+                ),
+            })),
+        }));
+
         const data: OfferingFormData = {
             course,
             term,
             assignedInstructors,
             eligibleGroups,
             isPublished,
+            groups,
             slots: slots.map((slot) => ({ ...slot })),
         };
 
@@ -578,9 +641,9 @@ export default function OfferingForm({
                                 label="Course"
                                 required
                                 value={
-                                    (selectedCourse
+                                    selectedCourse
                                         ? `${selectedCourse.courseCode} — ${selectedCourse.courseName}`
-                                        : lockedCourseLabel ?? "Loading course…")
+                                        : (lockedCourseLabel ?? "Loading course…")
                                 }
                                 disabled
                             />
@@ -730,8 +793,7 @@ export default function OfferingForm({
                             Slots
                         </Text>
                         <Text size="sm" c="dimmed" mt={2}>
-                            Add a group to automatically generate its required lecture, tutorial,
-                            and lab slots.
+                            Generate lecture groups of up to eight tutorials, with shared lectures.
                         </Text>
                     </Box>
 
@@ -742,7 +804,7 @@ export default function OfferingForm({
                             onClick={openAddSlotModal}
                             disabled={isLoading || !!optionsError}
                         >
-                            Add Slot(s)
+                            Generate Structure
                         </Button>
                     </Group>
                 </Group>
@@ -757,8 +819,7 @@ export default function OfferingForm({
             {slots.length === 0 ? (
                 <Paper withBorder radius="md" p="lg">
                     <Text size="sm" c="dimmed" ta="center">
-                        No slots have been added. Click Add Slot(s) to choose a group number and
-                        generate its slots.
+                        No sessions have been added. Generate the tutorial structure first.
                     </Text>
                 </Paper>
             ) : (
@@ -777,7 +838,9 @@ export default function OfferingForm({
                             <Stack gap="md">
                                 <Group>
                                     <Text fw={600}>
-                                        {slot.type} — Group {slot.groupNumber}
+                                        {slot.type === "Lecture"
+                                            ? `Lecture — Group ${slot.lectureGroupNumber}`
+                                            : `${slot.type} — Tutorial ${slot.tutorialNumber} (Group ${slot.lectureGroupNumber})`}
                                     </Text>
                                 </Group>
 
@@ -798,7 +861,7 @@ export default function OfferingForm({
                                     <Select
                                         label="Slot"
                                         placeholder="Select 1 to 5"
-                                        data={ADVISING_SCHEDULE_SLOTS.map((time, slotIndex) => ({
+                                        data={ADVISING_SCHEDULE_SLOTS.map((_time, slotIndex) => ({
                                             value: String(slotIndex + 1),
                                             label: String(slotIndex + 1),
                                         }))}
@@ -954,19 +1017,19 @@ export default function OfferingForm({
             <Modal
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
-                title="Add Group Slots"
+                title="Generate Tutorial Structure"
                 centered
             >
                 <Stack gap="md">
                     <Text size="sm" c="dimmed">
                         {selectedCourse
-                            ? `Choose a group number for ${selectedCourse.courseCode}. The required lecture, tutorial, and lab slots will be generated automatically.`
+                            ? `Enter the total tutorials for ${selectedCourse.courseCode}. One shared lecture group is generated for every eight tutorials.`
                             : "Select a course first."}
                     </Text>
 
                     <NumberInput
-                        label="Group Number"
-                        placeholder="e.g. 1"
+                        label="Number of Tutorials"
+                        placeholder="e.g. 25"
                         min={1}
                         allowDecimal={false}
                         allowNegative={false}
@@ -982,13 +1045,16 @@ export default function OfferingForm({
                     {selectedCourse && (
                         <Paper withBorder radius="md" p="sm">
                             <Text size="sm" fw={600} mb="xs">
-                                Slots to generate
+                                Sessions generated
                             </Text>
                             <Text size="sm">
                                 Lectures: {getSlotCount(selectedCourse.lectureHours)}
                             </Text>
 
-                            <Text size="sm">Tutorials: {getTutorialSlotCount(selectedCourse)}</Text>
+                            <Text size="sm">
+                                Tutorial sessions per tutorial:{" "}
+                                {getTutorialSlotCount(selectedCourse)}
+                            </Text>
 
                             <Text size="sm">Labs: {getSlotCount(selectedCourse.labHours)}</Text>
                         </Paper>
