@@ -17,6 +17,7 @@ import {
     Stack,
     Text,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
@@ -591,11 +592,15 @@ export function GraduationPlanPage() {
         viewingSubmitted && user?.role === "Coordinator" && saved?.status === "submitted";
     const exitExam = data?.exitExam;
     const exitExamRequest = exitExam?.request ?? null;
-    // A new request only while none is waiting or already approved.
-    const canRequestExitExam =
-        !!exitExam?.eligibility.eligible &&
+    // Req 108: the button shows whenever the student has exactly one failed
+    // course (the only case an exit exam is for) and no request is waiting or
+    // approved. It works only when that course cannot be placed; otherwise it
+    // is disabled and says why.
+    const showExitExamButton =
+        !!exitExam?.eligibility.course &&
         exitExamRequest?.status !== "pending" &&
         exitExamRequest?.status !== "approved";
+    const canRequestExitExam = showExitExamButton && !!exitExam?.eligibility.eligible;
     const review = saved?.lastReview ?? null;
 
     // Anything past a draft (submitted, and later decided) is read-only.
@@ -779,16 +784,27 @@ export function GraduationPlanPage() {
                                     >
                                         Submit plan
                                     </Button>
-                                    {canRequestExitExam && (
-                                        <Button
-                                            variant="light"
-                                            color="orange"
-                                            leftSection={<IconCertificate size={18} />}
-                                            disabled={busy}
-                                            onClick={() => setExitExamOpened(true)}
+                                    {showExitExamButton && (
+                                        <Tooltip
+                                            label={`Not available: ${exitExam?.eligibility.reason ?? ""}`}
+                                            disabled={canRequestExitExam}
+                                            multiline
+                                            w={320}
+                                            withArrow
                                         >
-                                            Request exit exam
-                                        </Button>
+                                            {/* A span, so the tooltip still shows on a disabled button. */}
+                                            <span>
+                                                <Button
+                                                    variant="light"
+                                                    color="orange"
+                                                    leftSection={<IconCertificate size={18} />}
+                                                    disabled={busy || !canRequestExitExam}
+                                                    onClick={() => setExitExamOpened(true)}
+                                                >
+                                                    Request exit exam
+                                                </Button>
+                                            </span>
+                                        </Tooltip>
                                     )}
                                 </Group>
                             )}

@@ -4,8 +4,16 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "../users/User.js";
 import { ExitExamRequest, EXIT_EXAM_REQUEST_STATUSES } from "./ExitExamRequest.js";
 import { GraduationPlan } from "./GraduationPlan.js";
-import { PlanningRefusal, loadPlanningContext } from "./graduationPlanData.js";
-import { courseIdFor, evaluateExitExamEligibility } from "./exitExam.service.js";
+import {
+    GRADUATION_PLAN_SEMESTER,
+    PlanningRefusal,
+    loadPlanningContext,
+} from "./graduationPlanData.js";
+import {
+    courseIdFor,
+    evaluateExitExamEligibility,
+    latestExitExamRequest,
+} from "./exitExam.service.js";
 
 export const exitExamRouter = Router();
 const PENDING_REQUEST_TYPE = "Exit Exam";
@@ -229,6 +237,62 @@ exitExamRouter.get("/", requireAuth, async (req, res, next) => {
         );
         res.json({ items });
     } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * GET /api/exit-exam-requests/eligibility
+ *
+ * Req 108: the Advisor's 8th-semester students and whether each one can get an
+ * exit exam now, with the reason when not: it is only for exactly one
+ * remaining failed course that cannot be placed in the next Winter, Spring or
+ * Summer term, and not while a request is pending or approved.
+ */
+exitExamRouter.get("/eligibility", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor") {
+            res.status(403).json({ error: "Only advisors can request an exit exam." });
+            return;
+        }
+        const advisorId = req.user._id;
+        const students = await User.find({
+            role: "Advising Student",
+            "student.assignedAdvisorId": advisorId,
+            "student.currentSemester": GRADUATION_PLAN_SEMESTER,
+        }).sort({ fullName: 1 });
+
+        const items = [];
+        for (const student of students) {
+            const context = await loadPlanningContext(student.student!.studentId, advisorId);
+            const eligibility = evaluateExitExamEligibility(context);
+            const latest = await latestExitExamRequest(student._id, advisorId);
+            const blocking = latest && (latest.status === "pending" || latest.status === "approved");
+            items.push({
+                studentId: student.student!.studentId,
+                fullName: student.fullName,
+                failedCourses: context.input.remaining.length,
+                canRequest: eligibility.eligible && !blocking,
+                reason: blocking
+                    ? latest.status === "pending"
+                        ? `A request for ${latest.courseCode} is already awaiting the coordinator.`
+                        : `${latest.courseCode} already has an approved exit exam.`
+                    : eligibility.reason,
+                course: eligibility.course
+                    ? {
+                          courseCode: eligibility.course.courseCode,
+                          courseName: eligibility.course.courseName,
+                          creditHours: eligibility.course.creditHours,
+                      }
+                    : null,
+                request: latest
+                    ? { id: latest._id.toString(), status: latest.status, courseCode: latest.courseCode }
+                    : null,
+            });
+        }
+        res.json({ items });
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
         next(error);
     }
 });

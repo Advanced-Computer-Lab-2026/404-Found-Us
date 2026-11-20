@@ -25,6 +25,22 @@ export interface ExitExamRequest {
     updatedAt: string;
 }
 
+/** Req 108: one of the Advisor's 8th-semester students and whether an exit exam can be requested. */
+export interface ExitExamEligibility {
+    studentId: string;
+    fullName: string;
+    failedCourses: number;
+    canRequest: boolean;
+    /** Why the course cannot be placed, or why no request can be made now. */
+    reason: string;
+    course: { courseCode: string; courseName: string; creditHours: number } | null;
+    request: { id: string; status: ExitExamStatus; courseCode: string } | null;
+}
+
+export function getExitExamEligibility() {
+    return apiRequest<{ items: ExitExamEligibility[] }>("/exit-exam-requests/eligibility");
+}
+
 export function requestExitExam(studentId: string, justification: string) {
     return apiRequest<ExitExamRequest>(
         `/exit-exam-requests/students/${encodeURIComponent(studentId)}`,

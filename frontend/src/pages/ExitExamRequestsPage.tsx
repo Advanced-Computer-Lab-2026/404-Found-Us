@@ -13,7 +13,8 @@ import {
     Table,
     Text,
 } from "@mantine/core";
-import { IconEye } from "@tabler/icons-react";
+import { IconCertificate, IconEye } from "@tabler/icons-react";
+import { RequestExitExamModal } from "../components/RequestExitExamModal.tsx";
 import { ApiError } from "../api/client.ts";
 import {
     listExitExamRequests,
@@ -46,6 +47,9 @@ export function ExitExamRequestsPage() {
     const [items, setItems] = useState<ExitExamRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    // Req 108: the Advisor starts a request from here too, not only from a plan.
+    const [requesting, setRequesting] = useState(false);
+    const [notice, setNotice] = useState<string | null>(null);
 
     const load = useCallback(
         async (showLoader = true) => {
@@ -106,12 +110,38 @@ export function ExitExamRequestsPage() {
                             setParams(next, { replace: true });
                         }}
                     />
-                    <Text fz={14} c="dimmed" role="status">
-                        {items.length} matching requests
-                    </Text>
+                    <Group gap={16}>
+                        <Text fz={14} c="dimmed" role="status">
+                            {items.length} matching requests
+                        </Text>
+                        {advisor && (
+                            <Button
+                                color="orange"
+                                leftSection={<IconCertificate size={18} />}
+                                onClick={() => setRequesting(true)}
+                            >
+                                Request exit exam
+                            </Button>
+                        )}
+                    </Group>
                 </Group>
             </Paper>
+            {notice && (
+                <Alert color="green" withCloseButton closeButtonLabel="Dismiss" onClose={() => setNotice(null)}>
+                    {notice}
+                </Alert>
+            )}
             {error && <Alert color="red">{error}</Alert>}
+            {advisor && requesting && (
+                <RequestExitExamModal
+                    opened={requesting}
+                    onClose={() => setRequesting(false)}
+                    onRequested={() => {
+                        setNotice("Exit-exam request sent to the coordinator.");
+                        void load();
+                    }}
+                />
+            )}
             {loading ? (
                 <Center py={60}>
                     <Loader color="brand" />
@@ -124,7 +154,7 @@ export function ExitExamRequestsPage() {
                     <Text fz={14} c="dimmed" ta="center" mt={4}>
                         {coordinator
                             ? "New Advisor requests will appear here automatically."
-                            : "Eligible requests can be started from a student's graduation plan."}
+                            : "Use Request exit exam above, or start one from a student's graduation plan."}
                     </Text>
                 </Paper>
             ) : (

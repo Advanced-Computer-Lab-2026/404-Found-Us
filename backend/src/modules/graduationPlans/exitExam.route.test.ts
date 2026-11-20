@@ -137,6 +137,27 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
     });
 
     describe("requesting an exit exam (Req 108)", () => {
+        it("lists the advisor's students with whether each can get an exit exam", async () => {
+            const advisor = await login("exam.advisor@guc.edu.eg");
+            const res = await advisor.get(`${base}/eligibility`);
+            expect(res.status).toBe(200);
+            const byId = Object.fromEntries(
+                res.body.items.map((item: { studentId: string }) => [item.studentId, item]),
+            );
+            expect(byId[ELIGIBLE_ID]).toMatchObject({
+                canRequest: true,
+                failedCourses: 1,
+                course: { courseCode: "STUCK 701" },
+                request: null,
+            });
+            expect(byId[PLACEABLE_ID]).toMatchObject({ canRequest: false, failedCourses: 1 });
+            expect(byId[PLACEABLE_ID].reason).toMatch(/can be repeated/);
+            expect(byId[TWO_FAILED_ID]).toMatchObject({ canRequest: false, failedCourses: 2, course: null });
+
+            const coordinator = await login("exam.coordinator@guc.edu.eg");
+            expect((await coordinator.get(`${base}/eligibility`)).status).toBe(403);
+        });
+
         it("tells the plan page whether a request is possible and why", async () => {
             const advisor = await login("exam.advisor@guc.edu.eg");
 
@@ -190,6 +211,17 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
 
             const again = await advisor.post(`${base}/students/${ELIGIBLE_ID}`).send({ justification: JUSTIFICATION });
             expect(again.status).toBe(409);
+
+            // The list no longer offers a second request while this one waits.
+            const items = (await advisor.get(`${base}/eligibility`)).body.items as {
+                studentId: string;
+                canRequest: boolean;
+                reason: string;
+                request: { status: string } | null;
+            }[];
+            const eligible = items.find((item) => item.studentId === ELIGIBLE_ID)!;
+            expect(eligible).toMatchObject({ canRequest: false, request: { status: "pending" } });
+            expect(eligible.reason).toMatch(/already awaiting the coordinator/);
         });
 
         it("cannot be used to submit while still pending (Req 107)", async () => {
