@@ -3,6 +3,7 @@ import { apiRequest } from "./client.ts";
 export type SessionType = "lecture" | "tutorial" | "lab";
 
 export interface ScheduleMeeting {
+    sourceIndex?: number;
     courseCode: string;
     courseName: string;
     sessionType: SessionType;
@@ -49,6 +50,8 @@ export interface ScheduleRevisionComment {
 }
 
 export interface WeeklySchedule {
+    bachelorProjects?: {courseCode:string;courseName:string;creditHours:number;season:string;instructors:{fullName:string;email:string}[];arrangement:string}[];
+    projectOnly?: boolean;
     student: {
         studentId?: string;
         fullName: string;
@@ -113,6 +116,12 @@ export function getStudentSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`);
 }
 
+export function continueCourseDraftToSlots(studentId: string, termId: string): Promise<WeeklySchedule> {
+    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/from-course-draft`, {
+        method: "POST", body: { termId },
+    });
+}
+
 export function createAdvisingSchedule(studentId: string): Promise<WeeklySchedule> {
     return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}`, { method: "POST" });
 }
@@ -141,10 +150,6 @@ export function addScheduleCourse(studentId: string, courseCode: string): Promis
     });
 }
 
-export function acceptMySchedule(): Promise<WeeklySchedule> {
-    return apiRequest("/schedules/me/accept", { method: "POST" });
-}
-
 export function requestScheduleChange(comment: string): Promise<{
     message: string;
     status: "draft";
@@ -153,12 +158,6 @@ export function requestScheduleChange(comment: string): Promise<{
     return apiRequest("/schedules/me/change-request", {
         method: "POST",
         body: { comment },
-    });
-}
-
-export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {
-    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/ready-for-review`, {
-        method: "PATCH",
     });
 }
 

@@ -16,7 +16,7 @@ import {
 } from "./graduationPlanner.js";
 
 // Graduation plans are made in the student's 8th semester.
-const GRADUATION_PLAN_SEMESTER = 8;
+export const GRADUATION_PLAN_SEMESTER = 8;
 
 /**
  * Course.faculty says which curriculum a course belongs to. "Common" courses
@@ -186,15 +186,11 @@ export async function loadPlanningContext(
         const offered = term ? offeredCodesByTerm.get(term._id.toString()) : undefined;
 
         // Each term gets the allowance of the semester the student is in then,
-        // and never less than that semester's own regular load.
+        // and never less than that semester's own regular load (the column's
+        // "28 / 28 h" already shows it, so there is no separate notice).
         const { limit: allowance, gpaMissing: missing } = creditLimit(student, slot.semester);
         gpaMissing ||= missing;
         const limit = Math.max(allowance, fixedCredits);
-        if (fixedCredits > allowance) {
-            notes.push(
-                `Semester ${slot.semester}'s regular courses add up to ${fixedCredits} credit hours, above the ${allowance}-hour allowance, so its limit is ${fixedCredits}.`,
-            );
-        }
 
         return {
             key: termKey(slot.season, slot.academicYear),

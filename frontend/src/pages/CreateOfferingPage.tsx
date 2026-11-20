@@ -17,6 +17,10 @@ import {
     type CourseOffering,
 } from "../api/offerings";
 import { getCourse } from "../api/courses";
+    IconAlertCircle,
+} from "@tabler/icons-react";
+import { BackNavigation } from "../components/BackNavigation.tsx";
+import { createOffering, type CourseOffering } from "../api/offerings";
 import OfferingForm from "../components/offerings/OfferingForm";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;

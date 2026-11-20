@@ -1,3 +1,4 @@
+
 import { API_BASE_URL, ApiError, apiRequest } from "./client.ts";
 
 export interface AssignedAdvisor {
@@ -16,13 +17,40 @@ export interface AdvisingStudent {
     lastUpdated: string;
 }
 
+// Req 59: Credit-hour allowance returned by the backend
+export interface CreditAllowance {
+    standardHours: number;
+    allowedHours: number;
+    isOnProbation: boolean;
+}
+export interface BachelorProjectEligibility {
+    eligible: boolean;
+    completedRequiredCourses: boolean;
+    englishCoursesCompleted: boolean;
+    unresolvedFailedCourses: number;
+    missingCourses: string[];
+    missingEnglishCourses: string[];
+    reason: string;
+}
+
 export interface AdvisingStudentDetails extends AdvisingStudent {
     major: "CS" | "DMET";
     currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
     advisingReasons: string[];
     pendingRequestTypes: string[];
+
+    // Req 59: Credit-hour allowance
+    creditAllowance: CreditAllowance | null;
+    creditAllowanceError: string | null;
+
+    // Req 59: Schedule status
+    scheduleStatus: string;
+
+    // Req 59: Bachelor Project Eligibility
+    bachelorProjectEligibility: BachelorProjectEligibility;
 }
+
 
 export interface AdvisingStudentFilters {
     search?: string;
@@ -70,6 +98,7 @@ export function getAdvisingStudents(
 export function getAdvisingStudent(studentId: string): Promise<AdvisingStudentDetails> {
     return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}`);
 }
+
 export interface Advisor {
     id: string;
     fullName: string;
@@ -98,6 +127,7 @@ export function getAdvisingStudentPreferences(
 ): Promise<SchedulingPreferences | null> {
     return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`);
 }
+
 export interface MandatoryCourseCandidate {
     courseId: string;
     courseCode: string;
@@ -167,6 +197,17 @@ export interface AdvisingStudentAcademicHistory {
     completedCourses: AcademicHistoryCompletedCourse[];
     currentCourses: AcademicHistoryCurrentCourse[];
     remainingCourses: AcademicHistoryRemainingCourse[];
+    // Failed or unattended and not passed since
+    failedCourses: AcademicHistoryFailedCourse[];
+}
+
+export interface AcademicHistoryFailedCourse {
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    termName: string | null;
+    grade: string | null;
+    status: "failed" | "unattended";
 }
 
 // Req 54: completed, current, and remaining courses for an advising student

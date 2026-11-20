@@ -1,3 +1,4 @@
+import { CourseOffering } from "../offerings/CourseOffering.js";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
 import request, { type Response } from "supertest";
 
@@ -266,6 +267,11 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
                 status: "current",
             },
         ]);
+
+        for (const course of [databaseCourse, mathCourse]) {
+            await CourseOffering.create({course: course._id,term:currentTerm._id,
+                isPublished:true,eligibleGroups:[["CS",4]],slots:[]});
+        }
 
         // Student Two intentionally has NO preferences
         // (covers the "no preferences submitted" case).
@@ -1168,13 +1174,15 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
         expect(res.body).toHaveLength(2);
 
         // Sorted by course code
-        expect(res.body[0]).toEqual({
+        expect(res.body[0]).toMatchObject({
+            courseId: expect.any(String),
             courseCode: "CSEN 501",
             courseName: "Database I",
             creditHours: 6,
             status: "failed",
         });
-        expect(res.body[1]).toEqual({
+        expect(res.body[1]).toMatchObject({
+            courseId: expect.any(String),
             courseCode: "MATH 501",
             courseName: "Mathematics V",
             creditHours: 6,
@@ -1473,6 +1481,20 @@ it("allows an advisor to request removal of a mandatory course", async () => {
             prerequisites: ["CSEN 601"],
             offeringSeason: "Spring",
         });
+
+        // Failed or unattended and not passed since; CSEN 503 was failed then passed.
+        expect(
+            res.body.failedCourses.map(
+                (course: { courseCode: string; status: string; grade: string | null }) => [
+                    course.courseCode,
+                    course.status,
+                    course.grade,
+                ],
+            ),
+        ).toEqual([
+            ["CSEN 501", "failed", "F"],
+            ["MATH 501", "unattended", null],
+        ]);
     });
 
     it("allows an advising student to view their own academic history", async () => {

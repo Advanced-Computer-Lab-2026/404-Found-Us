@@ -3,6 +3,7 @@ import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validate } from "../../middleware/validate.js";
 import { WalletTransaction } from "./WalletTransaction.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 
 export const walletRouter = Router();
 
@@ -34,8 +35,16 @@ walletRouter.get(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            if (viewer.role !== "Advising Student" || !viewer.student) {
-                res.status(403).json({ error: "Only advising students can view a wallet" });
+            const normalBachelor =
+                viewer.role === "Normal Student" &&
+                (await ExtraHoursRequest.exists({
+                    student: viewer._id,
+                    normalScheduleTemplate: { $exists: true },
+                }));
+            if ((viewer.role !== "Advising Student" && !normalBachelor) || !viewer.student) {
+                res.status(403).json({
+                    error: "Wallet access requires an advising account or normal-student bachelor-course charges",
+                });
                 return;
             }
 

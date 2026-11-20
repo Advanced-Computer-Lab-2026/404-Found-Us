@@ -65,10 +65,24 @@ export interface PlanStudent {
 }
 
 /** The advisor's stored plan: a private draft, or submitted and read-only. */
+/** Req 113: a Coordinator's decision and response note. */
+export interface PlanReview {
+    outcome: "accepted" | "rejected";
+    note: string;
+    reviewerName: string;
+    reviewedAt: string;
+}
+
+/**
+ * The advisor's stored plan: a private draft (also what a rejected plan
+ * becomes), submitted and awaiting a decision, or accepted.
+ */
 export interface SavedPlan {
-    status: "draft" | "submitted";
+    status: "draft" | "submitted" | "accepted";
     savedAt: string;
     submittedAt: string | null;
+    /** The latest decision, if there has been one. */
+    lastReview?: PlanReview | null;
 }
 
 export interface GraduationPlanResponse {
@@ -80,6 +94,120 @@ export interface GraduationPlanResponse {
 export interface Placement {
     courseCode: string;
     termKey: string | null;
+}
+
+/**
+ * Badge text and color for a stored plan, everywhere it is shown. A draft the
+ * Coordinator rejected reads "Returned" so the Advisor knows to fix it.
+ */
+export function planStatusBadge(saved: Pick<SavedPlan, "status" | "lastReview">): {
+    label: string;
+    color: string;
+} {
+    switch (saved.status) {
+        case "draft":
+            return saved.lastReview?.outcome === "rejected"
+                ? { label: "Returned", color: "red" }
+                : { label: "Draft", color: "orange" };
+        case "submitted":
+            return { label: "Awaiting decision", color: "brand" };
+        case "accepted":
+            return { label: "Accepted", color: "green" };
+        default:
+            return { label: String(saved.status), color: "gray" };
+    }
+}
+
+/** Req 111: the statuses a submitted plan can have. */
+export const SUBMITTED_PLAN_STATUS_OPTIONS = [
+    { value: "submitted", label: "Awaiting decision" },
+    { value: "accepted", label: "Accepted" },
+];
+
+export interface PlanPerson {
+    id: string;
+    fullName: string;
+    email: string;
+}
+
+/** Req 110: a submitted plan in the Advisor's or Coordinator's list. */
+export interface SubmittedPlanSummary {
+    id: string;
+    status: SavedPlan["status"];
+    submittedAt: string | null;
+    student: (PlanStudent & { email: string }) | null;
+    advisor: PlanPerson | null;
+    failedCourses: number | null;
+    failedCredits: number | null;
+    lastReview: PlanReview | null;
+}
+
+/** Req 111-112: every field is optional; dates are ISO strings, both ends included. */
+export interface SubmittedPlanFilters {
+    status?: string;
+    advisor?: string;
+    from?: string;
+    to?: string;
+    search?: string;
+}
+
+/** Req 110: one submitted plan, exactly as it was submitted. */
+export interface SubmittedPlanResponse {
+    id: string;
+    student: PlanStudent | null;
+    advisor: PlanPerson | null;
+    saved: SavedPlan;
+    plan: GraduationPlan;
+}
+
+/** Advisors get the plans they submitted; Coordinators get every submitted plan. */
+export function getSubmittedGraduationPlans(
+    filters: SubmittedPlanFilters = {},
+): Promise<SubmittedPlanSummary[]> {
+    const params = new URLSearchParams();
+    for (const [key, value] of Object.entries(filters)) {
+        if (value) params.set(key, value);
+    }
+    const query = params.toString();
+    return apiRequest(`/graduation-plans/submitted${query ? `?${query}` : ""}`);
+}
+
+function submittedPath(planId: string): string {
+    return `/graduation-plans/submitted/${encodeURIComponent(planId)}`;
+}
+
+export function getSubmittedGraduationPlan(planId: string): Promise<SubmittedPlanResponse> {
+    return apiRequest(submittedPath(planId));
+}
+
+/** Req 113: the student can complete the remaining requirements within one year. */
+export function acceptGraduationPlan(
+    planId: string,
+    note: string,
+): Promise<{ id: string; saved: SavedPlan }> {
+    return apiRequest(`${submittedPath(planId)}/accept`, { method: "POST", body: { note } });
+}
+
+/** Req 113: back to its Advisor as a private draft to correct and resubmit. */
+export function rejectGraduationPlan(
+    planId: string,
+    note: string,
+): Promise<{ id: string; saved: SavedPlan }> {
+    return apiRequest(`${submittedPath(planId)}/reject`, { method: "POST", body: { note } });
+}
+
+/** One of the advisor's 8th-semester students, as listed on the Graduation plans page. */
+export interface PlanListStudent {
+    studentId: string;
+    fullName: string;
+    email: string;
+    major: string;
+    currentSemester: number;
+    saved: SavedPlan | null;
+}
+
+export function getGraduationPlanStudents(): Promise<PlanListStudent[]> {
+    return apiRequest("/graduation-plans/students");
 }
 
 function path(studentId: string): string {

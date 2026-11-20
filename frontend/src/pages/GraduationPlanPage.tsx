@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
     Alert,
@@ -10,18 +10,22 @@ import {
     Loader,
     Menu,
     Modal,
-    Notification,
+    Pagination,
     Paper,
     Progress,
     SimpleGrid,
     Stack,
     Text,
+    Textarea,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
+    IconArrowBackUp,
     IconArrowsExchange,
+    IconCheck,
     IconChevronLeft,
     IconLock,
+    IconMessage,
     IconRefresh,
     IconSend,
     IconTrash,
@@ -31,26 +35,46 @@ import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
     deleteGraduationPlan,
+    acceptGraduationPlan,
     getGraduationPlan,
+    getSubmittedGraduationPlan,
+    rejectGraduationPlan,
     placementsOf,
+    planStatusBadge,
     previewGraduationPlan,
     saveGraduationPlan,
     submitGraduationPlan,
-    type GraduationPlan,
     type GraduationPlanResponse,
+    type PlanPerson,
+    type PlanStudent,
     type SavedPlan,
     type PlanTerm,
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
 
-// Long enough to read a few warnings; each one can still be closed sooner.
-const TOAST_MS = 15000;
+/*
+ * Term columns page their courses so the whole plan fits the window, like
+ * the students list. Course rows have a fixed height, so the number that fit
+ * is known before they render.
+ */
+const COURSE_ROW = 64;
+// A column's padding, title, year, credit bar and pager around its course rows.
+const COLUMN_CHROME = 178;
+// Space kept under the plan for the page margin.
+const PAGE_BOTTOM = 24;
+// Gap between the term columns and the "Not assigned" panel (the Stack's gap).
+const SECTION_GAP = 20;
+const MIN_ROWS = 3;
 
-interface Toast {
-    id: number;
-    message: string;
-}
+// The card style used across the app (Student details, Academic History, ...).
+const CARD = {
+    bg: "white",
+    radius: 24,
+    p: "lg",
+    withBorder: true,
+    style: { borderColor: "var(--mantine-color-gray-1)" },
+} as const;
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
@@ -145,13 +169,22 @@ function CourseLine({
     course,
     children,
     reason,
+    fixedHeight,
 }: {
     course: PlannedCourse;
     children?: React.ReactNode;
     reason?: string;
+    /** Term columns use one row height so their pages can be worked out. */
+    fixedHeight?: number;
 }) {
     return (
-        <Group justify="space-between" wrap="nowrap" gap={10} py={10}>
+        <Group
+            justify="space-between"
+            wrap="nowrap"
+            gap={10}
+            py={fixedHeight ? 0 : 10}
+            h={fixedHeight}
+        >
             <Box style={{ minWidth: 0 }}>
                 <Group gap={8} wrap="nowrap">
                     <Text fz={16} fw={600}>
@@ -189,22 +222,39 @@ function TermColumn({
     terms,
     busy,
     readOnly,
+    rowsPerPage,
+    listRows,
     onMove,
 }: {
     term: PlanTerm;
     terms: PlanTerm[];
     busy: boolean;
     readOnly: boolean;
+    /** How many course rows fit on screen. */
+    rowsPerPage: number;
+    /** Rows of space every column keeps, so the columns and their pagers line up. */
+    listRows: number;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     const percent = Math.min(100, (term.totalCredits / term.creditLimit) * 100);
 
+    // Failed courses first: they are the ones the advisor works with, so a
+    // course moved here shows on the first page.
+    const ordered = [
+        ...term.courses.filter((course) => !course.fixed),
+        ...term.courses.filter((course) => course.fixed),
+    ];
+    const [page, setPage] = useState(1);
+    const totalPages = Math.max(1, Math.ceil(ordered.length / rowsPerPage));
+    const currentPage = Math.min(page, totalPages);
+    const pageCourses = ordered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
+
     return (
-        <Paper radius="xl" p={20}>
+        <Paper {...CARD}>
             <Stack gap={12}>
                 <Box>
                     <Group justify="space-between" align="baseline">
-                        <Text fz={20} fw={700}>
+                        <Text fz={18} fw={600}>
                             {termTitle(term)}
                         </Text>
                         <Text fz={15} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
@@ -225,13 +275,17 @@ function TermColumn({
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz={15} c="dimmed" ta="center" py={16}>
+                    <Text fz={15} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
-                    <Stack gap={0}>
-                        {term.courses.map((course) => (
-                            <CourseLine key={course.courseCode} course={course}>
+                    <Stack gap={0} mih={listRows * COURSE_ROW}>
+                        {pageCourses.map((course) => (
+                            <CourseLine
+                                key={course.courseCode}
+                                course={course}
+                                fixedHeight={COURSE_ROW}
+                            >
                                 {/* Regular semester courses stay where they are. */}
                                 {!course.fixed && !readOnly && (
                                     <MoveMenu
@@ -246,6 +300,22 @@ function TermColumn({
                             </CourseLine>
                         ))}
                     </Stack>
+                )}
+
+                {totalPages > 1 && (
+                    <Group justify="center">
+                        <Pagination
+                            value={currentPage}
+                            onChange={setPage}
+                            total={totalPages}
+                            siblings={1}
+                            boundaries={1}
+                            size="md"
+                            radius="md"
+                            color="brand"
+                            aria-label={`${term.key} course pages`}
+                        />
+                    </Group>
                 )}
             </Stack>
         </Paper>
@@ -266,8 +336,8 @@ function UnassignedPanel({
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     return (
-        <Paper radius="xl" p={20}>
-            <Text fz={20} fw={700} mb={4}>
+        <Paper {...CARD}>
+            <Text fz={18} fw={600} mb={4}>
                 Not assigned ({courses.length})
             </Text>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
@@ -290,50 +360,82 @@ function UnassignedPanel({
     );
 }
 
-/** Req 103: an advisor places every remaining course in the next three terms. */
+/** The page's data: an advisor's own plan, or a submitted plan opened by id (Req 110). */
+type PlanView = Omit<GraduationPlanResponse, "student"> & {
+    student: PlanStudent | null;
+    advisor?: PlanPerson | null;
+};
+
+/**
+ * Req 103-107: an advisor places every failed course in the next three terms.
+ * Opened as /graduation-plans/submitted/:planId it is a read-only view of a
+ * submitted plan, for its Advisor or any Coordinator (Req 110).
+ */
 export function GraduationPlanPage() {
-    const { studentId = "" } = useParams();
+    const { studentId = "", planId } = useParams();
+    const viewingSubmitted = planId !== undefined;
     const navigate = useNavigate();
     const { user } = useAuth();
-    const allowed = user?.role === "Advisor";
+    const allowed = viewingSubmitted
+        ? user?.role === "Advisor" || user?.role === "Coordinator"
+        : user?.role === "Advisor";
 
-    const [data, setData] = useState<GraduationPlanResponse | null>(null);
+    const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
     const [saved, setSaved] = useState<SavedPlan | null>(null);
     const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
-    const [toasts, setToasts] = useState<Toast[]>([]);
+    // Req 113: the Coordinator's decision being written, and its response note.
+    const [deciding, setDeciding] = useState<"accept" | "reject" | null>(null);
+    const [note, setNote] = useState("");
 
-    // Warnings already shown, so an edit only toasts what is new.
-    const shownWarnings = useRef(new Set<string>());
-    const nextToastId = useRef(0);
+    // How many course rows fit between the top of the term columns and the
+    // bottom of the window, leaving room for the "Not assigned" panel.
+    const pageRef = useRef<HTMLDivElement>(null);
+    const termsRef = useRef<HTMLDivElement>(null);
+    const unassignedRef = useRef<HTMLDivElement>(null);
+    const [rowsPerPage, setRowsPerPage] = useState(5);
+    const hasPlan = data !== null;
 
-    function showWarnings(plan: GraduationPlan) {
-        const fresh = plan.ux_warnings.filter((w) => !shownWarnings.current.has(w));
-        shownWarnings.current = new Set(plan.ux_warnings);
-        if (fresh.length === 0) return;
-
-        const added = fresh.map((message) => ({ id: nextToastId.current++, message }));
-        setToasts((current) => [...current, ...added]);
-        for (const toast of added) {
-            window.setTimeout(
-                () => setToasts((current) => current.filter((t) => t.id !== toast.id)),
-                TOAST_MS,
-            );
+    useLayoutEffect(() => {
+        function measure() {
+            const grid = termsRef.current;
+            if (!grid) return;
+            const top = grid.getBoundingClientRect().top + window.scrollY;
+            const below = unassignedRef.current
+                ? unassignedRef.current.offsetHeight + SECTION_GAP
+                : 0;
+            const available = window.innerHeight - top - COLUMN_CHROME - below - PAGE_BOTTOM;
+            setRowsPerPage(Math.max(MIN_ROWS, Math.floor(available / COURSE_ROW)));
         }
-    }
 
-    function apply(response: GraduationPlanResponse) {
+        measure();
+        // Alerts, the toolbar wrapping and the "Not assigned" panel coming and
+        // going all change the page's own height (the body keeps the window's).
+        const observer = new ResizeObserver(measure);
+        if (pageRef.current) observer.observe(pageRef.current);
+        window.addEventListener("resize", measure);
+        return () => {
+            observer.disconnect();
+            window.removeEventListener("resize", measure);
+        };
+    }, [hasPlan]);
+
+    // No pop-ups: credit loads, unassigned reasons and rule problems are all
+    // shown on the page itself, so the plan's ux_warnings are not displayed.
+    function apply(response: PlanView) {
         setData(response);
-        showWarnings(response.plan);
     }
 
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
-        getGraduationPlan(studentId)
+        const load: Promise<PlanView> = viewingSubmitted
+            ? getSubmittedGraduationPlan(planId)
+            : getGraduationPlan(studentId);
+        load
             .then((response) => {
                 if (cancelled) return;
                 setSaved(response.saved ?? null);
@@ -347,7 +449,7 @@ export function GraduationPlanPage() {
         };
         // apply only touches state setters and refs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allowed, studentId]);
+    }, [allowed, studentId, planId]);
 
     async function run(action: () => Promise<void>) {
         setBusy(true);
@@ -438,12 +540,45 @@ export function GraduationPlanPage() {
         });
     }
 
-    const readOnly = saved?.status === "submitted";
+    // Req 113: accepting keeps the plan here as accepted; rejecting sends it
+    // back to its Advisor as a private draft, so the Coordinator returns to
+    // the list, where it no longer appears.
+    function handleDecide() {
+        if (!deciding || !planId) return;
+        const outcome = deciding;
+        const text = note.trim();
+        // Closed first so an error shows on the page; the note is kept for a retry.
+        setDeciding(null);
+        void run(async () => {
+            if (outcome === "accept") {
+                const response = await acceptGraduationPlan(planId, text);
+                setSaved(response.saved);
+                setNotice({ color: "green", message: "Plan accepted." });
+            } else {
+                await rejectGraduationPlan(planId, text);
+                navigate("/graduation-plans/submitted", {
+                    state: { notice: "Plan rejected and returned to its advisor as a draft." },
+                });
+            }
+            setNote("");
+        });
+    }
+
+    const canDecide =
+        viewingSubmitted && user?.role === "Coordinator" && saved?.status === "submitted";
+    const review = saved?.lastReview ?? null;
+
+    // Anything past a draft (submitted, and later decided) is read-only.
+    const readOnly = viewingSubmitted || (saved !== null && saved.status !== "draft");
     const plan = data?.plan;
+    const student = data?.student;
+    const backTo = viewingSubmitted
+        ? { path: "/graduation-plans/submitted", label: "Submitted plans" }
+        : { path: "/graduation-plans", label: "Graduation plans" };
     const status = !plan
         ? null
         : readOnly
-          ? { label: "Submitted", color: "brand" }
+          ? planStatusBadge(saved ?? { status: "submitted" })
           : plan.violations.length > 0
           ? { label: "Has problems", color: "red" }
           : plan.complete
@@ -451,30 +586,43 @@ export function GraduationPlanPage() {
             : { label: "Incomplete", color: "orange" };
 
     return (
-        <Stack gap={20}>
+        <Stack gap={20} ref={pageRef}>
             <Box>
                 <Button
                     variant="subtle"
                     color="brand"
                     size="compact-md"
                     leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate(`/advising-students/${encodeURIComponent(studentId)}`)}
+                    onClick={() => navigate(backTo.path)}
                     styles={{ root: { paddingLeft: 0 } }}
                 >
-                    Student details
+                    {backTo.label}
                 </Button>
             </Box>
 
             <AppHeader
                 title="Graduation plan"
                 subtitle={
-                    data
-                        ? `${data.student.fullName} · ${data.student.studentId} · ${data.student.major} semester ${data.student.currentSemester}`
+                    student
+                        ? [
+                              student.fullName,
+                              student.studentId,
+                              `${student.major} semester ${student.currentSemester}`,
+                              data?.advisor ? `Advisor: ${data.advisor.fullName}` : null,
+                          ]
+                              .filter(Boolean)
+                              .join(" · ")
                         : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
-            {!allowed && <Alert color="red">Only advisors can create graduation plans.</Alert>}
+            {!allowed && (
+                <Alert color="red">
+                    {viewingSubmitted
+                        ? "Only advisors and coordinators can view submitted graduation plans."
+                        : "Only advisors can create graduation plans."}
+                </Alert>
+            )}
             {error && <Alert color="red">{error}</Alert>}
             {notice && (
                 <Alert
@@ -495,7 +643,7 @@ export function GraduationPlanPage() {
 
             {data && plan && status && (
                 <>
-                    <Paper radius="xl" p={20}>
+                    <Paper {...CARD}>
                         <Group justify="space-between" gap={16} wrap="wrap">
                             <Group gap={28} wrap="wrap">
                                 <Box>
@@ -525,11 +673,32 @@ export function GraduationPlanPage() {
                             </Group>
 
                             {readOnly ? (
-                                <Group gap={8}>
+                                <Group gap={10}>
                                     <IconLock size={18} color="var(--mantine-color-gray-6)" />
                                     <Text fz={14} c="dimmed">
                                         Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
                                     </Text>
+                                    {canDecide && (
+                                        <>
+                                            <Button
+                                                variant="light"
+                                                color="red"
+                                                leftSection={<IconArrowBackUp size={18} />}
+                                                disabled={busy}
+                                                onClick={() => setDeciding("reject")}
+                                            >
+                                                Reject
+                                            </Button>
+                                            <Button
+                                                color="green"
+                                                leftSection={<IconCheck size={18} />}
+                                                disabled={busy}
+                                                onClick={() => setDeciding("accept")}
+                                            >
+                                                Accept
+                                            </Button>
+                                        </>
+                                    )}
                                 </Group>
                             ) : (
                                 <Group gap={10}>
@@ -585,10 +754,48 @@ export function GraduationPlanPage() {
                         </Group>
                     </Paper>
 
-                    {readOnly && (
+                    {/* For the Advisor who submitted it; the Coordinator has Accept and Reject instead. */}
+                    {readOnly && saved?.status === "submitted" && user?.role === "Advisor" && (
                         <Alert color="brand" radius="lg" icon={<IconLock size={20} />}>
                             This plan was submitted and is read-only while it awaits the
                             coordinator's decision.
+                        </Alert>
+                    )}
+
+                    {/* Req 113: the Coordinator's response note. */}
+                    {review && (
+                        <Alert
+                            radius="lg"
+                            icon={<IconMessage size={20} />}
+                            color={
+                                saved?.status === "accepted"
+                                    ? "green"
+                                    : saved?.status === "draft"
+                                      ? "red"
+                                      : "gray"
+                            }
+                            title={
+                                saved?.status === "accepted"
+                                    ? `Accepted by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                    : saved?.status === "draft"
+                                      ? `Returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                      : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                            }
+                        >
+                            <Text fz={15} style={{ whiteSpace: "pre-wrap" }}>
+                                {review.note}
+                            </Text>
+                            {saved?.status === "accepted" && (
+                                <Text fz={14} c="dimmed" mt={4}>
+                                    The student can complete the remaining graduation requirements
+                                    within one year.
+                                </Text>
+                            )}
+                            {saved?.status === "draft" && (
+                                <Text fz={14} c="dimmed" mt={4}>
+                                    Correct the plan and submit it again.
+                                </Text>
+                            )}
                         </Alert>
                     )}
 
@@ -604,7 +811,7 @@ export function GraduationPlanPage() {
                         </Alert>
                     )}
 
-                    <SimpleGrid cols={{ base: 1, md: 3 }} spacing={16}>
+                    <SimpleGrid ref={termsRef} cols={{ base: 1, md: 3 }} spacing={16}>
                         {plan.terms.map((term) => (
                             <TermColumn
                                 key={term.key}
@@ -612,19 +819,26 @@ export function GraduationPlanPage() {
                                 terms={plan.terms}
                                 busy={busy}
                                 readOnly={readOnly}
+                                rowsPerPage={rowsPerPage}
+                                listRows={Math.min(
+                                    rowsPerPage,
+                                    Math.max(1, ...plan.terms.map((t) => t.courses.length)),
+                                )}
                                 onMove={handleMove}
                             />
                         ))}
                     </SimpleGrid>
 
                     {plan.unassigned.length > 0 && (
-                        <UnassignedPanel
-                            courses={plan.unassigned}
-                            terms={plan.terms}
-                            busy={busy}
-                            readOnly={readOnly}
-                            onMove={handleMove}
-                        />
+                        <Box ref={unassignedRef}>
+                            <UnassignedPanel
+                                courses={plan.unassigned}
+                                terms={plan.terms}
+                                busy={busy}
+                                readOnly={readOnly}
+                                onMove={handleMove}
+                            />
+                        </Box>
                     )}
                 </>
             )}
@@ -679,30 +893,52 @@ export function GraduationPlanPage() {
                 </Stack>
             </Modal>
 
-            <Stack
-                gap={10}
-                pos="fixed"
-                bottom={20}
-                right={20}
-                w={380}
-                maw="calc(100vw - 40px)"
-                style={{ zIndex: 400 }}
-                role="status"
-                aria-live="polite"
+            <Modal
+                opened={deciding !== null}
+                onClose={() => setDeciding(null)}
+                title={deciding === "accept" ? "Accept this graduation plan?" : "Reject this graduation plan?"}
+                centered
+                radius="lg"
+                styles={{ title: { fontWeight: 600 } }}
             >
-                {toasts.map((toast) => (
-                    <Notification
-                        key={toast.id}
-                        color="orange"
-                        radius="lg"
-                        withBorder
-                        closeButtonProps={{ "aria-label": "Dismiss" }}
-                        onClose={() => setToasts((current) => current.filter((t) => t.id !== toast.id))}
-                    >
-                        <Text fz={15}>{toast.message}</Text>
-                    </Notification>
-                ))}
-            </Stack>
+                <Stack gap={16}>
+                    <Text fz={15}>
+                        {deciding === "accept"
+                            ? "Accepting confirms that the student can complete the remaining graduation requirements within one year."
+                            : `The plan goes back to ${data?.advisor?.fullName ?? "its advisor"} as a private draft to correct and resubmit. It leaves your list until then.`}
+                    </Text>
+                    <Textarea
+                        label="Response note"
+                        description={
+                            deciding === "accept"
+                                ? "Shown to the advisor with the decision."
+                                : "Tell the advisor what to change."
+                        }
+                        placeholder="Write your note"
+                        value={note}
+                        onChange={(event) => setNote(event.currentTarget.value)}
+                        autosize
+                        minRows={3}
+                        maxRows={8}
+                        maxLength={1000}
+                        required
+                        data-autofocus
+                    />
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setDeciding(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            color={deciding === "accept" ? "green" : "red"}
+                            loading={busy}
+                            disabled={note.trim() === ""}
+                            onClick={handleDecide}
+                        >
+                            {deciding === "accept" ? "Accept plan" : "Reject plan"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }

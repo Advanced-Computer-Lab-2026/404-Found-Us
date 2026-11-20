@@ -237,7 +237,7 @@ describe("plan shape for the UI", () => {
         expect(plan.complete).toBe(true);
     });
 
-    it("warns about heavy terms, chains, missing offerings and an exit-exam case", () => {
+    it("warns about heavy terms, chains and an exit-exam case", () => {
         const courses = [
             course("A", { offeringSeason: "Spring", creditHours: 12 }),
             course("B", { prerequisites: ["A"], creditHours: 12 }),
@@ -253,12 +253,20 @@ describe("plan shape for the UI", () => {
 
         expect(plan.ux_warnings).toEqual([
             "Extra note.",
-            "Spring 2026/2027 has no published offerings yet, so courses follow their catalogue season.",
             "Spring term is at maximum credit capacity (12/12 credit hours).",
             "Winter term is at maximum credit capacity (12/12 credit hours).",
             "1 remaining course could not be assigned to the next Winter, Spring or Summer term.",
             "FAILED is the only failed course and cannot be placed. An exit-exam request could cover it.",
         ]);
+    });
+
+    it("does not warn about a failed course that is simply not assigned yet", () => {
+        const plan = evaluatePlan(
+            input([course("FAILED", { offeringSeason: "Spring", failed: true })]),
+            new Map([["FAILED", null]]),
+        );
+        expect(plan.unassigned[0]!.reason).toBe("Not assigned yet.");
+        expect(plan.ux_warnings.filter((w) => /could not be assigned|exit-exam/.test(w))).toEqual([]);
     });
 
     it("calls out a prerequisite chain that forces a heavy term", () => {

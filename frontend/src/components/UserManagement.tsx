@@ -10,9 +10,6 @@ import {
     Text,
     TextInput,
     Title,
-    Paper,
-    Loader,
-    Center,
 } from "@mantine/core";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAllUsers, updateAccountStatus, type UserRow } from "../api/students.ts";
@@ -23,7 +20,7 @@ export function UserManagement() {
     const [search, setSearch] = useState("");
     const [roleFilter, setRoleFilter] = useState<string | null>(null);
     const [error, setError] = useState("");
-    const [loading, setLoading] = useState(true);
+    const [, setLoading] = useState(true);
 
     async function load() {
         try {

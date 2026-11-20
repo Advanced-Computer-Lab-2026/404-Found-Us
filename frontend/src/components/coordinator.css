@@ -1,0 +1,210 @@
+/* Shared coordinator workspace. Other roles retain their existing presentation. */
+.workspace-filter-grid {
+    display: grid;
+    grid-template-columns: minmax(240px, 2fr) repeat(3, minmax(145px, 1fr));
+    gap: 16px;
+    align-items: end;
+}
+.workspace-filter-grid > * {
+    min-width: 0;
+}
+.workspace-filter-panel {
+    background: var(--app-surface);
+}
+.advisor-directory-table {
+    table-layout: fixed;
+    width: 100%;
+}
+.advisor-directory-table th,
+.advisor-directory-table td {
+    text-align: left;
+    vertical-align: middle;
+}
+.advisor-directory-table td {
+    overflow-wrap: anywhere;
+}
+.student-details-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+    align-items: start;
+}
+.student-workspace .mantine-Tabs-list {
+    border-bottom-color: var(--mantine-color-gray-2);
+}
+.student-identity-panel {
+    background: linear-gradient(
+        120deg,
+        var(--mantine-color-brand-0),
+        var(--app-surface)
+    ) !important;
+}
+@media (max-width: 1150px) {
+    .workspace-filter-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+    .student-details-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 600px) {
+    .workspace-filter-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .student-primary-actions,
+    .student-primary-actions > * {
+        width: 100%;
+    }
+}
+.coordinator-portal .coordinator-surface {
+    border-radius: 16px !important;
+}
+.coordinator-portal {
+    --workspace-border: var(--mantine-color-gray-2);
+    --workspace-radius: 16px;
+}
+.coordinator-portal main {
+    overflow-wrap: anywhere;
+}
+.coordinator-navigation {
+    min-height: 26px;
+}
+.coordinator-mobile-navigation {
+    display: none;
+}
+.coordinator-portal .app-header {
+    gap: 12px;
+}
+.coordinator-portal .app-header > div:first-child > p:first-child {
+    font-family: var(--mantine-font-family);
+    font-size: clamp(21px, 2vw, 28px);
+    text-transform: none;
+    letter-spacing: -0.025em;
+    line-height: 1.25;
+}
+.coordinator-portal .mantine-Paper-root,
+.coordinator-portal .coordinator-surface {
+    border: 1px solid var(--workspace-border);
+    border-radius: var(--workspace-radius);
+    box-shadow: 0 2px 8px rgb(38 64 110 / 2%);
+}
+.coordinator-portal .mantine-Paper-root {
+    background: var(--app-surface);
+}
+.coordinator-portal .mantine-Table-table {
+    font-size: 13px;
+}
+.coordinator-portal .mantine-Table-thead {
+    background: var(--mantine-color-gray-0);
+}
+.coordinator-portal .mantine-Table-th {
+    padding: 13px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mantine-color-gray-7);
+    white-space: nowrap;
+}
+.coordinator-portal .mantine-Table-td {
+    padding: 16px 12px;
+    border-color: var(--mantine-color-gray-1);
+}
+.coordinator-portal .mantine-Table-tr[data-hover]:hover,
+.coordinator-portal .student-directory-row:hover {
+    background: var(--mantine-color-brand-0);
+}
+.coordinator-portal .mantine-Input-input {
+    border-radius: 10px;
+    border-color: var(--mantine-color-gray-3);
+    min-height: 40px;
+}
+.coordinator-portal .mantine-InputWrapper-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+.coordinator-portal .mantine-Button-root {
+    border-radius: 9px;
+    font-weight: 600;
+}
+.coordinator-portal .mantine-Button-root:not([data-size^="compact"]) {
+    min-height: 36px;
+}
+.coordinator-portal .mantine-ActionIcon-root {
+    min-width: 32px;
+    min-height: 32px;
+}
+.coordinator-portal .mantine-Tabs-list {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.coordinator-portal .mantine-Tabs-tab {
+    font-size: 13px;
+    min-height: 42px;
+}
+.coordinator-portal .mantine-Tabs-tab[data-active] {
+    font-weight: 700;
+}
+.coordinator-portal :is(button, a, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 3px;
+}
+.coordinator-portal .mantine-Alert-root {
+    border-radius: 12px;
+}
+.coordinator-portal .mantine-Badge-root {
+    flex-shrink: 0;
+}
+.coordinator-portal .coordinator-table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    border-radius: 10px;
+}
+.coordinator-portal .coordinator-table-scroll > table {
+    min-width: 640px;
+}
+.coordinator-portal .student-directory-scroll {
+    overflow-x: auto;
+}
+.coordinator-portal .student-directory-scroll > div {
+    min-width: 1100px;
+}
+@media (max-width: 768px) {
+    .coordinator-portal {
+        padding: 12px;
+        gap: 12px;
+    }
+    .coordinator-portal > .print-hidden {
+        display: none;
+    }
+    .coordinator-mobile-navigation {
+        display: block;
+        width: 100%;
+    }
+    .coordinator-navigation {
+        gap: 12px;
+    }
+    .coordinator-portal .app-header {
+        position: relative;
+        flex-wrap: wrap;
+    }
+    .coordinator-portal .app-header > div:first-child {
+        min-width: 180px;
+    }
+    .coordinator-portal .mantine-Paper-root {
+        padding: 16px;
+    }
+    .coordinator-portal .mantine-Table-td {
+        padding: 13px 10px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .coordinator-portal * {
+        scroll-behavior: auto;
+        transition: none !important;
+    }
+}
+@media print {
+    .coordinator-navigation {
+        display: none;
+    }
+}

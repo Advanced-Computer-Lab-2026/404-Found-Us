@@ -1,6 +1,7 @@
 import { Router } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { notify } from "../notifications/notify.js";
 import { User } from "../users/User.js";
 
 export const advisorAssignmentRouter = Router();
@@ -171,6 +172,15 @@ advisorAssignmentRouter.post("/assign", requireAuth, async (req, res, next) => {
 
         student.markModified("student");
         await student.save();
+
+        // Req 119: the Advisor hears about every student assigned to them.
+        await notify(advisor._id, {
+            type: "SYSTEM",
+            title: "New advising student assigned",
+            body: `${student.fullName} (${profile.studentId}) was assigned to you as an advising student.`,
+            link: { kind: "advising-student", id: profile.studentId },
+            event: `advisor-assigned:${student._id.toString()}:${now.getTime()}`,
+        });
 
         res.json({
             studentId: profile.studentId,

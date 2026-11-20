@@ -1,6 +1,7 @@
 import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "./User.js";
+import { studentOverview } from "../advisors/studentOverview.js";
 
 export const studentDirectoryRouter = Router();
 
@@ -248,6 +249,7 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
                 s?.workflow?.pendingRequestTypes ?? [],
             ),
             advisorHistory,
+            ...(user.role === "Advising Student" ? await studentOverview(user) : {}),
         });
     } catch (error) {
         next(error);

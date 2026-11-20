@@ -19,6 +19,7 @@ import { hashSecret } from "../utils/hash.js";
 
 import { seedCourseCatalogue } from "./courses.seed.js";
 import { seedAcademicRecords } from "./records.seed.js";
+import { applyProbationStandings } from "./probationStandings.seed.js";
 import {
     clearSchedules,
     seedAdvisingSchedule,
@@ -346,6 +347,41 @@ async function main(): Promise<void> {
                     advisingReasons: ["Unattended courses"],
                 },
             },
+            // Two more 8th-semester students for advisor1, both CS, so there
+            // are several graduation plans to submit and the Coordinator has
+            // plans to filter and search (Req 110-113).
+            {
+                email: "advising11@student.guc.edu.eg",
+                fullName: "Hamada Mahmoud Ali",
+                role: "Advising Student",
+                student: {
+                    studentId: "61-09311",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 8,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.6,
+                    ...assignedTo(advisor1),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Failed courses"],
+                },
+            },
+            {
+                email: "advising12@student.guc.edu.eg",
+                fullName: "Shady Khaled Nabil",
+                role: "Advising Student",
+                student: {
+                    studentId: "61-09312",
+                    studentType: "Advising",
+                    major: "CS",
+                    currentSemester: 8,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 3.1,
+                    ...assignedTo(advisor1),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Failed courses"],
+                },
+            },
         ];
 
         const advisingStudents: UserDocument[] = [];
@@ -365,7 +401,11 @@ async function main(): Promise<void> {
             advising8,
             advising9,
             advising10,
+            advising11,
+            advising12,
         ] = advisingStudents as [
+            UserDocument,
+            UserDocument,
             UserDocument,
             UserDocument,
             UserDocument,
@@ -515,7 +555,14 @@ async function main(): Promise<void> {
         });
 
         await clearSchedules(
-            [advising7._id, advising8._id, advising9._id, advising10._id],
+            [
+                advising7._id,
+                advising8._id,
+                advising9._id,
+                advising10._id,
+                advising11._id,
+                advising12._id,
+            ],
             termId,
         );
 
@@ -567,6 +614,15 @@ async function main(): Promise<void> {
                 failed: ["DMET 703"],
                 unattended: ["DMET 706"],
             },
+            // Graduation-plan students: two failed courses and one.
+            {
+                student: advising11,
+                failed: ["CSEN 703", "CSEN 704"],
+            },
+            {
+                student: advising12,
+                failed: ["CSEN 701"],
+            },
             {
                 student: advising9,
                 failed: ["CSEN 501", "CSEN 503"],
@@ -581,6 +637,9 @@ async function main(): Promise<void> {
             },
             { student: inactive1 },
         ]);
+
+        // Req 118: each finished semester's standing, for the probation warning.
+        await applyProbationStandings();
 
         await seedWallets({
             advisingStudentId: advising1._id,

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { CourseListViewport } from "./CourseListViewport.tsx";
 import {
     Alert,
     Badge,
@@ -21,7 +22,7 @@ import {
 import {
     IconCheck,
     IconFlag,
-   
+
     IconClock,
     IconChevronRight,
     IconAlertCircle,
@@ -71,6 +72,11 @@ interface MandatoryCoursesCardProps {
     selectionDisabled?: boolean;
     onAdd?: (courseId: string) => void;
     layout?: "card" | "table";
+    extraHoursCourseIds?: string[];
+    requireExtraHours?: boolean;
+    requestedCourseIds?: string[];
+    extraHoursRequestStatus?: "Pending" | "Approved";
+    onRequestExtraHours?: (courseId: string) => void;
     canRequestRemoval?: boolean;
 }
 function CourseName({ name }: { name: string }) {
@@ -95,6 +101,11 @@ export function MandatoryCoursesCard({
     selectionDisabled = true,
     onAdd,
     layout = "card",
+    extraHoursCourseIds = [],
+    requireExtraHours = false,
+    requestedCourseIds = [],
+    extraHoursRequestStatus = "Pending",
+    onRequestExtraHours,
     canRequestRemoval = false,
 }: MandatoryCoursesCardProps) {
    const [courses, setCourses] = useState<CourseWithSemester[]>([]);
@@ -350,6 +361,12 @@ export function MandatoryCoursesCard({
         if (!onAdd) return null;
 
         const selected = selectedIds.has(course.courseId);
+        if (!selected && requestedCourseIds.includes(course.courseId)) {
+            return <Badge variant="light" color="orange" tt="none" role="status">
+                {extraHoursRequestStatus === "Pending" ? "Pending approval" : "Approved · not active"}
+            </Badge>;
+        }
+        const requestExtra = !selected && extraHoursCourseIds.includes(course.courseId) && onRequestExtraHours;
 
         if (selected) {
             return (
@@ -390,7 +407,11 @@ export function MandatoryCoursesCard({
                 disabled={
                     selected ||
                     selectionDisabled ||
-                    (addingCourseId !== null && addingCourseId !== course.courseId)
+                    (requireExtraHours && !selected && !requestExtra) ||
+                    (
+                        addingCourseId !== null &&
+                        addingCourseId !== course.courseId
+                    )
                 }
                 styles={{
                     root: {
@@ -405,14 +426,14 @@ export function MandatoryCoursesCard({
                             : {}),
                     },
                 }}
-                onClick={() => onAdd(course.courseId)}
+                onClick={() => requestExtra ? onRequestExtraHours?.(course.courseId) : onAdd(course.courseId)}
                 aria-label={
                     selected
                         ? `${course.courseCode} already added to draft`
-                        : `Add ${course.courseCode} to draft`
+                        : requestExtra ? `Request extra hours for ${course.courseCode}` : `Add ${course.courseCode} to draft`
                 }
             >
-                {selected ? "Added" : "Add"}
+                {selected ? "Added" : requestExtra ? "Request extra hours" : "Add"}
             </Button>
         );
     }
@@ -737,7 +758,7 @@ export function MandatoryCoursesCard({
                     )}
                 </Flex>
 
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <SimpleGrid className="mandatory-course-groups" cols={{ base: 1, sm: 2 }} spacing="md">
                     {mandatoryGroups.map(({ status, label, empty }) => {
                         const groupCourses = filteredCourses
                             .filter((course) => course.status === status)
@@ -760,7 +781,7 @@ export function MandatoryCoursesCard({
                             <Stack key={status} gap="xs" component="section" aria-label={label} style={{ minWidth: 0 }}>
                                 <Text size="sm" fw={600}>{label}</Text>
 
-                                <Box style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
+                                <CourseListViewport rowSelector="tbody > tr" role="region" aria-label={label} tabIndex={0} style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
                                     <Table
                                         verticalSpacing={8}
                                         horizontalSpacing="xs"
@@ -827,7 +848,7 @@ export function MandatoryCoursesCard({
                                             ))}
                                         </Table.Tbody>
                                     </Table>
-                                </Box>
+                                </CourseListViewport>
                             </Stack>
                         );
                     })}

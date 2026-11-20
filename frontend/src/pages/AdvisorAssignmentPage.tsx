@@ -85,6 +85,7 @@ export function AdvisorAssignmentPage() {
             >
                 <Stack gap={18}>
                     <TextInput
+                        aria-label="Search advising students"
                         placeholder="Search by student ID, name or email"
                         leftSection={<IconSearch size={18} />}
                         value={search}
@@ -104,52 +105,59 @@ export function AdvisorAssignmentPage() {
                     )}
 
                     {students !== null && students.length > 0 && (
-                        <Table verticalSpacing="sm">
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Student</Table.Th>
-                                    <Table.Th>ID</Table.Th>
-                                    <Table.Th>Current advisor</Table.Th>
-                                    <Table.Th />
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {students.map((student) => (
-                                    <Table.Tr key={student.studentId}>
-                                        <Table.Td>
-                                            <Text fw={500} fz={14}>
-                                                {student.fullName}
-                                            </Text>
-                                            <Text fz={12} c="dimmed">
-                                                {student.email}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text fz={14}>{student.studentId}</Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text
-                                                fz={14}
-                                                c={student.assignedAdvisor ? undefined : "dimmed"}
-                                            >
-                                                {student.assignedAdvisor?.fullName ?? "Unassigned"}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Button
-                                                size="xs"
-                                                variant="light"
-                                                onClick={() => setSelected(student)}
-                                            >
-                                                {student.assignedAdvisor
-                                                    ? "Change advisor"
-                                                    : "Assign advisor"}
-                                            </Button>
-                                        </Table.Td>
+                        <Table.ScrollContainer minWidth={650}>
+                            <Table verticalSpacing="sm">
+                                <Table.Thead>
+                                    <Table.Tr>
+                                        <Table.Th>Student</Table.Th>
+                                        <Table.Th>ID</Table.Th>
+                                        <Table.Th>Current advisor</Table.Th>
+                                        <Table.Th />
                                     </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
+                                </Table.Thead>
+                                <Table.Tbody>
+                                    {students.map((student) => (
+                                        <Table.Tr key={student.studentId}>
+                                            <Table.Td>
+                                                <Text fw={500} fz={14}>
+                                                    {student.fullName}
+                                                </Text>
+                                                <Text fz={12} c="dimmed">
+                                                    {student.email}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text fz={14}>{student.studentId}</Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Text
+                                                    fz={14}
+                                                    c={
+                                                        student.assignedAdvisor
+                                                            ? undefined
+                                                            : "dimmed"
+                                                    }
+                                                >
+                                                    {student.assignedAdvisor?.fullName ??
+                                                        "Unassigned"}
+                                                </Text>
+                                            </Table.Td>
+                                            <Table.Td>
+                                                <Button
+                                                    size="xs"
+                                                    variant="light"
+                                                    onClick={() => setSelected(student)}
+                                                >
+                                                    {student.assignedAdvisor
+                                                        ? "Change advisor"
+                                                        : "Assign advisor"}
+                                                </Button>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    ))}
+                                </Table.Tbody>
+                            </Table>
+                        </Table.ScrollContainer>
                     )}
                 </Stack>
             </Paper>

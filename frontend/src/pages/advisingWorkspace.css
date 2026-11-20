@@ -1,0 +1,144 @@
+.student-details-page,
+.course-selection-page {
+    width: 100%;
+    min-width: 0;
+}
+
+.student-details-page .student-actions {
+    padding: 22px 24px;
+    border: 1px solid var(--mantine-color-brand-1);
+    border-radius: 24px;
+    background: var(--mantine-color-brand-0);
+}
+
+.student-details-page .student-identity {
+    overflow: hidden;
+    background: white url('../assets/hero-arcs-light.svg') center top / auto 160px no-repeat;
+}
+
+.student-details-page .student-identity > .mantine-Stack-root:first-child {
+    padding-top: 18px;
+}
+
+.student-details-page .student-identity .mantine-Text-root {
+    overflow-wrap: anywhere;
+}
+
+.student-details-page .student-info-field {
+    min-width: 0;
+}
+
+.student-details-page .student-info-field > .mantine-Flex-root {
+    align-items: flex-start;
+}
+
+.student-details-page .student-info-field .mantine-Text-root {
+    overflow-wrap: anywhere;
+}
+
+.student-details-page .student-detail-cards {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+    gap: 20px;
+}
+
+.student-details-page .student-detail-cards > :first-child {
+    grid-column: 1 / -1;
+}
+
+.student-details-page .student-detail-cards > .mantine-Paper-root {
+    height: 100%;
+    min-width: 0;
+    border-color: var(--mantine-color-gray-2) !important;
+}
+
+.student-details-page .mantine-Title-root[data-order='4'] {
+    font-size: 16px;
+    font-weight: 600;
+}
+
+.student-details-page .mantine-Badge-root {
+    max-width: 100%;
+    height: auto;
+    min-height: 24px;
+    padding-block: 5px;
+    text-transform: none;
+}
+
+.student-details-page .mantine-Badge-label {
+    white-space: normal;
+    line-height: 1.4;
+}
+
+.course-selection-page .schedule-student-summary {
+    padding: 20px 24px;
+    border-radius: 20px;
+    background: var(--mantine-color-brand-0);
+    border: 1px solid var(--mantine-color-brand-1);
+}
+
+.course-selection-page .schedule-stages {
+    padding: 16px 20px;
+    background: white;
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: 18px;
+}
+
+.course-selection-page .schedule-course-picker,
+.course-selection-page .schedule-selection-summary {
+    border-color: var(--mantine-color-gray-2) !important;
+    box-shadow: 0 4px 20px rgba(31, 54, 89, 0.025);
+}
+
+.course-selection-page .schedule-selection-summary {
+    position: sticky;
+    top: 24px;
+}
+
+.course-selection-page .mantine-Table-th {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--mantine-color-gray-6);
+}
+
+.course-selection-page .mantine-Table-tr:hover td {
+    background-color: var(--mantine-color-gray-0);
+}
+
+.course-selection-page .schedule-selection-summary .mantine-Button-label {
+    white-space: normal;
+    line-height: 1.2;
+}
+
+.course-selection-page .schedule-draft-actions {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 150px), 1fr));
+    gap: 10px;
+}
+
+@media (max-width: 74.99em) {
+    .student-details-page .student-detail-cards {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+@media (max-width: 47.99em) {
+    .student-details-page .student-actions,
+    .course-selection-page .schedule-student-summary {
+        padding: 18px;
+    }
+
+    .student-details-page .student-actions > .mantine-Stack-root,
+    .student-details-page .student-actions > .mantine-Stack-root > .mantine-Group-root,
+    .student-details-page .student-actions > .mantine-Stack-root:last-child,
+    .student-details-page .student-actions .mantine-Button-root {
+        width: 100%;
+    }
+
+    .course-selection-page .schedule-selection-summary {
+        position: static;
+    }
+}

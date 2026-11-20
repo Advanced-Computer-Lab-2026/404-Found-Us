@@ -22,6 +22,7 @@ import { useParams } from "react-router";
 import { getStudentSchedule, type WeeklySchedule } from "../api/schedules";
 import { type CourseOfferingSlot } from "../api/offerings";
 import { apiRequest } from "../api/client";
+import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 
 interface EligibleCourseResponse {
@@ -39,6 +40,7 @@ interface ValidationResponse {
 
 export default function DraftSchedulePage() {
     const { studentId } = useParams<{ studentId: string }>();
+    const [totalCredits, setTotalCredits] = useState(0);
     const [loading, setLoading] = useState(true);
     const [schedule, setSchedule] = useState<WeeklySchedule | null>(null);
     const [eligibleCourses, setEligibleCourses] = useState<any[]>([]);
@@ -57,6 +59,8 @@ export default function DraftSchedulePage() {
         try {
             const s = await getStudentSchedule(studentId!);
             setSchedule(s);
+            const details = await getAdvisingScheduleDetails(studentId!);
+            setTotalCredits(details?.creditSummary.selectedHours ?? 0);
 
             const res = await apiRequest<EligibleCourseResponse>(
                 `/schedules/draft/students/${studentId}/eligible-courses`,
@@ -141,8 +145,6 @@ export default function DraftSchedulePage() {
             </Center>
         );
 
-    const totalCredits =
-        schedule.registeredCourses?.reduce((sum, c) => sum + c.creditHours, 0) || 0;
 
     return (
         <Container size="xl" py="xl">

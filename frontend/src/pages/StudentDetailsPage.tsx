@@ -1,3 +1,4 @@
+import { BachelorTopicAssignment } from "../components/BachelorTopicAssignment.tsx";
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
@@ -26,9 +27,12 @@ import {
 } from "@tabler/icons-react";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
+import { ExtraHoursHistory } from "../components/ExtraHoursHistory.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import { NormalBachelorAssignment } from "../components/NormalBachelorAssignment.tsx";
+import { CoordinatorStudentDetails } from "../components/CoordinatorStudentDetails.tsx";
 function statusColor(status: string): string {
     if (status === "Approved" || status === "Settled") return "green";
     if (status === "No request" || status === "Not applicable") return "gray";
@@ -148,6 +152,8 @@ export function StudentDetailsPage() {
     const studentPath = `/advising-students/${encodeURIComponent(student.studentId)}`;
     const pendingRequests = student.pendingRequestTypes ?? [];
 
+    if (currentUser?.role === "Coordinator") return <CoordinatorStudentDetails student={student} />;
+
     return (
         <Stack gap={24}>
             <BackNavigation label={backLabel} to={backTo} />
@@ -186,6 +192,20 @@ export function StudentDetailsPage() {
                     Graduation plan
                 </Button>
             )}
+
+            {/* Req 123: this student's processing and reopening history */}
+            {currentUser?.role === "Administrator" && (
+                <Button
+                    variant="light"
+                    color="brand"
+                    leftSection={<IconCalendar size={18} />}
+                    onClick={() =>
+                        navigate(`/schedule-history/${encodeURIComponent(student.studentId)}`)
+                    }
+                >
+                    Schedule history
+                </Button>
+            )}
         </Group>
 
                     {(currentUser?.role === "Advisor" || currentUser?.role === "Coordinator") && (
@@ -194,6 +214,8 @@ export function StudentDetailsPage() {
                 </Flex>
             )}
 
+            {student.studentType === "Normal" && currentUser?.role === "Coordinator" && <NormalBachelorAssignment studentId={student.studentId} />}
+            <BachelorTopicAssignment studentId={student.studentId} />
             <Grid>
                 <Grid.Col span={{ base: 12, md: 4 }}>
                     <Paper
@@ -263,6 +285,24 @@ export function StudentDetailsPage() {
                             </Title>
 
                             <Grid>
+                                <Grid.Col span={12}>
+                                    <Group justify="space-between" mb="sm">
+                                        <InfoField label="Standard credit allowance" value={student.creditAllowance ? `${student.creditAllowance.standardHours} hours` : "Unavailable"} />
+                                        <InfoField label="Current credit allowance" value={student.creditAllowance ? `${student.creditAllowance.effectiveAllowedHours} hours` : "Unavailable"} />
+                                        <InfoField label="Schedule status" value={student.scheduleStatus ?? "Not Started"} />
+                                    </Group>
+                                    {student.creditAllowanceError && <Text size="sm" c="red">{student.creditAllowanceError}</Text>}
+                                    {student.creditAllowance?.isOnProbation && <Text size="sm" c="dimmed">Probation: 25% reduction, rounded up. Extra hours are not permitted.</Text>}
+                                    {Boolean(student.creditAllowance?.approvedExtraHours) && <Text size="sm" c="dimmed">Includes {student.creditAllowance?.approvedExtraHours} settled extra hours.</Text>}
+                                    {student.bachelorProjectEligibility && <Paper withBorder p="md" radius="md" mt="md">
+                                        <Group justify="space-between"><Text fw={600}>Bachelor-project eligibility</Text><Badge color={student.bachelorProjectEligibility.eligible ? "green" : "orange"}>{student.bachelorProjectEligibility.eligible ? "Eligible" : "Not eligible"}</Badge></Group>
+                                        <Text size="sm" mt="xs">{student.bachelorProjectEligibility.reason}</Text>
+                                        {student.bachelorProjectEligibility.missingEnglishCourses.length > 0 && <Text size="sm" mt="xs">Incomplete English / RPW: {student.bachelorProjectEligibility.missingEnglishCourses.join(", ")}</Text>}
+                                        {student.bachelorProjectEligibility.missingCourses.length > 0 && <Text size="sm" mt="xs">Incomplete semester 1–6 courses: {student.bachelorProjectEligibility.missingCourses.join(", ")}</Text>}
+                                        <Text size="sm" mt="xs">Unresolved failed courses from semesters 1–6: {student.bachelorProjectEligibility.unresolvedFailedCourses}</Text>
+                                    </Paper>}
+                                </Grid.Col>
+
                                 <Grid.Col span={6}>
                                     <InfoField
                                         label="Academic Standing"
@@ -483,6 +523,7 @@ export function StudentDetailsPage() {
                                 </Grid>
                             </Paper>
                         )}
+                        {isAdvisor && <ExtraHoursHistory studentId={student.studentId} />}
                         <Modal
                             opened={confirmOpened}
                             onClose={() => setConfirmOpened(false)}

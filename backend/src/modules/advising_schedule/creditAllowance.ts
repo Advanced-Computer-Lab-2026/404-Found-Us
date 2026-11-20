@@ -8,9 +8,9 @@ export function calculateCreditAllowance(
     semester: number,
     gpa: number,
 ): CreditAllowance {
-    if (!Number.isInteger(semester) || semester < 3 || semester > 10) {
+    if (!Number.isInteger(semester) || semester < 3) {
         throw new Error(
-            "Credit allowance is only defined for semesters 3–10.",
+            "Credit allowance is only defined from semester 3 onward.",
         );
     }
 

@@ -126,7 +126,7 @@ export function AdvisingStudentsPage() {
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
 
     // New: quick-filter pills + pagination (client side)
-    const [scope, setScope] = useState<StudentScope>("mine");
+    const [scope, setScope] = useState<StudentScope>("all");
 
     // How many rows fit between the top of the table and the bottom of the
     // window, so the whole page (pager included) is visible without scrolling.
@@ -292,7 +292,7 @@ export function AdvisingStudentsPage() {
         setAdvisingReason(null);
         setScheduleStatus(null);
         setPendingRequestType(null);
-        setScope("mine");
+        setScope("all");
     }
 
     const hasFilters =
@@ -302,7 +302,7 @@ export function AdvisingStudentsPage() {
         advisingReason !== null ||
         scheduleStatus !== null ||
         pendingRequestType !== null ||
-        scope !== "mine";
+       scope !== "all";
 
     return (
         <Stack gap={24}>

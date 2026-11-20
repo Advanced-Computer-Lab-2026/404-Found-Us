@@ -36,12 +36,17 @@ export function AdvisingScheduleWorkflowHeader({
     ];
 
     return (
-        <Box pb="md" style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}>
+        <Box
+            className="advising-workflow-header"
+            pb="md"
+            style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}
+        >
             <BackNavigation
                 label={step === 1 ? "Student Details" : "Course Selection"}
                 to={backTo}
             />
             <Group
+                className="advising-workflow-student"
                 justify="space-between"
                 mt="lg"
                 gap="md"
@@ -85,9 +90,20 @@ export function AdvisingScheduleWorkflowHeader({
                     )}
                 </Group>
             </Group>
-            <Group gap={8} mt="lg">
+            <Group
+                className="advising-workflow-steps"
+                gap={8}
+                mt="lg"
+                role="list"
+                aria-label="Schedule creation steps"
+            >
                 {steps.map((item, index) => (
-                    <Group key={item.value} gap={8}>
+                    <Group
+                        key={item.value}
+                        gap={8}
+                        role="listitem"
+                        aria-current={item.value === step ? "step" : undefined}
+                    >
                         <Box
                             px="sm"
                             py={6}

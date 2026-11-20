@@ -1,4 +1,6 @@
 import { Router } from "express";
+import mongoose from "mongoose";
+import { DraftTransferError, transferCourseDraft, validateSelectedDraft } from "./advisingDraftTransfer.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
@@ -9,6 +11,9 @@ import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { SlotChangeRequest } from "../slotChanges/SlotChangeRequest.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { AdvisingSlotError } from "../advising_schedule/advisingSlots.js";
+import { findUnresolvedApprovalOrPaymentBlocker } from "../advising_schedule/processingBlockers.js";
 import {
     listAdvisingCourseOptions,
     meetingsForOffering,
@@ -50,20 +55,41 @@ import {
     type IScheduleMeeting,
     type StudentScheduleDocument,
 } from "./StudentSchedule.js";
+import { releaseAdvisingScheduleForReview } from "../advising_schedule/advisingSchedule.route.js";
 
 export const scheduleRouter = Router();
+
+class ScheduleTransitionRefusal extends Error {
+    constructor(
+        readonly status: number,
+        message: string,
+    ) {
+        super(message);
+    }
+}
 
 function escapeRegex(value: string): string {
     return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-function presentSchedule(
+async function presentSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
-    term: { _id: unknown; name: string; academicYear: string; season: string },
+    term: {
+        _id: unknown;
+        name: string;
+        academicYear: string;
+        season: string;
+        advisingDeadline?: Date | null;
+    },
     viewerRole: UserRole,
 ) {
-    const week = buildScheduleWeek(schedule.meetings);
+    const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
+    const projectCodes=new Set(projects.map(c=>c.courseCode));
+    const projectOfferings=projects.length?await CourseOffering.find({term:String(term._id),course:{$in:projects.map(c=>c._id)}}).populate<{assignedInstructors:{fullName:string;email:string}[]}>("assignedInstructors","fullName email"):[];
+    const taughtMeetings=schedule.toObject().meetings.map((meeting,sourceIndex)=>({...meeting,sourceIndex})).filter(meeting=>!projectCodes.has(meeting.courseCode));
+    const projectOnly=projects.length>0 && schedule.registeredCourses.every(c=>projectCodes.has(c.courseCode));
+    const week = projectOnly ? [] : buildScheduleWeek(taughtMeetings);
     const isStaff =
         viewerRole === "Advisor" || viewerRole === "Coordinator" || viewerRole === "Administrator";
     const blockingIssues = computeBlockingIssues(schedule);
@@ -89,16 +115,30 @@ function presentSchedule(
         kind: schedule.kind,
         status: schedule.status,
         statusLabel: scheduleStatusLabel(schedule.status, schedule.revisionComments?.length ?? 0),
-        readOnly: viewerRole === "Administrator",
+        readOnly:
+            viewerRole === "Administrator" ||
+            viewerRole === "Advising Student" ||
+            viewerRole === "Normal Student",
         canEdit,
-        canRespond: viewerRole === "Advising Student" && isCompletedDraft(schedule),
+        // Req 40: slot-change requests close at the advising deadline.
+        canRespond:
+            viewerRole === "Advising Student" &&
+            isCompletedDraft(schedule) &&
+            isBeforeDeadline(term.advisingDeadline),
         revisionComments: (schedule.revisionComments ?? []).map((comment) => ({
             body: comment.body,
             createdAt: comment.createdAt.toISOString(),
         })),
         week,
+        bachelorProjects:projects.map(project=>{
+            const offering=projectOfferings.find(o=>String(o.course)===String(project._id));
+            const instructors=(offering?.assignedInstructors??[]) as unknown as {fullName:string;email:string}[];
+            return {courseCode:project.courseCode,courseName:project.courseName,creditHours:project.creditHours,season:term.season,instructors:instructors.map(i=>({fullName:i.fullName,email:i.email})),arrangement:"Arrange project meetings directly with your instructor. Weekly class slots and days off do not describe project work."};
+        }),
+        projectOnly,
         daysOff: week.filter((day) => day.isDayOff).map((day) => day.day),
-        meetings: schedule.meetings.map((meeting) => ({
+        meetings: taughtMeetings.map((meeting) => ({
+            ...(projectCodes.size ? {sourceIndex:meeting.sourceIndex} : {}),
             courseCode: meeting.courseCode,
             courseName: meeting.courseName,
             sessionType: meeting.sessionType,
@@ -439,8 +479,7 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
             schedule.set("meetings", assignedMeetings);
         }
 
-        res.json(presentSchedule(schedule, viewer, term, viewer.role));
-    } catch (error) {
+res.json(await presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
         next(error);
     }
 });
@@ -568,7 +607,7 @@ async function presentStaffSchedule(
     term: InstanceType<typeof AcademicTerm>,
     viewerRole: UserRole,
 ) {
-    const view = presentSchedule(schedule, student, term, viewerRole);
+    const view = await presentSchedule(schedule, student, term, viewerRole);
 
     if (
         (viewerRole !== "Advisor" && viewerRole !== "Coordinator") ||
@@ -802,6 +841,18 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
     } catch (error) {
         next(error);
     }
+});
+
+scheduleRouter.post("/students/:studentId/from-course-draft", requireAuth, validate({ params: studentIdParamsSchema }), async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") { res.status(403).json({ error: "Only advisors and coordinators can edit drafts" }); return; }
+        const student = await User.findOne({ "student.studentId": pathParam(req.params, "studentId"), role: "Advising Student", isActive: true });
+        const term = await AcademicTerm.findOne({ isActive: true });
+        if (!student || !term) { res.status(404).json({ error: "Student or active term not found" }); return; }
+        if (String(term._id) !== req.body?.termId) { res.status(409).json({ error: "The selected term is not the active slot-editing term" }); return; }
+        const schedule = await transferCourseDraft(student, term);
+        res.json(await presentStaffSchedule(schedule, student, term, req.user.role));
+    } catch (error) { if (error instanceof DraftTransferError) res.status(409).json({ error: error.message }); else next(error); }
 });
 
 scheduleRouter.get(
@@ -1214,7 +1265,10 @@ scheduleRouter.post(
     },
 );
 
-async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
+async function loadOwnReviewSchedule(
+    viewer: UserDocument,
+    session?: mongoose.ClientSession,
+): Promise<
     | {
           ok: true;
           term: InstanceType<typeof AcademicTerm>;
@@ -1230,7 +1284,7 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
         };
     }
 
-    const term = await getActiveTerm();
+    const term = await AcademicTerm.findOne({ isActive: true }).session(session ?? null);
     if (!term) {
         return { ok: false, status: 404, error: "No current academic term is configured" };
     }
@@ -1238,7 +1292,7 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
     const schedule = await StudentSchedule.findOne({
         studentId: viewer._id,
         termId: term._id,
-    });
+    }).session(session ?? null);
 
     if (!schedule || schedule.kind !== "advising") {
         return { ok: false, status: 404, error: hiddenScheduleMessage(viewer.role) };
@@ -1257,7 +1311,7 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
     const pendingSlotChange = await SlotChangeRequest.exists({
         scheduleId: schedule._id,
         status: "pending",
-    });
+    }).session(session ?? null);
     if (pendingSlotChange) {
         return {
             ok: false,
@@ -1269,26 +1323,108 @@ async function loadOwnReviewSchedule(viewer: UserDocument): Promise<
     return { ok: true, term, schedule };
 }
 
+async function transitionOwnSchedule(
+    viewer: UserDocument,
+    nextStatus: "processed" | "draft",
+    comment?: string,
+): Promise<{
+    schedule: StudentScheduleDocument;
+    student: UserDocument;
+    term: InstanceType<typeof AcademicTerm>;
+}> {
+    const session = await mongoose.startSession();
+    let result:
+        | {
+              schedule: StudentScheduleDocument;
+              student: UserDocument;
+              term: InstanceType<typeof AcademicTerm>;
+          }
+        | undefined;
+    try {
+        await session.withTransaction(async () => {
+            const student = await User.findById(viewer._id).session(session);
+            if (!student) throw new ScheduleTransitionRefusal(404, "Student not found");
+
+            const loaded = await loadOwnReviewSchedule(student, session);
+            if (!loaded.ok) {
+                throw new ScheduleTransitionRefusal(loaded.status, loaded.error);
+            }
+
+            if (nextStatus === "processed") {
+                const blocker = await findUnresolvedApprovalOrPaymentBlocker(
+                    student,
+                    session,
+                );
+                if (blocker) {
+                    throw new ScheduleTransitionRefusal(409, blocker);
+                }
+            }
+
+            const advisingSchedule = await AdvisingSchedule.findOne({
+                studentId: student._id,
+                termId: loaded.term._id,
+            }).session(session);
+            if (advisingSchedule && advisingSchedule.status !== "ready_for_review") {
+                throw new ScheduleTransitionRefusal(
+                    409,
+                    "The advising schedule is no longer ready for student review",
+                );
+            }
+          
+            if (nextStatus === "processed" && advisingSchedule) {
+                try {
+                    await validateSelectedDraft(student, loaded.term, loaded.schedule);
+                } catch (error) {
+                    if (error instanceof DraftTransferError) {
+                        throw new ScheduleTransitionRefusal(409, error.message);
+                    }
+                    throw error;
+                }
+            }
+
+            if (nextStatus === "draft" && !comment) {
+                throw new ScheduleTransitionRefusal(400, "A change request comment is required");
+            }
+
+            loaded.schedule.status = nextStatus;
+            if (comment) {
+                const createdAt = new Date();
+                loaded.schedule.revisionComments.push({ body: comment, createdAt });
+                if (advisingSchedule) {
+                    advisingSchedule.revisionComments.push({ body: comment, createdAt });
+                }
+            }
+            await loaded.schedule.save({ session });
+
+            if (advisingSchedule) {
+                advisingSchedule.status = nextStatus;
+                await advisingSchedule.save({ session });
+            }
+
+            student.student!.workflow.status =
+                nextStatus === "processed" ? "Processed" : "Change Request Pending";
+            student.student!.workflow.updatedAt = new Date();
+            await student.save({ session });
+
+            result = { schedule: loaded.schedule, student, term: loaded.term };
+        });
+        return result!;
+    } finally {
+        await session.endSession();
+    }
+}
+
 // The advising student accepts a completed draft, which makes it official.
 scheduleRouter.post("/me/accept", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
-        const loaded = await loadOwnReviewSchedule(viewer);
-        if (!loaded.ok) {
-            res.status(loaded.status).json({ error: loaded.error });
+        const { term, schedule, student } = await transitionOwnSchedule(viewer, "processed");
+        res.json(await presentSchedule(schedule, student, term, student.role));
+    } catch (error) {
+        if (error instanceof ScheduleTransitionRefusal) {
+            res.status(error.status).json({ error: error.message });
             return;
         }
-
-        const { term, schedule } = loaded;
-        schedule.status = "processed";
-        await schedule.save();
-
-        viewer.student!.workflow.status = "Processed";
-        viewer.student!.workflow.updatedAt = new Date();
-        await viewer.save();
-
-        res.json(presentSchedule(schedule, viewer, term, viewer.role));
-    } catch (error) {
         next(error);
     }
 });
@@ -1302,34 +1438,26 @@ scheduleRouter.post(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            const loaded = await loadOwnReviewSchedule(viewer);
-            if (!loaded.ok) {
-                res.status(loaded.status).json({ error: loaded.error });
-                return;
-            }
-
-            const { schedule } = loaded;
             const { comment } = req.body as { comment: string };
-            schedule.revisionComments.push({ body: comment, createdAt: new Date() });
-            schedule.status = "draft";
-            await schedule.save();
-
-            viewer.student!.workflow.status = "Change Request Pending";
-            viewer.student!.workflow.updatedAt = new Date();
-            await viewer.save();
+            await transitionOwnSchedule(viewer, "draft", comment);
 
             res.json({
                 message: "Your change request was sent to your advisor",
-                status: schedule.status,
+                status: "draft",
                 comment,
             });
         } catch (error) {
+            if (error instanceof ScheduleTransitionRefusal) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
             next(error);
         }
     },
 );
 
-// Req 31: only an Advisor or Coordinator releases a completed draft to the student.
+// Compatibility alias; all release validation and persistence live in the
+// advising-schedule workflow.
 scheduleRouter.patch(
     "/students/:studentId/ready-for-review",
     requireAuth,
@@ -1337,75 +1465,23 @@ scheduleRouter.patch(
     async (req, res, next) => {
         try {
             const viewer = req.user!;
-            if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
-                res.status(403).json({
-                    error: "Only advisors and coordinators can mark a schedule ready for student review",
-                });
-                return;
-            }
-
-            const loaded = await loadStaffStudentSchedule(
-                viewer,
+            const released = await releaseAdvisingScheduleForReview(
                 pathParam(req.params, "studentId"),
+                viewer,
             );
-            if (!loaded.ok) {
-                res.status(loaded.status).json({ error: loaded.error });
-                return;
-            }
-
-            const { student, term, schedule } = loaded;
-
-            if (
-                schedule.kind !== "advising" ||
-                student.role !== "Advising Student" ||
-                !student.student
-            ) {
-                res.status(404).json({ error: "Advising student not found" });
-                return;
-            }
-
-            if (schedule.status === "ready_for_review") {
-                res.status(409).json({
-                    error: "This schedule is already ready for student review",
-                });
-                return;
-            }
-
-            if (schedule.status !== "draft") {
-                res.status(409).json({
-                    error: "Only a draft schedule can be marked ready for review",
-                });
-                return;
-            }
-
-            const blockingIssues = persistValidation(schedule);
-            const missingSessions = missingRequiredSessions(schedule);
-            if (blockingIssues.length > 0 || missingSessions.length > 0) {
-                res.status(409).json({
-                    error: "Resolve every blocking issue and assign all required slots first",
-                    issues: [
-                        ...blockingIssues.map((issue) => ({
-                            path: "blockingIssues",
-                            message: issue,
-                        })),
-                        ...missingSessions.map((slot) => ({
-                            path: "missingSessions",
-                            message: `${slot.courseCode} ${slot.sessionType}: ${slot.assigned} of ${slot.required} assigned`,
-                        })),
-                    ],
-                });
-                return;
-            }
-
-            schedule.status = "ready_for_review";
-            await schedule.save();
-
-            student.student.workflow.status = "Ready for Student Review";
-            student.student.workflow.updatedAt = new Date();
-            await student.save();
-
-            res.json(await presentStaffSchedule(schedule, student, term, viewer.role));
+            res.json(
+                await presentStaffSchedule(
+                    released.studentSchedule,
+                    released.student,
+                    released.term,
+                    viewer.role,
+                ),
+            );
         } catch (error) {
+            if (error instanceof AdvisingSlotError) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
             next(error);
         }
     },

@@ -102,7 +102,7 @@ export async function selectedOfferingSlots(
     return schedule.selectedSlots.flatMap((selected) => {
         const offering = offerings.find((entry) => entry._id.equals(selected.offering));
         const slot = offering ? findOfferingSession(offering, selected.slotId) : undefined;
-        return slot ? [{ selected, slot }] : [];
+        return offering && slot ? [{ selected, offering, slot }] : [];
     });
 }
 
@@ -127,17 +127,24 @@ export async function assertNoClash(
     }
 }
 
-export async function scheduleSlotCompleteness(schedule: AdvisingScheduleDocument) {
+export async function scheduleSlotCompleteness(
+    schedule: AdvisingScheduleDocument,
+    session?: ClientSession,
+) {
     const courses = await Course.find({
         _id: {
             $in: [...schedule.mandatoryCourses, ...schedule.additionalCourses].map(
                 (entry) => entry.course,
             ),
         },
-    }).lean();
+    })
+        .session(session ?? null)
+        .lean();
     const offerings = await CourseOffering.find({
         _id: { $in: schedule.selectedSlots.map((entry) => entry.offering) },
-    }).lean();
+    })
+        .session(session ?? null)
+        .lean();
     return courses.flatMap((course) =>
         Object.entries(requiredSlotCounts(course)).flatMap(([type, required]) => {
             const assigned = schedule.selectedSlots.filter((entry) => {

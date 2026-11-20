@@ -4,6 +4,7 @@ import { createApp } from "./app.js";
 import { migrateLegacyPendingSwapRequests } from "./modules/swaps/ScheduleSwapRequest.js";
 import { sendAdvisingDeadlineEmails } from "./modules/notifications/notification.route.js";
 import { migrateOfferingTutorialGroups } from "./modules/offerings/offeringMigration.js";
+import { sendProbationWarnings } from "./modules/records/probationWarning.js";
 
 console.log("1. INDEX MODULE STARTED");
 console.log("STEP 2: Starting backend");
@@ -27,6 +28,12 @@ const checkDeadlineEmails = () =>
     );
 void checkDeadlineEmails();
 const reminderTimer = setInterval(checkDeadlineEmails, 12 * 60 * 60_000);
+
+// Req 118: when the server starts, warn every student who has now stayed on
+// probation for two consecutive semesters. Each is warned once.
+void sendProbationWarnings()
+    .then((count) => count > 0 && console.log(`[probation] Sent ${count} warning email(s)`))
+    .catch((error) => console.error("[probation] Warning check failed", error));
 
 async function shutdown(signal: string) {
     console.log(`${signal} received, shutting down`);

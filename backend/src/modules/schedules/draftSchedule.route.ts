@@ -66,9 +66,7 @@ draftScheduleRouter.get(
 
                 // Check prerequisites
                 const prerequisites = course.prerequisites || [];
-                const unmetPrereqs = prerequisites.filter(
-                    (p: string) => !completedCourseCodes.includes(p),
-                );
+                const unmetPrereqs = prerequisites.filter((p: string) => !completedCourseCodes.includes(p));
                 if (unmetPrereqs.length > 0) continue;
 
                 // Check offering season (redundant since we filter by term, but required by req)
