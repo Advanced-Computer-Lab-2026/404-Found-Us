@@ -292,6 +292,9 @@ export interface AdvisingValidationIssue {
     message: string;
     severity: "blocking" | "warning";
     courseId?: string;
+    courseCode?: string;
+    courseName?: string;
+    relatedCourseIds?: string[];
     slotId?: string;
 }
 export async function validateAdvisingSchedule(

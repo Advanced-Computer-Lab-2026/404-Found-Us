@@ -59,6 +59,8 @@ export async function applyAssignedStandardSchedule(
                 id: unknown;
                 type: "Lecture" | "Tutorial" | "Lab";
                 groupNumber: string;
+                lectureGroupNumber?: number;
+                tutorialNumber?: number;
                 day: IScheduleMeeting["day"];
                 startTime: string;
                 endTime: string;
@@ -95,6 +97,8 @@ export async function applyAssignedStandardSchedule(
             courseName: course.courseName,
             sessionType: slot.type.toLowerCase() as IScheduleMeeting["sessionType"],
             groupNumber,
+            lectureGroupNumber: slot.lectureGroupNumber ?? groupNumber,
+            ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
             day: slot.day,
             startTime: slot.startTime,
             endTime: slot.endTime,

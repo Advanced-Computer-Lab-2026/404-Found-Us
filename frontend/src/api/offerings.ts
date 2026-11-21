@@ -4,6 +4,8 @@ export interface CourseOfferingSlot {
     id: string;
     type: "Lecture" | "Tutorial" | "Lab";
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: "Saturday" | "Sunday" | "Monday" | "Tuesday" | "Wednesday" | "Thursday";
     startTime: string;
     endTime: string;
@@ -13,6 +15,20 @@ export interface CourseOfferingSlot {
     remainingCapacity?: number;
 }
 
+export interface OfferingTutorial {
+    id: string;
+    tutorialNumber: number;
+    tutorialSlots: CourseOfferingSlot[];
+    labSlots: CourseOfferingSlot[];
+}
+
+export interface OfferingGroup {
+    id: string;
+    groupNumber: number;
+    lectureSlots: CourseOfferingSlot[];
+    tutorials: OfferingTutorial[];
+}
+
 export interface CourseOffering {
     _id: string;
     course: string;
@@ -20,6 +36,8 @@ export interface CourseOffering {
     assignedInstructors: string[];
     eligibleGroups: [string, number][];
     isPublished: boolean;
+    groups: OfferingGroup[];
+    /** Flattened compatibility view returned by the API. */
     slots: CourseOfferingSlot[];
 }
 

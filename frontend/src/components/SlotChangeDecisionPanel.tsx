@@ -132,7 +132,11 @@ export function SlotChangeDecisionPanel({
                                                 <Radio
                                                     value={slot.slotId}
                                                     disabled={!slot.available}
-                                                    aria-label={`Group ${slot.groupNumber}`}
+                                                    aria-label={
+                                                        slot.tutorialNumber
+                                                            ? `Tutorial ${slot.tutorialNumber}`
+                                                            : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`
+                                                    }
                                                 />
                                             </Table.Td>
                                             <Table.Td>
@@ -140,7 +144,10 @@ export function SlotChangeDecisionPanel({
                                                     {slot.day} {slot.startTime}-{slot.endTime}
                                                 </Text>
                                                 <Text fz={12} c="dimmed">
-                                                    Group {slot.groupNumber} · {slot.location}
+                                                    {slot.tutorialNumber
+                                                        ? `Tutorial ${slot.tutorialNumber} · Lecture Group ${slot.lectureGroupNumber}`
+                                                        : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`}{" "}
+                                                    · {slot.location}
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>

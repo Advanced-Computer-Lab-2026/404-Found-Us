@@ -3,6 +3,7 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 import { migrateLegacyPendingSwapRequests } from "./modules/swaps/ScheduleSwapRequest.js";
 import { sendAdvisingDeadlineEmails } from "./modules/notifications/notification.route.js";
+import { migrateOfferingTutorialGroups } from "./modules/offerings/offeringMigration.js";
 import { sendProbationWarnings } from "./modules/records/probationWarning.js";
 
 console.log("1. INDEX MODULE STARTED");
@@ -11,6 +12,7 @@ const mongooseConnection = await connectDB();
 console.log("STEP 3: MongoDB connected");
 console.log("4. Creating Express app...");
 await migrateLegacyPendingSwapRequests();
+await migrateOfferingTutorialGroups();
 
 const app = createApp(mongooseConnection);
 console.log("5.Express app created ...");
@@ -43,6 +45,3 @@ async function shutdown(signal: string) {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
-
-
-

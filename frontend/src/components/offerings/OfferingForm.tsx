@@ -15,8 +15,9 @@ import {
     Stack,
     Text,
     TextInput,
+    Tooltip,
 } from "@mantine/core";
-import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
+import { IconAlertCircle, IconLock, IconPlus } from "@tabler/icons-react";
 
 import { listCourses, type Course } from "../../api/courses";
 
@@ -25,11 +26,13 @@ import { listTerms, type Term } from "../../api/terms";
 import { getInstructors, type UserRow } from "../../api/students";
 
 import type { CourseOffering } from "../../api/offerings";
+import { ADVISING_SCHEDULE_SLOTS, findAdvisingScheduleSlot } from "../advisingScheduleSlots.ts";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
 
 interface OfferingFormProps {
     initialData?: CourseOffering;
+    lockedCourseLabel?: string;
     onSubmit: (data: OfferingFormData) => Promise<void> | void;
     isLoading?: boolean;
 }
@@ -49,6 +52,8 @@ type FormSlot = {
     id: string;
     type: SlotType;
     groupNumber: string;
+    lectureGroupNumber: number;
+    tutorialNumber?: number;
     day: SlotDay;
     startTime: string;
     endTime: string;
@@ -57,15 +62,30 @@ type FormSlot = {
     assignedCount: number;
 };
 
+type SlotField = "room" | "startTime" | "endTime" | "maxCapacity" | "assignedCount";
+type SlotErrors = Record<string, Partial<Record<SlotField, string>>>;
+
 const HOURS_PER_SLOT = 2;
 
 const DAYS: SlotDay[] = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+const ELIGIBLE_MAJORS = ["MET", "DMET"] as const;
 
-function createSlot(type: SlotType, groupNumber: string): FormSlot {
+function isEligibleMajor(major: string): boolean {
+    return major === "MET" || major === "DMET";
+}
+
+function createSlot(
+    type: SlotType,
+    groupNumber: string,
+    lectureGroupNumber: number,
+    tutorialNumber?: number,
+): FormSlot {
     return {
         id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
         type,
         groupNumber,
+        lectureGroupNumber,
+        ...(tutorialNumber ? { tutorialNumber } : {}),
         day: "Saturday",
         startTime: "",
         endTime: "",
@@ -144,6 +164,7 @@ function validateSharedSlotCapacity(slots: FormSlot[]): string | null {
 
 export default function OfferingForm({
     initialData,
+    lockedCourseLabel,
     onSubmit,
     isLoading = false,
 }: OfferingFormProps) {
@@ -152,7 +173,15 @@ export default function OfferingForm({
 
     const [loadingOptions, setLoadingOptions] = useState(true);
     const [optionsError, setOptionsError] = useState<string | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const [courseError, setCourseError] = useState<string | null>(null);
+    const [termError, setTermError] = useState<string | null>(null);
+    const [instructorsError, setInstructorsError] = useState<string | null>(null);
+    const [eligibleGroupsError, setEligibleGroupsError] = useState<string | null>(null);
+    const [slotsError, setSlotsError] = useState<string | null>(null);
+    const [majorError, setMajorError] = useState<string | null>(null);
+    const [semesterError, setSemesterError] = useState<string | null>(null);
+    const [slotErrors, setSlotErrors] = useState<SlotErrors>({});
+    const [groupNumberError, setGroupNumberError] = useState<string | null>(null);
 
     const [course, setCourse] = useState(initialData?.course ?? "");
     const [term, setTerm] = useState(initialData?.term ?? "");
@@ -162,7 +191,7 @@ export default function OfferingForm({
     const [eligibleGroups, setEligibleGroups] = useState<[string, number][]>(
         initialData?.eligibleGroups ?? [],
     );
-    const [newMajor, setNewMajor] = useState("");
+    const [newMajor, setNewMajor] = useState<string | null>(null);
     const [newSemester, setNewSemester] = useState<string | number>("");
     const [isPublished] = useState(initialData?.isPublished ?? false);
     const [instructorsOptions, setInstructorsOptions] = useState<
@@ -174,6 +203,14 @@ export default function OfferingForm({
             id: slot.id,
             type: slot.type,
             groupNumber: slot.groupNumber,
+            lectureGroupNumber:
+                slot.lectureGroupNumber ??
+                (slot.tutorialNumber
+                    ? Math.floor((slot.tutorialNumber - 1) / 8) + 1
+                    : Number(slot.groupNumber) || 1),
+            tutorialNumber:
+                slot.tutorialNumber ??
+                (slot.type === "Lecture" ? undefined : Number(slot.groupNumber) || 1),
             day: slot.day,
             startTime: slot.startTime,
             endTime: slot.endTime,
@@ -256,19 +293,41 @@ export default function OfferingForm({
         );
     };
 
-    const handleAddEligibleGroup = () => {
-        const major = newMajor.trim();
-        const semester = Number(newSemester);
+    const setSlotError = (slotId: string, field: SlotField, message: string | null) => {
+        setSlotErrors((current) => {
+            const updated = { ...current };
+            const fields = { ...(updated[slotId] ?? {}) };
 
-        if (!major) {
-            setError("Please enter a major.");
-            return;
+            if (message) fields[field] = message;
+            else delete fields[field];
+
+            if (Object.keys(fields).length === 0) delete updated[slotId];
+            else updated[slotId] = fields;
+
+            return updated;
+        });
+    };
+
+    const handleAddEligibleGroup = () => {
+        const major = newMajor?.trim() ?? "";
+        const semester = Number(newSemester);
+        let isValid = true;
+
+        if (!isEligibleMajor(major)) {
+            setMajorError("Select either MET or DMET.");
+            isValid = false;
+        } else {
+            setMajorError(null);
         }
 
         if (newSemester === "" || !Number.isInteger(semester) || semester < 1 || semester > 10) {
-            setError("Please enter a valid positive semester number.");
-            return;
+            setSemesterError("Enter a number from 1 to 10.");
+            isValid = false;
+        } else {
+            setSemesterError(null);
         }
+
+        if (!isValid) return;
 
         const alreadyExists = eligibleGroups.some(
             ([existingMajor, existingSemester]) =>
@@ -277,72 +336,85 @@ export default function OfferingForm({
         );
 
         if (alreadyExists) {
-            setError("This major and semester combination already exists.");
+            setSemesterError("This major and semester combination already exists.");
             return;
         }
 
-        setError(null);
+        setMajorError(null);
+        setSemesterError(null);
+        setEligibleGroupsError(null);
         setEligibleGroups((current) => [...current, [major, semester]]);
-        setNewMajor("");
+        setNewMajor(null);
         setNewSemester("");
     };
 
     const openAddSlotModal = () => {
-        setError(null);
-
         if (!course) {
-            setError("Please select a course before adding a group.");
+            setCourseError("Select a course before adding a group.");
             return;
         }
 
+        setCourseError(null);
+        setGroupNumberError(null);
         setNewGroupNumber("");
         setAddSlotModalOpened(true);
     };
 
     const handleGenerateSlots = () => {
-        setError(null);
-
         if (!selectedCourse) {
-            setError("Please select a valid course first.");
+            setCourseError("Select a valid course first.");
             return;
         }
 
-        const groupNumber = String(newGroupNumber).trim();
+        const requestedTutorials = Number(newGroupNumber);
 
-        if (!groupNumber || !/^\d+$/.test(groupNumber) || Number(groupNumber) < 1) {
-            setError("Enter a valid positive group number.");
-            return;
-        }
-
-        const groupAlreadyExists = slots.some((slot) => slot.groupNumber === groupNumber);
-
-        if (groupAlreadyExists) {
-            setError(`Group ${groupNumber} already has slots. Choose a different group number.`);
+        if (!Number.isInteger(requestedTutorials) || requestedTutorials < 1) {
+            setGroupNumberError("Enter a positive number of tutorials.");
             return;
         }
 
         const lectureCount = getSlotCount(selectedCourse.lectureHours);
-        const tutorialCount = getTutorialSlotCount(selectedCourse);
+        const tutorialSessionCount = getTutorialSlotCount(selectedCourse);
         const labCount = getSlotCount(selectedCourse.labHours);
+        const groupCount = Math.ceil(requestedTutorials / 8);
 
-        const totalSlots = lectureCount + tutorialCount + labCount;
+        const totalSlots =
+            groupCount * lectureCount + requestedTutorials * (tutorialSessionCount + labCount);
 
         if (totalSlots === 0) {
-            setError(
-                "This course has no lecture, tutorial, or lab hours configured. Update the course before adding a group.",
-            );
+            setGroupNumberError("This course has no configured lecture, tutorial, or lab hours.");
             return;
         }
 
-        const generatedSlots: FormSlot[] = [
-            ...Array.from({ length: lectureCount }, () => createSlot("Lecture", groupNumber)),
-            ...Array.from({ length: tutorialCount }, () => createSlot("Tutorial", groupNumber)),
-            ...Array.from({ length: labCount }, () => createSlot("Lab", groupNumber)),
-        ];
+        const generatedSlots: FormSlot[] = [];
+        for (let groupNumber = 1; groupNumber <= groupCount; groupNumber += 1) {
+            generatedSlots.push(
+                ...Array.from({ length: lectureCount }, () =>
+                    createSlot("Lecture", String(groupNumber), groupNumber),
+                ),
+            );
+        }
+        for (let tutorialNumber = 1; tutorialNumber <= requestedTutorials; tutorialNumber += 1) {
+            const lectureGroupNumber = Math.floor((tutorialNumber - 1) / 8) + 1;
+            generatedSlots.push(
+                ...Array.from({ length: tutorialSessionCount }, () =>
+                    createSlot(
+                        "Tutorial",
+                        String(tutorialNumber),
+                        lectureGroupNumber,
+                        tutorialNumber,
+                    ),
+                ),
+                ...Array.from({ length: labCount }, () =>
+                    createSlot("Lab", String(tutorialNumber), lectureGroupNumber, tutorialNumber),
+                ),
+            );
+        }
 
         setGeneratingSlots(true);
 
-        setSlots((current) => [...current, ...generatedSlots]);
+        setSlots(generatedSlots);
+        setSlotsError(null);
 
         setGeneratingSlots(false);
         setAddSlotModalOpened(false);
@@ -350,88 +422,166 @@ export default function OfferingForm({
     };
 
     const handleSubmit = async () => {
-        setError(null);
+        setCourseError(null);
+        setTermError(null);
+        setInstructorsError(null);
+        setEligibleGroupsError(null);
+        setSlotsError(null);
+        setSlotErrors({});
+        setMajorError(null);
+        setSemesterError(null);
+
+        let isValid = true;
 
         if (!course) {
-            setError("Please select a course.");
-            return;
+            setCourseError("Select a course.");
+            isValid = false;
         }
 
         if (!term) {
-            setError("Please select an academic term.");
-            return;
+            setTermError("Select an academic term.");
+            isValid = false;
         }
 
         if (assignedInstructors.length === 0) {
-            setError("Please add at least one assigned instructor.");
-            return;
+            setInstructorsError("Add at least one instructor.");
+            isValid = false;
         }
 
         if (eligibleGroups.length === 0) {
-            setError("Please add at least one eligible major and semester.");
-            return;
+            const draftMajor = newMajor?.trim() ?? "";
+            const draftSemester = Number(newSemester);
+            const hasValidMajor = isEligibleMajor(draftMajor);
+            const hasValidSemester =
+                newSemester !== "" &&
+                Number.isInteger(draftSemester) &&
+                draftSemester >= 1 &&
+                draftSemester <= 10;
+
+            if (!hasValidMajor) {
+                setMajorError("Select either MET or DMET.");
+            }
+
+            if (!hasValidSemester) {
+                setSemesterError("Enter a number from 1 to 10.");
+            }
+
+            if (hasValidMajor && hasValidSemester) {
+                setEligibleGroupsError("Click + to add the selected major and semester.");
+            }
+            isValid = false;
         }
 
         if (
             eligibleGroups.some(
                 ([major, semester]) =>
-                    !major.trim() || !Number.isInteger(semester) || semester < 1 || semester > 10,
+                    !isEligibleMajor(major) ||
+                    !Number.isInteger(semester) ||
+                    semester < 1 ||
+                    semester > 10,
             )
         ) {
-            setError("Every eligible group must have a valid major and semester.");
-            return;
+            setEligibleGroupsError("Each entry must use MET or DMET and a semester from 1 to 10.");
+            isValid = false;
         }
 
         if (slots.length === 0) {
-            setError("Add at least one group before creating the offering.");
-            return;
+            setSlotsError("Add at least one group of slots.");
+            isValid = false;
         }
 
-        for (let i = 0; i < slots.length; i++) {
+        const nextSlotErrors: SlotErrors = {};
+
+        for (let i = 0; i < slots.length; i += 1) {
             const slot = slots[i];
+            const errors: Partial<Record<SlotField, string>> = {};
 
             if (!slot.groupNumber.trim()) {
-                setError(`Slot #${i + 1} is missing its group number.`);
-                return;
+                setSlotsError(`Slot #${i + 1} is missing its group number.`);
+                isValid = false;
             }
 
             if (!slot.room.trim()) {
-                setError(`Please enter a room for Slot #${i + 1}.`);
-                return;
+                errors.room = "Enter a room.";
+                isValid = false;
             }
 
-            if (!slot.startTime || !slot.endTime) {
-                setError(`Please enter both start and end times for Slot #${i + 1}.`);
-                return;
+            if (!slot.startTime) {
+                errors.startTime = "Select a slot from 1 to 5.";
+                isValid = false;
             }
 
-            if (slot.startTime >= slot.endTime) {
-                setError(`End time must be after start time for Slot #${i + 1}.`);
-                return;
+            if (!slot.endTime) {
+                errors.startTime = "Select a slot from 1 to 5.";
+                isValid = false;
             }
 
-            if (slot.maxCapacity < 0) {
-                setError(`Maximum capacity cannot be negative for Slot #${i + 1}.`);
-                return;
+            if (
+                slot.startTime &&
+                slot.endTime &&
+                !findAdvisingScheduleSlot(slot.startTime, slot.endTime)
+            ) {
+                errors.startTime = "Select a valid slot from 1 to 5.";
+                isValid = false;
             }
 
-            if (slot.assignedCount < 0) {
-                setError(`Assigned count cannot be negative for Slot #${i + 1}.`);
-                return;
+            if (!Number.isInteger(slot.maxCapacity) || slot.maxCapacity < 1) {
+                errors.maxCapacity = "Enter a whole number of at least 1.";
+                isValid = false;
             }
 
-            if (slot.assignedCount > slot.maxCapacity) {
-                setError(`Assigned count cannot exceed maximum capacity for Slot #${i + 1}.`);
-                return;
+            if (!Number.isInteger(slot.assignedCount) || slot.assignedCount < 0) {
+                errors.assignedCount = "Enter a non-negative whole number.";
+                isValid = false;
+            } else if (slot.assignedCount > slot.maxCapacity) {
+                errors.assignedCount = "Cannot exceed maximum capacity.";
+                isValid = false;
             }
+
+            if (Object.keys(errors).length > 0) nextSlotErrors[slot.id] = errors;
         }
+
+        setSlotErrors(nextSlotErrors);
 
         const sharedCapacityError = validateSharedSlotCapacity(slots);
 
         if (sharedCapacityError) {
-            setError(sharedCapacityError);
-            return;
+            setSlotsError(sharedCapacityError);
+            isValid = false;
         }
+
+        if (!isValid) return;
+
+        const groupNumbers = [...new Set(slots.map((slot) => slot.lectureGroupNumber))].sort(
+            (a, b) => a - b,
+        );
+        const groups = groupNumbers.map((lectureGroupNumber) => ({
+            id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
+            groupNumber: lectureGroupNumber,
+            lectureSlots: slots.filter(
+                (slot) => slot.type === "Lecture" && slot.lectureGroupNumber === lectureGroupNumber,
+            ),
+            tutorials: [
+                ...new Set(
+                    slots
+                        .filter(
+                            (slot) =>
+                                slot.lectureGroupNumber === lectureGroupNumber &&
+                                slot.tutorialNumber,
+                        )
+                        .map((slot) => slot.tutorialNumber!),
+                ),
+            ].map((tutorialNumber) => ({
+                id: crypto.randomUUID().replace(/-/g, "").slice(0, 24),
+                tutorialNumber,
+                tutorialSlots: slots.filter(
+                    (slot) => slot.type === "Tutorial" && slot.tutorialNumber === tutorialNumber,
+                ),
+                labSlots: slots.filter(
+                    (slot) => slot.type === "Lab" && slot.tutorialNumber === tutorialNumber,
+                ),
+            })),
+        }));
 
         const data: OfferingFormData = {
             course,
@@ -439,6 +589,7 @@ export default function OfferingForm({
             assignedInstructors,
             eligibleGroups,
             isPublished,
+            groups,
             slots: slots.map((slot) => ({ ...slot })),
         };
 
@@ -468,88 +619,105 @@ export default function OfferingForm({
                 </Alert>
             )}
 
-            {error && (
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Please check the form"
-                    withCloseButton
-                    onClose={() => setError(null)}
-                >
-                    {error}
-                </Alert>
-            )}
-
             <Box>
                 <Text fw={600} size="md">
                     General Information
                 </Text>
-                <Text size="sm" c="dimmed" mt={2}>
-                    Select the catalogue course and academic term for this offering.
-                </Text>
+                <Text size="sm" c="dimmed" mt={2}></Text>
             </Box>
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                <Select
-                    label="Course"
-                    placeholder="Select a course"
-                    searchable
-                    clearable
-                    required
-                    value={course}
-                    onChange={(value) => setCourse(value ?? "")}
-                    data={courseOptions}
-                    disabled={isLoading || slots.length > 0}
-                    nothingFoundMessage="No courses found"
-                />
+                <Tooltip
+                    label="The course cannot be changed after slots have been generated, because the required slot types and counts depend on the selected course."
+                    disabled={slots.length === 0}
+                    multiline
+                    w={360}
+                    position="top-start"
+                    withArrow
+                >
+                    <Box style={{ cursor: slots.length > 0 ? "help" : undefined }}>
+                        {slots.length > 0 ? (
+                            <TextInput
+                                label="Course"
+                                required
+                                value={
+                                    selectedCourse
+                                        ? `${selectedCourse.courseCode} — ${selectedCourse.courseName}`
+                                        : (lockedCourseLabel ?? "Loading course…")
+                                }
+                                disabled
+                            />
+                        ) : (
+                            <Select
+                                label="Course"
+                                placeholder="Select a course"
+                                searchable
+                                clearable={Boolean(course)}
+                                required
+                                value={course}
+                                onChange={(value) => {
+                                    setCourse(value ?? "");
+                                    setCourseError(null);
+                                }}
+                                data={courseOptions}
+                                disabled={isLoading}
+                                nothingFoundMessage="No courses found"
+                                error={courseError}
+                            />
+                        )}
+                    </Box>
+                </Tooltip>
 
                 <Select
                     label="Academic Term"
                     placeholder="Select an academic term"
                     searchable
-                    clearable
+                    clearable={Boolean(term)}
                     required
                     value={term}
-                    onChange={(value) => setTerm(value ?? "")}
+                    onChange={(value) => {
+                        setTerm(value ?? "");
+                        setTermError(null);
+                    }}
                     data={termOptions}
                     disabled={isLoading}
                     nothingFoundMessage="No academic terms found"
+                    error={termError}
                 />
             </SimpleGrid>
-
-            {slots.length > 0 && (
-                <Text size="xs" c="dimmed">
-                    The course cannot be changed after slots have been generated, because the
-                    required slot types and counts depend on the selected course.
-                </Text>
-            )}
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <MultiSelect
                     label="Assigned Instructors"
-                    placeholder="Select instructors"
+                    placeholder={assignedInstructors.length > 0 ? undefined : "Select instructors"}
                     required
-                    searchable
+                    searchable={assignedInstructors.length === 0}
                     clearable
                     value={assignedInstructors}
-                    onChange={setAssignedInstructors}
+                    onChange={(values) => {
+                        setAssignedInstructors(values);
+                        setInstructorsError(null);
+                    }}
                     data={instructorsOptions}
                     disabled={isLoading}
+                    error={instructorsError}
                 />
 
                 <Stack gap="xs">
-                    <Text fw={500} size="sm">
-                        Eligible Major / Semester
-                    </Text>
-
-                    <Group align="flex-end" grow>
-                        <TextInput
+                    <Group align="flex-start" wrap="nowrap">
+                        <Select
                             label="Major"
-                            placeholder="e.g. MET"
+                            placeholder="Select a major"
                             required
                             value={newMajor}
-                            onChange={(event) => setNewMajor(event.currentTarget.value)}
+                            onChange={(value) => {
+                                setNewMajor(value);
+                                setMajorError(null);
+                            }}
+                            data={ELIGIBLE_MAJORS}
                             disabled={isLoading}
+                            style={{ flex: 1 }}
+                            error={majorError}
                         />
 
                         <NumberInput
@@ -557,23 +725,38 @@ export default function OfferingForm({
                             placeholder="e.g. 7"
                             required
                             min={1}
+                            max={10}
                             allowDecimal={false}
                             allowNegative={false}
                             value={newSemester}
-                            onChange={setNewSemester}
+                            onChange={(value) => {
+                                setNewSemester(value);
+                                setSemesterError(null);
+                            }}
                             disabled={isLoading}
+                            style={{ flex: 1 }}
+                            error={semesterError}
                         />
 
-                        <Button onClick={handleAddEligibleGroup} disabled={isLoading}>
-                            Add
+                        <Button
+                            size="compact-sm"
+                            mt={32}
+                            aria-label="Add eligible major and semester"
+                            title="Add eligible major and semester"
+                            onClick={handleAddEligibleGroup}
+                            disabled={isLoading}
+                        >
+                            <IconPlus size={16} />
                         </Button>
                     </Group>
 
-                    {eligibleGroups.length === 0 ? (
-                        <Text size="sm" c="dimmed">
-                            No eligible major/semester combinations added.
+                    {eligibleGroupsError && (
+                        <Text size="sm" c="red">
+                            {eligibleGroupsError}
                         </Text>
-                    ) : (
+                    )}
+
+                    {eligibleGroups.length > 0 && (
                         <Stack gap="xs">
                             {eligibleGroups.map(([major, semester], index) => (
                                 <Group key={`${major}-${semester}`} justify="space-between">
@@ -610,55 +793,58 @@ export default function OfferingForm({
                             Slots
                         </Text>
                         <Text size="sm" c="dimmed" mt={2}>
-                            Add a group to automatically generate its required lecture, tutorial,
-                            and lab slots.
+                            Generate lecture groups of up to eight tutorials, with shared lectures.
                         </Text>
                     </Box>
 
-                    <Button
-                        variant="light"
-                        leftSection={<IconPlus size={16} />}
-                        onClick={openAddSlotModal}
-                        disabled={isLoading || !!optionsError}
-                    >
-                        Add Slot
-                    </Button>
+                    <Group gap="xs">
+                        <Button
+                            variant="light"
+                            leftSection={<IconPlus size={16} />}
+                            onClick={openAddSlotModal}
+                            disabled={isLoading || !!optionsError}
+                        >
+                            Generate Structure
+                        </Button>
+                    </Group>
                 </Group>
+
+                {slotsError && (
+                    <Text size="sm" c="red">
+                        {slotsError}
+                    </Text>
+                )}
             </Box>
 
             {slots.length === 0 ? (
                 <Paper withBorder radius="md" p="lg">
                     <Text size="sm" c="dimmed" ta="center">
-                        No slots have been added. Click Add Slot to choose a group number and
-                        generate its slots.
+                        No sessions have been added. Generate the tutorial structure first.
                     </Text>
                 </Paper>
             ) : (
                 <Stack gap="md">
                     {slots.map((slot, index) => (
-                        <Paper key={slot.id} withBorder radius="md" p="md">
+                        <Paper
+                            key={slot.id}
+                            withBorder
+                            radius="md"
+                            p="md"
+                            style={{
+                                backgroundColor: "var(--mantine-primary-color-light)",
+                                borderColor: "var(--mantine-primary-color-light-hover)",
+                            }}
+                        >
                             <Stack gap="md">
-                                <Group justify="space-between">
-                                    <Box>
-                                        <Text fw={600}>
-                                            {slot.type} — Group {slot.groupNumber}
-                                        </Text>
-                                        <Text size="xs" c="dimmed">
-                                            Slot #{index + 1}
-                                        </Text>
-                                    </Box>
+                                <Group>
+                                    <Text fw={600}>
+                                        {slot.type === "Lecture"
+                                            ? `Lecture — Group ${slot.lectureGroupNumber}`
+                                            : `${slot.type} — Tutorial ${slot.tutorialNumber} (Group ${slot.lectureGroupNumber})`}
+                                    </Text>
                                 </Group>
 
-                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                                    <TextInput label="Type" value={slot.type} readOnly disabled />
-
-                                    <TextInput
-                                        label="Group"
-                                        value={slot.groupNumber}
-                                        readOnly
-                                        disabled
-                                    />
-
+                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing="md">
                                     <Select
                                         label="Day"
                                         data={DAYS}
@@ -671,75 +857,145 @@ export default function OfferingForm({
                                         }
                                         disabled={isLoading}
                                     />
+
+                                    <Select
+                                        label="Slot"
+                                        placeholder="Select 1 to 5"
+                                        data={ADVISING_SCHEDULE_SLOTS.map((_time, slotIndex) => ({
+                                            value: String(slotIndex + 1),
+                                            label: String(slotIndex + 1),
+                                        }))}
+                                        required
+                                        allowDeselect={false}
+                                        value={(() => {
+                                            const selectedIndex = ADVISING_SCHEDULE_SLOTS.findIndex(
+                                                (time) =>
+                                                    time.startTime === slot.startTime &&
+                                                    time.endTime === slot.endTime,
+                                            );
+                                            return selectedIndex >= 0
+                                                ? String(selectedIndex + 1)
+                                                : null;
+                                        })()}
+                                        onChange={(value) => {
+                                            const selectedTime = value
+                                                ? ADVISING_SCHEDULE_SLOTS[Number(value) - 1]
+                                                : undefined;
+                                            if (!selectedTime) return;
+
+                                            updateSlot(index, {
+                                                startTime: selectedTime.startTime,
+                                                endTime: selectedTime.endTime,
+                                            });
+                                            setSlotError(slot.id, "startTime", null);
+                                            setSlotError(slot.id, "endTime", null);
+                                        }}
+                                        disabled={isLoading}
+                                        error={
+                                            slotErrors[slot.id]?.startTime ??
+                                            slotErrors[slot.id]?.endTime
+                                        }
+                                    />
+
+                                    <TextInput
+                                        label="Start Time (read-only)"
+                                        type="time"
+                                        required
+                                        value={slot.startTime}
+                                        readOnly
+                                        aria-readonly="true"
+                                        rightSection={<IconLock size={15} />}
+                                        rightSectionPointerEvents="none"
+                                        disabled={isLoading}
+                                    />
+
+                                    <TextInput
+                                        label="End Time (read-only)"
+                                        type="time"
+                                        required
+                                        value={slot.endTime}
+                                        readOnly
+                                        aria-readonly="true"
+                                        rightSection={<IconLock size={15} />}
+                                        rightSectionPointerEvents="none"
+                                        disabled={isLoading}
+                                    />
                                 </SimpleGrid>
 
-                                <SimpleGrid cols={{ base: 1, sm: 3 }}>
+                                <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
                                     <TextInput
                                         label="Room"
                                         placeholder="e.g. H3"
                                         required
                                         value={slot.room}
-                                        onChange={(event) =>
+                                        onChange={(event) => {
                                             updateSlot(index, {
                                                 room: event.currentTarget.value,
-                                            })
-                                        }
+                                            });
+                                            setSlotError(slot.id, "room", null);
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.room}
                                     />
 
-                                    <TextInput
-                                        label="Start Time"
-                                        type="time"
-                                        required
-                                        value={slot.startTime}
-                                        onChange={(event) =>
-                                            updateSlot(index, {
-                                                startTime: event.currentTarget.value,
-                                            })
-                                        }
-                                        disabled={isLoading}
-                                    />
-
-                                    <TextInput
-                                        label="End Time"
-                                        type="time"
-                                        required
-                                        value={slot.endTime}
-                                        onChange={(event) =>
-                                            updateSlot(index, {
-                                                endTime: event.currentTarget.value,
-                                            })
-                                        }
-                                        disabled={isLoading}
-                                    />
-                                </SimpleGrid>
-
-                                <SimpleGrid cols={{ base: 1, sm: 2 }}>
                                     <NumberInput
                                         label="Maximum Capacity"
                                         required
-                                        min={0}
+                                        min={1}
+                                        allowDecimal={false}
+                                        allowNegative={false}
                                         value={slot.maxCapacity}
-                                        onChange={(value) =>
+                                        onChange={(value) => {
+                                            const maxCapacity =
+                                                typeof value === "number" ? value : 0;
                                             updateSlot(index, {
-                                                maxCapacity: typeof value === "number" ? value : 0,
-                                            })
-                                        }
+                                                maxCapacity,
+                                            });
+                                            setSlotError(
+                                                slot.id,
+                                                "maxCapacity",
+                                                Number.isInteger(maxCapacity) && maxCapacity >= 1
+                                                    ? null
+                                                    : "Enter a whole number of at least 1.",
+                                            );
+                                            setSlotError(
+                                                slot.id,
+                                                "assignedCount",
+                                                slot.assignedCount > maxCapacity
+                                                    ? "Cannot exceed maximum capacity."
+                                                    : null,
+                                            );
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.maxCapacity}
                                     />
 
                                     <NumberInput
                                         label="Assigned Count"
                                         required
                                         min={0}
+                                        allowDecimal={false}
+                                        allowNegative={false}
                                         value={slot.assignedCount}
-                                        onChange={(value) =>
+                                        onChange={(value) => {
+                                            const assignedCount =
+                                                typeof value === "number" ? value : 0;
                                             updateSlot(index, {
-                                                assignedCount:
-                                                    typeof value === "number" ? value : 0,
-                                            })
-                                        }
+                                                assignedCount,
+                                            });
+                                            setSlotError(
+                                                slot.id,
+                                                "assignedCount",
+                                                !Number.isInteger(assignedCount) ||
+                                                    assignedCount < 0
+                                                    ? "Enter a non-negative whole number."
+                                                    : assignedCount > slot.maxCapacity
+                                                      ? "Cannot exceed maximum capacity."
+                                                      : null,
+                                            );
+                                        }}
                                         disabled={isLoading}
+                                        error={slotErrors[slot.id]?.assignedCount}
                                     />
                                 </SimpleGrid>
                             </Stack>
@@ -761,37 +1017,44 @@ export default function OfferingForm({
             <Modal
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
-                title="Add Group Slots"
+                title="Generate Tutorial Structure"
                 centered
             >
                 <Stack gap="md">
                     <Text size="sm" c="dimmed">
                         {selectedCourse
-                            ? `Choose a group number for ${selectedCourse.courseCode}. The required lecture, tutorial, and lab slots will be generated automatically.`
+                            ? `Enter the total tutorials for ${selectedCourse.courseCode}. One shared lecture group is generated for every eight tutorials.`
                             : "Select a course first."}
                     </Text>
 
                     <NumberInput
-                        label="Group Number"
-                        placeholder="e.g. 1"
+                        label="Number of Tutorials"
+                        placeholder="e.g. 25"
                         min={1}
                         allowDecimal={false}
                         allowNegative={false}
                         required
                         value={newGroupNumber}
-                        onChange={setNewGroupNumber}
+                        onChange={(value) => {
+                            setNewGroupNumber(value);
+                            setGroupNumberError(null);
+                        }}
+                        error={groupNumberError}
                     />
 
                     {selectedCourse && (
                         <Paper withBorder radius="md" p="sm">
                             <Text size="sm" fw={600} mb="xs">
-                                Slots to generate
+                                Sessions generated
                             </Text>
                             <Text size="sm">
                                 Lectures: {getSlotCount(selectedCourse.lectureHours)}
                             </Text>
 
-                            <Text size="sm">Tutorials: {getTutorialSlotCount(selectedCourse)}</Text>
+                            <Text size="sm">
+                                Tutorial sessions per tutorial:{" "}
+                                {getTutorialSlotCount(selectedCourse)}
+                            </Text>
 
                             <Text size="sm">Labs: {getSlotCount(selectedCourse.labHours)}</Text>
                         </Paper>

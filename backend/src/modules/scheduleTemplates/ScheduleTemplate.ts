@@ -12,6 +12,7 @@ export interface IStandardSchedule {
     major: "CS" | "DMET";
     semester: number;
     studyGroup: string;
+    tutorialNumber?: number;
     allocatedSlots: IAllocatedSlot[];
     isPublished: boolean;
     createdBy?: mongoose.Types.ObjectId;
@@ -58,6 +59,7 @@ const standardScheduleSchema = new mongoose.Schema<IStandardSchedule>(
             required: true,
             trim: true,
         },
+        tutorialNumber: { type: Number, min: 1 },
         allocatedSlots: {
             type: [allocatedSlotSchema],
             default: [],
@@ -87,11 +89,14 @@ const standardScheduleSchema = new mongoose.Schema<IStandardSchedule>(
     },
 );
 
+standardScheduleSchema.pre("validate", function () {
+    if (!this.tutorialNumber && /^\d+$/.test(this.studyGroup)) {
+        this.tutorialNumber = Number(this.studyGroup);
+    }
+});
+
 // Ensure studyGroup is unique per term + major + semester combination
-standardScheduleSchema.index(
-    { term: 1, major: 1, semester: 1, studyGroup: 1 },
-    { unique: true },
-);
+standardScheduleSchema.index({ term: 1, major: 1, semester: 1, studyGroup: 1 }, { unique: true });
 
 export const StandardSchedule = mongoose.model<IStandardSchedule>(
     "StandardSchedule",

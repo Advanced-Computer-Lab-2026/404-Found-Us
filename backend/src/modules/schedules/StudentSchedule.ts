@@ -57,6 +57,10 @@ export interface IScheduleMeeting {
     courseName: string;
     sessionType: SessionType;
     groupNumber: number;
+    /** Parent shared-lecture group. */
+    lectureGroupNumber?: number;
+    /** Present for tutorial and lab meetings. */
+    tutorialNumber?: number;
     day: WeekDay;
     startTime: string;
     endTime: string;
@@ -123,6 +127,8 @@ const meetingSchema = new mongoose.Schema<IScheduleMeeting>(
         courseName: { type: String, required: true, trim: true },
         sessionType: { type: String, required: true, enum: SESSION_TYPES },
         groupNumber: { type: Number, required: true, min: 1 },
+        lectureGroupNumber: { type: Number, min: 1 },
+        tutorialNumber: { type: Number, min: 1 },
         day: { type: String, required: true, enum: WEEK_DAYS },
         startTime: {
             type: String,
@@ -171,6 +177,17 @@ const studentScheduleSchema = new mongoose.Schema<IStudentSchedule>(
     },
     { timestamps: true },
 );
+
+studentScheduleSchema.pre("validate", function () {
+    for (const meeting of this.meetings) {
+        if (meeting.sessionType === "lecture") {
+            meeting.lectureGroupNumber ??= meeting.groupNumber;
+        } else {
+            meeting.tutorialNumber ??= meeting.groupNumber;
+            meeting.lectureGroupNumber ??= Math.floor((meeting.groupNumber - 1) / 8) + 1;
+        }
+    }
+});
 
 studentScheduleSchema.index({ studentId: 1, termId: 1 }, { unique: true });
 

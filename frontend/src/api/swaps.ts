@@ -8,6 +8,8 @@ export interface GroupSession {
     courseName: string;
     sessionType: SessionType;
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -40,6 +42,8 @@ export interface SwapRequest {
     fromGroup: string;
     toGroup: string;
     desiredGroups: string[];
+    fromTutorialNumber?: number;
+    desiredTutorialNumbers?: number[];
     courseCodes: string[];
     createdAt: string;
 }
@@ -154,8 +158,7 @@ export function getMySwapRequests(): Promise<{ requests: MySwapRequest[] }> {
 export function withdrawScheduleSwapRequest(
     requestId: string,
 ): Promise<WithdrawSwapRequestResponse> {
-    return apiRequest(
-        `/swaps/whole-schedule/requests/${encodeURIComponent(requestId)}/withdraw`,
-        { method: "POST" },
-    );
+    return apiRequest(`/swaps/whole-schedule/requests/${encodeURIComponent(requestId)}/withdraw`, {
+        method: "POST",
+    });
 }

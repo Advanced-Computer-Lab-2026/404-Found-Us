@@ -4,13 +4,11 @@ import { requireRole } from "../../middleware/requireRole.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { Course } from "../courses/Course.js";
-import { CourseOffering } from "../offerings/CourseOffering.js";
+import { CourseOffering, sessionsForTutorial } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
 import { StudentSchedule } from "./StudentSchedule.js";
-import {
-    studentIdParamsSchema,
-} from "./schedule.schema.js";
+import { studentIdParamsSchema } from "./schedule.schema.js";
 import mongoose from "mongoose";
 
 export const draftScheduleRouter = Router();
@@ -31,7 +29,10 @@ draftScheduleRouter.get(
     async (req, res, next) => {
         try {
             const studentIdStr = pathParam(req.params, "studentId");
-            const student = await User.findOne({ "student.studentId": studentIdStr, isActive: true });
+            const student = await User.findOne({
+                "student.studentId": studentIdStr,
+                isActive: true,
+            });
             if (!student || !student.student) {
                 return res.status(404).json({ error: "Student not found" });
             }
@@ -42,15 +43,17 @@ draftScheduleRouter.get(
             // 1. Get completed courses
             const records = await AcademicRecord.find({
                 student: studentObjectId,
-                status: "completed"
+                status: "completed",
             }).populate("course");
 
-            const completedCourseCodes = records.map(r => (r.course as any)?.courseCode).filter(Boolean);
+            const completedCourseCodes = records
+                .map((r) => (r.course as any)?.courseCode)
+                .filter(Boolean);
 
             // 2. Get published offerings for the term
             const offerings = await CourseOffering.find({
                 term: term._id,
-                isPublished: true
+                isPublished: true,
             }).populate("course");
 
             const eligibleCourses = [];
@@ -76,7 +79,7 @@ draftScheduleRouter.get(
                     courseCode: course.courseCode,
                     courseName: course.courseName,
                     creditHours: course.creditHours,
-                    _id: course._id
+                    _id: course._id,
                 });
             }
 
@@ -84,7 +87,7 @@ draftScheduleRouter.get(
         } catch (error) {
             next(error);
         }
-    }
+    },
 );
 
 // Req 75: View course slots
@@ -104,29 +107,44 @@ draftScheduleRouter.get(
             const offering = await CourseOffering.findOne({
                 term: term._id,
                 course: course._id,
-                isPublished: true
+                isPublished: true,
             });
 
-            if (!offering) return res.status(404).json({ error: "No published offering found for this course in the current term" });
+            if (!offering)
+                return res.status(404).json({
+                    error: "No published offering found for this course in the current term",
+                });
 
-            const slots = offering.slots.map(slot => ({
-                id: slot.id,
-                type: slot.type,
-                groupNumber: slot.groupNumber,
-                day: slot.day,
-                startTime: slot.startTime,
-                endTime: slot.endTime,
-                room: slot.room,
-                maxCapacity: slot.maxCapacity,
-                assignedCount: slot.assignedCount,
-                remainingCapacity: slot.maxCapacity - slot.assignedCount
-            }));
+            const slots = offering.groups.flatMap((group) =>
+                group.tutorials.flatMap((tutorial) => {
+                    const representative = tutorial.tutorialSlots[0] ?? tutorial.labSlots[0];
+                    return representative
+                        ? [
+                              {
+                                  id: representative.id,
+                                  type: representative.type,
+                                  day: representative.day,
+                                  startTime: representative.startTime,
+                                  endTime: representative.endTime,
+                                  room: representative.room,
+                                  maxCapacity: representative.maxCapacity,
+                                  assignedCount: representative.assignedCount,
+                                  lectureGroupNumber: group.groupNumber,
+                                  tutorialNumber: tutorial.tutorialNumber,
+                                  groupNumber: String(tutorial.tutorialNumber),
+                                  remainingCapacity:
+                                      representative.maxCapacity - representative.assignedCount,
+                              },
+                          ]
+                        : [];
+                }),
+            );
 
             res.json({ slots });
         } catch (error) {
             next(error);
         }
-    }
+    },
 );
 
 // Req 76: Assign slot
@@ -135,10 +153,10 @@ draftScheduleRouter.post(
     requireAuth,
     requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res) => {
+    async (req, res, _next) => {
         try {
             const { studentId } = req.params;
-            const { courseCode, slotId, sessionType, groupNumber, day, startTime, endTime, room } = req.body;
+            const { courseCode, tutorialNumber } = req.body;
 
             const student = await User.findOne({ "student.studentId": studentId, isActive: true });
             if (!student) return res.status(404).json({ error: "Student not found" });
@@ -147,47 +165,54 @@ draftScheduleRouter.post(
 
             const session = await mongoose.startSession();
             try {
-                let result = await session.withTransaction(async () => {
-                    const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
+                const result = await session.withTransaction(async () => {
+                    const schedule = await StudentSchedule.findOne({
+                        studentId: student._id,
+                        termId: term._id,
+                    }).session(session);
                     if (!schedule) throw new Error("No draft schedule found for student");
 
-                    // Overlap check
-                    const hasOverlap = schedule.meetings.some(m =>
-                        m.day === day &&
-                        ((m.startTime < endTime && startTime < m.endTime))
-                    );
-                    if (hasOverlap) throw new Error("Slot overlaps with an already assigned meeting");
-
-                    // Atomic Capacity Update
-                    const offering = await CourseOffering.findOne({ term: term._id, isPublished: true }).session(session);
-                    if (!offering) throw new Error("Offering not found");
-
-                    const slot = offering.slots.find(s => s.id.toString() === slotId);
-                    if (!slot) throw new Error("Slot not found");
-                    if (slot.assignedCount >= slot.maxCapacity) throw new Error("Slot is full");
-
-                    slot.assignedCount += 1;
-                    await offering.save();
-
-                    schedule.meetings.push({
-                        courseCode,
-                        courseName: "TBD", // Will populate from course
-                        sessionType,
-                        groupNumber,
-                        day,
-                        startTime,
-                        endTime,
-                        location: room,
-                    });
-
-                    // Populate course name
                     const course = await Course.findOne({ courseCode }).session(session);
-                    if (course) {
-                        const meeting = schedule.meetings[schedule.meetings.length - 1]!;
-                        meeting.courseName = course.courseName;
+                    if (!course) throw new Error("Course not found");
+                    const offering = await CourseOffering.findOne({
+                        term: term._id,
+                        course: course._id,
+                        isPublished: true,
+                    }).session(session);
+                    if (!offering) throw new Error("Offering not found");
+                    const tutorial = Number(tutorialNumber);
+                    const packageSlots = sessionsForTutorial(offering, tutorial);
+                    if (packageSlots.length === 0) throw new Error("Tutorial not found");
+                    for (const slot of packageSlots) {
+                        const hasOverlap = schedule.meetings.some(
+                            (meeting) =>
+                                meeting.day === slot.day &&
+                                meeting.startTime < slot.endTime &&
+                                slot.startTime < meeting.endTime,
+                        );
+                        if (hasOverlap)
+                            throw new Error("Tutorial package overlaps the current schedule");
+                        if (slot.assignedCount >= slot.maxCapacity) {
+                            throw new Error(`${slot.type} session is full`);
+                        }
                     }
-
-                    await schedule.save();
+                    for (const slot of packageSlots) {
+                        slot.assignedCount += 1;
+                        schedule.meetings.push({
+                            courseCode,
+                            courseName: course.courseName,
+                            sessionType: slot.type.toLowerCase() as "lecture" | "tutorial" | "lab",
+                            groupNumber: Number(slot.groupNumber),
+                            lectureGroupNumber: slot.lectureGroupNumber ?? 1,
+                            ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
+                            day: slot.day,
+                            startTime: slot.startTime,
+                            endTime: slot.endTime,
+                            location: slot.room,
+                        });
+                    }
+                    await offering.save({ session });
+                    await schedule.save({ session });
                     return schedule;
                 });
                 res.json({ success: true, schedule: result });
@@ -197,7 +222,7 @@ draftScheduleRouter.post(
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }
-    }
+    },
 );
 
 // Req 77: Change slot
@@ -206,11 +231,11 @@ draftScheduleRouter.put(
     requireAuth,
     requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res) => {
+    async (req, res, _next) => {
         try {
             const { studentId } = req.params;
             const { meetingIndex, newSlot } = req.body;
-            const { slotId: newSlotId, groupNumber, day, startTime, endTime, room } = newSlot;
+            const newTutorialNumber = Number(newSlot.tutorialNumber ?? newSlot.groupNumber);
 
             const student = await User.findOne({ "student.studentId": studentId, isActive: true });
             if (!student) return res.status(404).json({ error: "Student not found" });
@@ -220,46 +245,73 @@ draftScheduleRouter.put(
             const session = await mongoose.startSession();
             try {
                 let result = await session.withTransaction(async () => {
-                    const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
+                    const schedule = await StudentSchedule.findOne({
+                        studentId: student._id,
+                        termId: term._id,
+                    }).session(session);
                     if (!schedule) throw new Error("No draft schedule found");
 
                     const oldMeeting = schedule.meetings[meetingIndex];
                     if (!oldMeeting) throw new Error("Meeting not found");
 
-                    // 1. Find and release old slot
-                    const offering = await CourseOffering.findOne({ term: term._id }).session(session);
+                    const course = await Course.findOne({
+                        courseCode: oldMeeting.courseCode,
+                    }).session(session);
+                    if (!course) throw new Error("Course not found");
+                    const offering = await CourseOffering.findOne({
+                        term: term._id,
+                        course: course._id,
+                    }).session(session);
                     if (!offering) throw new Error("Offering not found");
-
-                    const oldSlot = offering.slots.find(s =>
-                        s.day === oldMeeting.day &&
-                        s.startTime === oldMeeting.startTime &&
-                        s.endTime === oldMeeting.endTime &&
-                        s.groupNumber === String(oldMeeting.groupNumber)
+                    const oldTutorialNumber =
+                        oldMeeting.tutorialNumber ??
+                        schedule.meetings.find(
+                            (meeting) =>
+                                meeting.courseCode === oldMeeting.courseCode &&
+                                meeting.tutorialNumber,
+                        )?.tutorialNumber;
+                    if (!oldTutorialNumber)
+                        throw new Error("Current tutorial assignment was not found");
+                    const oldPackage = sessionsForTutorial(offering, oldTutorialNumber);
+                    const newPackage = sessionsForTutorial(offering, newTutorialNumber);
+                    if (newPackage.length === 0) throw new Error("New tutorial not found");
+                    const otherMeetings = schedule.meetings.filter(
+                        (meeting) => meeting.courseCode !== oldMeeting.courseCode,
                     );
-                    if (oldSlot) oldSlot.assignedCount -= 1;
-
-                    // 2. Check overlap for new slot (ignoring current meeting)
-                    const hasOverlap = schedule.meetings.filter((_, i) => i !== meetingIndex).some(m =>
-                        m.day === day &&
-                        ((m.startTime < endTime && startTime < m.endTime))
-                    );
-                    if (hasOverlap) throw new Error("New slot overlaps with another meeting");
-
-                    // 3. Take new slot
-                    const newSlotDoc = offering.slots.find(s => s.id.toString() === newSlotId);
-                    if (!newSlotDoc) throw new Error("New slot not found");
-                    if (newSlotDoc.assignedCount >= newSlotDoc.maxCapacity) throw new Error("New slot is full");
-
-                    newSlotDoc.assignedCount += 1;
-                    await offering.save();
-
-                    oldMeeting.day = day;
-                    oldMeeting.startTime = startTime;
-                    oldMeeting.endTime = endTime;
-                    oldMeeting.location = room;
-                    oldMeeting.groupNumber = groupNumber;
-
-                    await schedule.save();
+                    for (const slot of newPackage) {
+                        if (
+                            otherMeetings.some(
+                                (meeting) =>
+                                    meeting.day === slot.day &&
+                                    meeting.startTime < slot.endTime &&
+                                    slot.startTime < meeting.endTime,
+                            )
+                        ) {
+                            throw new Error("New tutorial package overlaps another meeting");
+                        }
+                        if (slot.assignedCount >= slot.maxCapacity)
+                            throw new Error(`${slot.type} session is full`);
+                    }
+                    for (const slot of oldPackage)
+                        slot.assignedCount = Math.max(0, slot.assignedCount - 1);
+                    for (const slot of newPackage) slot.assignedCount += 1;
+                    schedule.meetings = [
+                        ...otherMeetings,
+                        ...newPackage.map((slot) => ({
+                            courseCode: oldMeeting.courseCode,
+                            courseName: oldMeeting.courseName,
+                            sessionType: slot.type.toLowerCase() as "lecture" | "tutorial" | "lab",
+                            groupNumber: Number(slot.groupNumber),
+                            lectureGroupNumber: slot.lectureGroupNumber ?? 1,
+                            ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
+                            day: slot.day,
+                            startTime: slot.startTime,
+                            endTime: slot.endTime,
+                            location: slot.room,
+                        })),
+                    ];
+                    await offering.save({ session });
+                    await schedule.save({ session });
                     return schedule;
                 });
                 res.json({ success: true, schedule: result });
@@ -269,7 +321,7 @@ draftScheduleRouter.put(
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }
-    }
+    },
 );
 
 // Req 78: Remove slot
@@ -278,7 +330,7 @@ draftScheduleRouter.delete(
     requireAuth,
     requireRole("Advisor", "Coordinator"),
     validate({ params: studentIdParamsSchema }),
-    async (req, res) => {
+    async (req, res, _next) => {
         try {
             const { studentId, meetingIndex } = req.params;
             const student = await User.findOne({ "student.studentId": studentId, isActive: true });
@@ -289,28 +341,43 @@ draftScheduleRouter.delete(
             const session = await mongoose.startSession();
             try {
                 let result = await session.withTransaction(async () => {
-                    const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session);
+                    const schedule = await StudentSchedule.findOne({
+                        studentId: student._id,
+                        termId: term._id,
+                    }).session(session);
                     if (!schedule) throw new Error("No draft schedule found");
 
                     const meeting = schedule.meetings[Number(meetingIndex)];
                     if (!meeting) throw new Error("Meeting not found");
 
-                    const offering = await CourseOffering.findOne({ term: term._id }).session(session);
+                    const course = await Course.findOne({ courseCode: meeting.courseCode }).session(
+                        session,
+                    );
+                    const offering = course
+                        ? await CourseOffering.findOne({
+                              term: term._id,
+                              course: course._id,
+                          }).session(session)
+                        : null;
                     if (offering) {
-                        const slot = offering.slots.find(s =>
-                            s.day === meeting.day &&
-                            s.startTime === meeting.startTime &&
-                            s.endTime === meeting.endTime &&
-                            s.groupNumber === String(meeting.groupNumber)
-                        );
-                        if (slot) {
-                            slot.assignedCount -= 1;
-                            await offering.save();
+                        const tutorialNumber =
+                            meeting.tutorialNumber ??
+                            schedule.meetings.find(
+                                (entry) =>
+                                    entry.courseCode === meeting.courseCode && entry.tutorialNumber,
+                            )?.tutorialNumber;
+                        if (tutorialNumber) {
+                            for (const slot of sessionsForTutorial(offering, tutorialNumber)) {
+                                slot.assignedCount = Math.max(0, slot.assignedCount - 1);
+                            }
+                            await offering.save({ session });
                         }
                     }
 
-                    schedule.meetings.splice(Number(meetingIndex), 1);
-                    await schedule.save();
+                    schedule.meetings = schedule.meetings.filter(
+                        (entry) => entry.courseCode !== meeting.courseCode,
+                    );
+                    await schedule.save({ session });
                     return schedule;
                 });
                 res.json({ success: true, schedule: result });
@@ -320,7 +387,7 @@ draftScheduleRouter.delete(
         } catch (error: any) {
             res.status(400).json({ error: error.message });
         }
-    }
+    },
 );
 
 // Req 79: Validation
@@ -332,11 +399,17 @@ draftScheduleRouter.get(
     async (req, res, next) => {
         try {
             const studentIdStr = pathParam(req.params, "studentId");
-            const student = await User.findOne({ "student.studentId": studentIdStr, isActive: true });
+            const student = await User.findOne({
+                "student.studentId": studentIdStr,
+                isActive: true,
+            });
             if (!student) return res.status(404).json({ error: "Student not found" });
 
             const term = await getActiveTerm();
-            const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id });
+            const schedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            });
             if (!schedule) return res.status(404).json({ error: "No draft schedule found" });
 
             const issues = [];
@@ -344,34 +417,42 @@ draftScheduleRouter.get(
             // 1. Missing mandatory courses / required slots
             // Based on StudentSchedule.requiredSessions
             for (const reqSession of schedule.requiredSessions) {
-                const assigned = schedule.meetings.filter(m =>
-                    m.courseCode === reqSession.courseCode &&
-                    m.sessionType === reqSession.sessionType
+                const assigned = schedule.meetings.filter(
+                    (m) =>
+                        m.courseCode === reqSession.courseCode &&
+                        m.sessionType === reqSession.sessionType,
                 ).length;
 
                 if (assigned < reqSession.slotCount) {
                     issues.push({
                         type: "MISSING_SLOT",
                         course: reqSession.courseCode,
-                        message: `${reqSession.courseName} ${reqSession.sessionType}: ${assigned}/${reqSession.slotCount} slots assigned`
+                        message: `${reqSession.courseName} ${reqSession.sessionType}: ${assigned}/${reqSession.slotCount} slots assigned`,
                     });
                 }
             }
 
             // 2. Unmet prerequisites
-            const registeredCodes = schedule.registeredCourses.map(c => c.courseCode);
-            const records = await AcademicRecord.find({ student: student._id, status: "completed" }).populate("course");
-            const completedCodes = records.map(r => (r.course as any)?.courseCode).filter(Boolean);
+            const registeredCodes = schedule.registeredCourses.map((c) => c.courseCode);
+            const records = await AcademicRecord.find({
+                student: student._id,
+                status: "completed",
+            }).populate("course");
+            const completedCodes = records
+                .map((r) => (r.course as any)?.courseCode)
+                .filter(Boolean);
 
             for (const code of registeredCodes) {
                 const course = await Course.findOne({ courseCode: code });
                 if (course) {
-                    const unmet = (course.prerequisites || []).filter(p => !completedCodes.includes(p));
+                    const unmet = (course.prerequisites || []).filter(
+                        (p) => !completedCodes.includes(p),
+                    );
                     if (unmet.length > 0) {
                         issues.push({
                             type: "PREREQUISITE",
                             course: code,
-                            message: `Unmet prerequisites: ${unmet.join(", ")}`
+                            message: `Unmet prerequisites: ${unmet.join(", ")}`,
                         });
                     }
                 }
@@ -379,29 +460,32 @@ draftScheduleRouter.get(
 
             // 3. Unpublished offerings / Capacity problems
             for (const meeting of schedule.meetings) {
-
                 // Simplified: check if the course offering for this meeting is published
                 const course = await Course.findOne({ courseCode: meeting.courseCode });
                 if (course) {
-                    const off = await CourseOffering.findOne({ term: term._id, course: course._id });
+                    const off = await CourseOffering.findOne({
+                        term: term._id,
+                        course: course._id,
+                    });
                     if (!off || !off.isPublished) {
                         issues.push({
                             type: "UNPUBLISHED",
                             course: meeting.courseCode,
-                            message: "Offering is not published"
+                            message: "Offering is not published",
                         });
                     } else {
-                        const slot = off.slots.find(s =>
-                            s.day === meeting.day &&
-                            s.startTime === meeting.startTime &&
-                            s.endTime === meeting.endTime &&
-                            s.groupNumber === String(meeting.groupNumber)
+                        const slot = off.slots.find(
+                            (s) =>
+                                s.day === meeting.day &&
+                                s.startTime === meeting.startTime &&
+                                s.endTime === meeting.endTime &&
+                                s.groupNumber === String(meeting.groupNumber),
                         );
                         if (slot && slot.assignedCount > slot.maxCapacity) {
                             issues.push({
                                 type: "CAPACITY",
                                 course: meeting.courseCode,
-                                message: "Slot capacity exceeded"
+                                message: "Slot capacity exceeded",
                             });
                         }
                     }
@@ -413,23 +497,30 @@ draftScheduleRouter.get(
                 for (let j = i + 1; j < schedule.meetings.length; j++) {
                     const m1 = schedule.meetings[i]!;
                     const m2 = schedule.meetings[j]!;
-                    if (m1.day === m2.day && m1.startTime < m2.endTime && m2.startTime < m1.endTime) {
+                    if (
+                        m1.day === m2.day &&
+                        m1.startTime < m2.endTime &&
+                        m2.startTime < m1.endTime
+                    ) {
                         issues.push({
                             type: "CLASH",
                             course: m1.courseCode,
-                            message: `Clash between ${m1.courseCode} and ${m2.courseCode}`
+                            message: `Clash between ${m1.courseCode} and ${m2.courseCode}`,
                         });
                     }
                 }
             }
 
             // 5. Credit hours limit (max 12 per StudentSchedule.ts)
-            const totalCredits = schedule.registeredCourses.reduce((sum, c) => sum + c.creditHours, 0);
+            const totalCredits = schedule.registeredCourses.reduce(
+                (sum, c) => sum + c.creditHours,
+                0,
+            );
             if (totalCredits > 12) {
                 issues.push({
                     type: "CREDITS",
                     course: "ALL",
-                    message: `Total credit hours (${totalCredits}) exceed limit (12)`
+                    message: `Total credit hours (${totalCredits}) exceed limit (12)`,
                 });
             }
 
@@ -437,7 +528,7 @@ draftScheduleRouter.get(
         } catch (error) {
             next(error);
         }
-    }
+    },
 );
 
 export default draftScheduleRouter;

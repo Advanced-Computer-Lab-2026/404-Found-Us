@@ -13,6 +13,10 @@ export type SlotChangeStatus = (typeof SLOT_CHANGE_STATUSES)[number];
 
 export interface ISlotChangeSlot {
     groupNumber: number;
+    offeringId?: mongoose.Types.ObjectId;
+    offeringSlotId?: mongoose.Types.ObjectId;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: WeekDay;
     startTime: string;
     endTime: string;
@@ -49,6 +53,10 @@ export type SlotChangeRequestDocument = HydratedDocument<ISlotChangeRequest>;
 const slotSchema = new mongoose.Schema<ISlotChangeSlot>(
     {
         groupNumber: { type: Number, required: true, min: 1 },
+        offeringId: { type: mongoose.Schema.Types.ObjectId, ref: "CourseOffering" },
+        offeringSlotId: { type: mongoose.Schema.Types.ObjectId },
+        lectureGroupNumber: { type: Number, min: 1 },
+        tutorialNumber: { type: Number, min: 1 },
         day: { type: String, required: true, enum: WEEK_DAYS },
         startTime: { type: String, required: true, match: TIME_PATTERN },
         endTime: { type: String, required: true, match: TIME_PATTERN },
@@ -101,6 +109,20 @@ const slotChangeRequestSchema = new mongoose.Schema<ISlotChangeRequest>(
     },
     { timestamps: true },
 );
+
+slotChangeRequestSchema.pre("validate", function () {
+    const slots = [this.currentSlot, this.response?.replacementSlot].filter(
+        Boolean,
+    ) as ISlotChangeSlot[];
+    for (const slot of slots) {
+        if (this.sessionType === "lecture") {
+            slot.lectureGroupNumber ??= slot.groupNumber;
+        } else {
+            slot.tutorialNumber ??= slot.groupNumber;
+            slot.lectureGroupNumber ??= Math.floor((slot.groupNumber - 1) / 8) + 1;
+        }
+    }
+});
 
 slotChangeRequestSchema.index({ studentId: 1, termId: 1, status: 1 });
 

@@ -5,7 +5,7 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
-import { CourseOffering } from "../offerings/CourseOffering.js";
+import { CourseOffering, getAllOfferingSessions } from "../offerings/CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { getActiveTerm, isBeforeDeadline } from "../terms/term.utils.js";
 import { isStudentRole, User, type UserDocument, type UserRole } from "../users/User.js";
@@ -56,8 +56,6 @@ import {
     type StudentScheduleDocument,
 } from "./StudentSchedule.js";
 import { releaseAdvisingScheduleForReview } from "../advising_schedule/advisingSchedule.route.js";
-
-
 
 export const scheduleRouter = Router();
 
@@ -261,7 +259,6 @@ async function applyAssignedStandardSchedule(
         return;
     }
 
-
     const template = await StandardSchedule.findOne({
         _id: student.student.assignedScheduleId,
         term: term._id,
@@ -352,7 +349,6 @@ async function applyAssignedStandardSchedule(
     schedule.set("registeredCourses", [...courses.values()]);
 }
 
-
 async function getAssignedStandardMeetings(
     student: UserDocument,
     termId: InstanceType<typeof AcademicTerm>["_id"],
@@ -403,9 +399,7 @@ async function getAssignedStandardMeetings(
         const offering = allocation.offeringId as unknown as PopulatedOffering;
 
         if (!offering?.course) {
-            throw new Error(
-                "An allocated standard-schedule slot has no valid course offering.",
-            );
+            throw new Error("An allocated standard-schedule slot has no valid course offering.");
         }
 
         const slot = offering.slots.find(
@@ -421,9 +415,7 @@ async function getAssignedStandardMeetings(
         const groupNumber = Number(slot.groupNumber);
 
         if (!Number.isInteger(groupNumber) || groupNumber < 1) {
-            throw new Error(
-                `Invalid group number for ${offering.course.courseCode}.`,
-            );
+            throw new Error(`Invalid group number for ${offering.course.courseCode}.`);
         }
 
         meetings.push({
@@ -441,7 +433,6 @@ async function getAssignedStandardMeetings(
 
     return meetings;
 }
-
 
 scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
     try {
@@ -479,14 +470,14 @@ scheduleRouter.get("/me", requireAuth, async (req, res, next) => {
 
         await applyAssignedStandardSchedule(schedule, viewer, term);
 
-const assignedMeetings =
-  viewer.role === "Normal Student"
-    ? await getAssignedStandardMeetings(viewer, term._id)
-    : null;
+        const assignedMeetings =
+            viewer.role === "Normal Student"
+                ? await getAssignedStandardMeetings(viewer, term._id)
+                : null;
 
-if (assignedMeetings !== null) {
-  schedule.set("meetings", assignedMeetings);
-}
+        if (assignedMeetings !== null) {
+            schedule.set("meetings", assignedMeetings);
+        }
 
 res.json(await presentSchedule(schedule, viewer, term, viewer.role));    } catch (error) {
         next(error);
@@ -878,7 +869,6 @@ scheduleRouter.get(
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
             }
-            
 
             res.json(
                 await presentStaffSchedule(
@@ -1044,23 +1034,21 @@ async function loadAdvisingCourseContext(
         recommendationOfferings.push({
             courseId: course._id.toString(),
             isPublished: offering.isPublished,
-            slots: offering.slots.map(
-                (slot): RecommendationSlot => {
-                    const instructor = populatedInstructorName(
-                        offering.assignedInstructors?.[0],
-                    );
+            slots: getAllOfferingSessions(offering).map((slot): RecommendationSlot => {
+                const instructor = populatedInstructorName(offering.assignedInstructors?.[0]);
 
-                    return {
-                        type: slot.type,
-                        groupNumber: slot.groupNumber,
-                        day: slot.day,
-                        startTime: slot.startTime,
-                        endTime: slot.endTime,
-                        room: slot.room,
-                        ...(instructor ? { instructor } : {}),
-                    };
-                },
-            ),
+                return {
+                    type: slot.type,
+                    groupNumber: slot.groupNumber,
+                    lectureGroupNumber: slot.lectureGroupNumber,
+                    tutorialNumber: slot.tutorialNumber,
+                    day: slot.day,
+                    startTime: slot.startTime,
+                    endTime: slot.endTime,
+                    room: slot.room,
+                    ...(instructor ? { instructor } : {}),
+                };
+            }),
         });
     }
 
@@ -1244,7 +1232,9 @@ scheduleRouter.post(
             }
 
             const context = await loadAdvisingCourseContext(student._id, term._id);
-            const course = context.recommendationCourses.find((item) => item.courseCode === courseCode);
+            const course = context.recommendationCourses.find(
+                (item) => item.courseCode === courseCode,
+            );
             if (!course || !courseMatchesStudentFaculty(course.faculty, student.student.major)) {
                 res.status(400).json({
                     error: "This course is not in the catalogue for the student's faculty",

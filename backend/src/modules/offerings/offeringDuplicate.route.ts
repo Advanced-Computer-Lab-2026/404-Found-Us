@@ -1,6 +1,6 @@
 import { Router } from "express";
 import { z } from "zod";
-import { CourseOffering } from "./CourseOffering.js";
+import { CourseOffering, getAllOfferingSessions, type IOfferingGroup } from "./CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { validate } from "../../middleware/validate.js";
@@ -109,7 +109,7 @@ router.post(
             );
             const conflictCandidates: ConflictCandidate[] = targetOfferings.map((offering) => ({
                 course: offering.course,
-                slots: offering.slots as DuplicateSlot[],
+                slots: getAllOfferingSessions(offering) as DuplicateSlot[],
             }));
             const duplicates: Array<{
                 course: mongoose.Types.ObjectId;
@@ -117,7 +117,7 @@ router.post(
                 assignedInstructors: mongoose.Types.ObjectId[];
                 eligibleGroups: [string, number][];
                 isPublished: false;
-                slots: DuplicateSlot[];
+                groups: IOfferingGroup[];
             }> = [];
 
             for (const sourceOffering of sourceOfferings) {
@@ -130,11 +130,34 @@ router.post(
                     continue;
                 }
 
-                const slots = sourceOffering.slots.map((slot) => ({
+                const slots = getAllOfferingSessions(sourceOffering).map((slot) => ({
                     ...slot,
                     id: new mongoose.Types.ObjectId(),
                     assignedCount: 0,
                 })) as DuplicateSlot[];
+                const slotByOldId = new Map(
+                    getAllOfferingSessions(sourceOffering).map((slot, index) => [
+                        String(slot.id),
+                        slots[index]!,
+                    ]),
+                );
+                const groups = sourceOffering.groups.map((group) => ({
+                    ...group,
+                    id: new mongoose.Types.ObjectId(),
+                    lectureSlots: group.lectureSlots.map((slot) =>
+                        slotByOldId.get(String(slot.id))!,
+                    ),
+                    tutorials: group.tutorials.map((tutorial) => ({
+                        ...tutorial,
+                        id: new mongoose.Types.ObjectId(),
+                        tutorialSlots: tutorial.tutorialSlots.map((slot) =>
+                            slotByOldId.get(String(slot.id))!,
+                        ),
+                        labSlots: tutorial.labSlots.map((slot) =>
+                            slotByOldId.get(String(slot.id))!,
+                        ),
+                    })),
+                })) as IOfferingGroup[];
 
                 if (hasTimetableConflict(slots, conflictCandidates)) {
                     results.conflicts.push({
@@ -149,7 +172,7 @@ router.post(
                     assignedInstructors: sourceOffering.assignedInstructors,
                     eligibleGroups: sourceOffering.eligibleGroups as [string, number][],
                     isPublished: false,
-                    slots,
+                    groups,
                 });
                 existingCourses.add(courseId);
                 conflictCandidates.push({ course: sourceOffering.course, slots });
