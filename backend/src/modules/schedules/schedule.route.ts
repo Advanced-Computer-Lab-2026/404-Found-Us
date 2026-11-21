@@ -200,10 +200,9 @@ async function loadStaffStudentSchedule(
         return { ok: false, status: 404, error: "Student not found" };
     }
 
-    if (
-        (viewer.role === "Advisor" || viewer.role === "Coordinator") &&
-        student.role !== "Advising Student"
-    ) {
+    // Advisors only see advising students; Coordinators may also see a normal
+    // student's processed schedule (agreed with the TA, beyond Req 31).
+    if (viewer.role === "Advisor" && student.role !== "Advising Student") {
         return { ok: false, status: 403, error: "You can only view advising student schedules" };
     }
 
@@ -241,6 +240,12 @@ function persistValidation(schedule: StudentScheduleDocument): string[] {
     return schedule.blockingIssues;
 }
 
+// A template that no longer matches its offerings is a data conflict (409), not a server
+// bug, so errorHandler passes the message through and the page can show it.
+function templateConflict(message: string): Error & { status: number } {
+    return Object.assign(new Error(message), { status: 409 });
+}
+
 async function applyAssignedStandardSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
@@ -274,7 +279,7 @@ async function applyAssignedStandardSchedule(
     });
 
     if (!template) {
-        throw new Error(
+        throw templateConflict(
             "No published standard schedule matches the student's assignment and active term",
         );
     }
@@ -307,7 +312,7 @@ async function applyAssignedStandardSchedule(
         } | null;
 
         if (!offering?.course) {
-            throw new Error("An allocated slot references a missing course offering");
+            throw templateConflict("An allocated slot references a missing course offering");
         }
 
         const slot = offering.slots.find(
@@ -315,7 +320,9 @@ async function applyAssignedStandardSchedule(
         );
 
         if (!slot) {
-            throw new Error("An allocated slot no longer exists in its course offering");
+            throw templateConflict(
+                `An allocated slot for ${offering.course.courseCode} no longer exists in its course offering`,
+            );
         }
 
         const course = offering.course;
@@ -327,7 +334,7 @@ async function applyAssignedStandardSchedule(
 
         const groupNumber = Number(slot.groupNumber);
         if (!Number.isFinite(groupNumber) || groupNumber < 1) {
-            throw new Error(`Invalid group number for ${course.courseCode}`);
+            throw templateConflict(`Invalid group number for ${course.courseCode}`);
         }
 
         meetings.push({
@@ -374,7 +381,7 @@ async function getAssignedStandardMeetings(
     });
 
     if (!template) {
-        throw new Error(
+        throw templateConflict(
             "The student's assigned standard schedule is missing, unpublished, or belongs to another term.",
         );
     }
@@ -399,7 +406,7 @@ async function getAssignedStandardMeetings(
         const offering = allocation.offeringId as unknown as PopulatedOffering;
 
         if (!offering?.course) {
-            throw new Error("An allocated standard-schedule slot has no valid course offering.");
+            throw templateConflict("An allocated standard-schedule slot has no valid course offering.");
         }
 
         const slot = offering.slots.find(
@@ -407,7 +414,7 @@ async function getAssignedStandardMeetings(
         );
 
         if (!slot) {
-            throw new Error(
+            throw templateConflict(
                 `An allocated slot for ${offering.course.courseCode} no longer exists.`,
             );
         }
@@ -415,7 +422,7 @@ async function getAssignedStandardMeetings(
         const groupNumber = Number(slot.groupNumber);
 
         if (!Number.isInteger(groupNumber) || groupNumber < 1) {
-            throw new Error(`Invalid group number for ${offering.course.courseCode}.`);
+            throw templateConflict(`Invalid group number for ${offering.course.courseCode}.`);
         }
 
         meetings.push({
@@ -868,6 +875,14 @@ scheduleRouter.get(
             if (!loaded.ok) {
                 res.status(loaded.status).json({ error: loaded.error });
                 return;
+            }
+
+            // A normal student's meetings come from their assigned group template,
+            // the same way GET /me builds them, so the Coordinator sees what the student sees.
+            if (loaded.student.role === "Normal Student") {
+                await applyAssignedStandardSchedule(loaded.schedule, loaded.student, loaded.term);
+                const assigned = await getAssignedStandardMeetings(loaded.student, loaded.term._id);
+                if (assigned !== null) loaded.schedule.set("meetings", assigned);
             }
 
             res.json(

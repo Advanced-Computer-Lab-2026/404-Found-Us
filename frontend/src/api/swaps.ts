@@ -162,3 +162,24 @@ export function withdrawScheduleSwapRequest(
         method: "POST",
     });
 }
+
+// Req 122: one normal student's swaps in any status, for the Coordinator.
+export interface StudentSwapDetail {
+    id: string;
+    status: "Open" | "Completed" | "Withdrawn" | "Expired";
+    role: string;
+    term: string | null;
+    fromGroup: string;
+    desiredGroups: string[];
+    courseCodes: string[];
+    otherStudent: { fullName: string; studentId: string | null } | null;
+    createdAt: string;
+    completedAt: string | null;
+    withdrawnAt: string | null;
+}
+
+export function getStudentSwapDetails(
+    studentId: string,
+): Promise<{ requests: StudentSwapDetail[] }> {
+    return apiRequest(`/swaps/whole-schedule/students/${encodeURIComponent(studentId)}/requests`);
+}

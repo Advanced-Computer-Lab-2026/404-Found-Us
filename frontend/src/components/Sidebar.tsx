@@ -230,7 +230,6 @@ export function Sidebar() {
                 zIndex: "var(--mantine-z-index-app, 100)",
                 flexShrink: 0,
                 width: pinned ? FULL_WIDTH : RAIL_WIDTH,
-                height: "calc(100vh - 48px)",
                 transition: "width 200ms ease",
             }}
         >
