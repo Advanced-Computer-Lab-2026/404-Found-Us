@@ -19,6 +19,8 @@ import { TranscriptPage } from "./pages/TranscriptPage.tsx";
 import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
 import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
 import { SubmittedGraduationPlansPage } from "./pages/SubmittedGraduationPlansPage.tsx";
+import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
+import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
@@ -92,6 +94,12 @@ export function App() {
                     <Route
                         path="/graduation-plans/submitted/:planId"
                         element={<GraduationPlanPage />}
+                    />
+                    {/* Req 108-109: exit-exam requests (pages by Heba) */}
+                    <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
+                    <Route
+                        path="/exit-exam-requests/:requestId"
+                        element={<ExitExamRequestReviewPage />}
                     />
                     <Route
                         path="/advising-students/:studentId/graduation-plan"

@@ -17,11 +17,13 @@ import {
     Stack,
     Text,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
     IconArrowBackUp,
     IconArrowsExchange,
+    IconCertificate,
     IconCheck,
     IconChevronLeft,
     IconLock,
@@ -31,6 +33,7 @@ import {
     IconTrash,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { requestExitExam } from "../api/exitExams.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -390,6 +393,9 @@ export function GraduationPlanPage() {
     // Req 113: the Coordinator's decision being written, and its response note.
     const [deciding, setDeciding] = useState<"accept" | "reject" | null>(null);
     const [note, setNote] = useState("");
+    // Req 108: the Advisor's exit-exam request being written.
+    const [exitExamOpened, setExitExamOpened] = useState(false);
+    const [justification, setJustification] = useState("");
 
     // How many course rows fit between the top of the term columns and the
     // bottom of the window, leaving room for the "Not assigned" panel.
@@ -540,6 +546,24 @@ export function GraduationPlanPage() {
         });
     }
 
+    // Req 108: asks the Coordinator for an exit exam for the one failed course
+    // that cannot be placed. The server checks eligibility itself.
+    function handleExitExamRequest() {
+        setExitExamOpened(false);
+        void run(async () => {
+            await requestExitExam(studentId, justification.trim());
+            const response = await getGraduationPlan(studentId);
+            apply(response);
+            setSaved(response.saved ?? null);
+            setDirty(false);
+            setJustification("");
+            setNotice({
+                color: "green",
+                message: "Exit-exam request sent to the coordinator.",
+            });
+        });
+    }
+
     // Req 113: accepting keeps the plan here as accepted; rejecting sends it
     // back to its Advisor as a private draft, so the Coordinator returns to
     // the list, where it no longer appears.
@@ -566,6 +590,17 @@ export function GraduationPlanPage() {
 
     const canDecide =
         viewingSubmitted && user?.role === "Coordinator" && saved?.status === "submitted";
+    const exitExam = data?.exitExam;
+    const exitExamRequest = exitExam?.request ?? null;
+    // Req 108: the button shows whenever the student has exactly one failed
+    // course (the only case an exit exam is for) and no request is waiting or
+    // approved. It works only when that course cannot be placed; otherwise it
+    // is disabled and says why.
+    const showExitExamButton =
+        !!exitExam?.eligibility.course &&
+        exitExamRequest?.status !== "pending" &&
+        exitExamRequest?.status !== "approved";
+    const canRequestExitExam = showExitExamButton && !!exitExam?.eligibility.eligible;
     const review = saved?.lastReview ?? null;
 
     // Anything past a draft (submitted, and later decided) is read-only.
@@ -743,12 +778,34 @@ export function GraduationPlanPage() {
                                         title={
                                             plan.complete
                                                 ? undefined
-                                                : "Assign every failed course to a valid term first"
+                                                : "Assign every failed course to a valid term (or get an approved exit exam) first"
                                         }
                                         onClick={() => setConfirming("submit")}
                                     >
                                         Submit plan
                                     </Button>
+                                    {showExitExamButton && (
+                                        <Tooltip
+                                            label={`Not available: ${exitExam?.eligibility.reason ?? ""}`}
+                                            disabled={canRequestExitExam}
+                                            multiline
+                                            w={320}
+                                            withArrow
+                                        >
+                                            {/* A span, so the tooltip still shows on a disabled button. */}
+                                            <span>
+                                                <Button
+                                                    variant="light"
+                                                    color="orange"
+                                                    leftSection={<IconCertificate size={18} />}
+                                                    disabled={busy || !canRequestExitExam}
+                                                    onClick={() => setExitExamOpened(true)}
+                                                >
+                                                    Request exit exam
+                                                </Button>
+                                            </span>
+                                        </Tooltip>
+                                    )}
                                 </Group>
                             )}
                         </Group>
@@ -797,6 +854,80 @@ export function GraduationPlanPage() {
                                 </Text>
                             )}
                         </Alert>
+                    )}
+
+                    {/* Req 108: only shown when the student qualifies, to keep the page quiet. */}
+                    {!readOnly && canRequestExitExam && !exitExamRequest && exitExam && (
+                        <Alert
+                            color="orange"
+                            radius="lg"
+                            icon={<IconCertificate size={20} />}
+                            title={`${exitExam.eligibility.course?.courseCode ?? "This course"} can be covered by an exit exam`}
+                        >
+                            {exitExam.eligibility.reason} It is the student's only failed course, so
+                            you can request an exit exam for it.
+                        </Alert>
+                    )}
+
+                    {/* Req 109: the request and the Coordinator's response. */}
+                    {exitExamRequest && !plan.exitExam && (
+                        <Alert
+                            radius="lg"
+                            icon={<IconCertificate size={20} />}
+                            color={
+                                exitExamRequest.status === "approved"
+                                    ? "green"
+                                    : exitExamRequest.status === "rejected"
+                                      ? "red"
+                                      : "orange"
+                            }
+                            title={
+                                exitExamRequest.status === "pending"
+                                    ? `Exit exam for ${exitExamRequest.courseCode} awaits the coordinator`
+                                    : exitExamRequest.status === "rejected"
+                                      ? `Exit exam for ${exitExamRequest.courseCode} rejected`
+                                      : `Exit exam for ${exitExamRequest.courseCode} approved`
+                            }
+                        >
+                            {exitExamRequest.responseNote ? (
+                                <Text fz={15}>Coordinator: {exitExamRequest.responseNote}</Text>
+                            ) : (
+                                <Text fz={15}>{exitExamRequest.justification}</Text>
+                            )}
+                            {exitExamRequest.status === "rejected" && !readOnly && (
+                                <Text fz={14} c="dimmed" mt={4}>
+                                    Place the course in a valid term before submitting the plan.
+                                </Text>
+                            )}
+                        </Alert>
+                    )}
+
+                    {/* Req 107/109: the approved exit exam stands in for the course. */}
+                    {plan.exitExam && (
+                        <Paper {...CARD}>
+                            <Group justify="space-between" align="center" wrap="wrap" gap={12}>
+                                <Box>
+                                    <Group gap={8}>
+                                        <Text fz={16} fw={600}>
+                                            {plan.exitExam.course.courseCode}
+                                        </Text>
+                                        <Text fz={14} c="dimmed">
+                                            {plan.exitExam.course.creditHours} h ·{" "}
+                                            {plan.exitExam.course.courseName}
+                                        </Text>
+                                    </Group>
+                                    <Text fz={14} c="dimmed">
+                                        Covered by an approved exit exam, so it needs no term.
+                                        {plan.exitExam.responseNote
+                                            ? ` Coordinator: ${plan.exitExam.responseNote}`
+                                            : ""}
+                                    </Text>
+                                </Box>
+                                <Badge color="green" variant="light" size="lg" tt="none">
+                                    Exit exam approved
+                                </Badge>
+                            </Group>
+                        </Paper>
                     )}
 
                     {!readOnly && plan.violations.length > 0 && (
@@ -935,6 +1066,49 @@ export function GraduationPlanPage() {
                             onClick={handleDecide}
                         >
                             {deciding === "accept" ? "Accept plan" : "Reject plan"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={exitExamOpened}
+                onClose={() => setExitExamOpened(false)}
+                title="Request an exit exam"
+                centered
+                radius="lg"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={16}>
+                    <Text fz={15}>
+                        {exitExam?.eligibility.course?.courseCode} is the student's only remaining
+                        failed course and cannot be repeated before graduation:{" "}
+                        {exitExam?.eligibility.reason}
+                    </Text>
+                    <Textarea
+                        label="Why can this course not be placed?"
+                        description="Explain the offering, prerequisite or credit-limit problem. At least 10 characters."
+                        placeholder="Write your justification"
+                        value={justification}
+                        onChange={(event) => setJustification(event.currentTarget.value)}
+                        autosize
+                        minRows={3}
+                        maxRows={8}
+                        maxLength={2000}
+                        required
+                        data-autofocus
+                    />
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setExitExamOpened(false)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            color="orange"
+                            loading={busy}
+                            disabled={justification.trim().length < 10}
+                            onClick={handleExitExamRequest}
+                        >
+                            Send request
                         </Button>
                     </Group>
                 </Stack>

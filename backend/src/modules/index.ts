@@ -25,6 +25,7 @@ import { removalRouter } from "./advising_requests/removal.route.js";
 import { paymentRouter } from "./payments/payment.route.js";
 import { financialRecordRouter } from "./payments/financialRecord.route.js";
 import { graduationPlanRouter } from "./graduationPlans/graduationPlan.route.js";
+import { exitExamRouter } from "./graduationPlans/exitExam.route.js";
 import { topicRouter } from "./bachelorTopics/topic.route.js";
 export const apiRouter = Router();
 
@@ -54,4 +55,6 @@ apiRouter.use("/slot-changes", slotChangeRouter);
 apiRouter.use("/advising-schedules", advisingScheduleRouter);
 apiRouter.use("/removal-requests", removalRouter);
 apiRouter.use("/graduation-plans", graduationPlanRouter);
+// Req 108-109: exit-exam requests for a graduation plan's one unplaceable course.
+apiRouter.use("/exit-exam-requests", exitExamRouter);
 apiRouter.use("/bachelor-topics", topicRouter);
