@@ -6,10 +6,9 @@ import {
     Stack,
     Loader,
     Center,
-    Button,
 } from "@mantine/core";
 
-import { IconAlertCircle, IconArrowLeft } from "@tabler/icons-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 import {
     createOffering,
     getOffering,
@@ -17,10 +16,7 @@ import {
     type CourseOffering,
 } from "../api/offerings";
 import { getCourse } from "../api/courses";
-    IconAlertCircle,
-} from "@tabler/icons-react";
 import { BackNavigation } from "../components/BackNavigation.tsx";
-import { createOffering, type CourseOffering } from "../api/offerings";
 import OfferingForm from "../components/offerings/OfferingForm";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
@@ -94,15 +90,7 @@ export default function CreateOfferingPage() {
 
     return (
         <Stack gap="lg">
-            <Button
-                variant="subtle"
-                size="sm"
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate(isEditing ? `/course-offerings/${id}` : "/course-offerings")}
-                w="fit-content"
-            >
-                Back to Course Offerings
-            </Button>
+            <BackNavigation label="Back" />
 
             {/* ================= ERROR ================= */}
 
