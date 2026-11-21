@@ -82,12 +82,6 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBook,
     },
     {
-        label: "Advising Requests",
-        to: "/404",
-        icon: IconArrowsLeftRight,
-    },*/
-
-    {
         label: "Schedules",
         to: "/schedule",
         icon: IconCalendar,
