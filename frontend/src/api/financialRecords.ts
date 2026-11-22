@@ -1,4 +1,4 @@
-import { apiRequest } from "./client.ts";
+import { API_BASE_URL, ApiError, apiRequest } from "./client.ts";
 
 export type FinancialRecordStatus =
     | "Pending"
@@ -104,3 +104,40 @@ export const getFinancialRecords = (
 };
 export const getFinancialRecord = (id: string) =>
     apiRequest<{ record: FinancialRecordDetails }>(`/financial-records/${encodeURIComponent(id)}`);
+// Req 127: download every record that matches the search and filters as a PDF,
+// not just the page on screen.
+export async function downloadFinancialRecordsPdf(
+    search: string,
+    filters: FinancialRecordFilters,
+): Promise<void> {
+    const params = new URLSearchParams();
+    if (search.trim()) params.set("search", search.trim());
+    for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    // The viewer's time zone, so the dates in the PDF match the ones on screen.
+    params.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
+
+    const res = await fetch(`${API_BASE_URL}/financial-records/export?${params.toString()}`, {
+        credentials: "include",
+    });
+    if (!res.ok) {
+        const body: unknown = await res.json().catch(() => null);
+        const message =
+            typeof body === "object" &&
+            body !== null &&
+            "error" in body &&
+            typeof body.error === "string"
+                ? body.error
+                : "Unable to export financial records.";
+        throw new ApiError(res.status, message);
+    }
+
+    const named = /filename="([^"]+)"/.exec(res.headers.get("Content-Disposition") ?? "");
+    const url = URL.createObjectURL(await res.blob());
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = named?.[1] ?? "financial-records.pdf";
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+}
