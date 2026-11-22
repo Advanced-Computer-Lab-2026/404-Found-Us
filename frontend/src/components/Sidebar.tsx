@@ -158,7 +158,6 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         label: "Records",
         icon: IconFolder,
         items: [
-            { label: "Notifications", to: "/notifications", icon: IconBell },
             { label: "Advising History", to: "/advising-history", icon: IconBook },
             { label: "Schedule History", to: "/schedule-history", icon: IconHistory },
             { label: "Financial Records", to: "/financial-records", icon: IconWallet },
