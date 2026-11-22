@@ -184,6 +184,7 @@ describe("Graduation plans (Req 103)", () => {
                     eligibleGroups: [],
                     isPublished: true,
                     slots: [],
+                    groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
                 });
             }
         };

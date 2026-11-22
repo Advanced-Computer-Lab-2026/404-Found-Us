@@ -55,6 +55,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
     // Req 41-42: the advising student's slot-change requests
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
+    // Req 115: exit-exam requests submitted for the student and their status
+    { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
