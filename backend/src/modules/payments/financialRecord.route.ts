@@ -9,6 +9,7 @@ import { PaymentError } from "./payment.service.js";
 import { isValidObjectId } from "mongoose";
 import { Course } from "../courses/Course.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { exportDateFormat, renderTablePdf } from "../advising_schedule/scheduleHistoryPdf.js";
 export const financialRecordRouter = Router();
 
 interface PopulatedRecord {
@@ -183,6 +184,124 @@ financialRecordRouter.get("/", requireAuth, async (req, res, next) => {
         next(error);
     }
 });
+
+// Req 127: as many records as Req 126 exports.
+const EXPORT_LIMIT = 2000;
+
+// Widths add up to the landscape A4 content width (770pt).
+const EXPORT_COLUMNS = [
+    { label: "Date", width: 76 },
+    { label: "Student ID", width: 66 },
+    { label: "Student", width: 130 },
+    { label: "Request ID", width: 140 },
+    { label: "Amount", width: 76 },
+    { label: "Settlement", width: 80 },
+    { label: "Reference", width: 132 },
+    { label: "Status", width: 70 },
+] as const;
+
+// Req 127: every record matching the search and filters (Req 99-100) as a PDF.
+// Declared before "/:id" so "export" is not read as a record ID.
+financialRecordRouter.get("/export", requireAuth, async (req, res, next) => {
+    try {
+        if (!["Coordinator", "Administrator"].includes(req.user!.role)) {
+            res.status(403).json({
+                error: "Only coordinators and administrators can export financial records",
+            });
+            return;
+        }
+
+        const query = z
+            .object({
+                search: z.string().trim().max(100).optional(),
+                status: z
+                    .enum(["Pending", "Paid", "Deferred", "Failed", "Cancelled", "Refunded", "Deferred Charge Cancelled"])
+                    .optional(),
+                settlementOption: z.enum(["Pay Now", "Next Installment"]).optional(),
+                from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+                to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+                timeZone: z.string().trim().max(64).optional(),
+            })
+            .safeParse(req.query);
+        if (!query.success) throw new PaymentError(400, "Invalid financial records export");
+
+        const clauses = optionFilters(query.data);
+        if (query.data.search) clauses.push(await searchFilter(query.data.search));
+        const filter = clauses.length ? { $and: clauses } : {};
+
+        const [total, records] = await Promise.all([
+            PaymentRecord.countDocuments(filter),
+            PaymentRecord.find(filter)
+                .populate("student", "fullName student.studentId")
+                .sort({ createdAt: -1, _id: -1 })
+                .limit(EXPORT_LIMIT)
+                .lean() as unknown as Promise<PopulatedRecord[]>,
+        ]);
+        const charges = await DeferredCharge.find({
+            payment: { $in: records.map((record) => record._id) },
+        })
+            .select("payment")
+            .lean();
+        const chargeByPayment = new Map(charges.map((c) => [String(c.payment), String(c._id)]));
+
+        // An unknown zone would make Intl throw; fall back to the server's zone.
+        let timeZone = query.data.timeZone;
+        try {
+            if (timeZone) exportDateFormat(timeZone);
+        } catch {
+            timeZone = undefined;
+        }
+        const formatDate = exportDateFormat(timeZone, false);
+        const { search, settlementOption, status, from, to } = query.data;
+
+        const pdf = await renderTablePdf({
+            title: "Financial records",
+            subtitle: "Extra-hours payments, deferred charges and reversals",
+            columns: EXPORT_COLUMNS,
+            // Same values the table shows (see GET /).
+            rows: records.map((record) => {
+                const deferred = record.method === "Deferred";
+                const chargeId = chargeByPayment.get(String(record._id));
+                const reference = deferred
+                    ? (chargeId ?? record.reference)
+                    : (record.gatewayTransactionId ?? record.reference);
+                return [
+                    formatDate.format(record.settledAt ?? record.createdAt),
+                    record.student?.student?.studentId ?? "-",
+                    record.student?.fullName ?? "-",
+                    String(record.request),
+                    `EGP ${(record.amountCents / 100).toFixed(2)}`,
+                    deferred ? "Next Installment" : "Pay Now",
+                    `${deferred ? "Deferred charge" : "Transaction"}: ${reference}`,
+                    displayStatus(record),
+                ];
+            }),
+            total,
+            unit: ["record", "records"],
+            filters: [
+                ...(search ? [`Search: "${search}"`] : []),
+                ...(settlementOption ? [`Settlement: ${settlementOption}`] : []),
+                ...(status ? [`Status: ${status}`] : []),
+                // The page's date filter sends the same day as from and to.
+                ...(from && from === to ? [`Date: ${from}`] : []),
+                ...(from && from !== to ? [`From ${from}`] : []),
+                ...(to && from !== to ? [`To ${to}`] : []),
+            ],
+            emptyText: "No financial records match.",
+            timeZone,
+        });
+
+        res.setHeader("Content-Type", "application/pdf");
+        res.setHeader(
+            "Content-Disposition",
+            `attachment; filename="financial-records-${new Date().toISOString().slice(0, 10)}.pdf"`,
+        );
+        res.send(pdf);
+    } catch (error) {
+        next(error);
+    }
+});
+
 interface DetailRecord extends Omit<PopulatedRecord, "student" | "reversal"> {
     student: { fullName: string; email: string; student?: { studentId?: string } } | null;
     installment?: Types.ObjectId;
