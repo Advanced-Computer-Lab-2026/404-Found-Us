@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
 import { Alert, Badge, Box, Button, Flex, Group, Loader, Paper, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconCertificate, IconCheck, IconChevronRight } from "@tabler/icons-react";
+import { IconAlertCircle, IconCertificate, IconChevronRight } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     exitExamStatusBadge,
@@ -10,7 +10,10 @@ import {
     type ExitExamStatus,
 } from "../api/exitExams.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { FilterPills } from "../components/FilterPills.tsx";
 import { RequestExitExamModal } from "../components/RequestExitExamModal.tsx";
+import { SortHeader } from "../components/tableSort.tsx";
+import { useTableSort } from "../components/useTableSort.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 
 type StatusFilter = ExitExamStatus | "all";
@@ -87,12 +90,33 @@ export function ExitExamRequestsPage() {
         };
     }, [load]);
 
+    const all = items ?? [];
+    const shown = filter === "all" ? all : all.filter((item) => item.status === filter);
+
+    // Click a column header to sort; newest requests first by default.
+    const { sorted, sortKey, direction, toggle } = useTableSort(
+        shown,
+        {
+            student: (item) => item.student.fullName,
+            course: (item) => item.course.courseCode,
+            advisor: (item) => item.advisor.fullName,
+            requested: (item) => new Date(item.createdAt).getTime(),
+            status: (item) => exitExamStatusBadge(item.status).label,
+        },
+        { key: "requested", direction: "desc" },
+    );
+    const headers: { label: string; key?: Parameters<typeof toggle>[0] }[] = [
+        { label: "Student", key: "student" },
+        { label: "Course", key: "course" },
+        { label: "Advisor", key: "advisor" },
+        { label: "Requested", key: "requested" },
+        { label: "Status", key: "status" },
+        { label: "" },
+    ];
+
     if (!advisor && !coordinator) {
         return <Alert color="red">Only advisors and coordinators can view exit-exam requests.</Alert>;
     }
-
-    const all = items ?? [];
-    const shown = filter === "all" ? all : all.filter((item) => item.status === filter);
     const countOf = (value: StatusFilter) =>
         value === "all" ? all.length : all.filter((item) => item.status === value).length;
 
@@ -118,34 +142,15 @@ export function ExitExamRequestsPage() {
             <Paper bg="white" radius={24} p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
                 <Stack gap={18}>
                     <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                        <Group gap={10}>
-                            {FILTERS.map((option) => {
-                                const active = option.value === filter;
-                                return (
-                                    <Button
-                                        key={option.value}
-                                        variant={active ? "light" : "default"}
-                                        color="brand"
-                                        radius="xl"
-                                        size="sm"
-                                        leftSection={active ? <IconCheck size={16} /> : undefined}
-                                        onClick={() => {
-                                            const next = new URLSearchParams();
-                                            next.set("status", option.value);
-                                            setParams(next, { replace: true });
-                                        }}
-                                        styles={{
-                                            root: {
-                                                fontWeight: 400,
-                                                borderColor: active ? "transparent" : "var(--mantine-color-gray-3)",
-                                            },
-                                        }}
-                                    >
-                                        {option.label} ({countOf(option.value)})
-                                    </Button>
-                                );
-                            })}
-                        </Group>
+                        <FilterPills
+                            options={FILTERS.map((option) => ({ ...option, count: countOf(option.value) }))}
+                            value={filter}
+                            onChange={(value) => {
+                                const next = new URLSearchParams();
+                                next.set("status", value);
+                                setParams(next, { replace: true });
+                            }}
+                        />
                         <Group gap={16}>
                             <Text fz={14} c="dimmed" role="status">
                                 {items ? `Showing ${shown.length} of ${all.length}` : ""}
@@ -209,14 +214,18 @@ export function ExitExamRequestsPage() {
                                         columnGap: 12,
                                     }}
                                 >
-                                    {["Student", "Course", "Advisor", "Requested", "Status", ""].map((label, index) => (
-                                        <Text key={index} fz={13} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
-                                            {label}
-                                        </Text>
+                                    {headers.map((header, index) => (
+                                        <SortHeader
+                                            key={index}
+                                            label={header.label}
+                                            active={header.key === sortKey}
+                                            direction={direction}
+                                            onSort={header.key ? () => toggle(header.key!) : undefined}
+                                        />
                                     ))}
                                 </Box>
 
-                                {shown.map((item, index) => {
+                                {sorted.map((item, index) => {
                                     const badge = exitExamStatusBadge(item.status);
                                     return (
                                         <Box
@@ -239,7 +248,7 @@ export function ExitExamRequestsPage() {
                                             }}
                                             style={{
                                                 borderBottom:
-                                                    index === shown.length - 1
+                                                    index === sorted.length - 1
                                                         ? undefined
                                                         : "1px solid var(--mantine-color-gray-2)",
                                                 cursor: "pointer",

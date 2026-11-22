@@ -15,6 +15,8 @@ import {
 import { IconAlertCircle, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { GraduationPlanTabs } from "../components/GraduationPlanTabs.tsx";
+import { SortHeader } from "../components/tableSort.tsx";
+import { useTableSort } from "../components/useTableSort.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -82,6 +84,25 @@ export function GraduationPlansPage() {
         );
     }, [students, search]);
 
+    // Click a column header to sort; by name by default.
+    const { sorted, sortKey, direction, toggle } = useTableSort(
+        shown,
+        {
+            student: (s) => s.fullName,
+            id: (s) => s.studentId,
+            major: (s) => `${s.major} ${s.currentSemester}`,
+            plan: (s) => planStatus(s).label,
+        },
+        { key: "student", direction: "asc" },
+    );
+    const headers: { label: string; key?: Parameters<typeof toggle>[0] }[] = [
+        { label: "Student", key: "student" },
+        { label: "ID", key: "id" },
+        { label: "Major · Sem", key: "major" },
+        { label: "Graduation plan", key: "plan" },
+        { label: "" },
+    ];
+
     function openPlan(student: PlanListStudent) {
         navigate(`/advising-students/${encodeURIComponent(student.studentId)}/graduation-plan`);
     }
@@ -110,9 +131,10 @@ export function GraduationPlansPage() {
                             value={search}
                             onChange={(event) => setSearch(event.currentTarget.value)}
                             radius={14}
+                            // Normal height: there are no filter boxes beside it to line up with.
                             styles={{
                                 input: {
-                                    height: 62,
+                                    height: 44,
                                     borderColor: "var(--mantine-color-gray-3)",
                                 },
                             }}
@@ -174,27 +196,22 @@ export function GraduationPlansPage() {
                                             columnGap: 12,
                                         }}
                                     >
-                                        {["Student", "ID", "Major · Sem", "Graduation plan", ""].map(
-                                            (label) => (
-                                                <Text
-                                                    key={label}
-                                                    fz={13}
-                                                    fw={600}
-                                                    c="dimmed"
-                                                    tt="uppercase"
-                                                    lts={0.5}
-                                                >
-                                                    {label}
-                                                </Text>
-                                            ),
-                                        )}
+                                        {headers.map((header, index) => (
+                                            <SortHeader
+                                                key={index}
+                                                label={header.label}
+                                                active={header.key === sortKey}
+                                                direction={direction}
+                                                onSort={header.key ? () => toggle(header.key!) : undefined}
+                                            />
+                                        ))}
                                     </Box>
 
-                                    {shown.map((student, index) => (
+                                    {sorted.map((student, index) => (
                                         <StudentRow
                                             key={student.studentId}
                                             student={student}
-                                            last={index === shown.length - 1}
+                                            last={index === sorted.length - 1}
                                             onOpen={() => openPlan(student)}
                                         />
                                     ))}

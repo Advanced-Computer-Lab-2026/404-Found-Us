@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 import { useLocation, useNavigate } from "react-router";
 import {
     Alert,
@@ -6,6 +6,7 @@ import {
     Box,
     Button,
     Flex,
+    Group,
     Loader,
     Paper,
     Select,
@@ -21,15 +22,26 @@ import {
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { GraduationPlanTabs } from "../components/GraduationPlanTabs.tsx";
+import { DateFilter } from "../components/DateFilter.tsx";
+import { FilterPills } from "../components/FilterPills.tsx";
+import { SortHeader } from "../components/tableSort.tsx";
+import { useTableSort } from "../components/useTableSort.ts";
 import { ApiError } from "../api/client.ts";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
-    SUBMITTED_PLAN_STATUS_OPTIONS,
     getSubmittedGraduationPlans,
     planStatusBadge,
     type SubmittedPlanSummary,
 } from "../api/graduationPlans.ts";
+
+/** Req 111: the statuses a submitted plan can have; drafts are private. */
+type StatusFilter = "all" | "submitted" | "accepted";
+const STATUS_FILTERS: { value: StatusFilter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "submitted", label: "Awaiting decision" },
+    { value: "accepted", label: "Accepted" },
+];
 
 /** A "YYYY-MM-DD" date field as the start of that local day, for the server. */
 function startOfDay(value: string): string | undefined {
@@ -43,28 +55,6 @@ function endOfDay(value: string): string | undefined {
     if (!value) return undefined;
     const [year, month, day] = value.split("-").map(Number);
     return new Date(year!, month! - 1, day!, 23, 59, 59, 999).toISOString();
-}
-
-const FILTER_INPUT_STYLES = {
-    input: { height: 26, minHeight: 26, fontWeight: 500 },
-};
-
-/** Label on top, control below, in one bordered box (as on Advising Students). */
-function FilterBox({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <Box
-            flex="1 1 170px"
-            px={16}
-            py={9}
-            bg="white"
-            style={{ border: "1px solid var(--mantine-color-gray-3)", borderRadius: 14 }}
-        >
-            <Text fz={12} c="dimmed" lh={1.3}>
-                {label}
-            </Text>
-            {children}
-        </Box>
-    );
 }
 
 function formatDate(value: string | null): string {
@@ -106,14 +96,16 @@ export function SubmittedGraduationPlansPage() {
     const [total, setTotal] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
 
-    // Req 111-112: the Coordinator's filters and search, applied on the server.
+    // Req 111-112: the Coordinator's search and filters (applied on the server)
+    // and the status buttons (applied here, so every button can show its count).
     const [search, setSearch] = useState("");
-    const [status, setStatus] = useState<string | null>(null);
+    const [status, setStatus] = useState<StatusFilter>("all");
     const [advisor, setAdvisor] = useState<string | null>(null);
     const [from, setFrom] = useState("");
     const [to, setTo] = useState("");
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
-    const hasFilters = search.trim() !== "" || status !== null || advisor !== null || from !== "" || to !== "";
+    const hasFilters =
+        search.trim() !== "" || status !== "all" || advisor !== null || from !== "" || to !== "";
 
     useEffect(() => {
         if (!isCoordinator) return;
@@ -126,12 +118,11 @@ export function SubmittedGraduationPlansPage() {
         if (!allowed) return;
         let cancelled = false;
         // An unfiltered answer is also the total for "Showing X of Y".
-        const filtered = search.trim() !== "" || status !== null || advisor !== null || from !== "" || to !== "";
+        const filtered = search.trim() !== "" || advisor !== null || from !== "" || to !== "";
         // Typing in the search box waits a moment before asking the server.
         const timeout = window.setTimeout(() => {
             getSubmittedGraduationPlans({
                 search: search.trim() || undefined,
-                status: status ?? undefined,
                 advisor: advisor ?? undefined,
                 from: startOfDay(from),
                 to: endOfDay(to),
@@ -152,11 +143,11 @@ export function SubmittedGraduationPlansPage() {
             cancelled = true;
             window.clearTimeout(timeout);
         };
-    }, [allowed, search, status, advisor, from, to]);
+    }, [allowed, search, advisor, from, to]);
 
     function clearFilters() {
         setSearch("");
-        setStatus(null);
+        setStatus("all");
         setAdvisor(null);
         setFrom("");
         setTo("");
@@ -166,9 +157,38 @@ export function SubmittedGraduationPlansPage() {
     const columns = isCoordinator
         ? "minmax(220px, 2fr) 110px minmax(160px, 1.3fr) 130px 130px 170px 24px"
         : "minmax(220px, 2fr) 110px 130px 130px 170px 24px";
-    const headers = isCoordinator
-        ? ["Student", "ID", "Advisor", "Failed courses", "Submitted", "Status", ""]
-        : ["Student", "ID", "Failed courses", "Submitted", "Status", ""];
+    const loaded = plans ?? [];
+    const shown = status === "all" ? loaded : loaded.filter((plan) => plan.status === status);
+    const statusOptions = STATUS_FILTERS.map((option) => ({
+        ...option,
+        count:
+            option.value === "all"
+                ? loaded.length
+                : loaded.filter((plan) => plan.status === option.value).length,
+    }));
+
+    // Click a column header to sort; newest submissions first by default.
+    const { sorted, sortKey, direction, toggle } = useTableSort(
+        shown,
+        {
+            student: (plan) => plan.student?.fullName,
+            id: (plan) => plan.student?.studentId,
+            advisor: (plan) => plan.advisor?.fullName,
+            failed: (plan) => plan.failedCourses,
+            submitted: (plan) => (plan.submittedAt ? new Date(plan.submittedAt).getTime() : null),
+            status: (plan) => planStatusBadge(plan).label,
+        },
+        { key: "submitted", direction: "desc" },
+    );
+    const headers: { label: string; key?: Parameters<typeof toggle>[0] }[] = [
+        { label: "Student", key: "student" },
+        { label: "ID", key: "id" },
+        ...(isCoordinator ? [{ label: "Advisor", key: "advisor" as const }] : []),
+        { label: "Failed courses", key: "failed" },
+        { label: "Submitted", key: "submitted" },
+        { label: "Status", key: "status" },
+        { label: "" },
+    ];
 
     return (
         <Stack gap={24}>
@@ -201,98 +221,74 @@ export function SubmittedGraduationPlansPage() {
                 >
                     <Stack gap={18}>
                         {isCoordinator && (
-                            <Flex gap={12} wrap="wrap" align="stretch">
-                                <Box flex="1.6 1 260px">
-                                    <TextInput
-                                        placeholder="Search by student ID, or advisor name or GUC email"
-                                        leftSection={<IconSearch size={18} />}
-                                        value={search}
-                                        onChange={(event) => setSearch(event.currentTarget.value)}
-                                        radius={14}
-                                        styles={{
-                                            input: {
-                                                height: 62,
-                                                borderColor: "var(--mantine-color-gray-3)",
-                                            },
-                                        }}
-                                    />
-                                </Box>
-                                <FilterBox label="Status">
+                            // The same slim search as on the advisor page.
+                            <TextInput
+                                placeholder="Search by student ID, or advisor name or GUC email"
+                                leftSection={<IconSearch size={18} />}
+                                value={search}
+                                onChange={(event) => setSearch(event.currentTarget.value)}
+                                radius={14}
+                                styles={{
+                                    input: {
+                                        height: 44,
+                                        borderColor: "var(--mantine-color-gray-3)",
+                                    },
+                                }}
+                            />
+                        )}
+
+                        {/* One row of rounded controls, like the advisor tabs and the exit-exam page. */}
+                        <Flex justify="space-between" align="center" gap={12} wrap="wrap">
+                            {isCoordinator ? (
+                                <Group gap={10}>
+                                    <FilterPills options={statusOptions} value={status} onChange={setStatus} />
                                     <Select
-                                        variant="unstyled"
                                         size="sm"
-                                        placeholder="All statuses"
-                                        data={SUBMITTED_PLAN_STATUS_OPTIONS}
-                                        value={status}
-                                        onChange={setStatus}
-                                        clearable
-                                        styles={FILTER_INPUT_STYLES}
-                                    />
-                                </FilterBox>
-                                <FilterBox label="Advisor">
-                                    <Select
-                                        variant="unstyled"
-                                        size="sm"
+                                        radius="xl"
+                                        w={200}
                                         placeholder="All advisors"
+                                        aria-label="Advisor"
                                         data={advisors.map((a) => ({ value: a.id, label: a.fullName }))}
                                         value={advisor}
                                         onChange={setAdvisor}
                                         searchable
                                         clearable
-                                        styles={FILTER_INPUT_STYLES}
-                                    />
-                                </FilterBox>
-                                <FilterBox label="Submitted from">
-                                    <TextInput
-                                        type="date"
-                                        variant="unstyled"
-                                        size="sm"
-                                        value={from}
-                                        max={to || undefined}
-                                        onChange={(event) => setFrom(event.currentTarget.value)}
-                                        styles={FILTER_INPUT_STYLES}
-                                    />
-                                </FilterBox>
-                                <FilterBox label="Submitted to">
-                                    <TextInput
-                                        type="date"
-                                        variant="unstyled"
-                                        size="sm"
-                                        value={to}
-                                        min={from || undefined}
-                                        onChange={(event) => setTo(event.currentTarget.value)}
-                                        styles={FILTER_INPUT_STYLES}
-                                    />
-                                </FilterBox>
-                            </Flex>
-                        )}
-
-                        <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                            {isCoordinator ? (
-                                hasFilters ? (
-                                    <Button
-                                        variant="default"
-                                        radius="md"
-                                        leftSection={<IconAdjustmentsHorizontal size={18} />}
-                                        onClick={clearFilters}
+                                        // Set directly so it stays round and as tall as the buttons
+                                        // (coordinator.css squares inputs at 10px and makes them 40px).
                                         styles={{
-                                            root: {
-                                                fontWeight: 400,
+                                            input: {
+                                                borderRadius: 999,
                                                 borderColor: "var(--mantine-color-gray-3)",
-                                            },
+                                                height: 36,
+                                                minHeight: 36,
+                                                paddingLeft: 16,
+                                                "--input-placeholder-color": "var(--mantine-color-dark-8)",
+                                            } as CSSProperties,
                                         }}
-                                    >
-                                        Clear filters
-                                    </Button>
-                                ) : (
-                                    <Box />
-                                )
+                                    />
+                                    <DateFilter label="From" value={from} max={to || undefined} onChange={setFrom} />
+                                    <DateFilter label="To" value={to} min={from || undefined} onChange={setTo} />
+                                </Group>
                             ) : (
                                 <GraduationPlanTabs active="/graduation-plans/submitted" />
                             )}
-                            <Text fz={14} c="dimmed">
-                                {plans ? `Showing ${plans.length} of ${total ?? plans.length}` : ""}
-                            </Text>
+                            <Group gap={16}>
+                                {isCoordinator && hasFilters && (
+                                    <Button
+                                        variant="subtle"
+                                        color="gray"
+                                        radius="xl"
+                                        leftSection={<IconAdjustmentsHorizontal size={18} />}
+                                        onClick={clearFilters}
+                                        styles={{ root: { fontWeight: 400, borderRadius: 999 } }}
+                                    >
+                                        Clear filters
+                                    </Button>
+                                )}
+                                <Text fz={14} c="dimmed">
+                                    {plans ? `Showing ${shown.length} of ${total ?? loaded.length}` : ""}
+                                </Text>
+                            </Group>
                         </Flex>
 
                         <Box
@@ -320,7 +316,7 @@ export function SubmittedGraduationPlansPage() {
                                 </Box>
                             )}
 
-                            {plans && plans.length === 0 && (
+                            {plans && shown.length === 0 && (
                                 <Box ta="center" py={50}>
                                     <Text c="dimmed">
                                         {hasFilters
@@ -332,7 +328,7 @@ export function SubmittedGraduationPlansPage() {
                                 </Box>
                             )}
 
-                            {plans && plans.length > 0 && (
+                            {shown.length > 0 && (
                                 <Box miw={isCoordinator ? 960 : 800}>
                                     <Box
                                         px="lg"
@@ -346,20 +342,24 @@ export function SubmittedGraduationPlansPage() {
                                             columnGap: 12,
                                         }}
                                     >
-                                        {headers.map((label, index) => (
-                                            <Text key={index} fz={13} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
-                                                {label}
-                                            </Text>
+                                        {headers.map((header, index) => (
+                                            <SortHeader
+                                                key={index}
+                                                label={header.label}
+                                                active={header.key === sortKey}
+                                                direction={direction}
+                                                onSort={header.key ? () => toggle(header.key!) : undefined}
+                                            />
                                         ))}
                                     </Box>
 
-                                    {plans.map((plan, index) => (
+                                    {sorted.map((plan, index) => (
                                         <PlanRow
                                             key={plan.id}
                                             plan={plan}
                                             columns={columns}
                                             showAdvisor={isCoordinator}
-                                            last={index === plans.length - 1}
+                                            last={index === sorted.length - 1}
                                             onOpen={() =>
                                                 navigate(`/graduation-plans/submitted/${encodeURIComponent(plan.id)}`)
                                             }
