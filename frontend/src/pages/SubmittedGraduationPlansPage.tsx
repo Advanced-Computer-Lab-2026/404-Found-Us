@@ -102,6 +102,8 @@ export function SubmittedGraduationPlansPage() {
     const allowed = isCoordinator || user?.role === "Advisor";
 
     const [plans, setPlans] = useState<SubmittedPlanSummary[] | null>(null);
+    // Every plan this user can see, unfiltered, for "Showing X of Y".
+    const [total, setTotal] = useState<number | null>(null);
     const [error, setError] = useState<string | null>(null);
 
     // Req 111-112: the Coordinator's filters and search, applied on the server.
@@ -123,6 +125,8 @@ export function SubmittedGraduationPlansPage() {
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
+        // An unfiltered answer is also the total for "Showing X of Y".
+        const filtered = search.trim() !== "" || status !== null || advisor !== null || from !== "" || to !== "";
         // Typing in the search box waits a moment before asking the server.
         const timeout = window.setTimeout(() => {
             getSubmittedGraduationPlans({
@@ -135,6 +139,7 @@ export function SubmittedGraduationPlansPage() {
                 .then((data) => {
                     if (cancelled) return;
                     setPlans(data);
+                    if (!filtered) setTotal(data.length);
                     setError(null);
                 })
                 .catch((err: unknown) => {
@@ -168,11 +173,11 @@ export function SubmittedGraduationPlansPage() {
     return (
         <Stack gap={24}>
             <AppHeader
-                title={isCoordinator ? "Graduation plans" : "Submitted plans"}
+                title="Graduation plans"
                 subtitle={
                     isCoordinator
                         ? "Every graduation plan submitted by an advisor, with its status"
-                        : "The graduation plans you submitted, with their status"
+                        : "The plans you submitted, with their status"
                 }
             />
 
@@ -286,7 +291,7 @@ export function SubmittedGraduationPlansPage() {
                                 <GraduationPlanTabs active="/graduation-plans/submitted" />
                             )}
                             <Text fz={14} c="dimmed">
-                                {plans ? `${plans.length} plan${plans.length === 1 ? "" : "s"}` : ""}
+                                {plans ? `Showing ${plans.length} of ${total ?? plans.length}` : ""}
                             </Text>
                         </Flex>
 

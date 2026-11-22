@@ -15,10 +15,11 @@ import {
     Text,
     Textarea,
 } from "@mantine/core";
-import { IconArrowLeft, IconCheck, IconX } from "@tabler/icons-react";
+import { IconCheck, IconChevronLeft, IconX } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     decideExitExamRequest,
+    exitExamStatusBadge,
     getExitExamRequest,
     type ExitExamRequest,
 } from "../api/exitExams.ts";
@@ -87,43 +88,45 @@ export function ExitExamRequestReviewPage() {
             <Box>
                 <Button
                     variant="subtle"
-                    leftSection={<IconArrowLeft size={17} />}
+                    color="brand"
+                    size="compact-md"
+                    leftSection={<IconChevronLeft size={18} />}
                     onClick={() => navigate(returnTo)}
                     styles={{ root: { paddingLeft: 0 } }}
                 >
-                    Back to exit-exam requests
+                    Exit-exam requests
                 </Button>
             </Box>
             <AppHeader
-                title={`${data.student.fullName} · exit-exam request`}
-                subtitle={`${data.student.studentId} · ${data.course.courseCode} · requested by ${data.advisor.fullName}`}
+                title="Exit-exam request"
+                subtitle={`${data.student.fullName} · ${data.student.studentId} · ${data.course.courseCode} · Advisor: ${data.advisor.fullName}`}
             />
             {error && (
                 <Alert color="red" withCloseButton onClose={() => setError(null)}>
                     {error}
                 </Alert>
             )}
-            <Paper radius="xl" p="lg" withBorder>
+            <Paper bg="white" radius={24} p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
                 <Group justify="space-between" align="flex-start" wrap="wrap">
                     <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz={14} c="dimmed">
                                 Status
                             </Text>
                             <Badge
-                                color={
-                                    data.status === "approved"
-                                        ? "green"
-                                        : data.status === "rejected"
-                                          ? "red"
-                                          : "orange"
-                                }
+                                color={exitExamStatusBadge(data.status).color}
+                                variant="light"
+                                radius="xl"
+                                size="lg"
+                                tt="none"
+                                fw={500}
+                                mt={4}
                             >
-                                {data.status}
+                                {exitExamStatusBadge(data.status).label}
                             </Badge>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz={14} c="dimmed">
                                 Major / semester
                             </Text>
                             <Text fw={600}>
@@ -131,13 +134,13 @@ export function ExitExamRequestReviewPage() {
                             </Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz={14} c="dimmed">
                                 GPA
                             </Text>
                             <Text fw={600}>{data.student.gpa ?? "Not recorded"}</Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz={14} c="dimmed">
                                 Requested
                             </Text>
                             <Text fw={600}>{new Date(data.createdAt).toLocaleString()}</Text>
@@ -165,23 +168,23 @@ export function ExitExamRequestReviewPage() {
                 </Group>
             </Paper>
             <SimpleGrid cols={{ base: 1, md: 2 }}>
-                <Paper radius="xl" p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
+                <Paper bg="white" radius={24} p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+                    <Text fz={14} c="dimmed">
                         Failed course
                     </Text>
-                    <Text fz={20} fw={700}>
+                    <Text fz={18} fw={600}>
                         {data.course.courseCode}
                     </Text>
                     <Text>
                         {data.course.courseName} · {data.course.creditHours} credit hours
                     </Text>
-                    <Text fz={13} c="dimmed" mt="md">
-                        Server-verified placement constraint
+                    <Text fz={14} c="dimmed" mt="md">
+                        Why it cannot be placed
                     </Text>
                     <Text>{data.eligibilityReason}</Text>
                 </Paper>
-                <Paper radius="xl" p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
+                <Paper bg="white" radius={24} p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+                    <Text fz={14} c="dimmed">
                         Advisor justification
                     </Text>
                     <Text mt={4}>{data.justification}</Text>
@@ -210,7 +213,8 @@ export function ExitExamRequestReviewPage() {
                             : "Rejection means the course must be placed in a valid term before plan submission."}
                     </Text>
                     <Textarea
-                        label="Coordinator response note"
+                        label="Response note"
+                        description="Shown to the advisor with the decision. At least 5 characters."
                         value={note}
                         onChange={(event) => setNote(event.currentTarget.value)}
                         minRows={4}

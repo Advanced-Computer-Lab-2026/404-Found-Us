@@ -1,33 +1,49 @@
 import { useCallback, useEffect, useState } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-} from "@mantine/core";
-import { IconCertificate, IconEye } from "@tabler/icons-react";
-import { RequestExitExamModal } from "../components/RequestExitExamModal.tsx";
+import { Alert, Badge, Box, Button, Flex, Group, Loader, Paper, Stack, Text } from "@mantine/core";
+import { IconAlertCircle, IconCertificate, IconCheck, IconChevronRight } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
+    exitExamStatusBadge,
     listExitExamRequests,
     type ExitExamRequest,
     type ExitExamStatus,
 } from "../api/exitExams.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { RequestExitExamModal } from "../components/RequestExitExamModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 
-function color(status: ExitExamStatus) {
-    return status === "approved" ? "green" : status === "rejected" ? "red" : "orange";
+type StatusFilter = ExitExamStatus | "all";
+
+const FILTERS: { value: StatusFilter; label: string }[] = [
+    { value: "all", label: "All" },
+    { value: "pending", label: "Awaiting decision" },
+    { value: "approved", label: "Approved" },
+    { value: "rejected", label: "Rejected" },
+];
+
+function formatDate(value: string): string {
+    return new Date(value).toLocaleDateString(undefined, {
+        day: "numeric",
+        month: "short",
+        year: "numeric",
+    });
 }
 
+function initialsOf(fullName: string): string {
+    return fullName
+        .trim()
+        .split(/\s+/)
+        .slice(0, 2)
+        .map((part) => part[0]?.toUpperCase() ?? "")
+        .join("");
+}
+
+/**
+ * Req 108-109 (pages by Heba, restyled to match the graduation-plan pages):
+ * an Advisor's own exit-exam requests, or every request for a Coordinator.
+ * The status buttons show their counts, so nothing seems to be missing.
+ */
 export function ExitExamRequestsPage() {
     const { user } = useAuth();
     const coordinator = user?.role === "Coordinator";
@@ -35,103 +51,272 @@ export function ExitExamRequestsPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const [params, setParams] = useSearchParams();
-    const requestedStatus = params.get("status");
-    const status =
-        requestedStatus === "pending" ||
-        requestedStatus === "approved" ||
-        requestedStatus === "rejected"
-            ? requestedStatus
+    const requested = params.get("status");
+    // A Coordinator starts on what awaits them; an Advisor sees everything.
+    const filter: StatusFilter =
+        requested === "all" || requested === "pending" || requested === "approved" || requested === "rejected"
+            ? requested
             : coordinator
               ? "pending"
-              : undefined;
-    const [items, setItems] = useState<ExitExamRequest[]>([]);
-    const [loading, setLoading] = useState(true);
+              : "all";
+
+    const [items, setItems] = useState<ExitExamRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     // Req 108: the Advisor starts a request from here too, not only from a plan.
     const [requesting, setRequesting] = useState(false);
     const [notice, setNotice] = useState<string | null>(null);
 
-    const load = useCallback(
-        async (showLoader = true) => {
-            if (!advisor && !coordinator) return;
-            if (showLoader) setLoading(true);
-            try {
-                setItems((await listExitExamRequests(status)).items);
-                setError(null);
-            } catch (err) {
-                setError(
-                    err instanceof ApiError ? err.message : "Could not load exit-exam requests.",
-                );
-            } finally {
-                if (showLoader) setLoading(false);
-            }
-        },
-        [advisor, coordinator, status],
-    );
+    const load = useCallback(async () => {
+        if (!advisor && !coordinator) return;
+        try {
+            // All of them, filtered here, so every status can show its count.
+            setItems((await listExitExamRequests()).items);
+            setError(null);
+        } catch (err) {
+            setError(err instanceof ApiError ? err.message : "Could not load exit-exam requests.");
+        }
+    }, [advisor, coordinator]);
 
     useEffect(() => {
         const initial = window.setTimeout(() => void load(), 0);
-        const interval = window.setInterval(() => void load(false), 15000);
+        // New requests and decisions show up without a reload.
+        const interval = window.setInterval(() => void load(), 15000);
         return () => {
             window.clearTimeout(initial);
             window.clearInterval(interval);
         };
     }, [load]);
 
-    if (!advisor && !coordinator)
-        return (
-            <Alert color="red">Only Advisors and Coordinators can view exit-exam requests.</Alert>
-        );
+    if (!advisor && !coordinator) {
+        return <Alert color="red">Only advisors and coordinators can view exit-exam requests.</Alert>;
+    }
+
+    const all = items ?? [];
+    const shown = filter === "all" ? all : all.filter((item) => item.status === filter);
+    const countOf = (value: StatusFilter) =>
+        value === "all" ? all.length : all.filter((item) => item.status === value).length;
+
+    const columns = "minmax(220px, 2fr) minmax(170px, 1.4fr) minmax(170px, 1.3fr) 130px 170px 24px";
 
     return (
-        <Stack gap={20}>
+        <Stack gap={24}>
             <AppHeader
                 title="Exit-exam requests"
                 subtitle={
                     coordinator
-                        ? "Review eligible exceptions requested by Advisors"
-                        : "Track exit-exam requests for your students"
+                        ? "Exit exams advisors requested for a student's one failed course that cannot be placed"
+                        : "Your exit-exam requests and the coordinator's decisions"
                 }
             />
-            <Paper radius="xl" p="lg" withBorder>
-                <Group justify="space-between" align="flex-end">
-                    <Select
-                        label="Request status"
-                        value={status ?? null}
-                        clearable={!coordinator}
-                        data={[
-                            { value: "pending", label: "Pending review" },
-                            { value: "approved", label: "Approved" },
-                            { value: "rejected", label: "Rejected" },
-                        ]}
-                        onChange={(value) => {
-                            const next = new URLSearchParams();
-                            if (value) next.set("status", value);
-                            setParams(next, { replace: true });
-                        }}
-                    />
-                    <Group gap={16}>
-                        <Text fz={14} c="dimmed" role="status">
-                            {items.length} matching requests
-                        </Text>
-                        {advisor && (
-                            <Button
-                                color="orange"
-                                leftSection={<IconCertificate size={18} />}
-                                onClick={() => setRequesting(true)}
-                            >
-                                Request exit exam
-                            </Button>
-                        )}
-                    </Group>
-                </Group>
-            </Paper>
+
             {notice && (
                 <Alert color="green" withCloseButton closeButtonLabel="Dismiss" onClose={() => setNotice(null)}>
                     {notice}
                 </Alert>
             )}
-            {error && <Alert color="red">{error}</Alert>}
+
+            <Paper bg="white" radius={24} p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+                <Stack gap={18}>
+                    <Flex justify="space-between" align="center" gap={12} wrap="wrap">
+                        <Group gap={10}>
+                            {FILTERS.map((option) => {
+                                const active = option.value === filter;
+                                return (
+                                    <Button
+                                        key={option.value}
+                                        variant={active ? "light" : "default"}
+                                        color="brand"
+                                        radius="xl"
+                                        size="sm"
+                                        leftSection={active ? <IconCheck size={16} /> : undefined}
+                                        onClick={() => {
+                                            const next = new URLSearchParams();
+                                            next.set("status", option.value);
+                                            setParams(next, { replace: true });
+                                        }}
+                                        styles={{
+                                            root: {
+                                                fontWeight: 400,
+                                                borderColor: active ? "transparent" : "var(--mantine-color-gray-3)",
+                                            },
+                                        }}
+                                    >
+                                        {option.label} ({countOf(option.value)})
+                                    </Button>
+                                );
+                            })}
+                        </Group>
+                        <Group gap={16}>
+                            <Text fz={14} c="dimmed" role="status">
+                                {items ? `Showing ${shown.length} of ${all.length}` : ""}
+                            </Text>
+                            {advisor && (
+                                <Button
+                                    color="brand"
+                                    leftSection={<IconCertificate size={18} />}
+                                    onClick={() => setRequesting(true)}
+                                >
+                                    Request exit exam
+                                </Button>
+                            )}
+                        </Group>
+                    </Flex>
+
+                    <Box
+                        style={{
+                            border: "1px solid var(--mantine-color-gray-2)",
+                            borderRadius: 18,
+                            overflowX: "auto",
+                        }}
+                    >
+                        {!items && !error && (
+                            <Box ta="center" py={50}>
+                                <Loader color="brand" />
+                            </Box>
+                        )}
+
+                        {error && (
+                            <Box p="lg">
+                                <Alert icon={<IconAlertCircle size={18} />} color="red" title="Unable to load requests">
+                                    {error}
+                                </Alert>
+                            </Box>
+                        )}
+
+                        {items && shown.length === 0 && (
+                            <Box ta="center" py={50}>
+                                <Text c="dimmed">
+                                    {all.length === 0
+                                        ? coordinator
+                                            ? "No exit exams have been requested yet."
+                                            : "You have not requested any exit exams. Use Request exit exam above."
+                                        : "No requests with this status."}
+                                </Text>
+                            </Box>
+                        )}
+
+                        {shown.length > 0 && (
+                            <Box miw={900}>
+                                <Box
+                                    px="lg"
+                                    h={48}
+                                    bg="gray.0"
+                                    style={{
+                                        borderBottom: "1px solid var(--mantine-color-gray-2)",
+                                        display: "grid",
+                                        gridTemplateColumns: columns,
+                                        alignItems: "center",
+                                        columnGap: 12,
+                                    }}
+                                >
+                                    {["Student", "Course", "Advisor", "Requested", "Status", ""].map((label, index) => (
+                                        <Text key={index} fz={13} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
+                                            {label}
+                                        </Text>
+                                    ))}
+                                </Box>
+
+                                {shown.map((item, index) => {
+                                    const badge = exitExamStatusBadge(item.status);
+                                    return (
+                                        <Box
+                                            key={item.id}
+                                            px="lg"
+                                            py={16}
+                                            role="link"
+                                            tabIndex={0}
+                                            onClick={() =>
+                                                navigate(`/exit-exam-requests/${item.id}`, {
+                                                    state: { returnTo: `${location.pathname}${location.search}` },
+                                                })
+                                            }
+                                            onKeyDown={(event) => {
+                                                if (event.key === "Enter") {
+                                                    navigate(`/exit-exam-requests/${item.id}`, {
+                                                        state: { returnTo: `${location.pathname}${location.search}` },
+                                                    });
+                                                }
+                                            }}
+                                            style={{
+                                                borderBottom:
+                                                    index === shown.length - 1
+                                                        ? undefined
+                                                        : "1px solid var(--mantine-color-gray-2)",
+                                                cursor: "pointer",
+                                                display: "grid",
+                                                gridTemplateColumns: columns,
+                                                alignItems: "center",
+                                                columnGap: 12,
+                                            }}
+                                        >
+                                            <Flex align="center" gap={12} style={{ minWidth: 0 }}>
+                                                <Flex
+                                                    w={44}
+                                                    h={44}
+                                                    align="center"
+                                                    justify="center"
+                                                    style={{
+                                                        borderRadius: "50%",
+                                                        background: "var(--mantine-color-brand-0)",
+                                                        flexShrink: 0,
+                                                    }}
+                                                >
+                                                    <Text fw={600} fz={15} c="brand">
+                                                        {initialsOf(item.student.fullName)}
+                                                    </Text>
+                                                </Flex>
+                                                <Box miw={0}>
+                                                    <Text fw={600} fz={16} truncate>
+                                                        {item.student.fullName}
+                                                    </Text>
+                                                    <Text fz={14} c="dimmed" mt={2}>
+                                                        {item.student.studentId}
+                                                    </Text>
+                                                </Box>
+                                            </Flex>
+                                            <Box miw={0}>
+                                                <Text fz={15} fw={600}>
+                                                    {item.course.courseCode}
+                                                </Text>
+                                                <Text fz={14} c="dimmed" truncate>
+                                                    {item.course.courseName}
+                                                </Text>
+                                            </Box>
+                                            <Box miw={0}>
+                                                <Text fz={15} truncate>
+                                                    {item.advisor.fullName}
+                                                </Text>
+                                                <Text fz={14} c="dimmed" truncate>
+                                                    {item.advisor.email}
+                                                </Text>
+                                            </Box>
+                                            <Text fz={15} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                                {formatDate(item.createdAt)}
+                                            </Text>
+                                            <Box>
+                                                <Badge
+                                                    variant="light"
+                                                    radius="xl"
+                                                    size="lg"
+                                                    color={badge.color}
+                                                    tt="none"
+                                                    fw={500}
+                                                >
+                                                    {badge.label}
+                                                </Badge>
+                                            </Box>
+                                            <Flex justify="flex-end">
+                                                <IconChevronRight size={18} color="var(--mantine-color-dark-5)" />
+                                            </Flex>
+                                        </Box>
+                                    );
+                                })}
+                            </Box>
+                        )}
+                    </Box>
+                </Stack>
+            </Paper>
+
             {advisor && requesting && (
                 <RequestExitExamModal
                     opened={requesting}
@@ -141,85 +326,6 @@ export function ExitExamRequestsPage() {
                         void load();
                     }}
                 />
-            )}
-            {loading ? (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
-            ) : items.length === 0 ? (
-                <Paper radius="xl" p={40} withBorder>
-                    <Text fw={600} ta="center">
-                        No matching exit-exam requests
-                    </Text>
-                    <Text fz={14} c="dimmed" ta="center" mt={4}>
-                        {coordinator
-                            ? "New Advisor requests will appear here automatically."
-                            : "Use Request exit exam above, or start one from a student's graduation plan."}
-                    </Text>
-                </Paper>
-            ) : (
-                <Paper radius="xl" p="md" withBorder>
-                    <Table.ScrollContainer minWidth={850}>
-                        <Table verticalSpacing="md" highlightOnHover>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Student</Table.Th>
-                                    <Table.Th>Course</Table.Th>
-                                    <Table.Th>Advisor</Table.Th>
-                                    <Table.Th>Requested</Table.Th>
-                                    <Table.Th>Status</Table.Th>
-                                    <Table.Th>Action</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {items.map((item) => (
-                                    <Table.Tr key={item.id}>
-                                        <Table.Td>
-                                            <Text fw={600}>{item.student.fullName}</Text>
-                                            <Text fz={13} c="dimmed">
-                                                {item.student.studentId}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text fw={600}>{item.course.courseCode}</Text>
-                                            <Text fz={13} c="dimmed">
-                                                {item.course.courseName}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Text fz={14}>{item.advisor.fullName}</Text>
-                                            <Text fz={12} c="dimmed">
-                                                {item.advisor.email}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            {new Date(item.createdAt).toLocaleString()}
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Badge color={color(item.status)}>{item.status}</Badge>
-                                        </Table.Td>
-                                        <Table.Td>
-                                            <Button
-                                                variant="light"
-                                                size="xs"
-                                                leftSection={<IconEye size={15} />}
-                                                onClick={() =>
-                                                    navigate(`/exit-exam-requests/${item.id}`, {
-                                                        state: {
-                                                            returnTo: `${location.pathname}${location.search}`,
-                                                        },
-                                                    })
-                                                }
-                                            >
-                                                Review
-                                            </Button>
-                                        </Table.Td>
-                                    </Table.Tr>
-                                ))}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
-                </Paper>
             )}
         </Stack>
     );

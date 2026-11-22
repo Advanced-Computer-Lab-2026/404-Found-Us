@@ -154,7 +154,7 @@ export function RequestExitExamModal({
                         Cancel
                     </Button>
                     <Button
-                        color="orange"
+                        color="brand"
                         loading={sending}
                         disabled={!selected || justification.trim().length < 10}
                         onClick={() => void handleSend()}

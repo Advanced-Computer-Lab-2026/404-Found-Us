@@ -2,6 +2,18 @@ import { apiRequest } from "./client.ts";
 
 export type ExitExamStatus = "pending" | "approved" | "rejected";
 
+/** Badge text and color for a request's status, the same on every page. */
+export function exitExamStatusBadge(status: ExitExamStatus): { label: string; color: string } {
+    switch (status) {
+        case "pending":
+            return { label: "Awaiting decision", color: "brand" };
+        case "approved":
+            return { label: "Approved", color: "green" };
+        case "rejected":
+            return { label: "Rejected", color: "red" };
+    }
+}
+
 export interface ExitExamRequest {
     id: string;
     status: ExitExamStatus;
