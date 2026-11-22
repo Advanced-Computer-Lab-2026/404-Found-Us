@@ -1,28 +1,12 @@
-import { Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
+import { Accordion, Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconMapPin, IconUser } from "@tabler/icons-react";
 import type { EligibleGroup, GroupSession, GroupWeekDay } from "../api/swaps.ts";
-import type { SessionType } from "../api/schedules.ts";
-
-const SESSION_STYLE: Record<SessionType, { label: string; bg: string; border: string }> = {
-    lecture: {
-        label: "Lecture",
-        bg: "var(--mantine-color-brand-0)",
-        border: "var(--mantine-color-brand-5)",
-    },
-    tutorial: {
-        label: "Tutorial",
-        bg: "var(--mantine-color-orange-0)",
-        border: "var(--mantine-color-orange-5)",
-    },
-    lab: {
-        label: "Lab",
-        bg: "var(--mantine-color-green-0)",
-        border: "var(--mantine-color-green-6)",
-    },
-};
+import type { WeeklySchedule } from "../api/schedules.ts";
+import { WeeklyScheduleGrid, type ScheduleCalendarMeeting } from "./WeeklySchedule.tsx";
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 
 function SessionBlock({ session }: { session: GroupSession }) {
-    const style = SESSION_STYLE[session.sessionType];
+    const style = SCHEDULE_SESSION_STYLES[session.sessionType];
 
     return (
         <Box
@@ -115,18 +99,44 @@ function plural(count: number, noun: string): string {
 /** One eligible destination group: its identity, capacity, and full week. */
 export function SwapGroupCard({
     group,
+    currentSchedule,
+    currentStudyGroup,
     selected,
     selecting,
     deadlinePassed = false,
     onToggle,
 }: {
     group: EligibleGroup;
+    currentSchedule: WeeklySchedule;
+    currentStudyGroup: string | null;
     selected: boolean;
     selecting?: boolean;
     deadlinePassed?: boolean;
     onToggle: () => void;
 }) {
     const { lecture, tutorial, lab } = group.sessionCounts;
+    const currentMeetings: ScheduleCalendarMeeting[] = currentSchedule.meetings.map((meeting) => ({
+        courseCode: meeting.courseCode,
+        courseName: meeting.courseName,
+        sessionType: meeting.sessionType,
+        groupNumber: meeting.groupNumber,
+        day: meeting.day,
+        startTime: meeting.startTime,
+        endTime: meeting.endTime,
+        location: meeting.location,
+    }));
+    const destinationMeetings: ScheduleCalendarMeeting[] = group.week.flatMap((day) =>
+        day.sessions.map((session) => ({
+            courseCode: session.courseCode,
+            courseName: session.courseName,
+            sessionType: session.sessionType,
+            groupNumber: session.groupNumber,
+            day: session.day,
+            startTime: session.startTime,
+            endTime: session.endTime,
+            location: session.location,
+        })),
+    );
 
     return (
         <Paper radius="xl" p={24} withBorder>
@@ -180,20 +190,52 @@ export function SwapGroupCard({
                     ))}
                 </Group>
 
-                <Box style={{ overflowX: "auto" }}>
-                    <Box
-                        style={{
-                            display: "grid",
-                            gridTemplateColumns: `repeat(${group.week.length}, minmax(150px, 1fr))`,
-                            gap: 12,
-                            minWidth: group.week.length * 150,
-                        }}
-                    >
-                        {group.week.map((day) => (
-                            <DayColumn key={day.day} day={day} />
-                        ))}
-                    </Box>
-                </Box>
+                {selected ? (
+                    <Group align="flex-start" gap="lg" wrap="wrap">
+                        <Box style={{ flex: "1 1 520px", minWidth: 0 }}>
+                            <Text fw={600} fz={14} mb="sm">
+                                Your current schedule · Group {currentStudyGroup ?? "—"}
+                            </Text>
+                            <WeeklyScheduleGrid
+                                week={currentSchedule.week}
+                                meetings={currentMeetings}
+                            />
+                        </Box>
+                        <Box style={{ flex: "1 1 520px", minWidth: 0 }}>
+                            <Text fw={600} fz={14} mb="sm">
+                                Destination schedule · Group {group.studyGroup}
+                            </Text>
+                            <WeeklyScheduleGrid
+                                week={group.week.map(({ day, isDayOff }) => ({ day, isDayOff }))}
+                                meetings={destinationMeetings}
+                            />
+                        </Box>
+                    </Group>
+                ) : (
+                    <Accordion variant="contained" radius="md">
+                        <Accordion.Item value={group.studyGroup}>
+                            <Accordion.Control>
+                                Preview destination timetable
+                            </Accordion.Control>
+                            <Accordion.Panel>
+                                <Box style={{ overflowX: "auto" }}>
+                                    <Box
+                                        style={{
+                                            display: "grid",
+                                            gridTemplateColumns: `repeat(${group.week.length}, minmax(150px, 1fr))`,
+                                            gap: 12,
+                                            minWidth: group.week.length * 150,
+                                        }}
+                                    >
+                                        {group.week.map((day) => (
+                                            <DayColumn key={day.day} day={day} />
+                                        ))}
+                                    </Box>
+                                </Box>
+                            </Accordion.Panel>
+                        </Accordion.Item>
+                    </Accordion>
+                )}
             </Stack>
         </Paper>
     );

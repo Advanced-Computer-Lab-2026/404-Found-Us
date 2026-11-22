@@ -9,6 +9,7 @@ import {
     Group,
     Loader,
     Modal,
+    Paper,
     Select,
     Stack,
     Switch,
@@ -16,7 +17,7 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconArrowLeft, IconEdit, IconPlus } from "@tabler/icons-react";
+import { IconArrowLeft, IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -119,6 +120,8 @@ export function TermManagementPage() {
     const [editingTerm, setEditingTerm] = useState<Term | null>(null);
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<TermInput>(emptyForm);
+    const [activatingTerm, setActivatingTerm] = useState<Term | null>(null);
+    const [activationSaving, setActivationSaving] = useState(false);
 
     function refresh() {
         return listTerms()
@@ -206,6 +209,23 @@ export function TermManagementPage() {
         }
     }
 
+    async function confirmActivateTerm() {
+        if (!activatingTerm) return;
+        setActivationSaving(true);
+        setError(null);
+        setSuccess(null);
+        try {
+            await updateTerm(activatingTerm._id, { isActive: true });
+            setSuccess(`${activatingTerm.name} is now the active term`);
+            setActivatingTerm(null);
+            await refresh();
+        } catch (err) {
+            setError(errorMessage(err, "Could not activate this term"));
+        } finally {
+            setActivationSaving(false);
+        }
+    }
+
     if (error) {
         return <Alert color="red">{error}</Alert>;
     }
@@ -260,6 +280,51 @@ export function TermManagementPage() {
                             {success}
                         </Alert>
                     )}
+
+                    {(() => {
+                        const activeTerm = terms.find((term) => term.isActive);
+                        if (!activeTerm) {
+                            return (
+                                <Paper radius="lg" p="lg" withBorder bg="var(--mantine-color-gray-0)">
+                                    <Group gap="md">
+                                        <IconCalendarStats size={28} />
+                                        <Box>
+                                            <Text fw={700}>No active term</Text>
+                                            <Text fz={13} c="dimmed">
+                                                Activate a term to set the teaching period and deadlines globally.
+                                            </Text>
+                                        </Box>
+                                    </Group>
+                                </Paper>
+                            );
+                        }
+                        return (
+                            <Paper radius="lg" p="lg" withBorder style={{ borderColor: "var(--mantine-color-green-2)", background: "var(--mantine-color-green-0)" }}>
+                                <Group justify="space-between" align="flex-start" wrap="wrap">
+                                    <Group gap="md" align="flex-start">
+                                        <IconCalendarStats size={28} color="var(--mantine-color-green-7)" />
+                                        <Box>
+                                            <Text fz={12} fw={700} c="green" tt="uppercase">Active term</Text>
+                                            <Text fz={20} fw={700}>{activeTerm.name}</Text>
+                                            <Text fz={13} c="dimmed">
+                                                Teaching: {formatDate(activeTerm.teachingStart)} – {formatDate(activeTerm.teachingEnd)}
+                                            </Text>
+                                        </Box>
+                                    </Group>
+                                    <Group gap="lg">
+                                        <Box>
+                                            <Text fz={12} c="dimmed">Advising deadline</Text>
+                                            <Text fw={600}>{formatDate(activeTerm.advisingDeadline)}</Text>
+                                        </Box>
+                                        <Box>
+                                            <Text fz={12} c="dimmed">Swap deadline</Text>
+                                            <Text fw={600}>{formatDate(activeTerm.swapDeadline)}</Text>
+                                        </Box>
+                                    </Group>
+                                </Group>
+                            </Paper>
+                        );
+                    })()}
 
                     <Group justify="space-between">
                         <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
@@ -324,13 +389,24 @@ export function TermManagementPage() {
                                                 </Badge>
                                             </Table.Td>
                                             <Table.Td>
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    aria-label={`Edit ${term.name}`}
-                                                    onClick={() => openModal(term)}
-                                                >
-                                                    <IconEdit size={16} />
-                                                </ActionIcon>
+                                                <Group gap={6} wrap="nowrap" justify="flex-end">
+                                                    {!term.isActive && (
+                                                        <Button
+                                                            size="xs"
+                                                            variant="light"
+                                                            onClick={() => setActivatingTerm(term)}
+                                                        >
+                                                            Set as active
+                                                        </Button>
+                                                    )}
+                                                    <ActionIcon
+                                                        variant="subtle"
+                                                        aria-label={`Edit ${term.name}`}
+                                                        onClick={() => openModal(term)}
+                                                    >
+                                                        <IconEdit size={16} />
+                                                    </ActionIcon>
+                                                </Group>
                                             </Table.Td>
                                         </Table.Tr>
                                     ))}
@@ -340,6 +416,33 @@ export function TermManagementPage() {
                     )}
                 </Stack>
             </Box>
+
+            <Modal
+                opened={activatingTerm !== null}
+                onClose={() => setActivatingTerm(null)}
+                title="Set active term?"
+                radius="lg"
+                centered
+            >
+                <Stack gap="md">
+                    <Text>
+                        Activate <Text span fw={700}>{activatingTerm?.name}</Text>? The current
+                        active term will be deactivated.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setActivatingTerm(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            color="green"
+                            loading={activationSaving}
+                            onClick={() => void confirmActivateTerm()}
+                        >
+                            Set as active
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <Modal
                 opened={opened}

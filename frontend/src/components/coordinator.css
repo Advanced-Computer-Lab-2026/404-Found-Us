@@ -66,20 +66,14 @@
 .coordinator-portal main {
     overflow-wrap: anywhere;
 }
-.coordinator-navigation {
-    min-height: 26px;
-}
-.coordinator-mobile-navigation {
-    display: none;
-}
 .coordinator-portal .app-header {
     gap: 12px;
 }
-.coordinator-portal .app-header > div:first-child > p:first-child {
+.coordinator-portal .app-header > div:first-child > :is(p, h1):first-child {
     font-family: var(--mantine-font-family);
-    font-size: clamp(21px, 2vw, 28px);
+    font-size: clamp(20px, 2vw, 24px);
     text-transform: none;
-    letter-spacing: -0.025em;
+    letter-spacing: -0.015em;
     line-height: 1.25;
 }
 .coordinator-portal .mantine-Paper-root,
@@ -176,13 +170,6 @@
     .coordinator-portal > .print-hidden {
         display: none;
     }
-    .coordinator-mobile-navigation {
-        display: block;
-        width: 100%;
-    }
-    .coordinator-navigation {
-        gap: 12px;
-    }
     .coordinator-portal .app-header {
         position: relative;
         flex-wrap: wrap;
@@ -201,10 +188,5 @@
     .coordinator-portal * {
         scroll-behavior: auto;
         transition: none !important;
-    }
-}
-@media print {
-    .coordinator-navigation {
-        display: none;
     }
 }

@@ -53,7 +53,6 @@ import { markNotificationRead } from "../api/notifications.ts";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-import { CoordinatorDashboardPage } from "./CoordinatorDashboardPage.tsx";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
@@ -290,8 +289,7 @@ function ProfileSkeleton() {
 }
 
 export function ProfilePage() {
-    const { user } = useAuth();
-    return user?.role === "Coordinator" ? <CoordinatorDashboardPage /> : <StandardProfilePage />;
+    return <StandardProfilePage />;
 }
 
 function StandardProfilePage() {
@@ -803,6 +801,14 @@ function StandardProfilePage() {
                                 schedule={weeklySchedule}
                                 loading={scheduleLoading}
                             />
+                            <Button
+                                variant="light"
+                                color="brand"
+                                rightSection={<IconExternalLink size={15} />}
+                                onClick={() => navigate("/schedule")}
+                            >
+                                View full schedule
+                            </Button>
                         </SectionCard>
                     </Grid.Col>
                 )}

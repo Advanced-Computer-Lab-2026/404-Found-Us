@@ -10,7 +10,6 @@ import {
     Text,
     Tooltip,
 } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import type {
     AdvisingCourseSlots,
@@ -61,7 +60,6 @@ export function AdvisingInteractiveCalendar({
     validationMessages?: string[];
     successMessage?: string | null;
 }) {
-    const desktopTimetable = useMediaQuery("(min-width: 80em)");
     const [openOptionsKey, setOpenOptionsKey] = useState<string | null>(null);
     const optionTargetRefs = useRef(new Map<string, HTMLButtonElement>());
     const optionDropdownRefs = useRef(new Map<string, HTMLDivElement>());
@@ -172,8 +170,8 @@ export function AdvisingInteractiveCalendar({
                     style={{
                         minWidth: 0,
                         width: "100%",
-                        height: 50,
-                        padding: "2px 4px",
+                        height: 42,
+                        padding: "2px 3px",
                         borderRadius: 5,
                         border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
                         background: selected
@@ -372,7 +370,7 @@ export function AdvisingInteractiveCalendar({
                 <Box
                     style={{
                         width: "100%",
-                        minWidth: desktopTimetable ? 0 : 980,
+                        minWidth: 0,
                         display: "grid",
                         gridTemplateColumns: "92px repeat(6, minmax(0, 1fr))",
                     }}
@@ -393,7 +391,7 @@ export function AdvisingInteractiveCalendar({
                         <Box
                             key={day}
                             style={{
-                                padding: "6px 2px",
+                                padding: "4px 2px",
                                 textAlign: "center",
                                 background: "var(--mantine-color-gray-0)",
                                 borderBottom: "1px solid var(--mantine-color-gray-3)",
@@ -441,7 +439,7 @@ export function AdvisingInteractiveCalendar({
                             <Box
                                 key={`${slot.label}-${day}`}
                                 style={{
-                                    minHeight: 70,
+                                    minHeight: 56,
                                     padding: 3,
                                     borderBottom: "1px solid var(--mantine-color-gray-3)",
                                     borderLeft: "1px solid var(--mantine-color-gray-3)",
@@ -538,7 +536,7 @@ export function AdvisingInteractiveCalendar({
                                                                 }
                                                                 style={{
                                                                     width: "100%",
-                                                                    minHeight: 76,
+                                                                    minHeight: 62,
                                                                     padding: "8px",
                                                                     borderRadius: 8,
                                                                     border: `1px solid ${triggerColor?.border ?? "var(--mantine-color-gray-4)"}`,

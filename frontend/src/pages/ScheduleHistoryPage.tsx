@@ -37,7 +37,7 @@ import {
     type ScheduleHistoryStudent,
     type ScheduleHistoryVersion,
 } from "../api/scheduleHistory.ts";
-import { advisingScheduleColor } from "../components/advisingScheduleColors.ts";
+import { SCHEDULE_SESSION_STYLES } from "../components/scheduleSessionStyles.ts";
 import {
     ADVISING_SCHEDULE_SLOTS,
     findAdvisingScheduleSlot,
@@ -643,7 +643,6 @@ function HistoryTimetable({
     schedule: NonNullable<ScheduleHistoryVersion["schedule"]>;
     wide: boolean;
 }) {
-    const colorOrder = schedule.registeredCourses.map((course) => course.courseCode);
     const inGrid = schedule.meetings.filter(
         (meeting) =>
             DAYS.includes(meeting.day) &&
@@ -691,7 +690,7 @@ function HistoryTimetable({
                                 bg="gray.0"
                                 style={{ borderBottom: rowBorder }}
                             >
-                                <Text fz={18} fw={800} lh={1.1}>
+                                <Text fz={14} fw={700} lh={1.1}>
                                     {slot.label.replace("Slot ", "")}
                                 </Text>
                                 {wide && (
@@ -709,7 +708,7 @@ function HistoryTimetable({
                                 <Box
                                     key={`${slot.label}-${day}`}
                                     style={{
-                                        minHeight: 68,
+                                        minHeight: 56,
                                         minWidth: 0,
                                         display: "grid",
                                         gap: 1,
@@ -724,10 +723,7 @@ function HistoryTimetable({
                                                 meeting.startTime === slot.startTime,
                                         )
                                         .map((meeting) => {
-                                            const color = advisingScheduleColor(
-                                                meeting.courseCode,
-                                                colorOrder,
-                                            );
+                                            const color = SCHEDULE_SESSION_STYLES[meeting.sessionType];
                                             const session = `${meeting.sessionType[0]?.toUpperCase() ?? ""}${meeting.sessionType.slice(1)} · G${meeting.groupNumber}`;
                                             return (
                                                 <Tooltip
@@ -740,13 +736,13 @@ function HistoryTimetable({
                                                         style={{
                                                             // Fills the cell: no card inside the cell.
                                                             minWidth: 0,
-                                                            padding: "6px 8px",
+                                                            padding: "4px 5px",
                                                             borderLeft: `4px solid ${color.border}`,
                                                             background: color.bg,
                                                         }}
                                                     >
                                                         <Text
-                                                            fz={13}
+                                                            fz={11}
                                                             fw={700}
                                                             lh={1.25}
                                                             truncate
@@ -754,10 +750,10 @@ function HistoryTimetable({
                                                         >
                                                             {meeting.courseCode}
                                                         </Text>
-                                                        <Text fz={12} lh={1.25} truncate>
+                                                        <Text fz={10} lh={1.2} truncate>
                                                             {session}
                                                         </Text>
-                                                        <Text fz={12} lh={1.25} c="gray.7" truncate>
+                                                        <Text fz={10} lh={1.2} c="gray.7" truncate>
                                                             {meeting.location}
                                                         </Text>
                                                     </Box>

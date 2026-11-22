@@ -1,5 +1,16 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Loader, Paper, Stack, Table, Text, TextInput } from "@mantine/core";
+import {
+    Alert,
+    Button,
+    Group,
+    Loader,
+    Paper,
+    SimpleGrid,
+    Stack,
+    Table,
+    Text,
+    TextInput,
+} from "@mantine/core";
 import { IconAlertCircle, IconCheck, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AssignAdvisorModal } from "../components/AssignAdvisorModal.tsx";
@@ -16,7 +27,9 @@ export function AdvisorAssignmentPage() {
     const [search, setSearch] = useState("");
     const [students, setStudents] = useState<AssignmentRow[] | null>(null);
     const [advisors, setAdvisors] = useState<AdvisorSummary[]>([]);
+    const [advisorsLoading, setAdvisorsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
+    const [advisorError, setAdvisorError] = useState<string | null>(null);
     const [notice, setNotice] = useState<string | null>(null);
     const [selected, setSelected] = useState<AssignmentRow | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
@@ -45,10 +58,45 @@ export function AdvisorAssignmentPage() {
     }, [search, reloadKey]);
 
     useEffect(() => {
+        let cancelled = false;
         getAdvisorsInSystem()
-            .then(setAdvisors)
-            .catch(() => setAdvisors([]));
-    }, []);
+            .then((result) => {
+                if (!cancelled) {
+                    setAdvisors(result);
+                    setAdvisorError(null);
+                }
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) {
+                    setAdvisorError(
+                        err instanceof Error ? err.message : "Failed to load advisor workloads.",
+                    );
+                }
+            })
+            .finally(() => {
+                if (!cancelled) setAdvisorsLoading(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [reloadKey]);
+
+    const advisorWorkloads = [...advisors].sort((a, b) => {
+        if (a.caseload === undefined) return b.caseload === undefined ? 0 : 1;
+        if (b.caseload === undefined) return -1;
+        return a.caseload - b.caseload;
+    });
+    const knownWorkloads = advisorWorkloads.filter(
+        (advisor): advisor is AdvisorSummary & { caseload: number } =>
+            advisor.caseload !== undefined,
+    );
+    const totalKnownAssigned = knownWorkloads.reduce(
+        (total, advisor) => total + advisor.caseload,
+        0,
+    );
+    const workloadComplete = knownWorkloads.length === advisors.length;
+    const leastLoaded = knownWorkloads[0];
+    const mostLoaded = knownWorkloads[knownWorkloads.length - 1];
 
     if (user?.role !== "Coordinator") {
         return (
@@ -64,6 +112,57 @@ export function AdvisorAssignmentPage() {
                 title="Assign advisors"
                 subtitle="Assign or reassign an advisor to an advising student"
             />
+
+            {advisorError && (
+                <Alert color="red" title="Advisor workloads unavailable">
+                    {advisorError}
+                </Alert>
+            )}
+
+            <Paper withBorder radius="md" p="md">
+                <Group justify="space-between" mb={10}>
+                    <div>
+                        <Text fw={600} fz={14}>
+                            Advisor workload snapshot
+                        </Text>
+                        <Text c="dimmed" fz={12}>
+                            Current assigned-student counts; no capacity limit is assumed.
+                        </Text>
+                    </div>
+                </Group>
+                <SimpleGrid cols={{ base: 1, md: 3 }} spacing="sm">
+                    <div>
+                        <Text fz={11} c="dimmed">
+                            Advisors
+                        </Text>
+                        <Text fw={600}>{advisorsLoading ? "Loading…" : advisors.length}</Text>
+                    </div>
+                    <div>
+                        <Text fz={11} c="dimmed">
+                            Assigned students
+                        </Text>
+                        <Text fw={600}>
+                            {advisorsLoading
+                                ? "Loading…"
+                                : workloadComplete
+                                  ? totalKnownAssigned
+                                  : `${totalKnownAssigned} known`}
+                        </Text>
+                    </div>
+                    <div>
+                        <Text fz={11} c="dimmed">
+                            Caseload range
+                        </Text>
+                        <Text fw={600}>
+                            {advisorsLoading
+                                ? "Loading…"
+                                : leastLoaded && mostLoaded
+                                  ? `${leastLoaded.fullName} · ${leastLoaded.caseload} to ${mostLoaded.fullName} · ${mostLoaded.caseload}${workloadComplete ? "" : " (known caseloads)"}`
+                                  : "Unavailable"}
+                        </Text>
+                    </div>
+                </SimpleGrid>
+            </Paper>
 
             {notice && (
                 <Alert
@@ -141,6 +240,23 @@ export function AdvisorAssignmentPage() {
                                                     {student.assignedAdvisor?.fullName ??
                                                         "Unassigned"}
                                                 </Text>
+                                                {student.assignedAdvisor && (
+                                                    <Text fz={11} c="dimmed">
+                                                        {advisors.find(
+                                                            (advisor) =>
+                                                                advisor.id ===
+                                                                student.assignedAdvisor?.id,
+                                                        )?.caseload ?? "Caseload unavailable"}{" "}
+                                                        {advisors.some(
+                                                            (advisor) =>
+                                                                advisor.id ===
+                                                                    student.assignedAdvisor?.id &&
+                                                                advisor.caseload !== undefined,
+                                                        )
+                                                            ? "students"
+                                                            : ""}
+                                                    </Text>
+                                                )}
                                             </Table.Td>
                                             <Table.Td>
                                                 <Button
@@ -170,6 +286,7 @@ export function AdvisorAssignmentPage() {
                 onDone={(message) => {
                     setNotice(message);
                     setSelected(null);
+                    setAdvisorsLoading(true);
                     setReloadKey((key) => key + 1);
                 }}
             />

@@ -8,26 +8,9 @@ import type {
     SessionType,
     WeeklySchedule,
 } from "../api/schedules.ts";
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 
-const PX_PER_HOUR = 84;
-
-const SESSION_STYLE: Record<SessionType, { bg: string; border: string; label: string }> = {
-    lecture: {
-        bg: "var(--mantine-color-brand-0)",
-        border: "var(--mantine-color-brand-5)",
-        label: "Lecture",
-    },
-    tutorial: {
-        bg: "var(--mantine-color-orange-0)",
-        border: "var(--mantine-color-orange-5)",
-        label: "Tutorial",
-    },
-    lab: {
-        bg: "var(--mantine-color-green-0)",
-        border: "var(--mantine-color-green-6)",
-        label: "Lab",
-    },
-};
+const PX_PER_HOUR = 48;
 
 export interface ScheduleCalendarMeeting {
     courseCode: string;
@@ -106,20 +89,20 @@ export function WeeklyScheduleGrid({
     const hours = Array.from({ length: end - start }, (_, index) => start + index);
 
     return (
-        <Stack gap={16}>
+        <Stack gap={10}>
             <Group gap={16}>
-                {(Object.keys(SESSION_STYLE) as SessionType[]).map((type) => (
+                {(Object.keys(SCHEDULE_SESSION_STYLES) as SessionType[]).map((type) => (
                     <Group key={type} gap={6}>
                         <Box
                             w={10}
                             h={10}
                             style={{
                                 borderRadius: 3,
-                                background: SESSION_STYLE[type].border,
+                                background: SCHEDULE_SESSION_STYLES[type].border,
                             }}
                         />
                         <Text fz={12} c="dimmed">
-                            {SESSION_STYLE[type].label}
+                            {SCHEDULE_SESSION_STYLES[type].label}
                         </Text>
                     </Group>
                 ))}
@@ -129,18 +112,17 @@ export function WeeklyScheduleGrid({
                 <Box
                     style={{
                         display: "grid",
-                        gridTemplateColumns: `72px repeat(${week.length}, minmax(168px, 1fr))`,
-                        minWidth: 72 + week.length * 168,
+                        gridTemplateColumns: `44px repeat(${week.length}, minmax(0, 1fr))`,
                     }}
                 >
                     <Box />
                     {week.map((day) => (
-                        <Stack key={day.day} gap={4} align="center" pb={10}>
-                            <Text fz={14} fw={600}>
+                        <Stack key={day.day} gap={2} align="center" pb={6}>
+                            <Text fz={12} fw={600}>
                                 {day.day}
                             </Text>
                             {day.isDayOff && (
-                                <Badge color="gray" variant="light" size="sm">
+                                <Badge color="gray" variant="light" size="xs">
                                     Day off
                                 </Badge>
                             )}
@@ -155,7 +137,7 @@ export function WeeklyScheduleGrid({
                                 c="dimmed"
                                 pos="absolute"
                                 top={index * PX_PER_HOUR - 7}
-                                right={8}
+                                right={5}
                             >
                                 {hourLabel(hour)}
                             </Text>
@@ -203,7 +185,7 @@ export function WeeklyScheduleGrid({
                                 )}
 
                                 {placed.map(({ meeting, column, columnCount }) => {
-                                    const style = SESSION_STYLE[meeting.sessionType];
+                                    const style = SCHEDULE_SESSION_STYLES[meeting.sessionType];
                                     const meetingIndex = meetings.indexOf(meeting);
                                     const top =
                                         ((minutes(meeting.startTime) - start * 60) / 60) *
@@ -213,7 +195,7 @@ export function WeeklyScheduleGrid({
                                             60) *
                                             PX_PER_HOUR -
                                             4,
-                                        56,
+                                        40,
                                     );
                                     const width = `calc(${100 / columnCount}% - 8px)`;
                                     const left = `calc(${(100 / columnCount) * column}% + 4px)`;
@@ -230,12 +212,12 @@ export function WeeklyScheduleGrid({
                                                 background: style.bg,
                                                 borderLeft: `3px solid ${style.border}`,
                                                 borderRadius: 10,
-                                                padding: "6px 8px",
+                                                padding: "4px 5px",
                                                 overflow: "hidden",
                                             }}
                                         >
                                             <Group justify="space-between" wrap="nowrap" gap={4}>
-                                                <Text fz={12} fw={600} lh={1.25}>
+                                                <Text fz={11} fw={600} lh={1.2} lineClamp={1}>
                                                     {meeting.courseCode}
                                                 </Text>
                                                 {canEdit && onEditMeeting && (
@@ -252,16 +234,16 @@ export function WeeklyScheduleGrid({
                                                     </ActionIcon>
                                                 )}
                                             </Group>
-                                            <Text fz={11} lh={1.3} lineClamp={2}>
+                                            <Text fz={10} lh={1.2} lineClamp={1}>
                                                 {meeting.courseName}
                                             </Text>
-                                            <Text fz={11} c="dimmed" lh={1.3}>
+                                            <Text fz={10} c="dimmed" lh={1.2} lineClamp={1}>
                                                 {style.label} · {formatGroup(meeting.groupNumber)}
                                             </Text>
-                                            <Text fz={11} lh={1.3}>
+                                            <Text fz={10} lh={1.2}>
                                                 {meeting.startTime}–{meeting.endTime}
                                             </Text>
-                                            <Text fz={11} fw={500} lh={1.3}>
+                                            <Text fz={10} fw={500} lh={1.2} lineClamp={1}>
                                                 {meeting.location}
                                             </Text>
                                         </Box>

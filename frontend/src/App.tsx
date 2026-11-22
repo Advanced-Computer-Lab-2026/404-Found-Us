@@ -23,10 +23,8 @@ import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
 import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
-import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
 import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
-import { OpenSwapRequestsPage } from "./pages/OpenSwapRequestsPage.tsx";
-import { MySwapRequestsPage } from "./pages/MySwapRequestsPage.tsx";
+import { ScheduleSwapHubPage } from "./pages/ScheduleSwapHubPage.tsx";
 import { WalletPage } from "./pages/WalletPage.tsx";
 import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
 import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
@@ -130,9 +128,9 @@ export function App() {
                         path="/advising-students/:studentId/draft-schedule"
                         element={<DraftSchedulePage />}
                     />
-                    <Route path="/swap-schedule" element={<SwapSchedulePage />} />
-                    <Route path="/available-swaps" element={<OpenSwapRequestsPage />} />
-                    <Route path="/my-swap-requests" element={<MySwapRequestsPage />} />
+                    <Route path="/swap-schedule" element={<ScheduleSwapHubPage />} />
+                    <Route path="/available-swaps" element={<ScheduleSwapHubPage />} />
+                    <Route path="/my-swap-requests" element={<ScheduleSwapHubPage />} />
                     <Route path="/swap-requests" element={<SwapRequestsPage />} />
                     <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                     <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />

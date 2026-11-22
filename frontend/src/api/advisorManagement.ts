@@ -4,6 +4,7 @@ export interface AdvisorSummary {
     id: string;
     fullName: string;
     email: string;
+    caseload?: number;
 }
 
 export interface AdvisorLookup extends AdvisorSummary {

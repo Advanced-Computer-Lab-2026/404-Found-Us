@@ -10,6 +10,7 @@ import {
     Group,
     Loader,
     Modal,
+    MultiSelect,
     NumberInput,
     Select,
     Stack,
@@ -87,7 +88,6 @@ export function CourseCataloguePage() {
     const [opened, setOpened] = useState(false);
     const [editingCourse, setEditingCourse] = useState<Course | null>(null);
     const [formData, setFormData] = useState<CourseInput>(emptyForm);
-    const [prereqInput, setPrereqInput] = useState("");
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -143,7 +143,6 @@ export function CourseCataloguePage() {
         setFormError(null);
         setEditingCourse(null);
         setFormData(emptyForm());
-        setPrereqInput("");
         setOpened(true);
     }
 
@@ -170,7 +169,6 @@ export function CourseCataloguePage() {
             offeringSeason: course.offeringSeason,
             prerequisites: [...course.prerequisites],
         });
-        setPrereqInput(course.prerequisites.join(", "));
         setOpened(true);
     }
 
@@ -183,11 +181,6 @@ export function CourseCataloguePage() {
         setSaving(true);
         setFormError(null);
 
-        const prerequisites = prereqInput
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-
         const lectureHours = Math.max(0, Number(formData.lectureHours) || 0);
         const tutorialHours = Math.max(0, Number(formData.tutorialHours) || 0);
         const labHours = Math.max(0, Number(formData.labHours) || 0);
@@ -199,7 +192,7 @@ export function CourseCataloguePage() {
             tutorialHours,
             labHours,
             creditHours,
-            prerequisites,
+            prerequisites: [...new Set(formData.prerequisites)],
         };
 
         try {
@@ -646,12 +639,27 @@ export function CourseCataloguePage() {
                         />
                     </Group>
 
-                    <TextInput
+                    <MultiSelect
                         label="Prerequisites"
-                        description="Comma-separated course codes, e.g. CSEN 501, CSEN 502"
-                        placeholder="CSEN 501, CSEN 502"
-                        value={prereqInput}
-                        onChange={(e) => setPrereqInput(e.currentTarget.value)}
+                        description="Search the catalogue and select valid prerequisite courses"
+                        placeholder="Search course codes"
+                        data={(courses ?? [])
+                            .filter((course) => course.courseCode !== formData.courseCode)
+                            .map((course) => ({
+                                value: course.courseCode,
+                                label: `${course.courseCode} — ${course.courseName}`,
+                            }))}
+                        value={formData.prerequisites}
+                        onChange={(values) =>
+                            setFormData((current) => ({
+                                ...current,
+                                prerequisites: [...new Set(values)],
+                            }))
+                        }
+                        searchable
+                        clearable
+                        hidePickedOptions
+                        nothingFoundMessage="No catalogue courses found"
                     />
 
                     <Group justify="flex-end" pt={16}>

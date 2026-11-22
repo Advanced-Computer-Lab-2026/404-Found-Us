@@ -1,11 +1,13 @@
-
-import { useState, type ComponentType } from "react";
+import { Fragment, useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
     IconSchool,
     IconCalendar,
     IconCalendarShare,
+    IconChevronDown,
+    IconFolder,
+    IconInbox,
     IconLayoutDashboard,
     IconBook,
     IconArrowsLeftRight,
@@ -29,7 +31,16 @@ interface NavItem {
     label: string;
     to?: string;
     icon: ComponentType<{ size?: number }>;
+    description?: string;
 }
+
+interface NavGroup {
+    label: string;
+    icon: ComponentType<{ size?: number }>;
+    items: NavItem[];
+}
+
+type NavEntry = NavItem | NavGroup;
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
@@ -37,15 +48,12 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
-    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
-    { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
-    { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
+    { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
 // Req 55: only Advising Students have a transcript page
@@ -86,11 +94,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         to: "/schedule",
         icon: IconCalendar,
     },
-    {
-        label: "Notifications",
-        to: "/notifications",
-        icon: IconBell,
-    },
+
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
     { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
@@ -111,32 +115,56 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
 ];
 
-const COORDINATOR_MENU_ITEMS: NavItem[] = [
-    { label: "Dashboard", to: "/profile", icon: IconLayoutDashboard },
-    { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
-    // Req 110: every submitted graduation plan and its status
-    { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
-    // Req 109: exit-exam requests to approve or reject
-    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
-    { label: "Advisors", to: "/advisors", icon: IconUsers },
-    { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
-    { label: "Student Directory", to: "/students", icon: IconList },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
-    { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
-    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
-    { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
-    { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
-    { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
-    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
-    { label: "Financial records", to: "/financial-records", icon: IconWallet },
-    { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
-    ];
+const COORDINATOR_MENU_ITEMS: NavEntry[] = [
+    {
+        label: "Dashboard",
+        to: "/pending-work",
+        icon: IconLayoutDashboard,
+    },
+    {
+        label: "Requests & Approvals",
+        icon: IconInbox,
+        items: [
+            { label: "Graduation Plans", to: "/graduation-plans/submitted", icon: IconCertificate },
+            { label: "Exit Exam Requests", to: "/exit-exam-requests", icon: IconList },
+            { label: "Swap Requests", to: "/swap-requests", icon: IconArrowsLeftRight },
+            { label: "Slot-change Requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
+            { label: "Extra-hours Requests", to: "/extra-hours-requests", icon: IconWallet },
+            { label: "Removal Requests", to: "/removal-requests", icon: IconArrowsLeftRight },
+        ],
+    },
+    {
+        label: "Students & Advisors",
+        icon: IconUsers,
+        items: [
+            { label: "Bachelor Topics", to: "/bachelor-topics", icon: IconBook },
+            { label: "Advisors", to: "/advisors", icon: IconUsers },
+            { label: "Assign Advisors", to: "/advisor-assignments", icon: IconUserPlus },
+            { label: "Student Directory", to: "/students", icon: IconList },
+        ],
+    },
+    {
+        label: "Scheduling",
+        icon: IconCalendar,
+        items: [
+            { label: "Schedules", to: "/schedule", icon: IconCalendar },
+            { label: "Schedule Templates", to: "/schedule-templates", icon: IconTemplate },
+        ],
+    },
+    {
+        label: "Records",
+        icon: IconFolder,
+        items: [
+            { label: "Notifications", to: "/notifications", icon: IconBell },
+            { label: "Advising History", to: "/advising-history", icon: IconBook },
+            { label: "Schedule History", to: "/schedule-history", icon: IconHistory },
+            { label: "Financial Records", to: "/financial-records", icon: IconWallet },
+        ],
+    },
+];
 
 /*
  * Collapsed = a slim icon rail (RAIL_WIDTH) that is all the page layout
@@ -145,7 +173,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
  * the content like a normal sidebar.
  */
 const RAIL_WIDTH = 72;
-const FULL_WIDTH = 248;
+const FULL_WIDTH = 270;
 const PIN_STORAGE_KEY = "sidebar-pinned";
 
 function readPinned(): boolean {
@@ -171,10 +199,11 @@ export function Sidebar() {
 
     const [pinned, setPinned] = useState<boolean>(readPinned);
     const [hovered, setHovered] = useState(false);
+    const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
 
     const expanded = pinned || hovered;
 
-    const menuItems =
+    const menuItems: NavEntry[] =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
             : user?.role === "Coordinator"
@@ -191,7 +220,7 @@ export function Sidebar() {
         user?.role === "Advisor"
             ? "Advisor portal"
             : user?.role === "Coordinator"
-              ? "Coordinator portal"
+              ? "Coordinator Portal"
               : user?.role === "Administrator"
                 ? "Administrator portal"
                 : "Student portal";
@@ -215,6 +244,45 @@ export function Sidebar() {
         opacity: expanded ? 1 : 0,
         transition: "opacity 150ms ease",
         whiteSpace: "nowrap" as const,
+    };
+
+    const isItemActive = (item: NavItem) => {
+        const destination = item.to;
+        const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
+        return destination === "/graduation-plans"
+            ? location.pathname === destination || onGraduationPlan
+            : destination != null &&
+                  !(onGraduationPlan && destination === "/advising-students") &&
+                  (location.pathname === destination ||
+                      location.pathname.startsWith(`${destination}/`));
+    };
+
+    const renderNavItem = (item: NavItem, nested = false) => {
+        const Icon = item.icon;
+        const destination = item.to;
+        const sharedProps = {
+            label: item.label,
+            description: expanded ? item.description : undefined,
+            leftSection: <Icon size={20} />,
+            active: isItemActive(item),
+            variant: "filled" as const,
+            h: item.description && expanded ? 54 : 42,
+            px: nested && expanded ? 22 : 12,
+            styles: labelStyles,
+            style: { borderRadius: 12 },
+        };
+
+        return destination ? (
+            <NavLink
+                key={item.label}
+                component="button"
+                type="button"
+                onClick={() => navigate(destination)}
+                {...sharedProps}
+            />
+        ) : (
+            <NavLink key={item.label} disabled {...sharedProps} />
+        );
     };
 
     return (
@@ -251,7 +319,19 @@ export function Sidebar() {
                     boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
                 }}
             >
-                <Flex align="center" gap={12} pb={20} pl={expanded ? 8 : 0} wrap="nowrap">
+                <Flex
+                    align="center"
+                    gap={12}
+                    pb={user?.role === "Coordinator" ? 16 : 20}
+                    mb={user?.role === "Coordinator" ? 16 : 0}
+                    pl={expanded ? 8 : 0}
+                    wrap="nowrap"
+                    style={
+                        user?.role === "Coordinator"
+                            ? { borderBottom: "1px solid var(--mantine-color-gray-2)" }
+                            : undefined
+                    }
+                >
                     <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
                         <IconSchool size={20} />
                     </ThemeIcon>
@@ -288,68 +368,89 @@ export function Sidebar() {
                     )}
                 </Flex>
 
-                <Text
-                    fz={11}
-                    fw={600}
-                    c="dimmed"
-                    tt="uppercase"
-                    lts={0.5}
-                    pl={12}
-                    pb={4}
-                    style={fadeStyle}
-                >
-                    Menu
-                </Text>
+                {user?.role !== "Coordinator" && (
+                    <Text
+                        fz={11}
+                        fw={600}
+                        c="dimmed"
+                        tt="uppercase"
+                        lts={0.5}
+                        pl={12}
+                        pb={4}
+                        style={fadeStyle}
+                    >
+                        Menu
+                    </Text>
+                )}
 
                 <Stack gap={4}>
-                    {menuItems.map((item) => {
-                        const Icon = item.icon;
-                        const destination = item.to;
-
-                        // A student's graduation plan lives under
-                        // /advising-students/:id but belongs to "Graduation plans".
-                        const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
-                        const isActive =
-                            destination === "/graduation-plans"
-                                ? location.pathname === destination || onGraduationPlan
-                                : destination != null &&
-                                  !(onGraduationPlan && destination === "/advising-students") &&
-                                  (location.pathname === destination ||
-                                      location.pathname.startsWith(`${destination}/`));
-
-                        const sharedProps = {
-                            label: item.label,
-                            leftSection: <Icon size={20} />,
-                            active: isActive,
-                            variant: "filled" as const,
-                            h: 42,
-                            px: 12,
-                            styles: labelStyles,
-                            style: { borderRadius: 12 },
-                        };
-
-                        return destination ? (
-                            <NavLink
-                                key={item.label}
-                                component="button"
-                                type="button"
-                                onClick={() => navigate(destination)}
-                                {...sharedProps}
-                            />
-                        ) : (
-                            <NavLink key={item.label} disabled {...sharedProps} />
+                    {menuItems.map((entry) => {
+                        if (!("items" in entry)) {
+                            return renderNavItem(entry);
+                        }
+                        const hasActiveChild = entry.items.some(isItemActive);
+                        const opened = openSections[entry.label] ?? hasActiveChild;
+                        const Icon = entry.icon;
+                        return (
+                            <Fragment key={entry.label}>
+                                <NavLink
+                                    component="button"
+                                    type="button"
+                                    label={entry.label}
+                                    leftSection={<Icon size={20} />}
+                                    rightSection={
+                                        expanded ? (
+                                            <IconChevronDown
+                                                size={16}
+                                                style={{
+                                                    transform: opened
+                                                        ? "rotate(180deg)"
+                                                        : undefined,
+                                                    transition: "transform 150ms ease",
+                                                }}
+                                            />
+                                        ) : undefined
+                                    }
+                                    active={false}
+                                    aria-expanded={opened}
+                                    variant="filled"
+                                    h={46}
+                                    px={12}
+                                    styles={labelStyles}
+                                    style={{ borderRadius: 12 }}
+                                    onClick={() =>
+                                        setOpenSections((current) => ({
+                                            ...current,
+                                            [entry.label]: !opened,
+                                        }))
+                                    }
+                                />
+                                {opened && expanded && (
+                                    <Stack gap={2} ml={8}>
+                                        {entry.items.map((item) => renderNavItem(item, true))}
+                                    </Stack>
+                                )}
+                            </Fragment>
                         );
                     })}
                 </Stack>
 
                 <Box style={{ flex: 1 }} />
 
-                <Stack gap={4}>
+                <Stack
+                    gap={4}
+                    pt={user?.role === "Coordinator" ? 12 : 0}
+                    style={
+                        user?.role === "Coordinator"
+                            ? { borderTop: "1px solid var(--mantine-color-gray-2)" }
+                            : undefined
+                    }
+                >
                     <NavLink
                         component="button"
                         type="button"
                         onClick={() => navigate("/profile")}
-                        label="My profile"
+                        label={user?.role === "Coordinator" ? "My Profile" : "My profile"}
                         leftSection={<IconUser size={20} />}
                         active={location.pathname === "/profile"}
                         variant="filled"
@@ -360,7 +461,7 @@ export function Sidebar() {
                     />
 
                     <NavLink
-                        label="Log out"
+                        label={user?.role === "Coordinator" ? "Log Out" : "Log out"}
                         leftSection={<IconLogout size={20} />}
                         onClick={() => void handleLogout()}
                         variant="filled"

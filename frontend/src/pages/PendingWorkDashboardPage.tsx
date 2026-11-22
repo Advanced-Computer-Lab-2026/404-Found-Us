@@ -5,18 +5,22 @@ import {
     Badge,
     Box,
     Button,
+    Card,
     Center,
     Group,
     Loader,
     Modal,
+    Pagination,
+    Select,
     SimpleGrid,
     Stack,
     Table,
     Tabs,
     Text,
+    TextInput,
     UnstyledButton,
 } from "@mantine/core";
-import { IconArrowLeft, IconChevronRight } from "@tabler/icons-react";
+import { IconArrowUpRight, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
@@ -26,6 +30,16 @@ import {
     getSlotChangeRequests,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
+import { listExitExamRequests, type ExitExamRequest } from "../api/exitExams.ts";
+import {
+    getSubmittedGraduationPlans,
+    type SubmittedPlanSummary,
+} from "../api/graduationPlans.ts";
+import {
+    getExtraHoursRequests,
+    type CoordinatorExtraHoursRequest,
+} from "../api/extraHours.ts";
+import { fetchRemovalRequests, type RemovalRequestRow } from "../api/removalRequests.ts";
 import {
     getStudentSwapDetails,
     getSwapRequests,
@@ -232,6 +246,22 @@ interface DashboardData {
     swaps: StaffSwapRequest[];
 }
 
+interface ActionQueueData {
+    exitExams: ExitExamRequest[] | null;
+    graduationPlans: SubmittedPlanSummary[] | null;
+    extraHours: CoordinatorExtraHoursRequest[] | null;
+    removals: RemovalRequestRow[] | null;
+}
+
+type ActionQueueKey = keyof ActionQueueData;
+
+const EMPTY_ACTION_QUEUES: ActionQueueData = {
+    exitExams: null,
+    graduationPlans: null,
+    extraHours: null,
+    removals: null,
+};
+
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
 }
@@ -242,6 +272,23 @@ function plural(count: number, word: string): string {
 
 function formatDate(iso: string | null | undefined): string {
     return iso ? new Date(iso).toLocaleDateString() : "-";
+}
+
+function ageLabel(iso: string | null): string {
+    if (!iso) return "Age unavailable";
+    const time = new Date(iso).getTime();
+    if (!Number.isFinite(time)) return "Age unavailable";
+    const days = Math.max(0, Math.floor((Date.now() - time) / 86_400_000));
+    return days === 0 ? "Waiting since today" : `Waiting ${days}d`;
+}
+
+function oldestDate(values: string[]): string | null {
+    const valid = values.filter((value) => Number.isFinite(new Date(value).getTime()));
+    return valid.length
+        ? valid.reduce((oldest, value) =>
+              new Date(value).getTime() < new Date(oldest).getTime() ? value : oldest,
+          )
+        : null;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -299,6 +346,64 @@ function CountCard(props: {
                 </Group>
             </Group>
         </UnstyledButton>
+    );
+}
+
+interface ActionQueueItem {
+    key: string;
+    title: string;
+    detail: string;
+    count: number | null;
+    oldestAt: string | null;
+    onReview: () => void;
+}
+
+function ActionQueueCard({
+    item,
+    loading,
+}: {
+    item: ActionQueueItem;
+    loading: boolean;
+}) {
+    return (
+        <Card withBorder radius="md" p="sm" style={{ minWidth: 0 }}>
+            <Group justify="space-between" align="flex-start" wrap="nowrap">
+                <Box miw={0}>
+                    <Text fz={13} fw={600} lineClamp={1}>
+                        {item.title}
+                    </Text>
+                    <Text fz={11} c="dimmed" lineClamp={2} mt={2}>
+                        {item.detail}
+                    </Text>
+                </Box>
+                <Badge
+                    variant="light"
+                    color={item.count === null ? "gray" : item.count > 0 ? "orange" : "green"}
+                    size="lg"
+                >
+                    {item.count ?? (loading ? "…" : "—")}
+                </Badge>
+            </Group>
+            <Group justify="space-between" mt="sm" wrap="nowrap">
+                <Text fz={11} c={item.count ? "orange.8" : "dimmed"}>
+                    {item.count === null
+                        ? loading
+                            ? "Loading count"
+                            : "Count unavailable"
+                        : item.count === 0
+                          ? "No pending work"
+                          : ageLabel(item.oldestAt)}
+                </Text>
+                <Button
+                    size="compact-sm"
+                    variant="subtle"
+                    rightSection={<IconArrowUpRight size={14} />}
+                    onClick={item.onReview}
+                >
+                    Review
+                </Button>
+            </Group>
+        </Card>
     );
 }
 
@@ -540,46 +645,89 @@ function SwapsTable({
 export function PendingWorkDashboardPage() {
     const navigate = useNavigate();
     const [data, setData] = useState<DashboardData | null>(null);
+    const [actionQueues, setActionQueues] = useState<ActionQueueData>(EMPTY_ACTION_QUEUES);
+    const [queueErrors, setQueueErrors] = useState<Partial<Record<ActionQueueKey, string>>>({});
     const [error, setError] = useState<string | null>(null);
-    const [tab, setTab] = useState<string | null>("type");
+    const [loading, setLoading] = useState(true);
+    const [tab, setTab] = useState<string | null>("overview");
     // The Normal / Advising sub-tab inside "By student type".
     const [typeTab, setTypeTab] = useState<string | null>("normal");
     // Which row is expanded; one at a time keeps the page short.
     const [openRow, setOpenRow] = useState<string | null>(null);
     // The normal student whose swap details are shown in the pop-up.
     const [swapsOf, setSwapsOf] = useState<StudentDirectoryEntry | null>(null);
+    const [search, setSearch] = useState("");
+    const [studentFilter, setStudentFilter] = useState<string | null>("all");
+    const [page, setPage] = useState(1);
+    const [showResolvedRequests, setShowResolvedRequests] = useState(false);
 
     useEffect(() => {
-        Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
+        let cancelled = false;
+
+        const coreLoad = Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
             .then(([students, slotChanges, swaps]) =>
-                setData({ students, slotChanges: slotChanges.requests, swaps: swaps.requests }),
+                !cancelled && setData({ students, slotChanges: slotChanges.requests, swaps: swaps.requests }),
             )
-            .catch((err) => setError(errorMessage(err)));
+            .catch((err: unknown) => {
+                if (!cancelled) setError(errorMessage(err));
+            });
+
+        const queueLoad = Promise.allSettled([
+            listExitExamRequests("pending"),
+            getSubmittedGraduationPlans({ status: "submitted" }),
+            getExtraHoursRequests({ status: "Pending" }),
+            fetchRemovalRequests({ status: "Pending" }),
+        ]).then(([exitExams, graduationPlans, extraHours, removals]) => {
+            if (cancelled) return;
+            const results = [exitExams, graduationPlans, extraHours, removals] as const;
+            const values: ActionQueueData = {
+                exitExams: exitExams.status === "fulfilled" ? exitExams.value.items : null,
+                graduationPlans:
+                    graduationPlans.status === "fulfilled" ? graduationPlans.value : null,
+                extraHours:
+                    extraHours.status === "fulfilled" ? extraHours.value.requests : null,
+                removals: removals.status === "fulfilled" ? removals.value : null,
+            };
+            const errors: Partial<Record<ActionQueueKey, string>> = {};
+            const keys: ActionQueueKey[] = [
+                "exitExams",
+                "graduationPlans",
+                "extraHours",
+                "removals",
+            ];
+            results.forEach((result, index) => {
+                if (result.status === "rejected") {
+                    errors[keys[index]!] = errorMessage(result.reason);
+                }
+            });
+            setActionQueues(values);
+            setQueueErrors(errors);
+        });
+
+        void Promise.all([coreLoad, queueLoad]).finally(() => {
+            if (!cancelled) {
+                setLoading(false);
+            }
+        });
+        return () => {
+            cancelled = true;
+        };
     }, []);
 
     const header = (
-        <>
-            <AppHeader
-                title="Pending work"
-                subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
-            />
-            <Button
-                variant="subtle"
-                color="gray"
-                leftSection={<IconArrowLeft size={16} />}
-                w="fit-content"
-                onClick={() => navigate(-1)}
-            >
-                Back
-            </Button>
-        </>
+        <AppHeader
+            title="Pending work"
+            subtitle="Prioritized coordinator queues, workflow status, and advising workload"
+        />
     );
 
-    if (error) {
+    if (error && !data) {
         return (
             <Stack gap={24}>
                 {header}
-                <Alert color="red">{error}</Alert>
+                <Alert color="red" title="Could not load student workflow data">
+                    {error}
+                </Alert>
             </Stack>
         );
     }
@@ -610,6 +758,10 @@ export function PendingWorkDashboardPage() {
     }
     const openSwapIds = new Set(openSwaps.map((r) => r.student?.studentId));
     const changeRequests = advising.filter((s) => s.workflowStatus === "Change Request Pending");
+    const pendingExitExams = actionQueues.exitExams ?? [];
+    const pendingGraduationPlans = actionQueues.graduationPlans ?? [];
+    const pendingExtraHours = actionQueues.extraHours ?? [];
+    const pendingRemovals = actionQueues.removals ?? [];
 
     function awaitingActionOf(student: StudentDirectoryEntry): string[] {
         const labels: string[] = [];
@@ -650,6 +802,94 @@ export function PendingWorkDashboardPage() {
     };
     const go = (to: string) => navigate(to);
     const toggle = (key: string) => setOpenRow((current) => (current === key ? null : key));
+
+    const actionQueueItems: ActionQueueItem[] = [
+        {
+            key: "swaps",
+            title: "Whole-schedule swaps",
+            detail: "Normal students waiting for a swap decision",
+            count: openSwaps.length,
+            oldestAt: oldestDate(openSwaps.map((request) => request.createdAt)),
+            onReview: () => go("/swap-requests"),
+        },
+        {
+            key: "slot-changes",
+            title: "Slot changes",
+            detail: "Requests waiting for advisor review",
+            count: pendingSlotChanges.length,
+            oldestAt: oldestDate(pendingSlotChanges.map((request) => request.createdAt)),
+            onReview: () => go("/slot-change-review"),
+        },
+        {
+            key: "schedule-changes",
+            title: "Schedule change requests",
+            detail: "Advising students who returned a draft",
+            count: changeRequests.length,
+            oldestAt: oldestDate(changeRequests.map((student) => student.lastUpdated)),
+            onReview: () => {
+                setTab("request");
+                setOpenRow("change-requests");
+            },
+        },
+        {
+            key: "exit-exams",
+            title: "Exit-exam requests",
+            detail: "Pending coordinator decisions",
+            count: actionQueues.exitExams === null ? null : pendingExitExams.length,
+            oldestAt: oldestDate(pendingExitExams.map((request) => request.createdAt)),
+            onReview: () => go("/exit-exam-requests"),
+        },
+        {
+            key: "graduation-plans",
+            title: "Graduation plans",
+            detail: "Submitted plans awaiting review",
+            count: actionQueues.graduationPlans === null ? null : pendingGraduationPlans.length,
+            oldestAt: oldestDate(
+                pendingGraduationPlans.flatMap((plan) => (plan.submittedAt ? [plan.submittedAt] : [])),
+            ),
+            onReview: () => go("/graduation-plans/submitted"),
+        },
+        {
+            key: "extra-hours",
+            title: "Extra-hours requests",
+            detail: "Pending advisor requests",
+            count: actionQueues.extraHours === null ? null : pendingExtraHours.length,
+            oldestAt: oldestDate(pendingExtraHours.map((request) => request.createdAt)),
+            onReview: () => go("/extra-hours-requests"),
+        },
+        {
+            key: "removals",
+            title: "Removal requests",
+            detail: "Pending course-removal decisions",
+            count: actionQueues.removals === null ? null : pendingRemovals.length,
+            oldestAt: oldestDate(pendingRemovals.map((request) => request.submissionDate)),
+            onReview: () => go("/removal-requests"),
+        },
+    ].sort((a, b) => {
+        if (!a.oldestAt && !b.oldestAt) return 0;
+        if (!a.oldestAt) return 1;
+        if (!b.oldestAt) return -1;
+        return new Date(a.oldestAt).getTime() - new Date(b.oldestAt).getTime();
+    });
+
+    const filteredStudents = students.filter((student) => {
+        const searchText =
+            `${student.fullName} ${student.studentId} ${student.assignedAdvisor?.fullName ?? ""} ${student.workflowStatus}`.toLowerCase();
+        const matchesSearch = searchText.includes(search.trim().toLowerCase());
+        const matchesFilter =
+            studentFilter === "pending"
+                ? isPending(student)
+                : studentFilter === "blocked"
+                  ? Boolean(student.blockingStep)
+                  : studentFilter === "requests"
+                    ? awaitingActionOf(student).length > 0
+                    : true;
+        return matchesSearch && matchesFilter;
+    });
+    const pageSize = 8;
+    const pages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
+    const currentPage = Math.min(page, pages);
+    const pageStudents = filteredStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     // A grid of status cards for one student type, with the selected status's
     // students shown right under the grid.
@@ -712,14 +952,6 @@ export function PendingWorkDashboardPage() {
             table: <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} onGo={go} />,
         },
         {
-            key: "slots-resolved",
-            label: "Slot changes · resolved",
-            detail: `${plural(resolvedSlotChanges.length, "request")} approved, rejected or withdrawn`,
-            count: resolvedSlotChanges.length,
-            color: "green",
-            table: <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} onGo={go} />,
-        },
-        {
             key: "change-requests",
             label: "Schedule change requests",
             detail: `${plural(changeRequests.length, "advising student")} sent a draft back`,
@@ -744,17 +976,61 @@ export function PendingWorkDashboardPage() {
         <Stack gap={16}>
             {header}
 
+            {error && data && (
+                <Alert color="red" title="Student workflow data could not be refreshed">
+                    Showing the last successfully loaded student, swap, and slot-change data.{" "}
+                    {error}
+                </Alert>
+            )}
+            {Object.entries(queueErrors).map(([key, message]) => (
+                <Alert key={key} color="red" title={`${key.replace(/([A-Z])/g, " $1")} count unavailable`}>
+                    {message} Reload the page to try again.
+                </Alert>
+            ))}
+
+            <Box className="coordinator-surface" bg="white" p={16} style={{ borderRadius: 16 }}>
+                <Group justify="space-between" mb={12}>
+                    <Box>
+                        <Text fz={16} fw={700}>
+                            Needs action
+                        </Text>
+                        <Text fz={12} c="dimmed">
+                            Pending work across coordinator queues, ordered by oldest available item
+                        </Text>
+                    </Box>
+                    {loading && <Loader size="sm" color="brand" />}
+                </Group>
+                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing={8}>
+                    {actionQueueItems.map((item) => (
+                        <ActionQueueCard key={item.key} item={item} loading={loading} />
+                    ))}
+                </SimpleGrid>
+            </Box>
+
             {/* Totals */}
             <SimpleGrid cols={{ base: 2, md: 4 }} spacing={12}>
                 {totals.map(({ label, count, color }) => (
-                    <Box key={label} bg="white" py={16} px={12} ta="center" style={{ borderRadius: 20 }}>
+                    <UnstyledButton
+                        key={label}
+                        aria-label={`Filter student overview: ${label}`}
+                        onClick={() => {
+                            const filters = ["all", "pending", "blocked", "requests"];
+                            setStudentFilter(filters[totals.findIndex((item) => item.label === label)] ?? "all");
+                            setPage(1);
+                            setTab("overview");
+                        }}
+                        bg="white"
+                        py={16}
+                        px={12}
+                        style={{ borderRadius: 16, textAlign: "center" }}
+                    >
                         <Text fz={26} fw={600} c={color} lh={1.1}>
                             {count}
                         </Text>
                         <Text fz={12} c="dimmed" mt={4}>
                             {label}
                         </Text>
-                    </Box>
+                    </UnstyledButton>
                 ))}
             </SimpleGrid>
 
@@ -769,6 +1045,9 @@ export function PendingWorkDashboardPage() {
                     color="brand"
                 >
                     <Tabs.List mb={8}>
+                        <Tabs.Tab value="overview" fz={16} fw={500} py={14} px={20}>
+                            Student overview
+                        </Tabs.Tab>
                         <Tabs.Tab value="type" fz={16} fw={500} py={14} px={20}>
                             By student type
                         </Tabs.Tab>
@@ -779,6 +1058,64 @@ export function PendingWorkDashboardPage() {
                             By Advisor
                         </Tabs.Tab>
                     </Tabs.List>
+
+                    <Tabs.Panel value="overview">
+                        <Group align="flex-end" mb={12}>
+                            <TextInput
+                                aria-label="Search students"
+                                placeholder="Search students, IDs, advisors, or workflow status"
+                                leftSection={<IconSearch size={16} />}
+                                value={search}
+                                onChange={(event) => {
+                                    setSearch(event.currentTarget.value);
+                                    setPage(1);
+                                }}
+                                style={{ flex: 1, minWidth: 240 }}
+                            />
+                            <Select
+                                aria-label="Filter student overview"
+                                label="Show"
+                                value={studentFilter}
+                                onChange={(value) => {
+                                    setStudentFilter(value);
+                                    setPage(1);
+                                }}
+                                data={[
+                                    { value: "all", label: "All students" },
+                                    { value: "pending", label: "Pending work" },
+                                    { value: "blocked", label: "Blocking step" },
+                                    { value: "requests", label: "Awaiting action" },
+                                ]}
+                                w={200}
+                            />
+                        </Group>
+                        {pageStudents.length ? (
+                            <StudentsTable
+                                students={pageStudents}
+                                awaitingActionOf={awaitingActionOf}
+                                onOpen={openStudent}
+                                onGo={go}
+                                onSwaps={setSwapsOf}
+                            />
+                        ) : (
+                            <Center py={32}>
+                                <Text c="dimmed" fz={13}>
+                                    No students match this search and filter.
+                                </Text>
+                            </Center>
+                        )}
+                        <Group justify="space-between" mt={12}>
+                            <Text fz={12} c="dimmed">
+                                {filteredStudents.length} students · Page {currentPage} of {pages}
+                            </Text>
+                            <Pagination
+                                size="sm"
+                                total={pages}
+                                value={currentPage}
+                                onChange={setPage}
+                            />
+                        </Group>
+                    </Tabs.Panel>
 
                     <Tabs.Panel value="type">
                         <Tabs
@@ -825,6 +1162,32 @@ export function PendingWorkDashboardPage() {
                         {selectedRequest && (
                             <Details title={`${selectedRequest.label} · ${selectedRequest.detail}`}>
                                 {selectedRequest.table}
+                            </Details>
+                        )}
+                        <Button
+                            variant="subtle"
+                            size="compact-sm"
+                            mt={12}
+                            onClick={() => setShowResolvedRequests((shown) => !shown)}
+                        >
+                            {showResolvedRequests ? "Hide" : "Show"} resolved slot changes (
+                            {resolvedSlotChanges.length})
+                        </Button>
+                        {showResolvedRequests && (
+                            <Details
+                                title={`Resolved slot changes · ${plural(resolvedSlotChanges.length, "request")}`}
+                            >
+                                {resolvedSlotChanges.length ? (
+                                    <SlotChangesTable
+                                        requests={resolvedSlotChanges}
+                                        onOpen={openStudent}
+                                        onGo={go}
+                                    />
+                                ) : (
+                                    <Text fz={13} c="dimmed">
+                                        No resolved slot-change requests.
+                                    </Text>
+                                )}
                             </Details>
                         )}
                     </Tabs.Panel>

@@ -21,6 +21,7 @@ import {
     withdrawScheduleSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { showSuccess } from "../utils/feedback.ts";
 
 const STATUS_COLORS: Record<MySwapRequest["status"], string> = {
     Open: "blue",
@@ -60,6 +61,11 @@ function SwapRequestCard({
                         <Text fz={13} c="dimmed" mt={4}>
                             Submitted {formatDate(request.createdAt)}
                         </Text>
+                        {request.updatedAt !== request.createdAt && (
+                            <Text fz={12} c="dimmed" mt={2}>
+                                Last updated {formatDate(request.updatedAt)}
+                            </Text>
+                        )}
                     </Box>
                     <Badge color={STATUS_COLORS[request.status]} variant="light" size="lg">
                         {request.status}
@@ -122,7 +128,7 @@ function SwapRequestCard({
     );
 }
 
-export function MySwapRequestsPage() {
+export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } = {}) {
     const { user } = useAuth();
     const [requests, setRequests] = useState<MySwapRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -173,6 +179,7 @@ export function MySwapRequestsPage() {
                     : current,
             );
             setSuccessMessage(result.message);
+            showSuccess("Swap request withdrawn", result.message);
             setSelectedRequest(null);
 
             try {
@@ -196,10 +203,12 @@ export function MySwapRequestsPage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="My swap requests"
-                subtitle="Track the status of your whole-schedule swap requests"
-            />
+            {!embedded && (
+                <AppHeader
+                    title="My swap requests"
+                    subtitle="Track the status of your whole-schedule swap requests"
+                />
+            )}
 
             {successMessage && <Alert color="green">{successMessage}</Alert>}
             {error && <Alert color="red">{error}</Alert>}

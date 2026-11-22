@@ -23,7 +23,12 @@ import {
     Table,
 } from "@mantine/core";
 
-import { IconArrowLeft, IconCalendarOff, IconSearch } from "@tabler/icons-react";
+import {
+    IconArrowLeft,
+    IconArrowsLeftRight,
+    IconCalendarOff,
+    IconSearch,
+} from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -64,6 +69,8 @@ import { getStudentById } from "../api/students.ts";
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { getEligibleSwapGroups } from "../api/swaps.ts";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
@@ -101,6 +108,7 @@ function ProcessScheduleAction({
             }
 
             onUpdated(await getStudentSchedule(studentId));
+            showSuccess("Schedule finalized", "The schedule has been processed and published to the student.");
             setConfirmationOpen(false);
         } catch (err) {
             setError(errorMessage(err));
@@ -217,6 +225,7 @@ function ReopenScheduleAction({
 
             onUpdated(await getStudentSchedule(studentId));
             onReopened();
+            showSuccess("Schedule reopened", "The schedule has returned to draft status for editing.");
             setOpened(false);
             setReason("");
         } catch (err) {
@@ -1014,6 +1023,8 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     const { user } = useAuth();
 
     const navigate = useNavigate();
+    const [swapDeadlineOpen, setSwapDeadlineOpen] = useState(false);
+    const [swapAvailabilityError, setSwapAvailabilityError] = useState<string | null>(null);
 
     const { studentId: routeStudentId } = useParams();
 
@@ -1022,6 +1033,25 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     const selectedId = routeStudentId ?? params.get("student");
 
     const staff = isStaffRole(user?.role);
+
+    useEffect(() => {
+        if (user?.role !== "Normal Student") return;
+        let cancelled = false;
+        getEligibleSwapGroups()
+            .then((result) => {
+                if (!cancelled) setSwapDeadlineOpen(!result.swapDeadlinePassed);
+            })
+            .catch((err: unknown) => {
+                if (cancelled) return;
+                if (!(err instanceof ApiError && err.status === 404)) {
+                    setSwapAvailabilityError(errorMessage(err));
+                }
+                setSwapDeadlineOpen(false);
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [user?.role]);
 
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
@@ -1047,6 +1077,22 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader title={title} subtitle={subtitle} />
+
+            {swapDeadlineOpen && !staff && user?.role === "Normal Student" && (
+                <Group justify="flex-end" className="print-hidden">
+                    <Button
+                        leftSection={<IconArrowsLeftRight size={16} />}
+                        onClick={() => navigate("/swap-schedule")}
+                    >
+                        Request schedule swap
+                    </Button>
+                </Group>
+            )}
+            {swapAvailabilityError && !staff && user?.role === "Normal Student" && (
+                <Alert color="red" className="print-hidden">
+                    Could not check the schedule swap deadline: {swapAvailabilityError}
+                </Alert>
+            )}
 
             {staff && selectedId && (
                 <Button

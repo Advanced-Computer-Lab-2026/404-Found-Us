@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+    Accordion,
     Alert,
     Badge,
     Box,
@@ -27,6 +28,7 @@ import {
     type OpenSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { showSuccess } from "../utils/feedback.ts";
 
 const DAY_ORDER = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
 const REQUEST_WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -101,6 +103,9 @@ function OpenSwapRequestCard({
         day,
         isDayOff: !meetings.some((meeting) => meeting.day === day),
     }));
+    const daysOff = REQUEST_WEEK_DAYS.filter((day) =>
+        !meetings.some((meeting) => meeting.day === day),
+    );
 
     return (
         <Paper radius="xl" p={24} withBorder>
@@ -137,24 +142,34 @@ function OpenSwapRequestCard({
                     </Group>
                 </Box>
 
-                <Box>
-                    <Text fz={14} fw={600} mb={8}>
-                        Schedule
-                    </Text>
-                    {resolvedSlots.length === 0 ? (
-                        <Text fz={13} c="dimmed">
-                            No timetable slots are available for this schedule.
-                        </Text>
-                    ) : (
-                        <WeeklyScheduleGrid week={week} meetings={meetings} />
-                    )}
+                <Group gap={8}>
+                    <Badge variant="light" color="gray">
+                        {resolvedSlots.length} timetable slots
+                    </Badge>
+                    <Badge variant="light" color="teal">
+                        {daysOff.length > 0 ? `Days off: ${daysOff.join(", ")}` : "No weekdays off"}
+                    </Badge>
                     {unavailableSlotCount > 0 && (
-                        <Text fz={12} c="dimmed" mt={8}>
-                            Details for {unavailableSlotCount} timetable{" "}
-                            {unavailableSlotCount === 1 ? "slot are" : "slots are"} unavailable.
-                        </Text>
+                        <Badge variant="light" color="orange">
+                            {unavailableSlotCount} slot details unavailable
+                        </Badge>
                     )}
-                </Box>
+                </Group>
+
+                <Accordion variant="contained" radius="md">
+                    <Accordion.Item value={request.id}>
+                        <Accordion.Control>Preview peer timetable</Accordion.Control>
+                        <Accordion.Panel>
+                            {resolvedSlots.length === 0 ? (
+                                <Text fz={13} c="dimmed">
+                                    No timetable slots are available for this schedule.
+                                </Text>
+                            ) : (
+                                <WeeklyScheduleGrid week={week} meetings={meetings} />
+                            )}
+                        </Accordion.Panel>
+                    </Accordion.Item>
+                </Accordion>
 
                 <Group justify="flex-end">
                     <Button
@@ -170,7 +185,7 @@ function OpenSwapRequestCard({
     );
 }
 
-export function OpenSwapRequestsPage() {
+export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean } = {}) {
     const { user } = useAuth();
     const [requests, setRequests] = useState<OpenSwapRequest[] | null>(null);
     const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
@@ -220,6 +235,10 @@ export function OpenSwapRequestsPage() {
             const result = await completeScheduleSwap(request.id);
             setCompletionResult(result);
             setSelectedRequest(null);
+            showSuccess(
+                "Schedule swap completed!",
+                `You moved to Group ${result.toGroup}. Your schedule has been updated.`,
+            );
             setRequests((current) =>
                 current ? current.filter((item) => item.id !== request.id) : current,
             );
@@ -245,10 +264,12 @@ export function OpenSwapRequestsPage() {
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="Available swaps"
-                subtitle="Open requests from students with the same courses who want to join your group"
-            />
+            {!embedded && (
+                <AppHeader
+                    title="Available swaps"
+                    subtitle="Open requests from students with the same courses who want to join your group"
+                />
+            )}
 
             <Alert color="blue" variant="light">
                 Requests are shown anonymously. Only requests compatible with your processed
@@ -260,6 +281,16 @@ export function OpenSwapRequestsPage() {
                     {completionResult.message}. You moved from Group {completionResult.fromGroup} to
                     Group {completionResult.toGroup}, and the other student moved into your former
                     group.
+                    <Group mt={12}>
+                        <Button
+                            component={Link}
+                            to="/schedule"
+                            color="green"
+                            variant="filled"
+                        >
+                            View my updated schedule
+                        </Button>
+                    </Group>
                 </Alert>
             )}
 

@@ -24,6 +24,7 @@ import { type CourseOfferingSlot } from "../api/offerings";
 import { apiRequest } from "../api/client";
 import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
 import { BackNavigation } from "../components/BackNavigation.tsx";
+import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
 
 interface EligibleCourseResponse {
     courses: any[];
@@ -301,25 +302,10 @@ export default function DraftSchedulePage() {
                         <Stack gap="lg">
                             <Title order={4}>Weekly Preview</Title>
                             <Card withBorder p="xs">
-                                <Text size="xs" color="dimmed" mb="xs">
-                                    Visualization of the draft schedule
-                                </Text>
-                                {/* In a real implementation, we'd use <WeeklySchedule meetings={schedule.meetings} /> */}
-                                <div
-                                    style={{
-                                        height: 200,
-                                        background: "#f8f9fa",
-                                        borderRadius: 8,
-                                        display: "flex",
-                                        alignItems: "center",
-                                        justifyContent: "center",
-                                        border: "1px dashed #ccc",
-                                    }}
-                                >
-                                    <Text size="xs" color="dimmed">
-                                        WeeklySchedule Preview Area
-                                    </Text>
-                                </div>
+                                <WeeklyScheduleGrid
+                                    week={schedule.week}
+                                    meetings={schedule.meetings}
+                                />
                             </Card>
 
                             <Divider my="sm" />

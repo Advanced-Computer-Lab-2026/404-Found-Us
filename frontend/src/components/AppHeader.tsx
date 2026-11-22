@@ -62,22 +62,23 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle: string
             w="100%"
             className={`app-header ${scrolled ? "is-scrolled" : ""}`}
         >
-            <Box style={{ flex: 1 }}>
+            <Box style={{ flex: 1, minWidth: 0 }}>
                 <Text
-                    fz={28}
+                    component="h1"
+                    fz={{ base: 20, sm: 24 }}
                     fw={700}
-                    lh={1.2}
-                    tt="uppercase"
+                    lh={1.25}
                     style={{
-                        fontFamily: '"Avenir Next", Avenir, "Segoe UI", sans-serif',
-                        letterSpacing: "0.06em",
+                        letterSpacing: "-0.015em",
                     }}
                 >
                     {title}
                 </Text>
-                <Text fz={13} c="dimmed" lh={1.45}>
-                    {subtitle}
-                </Text>
+                {subtitle && (
+                    <Text fz={13} c="dimmed" lh={1.45} truncate>
+                        {subtitle}
+                    </Text>
+                )}
             </Box>
 
             <Menu

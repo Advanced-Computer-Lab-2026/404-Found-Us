@@ -12,21 +12,12 @@ import {
 } from "@mantine/core";
 import { IconArrowsLeftRight } from "@tabler/icons-react";
 import type { ScheduleMeeting, WeeklySchedule } from "../api/schedules.ts";
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 import { ADVISING_SCHEDULE_SLOTS } from "./advisingScheduleSlots.ts";
 import { meetingKey } from "./meetingKey.ts";
 
 // GUC teaching week: Saturday to Thursday.
 const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"] as const;
-
-// One colour per course, in the order courses first appear on the schedule.
-const COURSE_COLORS = [
-    { line: "#4f8ef0", bg: "#eef5ff", text: "#2c5fb0" },
-    { line: "#3cc479", bg: "#ebfaf1", text: "#1b774a" },
-    { line: "#f5a524", bg: "#fff6e8", text: "#9c640d" },
-    { line: "#22b8cf", bg: "#e3fafc", text: "#0c6b7a" },
-    { line: "#9775fa", bg: "#f3f0ff", text: "#5f3dc4" },
-    { line: "#f06595", bg: "#fff0f6", text: "#a61e4d" },
-];
 
 const SESSION_LABEL: Record<ScheduleMeeting["sessionType"], string> = {
     lecture: "Lecture",
@@ -44,7 +35,7 @@ function MeetingCard({
     onSelect,
 }: {
     meeting: ScheduleMeeting;
-    color: (typeof COURSE_COLORS)[number];
+    color: (typeof SCHEDULE_SESSION_STYLES)[ScheduleMeeting["sessionType"]];
     pending: boolean;
     onRequestChange?: (meeting: ScheduleMeeting) => void;
     picking: boolean;
@@ -57,24 +48,25 @@ function MeetingCard({
     const card = (
         <Box
             h="100%"
-            p={6}
+            p={4}
+            title={`${meeting.courseName}${meeting.instructor ? ` · ${meeting.instructor}` : ""}`}
             style={{
                 border: selected
                     ? "3px solid var(--mantine-color-brand-6)"
-                    : `1px solid ${color.line}`,
+                    : `1px solid ${color.border}`,
                 boxShadow: selected ? "0 0 0 4px var(--mantine-color-brand-1)" : undefined,
                 background: color.bg,
                 borderRadius: 12,
                 display: "flex",
                 flexDirection: "column",
-                gap: 5,
+                gap: 3,
                 opacity: picking && pending ? 0.45 : 1,
                 cursor: pickable ? "pointer" : picking ? "not-allowed" : undefined,
                 transition: "box-shadow 120ms ease",
             }}
         >
             <Flex justify="space-between" align="center" gap={4}>
-                <Text fz={12} fw={700} c={color.text} truncate>
+                <Text fz={11} fw={700} style={{ color: color.text }} truncate>
                     {meeting.courseCode}
                 </Text>
                 {onRequestChange && !pending && !picking && (
@@ -98,38 +90,29 @@ function MeetingCard({
                     flex: 1,
                     background: "white",
                     borderRadius: 9,
-                    padding: "6px 8px",
+                    padding: "3px 4px",
                     display: "flex",
                     flexDirection: "column",
                     alignItems: "center",
                     justifyContent: "center",
                     textAlign: "center",
-                    gap: 1,
+                    gap: 2,
                     border: pending
                         ? "1.5px dashed var(--mantine-color-orange-5)"
                         : `1px solid ${color.bg}`,
                 }}
             >
-                <Text fz={11} c="dimmed" lh={1.3} lineClamp={1} title={meeting.courseName}>
-                    {meeting.courseName}
-                </Text>
-                <Text fz={12} fw={700} lh={1.3}>
+                <Text fz={10} fw={700} lh={1.2}>
                     {label}
                 </Text>
-                <Text fz={11} c="dimmed" lh={1.3}>
-                    {meeting.location}
+                <Text fz={10} c="dimmed" lh={1.2} lineClamp={1}>
+                    {meeting.startTime}–{meeting.endTime} · {meeting.location}
                 </Text>
                 {pending ? (
                     <Text fz={10} fw={700} c="orange.8">
                         Change pending
                     </Text>
-                ) : (
-                    meeting.instructor && (
-                        <Text fz={10} c="dimmed" lh={1.3} lineClamp={1}>
-                            {meeting.instructor}
-                        </Text>
-                    )
-                )}
+                ) : null}
             </Box>
         </Box>
     );
@@ -169,10 +152,6 @@ export function StudentTimetable({
     selectedKey?: string | null;
     onSelect?: (meeting: ScheduleMeeting) => void;
 }) {
-    const codes = [...new Set(schedule.meetings.map((meeting) => meeting.courseCode))];
-    const colorOf = (code: string) =>
-        COURSE_COLORS[Math.max(codes.indexOf(code), 0) % COURSE_COLORS.length]!;
-
     const slotIndex = (meeting: ScheduleMeeting) =>
         ADVISING_SCHEDULE_SLOTS.findIndex((slot) => slot.startTime === meeting.startTime);
 
@@ -186,14 +165,13 @@ export function StudentTimetable({
             withBorder
             style={{ borderColor: "var(--mantine-color-gray-2)", overflow: "hidden" }}
         >
-            <Box p={18}>
+            <Box p={10}>
                 <ScrollArea type="auto" offsetScrollbars>
                     <Box
-                        miw={720}
                         style={{
                             display: "grid",
-                            gridTemplateColumns: "96px repeat(6, minmax(0, 1fr))",
-                            gridTemplateRows: "40px repeat(5, minmax(104px, auto))",
+                            gridTemplateColumns: "56px repeat(6, minmax(0, 1fr))",
+                            gridTemplateRows: "32px repeat(5, minmax(58px, auto))",
                             border: "1px solid var(--mantine-color-gray-2)",
                             borderRadius: 12,
                             overflow: "hidden",
@@ -211,7 +189,7 @@ export function StudentTimetable({
                                 key={day}
                                 align="center"
                                 justify="center"
-                                gap={6}
+                                gap={3}
                                 bg="gray.0"
                                 style={{
                                     borderBottom: "1px solid var(--mantine-color-gray-2)",
@@ -221,12 +199,12 @@ export function StudentTimetable({
                                             : undefined,
                                 }}
                             >
-                                <Text fz={14} fw={600}>
+                                <Text fz={11} fw={600}>
                                     {day}
                                 </Text>
                                 {!busyDays.has(day) && (
-                                    <Badge size="xs" variant="light" color="gray">
-                                        Day off
+                                    <Badge size="xs" variant="light" color="gray" title="Day off">
+                                        Off
                                     </Badge>
                                 )}
                             </Flex>
@@ -238,7 +216,7 @@ export function StudentTimetable({
                                 <Stack
                                     key={`${slot.label}-label`}
                                     gap={2}
-                                    p={10}
+                                    p={6}
                                     bg="gray.0"
                                     style={{
                                         borderRight: "1px solid var(--mantine-color-gray-2)",
@@ -247,7 +225,7 @@ export function StudentTimetable({
                                             : "1px solid var(--mantine-color-gray-1)",
                                     }}
                                 >
-                                    <Text fz={13} fw={600}>
+                                    <Text fz={11} fw={600}>
                                         {slot.label}
                                     </Text>
                                     <Text fz={11} c="dimmed">
@@ -264,7 +242,7 @@ export function StudentTimetable({
                                         <Stack
                                             key={`${slot.label}-${day}`}
                                             gap={6}
-                                            p={6}
+                                            p={3}
                                             miw={0}
                                             style={{
                                                 borderRight:
@@ -283,7 +261,7 @@ export function StudentTimetable({
                                                 <MeetingCard
                                                     key={meetingKey(meeting)}
                                                     meeting={meeting}
-                                                    color={colorOf(meeting.courseCode)}
+                                                    color={SCHEDULE_SESSION_STYLES[meeting.sessionType]}
                                                     pending={pendingKeys.has(meetingKey(meeting))}
                                                     onRequestChange={onRequestChange}
                                                     picking={picking}
