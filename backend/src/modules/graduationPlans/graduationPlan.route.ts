@@ -16,6 +16,7 @@ import {
     type PlanningContext,
 } from "./graduationPlanData.js";
 import { evaluatePlan, proposePlacements, type Placements } from "./graduationPlanner.js";
+import { notifyPlanDecided, notifyPlanSubmitted } from "./graduationNotifications.js";
 import {
     applyApprovedExitExam,
     evaluateExitExamEligibility,
@@ -440,6 +441,10 @@ function decide(outcome: PlanReviewOutcome) {
                 { _id: decided.studentId },
                 { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
             );
+            const student = await User.findById(decided.studentId, "fullName student.studentId");
+            if (student) {
+                await notifyPlanDecided(decided._id, decided.advisorId, student, outcome, note, review.reviewedAt);
+            }
 
             res.json({ id: decided._id.toString(), saved: presentSaved(decided) });
         } catch (error) {
@@ -730,6 +735,7 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
             { _id: context.student._id },
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+        await notifyPlanSubmitted(submitted._id, context.student, req.user!, submittedAt);
 
         res.json({
             student: presentStudent(context),

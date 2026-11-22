@@ -10,6 +10,7 @@ import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
 import { GraduationPlan } from "./GraduationPlan.js";
+import { Notification } from "../notifications/Notification.js";
 
 const PASSWORD = "Password123!";
 
@@ -333,5 +334,28 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
             expect(fresh.body.plan.complete).toBe(true);
             expect(fresh.body.plan.exitExam.course.courseCode).toBe("STUCK 701");
         });
+    });
+
+    it("tells the other side about every request, submission and decision", async () => {
+        const titlesFor = async (email: string) => {
+            const user = await User.findOne({ email });
+            return (await Notification.find({ userId: user!._id })).map((n) => n.title).sort();
+        };
+
+        // Coordinator: three exit-exam requests and one submitted plan.
+        expect(await titlesFor("exam.coordinator@guc.edu.eg")).toEqual([
+            "Exit-exam request",
+            "Exit-exam request",
+            "Exit-exam request",
+            "Graduation plan submitted",
+        ]);
+        // Advisor: every exit-exam decision.
+        expect(await titlesFor("exam.advisor@guc.edu.eg")).toEqual([
+            "Exit exam approved",
+            "Exit exam approved",
+            "Exit exam rejected",
+        ]);
+        const rejected = await Notification.findOne({ title: "Exit exam rejected" });
+        expect(rejected!.body).toContain("Find a term for it.");
     });
 });

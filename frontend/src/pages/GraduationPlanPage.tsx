@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useBlocker, useNavigate, useParams } from "react-router";
 import {
     Alert,
     Badge,
@@ -388,6 +388,19 @@ export function GraduationPlanPage() {
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
+
+    // Leaving with unsaved edits asks first: inside the app (sidebar, back
+    // link, browser back) and on reload or closing the tab.
+    const blocker = useBlocker(
+        ({ currentLocation, nextLocation }) =>
+            dirty && currentLocation.pathname !== nextLocation.pathname,
+    );
+    useEffect(() => {
+        if (!dirty) return;
+        const warn = (event: BeforeUnloadEvent) => event.preventDefault();
+        window.addEventListener("beforeunload", warn);
+        return () => window.removeEventListener("beforeunload", warn);
+    }, [dirty]);
     const [saved, setSaved] = useState<SavedPlan | null>(null);
     const [confirming, setConfirming] = useState<"delete" | "submit" | null>(null);
     // Req 113: the Coordinator's decision being written, and its response note.
@@ -605,6 +618,26 @@ export function GraduationPlanPage() {
 
     // Anything past a draft (submitted, and later decided) is read-only.
     const readOnly = viewingSubmitted || (saved !== null && saved.status !== "draft");
+
+    // A course covered by an approved exit exam counts as placed (Req 107).
+    const coveredCourses = data?.plan.exitExam ? 1 : 0;
+    const coveredHours = data?.plan.exitExam?.course.creditHours ?? 0;
+
+    // Why Submit is disabled, in words next to it rather than a hover hint.
+    const submitBlocker = (() => {
+        const current = data?.plan;
+        if (!current || readOnly || current.complete) return null;
+        if (current.violations.length > 0) {
+            const n = current.violations.length;
+            return `Fix ${n} problem${n === 1 ? "" : "s"} below before submitting.`;
+        }
+        const n = current.unassigned.length;
+        const waiting =
+            exitExamRequest?.status === "pending"
+                ? ` The exit exam for ${exitExamRequest.courseCode} awaits the coordinator.`
+                : "";
+        return `${n} failed course${n === 1 ? " is" : "s are"} still unassigned.${waiting}`;
+    })();
     const plan = data?.plan;
     const student = data?.student;
     const backTo = viewingSubmitted
@@ -686,15 +719,22 @@ export function GraduationPlanPage() {
                                         Failed courses placed
                                     </Text>
                                     <Text fz={22} fw={700}>
-                                        {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
+                                        {plan.summary.assignedCourses + coveredCourses} /{" "}
+                                        {plan.summary.remainingCourses}
                                     </Text>
+                                    {plan.exitExam && (
+                                        <Text fz={13} c="dimmed">
+                                            incl. {plan.exitExam.course.courseCode} by exit exam
+                                        </Text>
+                                    )}
                                 </Box>
                                 <Box>
                                     <Text fz={14} c="dimmed">
-                                        Credit hours
+                                        Failed-course hours placed
                                     </Text>
                                     <Text fz={22} fw={700}>
-                                        {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
+                                        {plan.summary.assignedCredits + coveredHours} /{" "}
+                                        {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
                                 <Box>
@@ -775,11 +815,6 @@ export function GraduationPlanPage() {
                                         color="brand"
                                         leftSection={<IconSend size={18} />}
                                         disabled={busy || !plan.complete}
-                                        title={
-                                            plan.complete
-                                                ? undefined
-                                                : "Assign every failed course to a valid term (or get an approved exit exam) first"
-                                        }
                                         onClick={() => setConfirming("submit")}
                                     >
                                         Submit plan
@@ -809,6 +844,11 @@ export function GraduationPlanPage() {
                                 </Group>
                             )}
                         </Group>
+                        {submitBlocker && (
+                            <Text fz={14} c="orange.8" ta="right" mt={8}>
+                                {submitBlocker}
+                            </Text>
+                        )}
                     </Paper>
 
                     {/* For the Advisor who submitted it; the Coordinator has Accept and Reject instead. */}
@@ -1066,6 +1106,30 @@ export function GraduationPlanPage() {
                             onClick={handleDecide}
                         >
                             {deciding === "accept" ? "Accept plan" : "Reject plan"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={blocker.state === "blocked"}
+                onClose={() => blocker.reset?.()}
+                title="Leave without saving?"
+                centered
+                radius="lg"
+                size="sm"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={20}>
+                    <Text fz={15}>
+                        Your changes to this plan are not saved. If you leave now they are lost.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => blocker.reset?.()}>
+                            Stay
+                        </Button>
+                        <Button color="red" onClick={() => blocker.proceed?.()}>
+                            Leave without saving
                         </Button>
                     </Group>
                 </Stack>

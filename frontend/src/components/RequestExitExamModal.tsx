@@ -133,12 +133,6 @@ export function RequestExitExamModal({
                             </Stack>
                         )}
 
-                        {selected?.course && (
-                            <Alert color="orange" radius="md" title={`${selected.course.courseCode} · ${selected.course.courseName}`}>
-                                {selected.reason}
-                            </Alert>
-                        )}
-
                         <Textarea
                             label="Why can this course not be placed?"
                             description="Explain the offering, prerequisite or credit-limit problem. At least 10 characters."

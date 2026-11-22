@@ -9,6 +9,7 @@ import {
     PlanningRefusal,
     loadPlanningContext,
 } from "./graduationPlanData.js";
+import { notifyExitExamDecided, notifyExitExamRequested } from "./graduationNotifications.js";
 import {
     courseIdFor,
     evaluateExitExamEligibility,
@@ -201,6 +202,7 @@ exitExamRouter.post("/students/:studentId", requireAuth, async (req, res, next) 
             { _id: context.student._id },
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+        await notifyExitExamRequested(created._id, context.student, req.user, eligibility.course.courseCode);
 
         res.status(201).json(present(await populatedRequest(created._id)));
     } catch (error) {
@@ -372,6 +374,17 @@ exitExamRouter.post("/:requestId/decision", requireAuth, async (req, res, next) 
             { _id: updated.studentId },
             { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+        const student = await User.findById(updated.studentId, "fullName student.studentId");
+        if (student) {
+            await notifyExitExamDecided(
+                updated._id,
+                updated.advisorId,
+                student,
+                updated.courseCode,
+                decision,
+                responseNote,
+            );
+        }
         res.json(present(await populatedRequest(updated._id)));
     } catch (error) {
         next(error);

@@ -10,6 +10,7 @@ import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
 import { GraduationPlan } from "./GraduationPlan.js";
+import { Notification } from "../notifications/Notification.js";
 
 const PASSWORD = "Password123!";
 const STUDENT_ID = "61-77001";
@@ -752,6 +753,25 @@ describe("Graduation plans (Req 103)", () => {
             expect((await advisor.post(`${base}/submit`).send({ placements })).body.error).toBe(
                 "This plan has already been accepted.",
             );
+        });
+
+        it("notifies the Coordinator of submissions and the Advisor of decisions", async () => {
+            const titlesFor = async (email: string) => {
+                const user = await User.findOne({ email });
+                return (await Notification.find({ userId: user!._id })).map((n) => n.title).sort();
+            };
+            // READY_ID was submitted twice (before and after its rejection).
+            expect(await titlesFor("plan.coordinator@guc.edu.eg")).toEqual([
+                "Graduation plan submitted",
+                "Graduation plan submitted",
+            ]);
+            expect(await titlesFor("plan.advisor@guc.edu.eg")).toEqual([
+                "Graduation plan accepted",
+                "Graduation plan returned",
+            ]);
+            expect(await titlesFor("plan.advisor2@guc.edu.eg")).toEqual(["Graduation plan accepted"]);
+            const returned = await Notification.findOne({ title: "Graduation plan returned" });
+            expect(returned!.body).toContain("Move DMET 801 to Spring.");
         });
     });
 });
