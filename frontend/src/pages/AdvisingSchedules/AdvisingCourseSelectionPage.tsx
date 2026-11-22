@@ -54,6 +54,7 @@ import { BachelorAccompanyingCourses } from "../../components/BachelorAccompanyi
 import { WithdrawExtraHoursButton } from "../../components/WithdrawExtraHoursButton.tsx";
 import "../advisingWorkspace.css";
 import "./courseSelection.css";
+import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import {
     getExtraHoursOptions,
@@ -716,6 +717,10 @@ const backTo =
 
     return (
         <Stack gap={24} className="course-selection-page course-selection-reference">
+            <AppHeader
+                title="Advising Schedule"
+                subtitle="Select courses and timetable sessions for the advising student"
+            />
             <Modal
     opened={blocker.state === "blocked"}
     onClose={() => {

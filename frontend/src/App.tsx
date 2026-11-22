@@ -19,6 +19,8 @@ import { TranscriptPage } from "./pages/TranscriptPage.tsx";
 import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
 import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
 import { SubmittedGraduationPlansPage } from "./pages/SubmittedGraduationPlansPage.tsx";
+import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
+import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
 import { TermManagementPage } from "./pages/TermManagementPage.tsx";
 import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
 import { SwapSchedulePage } from "./pages/SwapSchedulePage.tsx";
@@ -43,7 +45,6 @@ import { FinancialRecordsPage } from "./pages/FinancialRecordsPage.tsx";
 import { BachelorTopicsPage } from "./pages/BachelorTopicsPage.tsx";
 import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
 import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
-import { AdvisingScheduleReviewPage } from "./pages/AdvisingSchedules/AdvisingScheduleReviewPage.tsx";
 import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
 import { ScheduleHistoryPage, StudentScheduleHistoryPage } from "./pages/ScheduleHistoryPage.tsx";
 export function App() {
@@ -65,6 +66,7 @@ export function App() {
                     <Route path="/advising-students" element={<AdvisingStudentsPage />} />
                     <Route path="/course-offerings" element={<CourseOfferingsPage />} />
                     <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
+                    <Route path="/course-offerings/:id/edit" element={<CreateOfferingPage />} />
                     <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
                     <Route path="/academicterm" element={<TermManagementPage />} />
                     <Route path="/user-management" element={<UserManagement />} />
@@ -95,6 +97,12 @@ export function App() {
                     />
                     {/* Req 114: an advising student's accepted graduation plan */}
                     <Route path="/my-graduation-plan" element={<GraduationPlanPage own />} />
+                    {/* Req 108-109: exit-exam requests (pages by Heba) */}
+                    <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
+                    <Route
+                        path="/exit-exam-requests/:requestId"
+                        element={<ExitExamRequestReviewPage />}
+                    />
                     <Route
                         path="/advising-students/:studentId/graduation-plan"
                         element={<GraduationPlanPage />}
@@ -155,10 +163,6 @@ export function App() {
                     <Route
                         path="/advising-students/:studentId/advising-schedule/slots"
                         element={<AdvisingSlotSelectionPage />}
-                    />
-                    <Route
-                        path="/advising-students/:studentId/advising-schedule/review"
-                        element={<AdvisingScheduleReviewPage />}
                     />
                 </Route>
 

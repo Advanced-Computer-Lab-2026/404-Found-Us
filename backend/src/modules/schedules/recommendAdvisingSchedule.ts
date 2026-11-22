@@ -32,6 +32,8 @@ export interface RecommendationRecord {
 export interface RecommendationSlot {
     type: "Lecture" | "Tutorial" | "Lab";
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -153,6 +155,8 @@ function toMeeting(
         courseName: course.courseName,
         sessionType: SESSION_TYPE[slot.type],
         groupNumber: sectionNumber(slot.groupNumber),
+        lectureGroupNumber: slot.lectureGroupNumber ?? sectionNumber(slot.groupNumber),
+        ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
         day: slot.day,
         startTime: slot.startTime,
         endTime: slot.endTime,
@@ -359,15 +363,15 @@ export function listAdvisingCourseOptions(input: {
         .filter((course) => !passed.has(course.courseCode) && !current.has(course.courseCode))
         .map((course) => {
             const offering = offeringByCourse.get(course.id);
-            const sessions = offering
-                ? meetingsForOffering(course, offering.slots).meetings
-                : [];
+            const sessions = offering ? meetingsForOffering(course, offering.slots).meetings : [];
             return {
                 courseCode: course.courseCode,
                 courseName: course.courseName,
                 creditHours: course.creditHours,
                 recommendedSemester: course.recommendedSemester,
-                priority: failed.has(course.courseCode) ? ("failed" as const) : ("not_taken" as const),
+                priority: failed.has(course.courseCode)
+                    ? ("failed" as const)
+                    : ("not_taken" as const),
                 missingPrerequisites: course.prerequisites.filter((code) => !passed.has(code)),
                 hasOffering: Boolean(offering) && sessions.length > 0,
                 sessions,

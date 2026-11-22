@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     CourseOfferingSlotSchema,
+    OfferingGroupSchema,
     OFFERING_TIME_RANGES,
 } from "./offering.schema.js";
 
@@ -37,9 +38,7 @@ describe("CourseOfferingSlotSchema", () => {
 
         expect(result.success).toBe(false);
         if (!result.success) {
-            expect(result.error.issues[0]?.message).toContain(
-                "Slot time must be one of",
-            );
+            expect(result.error.issues[0]?.message).toContain("Slot time must be one of");
         }
     });
 
@@ -49,6 +48,34 @@ describe("CourseOfferingSlotSchema", () => {
                 ...validSlot,
                 startTime: "08:15",
                 endTime: "11:30",
+            }).success,
+        ).toBe(false);
+    });
+});
+
+describe("OfferingGroupSchema", () => {
+    const tutorial = (tutorialNumber: number) => ({
+        tutorialNumber,
+        tutorialSlots: [],
+        labSlots: [],
+    });
+
+    it("accepts a lecture group with eight tutorials", () => {
+        expect(
+            OfferingGroupSchema.safeParse({
+                groupNumber: 1,
+                lectureSlots: [],
+                tutorials: Array.from({ length: 8 }, (_, index) => tutorial(index + 1)),
+            }).success,
+        ).toBe(true);
+    });
+
+    it("rejects a ninth tutorial in one lecture group", () => {
+        expect(
+            OfferingGroupSchema.safeParse({
+                groupNumber: 1,
+                lectureSlots: [],
+                tutorials: Array.from({ length: 9 }, (_, index) => tutorial(index + 1)),
             }).success,
         ).toBe(false);
     });

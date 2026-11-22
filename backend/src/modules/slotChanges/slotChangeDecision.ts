@@ -2,6 +2,7 @@ import mongoose, { type ClientSession, type Types } from "mongoose";
 import { Course } from "../courses/Course.js";
 import {
     CourseOffering,
+    sessionsForTutorial,
     type CourseOfferingDocument,
     type ICourseOfferingSlot,
 } from "../offerings/CourseOffering.js";
@@ -44,6 +45,8 @@ export interface SlotClash {
 export interface SlotOption {
     slotId: string;
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -122,6 +125,8 @@ export function toMeeting(base: IScheduleMeeting, slot: ICourseOfferingSlot): IS
         sessionType: base.sessionType,
         ...(base.instructor ? { instructor: base.instructor } : {}),
         groupNumber: sectionNumber(slot.groupNumber),
+        lectureGroupNumber: slot.lectureGroupNumber ?? sectionNumber(slot.groupNumber),
+        ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
         day: slot.day as WeekDay,
         startTime: slot.startTime,
         endTime: slot.endTime,
@@ -162,6 +167,8 @@ function describeSlot(
     return {
         slotId: slot.id.toString(),
         groupNumber: slot.groupNumber,
+        lectureGroupNumber: slot.lectureGroupNumber,
+        tutorialNumber: slot.tutorialNumber,
         day: slot.day,
         startTime: slot.startTime,
         endTime: slot.endTime,
@@ -319,42 +326,58 @@ export async function approveSlotChange(input: {
                 );
             }
 
-            // Take the seat only if it is still free, and give back the old one.
+            // Tutorial/lab changes move the complete tutorial package, including
+            // its parent shared lecture. Lecture-only changes remain one session.
             const freed = slots.find((slot) => isCurrentSlot(slot, request.currentSlot));
-            const seatUpdate = await CourseOffering.updateOne(
-                {
-                    _id: offering._id,
-                    slots: {
-                        $elemMatch: {
-                            id: replacementId,
-                            maxCapacity: replacement.maxCapacity,
-                            assignedCount: { $lt: replacement.maxCapacity },
-                        },
-                    },
-                },
-                {
-                    $inc: {
-                        "slots.$[taken].assignedCount": 1,
-                        ...(freed ? { "slots.$[freed].assignedCount": -1 } : {}),
-                    },
-                },
-                {
-                    arrayFilters: [
-                        { "taken.id": replacementId },
-                        ...(freed
-                            ? [{ "freed.id": freed.id, "freed.assignedCount": { $gt: 0 } }]
-                            : []),
-                    ],
-                    session,
-                },
-            );
-            if (seatUpdate.modifiedCount === 0) {
-                throw new SlotChangeRefusal(409, "That slot has no seats left");
+            let meetings: IScheduleMeeting[];
+            const oldTutorialNumber = base.tutorialNumber ?? freed?.tutorialNumber;
+            if (replacement.tutorialNumber && oldTutorialNumber) {
+                const oldPackage = sessionsForTutorial(offering, oldTutorialNumber);
+                const newPackage = sessionsForTutorial(offering, replacement.tutorialNumber);
+                const unrelated = schedule.meetings.filter(
+                    (meeting) => meeting.courseCode !== base.courseCode,
+                );
+                for (const slot of newPackage) {
+                    if (slot.assignedCount >= slot.maxCapacity) {
+                        throw new SlotChangeRefusal(409, `${slot.type} session has no seats left`);
+                    }
+                    const candidate = toMeeting(base, slot);
+                    if (clashesWith(unrelated, candidate).length > 0) {
+                        throw new SlotChangeRefusal(
+                            409,
+                            "The replacement tutorial package clashes with the schedule",
+                        );
+                    }
+                }
+                for (const slot of oldPackage) {
+                    if (slot.assignedCount <= 0) {
+                        throw new SlotChangeRefusal(
+                            409,
+                            "The current tutorial reservation is inconsistent",
+                        );
+                    }
+                    slot.assignedCount -= 1;
+                }
+                for (const slot of newPackage) slot.assignedCount += 1;
+                meetings = [...unrelated, ...newPackage.map((slot) => toMeeting(base, slot))];
+            } else {
+                if (replacement.assignedCount >= replacement.maxCapacity) {
+                    throw new SlotChangeRefusal(409, "That slot has no seats left");
+                }
+                if (freed && freed.assignedCount <= 0) {
+                    throw new SlotChangeRefusal(
+                        409,
+                        "The current slot reservation is inconsistent",
+                    );
+                }
+                replacement.assignedCount += 1;
+                if (freed) freed.assignedCount -= 1;
+                meetings = schedule.meetings.map((meeting, position) =>
+                    position === index ? nextMeeting : meeting,
+                );
             }
+            await offering.save({ session });
 
-            const meetings: IScheduleMeeting[] = schedule.meetings.map((meeting, position) =>
-                position === index ? nextMeeting : meeting,
-            );
             schedule.meetings = meetings as IStudentSchedule["meetings"];
             schedule.blockingIssues = computeBlockingIssues(schedule);
             await schedule.save({ session });
@@ -369,6 +392,8 @@ export async function approveSlotChange(input: {
                             ...(input.message ? { message: input.message } : {}),
                             replacementSlot: {
                                 groupNumber: nextMeeting.groupNumber,
+                                lectureGroupNumber: nextMeeting.lectureGroupNumber,
+                                tutorialNumber: nextMeeting.tutorialNumber,
                                 day: nextMeeting.day,
                                 startTime: nextMeeting.startTime,
                                 endTime: nextMeeting.endTime,

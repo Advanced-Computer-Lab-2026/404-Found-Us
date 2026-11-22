@@ -382,6 +382,25 @@ async function main(): Promise<void> {
                     advisingReasons: ["Failed courses"],
                 },
             },
+            // Only failed DMET 703, which no plan term offers once the Summer
+            // and Winter offerings are published without it: an exit-exam
+            // candidate (Req 108).
+            {
+                email: "advising13@student.guc.edu.eg",
+                fullName: "Nadine Ashraf Kamel",
+                role: "Advising Student",
+                student: {
+                    studentId: "61-09313",
+                    studentType: "Advising",
+                    major: "DMET",
+                    currentSemester: 8,
+                    academicStanding: "Good Academic Standing",
+                    gpa: 2.4,
+                    ...assignedTo(advisor1),
+                    workflow: { status: "Not Started" },
+                    advisingReasons: ["Failed courses"],
+                },
+            },
         ];
 
         const advisingStudents: UserDocument[] = [];
@@ -403,7 +422,9 @@ async function main(): Promise<void> {
             advising10,
             advising11,
             advising12,
+            advising13,
         ] = advisingStudents as [
+            UserDocument,
             UserDocument,
             UserDocument,
             UserDocument,
@@ -562,6 +583,7 @@ async function main(): Promise<void> {
                 advising10._id,
                 advising11._id,
                 advising12._id,
+                advising13._id,
             ],
             termId,
         );
@@ -622,6 +644,10 @@ async function main(): Promise<void> {
             {
                 student: advising12,
                 failed: ["CSEN 701"],
+            },
+            {
+                student: advising13,
+                failed: ["DMET 703"],
             },
             {
                 student: advising9,

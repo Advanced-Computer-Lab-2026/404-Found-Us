@@ -5,6 +5,8 @@ export type SlotChangeStatus = "pending" | "approved" | "rejected" | "withdrawn"
 
 export interface SlotChangeSlot {
     groupNumber: number;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -69,7 +71,10 @@ export const SLOT_CHANGE_STATUS_BADGES: Record<SlotChangeStatus, { color: string
     };
 
 export function formatSlot(slot: SlotChangeSlot): string {
-    return `${slot.day} ${slot.startTime}-${slot.endTime} · Group ${slot.groupNumber} · ${slot.location}`;
+    const section = slot.tutorialNumber
+        ? `Tutorial ${slot.tutorialNumber} · Lecture Group ${slot.lectureGroupNumber}`
+        : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`;
+    return `${slot.day} ${slot.startTime}-${slot.endTime} · ${section} · ${slot.location}`;
 }
 
 export function requestSlotChange(input: SlotChangeInput): Promise<{ request: SlotChangeRequest }> {
@@ -111,6 +116,8 @@ export interface SlotClash {
 export interface SlotOption {
     slotId: string;
     groupNumber: string;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;

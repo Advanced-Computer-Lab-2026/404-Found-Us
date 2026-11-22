@@ -407,6 +407,24 @@ function ScheduleResult({
         };
     }, [studentId, user?.id, user?.role]);
 
+    // Staff viewing a student: is it a normal student? Their page shows only the schedule,
+    // with no advising cards, recommendations or "Create schedule".
+    const [isNormalStudent, setIsNormalStudent] = useState(false);
+    useEffect(() => {
+        if (!studentId || user?.role !== "Coordinator") return;
+        let cancelled = false;
+        getStudentById(studentId)
+            .then((student) => {
+                if (!cancelled) setIsNormalStudent(student.studentType === "Normal");
+            })
+            .catch(() => {
+                // Unknown type: keep the advising view, as before.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [studentId, user?.role]);
+
     // Registered courses and credit hours are only exposed for the signed-in
     // student's own schedule, so staff viewing a student skip this call.
     useEffect(() => {
@@ -474,7 +492,7 @@ function ScheduleResult({
     if (unavailable) {
         return (
             <Stack gap={24}>
-                {showMandatoryCourses && studentId && (
+                {showMandatoryCourses && studentId && !isNormalStudent && (
                     <MandatoryCoursesCard studentId={studentId} layout="table" />
                 )}
 
@@ -493,7 +511,7 @@ function ScheduleResult({
                             </Alert>
                         )}
 
-                        {canCreate && (
+                        {canCreate && !isNormalStudent && (
                             <Button mt={8} loading={creating} onClick={() => void handleCreate()}>
                                 Create schedule
                             </Button>
@@ -501,7 +519,7 @@ function ScheduleResult({
                     </Stack>
                 </Paper>
 
-                {studentId && canCreate && (
+                {studentId && canCreate && !isNormalStudent && (
                     <ScheduleRecommendations
                         studentId={studentId}
                         scheduledCodes={[]}
@@ -534,6 +552,10 @@ function ScheduleResult({
             </Center>
         );
     }
+
+    // Mandatory courses and credit hours exist only for advising schedules; a
+    // Coordinator viewing a normal student's standard schedule sees just the schedule.
+    const showAdvisingCards = showMandatoryCourses && schedule.kind === "advising";
 
     /*
      * Preferences are only relevant while an Advisor/Coordinator is
@@ -711,7 +733,7 @@ function ScheduleResult({
                     <Grid.Col span={{ base: 12, lg: 9 }}>
                         <Box id="printable-schedule">
                             <Stack gap={24}>
-                                {showMandatoryCourses && studentId && (
+                                {showAdvisingCards && studentId && (
                                     <MandatoryCoursesCard studentId={studentId} layout="table" />
                                 )}
 
@@ -726,7 +748,7 @@ function ScheduleResult({
 
                     <Grid.Col span={{ base: 12, lg: 3 }}>
                         <Stack gap={24}>
-                            {showMandatoryCourses && <CreditHoursCard />}
+                            {showAdvisingCards && <CreditHoursCard />}
 
                             <StudentPreferencesPanel studentId={studentId} />
                         </Stack>
@@ -740,10 +762,10 @@ function ScheduleResult({
                  */
                 <Box id="printable-schedule">
                     <Stack gap={24}>
-                        {studentId && (
+                        {studentId && showAdvisingCards && (
                             <Grid align="stretch">
                                 <Grid.Col span={{ base: 12, lg: 9 }}>
-                                    {showMandatoryCourses && studentId && (
+                                    {showAdvisingCards && studentId && (
                                         <MandatoryCoursesCard
                                             studentId={studentId}
                                             layout="table"
@@ -751,7 +773,7 @@ function ScheduleResult({
                                     )}
                                 </Grid.Col>
 
-                                {showMandatoryCourses && (
+                                {showAdvisingCards && (
                                     <Grid.Col span={{ base: 12, lg: 3 }}>
                                         <CreditHoursCard />
                                     </Grid.Col>

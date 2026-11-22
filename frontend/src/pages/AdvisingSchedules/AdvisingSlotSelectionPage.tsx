@@ -16,9 +16,10 @@ import {
     Title,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconAlertCircle, IconArrowRight, IconRefresh, IconSearch } from "@tabler/icons-react";
+import { IconAlertCircle, IconRefresh, IconSearch, IconSend } from "@tabler/icons-react";
 import { AdvisingInteractiveCalendar } from "../../components/AdvisingInteractiveCalendar.tsx";
 import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingScheduleWorkflowHeader.tsx";
+import { AppHeader } from "../../components/AppHeader.tsx";
 import { AdvisingSlotSelectionGuide } from "../../components/AdvisingSlotSelectionGuide.tsx";
 import { StudentPreferencesPanel } from "../../components/StudentPreferencesPanel.tsx";
 import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
@@ -27,11 +28,15 @@ import {
     changeAdvisingSlot,
     getAdvisingCourseSlots,
     getAdvisingScheduleDetails,
+    markAdvisingScheduleReadyForReview,
     removeAdvisingSlot,
     type AdvisingCourseSlots,
     type AdvisingOfferingSlot,
     type AdvisingScheduleDetails,
+    type AdvisingValidationIssue,
+    validateAdvisingSchedule,
 } from "../../api/advisingSchedules.ts";
+import { ApiError } from "../../api/client.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
 
@@ -51,6 +56,8 @@ export function AdvisingSlotSelectionPage() {
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
     const [success, setSuccess] = useState<string | null>(null);
+    const [validationIssues, setValidationIssues] = useState<AdvisingValidationIssue[]>([]);
+    const [sending, setSending] = useState(false);
     const [focused, setFocused] = useState<string | null>(null);
     const [changing, setChanging] = useState<string | null>(null);
     const [removeSlotOpen, setRemoveSlotOpen] = useState(false);
@@ -84,7 +91,7 @@ export function AdvisingSlotSelectionPage() {
                     ...details.schedule.mandatoryCourses,
                     ...details.schedule.additionalCourses,
                 ];
-                const entries = await Promise.all(
+                const slotResults = await Promise.allSettled(
                     courses.map(
                         async (course) =>
                             [
@@ -92,6 +99,15 @@ export function AdvisingSlotSelectionPage() {
                                 await getAdvisingCourseSlots(studentId, term._id, course.course),
                             ] as const,
                     ),
+                );
+                const unexpectedFailure = slotResults.find(
+                    (result) =>
+                        result.status === "rejected" &&
+                        !(result.reason instanceof ApiError && result.reason.status === 404),
+                );
+                if (unexpectedFailure?.status === "rejected") throw unexpectedFailure.reason;
+                const entries = slotResults.flatMap((result) =>
+                    result.status === "fulfilled" ? [result.value] : [],
                 );
                 if (!cancelled) {
                     setData({ ...details, student, termName: term.name });
@@ -121,6 +137,34 @@ export function AdvisingSlotSelectionPage() {
         () => courses.find((course) => id(course.course) === focused) ?? null,
         [courses, focused],
     );
+    const validationDisplay = useMemo(() => {
+        const selectedCourseIds = new Set(courses.map((course) => id(course.course)));
+        const byCourse = new Map<string, AdvisingValidationIssue[]>();
+        const global: AdvisingValidationIssue[] = [];
+
+        for (const issue of validationIssues) {
+            const affectedCourseIds = new Set(issue.relatedCourseIds ?? []);
+            if (issue.courseId) affectedCourseIds.add(issue.courseId);
+            if (issue.slotId) {
+                const selectedSlot = data?.schedule.selectedSlots.find(
+                    (entry) => id(entry.slotId) === id(issue.slotId),
+                );
+                if (selectedSlot) affectedCourseIds.add(id(selectedSlot.course));
+            }
+
+            let displayed = false;
+            for (const courseId of affectedCourseIds) {
+                if (!selectedCourseIds.has(courseId)) continue;
+                const courseIssues = byCourse.get(courseId) ?? [];
+                courseIssues.push(issue);
+                byCourse.set(courseId, courseIssues);
+                displayed = true;
+            }
+            if (!displayed) global.push(issue);
+        }
+
+        return { byCourse, global };
+    }, [courses, data?.schedule.selectedSlots, validationIssues]);
     const requiredSessionsLabel = (courseId: string) => {
         const course = catalogue[courseId]?.course;
         if (!course) return "Session requirements unavailable";
@@ -153,6 +197,7 @@ export function AdvisingSlotSelectionPage() {
         setBusy(true);
         setMessage(null);
         setSuccess(null);
+        setValidationIssues([]);
         try {
             const schedule = await removeAdvisingSlot(
                 data.student.studentId,
@@ -177,6 +222,7 @@ export function AdvisingSlotSelectionPage() {
         setBusy(true);
         setMessage(null);
         setSuccess(null);
+        setValidationIssues([]);
         try {
             const source = catalogue[id(selected.course)];
             const payload = {
@@ -204,6 +250,8 @@ export function AdvisingSlotSelectionPage() {
         if (!data || !changing || busy) return;
         setBusy(true);
         setMessage(null);
+        setSuccess(null);
+        setValidationIssues([]);
         try {
             const courseId = data.schedule.selectedSlots.find(
                 (item) => id(item.slotId) === changing,
@@ -226,8 +274,41 @@ export function AdvisingSlotSelectionPage() {
             setBusy(false);
         }
     }
+    async function sendToStudentForReview() {
+        if (!data || sending || busy) return;
+        setSending(true);
+        setMessage(null);
+        setSuccess(null);
+        setValidationIssues([]);
+        try {
+            const validation = await validateAdvisingSchedule(
+                data.student.studentId,
+                data.schedule.termId,
+            );
+            setValidationIssues(validation.issues);
+            if (!validation.valid) {
+                setQuery("");
+                return;
+            }
+
+            await markAdvisingScheduleReadyForReview(data.student.studentId, data.schedule.termId);
+            navigate(`/advising-students/${encodeURIComponent(data.student.studentId)}`);
+        } catch (reason) {
+            setMessage(
+                reason instanceof Error
+                    ? reason.message
+                    : "Unable to send the schedule to the student for review.",
+            );
+        } finally {
+            setSending(false);
+        }
+    }
     return (
         <Stack gap="md" style={{ maxWidth: "100%" }}>
+            <AppHeader
+                title="Advising Schedule"
+                subtitle="Select courses and timetable sessions for the advising student"
+            />
             {loading && !data ? (
                 <Group justify="center" py={80}>
                     <Loader />
@@ -316,6 +397,9 @@ export function AdvisingSlotSelectionPage() {
                                         busy={busy}
                                         loading={busy || loading}
                                         message={message}
+                                        validationMessages={validationDisplay.global.map(
+                                            (issue) => issue.message,
+                                        )}
                                         successMessage={success}
                                     />
                                 </Box>
@@ -371,6 +455,14 @@ export function AdvisingSlotSelectionPage() {
                                                 )
                                                 .map((course) => {
                                                     const courseId = id(course.course);
+                                                    const mandatory =
+                                                        data.schedule.mandatoryCourses.some(
+                                                            (entry) =>
+                                                                id(entry.course) === courseId,
+                                                        );
+                                                    const courseIssues =
+                                                        validationDisplay.byCourse.get(courseId) ??
+                                                        [];
                                                     const color = advisingScheduleColor(
                                                         course.courseCode || courseId,
                                                         courses.map(
@@ -383,7 +475,7 @@ export function AdvisingSlotSelectionPage() {
                                                             key={courseId}
                                                             style={{
                                                                 padding: 10,
-                                                                border: `${focused === courseId ? 2 : 1}px solid ${focused === courseId ? color.border : "var(--mantine-color-gray-3)"}`,
+                                                                border: `${courseIssues.length > 0 || focused === courseId ? 2 : 1}px solid ${courseIssues.length > 0 ? "var(--mantine-color-red-5)" : focused === courseId ? color.border : "var(--mantine-color-gray-3)"}`,
                                                                 borderRadius: 10,
                                                                 background:
                                                                     focused === courseId
@@ -438,9 +530,35 @@ export function AdvisingSlotSelectionPage() {
                                                                         >
                                                                             {course.courseCode}
                                                                         </Text>
-                                                                        <Text size="xs" c="dimmed">
-                                                                            {course.creditHours} hr
-                                                                        </Text>
+                                                                        <Group
+                                                                            gap={4}
+                                                                            wrap="nowrap"
+                                                                        >
+                                                                            <Badge
+                                                                                size="xs"
+                                                                                variant="light"
+                                                                                color={
+                                                                                    mandatory
+                                                                                        ? "orange"
+                                                                                        : "blue"
+                                                                                }
+                                                                            >
+                                                                                {mandatory
+                                                                                    ? "Mandatory"
+                                                                                    : "Additional"}
+                                                                            </Badge>
+                                                                            <Text
+                                                                                size="xs"
+                                                                                c="dimmed"
+                                                                                style={{
+                                                                                    whiteSpace:
+                                                                                        "nowrap",
+                                                                                }}
+                                                                            >
+                                                                                {course.creditHours}{" "}
+                                                                                hr
+                                                                            </Text>
+                                                                        </Group>
                                                                     </Group>
                                                                     <Text size="xs" lineClamp={2}>
                                                                         {course.courseName}
@@ -454,6 +572,19 @@ export function AdvisingSlotSelectionPage() {
                                                                             courseId,
                                                                         )}
                                                                     </Text>
+                                                                    {courseIssues.map(
+                                                                        (issue, index) => (
+                                                                            <Text
+                                                                                key={`${issue.code}-${issue.slotId ?? "course"}-${index}`}
+                                                                                size="xs"
+                                                                                c="red.8"
+                                                                                fw={650}
+                                                                                mt={4}
+                                                                            >
+                                                                                {issue.message}
+                                                                            </Text>
+                                                                        ),
+                                                                    )}
                                                                 </Box>
                                                             </Group>
                                                         </Box>
@@ -500,12 +631,12 @@ export function AdvisingSlotSelectionPage() {
                             >
                                 <Button
                                     color="brand"
-                                    rightSection={<IconArrowRight size={16} />}
-                                    onClick={() =>
-                                        navigate(`${workflowBase}/review${workflowQuery}`)
-                                    }
+                                    leftSection={<IconSend size={16} />}
+                                    loading={sending}
+                                    disabled={busy}
+                                    onClick={() => void sendToStudentForReview()}
                                 >
-                                    Continue to review
+                                    Send to Student for Review
                                 </Button>
                             </Group>
                         </Paper>

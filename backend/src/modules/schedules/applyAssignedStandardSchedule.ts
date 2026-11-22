@@ -3,6 +3,12 @@ import type { UserDocument } from "../users/User.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import type { IScheduleMeeting, StudentScheduleDocument } from "./StudentSchedule.js";
 
+// A template that no longer matches its offerings is a data conflict (409), not a server
+// bug, so errorHandler passes the message through and the page can show it.
+function templateConflict(message: string): Error & { status: number } {
+    return Object.assign(new Error(message), { status: 409 });
+}
+
 export async function applyAssignedStandardSchedule(
     schedule: StudentScheduleDocument,
     student: UserDocument,
@@ -35,7 +41,7 @@ export async function applyAssignedStandardSchedule(
     });
 
     if (!template) {
-        throw new Error(
+        throw templateConflict(
             "No published standard schedule matches the student's assignment and active term",
         );
     }
@@ -59,6 +65,8 @@ export async function applyAssignedStandardSchedule(
                 id: unknown;
                 type: "Lecture" | "Tutorial" | "Lab";
                 groupNumber: string;
+                lectureGroupNumber?: number;
+                tutorialNumber?: number;
                 day: IScheduleMeeting["day"];
                 startTime: string;
                 endTime: string;
@@ -67,7 +75,7 @@ export async function applyAssignedStandardSchedule(
         } | null;
 
         if (!offering?.course) {
-            throw new Error("An allocated slot references a missing course offering");
+            throw templateConflict("An allocated slot references a missing course offering");
         }
 
         const slot = offering.slots.find(
@@ -75,7 +83,9 @@ export async function applyAssignedStandardSchedule(
         );
 
         if (!slot) {
-            throw new Error("An allocated slot no longer exists in its course offering");
+            throw templateConflict(
+                `An allocated slot for ${offering.course.courseCode} no longer exists in its course offering`,
+            );
         }
 
         const course = offering.course;
@@ -87,7 +97,7 @@ export async function applyAssignedStandardSchedule(
 
         const groupNumber = Number(slot.groupNumber);
         if (!Number.isFinite(groupNumber) || groupNumber < 1) {
-            throw new Error(`Invalid group number for ${course.courseCode}`);
+            throw templateConflict(`Invalid group number for ${course.courseCode}`);
         }
 
         meetings.push({
@@ -95,6 +105,8 @@ export async function applyAssignedStandardSchedule(
             courseName: course.courseName,
             sessionType: slot.type.toLowerCase() as IScheduleMeeting["sessionType"],
             groupNumber,
+            lectureGroupNumber: slot.lectureGroupNumber ?? groupNumber,
+            ...(slot.tutorialNumber ? { tutorialNumber: slot.tutorialNumber } : {}),
             day: slot.day,
             startTime: slot.startTime,
             endTime: slot.endTime,

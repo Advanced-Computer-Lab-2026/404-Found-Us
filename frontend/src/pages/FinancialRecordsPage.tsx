@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import {
     Alert,
     Badge,
+    Button,
     Center,
     Group,
     Loader,
@@ -15,7 +16,7 @@ import {
     TextInput,
     Modal,
 } from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { IconDownload, IconSearch } from "@tabler/icons-react";
 import "./extraHoursRequests.css";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -26,6 +27,7 @@ import {
     type FinancialRecordFilters,
     getFinancialRecord,
     type FinancialRecordDetails,
+    downloadFinancialRecordsPdf,
 } from "../api/financialRecords.ts";
 
 const money = (cents: number) =>
@@ -197,6 +199,9 @@ export function FinancialRecordsPage() {
     const [debounced, setDebounced] = useState("");
     const [filters, setFilters] = useState<FinancialRecordFilters>({});
     const [openId, setOpenId] = useState<string | null>(null);
+    // Req 127: the PDF export of the filtered records.
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState<string | null>(null);
 
     useEffect(() => {
         const timer = setTimeout(() => {
@@ -240,6 +245,20 @@ export function FinancialRecordsPage() {
         setFilters((current) => ({ ...current, [key]: value }));
     }
     const hasFilters = Object.values(filters).some((value) => value);
+
+    // Req 127: every record matching the current search and filters, not just this page.
+    async function handleExport() {
+        setExporting(true);
+        setExportError(null);
+        try {
+            await downloadFinancialRecordsPdf(debounced, filters);
+        } catch (err: unknown) {
+            setExportError(err instanceof Error ? err.message : "Unable to export financial records.");
+        } finally {
+            setExporting(false);
+        }
+    }
+
     return (
         <Stack gap={24} style={{ flex: 1 }} className="extra-hours-requests-page">
             <AppHeader
@@ -299,9 +318,28 @@ export function FinancialRecordsPage() {
             <Paper radius="xl" p="lg">
                 <Stack gap="md">
                     <Group justify="space-between">
-                        <Text fw={600}>Extra-hours financial records</Text>
-                        {data && <Badge variant="light">{data.pagination.total} records</Badge>}
+                        <Group gap={8}>
+                            <Text fw={600}>Extra-hours financial records</Text>
+                            {data && <Badge variant="light">{data.pagination.total} records</Badge>}
+                        </Group>
+                        {/* Req 127: every matching record, not just this page. */}
+                        <Button
+                            variant="default"
+                            radius="md"
+                            leftSection={<IconDownload size={16} />}
+                            loading={exporting}
+                            disabled={!data || data.pagination.total === 0}
+                            onClick={() => void handleExport()}
+                        >
+                            Export PDF
+                        </Button>
                     </Group>
+
+                    {exportError && (
+                        <Alert color="red" withCloseButton onClose={() => setExportError(null)}>
+                            {exportError}
+                        </Alert>
+                    )}
 
                     {loading ? (
                         <Center p="xl">

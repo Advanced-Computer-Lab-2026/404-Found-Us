@@ -53,6 +53,31 @@ export interface GraduationPlan {
         assignedCredits: number;
     };
     ux_warnings: string[];
+    /** Req 107-109: the failed course an approved exit exam stands in for. */
+    exitExam?: {
+        requestId: string;
+        course: UnassignedCourse;
+        responseNote: string;
+        approvedAt: string;
+    };
+}
+
+/** Req 108: whether an exit exam can be requested for this plan, and the latest request. */
+export interface ExitExamContext {
+    eligibility: {
+        eligible: boolean;
+        reason: string;
+        course: { courseCode: string; courseName: string; creditHours: number } | null;
+    };
+    request: {
+        id: string;
+        courseCode: string;
+        status: "pending" | "approved" | "rejected";
+        justification: string;
+        responseNote: string | null;
+        createdAt: string;
+        decidedAt: string | null;
+    } | null;
 }
 
 export interface PlanStudent {
@@ -89,6 +114,8 @@ export interface GraduationPlanResponse {
     student: PlanStudent;
     saved?: SavedPlan | null;
     plan: GraduationPlan;
+    /** Sent with the Advisor's own plan; absent on a Coordinator's view. */
+    exitExam?: ExitExamContext;
 }
 
 export interface Placement {

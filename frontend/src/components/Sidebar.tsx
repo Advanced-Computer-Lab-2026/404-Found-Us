@@ -1,16 +1,7 @@
 
 import { useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
-import {
-    ActionIcon,
-    Box,
-    Flex,
-    NavLink,
-    Stack,
-    Text,
-    ThemeIcon,
-    Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
     IconSchool,
     IconCalendar,
@@ -47,7 +38,7 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Academic History", to: "/academic-history", icon: IconBook }
+    { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -76,7 +67,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconCalendar,
     },
 
-        {
+    {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
@@ -115,6 +106,8 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     },
     // Req 103-107: straight to the advisor's students and their graduation plans
     { label: "Graduation plans", to: "/graduation-plans", icon: IconCertificate },
+    // Req 108-109: the advisor's exit-exam requests and their decisions
+    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
@@ -129,6 +122,8 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
     // Req 110: every submitted graduation plan and its status
     { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
+    // Req 109: exit-exam requests to approve or reject
+    { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     { label: "Advisors", to: "/advisors", icon: IconUsers },
     { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
     { label: "Student Directory", to: "/students", icon: IconList },
@@ -192,7 +187,7 @@ export function Sidebar() {
                   ? ADVISING_STUDENT_MENU_ITEMS
                   : user?.role === "Normal Student"
                     ? NORMAL_STUDENT_MENU_ITEMS
-                  : STUDENT_MENU_ITEMS;
+                    : STUDENT_MENU_ITEMS;
 
     const portalLabel =
         user?.role === "Advisor"
@@ -255,25 +250,11 @@ export function Sidebar() {
                     overflowY: "auto",
                     borderRadius: 24,
                     transition: "width 200ms ease, box-shadow 200ms ease",
-                    boxShadow:
-                        expanded && !pinned
-                            ? "0 12px 32px rgba(15, 23, 42, 0.18)"
-                            : "none",
+                    boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
                 }}
             >
-                <Flex
-                    align="center"
-                    gap={12}
-                    pb={20}
-                    pl={expanded ? 8 : 0}
-                    wrap="nowrap"
-                >
-                    <ThemeIcon
-                        size={40}
-                        radius="md"
-                        color="brand"
-                        style={{ flexShrink: 0 }}
-                    >
+                <Flex align="center" gap={12} pb={20} pl={expanded ? 8 : 0} wrap="nowrap">
+                    <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
                         <IconSchool size={20} />
                     </ThemeIcon>
 
@@ -296,9 +277,7 @@ export function Sidebar() {
                                 variant="subtle"
                                 color="gray"
                                 size={28}
-                                aria-label={
-                                    pinned ? "Unpin sidebar" : "Pin sidebar open"
-                                }
+                                aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
                                 onClick={togglePinned}
                             >
                                 {pinned ? (

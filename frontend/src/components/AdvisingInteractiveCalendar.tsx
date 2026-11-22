@@ -1,7 +1,17 @@
-import { useMemo, useState } from "react";
-import { Alert, Box, Button, Group, Loader, Text, Tooltip } from "@mantine/core";
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+    ActionIcon,
+    Alert,
+    Box,
+    Group,
+    Loader,
+    Popover,
+    Stack,
+    Text,
+    Tooltip,
+} from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import { IconArrowsShuffle, IconCheck } from "@tabler/icons-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import type {
     AdvisingCourseSlots,
     AdvisingOfferingSlot,
@@ -35,6 +45,7 @@ export function AdvisingInteractiveCalendar({
     busy = false,
     loading = false,
     message,
+    validationMessages = [],
     successMessage,
 }: {
     schedule: AdvisingSchedule;
@@ -47,22 +58,32 @@ export function AdvisingInteractiveCalendar({
     busy?: boolean;
     loading?: boolean;
     message?: string | null;
+    validationMessages?: string[];
     successMessage?: string | null;
 }) {
     const desktopTimetable = useMediaQuery("(min-width: 80em)");
-    const [shuffleState, setShuffleState] = useState<{
-        context: string;
-        indexes: Record<string, number>;
-    }>({ context: "", indexes: {} });
-    const [shuffling, setShuffling] = useState<{ context: string; key: string } | null>(null);
+    const [openOptionsKey, setOpenOptionsKey] = useState<string | null>(null);
+    const optionTargetRefs = useRef(new Map<string, HTMLButtonElement>());
+    const optionDropdownRefs = useRef(new Map<string, HTMLDivElement>());
     const courseColorOrder = courses.map((course) => course.courseCode || id(course.course));
-    const selectedSlotKey = schedule.selectedSlots
-        .map((slot) => `${id(slot.course)}:${id(slot.slotId)}`)
-        .sort()
-        .join("|");
 
-    const shuffleContext = `${id(activeCourse?.course)}|${selectedSlotKey}`;
-    const { cells, conflicts, selectedConflictCounts, unmatched } = useMemo(() => {
+    useEffect(() => {
+        if (!openOptionsKey) return;
+
+        function closeOnOutsideMouseDown(event: MouseEvent) {
+            const eventTarget = event.target;
+            if (!(eventTarget instanceof Node) || !openOptionsKey) return;
+            const target = optionTargetRefs.current.get(openOptionsKey);
+            const dropdown = optionDropdownRefs.current.get(openOptionsKey);
+            if (target?.contains(eventTarget) || dropdown?.contains(eventTarget)) return;
+            setOpenOptionsKey(null);
+        }
+
+        document.addEventListener("mousedown", closeOnOutsideMouseDown);
+        return () => document.removeEventListener("mousedown", closeOnOutsideMouseDown);
+    }, [openOptionsKey]);
+
+    const { cells, conflicts, unmatched } = useMemo(() => {
         const selectedIds = new Set(schedule.selectedSlots.map((entry) => id(entry.slotId)));
         const selectedSlots = schedule.selectedSlots.flatMap((entry) => {
             const slot = catalogue[id(entry.course)]?.offering.slots.find(
@@ -72,7 +93,6 @@ export function AdvisingInteractiveCalendar({
         });
         const cellsByKey = new Map<string, CourseCell>();
         const conflictsByGridKey = new Map<string, CourseCell[]>();
-        const selectedConflictCountsByGridKey = new Map<string, number>();
         const bad: BadSession[] = [];
         courses.forEach((course) =>
             catalogue[id(course.course)]?.offering.slots.forEach((slot) => {
@@ -110,16 +130,6 @@ export function AdvisingInteractiveCalendar({
                 const cell = cellsByKey.get(key) ?? newCell();
                 cell.groups.push({ slot, selected });
                 cellsByKey.set(key, cell);
-                if (selected && matchingSelectedSlots.length > 0) {
-                    const cellKey = gridKey(slot.day, newCell().time);
-                    selectedConflictCountsByGridKey.set(
-                        cellKey,
-                        Math.max(
-                            selectedConflictCountsByGridKey.get(cellKey) ?? 0,
-                            matchingSelectedSlots.length,
-                        ),
-                    );
-                }
             }),
         );
         return {
@@ -129,7 +139,6 @@ export function AdvisingInteractiveCalendar({
                     Number(first.groups.some((group) => group.selected)),
             ),
             conflicts: conflictsByGridKey,
-            selectedConflictCounts: selectedConflictCountsByGridKey,
             unmatched: bad,
         };
     }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
@@ -210,13 +219,7 @@ export function AdvisingInteractiveCalendar({
             </Tooltip>
         );
     }
-    function courseCard(
-        cell: CourseCell,
-        choice: GroupChoice,
-        conflictCount = 0,
-        onShuffle?: () => void,
-        animate = false,
-    ) {
+    function courseCard(cell: CourseCell, choice: GroupChoice) {
         const color = advisingScheduleColor(
             cell.course.courseCode || id(cell.course.course),
             courseColorOrder,
@@ -233,11 +236,6 @@ export function AdvisingInteractiveCalendar({
                     borderRadius: 10,
                     background: color.bg,
                     minWidth: 0,
-                    boxShadow:
-                        conflictCount > 0
-                            ? `3px 3px 0 color-mix(in srgb, ${color.border} 68%, transparent)`
-                            : undefined,
-                    animation: animate ? "advising-conflict-shuffle 280ms ease" : undefined,
                 }}
             >
                 <Group justify="space-between" gap={3} wrap="nowrap">
@@ -245,29 +243,88 @@ export function AdvisingInteractiveCalendar({
                         <Text size="xs" fw={750} truncate style={{ color: color.text }}>
                             {cell.course.courseCode}
                         </Text>
-                        {selected && <IconCheck size={13} stroke={3} color={color.text} aria-hidden />}
+                        {selected && (
+                            <IconCheck size={13} stroke={3} color={color.text} aria-hidden />
+                        )}
                     </Group>
-                    {conflictCount > 0 && (
-                        <Tooltip label="Show next option" withArrow>
-                            <Button
-                                size="compact-xs"
-                                variant="light"
-                                color="brand"
-                                onClick={onShuffle}
-                                aria-label={`Show next option (${conflictCount} more available)`}
-                            >
-                                <IconArrowsShuffle size={14} />
-                            </Button>
-                        </Tooltip>
-                    )}
                 </Group>
                 <Box mt={3}>{groupCard(cell, choice)}</Box>
             </Box>
         );
     }
+    function optionListItem(cell: CourseCell, choice: GroupChoice) {
+        const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
+        const seats = Math.max(0, choice.slot.remainingCapacity);
+        const full = seats === 0;
+        const status = full ? "Full" : `${seats} ${seats === 1 ? "seat" : "seats"} left`;
+
+        return (
+            <button
+                key={`${cell.key}|${id(choice.slot.id)}`}
+                type="button"
+                disabled={busy || (!selected && full)}
+                aria-label={`${cell.course.courseCode}, ${choice.slot.type}, group ${choice.slot.groupNumber}, room ${choice.slot.room}, ${selected ? "selected" : status}`}
+                onClick={() => {
+                    if (selected) {
+                        onAssignedClick(id(choice.slot.id));
+                    } else {
+                        onSlotClick(choice.slot);
+                    }
+                }}
+                style={{
+                    width: "100%",
+                    padding: "8px 4px",
+                    border: 0,
+                    borderBottom: "1px solid var(--mantine-color-gray-2)",
+                    background: "transparent",
+                    color: full && !selected ? "var(--mantine-color-gray-6)" : "inherit",
+                    cursor: busy || (!selected && full) ? "not-allowed" : "pointer",
+                    opacity: full && !selected ? 0.65 : 1,
+                    textAlign: "left",
+                }}
+            >
+                <Group justify="space-between" gap="xs" wrap="nowrap">
+                    <Group gap={7} wrap="nowrap" style={{ minWidth: 0 }}>
+                        <Box
+                            w={16}
+                            h={16}
+                            style={{
+                                flexShrink: 0,
+                                borderRadius: "50%",
+                                border: `1.5px solid ${selected ? "var(--mantine-color-brand-6)" : "var(--mantine-color-gray-4)"}`,
+                                background: selected
+                                    ? "var(--mantine-color-brand-6)"
+                                    : "transparent",
+                                display: "grid",
+                                placeItems: "center",
+                            }}
+                        >
+                            {selected && <IconCheck size={11} color="white" stroke={3} />}
+                        </Box>
+                        <Box style={{ minWidth: 0 }}>
+                            <Text size="xs" fw={700} truncate>
+                                {cell.course.courseCode} · {sessionLabel(choice.slot.type)} · G
+                                {choice.slot.groupNumber}
+                            </Text>
+                            <Text size="xs" c="dimmed" truncate>
+                                Room {choice.slot.room}
+                            </Text>
+                        </Box>
+                    </Group>
+                    <Text
+                        size="xs"
+                        fw={selected ? 700 : 500}
+                        c={selected ? "brand.7" : full ? "red.7" : "dimmed"}
+                        style={{ flexShrink: 0 }}
+                    >
+                        {selected ? "Selected" : status}
+                    </Text>
+                </Group>
+            </button>
+        );
+    }
     return (
         <Box>
-            <style>{`@keyframes advising-conflict-shuffle { from { opacity: .25; transform: translateX(18px) rotate(1deg); } to { opacity: 1; transform: translateX(0); } }`}</style>
             {unmatched.length > 0 && (
                 <Alert
                     color="yellow"
@@ -288,9 +345,16 @@ export function AdvisingInteractiveCalendar({
                     Updating schedule…
                 </Alert>
             )}
-            {!loading && message && (
+            {!loading && (message || validationMessages.length > 0) && (
                 <Alert color="red" p="xs" mb={6}>
-                    {message}
+                    <Stack gap={2}>
+                        {message && <Text size="sm">{message}</Text>}
+                        {validationMessages.map((validationMessage, index) => (
+                            <Text key={`${validationMessage}-${index}`} size="sm">
+                                {validationMessage}
+                            </Text>
+                        ))}
+                    </Stack>
                 </Alert>
             )}
             {!loading && successMessage && (
@@ -388,67 +452,225 @@ export function AdvisingInteractiveCalendar({
                                         const time = `${slot.startTime} to ${slot.endTime}`;
                                         const key = gridKey(day, time);
                                         const conflictCards = conflicts.get(key) ?? [];
-                                        const savedConflictCount =
-                                            selectedConflictCounts.get(key) ?? 0;
-                                        const totalConflictCount =
-                                            conflictCards.length + savedConflictCount;
                                         const visibleCards = cells.filter(
                                             (cell) => cell.day === day && cell.time === time,
                                         );
-                                        const candidates = [
+                                        const localCandidates = [
                                             ...visibleCards.flatMap((cell) =>
                                                 cell.groups.map((choice) => ({ cell, choice })),
                                             ),
                                             ...conflictCards.flatMap((cell) =>
                                                 cell.groups.map((choice) => ({ cell, choice })),
                                             ),
-                                        ].sort(
-                                            (first, second) =>
-                                                Number(second.choice.selected) -
-                                                Number(first.choice.selected),
+                                        ]
+                                            .filter(
+                                                ({ cell, choice }) =>
+                                                    id(cell.course.course) ===
+                                                        id(activeCourse?.course) || choice.selected,
+                                            )
+                                            .sort(
+                                                (first, second) =>
+                                                    Number(second.choice.selected) -
+                                                    Number(first.choice.selected),
+                                            );
+                                        const popupCandidates = localCandidates
+                                            .filter(
+                                                (candidate, index, entries) =>
+                                                    entries.findIndex(
+                                                        ({ choice }) =>
+                                                            id(choice.slot.id) ===
+                                                            id(candidate.choice.slot.id),
+                                                    ) === index,
+                                            )
+                                            .sort(
+                                                (first, second) =>
+                                                    Number(second.choice.selected) -
+                                                    Number(first.choice.selected),
+                                            );
+                                        const hasMultipleOptions = popupCandidates.length > 1;
+                                        const selectedCandidate = popupCandidates.find(
+                                            ({ choice }) =>
+                                                choice.selected ||
+                                                id(choice.slot.id) === id(changingSlotId),
                                         );
-                                        const index =
-                                            shuffleState.context === shuffleContext
-                                                ? (shuffleState.indexes[key] ?? 0)
-                                                : 0;
-                                        const shuffle = () => {
-                                            setShuffleState((current) => ({
-                                                context: shuffleContext,
-                                                indexes: {
-                                                    ...(current.context === shuffleContext
-                                                        ? current.indexes
-                                                        : {}),
-                                                    [key]: (index + 1) % candidates.length,
-                                                },
-                                            }));
-                                            setShuffling({ context: shuffleContext, key });
-                                            window.setTimeout(() => {
-                                                setShuffling(null);
-                                            }, 280);
-                                        };
-                                        const shouldShuffle = candidates.length > 1;
-                                        const shuffleCount = Math.max(
-                                            totalConflictCount,
-                                            candidates.length - 1,
-                                        );
+                                        const triggerCourse =
+                                            selectedCandidate?.cell.course ?? activeCourse;
+                                        const triggerColor = triggerCourse
+                                            ? advisingScheduleColor(
+                                                  triggerCourse.courseCode ||
+                                                      id(triggerCourse.course),
+                                                  courseColorOrder,
+                                              )
+                                            : null;
                                         return (
                                             <>
-                                                {shouldShuffle && candidates.length > 0
-                                                    ? courseCard(
-                                                          candidates[index % candidates.length]
-                                                              .cell,
-                                                          candidates[index % candidates.length]
-                                                              .choice,
-                                                          shuffleCount,
-                                                          shuffle,
-                                                          shuffling?.context === shuffleContext &&
-                                                              shuffling.key === key,
-                                                      )
-                                                    : visibleCards.flatMap((cell) =>
-                                                          cell.groups.map((choice) =>
-                                                              courseCard(cell, choice, 0),
-                                                          ),
-                                                      )}
+                                                {hasMultipleOptions ? (
+                                                    <Popover
+                                                        opened={openOptionsKey === key}
+                                                        position="bottom"
+                                                        width={280}
+                                                        shadow="md"
+                                                        withArrow
+                                                        closeOnClickOutside={false}
+                                                        closeOnEscape={false}
+                                                    >
+                                                        <Popover.Target>
+                                                            <button
+                                                                ref={(node) => {
+                                                                    if (node) {
+                                                                        optionTargetRefs.current.set(
+                                                                            key,
+                                                                            node,
+                                                                        );
+                                                                    } else {
+                                                                        optionTargetRefs.current.delete(
+                                                                            key,
+                                                                        );
+                                                                    }
+                                                                }}
+                                                                type="button"
+                                                                onClick={() =>
+                                                                    setOpenOptionsKey(key)
+                                                                }
+                                                                aria-label={`${popupCandidates.length} options for ${activeCourse?.courseCode ?? `${day}, ${slot.label}`}. Press to view them.`}
+                                                                aria-expanded={
+                                                                    openOptionsKey === key
+                                                                }
+                                                                style={{
+                                                                    width: "100%",
+                                                                    minHeight: 76,
+                                                                    padding: "8px",
+                                                                    borderRadius: 8,
+                                                                    border: `1px solid ${triggerColor?.border ?? "var(--mantine-color-gray-4)"}`,
+                                                                    borderLeft: `5px solid ${triggerColor?.border ?? "var(--mantine-color-gray-4)"}`,
+                                                                    background:
+                                                                        triggerColor?.bg ??
+                                                                        "var(--mantine-color-white)",
+                                                                    color:
+                                                                        triggerColor?.text ??
+                                                                        "inherit",
+                                                                    cursor: "pointer",
+                                                                    display: "flex",
+                                                                    flexDirection: "column",
+                                                                    alignItems: "center",
+                                                                    justifyContent: "center",
+                                                                    textAlign: "center",
+                                                                    overflow: "hidden",
+                                                                }}
+                                                            >
+                                                                <Stack gap={1} align="center">
+                                                                    <Text
+                                                                        component="span"
+                                                                        size="xs"
+                                                                        fw={750}
+                                                                        style={{
+                                                                            color:
+                                                                                triggerColor?.text ??
+                                                                                "inherit",
+                                                                            whiteSpace: "nowrap",
+                                                                            lineHeight: 1.15,
+                                                                        }}
+                                                                    >
+                                                                        {selectedCandidate
+                                                                            ? selectedCandidate.cell
+                                                                                  .course.courseCode
+                                                                            : "Nothing selected"}
+                                                                    </Text>
+                                                                    <Text
+                                                                        component="span"
+                                                                        size="xs"
+                                                                        fw={700}
+                                                                        style={{
+                                                                            color:
+                                                                                triggerColor?.text ??
+                                                                                "inherit",
+                                                                            whiteSpace: "nowrap",
+                                                                            lineHeight: 1.15,
+                                                                        }}
+                                                                    >
+                                                                        {popupCandidates.length}{" "}
+                                                                        options
+                                                                    </Text>
+                                                                    <Text
+                                                                        component="span"
+                                                                        size="xs"
+                                                                        style={{
+                                                                            color:
+                                                                                triggerColor?.text ??
+                                                                                "inherit",
+                                                                            whiteSpace: "nowrap",
+                                                                            lineHeight: 1.15,
+                                                                        }}
+                                                                    >
+                                                                        Press to view them
+                                                                    </Text>
+                                                                </Stack>
+                                                            </button>
+                                                        </Popover.Target>
+                                                        <Popover.Dropdown
+                                                            ref={(node) => {
+                                                                if (node) {
+                                                                    optionDropdownRefs.current.set(
+                                                                        key,
+                                                                        node,
+                                                                    );
+                                                                } else {
+                                                                    optionDropdownRefs.current.delete(
+                                                                        key,
+                                                                    );
+                                                                }
+                                                            }}
+                                                            p="xs"
+                                                        >
+                                                            <Group
+                                                                justify="space-between"
+                                                                gap="xs"
+                                                                wrap="nowrap"
+                                                            >
+                                                                <Text size="xs" fw={700}>
+                                                                    {day} · {slot.label}
+                                                                </Text>
+                                                                <ActionIcon
+                                                                    size="sm"
+                                                                    variant="subtle"
+                                                                    color="gray"
+                                                                    aria-label="Close slot options"
+                                                                    onClick={() =>
+                                                                        setOpenOptionsKey(null)
+                                                                    }
+                                                                >
+                                                                    <IconX size={14} />
+                                                                </ActionIcon>
+                                                            </Group>
+                                                            <Text size="xs" c="dimmed" mb={4}>
+                                                                {selectedCandidate
+                                                                    ? "Select another option or press the selected one to remove it."
+                                                                    : "Nothing selected. Choose an option."}
+                                                            </Text>
+                                                            <Stack
+                                                                gap={0}
+                                                                style={{
+                                                                    maxHeight: 240,
+                                                                    overflowY: "auto",
+                                                                }}
+                                                            >
+                                                                {popupCandidates.map(
+                                                                    ({ cell, choice }) =>
+                                                                        optionListItem(
+                                                                            cell,
+                                                                            choice,
+                                                                        ),
+                                                                )}
+                                                            </Stack>
+                                                        </Popover.Dropdown>
+                                                    </Popover>
+                                                ) : (
+                                                    visibleCards.flatMap((cell) =>
+                                                        cell.groups.map((choice) =>
+                                                            courseCard(cell, choice),
+                                                        ),
+                                                    )
+                                                )}
                                             </>
                                         );
                                     })()}
