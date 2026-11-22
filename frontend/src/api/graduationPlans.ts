@@ -180,6 +180,11 @@ export function getSubmittedGraduationPlan(planId: string): Promise<SubmittedPla
     return apiRequest(submittedPath(planId));
 }
 
+/** Req 114: the signed-in student's own plan, once the Coordinator has accepted it. */
+export function getMyGraduationPlan(): Promise<SubmittedPlanResponse> {
+    return apiRequest("/graduation-plans/mine");
+}
+
 /** Req 113: the student can complete the remaining requirements within one year. */
 export function acceptGraduationPlan(
     planId: string,

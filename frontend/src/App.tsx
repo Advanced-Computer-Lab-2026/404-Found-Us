@@ -93,6 +93,8 @@ export function App() {
                         path="/graduation-plans/submitted/:planId"
                         element={<GraduationPlanPage />}
                     />
+                    {/* Req 114: an advising student's accepted graduation plan */}
+                    <Route path="/my-graduation-plan" element={<GraduationPlanPage own />} />
                     <Route
                         path="/advising-students/:studentId/graduation-plan"
                         element={<GraduationPlanPage />}
