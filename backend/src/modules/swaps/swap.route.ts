@@ -418,6 +418,69 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
 });
 
 /**
+ * Req 122: a Coordinator sees one normal student's whole-schedule swaps in any
+ * status, whether the student asked for the swap or completed another student's request.
+ */
+swapRouter.get("/whole-schedule/students/:studentId/requests", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user!.role !== "Coordinator") {
+            res.status(403).json({ error: "Only coordinators can view a student's swap details" });
+            return;
+        }
+        const student = await User.findOne({
+            role: "Normal Student",
+            "student.studentId": String(req.params.studentId),
+        });
+        if (!student) {
+            res.status(404).json({ error: "Normal student not found" });
+            return;
+        }
+
+        const requests = await ScheduleSwapRequest.find({
+            $or: [{ studentId: student._id }, { completedBy: student._id }],
+        })
+            .sort({ createdAt: -1 })
+            .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")
+            .populate<{ studentId: UserDocument | null }>("studentId")
+            .populate<{ completedBy: UserDocument | null }>("completedBy");
+
+        res.json({
+            requests: requests.map((request) => {
+                const term = request.termId;
+                const deadlinePassed = Boolean(term?.swapDeadline && !isBeforeDeadline(term.swapDeadline));
+                // Same labels as /whole-schedule/my-requests.
+                let status: "Open" | "Completed" | "Withdrawn" | "Expired" = "Open";
+                if (request.status === "completed") status = "Completed";
+                else if (request.status === "withdrawn" || request.status === "rejected") status = "Withdrawn";
+                else if (request.status === "expired" || (request.status === "open" && deadlinePassed)) {
+                    status = "Expired";
+                }
+
+                const asked = request.studentId?._id.equals(student._id) ?? false;
+                const other = asked ? request.completedBy : request.studentId;
+                return {
+                    id: request._id,
+                    status,
+                    role: asked ? "Requested the swap" : "Completed another student's request",
+                    term: term?.name ?? null,
+                    fromGroup: request.fromGroup,
+                    desiredGroups: Array.isArray(request.desiredGroups) ? request.desiredGroups : [],
+                    courseCodes: request.courseCodes,
+                    otherStudent: other
+                        ? { fullName: other.fullName, studentId: other.student?.studentId ?? null }
+                        : null,
+                    createdAt: request.createdAt,
+                    completedAt: request.completedAt ?? null,
+                    withdrawnAt: request.withdrawnAt ?? null,
+                };
+            }),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
  * Req 36: View open whole-schedule swap requests that the authenticated Normal Student is eligible to complete.
  *
  * A request is visible to the viewer only when:

@@ -2,9 +2,6 @@ import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { notifyCoordinators } from "../notifications/notify.js";
-import { User } from "../users/User.js";
-import { GraduationPlan, type GraduationPlanDocument } from "./GraduationPlan.js";
-import { PlanningRefusal, loadPlanningContext, type PlanningContext } from "./graduationPlanData.js";
 import { User, type UserDocument } from "../users/User.js";
 import {
     GraduationPlan,

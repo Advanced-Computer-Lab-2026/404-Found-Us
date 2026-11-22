@@ -145,11 +145,12 @@ export function staffCanViewSchedule(
         schedule.status === "ready_for_review" ||
         schedule.status === "processed";
 
-    if (role === "Advisor" || role === "Coordinator") {
+    if (role === "Advisor") {
         return targetRole === "Advising Student" && schedule.kind === "advising" && visibleStatus;
     }
 
-    if (role === "Administrator") {
+    // Coordinators see the same as Administrators, including a normal student's processed schedule.
+    if (role === "Coordinator" || role === "Administrator") {
         if (targetRole === "Advising Student") {
             return schedule.kind === "advising" && visibleStatus;
         }
