@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 import { User } from "../users/User.js";
 import { ExitExamRequest, EXIT_EXAM_REQUEST_STATUSES } from "./ExitExamRequest.js";
 import { GraduationPlan } from "./GraduationPlan.js";
@@ -202,6 +203,15 @@ exitExamRouter.post("/students/:studentId", requireAuth, async (req, res, next) 
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
 
+        // Req 120: every Coordinator hears that an exit-exam request needs a decision.
+        await notifyCoordinators({
+            type: "REQUEST",
+            title: "Exit-exam request",
+            body: `${req.user.fullName} requested an exit exam in ${created.courseCode} for ${await studentLabel(created.studentId)}. It is waiting for your decision.`,
+            link: { kind: "exit-exam-request", id: created._id.toString() },
+            event: `exit-exam-request:${created._id.toString()}`,
+        });
+
         res.status(201).json(present(await populatedRequest(created._id)));
     } catch (error) {
         if (respondRefusal(error, res)) return;
@@ -372,6 +382,16 @@ exitExamRouter.post("/:requestId/decision", requireAuth, async (req, res, next) 
             { _id: updated.studentId },
             { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+
+        // Req 117: the student hears the Coordinator's decision and response.
+        await notify(updated.studentId, {
+            type: "REQUEST",
+            title: `Exit-exam request ${decision}`,
+            body: `Your exit-exam request for ${updated.courseCode} was ${decision}. Coordinator's note: ${responseNote}`,
+            link: { kind: "exit-exam-request", id: updated._id.toString() },
+            event: `exit-exam-decision:${updated._id.toString()}`,
+        });
+
         res.json(present(await populatedRequest(updated._id)));
     } catch (error) {
         next(error);
