@@ -1,18 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Checkbox,
-    Group,
-    Loader,
-    Paper,
-    Select,
-    Stack,
-    Text,
-    Title,
-} from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Paper, Select, Stack, Text, Title } from "@mantine/core";
 import { apiRequest } from "../api/client.ts";
+import { showSuccess } from "../utils/feedback.ts";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
+import { LoadingState } from "./ui/PageStates.tsx";
 interface Option {
     id: string;
     label: string;
@@ -34,7 +25,6 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
         [confirmed, setConfirmed] = useState(false),
         [saving, setSaving] = useState(false),
         [error, setError] = useState<string | null>(null),
-        [message, setMessage] = useState<string | null>(null),
         [reload, setReload] = useState(0);
     useEffect(() => {
         let active = true;
@@ -62,7 +52,7 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
                 method: "PATCH",
                 body: { studentId, scheduleId: selected },
             });
-            setMessage(result.message);
+            showSuccess("Bachelor schedule assigned", result.message);
             setConfirmed(false);
             setReload((value) => value + 1);
         } catch (err) {
@@ -72,14 +62,12 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
         }
     }
     return (
-        <Paper withBorder radius="xl" p="xl" mb="lg">
+        <Paper withBorder p="xl" mb="lg">
             <Stack gap="md">
                 <Group justify="space-between">
                     <Title order={4}>Bachelor-project semester</Title>
                     {data && (
-                        <Badge color={data.eligibility.eligible ? "green" : "gray"}>
-                            {data.eligibility.eligible ? "Eligible" : "Not eligible"}
-                        </Badge>
+                        <StatusBadge status={data.eligibility.eligible ? "Eligible" : "Not eligible"} />
                     )}
                 </Group>
                 <Text size="sm" c="dimmed">
@@ -87,14 +75,13 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
                     a Normal Student.
                 </Text>
                 {error && <Alert color="red">{error}</Alert>}
-                {message && <Alert color="green">{message}</Alert>}
-                {!data && !error && <Loader size="sm" />}
+                {!data && !error && <LoadingState variant="list" rows={3} />}
                 {data && (
                     <>
                         <Text size="sm">{data.eligibility.reason}</Text>
                         {data.request ? (
                             <Alert
-                                color="blue"
+                                color="brand"
                                 title={
                                     data.request.activatedAt
                                         ? "Bachelor schedule assigned"
@@ -105,7 +92,7 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
                             >
                                 {data.request.activatedAt
                                     ? "The settled bachelor schedule is assigned to this student."
-                                    : "Open Extra Hours Requests to review the accompanying-course request. After approval, the student settles it in Wallet & payments; only then is the standard schedule assigned."}
+                                    : "Open Extra-hours requests to review the accompanying-course request. After approval, the student settles it in Wallet & payments; only then is the standard schedule assigned."}
                             </Alert>
                         ) : (
                             data.eligibility.eligible && (

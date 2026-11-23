@@ -1,4 +1,13 @@
-import { Badge, createTheme, type MantineColorsTuple } from "@mantine/core";
+import {
+    Alert,
+    Badge,
+    Loader,
+    Modal,
+    Paper,
+    Table,
+    createTheme,
+    type MantineColorsTuple,
+} from "@mantine/core";
 
 // Color scales and tokens copied verbatim from the Figma file's "Foundations" page
 // (fileKey BnLROPGCLg9IPa8RcSH8xZ, node 0:1) — Mantine 10-shade tuples.
@@ -76,7 +85,14 @@ export const theme = createTheme({
     radius: { sm: "8px", md: "12px", lg: "16px", xl: "24px" },
     defaultRadius: "md",
     components: {
+        Alert: Alert.extend({ defaultProps: { variant: "light", radius: "md" } }),
         // Figma's Badge component uses sentence case, not Mantine's default uppercase.
-        Badge: Badge.extend({ defaultProps: { tt: "none" } }),
+        Badge: Badge.extend({ defaultProps: { tt: "none", variant: "light", radius: "xl" } }),
+        Loader: Loader.extend({ defaultProps: { color: "brand" } }),
+        Modal: Modal.extend({ defaultProps: { centered: true, radius: "lg" } }),
+        // Three corner sizes: lg for cards and dialogs, md for controls and
+        // boxes inside a card, sm for the smallest pieces.
+        Paper: Paper.extend({ defaultProps: { radius: "lg" } }),
+        Table: Table.extend({ defaultProps: { verticalSpacing: "sm", horizontalSpacing: "md" } }),
     },
 });

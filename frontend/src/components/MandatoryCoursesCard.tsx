@@ -7,7 +7,6 @@ import {
     Button,
     Group,
     Flex,
-    Loader,
     Modal,
     Popover,
     NativeSelect,
@@ -38,6 +37,8 @@ import {
     type MandatoryCourseRemovalRequestDetails,
 } from "../api/advisors.ts";
 import { ApiError } from "../api/client.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 type CourseWithSemester = MandatoryCourseCandidate & {
     recommendedSemester?: number | null;
@@ -283,12 +284,7 @@ export function MandatoryCoursesCard({
 
     if (loading) {
         return (
-            <Group justify="center" py={24}>
-                <Loader size="sm" color="brand" />
-                <Text size="sm" c="dimmed">
-                    Loading mandatory courses…
-                </Text>
-            </Group>
+            <LoadingState variant="list" rows={3} label="Loading mandatory courses" />
         );
     }
 
@@ -391,7 +387,7 @@ export function MandatoryCoursesCard({
                 variant="light"
                 color="brand"
                 size={layout === "table" ? "compact-xs" : "xs"}
-                radius={8}
+                radius="sm"
                 w={layout === "table" ? 84 : undefined}
                 h={layout === "table" ? 26 : undefined}
                 px={layout === "table" ? 6 : undefined}
@@ -473,12 +469,12 @@ export function MandatoryCoursesCard({
                     <Button
                         type="button"
                         variant="light"
-                        color="yellow"
+                        color="orange"
                         size="compact-xs"
-                        radius={6}
+                        radius="sm"
                         h={22}
                         px={6}
-                        fz={11}
+                        fz={12}
                         fw={500}
                         leftSection={<IconClock size={11} aria-hidden="true" />}
                         rightSection={<IconChevronRight size={11} aria-hidden="true" />}
@@ -509,10 +505,7 @@ export function MandatoryCoursesCard({
                 >
                     <Stack gap="sm">
                         {requestLoading ? (
-                            <Group justify="center" py="lg">
-                                <Loader size="sm" />
-                                <Text size="sm" c="dimmed">Loading request…</Text>
-                            </Group>
+                            <LoadingState variant="list" rows={3} label="Loading request" />
                         ) : requestError ? (
                             <Alert color="red" title="Unable to load request">
                                 <Text size="sm">{requestError}</Text>
@@ -530,7 +523,7 @@ export function MandatoryCoursesCard({
                                     </Box>
                                     <Badge tt="none" variant="light" color={
                                         requestDetails.status === "Approved" ? "green" :
-                                        requestDetails.status === "Rejected" ? "red" : "yellow"
+                                        requestDetails.status === "Rejected" ? "red" : "orange"
                                     }>{requestDetails.status}</Badge>
                                 </Group>
                                 <Box>
@@ -546,7 +539,7 @@ export function MandatoryCoursesCard({
                                     </Text>
                                 </Box>
                                 <Text size="xs" c="dimmed">
-                                    Submitted {new Date(requestDetails.createdAt).toLocaleString()}
+                                    Submitted {formatDateTime(requestDetails.createdAt)}
                                 </Text>
                                 {requestDetails.status === "Pending" && (
                                     <Text size="sm" c="dimmed">
@@ -742,7 +735,7 @@ export function MandatoryCoursesCard({
                                     className="mandatory-course-removal-action"
                                     color="gray"
                                     size="compact-sm"
-                                    radius={8}
+                                    radius="sm"
                                     h={32}
                                     px={12}
                                     leftSection={<IconFlag size={14} aria-hidden="true" />}
@@ -878,7 +871,7 @@ export function MandatoryCoursesCard({
                     py={10}
                     style={{
                         border: "1px solid var(--mantine-color-gray-2)",
-                        borderRadius: 14,
+                        borderRadius: 12,
                         background: selectedIds.has(course.courseId)
                             ? "var(--mantine-color-brand-0)"
                             : "var(--mantine-color-body)",

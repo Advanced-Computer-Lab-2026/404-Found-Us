@@ -5,9 +5,7 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Group,
-    Loader,
     Modal,
     Paper,
     SimpleGrid,
@@ -16,7 +14,6 @@ import {
     Textarea,
 } from "@mantine/core";
 import { IconArrowLeft, IconCheck, IconX } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import {
     decideExitExamRequest,
     getExitExamRequest,
@@ -24,6 +21,10 @@ import {
 } from "../api/exitExams.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { showSuccess } from "../utils/feedback.ts";
 
 export function ExitExamRequestReviewPage() {
     const { requestId = "" } = useParams();
@@ -46,7 +47,7 @@ export function ExitExamRequestReviewPage() {
         getExitExamRequest(requestId)
             .then(setData)
             .catch((err: unknown) =>
-                setError(err instanceof ApiError ? err.message : "Could not load this request."),
+                setError(errorMessage(err, "Could not load this request.")),
             )
             .finally(() => setLoading(false));
     }, [requestId]);
@@ -56,10 +57,14 @@ export function ExitExamRequestReviewPage() {
         setBusy(true);
         try {
             setData(await decideExitExamRequest(requestId, decision, note));
+            showSuccess(
+                decision === "approved" ? "Exit exam approved" : "Exit exam rejected",
+                "The advisor can see your decision.",
+            );
             setDecision(null);
             setNote("");
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Could not save the decision.");
+            setError(errorMessage(err, "Could not save the decision."));
             setDecision(null);
         } finally {
             setBusy(false);
@@ -68,9 +73,7 @@ export function ExitExamRequestReviewPage() {
 
     if (loading)
         return (
-            <Center py={80}>
-                <Loader color="brand" />
-            </Center>
+            <LoadingState />
         );
     if (!data)
         return (
@@ -103,7 +106,7 @@ export function ExitExamRequestReviewPage() {
                     {error}
                 </Alert>
             )}
-            <Paper radius="xl" p="lg" withBorder>
+            <Paper p="lg" withBorder>
                 <Group justify="space-between" align="flex-start" wrap="wrap">
                     <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
                         <Box>
@@ -140,7 +143,7 @@ export function ExitExamRequestReviewPage() {
                             <Text fz={12} c="dimmed">
                                 Requested
                             </Text>
-                            <Text fw={600}>{new Date(data.createdAt).toLocaleString()}</Text>
+                            <Text fw={600}>{formatDateTime(data.createdAt)}</Text>
                         </Box>
                     </SimpleGrid>
                     {coordinator && data.status === "pending" && (
@@ -165,11 +168,11 @@ export function ExitExamRequestReviewPage() {
                 </Group>
             </Paper>
             <SimpleGrid cols={{ base: 1, md: 2 }}>
-                <Paper radius="xl" p="lg" withBorder>
+                <Paper p="lg" withBorder>
                     <Text fz={13} c="dimmed">
                         Failed course
                     </Text>
-                    <Text fz={20} fw={700}>
+                    <Text fz={18} fw={700}>
                         {data.course.courseCode}
                     </Text>
                     <Text>
@@ -180,7 +183,7 @@ export function ExitExamRequestReviewPage() {
                     </Text>
                     <Text>{data.eligibilityReason}</Text>
                 </Paper>
-                <Paper radius="xl" p="lg" withBorder>
+                <Paper p="lg" withBorder>
                     <Text fz={13} c="dimmed">
                         Advisor justification
                     </Text>

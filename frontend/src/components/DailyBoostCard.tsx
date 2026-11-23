@@ -38,7 +38,6 @@ export function DailyBoostCard({
     return (
         <Paper
             withBorder
-            radius="lg"
             p={{ base: "md", sm: "xl" }}
             className={`profile-section daily-boost ${className ?? ""}`}
         >
@@ -47,7 +46,7 @@ export function DailyBoostCard({
                     <ThemeIcon variant="light" color="brand" size={40} radius="md">
                         <IconBulb size={20} />
                     </ThemeIcon>
-                    <Text component="h2" fw={650} fz={19}>
+                    <Text component="h2" fw={650} fz={18}>
                         Daily boost
                     </Text>
                 </Group>

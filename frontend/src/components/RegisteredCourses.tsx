@@ -1,25 +1,14 @@
 import { useState } from "react";
-import {
-    Accordion,
-    Alert,
-    Badge,
-    Box,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Accordion, Alert, Badge, Box, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconBook2, IconClock, IconMapPin, IconUser } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import {
     getCourseSessions,
     type CourseSessions,
     type RegisteredCourse,
 } from "../api/scheduleCourses.ts";
 import type { SessionType } from "../api/schedules.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {
     lecture: { label: "Lecture", color: "brand" },
@@ -44,7 +33,7 @@ function SessionGroup({
     const { label, color } = SESSION_LABELS[sessionType];
 
     return (
-        <Paper radius="lg" p={16} bg="gray.0">
+        <Paper p={16} bg="gray.0">
             <Stack gap={10}>
                 <Group gap={8}>
                     <Badge color={color} variant="light">
@@ -105,9 +94,7 @@ function CourseSessionDetails({
 }) {
     if (loading) {
         return (
-            <Center py={24}>
-                <Loader color="brand" size="sm" />
-            </Center>
+            <LoadingState variant="list" rows={3} />
         );
     }
 
@@ -154,7 +141,7 @@ export function RegisteredCourses({
         } catch (err) {
             setErrors((current) => ({
                 ...current,
-                [courseCode]: err instanceof ApiError ? err.message : "Could not load sessions",
+                [courseCode]: errorMessage(err, "Could not load sessions"),
             }));
         } finally {
             setLoading(null);
@@ -169,7 +156,7 @@ export function RegisteredCourses({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Stack gap={20}>
                 <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
                     <Box>
@@ -181,12 +168,12 @@ export function RegisteredCourses({
                         </Text>
                     </Box>
 
-                    <Paper radius="lg" px={20} py={14} bg="brand.0" withBorder={false}>
+                    <Paper px={20} py={14} bg="brand.0" withBorder={false}>
                         <Text fz={12} fw={600} c="brand.7" tt="uppercase">
                             Total registered credit hours
                         </Text>
                         <Group gap={8} align="baseline">
-                            <Text fz={32} fw={700} lh={1.1} c="brand.8">
+                            <Text fz={24} fw={700} lh={1.1} c="brand.8">
                                 {totalCreditHours}
                             </Text>
                             <Text fz={13} c="brand.7">
@@ -223,7 +210,7 @@ export function RegisteredCourses({
                                 <Accordion.Control icon={<IconBook2 size={18} />}>
                                     <Group justify="space-between" wrap="nowrap" pr={8}>
                                         <Box>
-                                            <Text fz={15} fw={600}>
+                                            <Text fz={14} fw={600}>
                                                 {course.courseCode}
                                             </Text>
                                             <Text fz={13} c="dimmed">

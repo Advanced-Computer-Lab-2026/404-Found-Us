@@ -5,20 +5,16 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Group,
-    Loader,
     Modal,
     Paper,
     Select,
     Stack,
     Switch,
-    Table,
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconArrowLeft, IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createTerm,
@@ -28,7 +24,12 @@ import {
     type TermInput,
     TERM_SEASONS,
 } from "../api/terms.ts";
-import { ApiError } from "../api/client.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate } from "../utils/format.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
+import { showError, showSuccess } from "../utils/feedback.ts";
 
 type DateField =
     "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
@@ -98,23 +99,9 @@ function fromInputValue(value: string): Date {
     return new Date(y, m - 1, d);
 }
 
-function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
-function errorMessage(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
-
 export function TermManagementPage() {
-    const navigate = useNavigate();
     const [terms, setTerms] = useState<Term[] | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
     const [opened, setOpened] = useState(false);
     const [editingTerm, setEditingTerm] = useState<Term | null>(null);
@@ -195,10 +182,10 @@ export function TermManagementPage() {
         try {
             if (editingTerm) {
                 await updateTerm(editingTerm._id, formData);
-                setSuccess("Term updated");
+                showSuccess("Term updated");
             } else {
                 await createTerm(formData);
-                setSuccess("Term created");
+                showSuccess("Term created");
             }
             setOpened(false);
             await refresh();
@@ -213,40 +200,39 @@ export function TermManagementPage() {
         if (!activatingTerm) return;
         setActivationSaving(true);
         setError(null);
-        setSuccess(null);
         try {
             await updateTerm(activatingTerm._id, { isActive: true });
-            setSuccess(`${activatingTerm.name} is now the active term`);
+            showSuccess("Active term changed", `${activatingTerm.name} is now the active term.`);
             setActivatingTerm(null);
             await refresh();
         } catch (err) {
-            setError(errorMessage(err, "Could not activate this term"));
+            showError("Could not activate this term", errorMessage(err));
         } finally {
             setActivationSaving(false);
         }
     }
 
-    if (error) {
-        return <Alert color="red">{error}</Alert>;
-    }
-
     const header = (
-        <>
-            <AppHeader
-                title="Academic terms"
-                subtitle="Manage term dates, teaching periods and deadlines"
-            />
-            <Button
-                variant="subtle"
-                color="gray"
-                leftSection={<IconArrowLeft size={16} />}
-                w="fit-content"
-                onClick={() => navigate(-1)}
-            >
-                Back
-            </Button>
-        </>
+        <AppHeader
+            title="Academic terms"
+            subtitle="Manage term dates, teaching periods and deadlines"
+        />
     );
+
+    if (error) {
+        return (
+            <Stack gap={24}>
+                {header}
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        void refresh();
+                    }}
+                />
+            </Stack>
+        );
+    }
 
     if (!terms) {
         return (
@@ -255,11 +241,9 @@ export function TermManagementPage() {
                 <Box
                     bg="white"
                     p={24}
-                    style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                    style={{ borderRadius: 16, flex: 1, display: "flex", flexDirection: "column" }}
                 >
-                    <Center style={{ flex: 1 }}>
-                        <Loader color="brand" />
-                    </Center>
+                    <LoadingState variant="list" />
                 </Box>
             </Stack>
         );
@@ -272,26 +256,21 @@ export function TermManagementPage() {
             <Box
                 bg="white"
                 p={24}
-                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                style={{ borderRadius: 16, flex: 1, display: "flex", flexDirection: "column" }}
             >
                 <Stack gap={12} style={{ flex: 1 }}>
-                    {success && (
-                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
-                            {success}
-                        </Alert>
-                    )}
-
                     {(() => {
                         const activeTerm = terms.find((term) => term.isActive);
                         if (!activeTerm) {
                             return (
-                                <Paper radius="lg" p="lg" withBorder bg="var(--mantine-color-gray-0)">
+                                <Paper p="lg" withBorder bg="var(--mantine-color-gray-0)">
                                     <Group gap="md">
                                         <IconCalendarStats size={28} />
                                         <Box>
                                             <Text fw={700}>No active term</Text>
                                             <Text fz={13} c="dimmed">
-                                                Activate a term to set the teaching period and deadlines globally.
+                                                Activate a term to set the teaching period and
+                                                deadlines globally.
                                             </Text>
                                         </Box>
                                     </Group>
@@ -299,26 +278,49 @@ export function TermManagementPage() {
                             );
                         }
                         return (
-                            <Paper radius="lg" p="lg" withBorder style={{ borderColor: "var(--mantine-color-green-2)", background: "var(--mantine-color-green-0)" }}>
+                            <Paper
+                                p="lg"
+                                withBorder
+                                style={{
+                                    borderColor: "var(--mantine-color-green-2)",
+                                    background: "var(--mantine-color-green-0)",
+                                }}
+                            >
                                 <Group justify="space-between" align="flex-start" wrap="wrap">
                                     <Group gap="md" align="flex-start">
-                                        <IconCalendarStats size={28} color="var(--mantine-color-green-7)" />
+                                        <IconCalendarStats
+                                            size={28}
+                                            color="var(--mantine-color-green-7)"
+                                        />
                                         <Box>
-                                            <Text fz={12} fw={700} c="green" tt="uppercase">Active term</Text>
-                                            <Text fz={20} fw={700}>{activeTerm.name}</Text>
+                                            <Text fz={12} fw={700} c="green" tt="uppercase">
+                                                Active term
+                                            </Text>
+                                            <Text fz={18} fw={700}>
+                                                {activeTerm.name}
+                                            </Text>
                                             <Text fz={13} c="dimmed">
-                                                Teaching: {formatDate(activeTerm.teachingStart)} – {formatDate(activeTerm.teachingEnd)}
+                                                Teaching: {formatDate(activeTerm.teachingStart)} –{" "}
+                                                {formatDate(activeTerm.teachingEnd)}
                                             </Text>
                                         </Box>
                                     </Group>
                                     <Group gap="lg">
                                         <Box>
-                                            <Text fz={12} c="dimmed">Advising deadline</Text>
-                                            <Text fw={600}>{formatDate(activeTerm.advisingDeadline)}</Text>
+                                            <Text fz={12} c="dimmed">
+                                                Advising deadline
+                                            </Text>
+                                            <Text fw={600}>
+                                                {formatDate(activeTerm.advisingDeadline)}
+                                            </Text>
                                         </Box>
                                         <Box>
-                                            <Text fz={12} c="dimmed">Swap deadline</Text>
-                                            <Text fw={600}>{formatDate(activeTerm.swapDeadline)}</Text>
+                                            <Text fz={12} c="dimmed">
+                                                Swap deadline
+                                            </Text>
+                                            <Text fw={600}>
+                                                {formatDate(activeTerm.swapDeadline)}
+                                            </Text>
                                         </Box>
                                     </Group>
                                 </Group>
@@ -326,94 +328,103 @@ export function TermManagementPage() {
                         );
                     })()}
 
-                    <Group justify="space-between">
-                        <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5}>
-                            {terms.length} {terms.length === 1 ? "term" : "terms"}
-                        </Text>
+                    <Group justify="flex-end">
                         <Button leftSection={<IconPlus size={16} />} onClick={() => openModal()}>
                             Add term
                         </Button>
                     </Group>
 
-                    {terms.length === 0 ? (
-                        <Text c="dimmed" fz={14} ta="center" py={24}>
-                            No terms yet. Add one to get started.
-                        </Text>
-                    ) : (
-                        <Table.ScrollContainer minWidth={640}>
-                            <Table verticalSpacing="sm" highlightOnHover>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Term</Table.Th>
-                                        <Table.Th>Dates</Table.Th>
-                                        <Table.Th>Deadlines</Table.Th>
-                                        <Table.Th>Status</Table.Th>
-                                        <Table.Th />
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {terms.map((term) => (
-                                        <Table.Tr key={term._id}>
-                                            <Table.Td>
-                                                <Text fz={14} fw={500}>
-                                                    {term.name}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    {term.season} {term.academicYear}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={13}>
-                                                    Term: {formatDate(term.termStart)} –{" "}
-                                                    {formatDate(term.termEnd)}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    Teaching: {formatDate(term.teachingStart)} –{" "}
-                                                    {formatDate(term.teachingEnd)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={13}>
-                                                    Advising: {formatDate(term.advisingDeadline)}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    Swap: {formatDate(term.swapDeadline)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge
-                                                    variant="light"
-                                                    color={term.isActive ? "green" : "gray"}
-                                                >
-                                                    {term.isActive ? "Active" : "Inactive"}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Group gap={6} wrap="nowrap" justify="flex-end">
-                                                    {!term.isActive && (
-                                                        <Button
-                                                            size="xs"
-                                                            variant="light"
-                                                            onClick={() => setActivatingTerm(term)}
-                                                        >
-                                                            Set as active
-                                                        </Button>
-                                                    )}
-                                                    <ActionIcon
-                                                        variant="subtle"
-                                                        aria-label={`Edit ${term.name}`}
-                                                        onClick={() => openModal(term)}
-                                                    >
-                                                        <IconEdit size={16} />
-                                                    </ActionIcon>
-                                                </Group>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
-                    )}
+                    <DataTable<Term>
+                        rows={terms}
+                        rowKey={(term) => term._id}
+                        pageSize={10}
+                        minWidth={720}
+                        noun="term"
+                        empty={{ title: "No terms yet", text: "Add one to get started." }}
+                        columns={[
+                            {
+                                key: "term",
+                                header: "Term",
+                                render: (term) => (
+                                    <>
+                                        <Text fz={14} fw={600}>
+                                            {term.name}
+                                        </Text>
+                                        <Text fz={13} c="dimmed">
+                                            {term.season} {term.academicYear}
+                                        </Text>
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "dates",
+                                header: "Dates",
+                                render: (term) => (
+                                    <>
+                                        <Text fz={14}>
+                                            Term: {formatDate(term.termStart)} –{" "}
+                                            {formatDate(term.termEnd)}
+                                        </Text>
+                                        <Text fz={13} c="dimmed">
+                                            Teaching: {formatDate(term.teachingStart)} –{" "}
+                                            {formatDate(term.teachingEnd)}
+                                        </Text>
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "deadlines",
+                                header: "Deadlines",
+                                render: (term) => (
+                                    <>
+                                        <Text fz={14}>
+                                            Advising: {formatDate(term.advisingDeadline)}
+                                        </Text>
+                                        <Text fz={13} c="dimmed">
+                                            Swap: {formatDate(term.swapDeadline)}
+                                        </Text>
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "status",
+                                header: "Status",
+                                render: (term) =>
+                                    // A past or future term is not a problem, so it is not red.
+                                    term.isActive ? (
+                                        <StatusBadge status="Active" />
+                                    ) : (
+                                        <Badge variant="light" color="gray">
+                                            Inactive
+                                        </Badge>
+                                    ),
+                            },
+                            {
+                                key: "actions",
+                                header: "Actions",
+                                render: (term) => (
+                                    <Group gap={6} wrap="nowrap">
+                                        <ActionIcon
+                                            variant="subtle"
+                                            aria-label={`Edit ${term.name}`}
+                                            onClick={() => openModal(term)}
+                                        >
+                                            <IconEdit size={16} />
+                                        </ActionIcon>
+                                        {!term.isActive && (
+                                            <Button
+                                                size="xs"
+                                                variant="light"
+                                                onClick={() => setActivatingTerm(term)}
+                                            >
+                                                Set as active
+                                            </Button>
+                                        )}
+                                    </Group>
+                                ),
+                            },
+                        ]}
+                    />
                 </Stack>
             </Box>
 
@@ -426,8 +437,11 @@ export function TermManagementPage() {
             >
                 <Stack gap="md">
                     <Text>
-                        Activate <Text span fw={700}>{activatingTerm?.name}</Text>? The current
-                        active term will be deactivated.
+                        Activate{" "}
+                        <Text span fw={700}>
+                            {activatingTerm?.name}
+                        </Text>
+                        ? The current active term will be deactivated.
                     </Text>
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setActivatingTerm(null)}>
@@ -448,7 +462,7 @@ export function TermManagementPage() {
                 opened={opened}
                 onClose={() => setOpened(false)}
                 title={editingTerm ? "Edit term" : "Add term"}
-                radius={24}
+                radius="lg"
                 centered
             >
                 <Stack gap={12}>

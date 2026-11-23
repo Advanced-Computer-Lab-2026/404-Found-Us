@@ -5,9 +5,7 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Group,
-    Loader,
     Menu,
     Modal,
     Pagination,
@@ -43,7 +41,7 @@ import {
     getSubmittedGraduationPlan,
     rejectGraduationPlan,
     placementsOf,
-    planStatusBadge,
+    planStatusLabel,
     previewGraduationPlan,
     saveGraduationPlan,
     submitGraduationPlan,
@@ -55,6 +53,12 @@ import {
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { UnsavedChangesGuard } from "../components/ui/UnsavedChangesGuard.tsx";
+import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 
 /*
  * Term columns page their courses so the whole plan fits the window, like
@@ -78,19 +82,6 @@ const CARD = {
     withBorder: true,
     style: { borderColor: "var(--mantine-color-gray-1)" },
 } as const;
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-function formatDateTime(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-    });
-}
 
 /** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
 function termTitle(term: PlanTerm): string {
@@ -260,7 +251,7 @@ function TermColumn({
                         <Text fz={18} fw={600}>
                             {termTitle(term)}
                         </Text>
-                        <Text fz={15} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
+                        <Text fz={14} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
                             {term.totalCredits} / {term.creditLimit} h
                         </Text>
                     </Group>
@@ -278,7 +269,7 @@ function TermColumn({
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz={15} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
+                    <Text fz={14} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
@@ -498,7 +489,7 @@ export function GraduationPlanPage() {
                 apply(response);
                 setSaved(response.saved ?? null);
                 setDirty(false);
-                setNotice({ color: "green", message: "Draft saved." });
+                showSuccess("Draft saved");
             } catch (err) {
                 // 422 carries the plan with its problems highlighted.
                 if (err instanceof ApiError && err.status === 422) {
@@ -518,7 +509,7 @@ export function GraduationPlanPage() {
             apply(await getGraduationPlan(studentId));
             setSaved(null);
             setDirty(false);
-            setNotice({ color: "green", message: "Draft deleted." });
+            showSuccess("Draft deleted");
         });
     }
 
@@ -532,10 +523,7 @@ export function GraduationPlanPage() {
                 apply(response);
                 setSaved(response.saved ?? null);
                 setDirty(false);
-                setNotice({
-                    color: "green",
-                    message: "Plan submitted. It now awaits the coordinator's decision.",
-                });
+                showSuccess("Plan submitted", "It now awaits the coordinator's decision.");
             } catch (err) {
                 if (err instanceof ApiError && err.status === 422) {
                     setNotice({ color: "red", message: err.message });
@@ -557,10 +545,7 @@ export function GraduationPlanPage() {
             setSaved(response.saved ?? null);
             setDirty(false);
             setJustification("");
-            setNotice({
-                color: "green",
-                message: "Exit-exam request sent to the coordinator.",
-            });
+            showSuccess("Exit-exam request sent", "The coordinator will review it.");
         });
     }
 
@@ -577,12 +562,11 @@ export function GraduationPlanPage() {
             if (outcome === "accept") {
                 const response = await acceptGraduationPlan(planId, text);
                 setSaved(response.saved);
-                setNotice({ color: "green", message: "Plan accepted." });
+                showSuccess("Plan accepted");
             } else {
                 await rejectGraduationPlan(planId, text);
-                navigate("/graduation-plans/submitted", {
-                    state: { notice: "Plan rejected and returned to its advisor as a draft." },
-                });
+                showSuccess("Plan rejected", "It was returned to its advisor as a draft.");
+                navigate("/graduation-plans/submitted");
             }
             setNote("");
         });
@@ -613,12 +597,12 @@ export function GraduationPlanPage() {
     const status = !plan
         ? null
         : readOnly
-          ? planStatusBadge(saved ?? { status: "submitted" })
+          ? planStatusLabel(saved ?? { status: "submitted" })
           : plan.violations.length > 0
-          ? { label: "Has problems", color: "red" }
-          : plan.complete
-            ? { label: "Complete", color: "green" }
-            : { label: "Incomplete", color: "orange" };
+            ? "Has problems"
+            : plan.complete
+              ? "Complete"
+              : "Incomplete";
 
     return (
         <Stack gap={20} ref={pageRef}>
@@ -652,13 +636,15 @@ export function GraduationPlanPage() {
             />
 
             {!allowed && (
-                <Alert color="red">
-                    {viewingSubmitted
-                        ? "Only advisors and coordinators can view submitted graduation plans."
-                        : "Only advisors can create graduation plans."}
-                </Alert>
+                <NoAccess
+                    text={
+                        viewingSubmitted
+                            ? "Only advisors and coordinators can view submitted graduation plans."
+                            : "Only advisors can create graduation plans."
+                    }
+                />
             )}
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
             {notice && (
                 <Alert
                     color={notice.color}
@@ -671,9 +657,7 @@ export function GraduationPlanPage() {
             )}
 
             {allowed && !data && !error && (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState />
             )}
 
             {data && plan && status && (
@@ -685,7 +669,7 @@ export function GraduationPlanPage() {
                                     <Text fz={14} c="dimmed">
                                         Failed courses placed
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz={18} fw={700}>
                                         {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
                                     </Text>
                                 </Box>
@@ -693,7 +677,7 @@ export function GraduationPlanPage() {
                                     <Text fz={14} c="dimmed">
                                         Credit hours
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz={18} fw={700}>
                                         {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
@@ -701,9 +685,7 @@ export function GraduationPlanPage() {
                                     <Text fz={14} c="dimmed">
                                         Status
                                     </Text>
-                                    <Badge color={status.color} variant="light" size="xl" mt={4}>
-                                        {status.label}
-                                    </Badge>
+                                    <StatusBadge status={status} size="xl" mt={4} />
                                 </Box>
                             </Group>
 
@@ -839,7 +821,7 @@ export function GraduationPlanPage() {
                                       : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
                             }
                         >
-                            <Text fz={15} style={{ whiteSpace: "pre-wrap" }}>
+                            <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>
                                 {review.note}
                             </Text>
                             {saved?.status === "accepted" && (
@@ -890,9 +872,9 @@ export function GraduationPlanPage() {
                             }
                         >
                             {exitExamRequest.responseNote ? (
-                                <Text fz={15}>Coordinator: {exitExamRequest.responseNote}</Text>
+                                <Text fz={14}>Coordinator: {exitExamRequest.responseNote}</Text>
                             ) : (
-                                <Text fz={15}>{exitExamRequest.justification}</Text>
+                                <Text fz={14}>{exitExamRequest.justification}</Text>
                             )}
                             {exitExamRequest.status === "rejected" && !readOnly && (
                                 <Text fz={14} c="dimmed" mt={4}>
@@ -934,7 +916,7 @@ export function GraduationPlanPage() {
                         <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
-                                    <Text key={violation.message} fz={15}>
+                                    <Text key={violation.message} fz={14}>
                                         {violation.message}
                                     </Text>
                                 ))}
@@ -984,7 +966,7 @@ export function GraduationPlanPage() {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={15}>
+                    <Text fz={14}>
                         The saved draft is removed, and the plan starts again with every failed
                         course unassigned.
                     </Text>
@@ -1009,7 +991,7 @@ export function GraduationPlanPage() {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={15}>
+                    <Text fz={14}>
                         The coordinator will review it. Once submitted it can no longer be changed
                         or deleted.
                     </Text>
@@ -1033,7 +1015,7 @@ export function GraduationPlanPage() {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={15}>
+                    <Text fz={14}>
                         {deciding === "accept"
                             ? "Accepting confirms that the student can complete the remaining graduation requirements within one year."
                             : `The plan goes back to ${data?.advisor?.fullName ?? "its advisor"} as a private draft to correct and resubmit. It leaves your list until then.`}
@@ -1080,7 +1062,7 @@ export function GraduationPlanPage() {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={15}>
+                    <Text fz={14}>
                         {exitExam?.eligibility.course?.courseCode} is the student's only remaining
                         failed course and cannot be repeated before graduation:{" "}
                         {exitExam?.eligibility.reason}
@@ -1113,6 +1095,7 @@ export function GraduationPlanPage() {
                     </Group>
                 </Stack>
             </Modal>
+            <UnsavedChangesGuard when={dirty} what="graduation plan changes" />
         </Stack>
     );
 }

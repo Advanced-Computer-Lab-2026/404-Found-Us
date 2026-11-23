@@ -14,13 +14,12 @@ import {
     Divider,
     Switch,
     Alert,
-    Loader,
     SimpleGrid,
     ThemeIcon,
     ScrollArea,
-    Center,
     Tooltip,
     Pagination,
+    Modal,
 } from "@mantine/core";
 
 import {
@@ -46,6 +45,9 @@ import { getCourse, type Course } from "../api/courses";
 import { getTerm, type Term } from "../api/terms";
 
 import { getInstructors, type UserRow } from "../api/students";
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 
 const SLOTS_PER_PAGE = 10;
 
@@ -62,6 +64,7 @@ export default function OfferingDetailsPage() {
 
     const [publishLoading, setPublishLoading] = useState(false);
     const [deleteLoading, setDeleteLoading] = useState(false);
+    const [confirmDelete, setConfirmDelete] = useState(false);
     const [slotsPage, setSlotsPage] = useState(1);
 
     const fetchOffering = useCallback(async () => {
@@ -103,6 +106,7 @@ export default function OfferingDetailsPage() {
         try {
             await setPublishStatus(id, value);
             await fetchOffering();
+            showSuccess(value ? "Offering published" : "Offering unpublished");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to update publish status");
         } finally {
@@ -118,23 +122,18 @@ export default function OfferingDetailsPage() {
 
         try {
             await deleteOffering(id);
+            showSuccess("Offering deleted");
             navigate("/course-offerings");
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to delete offering");
             setDeleteLoading(false);
+            setConfirmDelete(false);
         }
     };
 
     if (loading) {
         return (
-            <Center py={80}>
-                <Stack align="center" gap="sm">
-                    <Loader size="md" />
-                    <Text size="sm" c="dimmed">
-                        Loading course offering...
-                    </Text>
-                </Stack>
-            </Center>
+            <LoadingState label="Loading course offering" />
         );
     }
 
@@ -147,7 +146,7 @@ export default function OfferingDetailsPage() {
                     onClick={() => navigate("/course-offerings")}
                     w="fit-content"
                 >
-                    Back to Course Offerings
+                    Back to course offerings
                 </Button>
 
                 <Alert
@@ -182,7 +181,7 @@ export default function OfferingDetailsPage() {
                     leftSection={<IconArrowLeft size={16} />}
                     onClick={() => navigate("/course-offerings")}
                 >
-                    Back to Course Offerings
+                    Back to course offerings
                 </Button>
             </Stack>
         );
@@ -207,7 +206,7 @@ export default function OfferingDetailsPage() {
                     leftSection={<IconArrowLeft size={16} />}
                     onClick={() => navigate("/course-offerings")}
                 >
-                    Back to Course Offerings
+                    Back to course offerings
                 </Button>
 
                 <Group gap="sm">
@@ -218,11 +217,7 @@ export default function OfferingDetailsPage() {
                         w={160}
                         leftSection={<IconTrash size={16} />}
                         loading={deleteLoading}
-                        onClick={() => {
-                            if (confirm("Are you sure you want to delete this course offering?")) {
-                                void handleDelete();
-                            }
-                        }}
+                        onClick={() => setConfirmDelete(true)}
                     >
                         Delete
                     </Button>
@@ -233,7 +228,7 @@ export default function OfferingDetailsPage() {
                         leftSection={<IconEdit size={16} />}
                         onClick={() => navigate(`/course-offerings/${offering._id}/edit`)}
                     >
-                        Edit Offering
+                        Edit offering
                     </Button>
                 </Group>
             </Group>
@@ -254,11 +249,11 @@ export default function OfferingDetailsPage() {
 
             {/* ================= GENERAL DETAILS ================= */}
 
-            <Paper withBorder radius="lg" p="md">
+            <Paper withBorder p="md">
                 <Stack gap="md">
                     <Group justify="space-between" align="center" wrap="wrap" gap="sm">
                         <Box>
-                            <Title order={4}>General Information</Title>
+                            <Title order={4}>General information</Title>
 
                             <Text size="sm" c="dimmed">
                                 Course, term, instructors, and eligible groups
@@ -268,12 +263,10 @@ export default function OfferingDetailsPage() {
                         <Group gap="sm" align="center">
                             <Stack gap={4} align="flex-start">
                                 <Text size="sm" fw={600}>Publication status</Text>
-                                <Badge
-                                    variant="light"
-                                    color={offering.isPublished ? "green" : "gray"}
-                                >
-                                    {offering.isPublished ? "Published" : "Draft"}
-                                </Badge>
+                                <StatusBadge
+                                    status={offering.isPublished ? "Published" : "Unpublished"}
+                                    label={offering.isPublished ? "Published" : "Draft"}
+                                />
                             </Stack>
                             <Switch
                                 checked={offering.isPublished}
@@ -287,7 +280,7 @@ export default function OfferingDetailsPage() {
                     <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
                         <Paper withBorder radius="md" p="sm">
                             <Group gap="sm">
-                                <ThemeIcon size={34} radius="md" variant="light" color="blue">
+                                <ThemeIcon size={34} radius="md" variant="light" color="brand">
                                     <IconBook size={18} />
                                 </ThemeIcon>
 
@@ -307,13 +300,13 @@ export default function OfferingDetailsPage() {
 
                         <Paper withBorder radius="md" p="sm">
                             <Group gap="sm">
-                                <ThemeIcon size={34} radius="md" variant="light" color="violet">
+                                <ThemeIcon size={34} radius="md" variant="light" color="orange">
                                     <IconCalendar size={18} />
                                 </ThemeIcon>
 
                                 <Box style={{ minWidth: 0 }}>
                                     <Text size="xs" c="dimmed" fw={500}>
-                                        Academic Term
+                                        Academic term
                                     </Text>
 
                                     <Text fw={600} size="sm">
@@ -331,7 +324,7 @@ export default function OfferingDetailsPage() {
                         <Box>
                             <Group gap={6} mb={6}>
                                 <IconUser size={16} />
-                                <Text size="sm" fw={600}>Assigned Instructors</Text>
+                                <Text size="sm" fw={600}>Assigned instructors</Text>
                             </Group>
 
                             {offering.assignedInstructors?.length ? (
@@ -353,7 +346,7 @@ export default function OfferingDetailsPage() {
                         <Box>
                             <Group gap={6} mb={6}>
                                 <IconUsers size={16} />
-                                <Text size="sm" fw={600}>Eligible Groups</Text>
+                                <Text size="sm" fw={600}>Eligible groups</Text>
                             </Group>
 
                             {offering.eligibleGroups?.length ? (
@@ -374,11 +367,11 @@ export default function OfferingDetailsPage() {
 
             {/* ================= SLOTS ================= */}
 
-            <Paper withBorder radius="lg" p="lg">
+            <Paper withBorder p="lg">
                 <Stack gap="lg">
                     <Group justify="space-between">
                         <Box>
-                            <Title order={4}>Scheduled Slots</Title>
+                            <Title order={4}>Scheduled slots</Title>
 
                             <Text size="sm" c="dimmed" mt={2}>
                                 Lecture, tutorial, and lab groups belonging to this offering.
@@ -447,9 +440,9 @@ export default function OfferingDetailsPage() {
                                                         variant="light"
                                                         color={
                                                             slot.type === "Lecture"
-                                                                ? "blue"
+                                                                ? "brand"
                                                                 : slot.type === "Tutorial"
-                                                                  ? "violet"
+                                                                  ? "orange"
                                                                   : "orange"
                                                         }
                                                     >
@@ -508,7 +501,7 @@ export default function OfferingDetailsPage() {
                                                                 isFull
                                                                     ? "red"
                                                                     : remaining <= 5
-                                                                      ? "yellow"
+                                                                      ? "orange"
                                                                       : "green"
                                                             }
                                                             variant="light"
@@ -544,6 +537,34 @@ export default function OfferingDetailsPage() {
                 </Stack>
             </Paper>
 
+            <Modal
+                opened={confirmDelete}
+                onClose={() => !deleteLoading && setConfirmDelete(false)}
+                title="Delete this course offering?"
+                size="sm"
+            >
+                <Stack gap={16}>
+                    <Text fz={14}>
+                        The offering and all of its slots will be deleted. This cannot be undone.
+                    </Text>
+                    <Group justify="flex-end" gap={8}>
+                        <Button
+                            variant="default"
+                            disabled={deleteLoading}
+                            onClick={() => setConfirmDelete(false)}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            color="red"
+                            loading={deleteLoading}
+                            onClick={() => void handleDelete()}
+                        >
+                            Delete offering
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }

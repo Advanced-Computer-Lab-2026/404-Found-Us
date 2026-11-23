@@ -23,7 +23,7 @@ export function AuthLayout({ children }: { children: ReactNode }) {
                 <ThemeIcon size={44} radius="md" color="brand">
                     <IconSchool size={20} />
                 </ThemeIcon>
-                <Text fz={20} fw={600} lh={1.25}>
+                <Text fz={18} fw={600} lh={1.25}>
                     GUC Schedule
                 </Text>
             </Group>

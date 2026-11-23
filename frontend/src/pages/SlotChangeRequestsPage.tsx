@@ -1,17 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router";
-import { Alert, Button, Center, Flex, Loader, Stack } from "@mantine/core";
+import { Button, Flex, Stack } from "@mantine/core";
 import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeRequestList } from "../components/SlotChangeRequestList.tsx";
-import { ApiError } from "../api/client.ts";
 import { getMySchedule } from "../api/schedules.ts";
 import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
+import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 
 // Req 41 and 42: the advising student's slot-change requests, with withdraw on pending ones.
 export function SlotChangeRequestsPage() {
@@ -42,7 +39,7 @@ export function SlotChangeRequestsPage() {
     }, []);
 
     if (user?.role !== "Advising Student") {
-        return <Alert color="red">Only advising students have slot-change requests.</Alert>;
+        return <NoAccess text="Only advising students have slot-change requests." />;
     }
 
     return (
@@ -64,11 +61,9 @@ export function SlotChangeRequestsPage() {
                     </Button>
                 )}
             </Flex>
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
             {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState variant="list" />
             )}
             {requests && (
                 <SlotChangeRequestList

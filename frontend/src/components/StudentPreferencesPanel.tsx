@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { Alert, Flex, Loader, Paper, Stack, Text } from "@mantine/core";
+import { Alert, Flex, Paper, Stack, Text } from "@mantine/core";
 
 import { IconAlertCircle } from "@tabler/icons-react";
 
 import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 const PREFERENCE_LABELS: Record<string, string> = {
     desiredDaysOff: "Desired days off",
@@ -21,13 +23,6 @@ function valuesOf(preferences: SchedulingPreferences, key: string): string[] {
     const value = (preferences as unknown as Record<string, unknown>)[key];
 
     return Array.isArray(value) ? (value as string[]) : [];
-}
-
-function formatUpdatedAt(value: string): string {
-    return new Date(value).toLocaleString("en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
 }
 
 /*
@@ -99,7 +94,6 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
     return (
         <Paper
             bg="white"
-            radius={24}
             p={20}
             withBorder
             style={{
@@ -112,7 +106,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
             }}
         >
             <Text fz={18} fw={600}>
-                Student Preferences
+                Student preferences
             </Text>
 
             <Flex
@@ -128,17 +122,15 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 </Text>
 
                 {preferences?.updatedAt && (
-                    <Text fz={11} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                        Updated {formatUpdatedAt(preferences.updatedAt)}
+                    <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        Updated {formatDateTime(preferences.updatedAt)}
                     </Text>
                 )}
             </Flex>
 
             <Stack gap={8} mt={12}>
                 {loading && (
-                    <Flex justify="center" py={24}>
-                        <Loader size="sm" color="brand" />
-                    </Flex>
+                    <LoadingState variant="list" rows={3} />
                 )}
 
                 {error && !loading && (
@@ -219,7 +211,7 @@ function PreferenceRow({
             p="8px 12px"
             style={{
                 border: "1px solid var(--mantine-color-gray-2)",
-                borderRadius: 14,
+                borderRadius: 12,
             }}
         >
             <Flex
@@ -233,7 +225,7 @@ function PreferenceRow({
                     flexShrink: 0,
                 }}
             >
-                <Text fz={11} fw={600} c="brand">
+                <Text fz={12} fw={600} c="brand">
                     {rank ?? "–"}
                 </Text>
             </Flex>

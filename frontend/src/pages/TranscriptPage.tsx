@@ -1,18 +1,6 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Flex, Paper, Select, Stack, Table, Text } from "@mantine/core";
 import { IconAlertCircle, IconChevronLeft, IconDownload } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -23,35 +11,9 @@ import {
     type AdvisingStudentTranscript,
     type TranscriptTerm,
 } from "../api/advisors.ts";
-
-function formatOptionalNumber(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return String(value);
-}
-
-function formatGpa(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return value.toFixed(2);
-}
-
-function statusColor(status: string): string {
-    switch (status) {
-        case "completed":
-            return "green";
-        case "failed":
-            return "red";
-        case "current":
-            return "blue";
-        default:
-            return "gray";
-    }
-}
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { statusColor } from "../utils/status.ts";
+import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
 
 // Req 55: transcript for one attended academic year
 export function TranscriptPage() {
@@ -224,9 +186,7 @@ export function TranscriptPage() {
             </Stack>
 
             {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
+                <LoadingState />
             )}
 
             {error && !loading && (
@@ -286,9 +246,7 @@ export function TranscriptPage() {
                     )}
 
                     {yearLoading && (
-                        <Flex justify="center" py={40}>
-                            <Loader color="brand" />
-                        </Flex>
+                        <LoadingState />
                     )}
 
                     {yearError && !yearLoading && (
@@ -345,7 +303,7 @@ function SummaryCard({
     children: ReactNode;
 }) {
     return (
-        <Paper radius={24} p="16px 22px">
+        <Paper p="16px 22px">
             <Flex align="center" gap={24} wrap="wrap">
                 <Box miw={200}>
                     <Text fw={600} fz={18}>
@@ -374,10 +332,10 @@ function SummaryCard({
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={11} c="dimmed">
+            <Text fz={12} c="dimmed">
                 {label}
             </Text>
-            <Text fz={15} fw={700}>
+            <Text fz={14} fw={700}>
                 {children}
             </Text>
         </Box>
@@ -389,7 +347,7 @@ function TermCard({ term }: { term: TranscriptTerm }) {
     const failed = term.courses.filter((course) => course.status === "failed").length;
 
     return (
-        <Paper radius={24} p="16px 24px">
+        <Paper p="16px 24px">
             <Flex justify="space-between" align="baseline" gap={12} wrap="wrap">
                 <Text fz={18} fw={600}>
                     {term.termName}

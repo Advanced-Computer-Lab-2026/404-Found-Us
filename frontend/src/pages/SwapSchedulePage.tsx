@@ -1,16 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconCalendarOff, IconInfoCircle, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SwapGroupCard } from "../components/SwapGroupCard.tsx";
@@ -26,24 +15,15 @@ import {
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showError, showSuccess } from "../utils/feedback.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-function formatDeadline(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate } from "../utils/format.ts";
+import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 
 function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
     const deadline = data.swapDeadline ?? data.term?.swapDeadline ?? null;
 
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Stack gap={14}>
                 <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
                     <Box>
@@ -60,9 +40,9 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                             <Badge
                                 size="lg"
                                 variant="light"
-                                color={data.swapDeadlinePassed ? "red" : "teal"}
+                                color={data.swapDeadlinePassed ? "red" : "green"}
                             >
-                                Swap deadline: {formatDeadline(deadline)}
+                                Swap deadline: {formatDate(deadline)}
                             </Badge>
                         )}
                         <Badge size="lg" variant="light" color="brand">
@@ -88,7 +68,7 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                 {data.swapDeadlinePassed && (
                     <Alert color="red" icon={<IconInfoCircle size={18} />} radius="lg">
                         The whole-schedule swap deadline
-                        {deadline ? ` (${formatDeadline(deadline)})` : ""} has passed for this
+                        {deadline ? ` (${formatDate(deadline)})` : ""} has passed for this
                         academic term. You can still view eligible destination schedules, but swap
                         requests are now closed.
                     </Alert>
@@ -100,7 +80,7 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
 
 function EmptyState({ reason }: { reason: string | null }) {
     return (
-        <Paper radius="xl" p={40}>
+        <Paper p={40}>
             <Stack align="center" gap={10}>
                 <IconCalendarOff size={32} color="var(--mantine-color-gray-5)" />
                 <Text fw={600} fz={16}>
@@ -200,14 +180,14 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
     }
 
     if (user?.role !== "Normal Student") {
-        return <Alert color="red">Only authenticated normal students can submit swap requests.</Alert>;
+        return <NoAccess text="Only normal students can submit swap requests." />;
     }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             {!embedded && (
                 <>
-                    <BackNavigation label="My Schedule" to="/schedule" />
+                    <BackNavigation label="My schedule" to="/schedule" />
                     <AppHeader
                         title="Whole-schedule swap"
                         subtitle="Request to move your complete processed schedule to an eligible group"
@@ -215,10 +195,10 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                 </>
             )}
 
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
             {unavailable && (
-                <Paper radius="xl" p={32}>
+                <Paper p={32}>
                     <Stack align="center" gap={8}>
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
                         <Text fw={600}>Swap unavailable</Text>
@@ -230,9 +210,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
             )}
 
             {!data && !error && !unavailable && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState variant="schedule" />
             )}
 
             {data && schedule && (
@@ -240,7 +218,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                     <CurrentRegistration data={data} />
 
                     <Box id="printable-schedule">
-                        <Paper radius="xl" p={24} withBorder>
+                        <Paper p={24} withBorder>
                             <Stack gap={12}>
                                 <Box>
                                     <Text fz={18} fw={600}>

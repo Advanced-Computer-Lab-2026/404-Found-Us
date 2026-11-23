@@ -1,16 +1,17 @@
 import { useState } from "react";
-import { Alert, Badge, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import { ApiError } from "../api/client.ts";
+import { Alert, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import {
-    SLOT_CHANGE_STATUS_BADGES,
     formatSlot,
     withdrawSlotChangeRequest,
     type SlotChangeRequest,
 } from "../api/slotChanges.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { showSuccess } from "../utils/feedback.ts";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
+import { EmptyState } from "./ui/PageStates.tsx";
+import { IconArrowsLeftRight } from "@tabler/icons-react";
+import { statusColor } from "../utils/status.ts";
 
 // Req 41 and 42: the advising student's slot-change requests, with withdraw on pending ones.
 export function SlotChangeRequestList({
@@ -31,6 +32,7 @@ export function SlotChangeRequestList({
         try {
             const { request } = await withdrawSlotChangeRequest(id);
             onUpdated(request);
+            showSuccess("Request withdrawn");
         } catch (err) {
             setError(errorMessage(err));
         } finally {
@@ -40,9 +42,12 @@ export function SlotChangeRequestList({
 
     if (requests.length === 0) {
         return (
-            <Paper radius="xl" p={32}>
-                <Text c="dimmed">{emptyText}</Text>
-            </Paper>
+            <EmptyState
+                framed
+                icon={<IconArrowsLeftRight size={24} />}
+                title="No slot-change requests"
+                text={emptyText}
+            />
         );
     }
 
@@ -50,9 +55,8 @@ export function SlotChangeRequestList({
         <Stack gap={16}>
             {error && <Alert color="red">{error}</Alert>}
             {requests.map((request) => {
-                const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
                 return (
-                    <Paper key={request.id} radius="xl" p={24}>
+                    <Paper key={request.id} p={24}>
                         <Stack gap={10}>
                             <Group justify="space-between" wrap="nowrap">
                                 <Box>
@@ -61,19 +65,21 @@ export function SlotChangeRequestList({
                                     </Text>
                                     <Text fz={13} c="dimmed">
                                         {request.courseName} · sent{" "}
-                                        {new Date(request.createdAt).toLocaleString()}
+                                        {formatDateTime(request.createdAt)}
                                     </Text>
                                 </Box>
-                                <Badge variant="light" color={badge.color}>
-                                    {badge.label}
-                                </Badge>
+                                <StatusBadge status={request.status} />
                             </Group>
 
                             <Text fz={14}>Current slot: {formatSlot(request.currentSlot)}</Text>
                             {request.note && <Text fz={14}>Your note: {request.note}</Text>}
 
                             {request.response && (
-                                <Alert color={badge.color} variant="light" title="Advisor response">
+                                <Alert
+                                    color={statusColor(request.status)}
+                                    variant="light"
+                                    title="Advisor response"
+                                >
                                     <Stack gap={4}>
                                         {request.response.message && (
                                             <Text fz={14}>{request.response.message}</Text>

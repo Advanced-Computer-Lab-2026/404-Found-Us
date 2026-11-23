@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Group, Paper, Stack, Table, Text } from "@mantine/core";
+import { Badge, Box, Group, Paper, Stack, Table, Text } from "@mantine/core";
 import { IconReceiptOff, IconWallet } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -8,30 +8,25 @@ import { getWallet, type WalletPage } from "../api/wallet.ts";
 import { ExtraHoursPaymentsPanel } from "../components/ExtraHoursPaymentsPanel.tsx";
 import { CenteredLoader, PagedList, WALLET_PAGE_SIZE } from "../components/PagedList.tsx";
 import { EmptyList, ListFrame, LIST_TABLE_PROPS } from "../components/ListFrame.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate } from "../utils/format.ts";
+import { ErrorState } from "../components/ui/PageStates.tsx";
 
 function formatMoney(amount: number, currency = "EGP"): string {
     return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
 /** The wallet balance, the first thing on the page. */
 function BalanceCard({ balance, currency }: { balance: number; currency: string }) {
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Group gap={16} align="center" wrap="nowrap">
                 <Box
                     w={48}
                     h={48}
                     bg="brand.0"
                     style={{
-                        borderRadius: 14,
+                        borderRadius: 12,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -44,7 +39,7 @@ function BalanceCard({ balance, currency }: { balance: number; currency: string 
                     <Text fz={13} c="dimmed">
                         Wallet balance
                     </Text>
-                    <Text fz={32} fw={700} lh={1.2}>
+                    <Text fz={24} fw={700} lh={1.2}>
                         {formatMoney(balance, currency)}
                     </Text>
                     <Text fz={12} c="dimmed">
@@ -188,7 +183,7 @@ export function WalletPage() {
                     setNothingToPay(true);
                     return;
                 }
-                setError(err instanceof ApiError ? err.message : "Something went wrong");
+                setError(errorMessage(err));
             });
 
         return () => {
@@ -203,10 +198,10 @@ export function WalletPage() {
                 subtitle="Your balance, extra-hours requests and every payment"
             />
 
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
             {!allowed && (
-                <Paper radius="xl" p={32}>
+                <Paper p={32}>
                     <Text fw={600}>Student wallet access required</Text>
                     <Text fz={14} c="dimmed">
                         Extra-hours payments are available for advising students and normal students
@@ -216,10 +211,10 @@ export function WalletPage() {
             )}
 
             {allowed && nothingToPay && (
-                <Paper radius="xl" p={48}>
+                <Paper p={48}>
                     <Stack align="center" gap={8}>
                         <IconWallet size={32} color="var(--mantine-color-gray-5)" />
-                        <Text fw={600} fz={17}>
+                        <Text fw={600} fz={16}>
                             Nothing to pay
                         </Text>
                         <Text fz={14} c="dimmed" ta="center" maw={460}>

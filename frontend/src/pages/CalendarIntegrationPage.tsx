@@ -1,18 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import {
-    Alert,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-    ThemeIcon,
-} from "@mantine/core";
+import { Alert, Box, Button, Group, Modal, Paper, Stack, Text, ThemeIcon } from "@mantine/core";
 import { IconAlertTriangle, IconBrandGoogle, IconCheck } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ApiError } from "../api/client.ts";
@@ -25,6 +13,9 @@ import {
     type CalendarIntegrationStatus,
 } from "../api/calendar.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 
 const PROVIDER = "google";
 const MODAL_STYLES = { title: { fontWeight: 600 } };
@@ -39,19 +30,6 @@ const CALLBACK_ERRORS: Record<string, string> = {
     session: "Please sign in again, then connect.",
     failed: "Could not connect. Please try again.",
 };
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-function formatDateTime(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-    });
-}
 
 /** The one line that says where the sync stands, most important problem first. */
 function syncStatus(
@@ -80,7 +58,7 @@ function NotConnectedCard({ available, onConnect }: { available: boolean; onConn
             <ThemeIcon variant="light" color="brand" size={56} radius="xl">
                 <IconBrandGoogle size={28} />
             </ThemeIcon>
-            <Text fz={15} ta="center">
+            <Text fz={14} ta="center">
                 Add your classes to Google Calendar.
             </Text>
             <Button color="brand" size="md" disabled={!available} onClick={onConnect}>
@@ -267,7 +245,7 @@ export function CalendarIntegrationPage() {
             <AppHeader title="Google Calendar" subtitle="Sync your schedule to your calendar" />
 
             <Stack gap={16} w="100%" maw={520} mx="auto">
-                {loadError && <Alert color="red">{loadError}</Alert>}
+                {loadError && <ErrorState message={loadError} />}
                 {feedback && (
                     <Alert
                         color={feedback.color}
@@ -281,7 +259,7 @@ export function CalendarIntegrationPage() {
                 )}
 
                 {!allowed && (
-                    <Paper radius="xl" p={32}>
+                    <Paper p={32}>
                         <Text ta="center" c="dimmed">
                             Available to students only.
                         </Text>
@@ -289,13 +267,11 @@ export function CalendarIntegrationPage() {
                 )}
 
                 {allowed && !status && !loadError && (
-                    <Center py={40}>
-                        <Loader color="brand" />
-                    </Center>
+                    <LoadingState />
                 )}
 
                 {google && (
-                    <Paper radius="xl" p={{ base: 20, sm: 28 }}>
+                    <Paper p={{ base: 20, sm: 28 }}>
                         {connection ? (
                             <ConnectedCard
                                 connection={connection}

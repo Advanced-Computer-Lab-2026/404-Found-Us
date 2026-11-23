@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Alert, Box, Button, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { IconSend } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import type { ScheduleMeeting } from "../api/schedules.ts";
 import { requestSlotChange } from "../api/slotChanges.ts";
+import { errorMessage } from "../utils/errors.ts";
 
 const NOTE_LIMIT = 500;
 
@@ -48,14 +48,14 @@ export function SlotChangePanel({
             });
             onSent(meeting);
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setSending(false);
         }
     }
 
     return (
-        <Paper radius="xl" p={20} className="print-hidden">
+        <Paper p={20} className="print-hidden">
             <Stack gap={14}>
                 <Text fz={12} fw={700} c="dimmed" tt="uppercase" lts={0.4}>
                     You're changing
@@ -70,7 +70,7 @@ export function SlotChangePanel({
                             background: "var(--mantine-color-brand-0)",
                         }}
                     >
-                        <Text fz={15} fw={700}>
+                        <Text fz={14} fw={700}>
                             {meeting.courseCode} · {SESSION_LABEL[meeting.sessionType]}
                         </Text>
                         <Text fz={13} c="dimmed" lineClamp={1}>

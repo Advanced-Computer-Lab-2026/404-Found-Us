@@ -1,0 +1,153 @@
+/* The look shared by every role's pages. */
+
+.student-details-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 320px;
+    gap: 20px;
+    align-items: start;
+}
+.student-workspace .mantine-Tabs-list {
+    border-bottom-color: var(--mantine-color-gray-2);
+}
+.student-identity-panel {
+    background: linear-gradient(
+        120deg,
+        var(--mantine-color-brand-0),
+        var(--app-surface)
+    ) !important;
+}
+@media (max-width: 1150px) {
+    .student-details-grid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+@media (max-width: 600px) {
+    .student-primary-actions,
+    .student-primary-actions > * {
+        width: 100%;
+    }
+}
+.app-shell .coordinator-surface {
+    border-radius: 16px !important;
+}
+.app-shell {
+    --workspace-border: var(--mantine-color-gray-2);
+    --workspace-radius: 16px;
+}
+.app-shell main {
+    overflow-wrap: anywhere;
+}
+.app-shell .app-header {
+    gap: 12px;
+}
+.app-shell .app-header > div:first-child > :is(p, h1):first-child {
+    font-family: var(--mantine-font-family);
+    font-size: clamp(20px, 2vw, 24px);
+    text-transform: none;
+    letter-spacing: -0.015em;
+    line-height: 1.25;
+}
+.app-shell .mantine-Paper-root,
+.app-shell .coordinator-surface {
+    border: 1px solid var(--workspace-border);
+    border-radius: var(--workspace-radius);
+    box-shadow: 0 2px 8px rgb(38 64 110 / 2%);
+}
+.app-shell .mantine-Paper-root {
+    background: var(--app-surface);
+}
+.app-shell .mantine-Table-table {
+    font-size: 13px;
+}
+.app-shell .mantine-Table-thead {
+    background: var(--mantine-color-gray-0);
+}
+.app-shell .mantine-Table-th {
+    padding: 13px 12px;
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--mantine-color-gray-7);
+    white-space: nowrap;
+}
+.app-shell .mantine-Table-td {
+    padding: 16px 12px;
+    border-color: var(--mantine-color-gray-1);
+}
+.app-shell .mantine-Table-tr[data-hover]:hover {
+    background: var(--mantine-color-brand-0);
+}
+.app-shell .mantine-Input-input {
+    border-radius: 10px;
+    border-color: var(--mantine-color-gray-3);
+    min-height: 40px;
+}
+.app-shell .mantine-InputWrapper-label {
+    font-size: 12px;
+    font-weight: 600;
+    margin-bottom: 6px;
+}
+.app-shell .mantine-Button-root {
+    border-radius: 9px;
+    font-weight: 600;
+}
+.app-shell .mantine-Button-root:not([data-size^="compact"]) {
+    min-height: 36px;
+}
+.app-shell .mantine-ActionIcon-root {
+    min-width: 32px;
+    min-height: 32px;
+}
+.app-shell .mantine-Tabs-list {
+    flex-wrap: wrap;
+    gap: 4px;
+}
+.app-shell .mantine-Tabs-tab {
+    font-size: 13px;
+    min-height: 42px;
+}
+.app-shell .mantine-Tabs-tab[data-active] {
+    font-weight: 700;
+}
+.app-shell :is(button, a, [tabindex="0"]):focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 3px;
+}
+.app-shell .mantine-Alert-root {
+    border-radius: 12px;
+}
+.app-shell .mantine-Badge-root {
+    flex-shrink: 0;
+}
+.app-shell .coordinator-table-scroll {
+    overflow-x: auto;
+    max-width: 100%;
+    border-radius: 10px;
+}
+.app-shell .coordinator-table-scroll > table {
+    min-width: 640px;
+}
+@media (max-width: 768px) {
+    .app-shell {
+        padding: 12px;
+        gap: 12px;
+    }
+    .app-shell .app-header {
+        position: relative;
+        flex-wrap: wrap;
+    }
+    .app-shell .app-header > div:first-child {
+        min-width: 180px;
+    }
+    .app-shell .mantine-Paper-root {
+        padding: 16px;
+    }
+    .app-shell .mantine-Table-td {
+        padding: 13px 10px;
+    }
+}
+@media (prefers-reduced-motion: reduce) {
+    .app-shell * {
+        scroll-behavior: auto;
+        transition: none !important;
+    }
+}

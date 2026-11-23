@@ -3,10 +3,8 @@ import {
     Alert,
     Badge,
     Button,
-    Center,
     Divider,
     Group,
-    Loader,
     Radio,
     Stack,
     Table,
@@ -14,7 +12,6 @@ import {
     Textarea,
 } from "@mantine/core";
 import { IconCheck, IconX } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import {
     approveSlotChangeRequest,
     getSlotAlternatives,
@@ -22,10 +19,8 @@ import {
     type SlotComparison,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 /**
  * Req 47: compare the student's current slot with the other slots of the same
@@ -95,11 +90,9 @@ export function SlotChangeDecisionPanel({
             <Divider label="Compare and decide" labelPosition="left" />
 
             {!comparison && !error && (
-                <Center py={16}>
-                    <Loader color="brand" size="sm" />
-                </Center>
+                <LoadingState variant="list" rows={3} />
             )}
-            {comparison?.warning && <Alert color="yellow">{comparison.warning}</Alert>}
+            {comparison?.warning && <Alert color="orange">{comparison.warning}</Alert>}
 
             {comparison && current && !comparison.warning && (
                 <>

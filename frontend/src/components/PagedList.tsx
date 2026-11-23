@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
-import { Center, Group, Loader, Pagination, ScrollArea, Stack, Text } from "@mantine/core";
+import { Group, Pagination, ScrollArea, Stack, Text } from "@mantine/core";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 /** Rows per page in the Wallet & payments tabs. */
 export const WALLET_PAGE_SIZE = 7;
@@ -25,9 +26,7 @@ export const FILL_COLUMN = {
  */
 export function CenteredLoader() {
     return (
-        <Center style={{ flex: 1, minHeight: MIN_FILL_HEIGHT }}>
-            <Loader color="brand" />
-        </Center>
+        <LoadingState />
     );
 }
 
@@ -74,12 +73,7 @@ export function PagedList({
     return (
         <Stack gap={16} style={fill ? FILL_COLUMN : undefined}>
             {loading ? (
-                <Center
-                    h={fill ? undefined : height}
-                    style={fill ? { flex: "1 1 0", minHeight: MIN_FILL_HEIGHT } : undefined}
-                >
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState />
             ) : (
                 <ScrollArea
                     h={fill ? undefined : height}

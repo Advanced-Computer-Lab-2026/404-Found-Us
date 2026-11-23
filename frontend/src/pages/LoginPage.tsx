@@ -17,7 +17,7 @@ import {
 import { IconLock, IconMail } from "@tabler/icons-react";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-import { ApiError } from "../api/client.ts";
+import { errorMessage } from "../utils/errors.ts";
 
 const DEV_TEST_PASSWORD = "Password123!";
 
@@ -53,7 +53,7 @@ export function LoginPage() {
             await login({ email, password });
             navigate("/profile");
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setIsSubmitting(false);
         }
@@ -62,7 +62,6 @@ export function LoginPage() {
     return (
         <AuthLayout>
             <Paper
-                radius="xl"
                 p={48}
                 w={496}
                 style={{
@@ -85,7 +84,7 @@ export function LoginPage() {
                                 <IconLock size={24} />
                             </ThemeIcon>
                             <Stack gap={6}>
-                                <Text fz={28} fw={600} lh={1.2}>
+                                <Text fz={24} fw={600} lh={1.2}>
                                     Welcome back
                                 </Text>
                                 <Text fz={13} c="dimmed" lh={1.45}>

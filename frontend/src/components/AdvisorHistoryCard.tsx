@@ -1,5 +1,6 @@
 import { Badge, Box, Flex, Paper, Stack, Text, Title } from "@mantine/core";
 import type { StudentDetails } from "../api/students.ts";
+import { formatDate } from "../utils/format.ts";
 
 interface AdvisorHistoryCardProps {
     student: StudentDetails;
@@ -9,7 +10,7 @@ export function AdvisorHistoryCard({ student }: AdvisorHistoryCardProps) {
     const history = student.advisorHistory ?? [];
 
     return (
-        <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+        <Paper p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
             <Title order={4} mb="lg">
                 Advisor History
             </Title>
@@ -38,9 +39,9 @@ export function AdvisorHistoryCard({ student }: AdvisorHistoryCardProps) {
                             </Box>
                             <Flex align="center" gap="sm">
                                 <Text fz={12} c="dimmed">
-                                    {new Date(entry.assignedAt).toLocaleDateString()} to{" "}
+                                    {formatDate(entry.assignedAt)} to{" "}
                                     {entry.unassignedAt
-                                        ? new Date(entry.unassignedAt).toLocaleDateString()
+                                        ? formatDate(entry.unassignedAt)
                                         : "now"}
                                 </Text>
                                 {!entry.unassignedAt && (

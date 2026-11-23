@@ -1,53 +1,39 @@
-import { useCallback, useEffect, useState } from "react";
-import {
-    Alert,
-    Button,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-    Badge,
-} from "@mantine/core";
-import { IconAlertCircle, IconUserMinus, IconUserPlus } from "@tabler/icons-react";
+import { useState } from "react";
+import { Button, Stack } from "@mantine/core";
+import { IconUserMinus, IconUserPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ManageAdvisorModal } from "../components/ManageAdvisorModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAdvisorsInSystem, type AdvisorSummary } from "../api/advisorManagement.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { NoAccess } from "../components/ui/PageStates.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+
+const DEFAULT_FILTERS = { search: "" };
 
 export function AdvisorsPage() {
     const { user } = useAuth();
-    const [advisors, setAdvisors] = useState<AdvisorSummary[] | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const allowed = user?.role === "Coordinator";
+    const {
+        data: advisors,
+        error,
+        reload,
+    } = useLoad(getAdvisorsInSystem, "", {
+        enabled: allowed,
+        fallback: "Failed to load advisors.",
+    });
+    const { filters, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
     const [modal, setModal] = useState<"add" | "remove" | null>(null);
-    const [search, setSearch] = useState("");
     const visible = advisors?.filter((advisor) =>
-        `${advisor.fullName} ${advisor.email}`.toLowerCase().includes(search.toLowerCase()),
+        `${advisor.fullName} ${advisor.email}`
+            .toLowerCase()
+            .includes(filters.search.trim().toLowerCase()),
     );
 
-    const load = useCallback(async () => {
-        try {
-            const data = await getAdvisorsInSystem();
-            setAdvisors(data);
-            setError(null);
-        } catch (err) {
-            setError(err instanceof Error ? err.message : "Failed to load advisors.");
-        }
-    }, []);
-
-    useEffect(() => {
-        void load();
-    }, [load]);
-
-    if (user?.role !== "Coordinator") {
-        return (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                Only Coordinators can manage advisors.
-            </Alert>
-        );
-    }
+    if (!allowed) return <NoAccess text="Only coordinators can manage advisors." />;
 
     return (
         <Stack gap={24}>
@@ -56,116 +42,71 @@ export function AdvisorsPage() {
                 subtitle="Add advisors to the advising system or remove them"
             />
 
-            <Paper
-                bg="white"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-            >
-                <Stack gap={18}>
-                    <Group justify="space-between">
-                        <Text fw={600} fz={16}>
-                            Advisors in the advising system{" "}
-                            <Badge variant="light" ml={8}>
-                                {advisors?.length ?? 0}
-                            </Badge>
-                        </Text>
-
-                        <Group gap={10}>
-                            <Button
-                                leftSection={<IconUserPlus size={18} />}
-                                onClick={() => setModal("add")}
-                            >
-                                Add advisor
-                            </Button>
-                            <Button
-                                variant="default"
-                                disabled={!advisors?.length}
-                                leftSection={<IconUserMinus size={18} />}
-                                onClick={() => setModal("remove")}
-                            >
-                                Remove advisor
-                            </Button>
-                        </Group>
-                    </Group>
-
-                    <TextInput
-                        aria-label="Search advisors"
-                        placeholder="Search advisors by name or email"
-                        value={search}
-                        onChange={(event) => setSearch(event.currentTarget.value)}
-                    />
-                    {error && (
-                        <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                            {error}{" "}
-                            <Button size="compact-sm" variant="subtle" onClick={() => void load()}>
-                                Try again
-                            </Button>
-                        </Alert>
-                    )}
-
-                    {!error && advisors === null && <Loader color="brand" />}
-
-                    {advisors !== null && advisors.length === 0 && (
-                        <Text c="dimmed">No advisors are in the advising system yet.</Text>
-                    )}
-
-                    {advisors && advisors.length > 0 && visible?.length === 0 && (
-                        <Text c="dimmed" ta="center" py={32}>
-                            No advisors match your search.
-                        </Text>
-                    )}
-                    {visible !== undefined && visible.length > 0 && (
-                        <Table.ScrollContainer minWidth={500}>
-                            <Table
-                                verticalSpacing="sm"
-                                className="advisor-directory-table"
-                                highlightOnHover
-                            >
-                                <colgroup>
-                                    <col style={{ width: "45%" }} />
-                                    <col style={{ width: "55%" }} />
-                                </colgroup>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Name</Table.Th>
-                                        <Table.Th>GUC email</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {visible.map((advisor) => (
-                                        <Table.Tr key={advisor.id}>
-                                            <Table.Td>
-                                                <Text fw={500} fz={14}>
-                                                    {advisor.fullName}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={14} c="dimmed">
-                                                    {advisor.email}
-                                                </Text>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
-                    )}
-                </Stack>
-            </Paper>
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Name or GUC email"
+                active={active}
+                onClear={clear}
+                actions={
+                    <>
+                        <Button
+                            size="xs"
+                            variant="default"
+                            disabled={!advisors?.length}
+                            leftSection={<IconUserMinus size={16} />}
+                            onClick={() => setModal("remove")}
+                        >
+                            Remove advisor
+                        </Button>
+                        <Button
+                            size="xs"
+                            leftSection={<IconUserPlus size={16} />}
+                            onClick={() => setModal("add")}
+                        >
+                            Add advisor
+                        </Button>
+                    </>
+                }
+            />
+            <DataTable<AdvisorSummary>
+                rows={visible}
+                rowKey={(advisor) => advisor.id}
+                error={error}
+                onRetry={reload}
+                noun="advisor"
+                pageSize={10}
+                resetKey={filters.search}
+                minWidth={420}
+                empty={
+                    active
+                        ? { title: "No advisors match your search" }
+                        : {
+                              title: "No advisors yet",
+                              text: "Add an advisor by GUC email to start assigning students.",
+                          }
+                }
+                columns={[
+                    {
+                        key: "name",
+                        header: "Name",
+                        render: (advisor) => <PersonCell name={advisor.fullName} />,
+                    },
+                    { key: "email", header: "GUC email", render: (advisor) => advisor.email },
+                ]}
+            />
 
             <ManageAdvisorModal
                 mode="add"
                 opened={modal === "add"}
                 onClose={() => setModal(null)}
-                onDone={() => void load()}
+                onDone={reload}
             />
             <ManageAdvisorModal
                 mode="remove"
                 opened={modal === "remove"}
                 onClose={() => setModal(null)}
-                onDone={() => void load()}
+                onDone={reload}
             />
         </Stack>
     );

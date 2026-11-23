@@ -14,8 +14,6 @@ import {
     ScrollArea,
     Modal,
     LoadingOverlay,
-    Center,
-    Loader,
 } from "@mantine/core";
 import { IconTrash, IconRefresh, IconCheck, IconAlertCircle } from "@tabler/icons-react";
 import { useParams } from "react-router";
@@ -25,6 +23,8 @@ import { apiRequest } from "../api/client";
 import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { showError } from "../utils/feedback.ts";
 
 interface EligibleCourseResponse {
     courses: any[];
@@ -101,7 +101,7 @@ export default function DraftSchedulePage() {
             );
             setSchedule(updated.schedule);
         } catch (e: any) {
-            alert(e.message || "Error assigning slot");
+            showError("Could not assign the slot", e.message);
         }
     }
 
@@ -120,7 +120,7 @@ export default function DraftSchedulePage() {
             );
             setSchedule(updated.schedule);
         } catch (e: any) {
-            alert(e.message || "Error removing slot");
+            showError("Could not remove the slot", e.message);
         } finally {
             setIsRemoving(false);
             setSlotToRemove(null);
@@ -134,16 +134,13 @@ export default function DraftSchedulePage() {
             );
             setValidationIssues(res.issues);
         } catch (e: any) {
-            alert(e.message || "Error validating");
+            showError("Could not check the schedule", e.message);
         }
     }
 
     if (!schedule)
         return (
-            <Center py={70}>
-                <Loader color="brand" />
-                <Text>Loading draft schedule…</Text>
-            </Center>
+            <LoadingState variant="schedule" label="Loading draft schedule" />
         );
 
 
@@ -151,7 +148,7 @@ export default function DraftSchedulePage() {
         <Container size="xl" py="xl">
             <LoadingOverlay visible={loading} />
             <Stack gap="lg">
-                <BackNavigation label="Student Details" to={`/advising-students/${studentId}`} />
+                <BackNavigation label="Student details" to={`/advising-students/${studentId}`} />
                 <Group justify="space-between">
                     <Title order={2}>Advising Draft Builder</Title>
                     <Group>
@@ -170,7 +167,7 @@ export default function DraftSchedulePage() {
                     {/* Left: Course Selection */}
                     <Grid.Col span={{ base: 12, md: 4 }}>
                         <Stack gap="md">
-                            <Title order={4}>Eligible Courses</Title>
+                            <Title order={4}>Eligible courses</Title>
                             <ScrollArea h={600}>
                                 <Stack gap="xs">
                                     {eligibleCourses.map((course) => (
@@ -181,7 +178,7 @@ export default function DraftSchedulePage() {
                                                 cursor: "pointer",
                                                 borderColor:
                                                     selectedCourse?.courseCode === course.courseCode
-                                                        ? "var(--mantine-color-blue-filled)"
+                                                        ? "var(--mantine-color-brand-filled)"
                                                         : undefined,
                                             }}
                                             onClick={() => handleSelectCourse(course)}
@@ -251,7 +248,7 @@ export default function DraftSchedulePage() {
 
                             <Divider my="sm" />
 
-                            <Title order={4}>Assigned Slots</Title>
+                            <Title order={4}>Assigned slots</Title>
                             <Stack gap="xs">
                                 {schedule.meetings.map((meeting, idx) => (
                                     <Card key={idx} withBorder>
@@ -300,7 +297,7 @@ export default function DraftSchedulePage() {
                     {/* Right: Preview & Validation */}
                     <Grid.Col span={{ base: 12, md: 4 }}>
                         <Stack gap="lg">
-                            <Title order={4}>Weekly Preview</Title>
+                            <Title order={4}>Weekly preview</Title>
                             <Card withBorder p="xs">
                                 <WeeklyScheduleGrid
                                     week={schedule.week}
@@ -316,7 +313,7 @@ export default function DraftSchedulePage() {
                                 leftSection={<IconCheck size={16} />}
                                 onClick={checkValidation}
                             >
-                                Check Issues
+                                Check issues
                             </Button>
                             <Stack gap="xs">
                                 {validationIssues.map((issue, idx) => (
@@ -344,7 +341,7 @@ export default function DraftSchedulePage() {
                 <Modal
                     opened={isRemoving}
                     onClose={() => setIsRemoving(false)}
-                    title="Confirm Removal"
+                    title="Remove this slot?"
                     centered
                 >
                     <Text size="sm" mb="md">

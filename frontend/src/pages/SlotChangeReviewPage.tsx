@@ -1,26 +1,9 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Center,
-    Grid,
-    Loader,
-    Modal,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-} from "@mantine/core";
-import { IconSearch } from "@tabler/icons-react";
+import { Alert, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeDecisionPanel } from "../components/SlotChangeDecisionPanel.tsx";
-import { ApiError } from "../api/client.ts";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import {
-    SLOT_CHANGE_STATUS_BADGES,
     formatSlot,
     getSlotChangeRequest,
     getSlotChangeRequests,
@@ -28,10 +11,17 @@ import {
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { NoAccess, LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+import { formatDate, formatDateTime } from "../utils/format.ts";
+import { statusColor } from "../utils/status.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { showSuccess } from "../utils/feedback.ts";
 
 const STATUS_OPTIONS = [
     { value: "pending", label: "Pending" },
@@ -41,7 +31,15 @@ const STATUS_OPTIONS = [
 ];
 
 // Req 46: one request opened from the results.
-function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void }) {
+function SlotChangeDetails({
+    id,
+    onClose,
+    onDecided,
+}: {
+    id: string;
+    onClose: () => void;
+    onDecided: () => void;
+}) {
     const [request, setRequest] = useState<StaffSlotChangeRequest | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -59,21 +57,13 @@ function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void })
         };
     }, [id]);
 
-    const badge = request ? SLOT_CHANGE_STATUS_BADGES[request.status] : null;
-
     return (
-        <Modal opened onClose={onClose} title="Slot-change request" radius="lg" size="lg">
-            {error && <Alert color="red">{error}</Alert>}
-            {!request && !error && (
-                <Center py={24}>
-                    <Loader color="brand" size="sm" />
-                </Center>
-            )}
-            {request && badge && (
+        <Modal opened onClose={onClose} title="Slot-change request" size="lg">
+            {error && <ErrorState message={error} />}
+            {!request && !error && <LoadingState variant="list" rows={3} />}
+            {request && (
                 <Stack gap={12}>
-                    <Badge variant="light" color={badge.color} w="fit-content">
-                        {badge.label}
-                    </Badge>
+                    <StatusBadge status={request.status} w="fit-content" />
                     <Text>
                         <b>Student:</b> {request.student?.fullName ?? "Student"} (
                         {request.student?.studentId ?? request.student?.email})
@@ -94,15 +84,15 @@ function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void })
                         <b>Student note:</b> {request.note ?? "None"}
                     </Text>
                     <Text>
-                        <b>Submitted:</b> {new Date(request.createdAt).toLocaleString()}
+                        <b>Submitted:</b> {formatDateTime(request.createdAt)}
                     </Text>
                     {request.withdrawnAt && (
                         <Text>
-                            <b>Withdrawn:</b> {new Date(request.withdrawnAt).toLocaleString()}
+                            <b>Withdrawn:</b> {formatDateTime(request.withdrawnAt)}
                         </Text>
                     )}
                     {request.response && (
-                        <Alert color={badge.color} variant="light" title="Response">
+                        <Alert color={statusColor(request.status)} title="Response">
                             <Stack gap={4}>
                                 {request.response.message && (
                                     <Text fz={14}>{request.response.message}</Text>
@@ -117,7 +107,19 @@ function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void })
                         </Alert>
                     )}
                     {request.status === "pending" && (
-                        <SlotChangeDecisionPanel request={request} onDecided={setRequest} />
+                        <SlotChangeDecisionPanel
+                            request={request}
+                            onDecided={(decided) => {
+                                setRequest(decided);
+                                onDecided();
+                                showSuccess(
+                                    decided.status === "approved"
+                                        ? "Slot change approved"
+                                        : "Slot change rejected",
+                                    "The student can see your decision.",
+                                );
+                            }}
+                        />
                     )}
                 </Stack>
             )}
@@ -125,13 +127,27 @@ function SlotChangeDetails({ id, onClose }: { id: string; onClose: () => void })
     );
 }
 
+const DEFAULT_FILTERS = {
+    search: "",
+    status: "",
+    advisorId: "",
+    courseCode: "",
+    from: "",
+    to: "",
+};
+
 // Req 43-46: Advisors see their students' requests, Coordinators see all.
 export function SlotChangeReviewPage() {
     const { user } = useAuth();
     const isCoordinator = user?.role === "Coordinator";
-    const [filters, setFilters] = useState<SlotChangeFilters>({});
-    const [requests, setRequests] = useState<StaffSlotChangeRequest[] | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const allowed = isCoordinator || user?.role === "Advisor";
+    const { filters, applied, appliedKey, setFilters, clear, active } =
+        useFilterParams(DEFAULT_FILTERS);
+    const { data, error, reload } = useLoad(
+        () => getSlotChangeRequests(applied as SlotChangeFilters),
+        appliedKey,
+        { enabled: allowed },
+    );
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
     const [openId, setOpenId] = useState<string | null>(null);
 
@@ -142,33 +158,9 @@ export function SlotChangeReviewPage() {
             .catch(() => undefined);
     }, [isCoordinator]);
 
-    useEffect(() => {
-        let cancelled = false;
-        getSlotChangeRequests(filters)
-            .then((result) => {
-                if (!cancelled) setRequests(result.requests);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [filters]);
-
-    function updateFilter(key: keyof SlotChangeFilters, value: string) {
-        setRequests(null);
-        setError(null);
-        setFilters((current) => ({ ...current, [key]: value }));
+    if (!allowed) {
+        return <NoAccess text="Only advisors and coordinators can view slot-change requests." />;
     }
-
-    if (user?.role !== "Advisor" && user?.role !== "Coordinator") {
-        return (
-            <Alert color="red">Only advisors and coordinators can view slot-change requests.</Alert>
-        );
-    }
-
-    const hasFilters = Object.values(filters).some((value) => value);
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
@@ -181,163 +173,124 @@ export function SlotChangeReviewPage() {
                 }
             />
 
-            <Paper radius="xl" p={24}>
-                <Grid>
-                    <Grid.Col span={{ base: 12, md: 4 }}>
-                        <TextInput
-                            label="Search"
-                            placeholder="Student ID, student name or course code"
-                            leftSection={<IconSearch size={16} />}
-                            value={filters.search ?? ""}
-                            onChange={(event) => updateFilter("search", event.currentTarget.value)}
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: 2 }}>
-                        <Select
-                            label="Status"
-                            placeholder="Any"
-                            data={STATUS_OPTIONS}
-                            value={filters.status || null}
-                            onChange={(value) => updateFilter("status", value ?? "")}
-                            clearable
-                        />
-                    </Grid.Col>
-                    {isCoordinator && (
-                        <Grid.Col span={{ base: 6, md: 2 }}>
-                            <Select
-                                label="Advisor"
-                                placeholder="Any"
-                                data={advisors.map((advisor) => ({
-                                    value: advisor.id,
-                                    label: advisor.fullName,
-                                }))}
-                                value={filters.advisorId || null}
-                                onChange={(value) => updateFilter("advisorId", value ?? "")}
-                                searchable
-                                clearable
-                            />
-                        </Grid.Col>
-                    )}
-                    <Grid.Col span={{ base: 6, md: 2 }}>
-                        <TextInput
-                            label="Course"
-                            placeholder="e.g. CSEN 301"
-                            value={filters.courseCode ?? ""}
-                            onChange={(event) =>
-                                updateFilter("courseCode", event.currentTarget.value)
-                            }
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: isCoordinator ? 1 : 2 }}>
-                        <TextInput
-                            label="From"
-                            type="date"
-                            value={filters.from ?? ""}
-                            onChange={(event) => updateFilter("from", event.currentTarget.value)}
-                        />
-                    </Grid.Col>
-                    <Grid.Col span={{ base: 6, md: isCoordinator ? 1 : 2 }}>
-                        <TextInput
-                            label="To"
-                            type="date"
-                            value={filters.to ?? ""}
-                            onChange={(event) => updateFilter("to", event.currentTarget.value)}
-                        />
-                    </Grid.Col>
-                </Grid>
-                {hasFilters && (
-                    <Button
-                        variant="subtle"
-                        color="gray"
-                        mt={12}
-                        onClick={() => {
-                            setRequests(null);
-                            setFilters({});
-                        }}
-                    >
-                        Clear filters
-                    </Button>
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Student ID, student name or course code"
+                active={active}
+                onClear={clear}
+            >
+                <Select
+                    label="Status"
+                    placeholder="All statuses"
+                    data={STATUS_OPTIONS}
+                    value={filters.status || null}
+                    onChange={(status) => setFilters({ status })}
+                    clearable
+                />
+                {isCoordinator && (
+                    <Select
+                        label="Advisor"
+                        placeholder="All advisors"
+                        data={advisors.map((advisor) => ({
+                            value: advisor.id,
+                            label: advisor.fullName,
+                        }))}
+                        value={filters.advisorId || null}
+                        onChange={(advisorId) => setFilters({ advisorId })}
+                        searchable
+                        clearable
+                    />
                 )}
-            </Paper>
+                <TextInput
+                    label="Course"
+                    placeholder="e.g. CSEN 301"
+                    value={filters.courseCode}
+                    onChange={(event) => setFilters({ courseCode: event.currentTarget.value })}
+                />
+                <TextInput
+                    label="Submitted from"
+                    type="date"
+                    value={filters.from}
+                    max={filters.to || undefined}
+                    onChange={(event) => setFilters({ from: event.currentTarget.value })}
+                />
+                <TextInput
+                    label="Submitted to"
+                    type="date"
+                    value={filters.to}
+                    min={filters.from || undefined}
+                    onChange={(event) => setFilters({ to: event.currentTarget.value })}
+                />
+            </FilterBar>
 
-            {error && <Alert color="red">{error}</Alert>}
-            {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
-            )}
-            {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32}>
-                    <Text c="dimmed">
-                        {hasFilters
-                            ? "No slot-change requests match these filters."
-                            : "No slot-change requests yet."}
-                    </Text>
-                </Paper>
-            )}
-            {requests && requests.length > 0 && (
-                <Paper radius="xl" p={24}>
-                    <Table.ScrollContainer minWidth={700}>
-                        <Table highlightOnHover>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Student</Table.Th>
-                                    <Table.Th>Course</Table.Th>
-                                    <Table.Th>Current slot</Table.Th>
-                                    <Table.Th>Advisor</Table.Th>
-                                    <Table.Th>Submitted</Table.Th>
-                                    <Table.Th>Status</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {requests.map((request) => {
-                                    const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
-                                    return (
-                                        <Table.Tr
-                                            key={request.id}
-                                            tabIndex={0}
-                                            aria-label="Open request details"
-                                            onKeyDown={(event) => {
-                                                if (event.key === "Enter") setOpenId(request.id);
-                                            }}
-                                            onClick={() => setOpenId(request.id)}
-                                            style={{ cursor: "pointer" }}
-                                        >
-                                            <Table.Td>
-                                                <Text fw={600}>
-                                                    {request.student?.fullName ?? "Student"}
-                                                </Text>
-                                                <Text fz={13} c="dimmed">
-                                                    {request.student?.studentId ??
-                                                        request.student?.email}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {request.courseCode} {request.sessionType}
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {request.currentSlot.day}{" "}
-                                                {request.currentSlot.startTime}
-                                            </Table.Td>
-                                            <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
-                                            <Table.Td>
-                                                {new Date(request.createdAt).toLocaleDateString()}
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge variant="light" color={badge.color}>
-                                                    {badge.label}
-                                                </Badge>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    );
-                                })}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
-                </Paper>
-            )}
+            <DataTable<StaffSlotChangeRequest>
+                rows={data?.requests}
+                rowKey={(request) => request.id}
+                error={error}
+                onRetry={reload}
+                noun="request"
+                pageSize={10}
+                resetKey={appliedKey}
+                onRowClick={(request) => setOpenId(request.id)}
+                rowLabel={(request) =>
+                    `Open ${request.student?.fullName ?? "student"}'s request for ${request.courseCode}`
+                }
+                empty={
+                    active
+                        ? {
+                              title: "No slot-change requests match these filters",
+                              text: "Clear a filter to see more.",
+                          }
+                        : {
+                              title: "No slot-change requests yet",
+                              text: "They appear here when a student asks for a different slot.",
+                          }
+                }
+                columns={[
+                    {
+                        key: "student",
+                        header: "Student",
+                        render: (request) => (
+                            <PersonCell
+                                name={request.student?.fullName ?? "Student"}
+                                detail={request.student?.studentId ?? request.student?.email}
+                            />
+                        ),
+                    },
+                    {
+                        key: "course",
+                        header: "Course",
+                        render: (request) => `${request.courseCode} ${request.sessionType}`,
+                    },
+                    {
+                        key: "slot",
+                        header: "Current slot",
+                        render: (request) =>
+                            `${request.currentSlot.day} ${request.currentSlot.startTime}`,
+                    },
+                    {
+                        key: "advisor",
+                        header: "Advisor",
+                        render: (request) => request.advisor?.fullName ?? "—",
+                    },
+                    {
+                        key: "submitted",
+                        header: "Submitted",
+                        nowrap: true,
+                        render: (request) => formatDate(request.createdAt),
+                    },
+                    {
+                        key: "status",
+                        header: "Status",
+                        render: (request) => <StatusBadge status={request.status} />,
+                    },
+                ]}
+            />
 
-            {openId && <SlotChangeDetails id={openId} onClose={() => setOpenId(null)} />}
+            {openId && (
+                <SlotChangeDetails id={openId} onClose={() => setOpenId(null)} onDecided={reload} />
+            )}
         </Stack>
     );
 }

@@ -34,7 +34,7 @@ export function ListFrame({ children, accent }: { children: ReactNode; accent?: 
         <Box
             style={{
                 border: accent ? `1px solid ${accent}` : BORDER,
-                borderRadius: 18,
+                borderRadius: 16,
                 overflow: "hidden",
             }}
         >

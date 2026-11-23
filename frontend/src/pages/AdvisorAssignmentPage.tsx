@@ -1,17 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Button,
-    Group,
-    Loader,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-} from "@mantine/core";
-import { IconAlertCircle, IconCheck, IconSearch } from "@tabler/icons-react";
+import { Alert, Button, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AssignAdvisorModal } from "../components/AssignAdvisorModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -21,41 +9,45 @@ import {
     type AdvisorSummary,
     type AssignmentRow,
 } from "../api/advisorManagement.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { NoAccess } from "../components/ui/PageStates.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { showSuccess } from "../utils/feedback.ts";
+
+const DEFAULT_FILTERS = { search: "" };
 
 export function AdvisorAssignmentPage() {
     const { user } = useAuth();
-    const [search, setSearch] = useState("");
+    const { filters, applied, appliedKey, setFilters, clear, active } =
+        useFilterParams(DEFAULT_FILTERS);
     const [students, setStudents] = useState<AssignmentRow[] | null>(null);
     const [advisors, setAdvisors] = useState<AdvisorSummary[]>([]);
     const [advisorsLoading, setAdvisorsLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [advisorError, setAdvisorError] = useState<string | null>(null);
-    const [notice, setNotice] = useState<string | null>(null);
     const [selected, setSelected] = useState<AssignmentRow | null>(null);
     const [reloadKey, setReloadKey] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
 
-        const timer = window.setTimeout(async () => {
-            try {
-                const data = await getAssignments(search.trim() || undefined);
-                if (!cancelled) {
-                    setStudents(data);
-                    setError(null);
-                }
-            } catch (err) {
-                if (!cancelled) {
-                    setError(err instanceof Error ? err.message : "Failed to load students.");
-                }
-            }
-        }, 250);
+        getAssignments(applied.search.trim() || undefined)
+            .then((data) => {
+                if (cancelled) return;
+                setStudents(data);
+                setError(null);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setError(errorMessage(err, "Failed to load students."));
+            });
 
         return () => {
             cancelled = true;
-            window.clearTimeout(timer);
         };
-    }, [search, reloadKey]);
+    }, [applied.search, reloadKey]);
 
     useEffect(() => {
         let cancelled = false;
@@ -99,11 +91,7 @@ export function AdvisorAssignmentPage() {
     const mostLoaded = knownWorkloads[knownWorkloads.length - 1];
 
     if (user?.role !== "Coordinator") {
-        return (
-            <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                Only Coordinators can assign advisors.
-            </Alert>
-        );
+        return <NoAccess text="Only coordinators can assign advisors." />;
     }
 
     return (
@@ -132,13 +120,13 @@ export function AdvisorAssignmentPage() {
                 </Group>
                 <SimpleGrid cols={{ base: 1, md: 3 }} spacing="sm">
                     <div>
-                        <Text fz={11} c="dimmed">
+                        <Text fz={12} c="dimmed">
                             Advisors
                         </Text>
                         <Text fw={600}>{advisorsLoading ? "Loading…" : advisors.length}</Text>
                     </div>
                     <div>
-                        <Text fz={11} c="dimmed">
+                        <Text fz={12} c="dimmed">
                             Assigned students
                         </Text>
                         <Text fw={600}>
@@ -150,7 +138,7 @@ export function AdvisorAssignmentPage() {
                         </Text>
                     </div>
                     <div>
-                        <Text fz={11} c="dimmed">
+                        <Text fz={12} c="dimmed">
                             Caseload range
                         </Text>
                         <Text fw={600}>
@@ -164,119 +152,72 @@ export function AdvisorAssignmentPage() {
                 </SimpleGrid>
             </Paper>
 
-            {notice && (
-                <Alert
-                    color="green"
-                    icon={<IconCheck size={18} />}
-                    withCloseButton
-                    onClose={() => setNotice(null)}
-                >
-                    {notice}
-                </Alert>
-            )}
-
-            <Paper
-                bg="white"
-                radius={24}
-                p="lg"
-                withBorder
-                style={{ borderColor: "var(--mantine-color-gray-1)" }}
-            >
-                <Stack gap={18}>
-                    <TextInput
-                        aria-label="Search advising students"
-                        placeholder="Search by student ID, name or email"
-                        leftSection={<IconSearch size={18} />}
-                        value={search}
-                        onChange={(event) => setSearch(event.currentTarget.value)}
-                    />
-
-                    {error && (
-                        <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                            {error}
-                        </Alert>
-                    )}
-
-                    {!error && students === null && <Loader color="brand" />}
-
-                    {students !== null && students.length === 0 && (
-                        <Text c="dimmed">No advising students match your search.</Text>
-                    )}
-
-                    {students !== null && students.length > 0 && (
-                        <Table.ScrollContainer minWidth={650}>
-                            <Table verticalSpacing="sm">
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Student</Table.Th>
-                                        <Table.Th>ID</Table.Th>
-                                        <Table.Th>Current advisor</Table.Th>
-                                        <Table.Th />
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {students.map((student) => (
-                                        <Table.Tr key={student.studentId}>
-                                            <Table.Td>
-                                                <Text fw={500} fz={14}>
-                                                    {student.fullName}
-                                                </Text>
-                                                <Text fz={12} c="dimmed">
-                                                    {student.email}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={14}>{student.studentId}</Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text
-                                                    fz={14}
-                                                    c={
-                                                        student.assignedAdvisor
-                                                            ? undefined
-                                                            : "dimmed"
-                                                    }
-                                                >
-                                                    {student.assignedAdvisor?.fullName ??
-                                                        "Unassigned"}
-                                                </Text>
-                                                {student.assignedAdvisor && (
-                                                    <Text fz={11} c="dimmed">
-                                                        {advisors.find(
-                                                            (advisor) =>
-                                                                advisor.id ===
-                                                                student.assignedAdvisor?.id,
-                                                        )?.caseload ?? "Caseload unavailable"}{" "}
-                                                        {advisors.some(
-                                                            (advisor) =>
-                                                                advisor.id ===
-                                                                    student.assignedAdvisor?.id &&
-                                                                advisor.caseload !== undefined,
-                                                        )
-                                                            ? "students"
-                                                            : ""}
-                                                    </Text>
-                                                )}
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Button
-                                                    size="xs"
-                                                    variant="light"
-                                                    onClick={() => setSelected(student)}
-                                                >
-                                                    {student.assignedAdvisor
-                                                        ? "Change advisor"
-                                                        : "Assign advisor"}
-                                                </Button>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
-                    )}
-                </Stack>
-            </Paper>
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Student ID, name or GUC email"
+                active={active}
+                onClear={clear}
+            />
+            <DataTable<AssignmentRow>
+                rows={students}
+                rowKey={(student) => student.studentId}
+                error={error}
+                onRetry={() => setReloadKey((key) => key + 1)}
+                noun="student"
+                pageSize={10}
+                resetKey={appliedKey}
+                minWidth={650}
+                empty={
+                    active
+                        ? { title: "No advising students match your search" }
+                        : { title: "No advising students yet" }
+                }
+                columns={[
+                    {
+                        key: "student",
+                        header: "Student",
+                        render: (student) => (
+                            <PersonCell name={student.fullName} detail={student.email} />
+                        ),
+                    },
+                    {
+                        key: "id",
+                        header: "ID",
+                        nowrap: true,
+                        render: (student) => student.studentId,
+                    },
+                    {
+                        key: "advisor",
+                        header: "Current advisor",
+                        render: (student) => {
+                            if (!student.assignedAdvisor) return <Text c="dimmed">Unassigned</Text>;
+                            const caseload = advisors.find(
+                                (advisor) => advisor.id === student.assignedAdvisor?.id,
+                            )?.caseload;
+                            return (
+                                <>
+                                    <Text fz={14}>{student.assignedAdvisor.fullName}</Text>
+                                    <Text fz={13} c="dimmed">
+                                        {caseload === undefined
+                                            ? "Caseload unavailable"
+                                            : `${caseload} student${caseload === 1 ? "" : "s"}`}
+                                    </Text>
+                                </>
+                            );
+                        },
+                    },
+                    {
+                        key: "actions",
+                        header: "Actions",
+                        render: (student) => (
+                            <Button size="xs" variant="light" onClick={() => setSelected(student)}>
+                                {student.assignedAdvisor ? "Change advisor" : "Assign advisor"}
+                            </Button>
+                        ),
+                    },
+                ]}
+            />
 
             <AssignAdvisorModal
                 key={selected?.studentId ?? "none"}
@@ -284,7 +225,7 @@ export function AdvisorAssignmentPage() {
                 advisors={advisors}
                 onClose={() => setSelected(null)}
                 onDone={(message) => {
-                    setNotice(message);
+                    showSuccess("Advisor assigned", message);
                     setSelected(null);
                     setAdvisorsLoading(true);
                     setReloadKey((key) => key + 1);

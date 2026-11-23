@@ -27,6 +27,7 @@ import { AdvisorHistoryCard } from "./AdvisorHistoryCard.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
 import { NormalBachelorAssignment } from "./NormalBachelorAssignment.tsx";
+import { formatDateTime } from "../utils/format.ts";
 
 function Detail({ label, value }: { label: string; value: string | number | null | undefined }) {
     return (
@@ -156,7 +157,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                     <div className="student-details-grid">
                         <Stack gap={20}>
                             <Paper withBorder p="lg">
-                                <Text fw={700} fz={17} mb={18}>
+                                <Text fw={700} fz={16} mb={18}>
                                     Scheduling & workflow
                                 </Text>
                                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={20}>
@@ -201,16 +202,16 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                 <Alert color={student.blockingStep ? "orange" : "green"}>
                                     {student.blockingStep ?? "No blocking step recorded."}
                                 </Alert>
-                                <Text fz={11} c="dimmed" mt={16}>
+                                <Text fz={12} c="dimmed" mt={16}>
                                     Last updated{" "}
                                     {student.lastUpdated
-                                        ? new Date(student.lastUpdated).toLocaleString()
+                                        ? formatDateTime(student.lastUpdated)
                                         : "—"}
                                 </Text>
                             </Paper>
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={16}>
-                                    <Text fw={700} fz={17}>
+                                    <Text fw={700} fz={16}>
                                         Pending requests
                                     </Text>
                                     <Badge
@@ -253,7 +254,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         <Stack gap={20}>
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={18}>
-                                    <Text fw={700} fz={17}>
+                                    <Text fw={700} fz={16}>
                                         Assigned advisor
                                     </Text>
                                     {advising && (
@@ -285,7 +286,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                             </Paper>
                             {advising && (
                                 <Paper withBorder p="lg">
-                                    <Text fw={700} fz={17} mb={18}>
+                                    <Text fw={700} fz={16} mb={18}>
                                         Extra hours
                                     </Text>
                                     <Stack gap={18}>
@@ -307,7 +308,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                 </Tabs.Panel>
                 <Tabs.Panel value="academic">
                     <Paper withBorder p="lg">
-                        <Text fw={700} fz={17} mb={6}>
+                        <Text fw={700} fz={16} mb={6}>
                             Academic records
                         </Text>
                         <Text fz={13} c="dimmed" mb={20}>
@@ -343,7 +344,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         {eligibility && (
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={16}>
-                                    <Text fw={700} fz={17}>
+                                    <Text fw={700} fz={16}>
                                         Bachelor-project eligibility
                                     </Text>
                                     <Badge

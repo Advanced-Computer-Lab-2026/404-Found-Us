@@ -18,7 +18,8 @@ import { AuthLayout } from "../components/AuthLayout.tsx";
 import { PASSWORD_REQUIREMENTS, passwordSchema } from "@404-found-us/shared";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter.tsx";
 import { requestPasswordReset, verifyPasswordReset } from "../api/auth.ts";
-import { ApiError } from "../api/client.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { showSuccess } from "../utils/feedback.ts";
 
 const RESEND_SECONDS = 60;
 
@@ -58,7 +59,7 @@ export function ForgotPasswordPage() {
             await sendCode();
             setStep("verify");
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setIsSubmitting(false);
         }
@@ -69,7 +70,7 @@ export function ForgotPasswordPage() {
         try {
             await sendCode();
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setIsSubmitting(false);
         }
@@ -81,9 +82,10 @@ export function ForgotPasswordPage() {
         setIsSubmitting(true);
         try {
             await verifyPasswordReset({ email, otp, newPassword });
+            showSuccess("Password changed", "Sign in with your new password.");
             navigate("/login", { replace: true });
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setIsSubmitting(false);
         }
@@ -96,7 +98,6 @@ export function ForgotPasswordPage() {
     return (
         <AuthLayout>
             <Paper
-                radius="xl"
                 p={48}
                 w={496}
                 style={{
@@ -114,10 +115,10 @@ export function ForgotPasswordPage() {
                         </Anchor>
 
                         <Stack gap={6}>
-                            <Text fz={11} fw={600} c="brand.7" tt="uppercase" lts={0.66}>
+                            <Text fz={12} fw={600} c="brand.7" tt="uppercase" lts={0.66}>
                                 {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
                             </Text>
-                            <Text fz={28} fw={600} lh={1.2}>
+                            <Text fz={24} fw={600} lh={1.2}>
                                 {step === "request"
                                     ? "Forgot your password?"
                                     : "Reset your password"}

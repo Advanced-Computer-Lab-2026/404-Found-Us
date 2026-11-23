@@ -63,6 +63,7 @@ import {
     type ExtraHoursOptions,
 } from "../../api/extraHours.ts";
 import { continueCourseDraftToSlots } from "../../api/schedules.ts";
+import { LoadingState } from "../../components/ui/PageStates.tsx";
 
 interface PageData {
     student: StudentDetails;
@@ -718,7 +719,7 @@ const backTo =
     return (
         <Stack gap={24} className="course-selection-page course-selection-reference">
             <AppHeader
-                title="Advising Schedule"
+                title="Advising schedule"
                 subtitle="Select courses and timetable sessions for the advising student"
             />
             <Modal
@@ -807,13 +808,7 @@ const backTo =
             />
 
             {loading ? (
-                <Group justify="center" py={60}>
-                    <Loader color="brand" />
-
-                    <Text size="sm" c="dimmed">
-                        Loading advising schedule…
-                    </Text>
-                </Group>
+                <LoadingState variant="list" rows={3} label="Loading advising schedule" />
             ) : error ? (
                 <Alert color="red" title="Unable to load schedule">
                     <Stack gap="sm">
@@ -833,7 +828,7 @@ const backTo =
             ) : data ? (
                 <>
                     {isReadOnly && (
-                        <Alert color="blue" title="Read-only schedule">
+                        <Alert color="brand" title="Read-only schedule">
                             {data.schedule.status !== "draft"
                                 ? "This schedule is no longer a draft and cannot be edited here."
                                 : "This academic term is inactive. You can view the saved draft."}
@@ -932,7 +927,6 @@ const backTo =
                             <Grid.Col span={{ base: 12, lg: 7 }}>
                                 <Paper
                                     className="schedule-course-picker"
-                                    radius={24}
                                     p="xl"
                                     withBorder
                                     style={{
@@ -1108,16 +1102,8 @@ const backTo =
                                                             <Stack gap="md">
                                                                 {additionalLoading &&
                                                                 additionalOptions === null ? (
-                                                                    <Group justify="center" py={40}>
-                                                                        <Loader
-                                                                            size="sm"
-                                                                            color="brand"
-                                                                        />
-                                                                        <Text size="sm" c="dimmed">
-                                                                            Loading eligible
-                                                                            courses…
-                                                                        </Text>
-                                                                    </Group>
+                                                                    <LoadingState variant="list" rows={3} label="Loading eligible
+                                                                            courses" />
                                                                 ) : additionalError ? (
                                                                     <Alert
                                                                         color="red"
@@ -1152,7 +1138,7 @@ const backTo =
                 style={{
                     background: "#fff8eb",
                     borderLeft: "3px solid #e7bf70",
-                    borderRadius: 6,
+                    borderRadius: 8,
                 }}
             >
                 <IconLock size={16} color="#94651f" />
@@ -1468,7 +1454,6 @@ const backTo =
                             <Grid.Col span={{ base: 12, lg: 5 }}>
                                 <Paper
                                     className="schedule-selection-summary"
-                                    radius={24}
                                     p={24}
                                     withBorder
                                     style={{
@@ -1608,7 +1593,7 @@ const backTo =
                                                                         {selectedHours}
                                                                     </Text>
                                                                     <Text
-                                                                        fz={22}
+                                                                        fz={18}
                                                                         fw={500}
                                                                         c="dimmed"
                                                                         lh={1}

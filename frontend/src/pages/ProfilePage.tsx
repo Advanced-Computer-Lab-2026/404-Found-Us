@@ -51,28 +51,15 @@ import {
 } from "../api/profile.ts";
 import { markNotificationRead } from "../api/notifications.ts";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
-import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { initials, formatRelative } from "../utils/format.ts";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
     DMET: "Digital Media Engineering & Technology",
 };
 const RECENT_ACTIVITY_LIMIT = 4;
-const initials = (name: string) =>
-    name
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase())
-        .join("");
-function relativeTime(date: string) {
-    const seconds = Math.max(0, Math.floor((Date.now() - new Date(date).getTime()) / 1000));
-    if (seconds < 60) return "Just now";
-    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
-    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
-    return `${Math.floor(seconds / 86400)}d ago`;
-}
 function SectionCard({
     title,
     icon,
@@ -89,7 +76,6 @@ function SectionCard({
     return (
         <Paper
             withBorder
-            radius="lg"
             p={{ base: "md", sm: "xl" }}
             className={`profile-section ${className ?? ""}`}
         >
@@ -98,7 +84,7 @@ function SectionCard({
                     <ThemeIcon variant="light" color="brand" size={38} radius="md">
                         {icon}
                     </ThemeIcon>
-                    <Text component="h2" fw={650} fz={19}>
+                    <Text component="h2" fw={650} fz={18}>
                         {title}
                     </Text>
                 </Group>
@@ -224,7 +210,6 @@ function StatCard({
     return (
         <Paper
             withBorder
-            radius="lg"
             p="md"
             className="profile-stat"
             component={onClick ? "button" : "div"}
@@ -244,7 +229,7 @@ function StatCard({
                     {label}
                 </Text>
             </Group>
-            <Text fz={28} fw={700} mt={16} lh={1}>
+            <Text fz={24} fw={700} mt={16} lh={1}>
                 {value}
             </Text>
             <Text size="xs" c="dimmed" mt={7}>
@@ -320,9 +305,7 @@ function StandardProfilePage() {
             }
         } catch (err) {
             setError(
-                err instanceof ApiError
-                    ? err.message
-                    : "We couldn't load your profile. Please try again.",
+                errorMessage(err, "We couldn't load your profile. Please try again."),
             );
         } finally {
             setIsRetrying(false);
@@ -388,7 +371,7 @@ function StandardProfilePage() {
     return (
         <Stack gap="xl" w="100%" style={{ flex: 1 }} className="profile-dashboard">
             {isAdvisingStudent && <ExtraHoursWalletBanner showWalletLink />}
-            <Paper withBorder radius="lg" p={{ base: "md", sm: "xl" }} className="profile-hero">
+            <Paper withBorder p={{ base: "md", sm: "xl" }} className="profile-hero">
                 <Group justify="space-between" align="center" wrap="wrap" gap="lg">
                     <Group gap="md" align="center" wrap="nowrap">
                         <Box className="profile-avatar-wrap">
@@ -399,7 +382,7 @@ function StandardProfilePage() {
                                 className="profile-avatar"
                                 aria-label={`${profile.fullName}'s initials`}
                             >
-                                <Text fz={26} fw={700}>
+                                <Text fz={24} fw={700}>
                                     {initials(profile.fullName)}
                                 </Text>
                             </Avatar>
@@ -772,7 +755,7 @@ function StandardProfilePage() {
                                                         {notification.body}
                                                     </Text>
                                                     <Text size="xs" c="dimmed" mt={5}>
-                                                        {relativeTime(notification.createdAt)}
+                                                        {formatRelative(notification.createdAt)}
                                                     </Text>
                                                 </Box>
                                                 {index <

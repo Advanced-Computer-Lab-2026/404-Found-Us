@@ -1,16 +1,12 @@
 import { useEffect, useState } from "react";
 import { Alert, Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import { ApiError } from "../api/client.ts";
 import {
     addScheduleCourse,
     getScheduleRecommendations,
     type RecommendedCourse,
     type WeeklySchedule,
 } from "../api/schedules.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
 
 export function ScheduleRecommendations({
     studentId,
@@ -54,7 +50,7 @@ export function ScheduleRecommendations({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Stack gap={12}>
                 <BoxHeader />
                 {error && <Alert color="red">{error}</Alert>}

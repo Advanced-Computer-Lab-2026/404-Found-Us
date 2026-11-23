@@ -1,16 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Button,
-    Group,
-    Loader,
-    Paper,
-    MultiSelect,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Button, Group, Paper, MultiSelect, Stack, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getActiveTerm } from "../api/terms.ts";
 import {
@@ -23,6 +13,7 @@ import {
 } from "../api/extraHours.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { WithdrawExtraHoursButton } from "../components/WithdrawExtraHoursButton.tsx";
+import { NoAccess, LoadingState } from "../components/ui/PageStates.tsx";
 
 export function ExtraHoursRequestPage() {
     const { studentId } = useParams();
@@ -114,7 +105,7 @@ export function ExtraHoursRequestPage() {
                 Back to course selection
             </Button>
             {!user || !["Advisor","Coordinator"].includes(user.role) ? (
-                <Alert color="red">Only the assigned advisor can request extra hours.</Alert>
+                <NoAccess text="Only the assigned advisor can request extra hours." />
             ) : (
                 <>
                     {error && (
@@ -123,7 +114,7 @@ export function ExtraHoursRequestPage() {
                         </Alert>
                     )}
                     {result ? (
-                        <Paper p={24} radius="xl">
+                        <Paper p={24}>
                             <Stack>
                                 <Badge color="orange" w="fit-content">
                                     Pending coordinator review
@@ -146,7 +137,7 @@ export function ExtraHoursRequestPage() {
                             </Stack>
                         </Paper>
                     ) : options ? (
-                        <Paper p={24} radius="xl">
+                        <Paper p={24}>
                             <Stack gap={20}>
                                 <Group gap={30}>
                                     <Text>
@@ -165,10 +156,10 @@ export function ExtraHoursRequestPage() {
                                         : "Graduation within one year is not established by the curriculum projection. The limit is the standard allowance plus 3 hours, capped at 34."}
                                 </Text>
                                 {pendingRequest ? (
-                                    <Paper withBorder radius="lg" p={20} bg="brand.0" style={{borderColor:"var(--mantine-color-brand-1)"}}>
+                                    <Paper withBorder p={20} bg="brand.0" style={{borderColor:"var(--mantine-color-brand-1)"}}>
                                         <Group justify="space-between" align="center" gap="lg">
                                             <Stack gap={6} style={{flex:1,minWidth:220}}>
-                                                <Group gap="sm"><Text fw={600} size="sm">Extra-hours request</Text><Badge variant="light" color={pendingRequest.activated?"green":pendingRequest.status==="Pending"?"orange":"blue"} tt="none">{pendingRequest.activated?"Active":pendingRequest.status==="Pending"?"Pending coordinator review":"Approved · awaiting settlement"}</Badge></Group>
+                                                <Group gap="sm"><Text fw={600} size="sm">Extra-hours request</Text><Badge variant="light" color={pendingRequest.activated?"green":pendingRequest.status==="Pending"?"orange":"brand"} tt="none">{pendingRequest.activated?"Active":pendingRequest.status==="Pending"?"Pending coordinator review":"Approved · awaiting settlement"}</Badge></Group>
                                                 <Text size="sm" c="dimmed">{pendingRequest.canWithdraw?"You can withdraw this request before the Coordinator makes a decision.":"An existing request is recorded for this term. Return to the draft to view its current status."}</Text>
                                             </Stack>
                                             {pendingRequest.canWithdraw && <WithdrawExtraHoursButton requestId={pendingRequest.id} onWithdrawn={async()=>{if(studentId && termId)setOptions(await getExtraHoursOptions(studentId,termId));setPendingRequest(null);setIds([]);}} />}
@@ -235,7 +226,7 @@ export function ExtraHoursRequestPage() {
                             </Stack>
                         </Paper>
                     ) : (
-                        !error && <Loader color="brand" />
+                        !error && <LoadingState variant="list" rows={3} />
                     )}
                 </>
             )}

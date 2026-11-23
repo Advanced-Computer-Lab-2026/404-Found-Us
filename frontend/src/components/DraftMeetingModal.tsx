@@ -1,6 +1,5 @@
 import { useState } from "react";
 import { Alert, Button, Group, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
-import { ApiError } from "../api/client.ts";
 import {
     addScheduleMeeting,
     updateScheduleMeeting,
@@ -8,6 +7,7 @@ import {
     type ScheduleMeeting,
     type WeeklySchedule,
 } from "../api/schedules.ts";
+import { errorMessage } from "../utils/errors.ts";
 
 const DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const START_TIMES = ["08:15", "10:00", "10:30", "12:00", "12:15", "13:45"];
@@ -29,10 +29,6 @@ function defaultEnd(sessionType: string, startTime: string): string {
     if (startTime === "12:00") return "13:30";
     if (startTime === "13:45") return "15:15";
     return "11:30";
-}
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
 export function DraftMeetingModal({
@@ -95,7 +91,7 @@ export function DraftMeetingModal({
     }
 
     return (
-        <Modal opened onClose={onClose} title={title} radius="lg" centered>
+        <Modal opened onClose={onClose} title={title}>
             <Stack gap={14}>
                 <Text fz={13} c="dimmed">
                     {subtitle}

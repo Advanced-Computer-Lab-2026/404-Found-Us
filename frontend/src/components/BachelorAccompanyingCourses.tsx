@@ -1,21 +1,11 @@
 import { useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Checkbox,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-    Title,
-} from "@mantine/core";
+import { Alert, Badge, Button, Checkbox, Group, Paper, Stack, Text, Title } from "@mantine/core";
 import {
     requestExtraHours,
     type ExtraHoursOptions,
     type DraftExtraHoursRequest,
 } from "../api/extraHours.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 export function BachelorAccompanyingCourses({
     studentId,
     termId,
@@ -87,7 +77,7 @@ export function BachelorAccompanyingCourses({
             </div>
             {request && (
                 <Alert
-                    color={request.activated ? "green" : "blue"}
+                    color={request.activated ? "green" : "brand"}
                     title={
                         request.activated
                             ? "Courses active in this schedule"
@@ -103,7 +93,7 @@ export function BachelorAccompanyingCourses({
             )}
             {(error || actionError) && <Alert color="red">{actionError ?? error}</Alert>}
             {loading && !request ? (
-                <Loader size="sm" />
+                <LoadingState variant="list" rows={3} />
             ) : (
                 (["core", "humanities"] as const).map((category) => {
                     const courses = shown.filter((c) => c.category === category);

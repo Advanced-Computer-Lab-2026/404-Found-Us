@@ -1,0 +1,12 @@
+.filter-bar-fields {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 12px;
+    align-items: end;
+}
+.filter-bar-fields > * {
+    min-width: 0;
+}
+.filter-bar-search {
+    grid-column: span 2;
+}

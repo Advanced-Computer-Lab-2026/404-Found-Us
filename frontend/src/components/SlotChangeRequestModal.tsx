@@ -1,13 +1,9 @@
 import { useState } from "react";
 import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
 import { IconSend } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import type { ScheduleMeeting } from "../api/schedules.ts";
 import { requestSlotChange } from "../api/slotChanges.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
 
 function meetingKey(meeting: ScheduleMeeting): string {
     return `${meeting.courseCode}|${meeting.sessionType}|${meeting.day}|${meeting.startTime}`;
@@ -78,7 +74,7 @@ export function SlotChangeRequestModal({
     }
 
     return (
-        <Modal opened={opened} onClose={handleClose} title="Request a slot change" radius="lg">
+        <Modal opened={opened} onClose={handleClose} title="Request a slot change">
             <Stack gap={16}>
                 <Text fz={13} c="dimmed">
                     Your advisor reviews the request. The slot stays the same until they approve a

@@ -1,19 +1,7 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Table,
-    Tabs,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Flex, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconChevronLeft, IconFileText } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -22,22 +10,8 @@ import {
     getAdvisingStudentAcademicHistory,
     type AdvisingStudentAcademicHistory,
 } from "../api/advisors.ts";
-
-function formatOptionalNumber(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return String(value);
-}
-
-function formatGpa(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return value.toFixed(2);
-}
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
 
 export function AcademicHistoryPage() {
     const navigate = useNavigate();
@@ -156,15 +130,13 @@ export function AcademicHistoryPage() {
                 )}
 
                 <AppHeader
-                    title="Academic History"
+                    title="Academic history"
                     subtitle="Completed, current, and remaining curriculum courses"
                 />
             </Stack>
 
             {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
+                <LoadingState variant="list" />
             )}
 
             {error && !loading && (
@@ -199,7 +171,7 @@ function SummaryCard({
     onViewTranscript?: () => void;
 }) {
     return (
-        <Paper radius={24} p="16px 22px">
+        <Paper p="16px 22px">
             <Flex align="center" gap={24} wrap="wrap">
                 <Box miw={200}>
                     <Text fw={600} fz={18}>
@@ -240,10 +212,10 @@ function SummaryCard({
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={11} c="dimmed">
+            <Text fz={12} c="dimmed">
                 {label}
             </Text>
-            <Text fz={15} fw={700}>
+            <Text fz={14} fw={700}>
                 {children}
             </Text>
         </Box>
@@ -255,7 +227,7 @@ type CourseTab = "completed" | "current" | "remaining" | "failed";
 function gradeColor(grade: string): string {
     if (grade.startsWith("F")) return "red";
     if (grade.startsWith("D")) return "orange";
-    return "blue";
+    return "brand";
 }
 
 /** 5c: one tab per course group, each a single full-width table. */
@@ -289,7 +261,7 @@ function CourseTabs({ history }: { history: AdvisingStudentAcademicHistory }) {
                 ))}
             </Tabs.List>
 
-            <Paper radius={24} p="6px 24px 12px">
+            <Paper p="6px 24px 12px">
                 <Tabs.Panel value="completed">
                     <CourseTable
                         columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
@@ -336,7 +308,7 @@ function CourseTabs({ history }: { history: AdvisingStudentAcademicHistory }) {
                             <Badge
                                 variant="light"
                                 radius="xl"
-                                color={course.offeringSeason === "Winter" ? "cyan" : "green"}
+                                color={course.offeringSeason === "Winter" ? "brand" : "green"}
                             >
                                 {course.offeringSeason}
                             </Badge>,

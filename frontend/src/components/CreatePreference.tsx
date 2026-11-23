@@ -9,7 +9,6 @@ import {
     CloseButton,
     Flex,
     Group,
-    Loader,
     Paper,
     ScrollArea,
     SimpleGrid,
@@ -41,6 +40,10 @@ import {
     type SchedulingPreferencesInput,
     type UnmetPreference,
 } from "../api/schedules.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { UnsavedChangesGuard } from "./ui/UnsavedChangesGuard.tsx";
 
 const PREFERENCE_LABELS: Record<string, string> = {
     desiredDaysOff: "Desired days off",
@@ -129,7 +132,6 @@ export function CreatePreference({ studentId }: { studentId: string }) {
     return (
         <Paper
             bg="white"
-            radius={24}
             p="lg"
             withBorder
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
@@ -137,7 +139,7 @@ export function CreatePreference({ studentId }: { studentId: string }) {
             <Flex justify="space-between" align="flex-start" gap={12}>
                 <div>
                     <Text fz={18} fw={600}>
-                        Student Preferences
+                        Student preferences
                     </Text>
 
                     <Text fz={13} c="dimmed" mt={4}>
@@ -149,16 +151,14 @@ export function CreatePreference({ studentId }: { studentId: string }) {
                     <Text fz={12} c="dimmed" ta="right">
                         Updated
                         <br />
-                        {new Date(preferences.updatedAt).toLocaleString()}
+                        {formatDateTime(preferences.updatedAt)}
                     </Text>
                 )}
             </Flex>
 
             <Stack gap={10} mt={18}>
                 {loading && (
-                    <Flex justify="center" py={24}>
-                        <Loader size="sm" color="brand" />
-                    </Flex>
+                    <LoadingState variant="list" rows={3} />
                 )}
 
                 {error && !loading && (
@@ -272,13 +272,6 @@ function rankedCategories(form: SchedulingPreferencesInput): PreferenceCategory[
     ];
 }
 
-function formatDateTime(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
-}
-
 function formValues(
     preferences: SchedulingPreferencesInput & { updatedAt?: string },
 ): SchedulingPreferencesInput {
@@ -333,7 +326,7 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
     return (
         <Alert
             variant="light"
-            color="yellow"
+            color="orange"
             icon={<IconInfoCircle size={18} />}
             title="Preference conflicts"
         >
@@ -446,6 +439,7 @@ export function MyPreferencesForm({
                 setForm(formValues(result.preferences));
             }
             setSaved(true);
+            showSuccess("Preferences saved", "Your advisor can see them.");
             setDirty(false);
         } catch (err) {
             setSaveError(
@@ -458,9 +452,7 @@ export function MyPreferencesForm({
 
     if (loading) {
         return (
-            <Flex justify="center" py={24}>
-                <Loader size="sm" color="brand" />
-            </Flex>
+            <LoadingState variant="list" rows={3} />
         );
     }
 
@@ -489,7 +481,8 @@ export function MyPreferencesForm({
 
     return (
         <Stack gap={16}>
-            <Paper radius="xl" p={24}>
+            <UnsavedChangesGuard when={dirty && !closed} what="preferences" />
+            <Paper p={24}>
                 <Flex justify="space-between" align="center" gap={12} wrap="wrap">
                     <div>
                         <Text fz={18} fw={600}>
@@ -508,7 +501,7 @@ export function MyPreferencesForm({
                     </Badge>
                 </Flex>
 
-                <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mt={16}>
+                <Alert variant="light" color="brand" icon={<IconInfoCircle size={18} />} mt={16}>
                     Preferences are optional and not guaranteed. Your advisor tries to meet them
                     when possible, but they cannot override mandatory courses, prerequisites,
                     published offerings, capacity, timetable clashes, credit-hour limits or approved
@@ -530,7 +523,7 @@ export function MyPreferencesForm({
                 )}
             </Paper>
 
-            <Paper radius="xl" p={24}>
+            <Paper p={24}>
                 <SectionTitle
                     title="Days"
                     hint="Pick one option per day. Leave a day empty if you don't mind."
@@ -538,7 +531,7 @@ export function MyPreferencesForm({
                 <DayGrid form={form} disabled={closed} onChange={setDays} />
             </Paper>
 
-            <Paper radius="xl" p={24}>
+            <Paper p={24}>
                 <SectionTitle
                     title="Time ranges"
                     hint="Add the times of day you'd like or want to avoid, from and to."
@@ -562,7 +555,7 @@ export function MyPreferencesForm({
             </Paper>
 
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <SectionTitle
                         title="Priority"
                         hint="Most important first. Only what you filled in is listed."
@@ -581,7 +574,7 @@ export function MyPreferencesForm({
                                     p="8px 12px"
                                     style={{
                                         border: "1px solid var(--mantine-color-gray-2)",
-                                        borderRadius: 14,
+                                        borderRadius: 12,
                                     }}
                                 >
                                     <Text fz={13} fw={700} c="brand" w={18}>
@@ -614,7 +607,7 @@ export function MyPreferencesForm({
                     )}
                 </Paper>
 
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <SectionTitle title="Groups" hint="Groups you'd like to be in." />
                     <TagsInput
                         aria-label={PREFERENCE_LABELS.preferredGroups}
@@ -661,7 +654,7 @@ export function MyPreferencesForm({
             )}
 
             {!closed && (
-                <Paper radius="xl" p="14px 24px">
+                <Paper p="14px 24px">
                     <Flex justify="space-between" align="center" gap={12} wrap="wrap">
                         {saved ? (
                             <Text fz={14} fw={600} c="green.8">

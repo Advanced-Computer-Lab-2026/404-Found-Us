@@ -1,7 +1,20 @@
 import { useEffect, useMemo, useState } from "react";
 import {
-    ActionIcon, Alert, Badge, Box, Button, Center, Group, Loader, Modal,
-    NumberInput, Paper, ScrollArea, Select, Stack, Switch, Table, Text, Tooltip,
+    ActionIcon,
+    Alert,
+    Badge,
+    Box,
+    Button,
+    Group,
+    Modal,
+    NumberInput,
+    Paper,
+    ScrollArea,
+    Select,
+    Stack,
+    Switch,
+    Text,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconAlertTriangle,
@@ -25,7 +38,13 @@ import {
 import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
-import { ApiError } from "../api/client.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { showSuccess } from "../utils/feedback.ts";
+import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 
 const MAJORS = ["CS", "DMET"];
 
@@ -42,10 +61,6 @@ const emptyDraft = (): Draft => ({
     studyGroup: "",
     allocatedSlots: [],
 });
-
-function errorMessage(err: unknown, fallback: string) {
-    return err instanceof ApiError ? err.message : fallback;
-}
 
 /* ------------------------------------------------------------------ */
 /* Small helpers for reading offering / course data                    */
@@ -85,18 +100,18 @@ function facultyMatchesMajor(faculty: unknown, major: string) {
     return !f || f === "common" || f === major.toLowerCase();
 }
 
+const DEFAULT_FILTERS = { term: "", major: "" };
+
 export function ScheduleTemplatesPage() {
     const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
     const [terms, setTerms] = useState<Term[]>([]);
     const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
     const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
+    const { filters, appliedKey, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
     const [publishError, setPublishError] = useState<string | null>(null);
     const [publishingTemplateId, setPublishingTemplateId] = useState<string | null>(null);
 
     // filters
-    const [termFilter, setTermFilter] = useState<string | null>(null);
-    const [majorFilter, setMajorFilter] = useState<string | null>(null);
 
     // create/edit modal
     const [opened, setOpened] = useState(false);
@@ -125,12 +140,6 @@ export function ScheduleTemplatesPage() {
             getOfferings({ populateCourse: true }).then(setOfferings),
         ]).catch((e) => setError(errorMessage(e, "Something went wrong")));
     }, []);
-
-    useEffect(() => {
-        if (!success) return;
-        const timeout = window.setTimeout(() => setSuccess(null), 3000);
-        return () => window.clearTimeout(timeout);
-    }, [success]);
 
     useEffect(() => {
         if (!assignTemplate) {
@@ -347,14 +356,14 @@ export function ScheduleTemplatesPage() {
             if (editing) {
                 // Req 29: only the slots can change; term/major/semester/group identify the template
                 await updateScheduleTemplate(editing._id, { allocatedSlots: draft.allocatedSlots });
-                setSuccess("Template updated");
+                showSuccess("Template updated");
             } else {
                 const request: ScheduleTemplateRequest = {
                     ...draft,
                     semester: semesterNum as number,
                 };
                 await createScheduleTemplate(request);
-                setSuccess("Template created");
+                showSuccess("Template created");
             }
             setOpened(false);
             await refresh();
@@ -374,7 +383,7 @@ export function ScheduleTemplatesPage() {
                 studentId: selectedStudentId,
                 scheduleId: assignTemplate._id,
             });
-            setSuccess(res.message);
+            showSuccess("Student assigned", res.message);
             setAssignTemplate(null);
         } catch (err) {
             setAssignError(errorMessage(err, "Assignment failed"));
@@ -388,7 +397,7 @@ export function ScheduleTemplatesPage() {
         setPublishingTemplateId(template._id);
         try {
             await setScheduleTemplatePublished(template._id, isPublished);
-            setSuccess(isPublished ? "Template published" : "Template unpublished");
+            showSuccess(isPublished ? "Template published" : "Template unpublished");
             await refresh();
         } catch (err) {
             setPublishError(errorMessage(err, "Unable to update template publication status"));
@@ -401,21 +410,37 @@ export function ScheduleTemplatesPage() {
 
     const header = (
         <AppHeader
-            title="Schedule Templates"
+            title="Schedule templates"
             subtitle="Create and manage standard schedule templates for normal students"
         />
     );
 
-    if (error) return <Alert color="red">{error}</Alert>;
+    if (error) {
+        return (
+            <Stack gap={24}>
+                {header}
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        void refresh();
+                    }}
+                />
+            </Stack>
+        );
+    }
 
     if (!templates) {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
-                <Box className="coordinator-surface" bg="white" p={24} style={{ borderRadius: 24, flex: 1, display: "flex" }}>
-                    <Center style={{ flex: 1 }}>
-                        <Loader color="brand" />
-                    </Center>
+                <Box
+                    className="coordinator-surface"
+                    bg="white"
+                    p={24}
+                    style={{ borderRadius: 16, flex: 1, display: "flex" }}
+                >
+                    <LoadingState variant="list" />
                 </Box>
             </Stack>
         );
@@ -423,8 +448,8 @@ export function ScheduleTemplatesPage() {
 
     const visible = templates.filter(
         (t) =>
-            (!termFilter || termIdOf(t.term) === termFilter) &&
-            (!majorFilter || t.major === majorFilter),
+            (!filters.term || termIdOf(t.term) === filters.term) &&
+            (!filters.major || t.major === filters.major),
     );
 
     const courseCount = (t: ScheduleTemplate) =>
@@ -438,146 +463,147 @@ export function ScheduleTemplatesPage() {
                 className="coordinator-surface"
                 bg="white"
                 p={24}
-                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                style={{ borderRadius: 16, flex: 1, display: "flex", flexDirection: "column" }}
             >
                 <Stack gap={16} style={{ flex: 1 }}>
-                    {success && (
-                        <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
-                            {success}
-                        </Alert>
-                    )}
                     {publishError && (
                         <Alert color="red" withCloseButton onClose={() => setPublishError(null)}>
                             {publishError}
                         </Alert>
                     )}
 
-                    <Group justify="space-between" align="flex-end">
-                        <Group gap={12}>
-                            <Select
-                                label="Term"
-                                placeholder="All terms"
-                                clearable
-                                w={200}
-                                data={termOptions}
-                                value={termFilter}
-                                onChange={setTermFilter}
-                            />
-                            <Select
-                                label="Major"
-                                placeholder="All majors"
-                                clearable
-                                w={140}
-                                data={MAJORS}
-                                value={majorFilter}
-                                onChange={setMajorFilter}
-                            />
-                        </Group>
-                        <Button leftSection={<IconPlus size={16} />} onClick={() => openModal()}>
-                            Add template
-                        </Button>
-                    </Group>
+                    <FilterBar
+                        framed={false}
+                        active={active}
+                        onClear={clear}
+                        actions={
+                            <Button
+                                size="xs"
+                                leftSection={<IconPlus size={16} />}
+                                onClick={() => openModal()}
+                            >
+                                Add template
+                            </Button>
+                        }
+                    >
+                        <Select
+                            label="Term"
+                            placeholder="All terms"
+                            clearable
+                            data={termOptions}
+                            value={filters.term || null}
+                            onChange={(term) => setFilters({ term })}
+                        />
+                        <Select
+                            label="Major"
+                            placeholder="All majors"
+                            clearable
+                            data={MAJORS}
+                            value={filters.major || null}
+                            onChange={(major) => setFilters({ major })}
+                        />
+                    </FilterBar>
 
-                    {visible.length === 0 ? (
-                        <Text c="dimmed" fz={14} ta="center" py={24}>
-                            {templates.length === 0
-                                ? "No templates yet. Add one to get started."
-                                : "No templates match these filters."}
-                        </Text>
-                    ) : (
-                        <Table.ScrollContainer minWidth={760}>
-                            <Table verticalSpacing="sm" highlightOnHover>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Template</Table.Th>
-                                        <Table.Th>Details</Table.Th>
-                                        <Table.Th>Content</Table.Th>
-                                        <Table.Th>Publication</Table.Th>
-                                        <Table.Th>Actions</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {visible.map((t) => (
-                                        <Table.Tr key={t._id}>
-                                            <Table.Td>
-                                                <Text fz={14} fw={500}>
-                                                    {t.major} – {t.studyGroup}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz={13}>Semester {t.semester}</Text>
-                                                <Text fz={12} c="dimmed">
-                                                    {termNameOf(t.term)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Group gap={6}>
-                                                    <Badge variant="light">
-                                                        {courseCount(t)} courses
-                                                    </Badge>
-                                                    <Badge variant="light" color="gray">
-                                                        {t.allocatedSlots.length} slots
-                                                    </Badge>
-                                                </Group>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Stack gap={4}>
-                                                    <Badge
-                                                        color={t.isPublished ? "green" : "gray"}
-                                                        variant="light"
-                                                        w="fit-content"
-                                                    >
-                                                        {t.isPublished
-                                                            ? "Published"
-                                                            : "Unpublished"}
-                                                    </Badge>
-                                                    <Switch
-                                                        size="sm"
-                                                        aria-label={`${t.isPublished ? "Unpublish" : "Publish"} ${t.major} ${t.studyGroup} template`}
-                                                        checked={t.isPublished}
-                                                        disabled={publishingTemplateId === t._id}
-                                                        onChange={(event) =>
-                                                            void handlePublishToggle(
-                                                                t,
-                                                                event.currentTarget.checked,
-                                                            )
-                                                        }
-                                                    />
-                                                </Stack>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Group gap={4}>
-                                                    <Tooltip label="Edit courses">
-                                                        <ActionIcon
-                                                            variant="subtle"
-                                                            onClick={() => openModal(t)}
-                                                        >
-                                                            <IconEdit size={16} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                    <Tooltip label="Assign a student">
-                                                        <ActionIcon
-                                                            variant="subtle"
-                                                            color="blue"
-                                                            disabled={!t.isPublished}
-                                                            onClick={() => {
-                                                                setSelectedStudentId(null);
-                                                                setAssignableStudents([]);
-                                                                setAssignError(null);
-                                                                setAssignTemplate(t);
-                                                            }}
-                                                        >
-                                                            <IconUserPlus size={16} />
-                                                        </ActionIcon>
-                                                    </Tooltip>
-                                                </Group>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
-                    )}
+                    <DataTable<ScheduleTemplate>
+                        rows={visible}
+                        rowKey={(t) => t._id}
+                        noun="template"
+                        pageSize={10}
+                        resetKey={appliedKey}
+                        minWidth={760}
+                        empty={
+                            active
+                                ? {
+                                      title: "No templates match these filters",
+                                      text: "Clear a filter to see more.",
+                                  }
+                                : { title: "No templates yet", text: "Add one to get started." }
+                        }
+                        columns={[
+                            {
+                                key: "template",
+                                header: "Template",
+                                render: (t) => (
+                                    <Text fz={14} fw={600}>
+                                        {t.major} – {t.studyGroup}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "details",
+                                header: "Details",
+                                render: (t) => (
+                                    <>
+                                        <Text fz={14}>Semester {t.semester}</Text>
+                                        <Text fz={13} c="dimmed">
+                                            {termNameOf(t.term)}
+                                        </Text>
+                                    </>
+                                ),
+                            },
+                            {
+                                key: "content",
+                                header: "Content",
+                                render: (t) =>
+                                    `${courseCount(t)} courses · ${t.allocatedSlots.length} slots`,
+                            },
+                            {
+                                key: "publication",
+                                header: "Publication",
+                                render: (t) => (
+                                    <Group gap={10} wrap="nowrap">
+                                        <Switch
+                                            size="sm"
+                                            aria-label={`${t.isPublished ? "Unpublish" : "Publish"} ${t.major} ${t.studyGroup} template`}
+                                            checked={t.isPublished}
+                                            disabled={publishingTemplateId === t._id}
+                                            onChange={(event) =>
+                                                void handlePublishToggle(
+                                                    t,
+                                                    event.currentTarget.checked,
+                                                )
+                                            }
+                                        />
+                                        <StatusBadge
+                                            status={t.isPublished ? "Published" : "Unpublished"}
+                                        />
+                                    </Group>
+                                ),
+                            },
+                            {
+                                key: "actions",
+                                header: "Actions",
+                                render: (t) => (
+                                    <Group gap={4} wrap="nowrap">
+                                        <Tooltip label="Edit courses">
+                                            <ActionIcon
+                                                variant="subtle"
+                                                aria-label={`Edit courses of ${t.major} ${t.studyGroup}`}
+                                                onClick={() => openModal(t)}
+                                            >
+                                                <IconEdit size={16} />
+                                            </ActionIcon>
+                                        </Tooltip>
+                                        <Tooltip label="Assign a student">
+                                            <ActionIcon
+                                                variant="subtle"
+                                                aria-label={`Assign a student to ${t.major} ${t.studyGroup}`}
+                                                disabled={!t.isPublished}
+                                                onClick={() => {
+                                                    setSelectedStudentId(null);
+                                                    setAssignableStudents([]);
+                                                    setAssignError(null);
+                                                    setAssignTemplate(t);
+                                                }}
+                                            >
+                                                <IconUserPlus size={16} />
+                                            </ActionIcon>
+                                        </Tooltip>
+                                    </Group>
+                                ),
+                            },
+                        ]}
+                    />
                 </Stack>
             </Box>
 
@@ -585,7 +611,7 @@ export function ScheduleTemplatesPage() {
             <Modal
                 opened={opened}
                 onClose={() => setOpened(false)}
-                radius={24}
+                radius="lg"
                 centered
                 size="xl"
                 title={editing ? `Edit ${editing.major} – ${editing.studyGroup}` : "Add template"}
@@ -681,7 +707,6 @@ export function ScheduleTemplatesPage() {
                                     <Paper
                                         key={offeringId}
                                         withBorder
-                                        radius="lg"
                                         p={12}
                                         style={
                                             hasConflict
@@ -795,7 +820,7 @@ export function ScheduleTemplatesPage() {
             <Modal
                 opened={!!assignTemplate}
                 onClose={() => setAssignTemplate(null)}
-                radius={24}
+                radius="lg"
                 centered
                 title="Assign student to template"
             >

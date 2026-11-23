@@ -35,12 +35,6 @@ export interface RemovalRequestDetails {
     respondedAt?: string | null;
 }
 
-export const REMOVAL_STATUS_BADGES: Record<RemovalStatus, { color: string; label: string }> = {
-    Pending: { color: "orange", label: "Pending" },
-    Approved: { color: "green", label: "Approved" },
-    Rejected: { color: "red", label: "Rejected" },
-};
-
 export const REASON_LABELS: Record<string, string> = {
     FIRST_MAKEUP_ELIGIBILITY: "First makeup eligibility",
     SECOND_MAKEUP_ELIGIBILITY: "Second makeup eligibility",

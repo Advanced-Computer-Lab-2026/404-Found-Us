@@ -1,12 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Paper,
-    Stack,
-    Loader,
-    Center,
-} from "@mantine/core";
+import { Alert, Paper, Stack } from "@mantine/core";
 
 import { IconAlertCircle } from "@tabler/icons-react";
 import {
@@ -18,6 +12,8 @@ import {
 import { getCourse } from "../api/courses";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 import OfferingForm from "../components/offerings/OfferingForm";
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { showSuccess } from "../utils/feedback.ts";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
 
@@ -76,6 +72,7 @@ export default function CreateOfferingPage() {
                 ? await updateOffering(id, data)
                 : await createOffering(data);
 
+            showSuccess(id ? "Offering updated" : "Offering created");
             navigate(`/course-offerings/${offering._id}`);
         } catch (err: unknown) {
             setError(
@@ -107,15 +104,13 @@ export default function CreateOfferingPage() {
             )}
 
             {initialLoading && (
-                <Center py={50}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState />
             )}
 
             {/* ================= COURSE + TERM + SLOTS ================= */}
 
             {!initialLoading && (!isEditing || initialData) && (
-                <Paper withBorder radius="lg" p="xl">
+                <Paper withBorder p="xl">
                     <OfferingForm
                         initialData={initialData ?? undefined}
                         lockedCourseLabel={lockedCourseLabel}

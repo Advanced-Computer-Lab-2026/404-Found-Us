@@ -621,7 +621,7 @@ export default function OfferingForm({
 
             <Box>
                 <Text fw={600} size="md">
-                    General Information
+                    General information
                 </Text>
                 <Text size="sm" c="dimmed" mt={2}></Text>
             </Box>
@@ -669,7 +669,7 @@ export default function OfferingForm({
                 </Tooltip>
 
                 <Select
-                    label="Academic Term"
+                    label="Academic term"
                     placeholder="Select an academic term"
                     searchable
                     clearable={Boolean(term)}
@@ -688,7 +688,7 @@ export default function OfferingForm({
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <MultiSelect
-                    label="Assigned Instructors"
+                    label="Assigned instructors"
                     placeholder={assignedInstructors.length > 0 ? undefined : "Select instructors"}
                     required
                     searchable={assignedInstructors.length === 0}
@@ -1010,14 +1010,14 @@ export default function OfferingForm({
                     loading={isLoading}
                     disabled={loadingOptions || !!optionsError}
                 >
-                    {initialData ? "Save Changes" : "Create Offering"}
+                    {initialData ? "Save Changes" : "Create offering"}
                 </Button>
             </Group>
 
             <Modal
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
-                title="Generate Tutorial Structure"
+                title="Generate tutorial structure"
                 centered
             >
                 <Stack gap="md">

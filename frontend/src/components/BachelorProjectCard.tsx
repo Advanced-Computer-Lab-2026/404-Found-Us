@@ -110,7 +110,7 @@ export function BachelorProjectCard({
     }
     return (
         <>
-            <Paper radius="xl" p={24} withBorder>
+            <Paper p={24} withBorder>
                 <Stack gap="md">
                     <Group justify="space-between" align="flex-start" gap="sm">
                         <div style={{ flex: 1, minWidth: 220 }}>
@@ -151,7 +151,7 @@ export function BachelorProjectCard({
                             </Text>
                             <Grid>
                                 <Grid.Col span={{ base: 12, sm: 6 }}>
-                                    <Paper withBorder radius="lg" p="lg" h="100%">
+                                    <Paper withBorder p="lg" h="100%">
                                         <Stack h="100%">
                                             <IconBook size={26} />
                                             <Text fw={600}>Coursework semester</Text>
@@ -171,7 +171,7 @@ export function BachelorProjectCard({
                                     </Paper>
                                 </Grid.Col>
                                 <Grid.Col span={{ base: 12, sm: 6 }}>
-                                    <Paper withBorder radius="lg" p="lg" h="100%">
+                                    <Paper withBorder p="lg" h="100%">
                                         <Stack h="100%">
                                             <Group justify="space-between">
                                                 <IconSchool size={26} />

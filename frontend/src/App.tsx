@@ -1,171 +1,326 @@
-
+import { Suspense, lazy } from "react";
+import { Center, Loader } from "@mantine/core";
 import { Navigate, Route, Routes } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
-import { ForgotPasswordPage } from "./pages/ForgotPasswordPage.tsx";
-import { ProfilePage } from "./pages/ProfilePage.tsx";
-import { NotificationsPage } from "./pages/NotificationsPage.tsx";
-import { AdvisingStudentsPage } from "./pages/AdvisingStudentsPage.tsx";
-import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
-import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
-import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
-import { SchedulePage } from "./pages/SchedulePage.tsx";
-import { MyCoursesPage } from "./pages/MyCoursesPage.tsx";
-import DraftSchedulePage from "./pages/DraftSchedulePage.tsx";
-import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
-import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
-import { TranscriptPage } from "./pages/TranscriptPage.tsx";
-import { GraduationPlanPage } from "./pages/GraduationPlanPage.tsx";
-import { GraduationPlansPage } from "./pages/GraduationPlansPage.tsx";
-import { SubmittedGraduationPlansPage } from "./pages/SubmittedGraduationPlansPage.tsx";
-import { ExitExamRequestsPage } from "./pages/ExitExamRequestsPage.tsx";
-import { ExitExamRequestReviewPage } from "./pages/ExitExamRequestReviewPage.tsx";
-import { TermManagementPage } from "./pages/TermManagementPage.tsx";
-import { CourseCataloguePage } from "./pages/CourseCataloguePage.tsx";
-import { SwapRequestsPage } from "./pages/SwapRequestsPage.tsx";
-import { ScheduleSwapHubPage } from "./pages/ScheduleSwapHubPage.tsx";
-import { WalletPage } from "./pages/WalletPage.tsx";
-import { AdvisorsPage } from "./pages/AdvisorsPage.tsx";
-import { AdvisorAssignmentPage } from "./pages/AdvisorAssignmentPage.tsx";
-import { MyAdvisorPage } from "./pages/MyAdvisorPage.tsx";
-import { StudentDirectoryPage } from "./pages/StudentDirectoryPage.tsx";
-import { StudentDetailsPage } from "./pages/StudentDetailsPage.tsx";
-import { ScheduleTemplatesPage } from "./pages/ScheduleTemplatesPage.tsx";
-import { UserManagement } from "./components/UserManagement.tsx";
-import { CalendarIntegrationPage } from "./pages/CalendarIntegrationPage.tsx";
-import { SlotChangeRequestsPage } from "./pages/SlotChangeRequestsPage.tsx";
-import { SlotChangeReviewPage } from "./pages/SlotChangeReviewPage.tsx";
-import { AdvisingCourseSelectionPage } from "./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx";
-import { ExtraHoursRequestPage } from "./pages/ExtraHoursRequestPage.tsx";
-import { CoordinatorExtraHoursRequestsPage } from "./pages/CoordinatorExtraHoursRequestsPage.tsx";
-import { FinancialRecordsPage } from "./pages/FinancialRecordsPage.tsx";
-import { BachelorTopicsPage } from "./pages/BachelorTopicsPage.tsx";
-import RemovalRequestsPage from "./pages/RemovalRequestsPage.tsx";
-import { AdvisingSlotSelectionPage } from "./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx";
-import { PendingWorkDashboardPage } from "./pages/PendingWorkDashboardPage.tsx";
-import { ScheduleHistoryPage, StudentScheduleHistoryPage } from "./pages/ScheduleHistoryPage.tsx";
+
+// Each page is its own download. Inside the layout PageBoundary shows its
+// loading state; the Suspense here covers the pages outside it.
+const ForgotPasswordPage = lazy(() =>
+    import("./pages/ForgotPasswordPage.tsx").then((module) => ({
+        default: module.ForgotPasswordPage,
+    })),
+);
+const ProfilePage = lazy(() =>
+    import("./pages/ProfilePage.tsx").then((module) => ({ default: module.ProfilePage })),
+);
+const NotificationsPage = lazy(() =>
+    import("./pages/NotificationsPage.tsx").then((module) => ({
+        default: module.NotificationsPage,
+    })),
+);
+const AdvisingStudentsPage = lazy(() =>
+    import("./pages/AdvisingStudentsPage.tsx").then((module) => ({
+        default: module.AdvisingStudentsPage,
+    })),
+);
+const CourseOfferingsPage = lazy(() => import("./pages/CourseOfferingsPage.tsx"));
+const CreateOfferingPage = lazy(() => import("./pages/CreateOfferingPage.tsx"));
+const OfferingDetailsPage = lazy(() => import("./pages/OfferingDetailsPage.tsx"));
+const SchedulePage = lazy(() =>
+    import("./pages/SchedulePage.tsx").then((module) => ({ default: module.SchedulePage })),
+);
+const MyCoursesPage = lazy(() =>
+    import("./pages/MyCoursesPage.tsx").then((module) => ({ default: module.MyCoursesPage })),
+);
+const DraftSchedulePage = lazy(() => import("./pages/DraftSchedulePage.tsx"));
+const AcademicHistoryPage = lazy(() =>
+    import("./pages/AcademicHistoryPage.tsx").then((module) => ({
+        default: module.AcademicHistoryPage,
+    })),
+);
+const AdvisingHistoryListPage = lazy(() =>
+    import("./pages/AdvisingHistoryListPage.tsx").then((module) => ({
+        default: module.AdvisingHistoryListPage,
+    })),
+);
+const TranscriptPage = lazy(() =>
+    import("./pages/TranscriptPage.tsx").then((module) => ({ default: module.TranscriptPage })),
+);
+const GraduationPlanPage = lazy(() =>
+    import("./pages/GraduationPlanPage.tsx").then((module) => ({
+        default: module.GraduationPlanPage,
+    })),
+);
+const GraduationPlansPage = lazy(() =>
+    import("./pages/GraduationPlansPage.tsx").then((module) => ({
+        default: module.GraduationPlansPage,
+    })),
+);
+const SubmittedGraduationPlansPage = lazy(() =>
+    import("./pages/SubmittedGraduationPlansPage.tsx").then((module) => ({
+        default: module.SubmittedGraduationPlansPage,
+    })),
+);
+const ExitExamRequestsPage = lazy(() =>
+    import("./pages/ExitExamRequestsPage.tsx").then((module) => ({
+        default: module.ExitExamRequestsPage,
+    })),
+);
+const ExitExamRequestReviewPage = lazy(() =>
+    import("./pages/ExitExamRequestReviewPage.tsx").then((module) => ({
+        default: module.ExitExamRequestReviewPage,
+    })),
+);
+const TermManagementPage = lazy(() =>
+    import("./pages/TermManagementPage.tsx").then((module) => ({
+        default: module.TermManagementPage,
+    })),
+);
+const CourseCataloguePage = lazy(() =>
+    import("./pages/CourseCataloguePage.tsx").then((module) => ({
+        default: module.CourseCataloguePage,
+    })),
+);
+const SwapRequestsPage = lazy(() =>
+    import("./pages/SwapRequestsPage.tsx").then((module) => ({ default: module.SwapRequestsPage })),
+);
+const ScheduleSwapHubPage = lazy(() =>
+    import("./pages/ScheduleSwapHubPage.tsx").then((module) => ({
+        default: module.ScheduleSwapHubPage,
+    })),
+);
+const WalletPage = lazy(() =>
+    import("./pages/WalletPage.tsx").then((module) => ({ default: module.WalletPage })),
+);
+const AdvisorsPage = lazy(() =>
+    import("./pages/AdvisorsPage.tsx").then((module) => ({ default: module.AdvisorsPage })),
+);
+const AdvisorAssignmentPage = lazy(() =>
+    import("./pages/AdvisorAssignmentPage.tsx").then((module) => ({
+        default: module.AdvisorAssignmentPage,
+    })),
+);
+const MyAdvisorPage = lazy(() =>
+    import("./pages/MyAdvisorPage.tsx").then((module) => ({ default: module.MyAdvisorPage })),
+);
+const StudentDirectoryPage = lazy(() =>
+    import("./pages/StudentDirectoryPage.tsx").then((module) => ({
+        default: module.StudentDirectoryPage,
+    })),
+);
+const StudentDetailsPage = lazy(() =>
+    import("./pages/StudentDetailsPage.tsx").then((module) => ({
+        default: module.StudentDetailsPage,
+    })),
+);
+const ScheduleTemplatesPage = lazy(() =>
+    import("./pages/ScheduleTemplatesPage.tsx").then((module) => ({
+        default: module.ScheduleTemplatesPage,
+    })),
+);
+const UserManagement = lazy(() =>
+    import("./components/UserManagement.tsx").then((module) => ({
+        default: module.UserManagement,
+    })),
+);
+const CalendarIntegrationPage = lazy(() =>
+    import("./pages/CalendarIntegrationPage.tsx").then((module) => ({
+        default: module.CalendarIntegrationPage,
+    })),
+);
+const SlotChangeRequestsPage = lazy(() =>
+    import("./pages/SlotChangeRequestsPage.tsx").then((module) => ({
+        default: module.SlotChangeRequestsPage,
+    })),
+);
+const SlotChangeReviewPage = lazy(() =>
+    import("./pages/SlotChangeReviewPage.tsx").then((module) => ({
+        default: module.SlotChangeReviewPage,
+    })),
+);
+const AdvisingCourseSelectionPage = lazy(() =>
+    import("./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx").then((module) => ({
+        default: module.AdvisingCourseSelectionPage,
+    })),
+);
+const ExtraHoursRequestPage = lazy(() =>
+    import("./pages/ExtraHoursRequestPage.tsx").then((module) => ({
+        default: module.ExtraHoursRequestPage,
+    })),
+);
+const CoordinatorExtraHoursRequestsPage = lazy(() =>
+    import("./pages/CoordinatorExtraHoursRequestsPage.tsx").then((module) => ({
+        default: module.CoordinatorExtraHoursRequestsPage,
+    })),
+);
+const FinancialRecordsPage = lazy(() =>
+    import("./pages/FinancialRecordsPage.tsx").then((module) => ({
+        default: module.FinancialRecordsPage,
+    })),
+);
+const BachelorTopicsPage = lazy(() =>
+    import("./pages/BachelorTopicsPage.tsx").then((module) => ({
+        default: module.BachelorTopicsPage,
+    })),
+);
+const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
+const AdvisingSlotSelectionPage = lazy(() =>
+    import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
+        default: module.AdvisingSlotSelectionPage,
+    })),
+);
+const PendingWorkDashboardPage = lazy(() =>
+    import("./pages/PendingWorkDashboardPage.tsx").then((module) => ({
+        default: module.PendingWorkDashboardPage,
+    })),
+);
+const ScheduleHistoryPage = lazy(() =>
+    import("./pages/ScheduleHistoryPage.tsx").then((module) => ({
+        default: module.ScheduleHistoryPage,
+    })),
+);
+const StudentScheduleHistoryPage = lazy(() =>
+    import("./pages/ScheduleHistoryPage.tsx").then((module) => ({
+        default: module.StudentScheduleHistoryPage,
+    })),
+);
+
 export function App() {
     return (
         <AuthProvider>
-            <Routes>
-                <Route path="/login" element={<LoginPage />} />
-                <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-
-                <Route
-                    element={
-                        <ProtectedRoute>
-                            <AppLayout />
-                        </ProtectedRoute>
-                    }
-                >
-                    <Route path="/profile" element={<ProfilePage />} />
-                    <Route path="/notifications" element={<NotificationsPage />} />
-                    <Route path="/advising-students" element={<AdvisingStudentsPage />} />
-                    <Route path="/course-offerings" element={<CourseOfferingsPage />} />
-                    <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
-                    <Route path="/course-offerings/:id/edit" element={<CreateOfferingPage />} />
-                    <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
-                    <Route path="/academicterm" element={<TermManagementPage />} />
-                    <Route path="/user-management" element={<UserManagement />} />
-                    <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
-                    <Route path="/courses" element={<CourseCataloguePage />} />
-                    <Route path="/advising-students/:studentId" element={<StudentDetailsPage />} />
-                    <Route
-                        path="/advising-students/:studentId/academic-history"
-                        element={<AcademicHistoryPage />}
-                    />
-                    <Route path="/academic-history" element={<AcademicHistoryPage />} />
-                    <Route path="/advising-history" element={<AdvisingHistoryListPage />} />
-                    <Route path="/advising-history/:studentId" element={<AcademicHistoryPage />} />
-                    <Route path="/transcript" element={<TranscriptPage />} />
+            <Suspense
+                fallback={
+                    <Center h="100vh">
+                        <Loader />
+                    </Center>
+                }
+            >
+                <Routes>
+                    <Route path="/login" element={<LoginPage />} />
+                    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
 
                     <Route
-                        path="/advising-students/:studentId/transcript"
-                        element={<TranscriptPage />}
-                    />
-                    <Route path="/graduation-plans" element={<GraduationPlansPage />} />
-                    <Route
-                        path="/graduation-plans/submitted"
-                        element={<SubmittedGraduationPlansPage />}
-                    />
-                    <Route
-                        path="/graduation-plans/submitted/:planId"
-                        element={<GraduationPlanPage />}
-                    />
-                    {/* Req 108-109: exit-exam requests (pages by Heba) */}
-                    <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
-                    <Route
-                        path="/exit-exam-requests/:requestId"
-                        element={<ExitExamRequestReviewPage />}
-                    />
-                    <Route
-                        path="/advising-students/:studentId/graduation-plan"
-                        element={<GraduationPlanPage />}
-                    />
-                    <Route path="/schedule" element={<SchedulePage />} />
-                    <Route path="/my-courses" element={<MyCoursesPage />} />
+                        element={
+                            <ProtectedRoute>
+                                <AppLayout />
+                            </ProtectedRoute>
+                        }
+                    >
+                        <Route path="/profile" element={<ProfilePage />} />
+                        <Route path="/notifications" element={<NotificationsPage />} />
+                        <Route path="/advising-students" element={<AdvisingStudentsPage />} />
+                        <Route path="/course-offerings" element={<CourseOfferingsPage />} />
+                        <Route path="/course-offerings/new" element={<CreateOfferingPage />} />
+                        <Route path="/course-offerings/:id/edit" element={<CreateOfferingPage />} />
+                        <Route path="/course-offerings/:id" element={<OfferingDetailsPage />} />
+                        <Route path="/academicterm" element={<TermManagementPage />} />
+                        <Route path="/user-management" element={<UserManagement />} />
+                        <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
+                        <Route path="/courses" element={<CourseCataloguePage />} />
+                        <Route
+                            path="/advising-students/:studentId"
+                            element={<StudentDetailsPage />}
+                        />
+                        <Route
+                            path="/advising-students/:studentId/academic-history"
+                            element={<AcademicHistoryPage />}
+                        />
+                        <Route path="/academic-history" element={<AcademicHistoryPage />} />
+                        <Route path="/advising-history" element={<AdvisingHistoryListPage />} />
+                        <Route
+                            path="/advising-history/:studentId"
+                            element={<AcademicHistoryPage />}
+                        />
+                        <Route path="/transcript" element={<TranscriptPage />} />
 
-                    <Route
-                        path="/advising-students/:studentId/schedule"
-                        element={<SchedulePage />}
-                    />
+                        <Route
+                            path="/advising-students/:studentId/transcript"
+                            element={<TranscriptPage />}
+                        />
+                        <Route path="/graduation-plans" element={<GraduationPlansPage />} />
+                        <Route
+                            path="/graduation-plans/submitted"
+                            element={<SubmittedGraduationPlansPage />}
+                        />
+                        <Route
+                            path="/graduation-plans/submitted/:planId"
+                            element={<GraduationPlanPage />}
+                        />
+                        {/* Req 108-109: exit-exam requests (pages by Heba) */}
+                        <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
+                        <Route
+                            path="/exit-exam-requests/:requestId"
+                            element={<ExitExamRequestReviewPage />}
+                        />
+                        <Route
+                            path="/advising-students/:studentId/graduation-plan"
+                            element={<GraduationPlanPage />}
+                        />
+                        <Route path="/schedule" element={<SchedulePage />} />
+                        <Route path="/my-courses" element={<MyCoursesPage />} />
 
-                    {/* Req 83: Advisor submits an extra-hours request */}
-                    <Route
-                        path="/advising-students/:studentId/extra-hours"
-                        element={<ExtraHoursRequestPage />}
-                    />
-                    <Route path="/financial-records" element={<FinancialRecordsPage />} />
-                    <Route path="/bachelor-topics" element={<BachelorTopicsPage />} />
-                    {/* Req 84, 85 and 86: Coordinator views, searches and filters requests */}
-<Route
-    path="/extra-hours-requests"
-    element={<CoordinatorExtraHoursRequestsPage />}
-/>
+                        <Route
+                            path="/advising-students/:studentId/schedule"
+                            element={<SchedulePage />}
+                        />
 
-    
-                    <Route
-                        path="/advising-students/:studentId/draft-schedule"
-                        element={<DraftSchedulePage />}
-                    />
-                    <Route path="/swap-schedule" element={<ScheduleSwapHubPage />} />
-                    <Route path="/available-swaps" element={<ScheduleSwapHubPage />} />
-                    <Route path="/my-swap-requests" element={<ScheduleSwapHubPage />} />
-                    <Route path="/swap-requests" element={<SwapRequestsPage />} />
-                    <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
-                    <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
+                        {/* Req 83: Advisor submits an extra-hours request */}
+                        <Route
+                            path="/advising-students/:studentId/extra-hours"
+                            element={<ExtraHoursRequestPage />}
+                        />
+                        <Route path="/financial-records" element={<FinancialRecordsPage />} />
+                        <Route path="/bachelor-topics" element={<BachelorTopicsPage />} />
+                        {/* Req 84, 85 and 86: Coordinator views, searches and filters requests */}
+                        <Route
+                            path="/extra-hours-requests"
+                            element={<CoordinatorExtraHoursRequestsPage />}
+                        />
 
-                    <Route path="/wallet" element={<WalletPage />} />
-                    <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
+                        <Route
+                            path="/advising-students/:studentId/draft-schedule"
+                            element={<DraftSchedulePage />}
+                        />
+                        <Route path="/swap-schedule" element={<ScheduleSwapHubPage />} />
+                        <Route path="/available-swaps" element={<ScheduleSwapHubPage />} />
+                        <Route path="/my-swap-requests" element={<ScheduleSwapHubPage />} />
+                        <Route path="/swap-requests" element={<SwapRequestsPage />} />
+                        <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
+                        <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
 
-                    <Route path="/advisors" element={<AdvisorsPage />} />
-                    <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
-                    <Route path="/my-advisor" element={<MyAdvisorPage />} />
-                    <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
-                    {/* Req 123: history of schedule processing and reopening actions */}
-                    <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
-                    <Route
-                        path="/schedule-history/:studentId"
-                        element={<StudentScheduleHistoryPage />}
-                    />
-                    <Route path="/students" element={<StudentDirectoryPage />} />
-                    <Route path="/students/:studentId" element={<StudentDetailsPage />} />
+                        <Route path="/wallet" element={<WalletPage />} />
+                        <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
 
-                    <Route
-                        path="/advising-students/:studentId/advising-schedule/courses"
-                        element={<AdvisingCourseSelectionPage />}
-                    />
-                    <Route path="/removal-requests" element={<RemovalRequestsPage />} />
-                    <Route
-                        path="/advising-students/:studentId/advising-schedule/slots"
-                        element={<AdvisingSlotSelectionPage />}
-                    />
-                </Route>
+                        <Route path="/advisors" element={<AdvisorsPage />} />
+                        <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
+                        <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                        <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        {/* Req 123: history of schedule processing and reopening actions */}
+                        <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
+                        <Route
+                            path="/schedule-history/:studentId"
+                            element={<StudentScheduleHistoryPage />}
+                        />
+                        <Route path="/students" element={<StudentDirectoryPage />} />
+                        <Route path="/students/:studentId" element={<StudentDetailsPage />} />
 
-                <Route path="*" element={<Navigate to="/login" replace />} />
-            </Routes>
+                        <Route
+                            path="/advising-students/:studentId/advising-schedule/courses"
+                            element={<AdvisingCourseSelectionPage />}
+                        />
+                        <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                        <Route
+                            path="/advising-students/:studentId/advising-schedule/slots"
+                            element={<AdvisingSlotSelectionPage />}
+                        />
+                    </Route>
+
+                    <Route path="*" element={<Navigate to="/login" replace />} />
+                </Routes>
+            </Suspense>
         </AuthProvider>
     );
 }

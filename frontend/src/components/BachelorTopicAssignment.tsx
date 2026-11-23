@@ -6,6 +6,7 @@ import {
     removeBachelorTopic,
     type StudentTopic,
 } from "../api/bachelorTopics.ts";
+import { showSuccess } from "../utils/feedback.ts";
 
 type TopicAssignmentProps = {
     studentId: string;
@@ -56,6 +57,7 @@ function TopicAssignment({
         try {
             if (remove) await removeBachelorTopic(studentId, data.termId);
             else await assignBachelorTopic(studentId, selected!);
+            showSuccess(remove ? "Topic removed" : "Topic assigned");
             setAttempt((a) => a + 1);
             onChanged?.();
         } catch (e) {
@@ -67,7 +69,7 @@ function TopicAssignment({
     if (!showEmpty && !data?.assignment && !data?.projectCourseId) return null;
     const topic = data?.assignment?.topic;
     return (
-        <Paper withBorder radius="lg" p="lg">
+        <Paper withBorder p="lg">
             <Stack gap="sm">
                 <Group justify="space-between">
                     <Text fw={600}>Bachelor topic & supervisor</Text>

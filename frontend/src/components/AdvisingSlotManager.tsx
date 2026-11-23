@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Group, Loader, Modal, Stack, Table, Text } from "@mantine/core";
+import { Alert, Badge, Button, Group, Modal, Stack, Table, Text } from "@mantine/core";
 import type { AdvisingSchedule, AdvisingOfferingSlot } from "../api/advisingSchedules.ts";
 import {
     assignAdvisingSlot,
@@ -7,6 +7,7 @@ import {
     getAdvisingCourseSlots,
     removeAdvisingSlot,
 } from "../api/advisingSchedules.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 interface Props {
     studentId: string;
@@ -116,9 +117,7 @@ export function AdvisingSlotManager({
                     </Text>
                     {error && <Alert color="red">{error}</Alert>}
                     {!slots ? (
-                        <Group justify="center">
-                            <Loader size="sm" />
-                        </Group>
+                        <LoadingState variant="list" rows={3} />
                     ) : (
                         <Table striped withTableBorder>
                             <Table.Thead>
@@ -145,7 +144,7 @@ export function AdvisingSlotManager({
                                     return (
                                         <Table.Tr key={slot.id}>
                                             <Table.Td>
-                                                <Badge color={full ? "red" : "blue"}>
+                                                <Badge color={full ? "red" : "brand"}>
                                                     {slot.type}
                                                 </Badge>
                                             </Table.Td>

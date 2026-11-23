@@ -29,20 +29,17 @@ import {
 import { CenteredLoader, FILL_COLUMN, PagedList, WALLET_PAGE_SIZE } from "./PagedList.tsx";
 import { EmptyList, ListFrame, LIST_TABLE_PROPS } from "./ListFrame.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { formatDate } from "../utils/format.ts";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const date = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
+const date = formatDate;
 const color = (status: string) =>
     status === "Paid"
         ? "green"
         : status === "Deferred"
-          ? "blue"
+          ? "brand"
           : status === "Failed" || status === "Cancelled"
             ? "red"
             : "orange";
@@ -71,7 +68,6 @@ export function ExtraHoursPaymentsPanel({
 }: ExtraHoursPaymentsPanelProps) {
     const [data, setData] = useState<PaymentsPage | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [message, setMessage] = useState<string | null>(null);
     const [refresh, setRefresh] = useState(0);
     const [page, setPage] = useState(1);
     // The page the shown payments belong to; differs from `page` while a newly
@@ -161,7 +157,7 @@ export function ExtraHoursPaymentsPanel({
                 window.location.assign(result.checkoutUrl);
                 return;
             }
-            setMessage(result.message ?? "Settlement completed.");
+            showSuccess("Settlement confirmed", result.message ?? "Settlement completed.");
             setSelected(null);
             setRefresh((value) => value + 1);
             onSettled();
@@ -180,7 +176,7 @@ export function ExtraHoursPaymentsPanel({
         setActivating(requestId);
         try {
             const result = await retryPaymentActivation(requestId);
-            setMessage(result.message);
+            showSuccess("Extra hours activated", result.message);
             onSettled();
             setRefresh((value) => value + 1);
         } catch (err) {
@@ -194,15 +190,10 @@ export function ExtraHoursPaymentsPanel({
     return (
         <Stack gap={20} style={{ flex: 1 }}>
             {new URLSearchParams(window.location.search).get("paymentReturn") && (
-                <Alert color="blue">
+                <Alert color="brand">
                     You have returned from Paymob. Payment is confirmed only after its verified
                     server callback or backend payment inquiry confirms it. This page refreshes
                     while confirmation is pending.
-                </Alert>
-            )}
-            {message && (
-                <Alert color="green" role="status">
-                    {message}
                 </Alert>
             )}
             {error && (
@@ -212,14 +203,14 @@ export function ExtraHoursPaymentsPanel({
             )}
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={20}>
                 {balanceCard}
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <Group gap={16} align="center" wrap="nowrap">
                         <Box
                             w={48}
                             h={48}
                             bg="brand.0"
                             style={{
-                                borderRadius: 14,
+                                borderRadius: 12,
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
@@ -232,7 +223,7 @@ export function ExtraHoursPaymentsPanel({
                             <Text fz={13} c="dimmed">
                                 Deferred to next installment
                             </Text>
-                            <Text fz={32} fw={700} lh={1.2}>
+                            <Text fz={24} fw={700} lh={1.2}>
                                 {money(
                                     (data?.nextInstallment?.outstandingExtraHoursCents ?? 0) / 100,
                                 )}
@@ -249,7 +240,7 @@ export function ExtraHoursPaymentsPanel({
                 </Paper>
             </SimpleGrid>
             {/* This card takes the height left on the page, so it ends level with the sidebar. */}
-            <Paper radius="xl" p={24} style={FILL_COLUMN}>
+            <Paper p={24} style={FILL_COLUMN}>
                 <Tabs defaultValue="requests" color="brand" keepMounted={false} style={FILL_COLUMN}>
                     <Tabs.List mb={20}>
                         <Tabs.Tab value="requests">Requests</Tabs.Tab>
@@ -534,13 +525,13 @@ export function ExtraHoursPaymentsPanel({
                             <Text size="sm" c="dimmed">
                                 Approved amount · {selected.totalHours} extra hours
                             </Text>
-                            <Text fz={28} fw={700}>
+                            <Text fz={24} fw={700}>
                                 {money(selected.totalCost)}
                             </Text>
                         </Paper>
                         {actionError && <Alert color="red">{actionError}</Alert>}
                         {gatewayLocked && (
-                            <Alert color="blue">
+                            <Alert color="brand">
                                 This request has an open Paymob order. Resume or retry that
                                 checkout; choosing another method could cause a duplicate payment.
                             </Alert>
@@ -597,7 +588,7 @@ export function ExtraHoursPaymentsPanel({
                             />
                         )}
                         {method === "Deferred" && (
-                            <Alert color="blue">
+                            <Alert color="brand">
                                 Add {money(selected.totalCost)} to{" "}
                                 {data?.nextInstallment?.label ?? "your next installment"}.
                                 {data?.nextInstallment &&

@@ -22,10 +22,8 @@ import {
 } from "@mantine/core";
 import { IconArrowUpRight, IconChevronRight, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { ApiError } from "../api/client.ts";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import {
-    SLOT_CHANGE_STATUS_BADGES,
     formatSlot,
     getSlotChangeRequests,
     type StaffSlotChangeRequest,
@@ -46,6 +44,11 @@ import {
     type StaffSwapRequest,
     type StudentSwapDetail,
 } from "../api/swaps.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate } from "../utils/format.ts";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { statusColor } from "../utils/status.ts";
 
 /*
  * Req 122: the Coordinator's pending-work dashboard. It reads the existing
@@ -89,13 +92,6 @@ function isPending(student: StudentDirectoryEntry): boolean {
     return !SETTLED_STATUSES.has(student.workflowStatus);
 }
 
-function statusColor(status: string): string {
-    if (SETTLED_STATUSES.has(status)) return "green";
-    if (status === "Not Started") return "gray";
-    if (status === "Reopened") return "red";
-    return "orange";
-}
-
 // Normal-student statuses whose quick action shows the student's swap details.
 const SWAP_DETAIL_STATUSES = new Set(["Swap Completed", "Swap Withdrawn", "Swap Expired"]);
 
@@ -120,13 +116,6 @@ function studentAction(
     }
     return { label: "View student", to: `/students/${id}` };
 }
-
-const SWAP_STATUS_COLORS: Record<StudentSwapDetail["status"], string> = {
-    Open: "orange",
-    Completed: "green",
-    Withdrawn: "gray",
-    Expired: "red",
-};
 
 /** Req 122: a pop-up with one normal student's swaps in any status. */
 function SwapDetailsModal({
@@ -160,15 +149,11 @@ function SwapDetailsModal({
             onClose={onClose}
             title={student ? `Swap details · ${student.fullName} (${student.studentId})` : ""}
             size="lg"
-            radius="lg"
-            centered
             styles={{ title: { fontWeight: 600 } }}
         >
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
             {!requests && !error && (
-                <Center py={30}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState variant="list" />
             )}
             {requests && requests.length === 0 && (
                 <Text c="dimmed" fz={14}>
@@ -185,9 +170,7 @@ function SwapDetailsModal({
                         >
                             <Group justify="space-between" mb={6}>
                                 <Group gap={8}>
-                                    <Badge variant="light" color={SWAP_STATUS_COLORS[request.status]}>
-                                        {request.status}
-                                    </Badge>
+                                    <StatusBadge status={request.status} />
                                     <Text fz={13} c="dimmed">
                                         {request.term ?? "Unknown term"}
                                     </Text>
@@ -262,16 +245,8 @@ const EMPTY_ACTION_QUEUES: ActionQueueData = {
     removals: null,
 };
 
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
 function plural(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
-function formatDate(iso: string | null | undefined): string {
-    return iso ? new Date(iso).toLocaleDateString() : "-";
 }
 
 function ageLabel(iso: string | null): string {
@@ -372,7 +347,7 @@ function ActionQueueCard({
                     <Text fz={13} fw={600} lineClamp={1}>
                         {item.title}
                     </Text>
-                    <Text fz={11} c="dimmed" lineClamp={2} mt={2}>
+                    <Text fz={12} c="dimmed" lineClamp={2} mt={2}>
                         {item.detail}
                     </Text>
                 </Box>
@@ -385,7 +360,7 @@ function ActionQueueCard({
                 </Badge>
             </Group>
             <Group justify="space-between" mt="sm" wrap="nowrap">
-                <Text fz={11} c={item.count ? "orange.8" : "dimmed"}>
+                <Text fz={12} c={item.count ? "orange.8" : "dimmed"}>
                     {item.count === null
                         ? loading
                             ? "Loading count"
@@ -467,16 +442,14 @@ function StudentsTable({
                                     <Text fz={13} fw={500}>
                                         {student.fullName}
                                     </Text>
-                                    <Text fz={11} c="dimmed">
+                                    <Text fz={12} c="dimmed">
                                         {student.studentId}
                                     </Text>
                                 </Table.Td>
                                 <Table.Td>{student.studentType}</Table.Td>
                                 <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
                                 <Table.Td>
-                                    <Badge variant="light" size="sm" color={statusColor(student.workflowStatus)}>
-                                        {student.workflowStatus}
-                                    </Badge>
+                                    <StatusBadge status={student.workflowStatus} />
                                 </Table.Td>
                                 <Table.Td c={student.blockingStep ? undefined : "dimmed"}>
                                     {student.blockingStep ?? "-"}
@@ -530,7 +503,6 @@ function SlotChangesTable({
                 </Table.Thead>
                 <Table.Tbody>
                     {requests.map((request) => {
-                        const badge = SLOT_CHANGE_STATUS_BADGES[request.status];
                         return (
                             <Table.Tr
                                 key={request.id}
@@ -541,7 +513,7 @@ function SlotChangesTable({
                                     <Text fz={13} fw={500}>
                                         {request.student?.fullName ?? "Unknown student"}
                                     </Text>
-                                    <Text fz={11} c="dimmed">
+                                    <Text fz={12} c="dimmed">
                                         {request.student?.studentId ?? "-"}
                                     </Text>
                                 </Table.Td>
@@ -550,15 +522,13 @@ function SlotChangesTable({
                                     <Text fz={13} fw={500}>
                                         {request.courseCode} {request.sessionType}
                                     </Text>
-                                    <Text fz={11} c="dimmed">
+                                    <Text fz={12} c="dimmed">
                                         {request.courseName}
                                     </Text>
                                 </Table.Td>
                                 <Table.Td>{formatSlot(request.currentSlot)}</Table.Td>
                                 <Table.Td>
-                                    <Badge variant="light" size="sm" color={badge.color}>
-                                        {badge.label}
-                                    </Badge>
+                                    <StatusBadge status={request.status} />
                                 </Table.Td>
                                 <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                     {formatDate(request.createdAt)}
@@ -617,7 +587,7 @@ function SwapsTable({
                                 <Text fz={13} fw={500}>
                                     {request.student?.fullName ?? "Unknown student"}
                                 </Text>
-                                <Text fz={11} c="dimmed">
+                                <Text fz={12} c="dimmed">
                                     {request.student?.studentId ?? "-"}
                                 </Text>
                             </Table.Td>
@@ -736,9 +706,7 @@ export function PendingWorkDashboardPage() {
         return (
             <Stack gap={24} style={{ flex: 1 }}>
                 {header}
-                <Center style={{ flex: 1 }}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState variant="list" />
             </Stack>
         );
     }
@@ -1024,7 +992,7 @@ export function PendingWorkDashboardPage() {
                         px={12}
                         style={{ borderRadius: 16, textAlign: "center" }}
                     >
-                        <Text fz={26} fw={600} c={color} lh={1.1}>
+                        <Text fz={24} fw={600} c={color} lh={1.1}>
                             {count}
                         </Text>
                         <Text fz={12} c="dimmed" mt={4}>
@@ -1035,7 +1003,7 @@ export function PendingWorkDashboardPage() {
             </SimpleGrid>
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box className="coordinator-surface" bg="white" px={20} py={16} style={{ borderRadius: 24 }}>
+            <Box className="coordinator-surface" bg="white" px={20} py={16} style={{ borderRadius: 16 }}>
                 <Tabs
                     value={tab}
                     onChange={(value) => {
@@ -1128,10 +1096,10 @@ export function PendingWorkDashboardPage() {
                             color="brand"
                         >
                             <Tabs.List mb={12}>
-                                <Tabs.Tab value="normal" fz={15} py={10} px={18}>
+                                <Tabs.Tab value="normal" fz={14} py={10} px={18}>
                                     Normal students · {normal.length}
                                 </Tabs.Tab>
-                                <Tabs.Tab value="advising" fz={15} py={10} px={18}>
+                                <Tabs.Tab value="advising" fz={14} py={10} px={18}>
                                     Advising students · {advising.length}
                                 </Tabs.Tab>
                             </Tabs.List>

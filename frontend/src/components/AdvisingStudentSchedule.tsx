@@ -5,13 +5,13 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Flex,
-    Loader,
     Paper,
     Stack,
     Tabs,
     Text,
+    ActionIcon,
+    Tooltip,
 } from "@mantine/core";
 import { IconArrowsLeftRight, IconCalendarOff, IconLock } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
@@ -34,28 +34,18 @@ import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
 import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
 import { SlotChangePanel } from "./SlotChangePanel.tsx";
 import { meetingKey } from "./meetingKey.ts";
-import { StudentTimetable } from "./StudentTimetable.tsx";
+import type { ScheduleCardState } from "./schedule/ScheduleCard.tsx";
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate, formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 const TABS = ["schedule", "courses", "requests", "preferences"] as const;
 type TabValue = (typeof TABS)[number];
 
 function isTab(value: string | null): value is TabValue {
     return (TABS as readonly string[]).includes(value ?? "");
-}
-
-function formatDeadline(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-    });
 }
 
 function daysLeft(value: string): number {
@@ -262,11 +252,7 @@ export function AdvisingStudentSchedule() {
     }
 
     if (!scheduleLoaded) {
-        return (
-            <Center py={40}>
-                <Loader color="brand" />
-            </Center>
-        );
+        return <LoadingState variant="schedule" />;
     }
 
     if (scheduleError) return <Alert color="red">{scheduleError}</Alert>;
@@ -292,26 +278,61 @@ export function AdvisingStudentSchedule() {
         subtitle = reviewClosed
             ? "The review period has ended. Your advisor will process your schedule."
             : deadline && remaining !== null && remaining >= 0
-              ? `Review it before ${formatDeadline(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
+              ? `Review it before ${formatDateTime(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
               : "Check your classes. You can ask for a different slot before the deadline.";
     } else if (preferences?.isOpen && deadline) {
-        subtitle = `You can send scheduling preferences until ${formatDeadline(deadline)}.`;
+        subtitle = `You can send scheduling preferences until ${formatDateTime(deadline)}.`;
     } else {
         subtitle = "You'll see it here once your advisor marks it ready for review.";
     }
 
-    const useSlotGrid = Boolean(schedule) && !schedule?.bachelorProjects?.length;
+    // Req 40: what each class on the timetable offers. In pick mode the class itself
+    // is the button; otherwise a small control asks for a different slot.
+    function slotChangeCardState(meeting: ScheduleMeeting): ScheduleCardState {
+        const pending = pendingKeys.has(meetingKey(meeting));
+        const note = pending ? { text: "Change pending", color: "orange.8" } : undefined;
+        if (!canRespond) return { note };
+
+        const session = SCHEDULE_SESSION_STYLES[meeting.sessionType].label;
+        if (picking) {
+            if (pending) return { note, dimmed: true };
+            const selected = picked !== null && meetingKey(picked) === meetingKey(meeting);
+            return {
+                onClick: () => setPicked(meeting),
+                ariaLabel: `Change ${meeting.courseCode} ${session}, ${meeting.day} ${meeting.startTime}`,
+                ariaPressed: selected,
+                selected,
+            };
+        }
+        return {
+            note,
+            action: pending ? undefined : (
+                <Tooltip label="Ask for a different slot" withArrow>
+                    <ActionIcon
+                        size={22}
+                        variant="subtle"
+                        color="gray"
+                        className="print-hidden"
+                        aria-label={`Request a different slot for ${meeting.courseCode} ${session}`}
+                        onClick={() => openSlotChange(meeting)}
+                    >
+                        <IconArrowsLeftRight size={13} />
+                    </ActionIcon>
+                </Tooltip>
+            ),
+        };
+    }
 
     return (
         <Stack gap={24}>
-            <Paper radius="xl" p={28} className="print-hidden">
+            <Paper p={28} className="print-hidden">
                 <Stack gap={22}>
                     <Flex justify="space-between" align="center" gap={20} wrap="wrap">
                         <Box>
-                            <Text fz={22} fw={600}>
+                            <Text fz={18} fw={600}>
                                 {title}
                             </Text>
-                            <Text fz={15} c="dimmed" mt={4}>
+                            <Text fz={14} c="dimmed" mt={4}>
                                 {subtitle}
                             </Text>
                         </Box>
@@ -331,7 +352,7 @@ export function AdvisingStudentSchedule() {
 
                     {reviewClosed && deadline && (
                         <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
-                            Slot-change requests closed on {formatDeadline(deadline)}.
+                            Slot-change requests closed on {formatDateTime(deadline)}.
                         </Alert>
                     )}
 
@@ -345,7 +366,7 @@ export function AdvisingStudentSchedule() {
                                     <Text key={`${item.createdAt}-${item.body}`} fz={14}>
                                         “{item.body}”{" "}
                                         <Text component="span" fz={12} c="dimmed">
-                                            · {new Date(item.createdAt).toLocaleDateString()}
+                                            · {formatDate(item.createdAt)}
                                         </Text>
                                     </Text>
                                 ))}
@@ -411,11 +432,11 @@ export function AdvisingStudentSchedule() {
                                     p="12px 18px"
                                     bg="brand.6"
                                     c="white"
-                                    style={{ borderRadius: 18 }}
+                                    style={{ borderRadius: 16 }}
                                 >
                                     <Flex align="center" gap={10}>
                                         <IconArrowsLeftRight size={18} />
-                                        <Text fz={15} fw={600}>
+                                        <Text fz={14} fw={600}>
                                             Click the lecture, tutorial or lab you want to change
                                         </Text>
                                     </Flex>
@@ -436,22 +457,23 @@ export function AdvisingStudentSchedule() {
                                 direction={{ base: "column", lg: "row" }}
                             >
                                 <Box id="printable-schedule" style={{ flex: 1, minWidth: 0 }}>
-                                    {useSlotGrid ? (
-                                        <StudentTimetable
+                                    <Paper p={24}>
+                                        <WeeklyScheduleCalendar
                                             schedule={schedule}
-                                            pendingKeys={pendingKeys}
-                                            onRequestChange={
-                                                canRespond ? openSlotChange : undefined
+                                            headerActions={
+                                                courses && !picking ? (
+                                                    <ScheduleExportActions
+                                                        schedule={schedule}
+                                                        courses={courses.courses}
+                                                        totalCreditHours={
+                                                            courses.totalRegisteredCreditHours
+                                                        }
+                                                    />
+                                                ) : undefined
                                             }
-                                            picking={picking && canRespond}
-                                            selectedKey={picked ? meetingKey(picked) : null}
-                                            onSelect={setPicked}
+                                            cardState={slotChangeCardState}
                                         />
-                                    ) : (
-                                        <Paper radius="xl" p={24}>
-                                            <WeeklyScheduleCalendar schedule={schedule} />
-                                        </Paper>
-                                    )}
+                                    </Paper>
                                 </Box>
 
                                 {picking && canRespond && (
@@ -459,7 +481,7 @@ export function AdvisingStudentSchedule() {
                                         <SlotChangePanel
                                             meeting={picked}
                                             deadlineLabel={
-                                                deadline ? formatDeadline(deadline) : null
+                                                deadline ? formatDateTime(deadline) : null
                                             }
                                             onSent={(meeting) => {
                                                 setPicking(false);
@@ -474,17 +496,9 @@ export function AdvisingStudentSchedule() {
                                     </Box>
                                 )}
                             </Flex>
-
-                            {courses && !picking && (
-                                <ScheduleExportActions
-                                    schedule={schedule}
-                                    courses={courses.courses}
-                                    totalCreditHours={courses.totalRegisteredCreditHours}
-                                />
-                            )}
                         </Stack>
                     ) : (
-                        <Paper radius="xl" p={40}>
+                        <Paper p={40}>
                             <Stack align="center" gap={10}>
                                 <IconCalendarOff size={30} color="var(--mantine-color-gray-5)" />
                                 <Text fw={600}>Your schedule isn't available yet</Text>
@@ -517,7 +531,7 @@ export function AdvisingStudentSchedule() {
                             />
                         ) : (
                             !coursesError && (
-                                <Paper radius="xl" p={32}>
+                                <Paper p={32}>
                                     <Text c="dimmed">No registered courses yet.</Text>
                                 </Paper>
                             )

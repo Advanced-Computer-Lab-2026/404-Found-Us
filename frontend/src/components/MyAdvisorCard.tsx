@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Anchor, Flex, Loader, Paper, Text, ThemeIcon } from "@mantine/core";
+import { Alert, Anchor, Flex, Paper, Text, ThemeIcon } from "@mantine/core";
 import { IconAlertCircle, IconUserCheck } from "@tabler/icons-react";
 import { getMyAdvisor, type AdvisorSummary } from "../api/advisorManagement.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 export function MyAdvisorCard() {
     // undefined = still loading, null = no advisor assigned yet
@@ -34,7 +35,6 @@ export function MyAdvisorCard() {
     return (
         <Paper
             bg="white"
-            radius={24}
             p="lg"
             withBorder
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
@@ -49,7 +49,7 @@ export function MyAdvisorCard() {
                 </Alert>
             )}
 
-            {!error && advisor === undefined && <Loader color="brand" size="sm" />}
+            {!error && advisor === undefined && <LoadingState variant="list" rows={3} />}
 
             {!error && advisor === null && (
                 <Text c="dimmed" fz={14}>

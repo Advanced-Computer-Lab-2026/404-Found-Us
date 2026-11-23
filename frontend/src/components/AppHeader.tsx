@@ -26,14 +26,7 @@ import {
     useThemePreferences,
     type PaletteId,
 } from "../context/ThemePreferencesContext.tsx";
-
-function initials(fullName: string): string {
-    const parts = fullName.trim().split(/\s+/);
-    return parts
-        .slice(0, 2)
-        .map((p) => p[0]?.toUpperCase())
-        .join("");
-}
+import { initials } from "../utils/format.ts";
 
 export function AppHeader({ title, subtitle }: { title: string; subtitle: string }) {
     const { user, logout } = useAuth();

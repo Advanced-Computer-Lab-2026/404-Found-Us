@@ -6,29 +6,19 @@ import {listAdvisingScheduleStudents,} from "../api/advisingSchedules.ts";
 import {
     Alert,
     Anchor,
-    Badge,
     Box,
     Button,
-    Center,
     Grid,
     Modal,
     Progress,
     Group,
-    Loader,
     Paper,
     Stack,
     Text,
     Textarea,
-    TextInput,
-    Table,
 } from "@mantine/core";
 
-import {
-    IconArrowLeft,
-    IconArrowsLeftRight,
-    IconCalendarOff,
-    IconSearch,
-} from "@tabler/icons-react";
+import { IconArrowLeft, IconArrowsLeftRight, IconCalendarOff } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -71,13 +61,18 @@ import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.t
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { getEligibleSwapGroups } from "../api/swaps.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
-}
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
 function ProcessScheduleAction({
@@ -120,7 +115,7 @@ function ProcessScheduleAction({
 
     return (
         <>
-            <Paper radius="xl" p={24}>
+            <Paper p={24}>
                 <Stack gap={12}>
                     <Box>
                         <Text fw={600}>Process this schedule</Text>
@@ -131,7 +126,7 @@ function ProcessScheduleAction({
                     </Box>
                     {error && !confirmationOpen && <Alert color="red">{error}</Alert>}
                     <Button w="fit-content" onClick={() => setConfirmationOpen(true)}>
-                        Process Schedule
+                        Process schedule
                     </Button>
                 </Stack>
             </Paper>
@@ -151,7 +146,7 @@ function ProcessScheduleAction({
                         This finalizes the schedule. Any pending slot-change request or unresolved
                         approval/payment choice must be resolved before processing.
                     </Text>
-                    {error && <Alert color="red">{error}</Alert>}
+                    {error && <ErrorState message={error} />}
                     <Group justify="flex-end" gap={10}>
                         <Button
                             variant="default"
@@ -238,7 +233,7 @@ function ReopenScheduleAction({
 
     return (
         <>
-            <Paper radius="xl" p={24}>
+            <Paper p={24}>
                 <Stack gap={12}>
                     <Box>
                         <Text fw={600}>Reopen this schedule</Text>
@@ -258,7 +253,7 @@ function ReopenScheduleAction({
                             setOpened(true);
                         }}
                     >
-                        Reopen Schedule
+                        Reopen schedule
                     </Button>
                 </Stack>
             </Paper>
@@ -267,8 +262,6 @@ function ReopenScheduleAction({
                 opened={opened}
                 onClose={closeDialog}
                 title="Reopen this processed schedule?"
-                centered
-                radius="lg"
                 size="sm"
             >
                 <Stack gap={16}>
@@ -276,7 +269,7 @@ function ReopenScheduleAction({
                         The schedule will return to Draft and be hidden from the student until it
                         is ready for review again.
                     </Text>
-                    {error && <Alert color="red">{error}</Alert>}
+                    {error && <ErrorState message={error} />}
                     <Textarea
                         label="Reason for reopening"
                         placeholder="Explain why this schedule needs to be reopened."
@@ -301,7 +294,7 @@ function ReopenScheduleAction({
                             disabled={submitting}
                             onClick={() => void handleReopen()}
                         >
-                            Reopen Schedule
+                            Reopen schedule
                         </Button>
                     </Group>
                 </Stack>
@@ -324,7 +317,6 @@ function CreditHoursCard() {
     return (
         <Paper
             bg="white"
-            radius={24}
             p={24}
             h="100%"
             withBorder
@@ -332,7 +324,7 @@ function CreditHoursCard() {
         >
             <Group justify="space-between" align="center" wrap="nowrap">
                 <Text fz={18} fw={600}>
-                    Credit Hours
+                    Credit hours
                 </Text>
 
                 <Text fz={13} c="dark">
@@ -480,7 +472,7 @@ function ScheduleResult({
         };
     }, [studentId]);
 
-    if (error) return <Alert color="red">{error}</Alert>;
+    if (error) return <ErrorState message={error} />;
 
     async function handleCreate() {
         if (!studentId) return;
@@ -505,7 +497,7 @@ function ScheduleResult({
                     <MandatoryCoursesCard studentId={studentId} layout="table" />
                 )}
 
-                <Paper radius="xl" p={32}>
+                <Paper p={32}>
                     <Stack align="center" gap={8}>
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
 
@@ -542,7 +534,7 @@ function ScheduleResult({
 
     if (changeRequestSent) {
         return (
-            <Paper radius="xl" p={32}>
+            <Paper p={32}>
                 <Stack align="center" gap={8}>
                     <Text fw={600}>Change request sent</Text>
                     <Text fz={14} c="dimmed" ta="center" maw={460}>
@@ -556,9 +548,7 @@ function ScheduleResult({
 
     if (!schedule) {
         return (
-            <Center py={40}>
-                <Loader color="brand" />
-            </Center>
+            <LoadingState variant="schedule" />
         );
     }
 
@@ -613,7 +603,7 @@ function ScheduleResult({
                     </Stack>
                 </Alert>
             )}
-            <Paper radius="xl" p={24}>
+            <Paper p={24}>
                 <WeeklyScheduleCalendar
                     schedule={schedule}
                     headerActions={
@@ -622,7 +612,6 @@ function ScheduleResult({
                                 schedule={schedule}
                                 courses={courses.courses}
                                 totalCreditHours={courses.totalRegisteredCreditHours}
-                                compact
                             />
                         ) : undefined
                     }
@@ -662,14 +651,14 @@ function ScheduleResult({
                 )}
 
             {(schedule.revisionComments?.length ?? 0) > 0 && (
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <Stack gap={10}>
                         <Text fw={600}>Requested changes</Text>
                         {schedule.revisionComments.map((comment) => (
                             <Box key={`${comment.createdAt}-${comment.body}`}>
                                 <Text fz={14}>{comment.body}</Text>
                                 <Text fz={12} c="dimmed">
-                                    {new Date(comment.createdAt).toLocaleString()}
+                                    {formatDateTime(comment.createdAt)}
                                 </Text>
                             </Box>
                         ))}
@@ -683,7 +672,7 @@ function ScheduleResult({
 
             {/* Req 40: ask to change one slot while the schedule is Ready for Student Review */}
             {!studentId && schedule.canRespond && (
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <Stack gap={12}>
                         <Box>
                             <Text fw={600}>Need a different slot?</Text>
@@ -864,163 +853,133 @@ function ScheduleResult({
     );
 }
 
-function scheduleBadge(student: ScheduleStudent): { color: string; label: string } {
-    if (!student.schedulePhase) {
-        return { color: "gray", label: "No schedule" };
-    }
+const SCHEDULE_STATUS_LABELS = {
+    draft: "Draft",
+    ready_for_review: "Ready for Student Review",
+    processed: "Processed",
+};
 
-    if (student.schedulePhase === "processed" || student.visibleToStudent) {
-        return {
-            color: student.schedulePhase === "processed" ? "green" : "brand",
-            label: student.scheduleStatus ?? "Schedule",
-        };
-    }
+async function loadScheduleStudents(search: string, managing: boolean): Promise<ScheduleStudent[]> {
+    if (!managing) return (await listScheduleStudents(search)).students;
 
-    return {
-        color: "orange",
-        label: `${student.scheduleStatus ?? "Draft"} · hidden from student`,
-    };
+    const { students } = await listAdvisingScheduleStudents(search);
+    return students.map((student) => ({
+        ...student,
+        role: "Advising Student",
+        schedulePhase: student.schedule?.status ?? null,
+        scheduleStatus: student.schedule
+            ? SCHEDULE_STATUS_LABELS[student.schedule.status]
+            : "No schedule",
+        visibleToStudent:
+            student.schedule?.status === "ready_for_review" ||
+            student.schedule?.status === "processed",
+    }));
 }
 
+const DIRECTORY_FILTERS = { search: "" };
+
 function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
-     const { user } = useAuth();
-
-    const canManageAdvisingSchedule =
-        user?.role === "Advisor" || user?.role === "Coordinator";
-    const [search, setSearch] = useState("");
-
-    const [students, setStudents] = useState<ScheduleStudent[] | null>(null);
-
-    const [error, setError] = useState<string | null>(null);
-
-    useEffect(() => {
-    let cancelled = false;
-
-    const labels = {
-        draft: "Draft",
-        ready_for_review: "Ready for Student Review",
-        processed: "Processed",
-    };
-
-    const request = canManageAdvisingSchedule
-        ? listAdvisingScheduleStudents(search).then((result) => ({
-              students: result.students.map((student) => ({
-                  ...student,
-                  role: "Advising Student",
-                  schedulePhase: student.schedule?.status ?? null,
-                  scheduleStatus: student.schedule
-                      ? labels[student.schedule.status]
-                      : "No schedule",
-                  visibleToStudent:
-                      student.schedule?.status === "ready_for_review" ||
-                      student.schedule?.status === "processed",
-              })),
-          }))
-        : listScheduleStudents(search);
-
-    request
-        .then((result) => {
-            if (!cancelled) setStudents(result.students);
-        })
-        .catch((err: unknown) => {
-            if (!cancelled) setError(errorMessage(err));
-        });
-
-    return () => {
-        cancelled = true;
-    };
-}, [search, canManageAdvisingSchedule]);
+    const { user } = useAuth();
+    const managing = user?.role === "Advisor" || user?.role === "Coordinator";
+    const { filters, applied, appliedKey, setFilters, clear, active } =
+        useFilterParams(DIRECTORY_FILTERS);
+    const { data, error, reload } = useLoad(
+        () => loadScheduleStudents(applied.search, managing),
+        appliedKey,
+    );
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={16}>
-                <TextInput
-                    placeholder="Search by name, student ID, or email"
-                    leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => {
-                        setStudents(null);
-                        setError(null);
-                        setSearch(event.currentTarget.value);
-                    }}
-                />
-
-                {error && <Alert color="red">{error}</Alert>}
-
-                {!students && !error && (
-                    <Center py={24}>
-                        <Loader color="brand" size="sm" />
-                    </Center>
-                )}
-
-                {students && students.length === 0 && (
-                    <Text fz={14} c="dimmed">
-                        No students match this search.
-                    </Text>
-                )}
-
-                <Table.ScrollContainer minWidth={760}>
-                    <Table highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Student</Table.Th>
-                                <Table.Th>Student ID</Table.Th>
-                                <Table.Th>Major</Table.Th>
-                                <Table.Th>Semester</Table.Th>
-                                <Table.Th>Schedule status</Table.Th>
-                                <Table.Th>Actions</Table.Th>
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {students?.map((student) => {
-                                const badge = scheduleBadge(student);
-                                return (
-                                    <Table.Tr key={student.studentId ?? student.email}>
-                                        <Table.Td>
-                                            <Text fw={600} fz={13}>
-                                                {student.fullName}
-                                            </Text>
-                                            <Text fz={12} c="dimmed">
-                                                {student.email}
-                                            </Text>
-                                        </Table.Td>
-                                        <Table.Td>{student.studentId ?? "—"}</Table.Td>
-                                        <Table.Td>{student.major}</Table.Td>
-                                        <Table.Td>{student.currentSemester}</Table.Td>
-                                        <Table.Td>
-                                            <Badge variant="light" color={badge.color}>
-                                                {badge.label}
-                                            </Badge>
-                                        </Table.Td>
-                                        <Table.Td>
-    {canManageAdvisingSchedule &&
-    student.role === "Advising Student" &&
-    student.studentId ? (
-        <AdvisingScheduleAction studentId={student.studentId} returnTo="/schedule"/>
-    ) : (
-        <Button
-            variant="light"
-            size="xs"
-            disabled={!student.studentId}
-            onClick={() => {
-                if (student.studentId) {
-                    onSelect(student.studentId);
+        <>
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Student ID, name or GUC email"
+                active={active}
+                onClear={clear}
+            />
+            <DataTable<ScheduleStudent>
+                rows={data}
+                rowKey={(student) => student.studentId ?? student.email}
+                error={error}
+                onRetry={reload}
+                noun="student"
+                pageSize={10}
+                resetKey={appliedKey}
+                minWidth={760}
+                empty={
+                    active
+                        ? { title: "No students match your search" }
+                        : { title: "No students to show" }
                 }
-            }}
-            aria-label={"View schedule for " + student.fullName}
-        >
-            View schedule
-        </Button>
-    )}
-</Table.Td>
-                                    </Table.Tr>
-                                );
-                            })}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
-            </Stack>
-        </Paper>
+                columns={[
+                    {
+                        key: "student",
+                        header: "Student",
+                        render: (student) => (
+                            <PersonCell name={student.fullName} detail={student.email} />
+                        ),
+                    },
+                    {
+                        key: "id",
+                        header: "ID",
+                        nowrap: true,
+                        render: (student) => student.studentId ?? "—",
+                    },
+                    {
+                        key: "major",
+                        header: "Major · Semester",
+                        nowrap: true,
+                        render: (student) =>
+                            `${student.major ?? "—"} · Sem ${student.currentSemester ?? "—"}`,
+                    },
+                    {
+                        key: "status",
+                        header: "Schedule status",
+                        render: (student) => (
+                            <>
+                                <StatusBadge
+                                    status={
+                                        student.schedulePhase
+                                            ? (student.scheduleStatus ?? "Draft")
+                                            : "No schedule"
+                                    }
+                                />
+                                {student.schedulePhase === "draft" && !student.visibleToStudent && (
+                                    <Text fz={13} c="dimmed" mt={4}>
+                                        Hidden from student
+                                    </Text>
+                                )}
+                            </>
+                        ),
+                    },
+                    {
+                        key: "actions",
+                        header: "Actions",
+                        render: (student) =>
+                            managing &&
+                            student.role === "Advising Student" &&
+                            student.studentId ? (
+                                <AdvisingScheduleAction
+                                    studentId={student.studentId}
+                                    returnTo="/schedule"
+                                />
+                            ) : (
+                                <Button
+                                    variant="light"
+                                    size="xs"
+                                    disabled={!student.studentId}
+                                    onClick={() => {
+                                        if (student.studentId) onSelect(student.studentId);
+                                    }}
+                                    aria-label={"View schedule for " + student.fullName}
+                                >
+                                    View schedule
+                                </Button>
+                            ),
+                    },
+                ]}
+            />
+        </>
     );
 }
 

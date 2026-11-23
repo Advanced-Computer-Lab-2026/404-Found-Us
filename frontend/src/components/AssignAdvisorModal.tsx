@@ -66,8 +66,6 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
             opened={student !== null}
             onClose={onClose}
             title={student?.assignedAdvisor ? "Reassign advisor" : "Assign advisor"}
-            centered
-            radius="lg"
         >
             <Stack gap="md">
                 <div>
@@ -99,7 +97,7 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
                             <Group justify="space-between" wrap="nowrap" w="100%">
                                 <Text fz={13}>{advisor?.fullName ?? option.label}</Text>
                                 {advisor?.caseload === undefined ? (
-                                    <Text fz={11} c="dimmed">
+                                    <Text fz={12} c="dimmed">
                                         Caseload unavailable
                                     </Text>
                                 ) : (

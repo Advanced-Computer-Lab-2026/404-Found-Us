@@ -110,10 +110,10 @@ export function AdvisingScheduleAction({
     const label = !ready
         ? "Schedule"
         : !state.schedule
-          ? "Create Draft"
+          ? "Create draft"
           : state.schedule.status === "draft"
-            ? "Continue Draft"
-            : "View Schedule";
+            ? "Continue draft"
+            : "View schedule";
 
     return (
         <Stack gap={8} align="flex-end" maw="100%">

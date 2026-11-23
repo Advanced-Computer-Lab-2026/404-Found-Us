@@ -1,23 +1,6 @@
-import { CoordinatorFilterPanel } from "../components/CoordinatorFilterPanel.tsx";
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Pagination,
-    Paper,
-    Select,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-    Modal,
-} from "@mantine/core";
-import { IconDownload, IconSearch } from "@tabler/icons-react";
-import "./extraHoursRequests.css";
+import { Alert, Button, Select, Stack, Table, Text, TextInput, Modal } from "@mantine/core";
+import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -29,27 +12,27 @@ import {
     type FinancialRecordDetails,
     downloadFinancialRecordsPdf,
 } from "../api/financialRecords.ts";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { NoAccess, LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+import { formatDate } from "../utils/format.ts";
 
 const money = (cents: number) =>
     `EGP ${(cents / 100).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const formatDate = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
 
-const STATUS_COLORS: Record<FinancialRecordStatus, string> = {
-    Paid: "green",
-    Deferred: "blue",
-    Pending: "orange",
-    Failed: "red",
-    Cancelled: "red",
-    Refunded: "grape",
-    "Deferred Charge Cancelled": "gray",
-};
-
-const STATUS_OPTIONS = Object.keys(STATUS_COLORS);
+const STATUS_OPTIONS: FinancialRecordStatus[] = [
+    "Paid",
+    "Deferred",
+    "Pending",
+    "Failed",
+    "Cancelled",
+    "Refunded",
+    "Deferred Charge Cancelled",
+];
 const SETTLEMENT_OPTIONS = ["Pay Now", "Next Installment"];
 
 // Req 101: one financial record opened from the results.
@@ -75,23 +58,12 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
     const deferred = record?.settlementOption === "Next Installment";
 
     return (
-        <Modal opened onClose={onClose} title="Financial record" radius="lg" size="lg">
-            {error && <Alert color="red">{error}</Alert>}
-            {!record && !error && (
-                <Center py={24}>
-                    <Loader size="sm" />
-                </Center>
-            )}
+        <Modal opened onClose={onClose} title="Financial record" size="lg">
+            {error && <ErrorState message={error} />}
+            {!record && !error && <LoadingState variant="list" rows={3} />}
             {record && (
                 <Stack gap={12}>
-                    <Badge
-                        color={STATUS_COLORS[record.status]}
-                        variant="light"
-                        tt="none"
-                        w="fit-content"
-                    >
-                        {record.status}
-                    </Badge>
+                    <StatusBadge status={record.status} w="fit-content" />
                     {record.reviewIssue && (
                         <Alert color="orange">Review required: {record.reviewIssue}</Alert>
                     )}
@@ -139,7 +111,7 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                         <b>Amount:</b> {money(record.amountCents)}
                     </Text>
                     {record.reversal && (
-                        <Alert color="grape" title={record.reversal.kind ?? "Reversal"}>
+                        <Alert color="gray" title={record.reversal.kind ?? "Reversal"}>
                             Reversed on {formatDate(record.reversal.reversedAt)}
                             {record.reversal.amountCents != null &&
                                 `, ${money(record.reversal.amountCents)}`}
@@ -187,260 +159,203 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
     );
 }
 
+const DEFAULT_FILTERS = { search: "", settlementOption: "", status: "", date: "" };
+
 // Req 98: Coordinator / Administrator view a list of extra-hours financial records.
 export function FinancialRecordsPage() {
     const { user } = useAuth();
     const allowed = ["Coordinator", "Administrator"].includes(user?.role ?? "");
-    const [data, setData] = useState<RecordsPage | null>(null);
-    const [page, setPage] = useState(1);
-    const [loading, setLoading] = useState(true);
-    const [error, setError] = useState<string | null>(null);
-    const [search, setSearch] = useState("");
-    const [debounced, setDebounced] = useState("");
-    const [filters, setFilters] = useState<FinancialRecordFilters>({});
+    const { filters, applied, appliedKey, setFilters, clear, active } =
+        useFilterParams(DEFAULT_FILTERS);
+    // The page counts only while the filters are the ones it was chosen for.
+    const [pageState, setPageState] = useState({ key: "", page: 1 });
+    const page = pageState.key === appliedKey ? pageState.page : 1;
+    const search = applied.search.trim();
+    const recordFilters: FinancialRecordFilters = {
+        settlementOption: applied.settlementOption,
+        status: applied.status,
+        from: applied.date,
+        to: applied.date,
+    };
+    const { data, error, reload } = useLoad(
+        () => getFinancialRecords(page, search, recordFilters),
+        `${appliedKey}|${page}`,
+        { enabled: allowed, fallback: "Unable to load financial records." },
+    );
     const [openId, setOpenId] = useState<string | null>(null);
     // Req 127: the PDF export of the filtered records.
     const [exporting, setExporting] = useState(false);
     const [exportError, setExportError] = useState<string | null>(null);
 
-    useEffect(() => {
-        const timer = setTimeout(() => {
-            setDebounced(search.trim());
-            setPage(1);
-        }, 300);
-        return () => clearTimeout(timer);
-    }, [search]);
-    useEffect(() => {
-        if (!allowed) return;
-        let cancelled = false;
-        setLoading(true);
-        setError(null);
-        getFinancialRecords(page, debounced, filters)
-            .then((result) => {
-                if (!cancelled) setData(result);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled)
-                    setError(
-                        err instanceof Error ? err.message : "Unable to load financial records.",
-                    );
-            })
-            .finally(() => {
-                if (!cancelled) setLoading(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [allowed, page, debounced, filters]);
-
     if (!allowed) {
-        return (
-            <Alert color="red">
-                Only coordinators and administrators can view financial records.
-            </Alert>
-        );
+        return <NoAccess text="Only coordinators and administrators can view financial records." />;
     }
-    function updateFilter(key: keyof FinancialRecordFilters, value: string) {
-        setPage(1);
-        setFilters((current) => ({ ...current, [key]: value }));
-    }
-    const hasFilters = Object.values(filters).some((value) => value);
 
     // Req 127: every record matching the current search and filters, not just this page.
     async function handleExport() {
         setExporting(true);
         setExportError(null);
         try {
-            await downloadFinancialRecordsPdf(debounced, filters);
+            await downloadFinancialRecordsPdf(search, recordFilters);
         } catch (err: unknown) {
-            setExportError(err instanceof Error ? err.message : "Unable to export financial records.");
+            setExportError(
+                err instanceof Error ? err.message : "Unable to export financial records.",
+            );
         } finally {
             setExporting(false);
         }
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }} className="extra-hours-requests-page">
+        <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader
                 title="Financial records"
                 subtitle="Extra-hours payments, deferred charges and reversals"
             />
 
-            {error && <Alert color="red">{error}</Alert>}
-
-            <CoordinatorFilterPanel
-                title="Find financial records"
-                description="Search payments and narrow results by settlement, status, or date."
-                active={Boolean(search || hasFilters)}
-                onReset={() => {
-                    setSearch("");
-                    setPage(1);
-                    setFilters({});
-                }}
+            <FilterBar
+                search={filters.search}
+                onSearch={(value) => setFilters({ search: value })}
+                searchPlaceholder="Student ID, request ID, transaction or deferred-charge reference"
+                active={active}
+                onClear={clear}
+                actions={
+                    <Button
+                        size="xs"
+                        variant="default"
+                        leftSection={<IconDownload size={16} />}
+                        loading={exporting}
+                        disabled={!data || data.pagination.total === 0}
+                        onClick={() => void handleExport()}
+                    >
+                        Export PDF
+                    </Button>
+                }
             >
-                <TextInput
-                    label="Search records"
-                    placeholder="Search student ID, request ID, transaction or deferred-charge reference"
-                    leftSection={<IconSearch size={16} />}
-                    value={search}
-                    onChange={(event) => setSearch(event.currentTarget.value)}
-                />
-
                 <Select
                     label="Settlement option"
                     placeholder="All settlement options"
                     data={SETTLEMENT_OPTIONS}
                     value={filters.settlementOption || null}
-                    onChange={(value) => updateFilter("settlementOption", value ?? "")}
+                    onChange={(settlementOption) => setFilters({ settlementOption })}
                     clearable
                 />
-
                 <Select
                     label="Status"
                     placeholder="All statuses"
                     data={STATUS_OPTIONS}
                     value={filters.status || null}
-                    onChange={(value) => updateFilter("status", value ?? "")}
+                    onChange={(status) => setFilters({ status })}
                     clearable
                 />
-
                 <TextInput
                     label="Date"
                     type="date"
-                    value={filters.from ?? ""}
-                    onChange={(event) => {
-                        const value = event.currentTarget.value;
-                        setPage(1);
-                        setFilters((current) => ({ ...current, from: value, to: value }));
-                    }}
+                    value={filters.date}
+                    onChange={(event) => setFilters({ date: event.currentTarget.value })}
                 />
-            </CoordinatorFilterPanel>
-            <Paper radius="xl" p="lg">
-                <Stack gap="md">
-                    <Group justify="space-between">
-                        <Group gap={8}>
-                            <Text fw={600}>Extra-hours financial records</Text>
-                            {data && <Badge variant="light">{data.pagination.total} records</Badge>}
-                        </Group>
-                        {/* Req 127: every matching record, not just this page. */}
-                        <Button
-                            variant="default"
-                            radius="md"
-                            leftSection={<IconDownload size={16} />}
-                            loading={exporting}
-                            disabled={!data || data.pagination.total === 0}
-                            onClick={() => void handleExport()}
-                        >
-                            Export PDF
-                        </Button>
-                    </Group>
+            </FilterBar>
 
-                    {exportError && (
-                        <Alert color="red" withCloseButton onClose={() => setExportError(null)}>
-                            {exportError}
-                        </Alert>
-                    )}
+            {exportError && (
+                <Alert color="red" withCloseButton onClose={() => setExportError(null)}>
+                    {exportError}
+                </Alert>
+            )}
 
-                    {loading ? (
-                        <Center p="xl">
-                            <Loader />
-                        </Center>
-                    ) : !data || data.records.length === 0 ? (
-                        <Text c="dimmed" ta="center" py="xl">
-                            {debounced || hasFilters
-                                ? "No financial records match these filters."
-                                : "No financial records found."}
-                        </Text>
-                    ) : (
-                        <>
-                            <Table.ScrollContainer minWidth={900}>
-                                <Table highlightOnHover verticalSpacing={16} horizontalSpacing={14}>
-                                    <Table.Thead>
-                                        <Table.Tr>
-                                            <Table.Th>Student</Table.Th>
-                                            <Table.Th>Request</Table.Th>
-                                            <Table.Th ta="right">Amount</Table.Th>
-                                            <Table.Th>Settlement option</Table.Th>
-                                            <Table.Th>Reference</Table.Th>
-                                            <Table.Th>Date</Table.Th>
-                                            <Table.Th>Status</Table.Th>
-                                        </Table.Tr>
-                                    </Table.Thead>
-                                    <Table.Tbody>
-                                        {data.records.map((record) => (
-                                            <Table.Tr
-                                                key={record._id}
-                                                onClick={() => setOpenId(record._id)}
-                                                style={{ cursor: "pointer" }}
-                                            >
-                                                <Table.Td>
-                                                    <Text size="sm">
-                                                        {record.student?.fullName ?? "Unavailable"}
-                                                    </Text>
-                                                    <Text size="xs" c="dimmed">
-                                                        {record.student?.studentId ??
-                                                            "No student ID"}
-                                                    </Text>
-                                                </Table.Td>
-                                                <Table.Td>
-                                                    <Text
-                                                        size="sm"
-                                                        ff="monospace"
-                                                        title={record.requestId}
-                                                    >
-                                                        …{record.requestId.slice(-8)}
-                                                    </Text>
-                                                </Table.Td>
-                                                <Table.Td ta="right">
-                                                    <Text size="sm" fw={600}>
-                                                        {money(record.amountCents)}
-                                                    </Text>
-                                                </Table.Td>
-                                                <Table.Td>{record.settlementOption}</Table.Td>
-                                                <Table.Td>
-                                                    <Text size="xs" c="dimmed">
-                                                        {record.referenceKind}
-                                                    </Text>
-                                                    <Text
-                                                        size="sm"
-                                                        style={{ overflowWrap: "anywhere" }}
-                                                    >
-                                                        {record.reference}
-                                                    </Text>
-                                                </Table.Td>
-                                                <Table.Td>
-                                                    {formatDate(record.relevantDate)}
-                                                </Table.Td>
-                                                <Table.Td>
-                                                    <Badge
-                                                        color={STATUS_COLORS[record.status]}
-                                                        variant="light"
-                                                        tt="none"
-                                                    >
-                                                        {record.status}
-                                                    </Badge>
-                                                </Table.Td>
-                                            </Table.Tr>
-                                        ))}
-                                    </Table.Tbody>
-                                </Table>
-                            </Table.ScrollContainer>
-                            <Group justify="space-between">
-                                <Text size="xs" c="dimmed">
-                                    Page {data.pagination.page} of {data.pagination.totalPages}
+            <DataTable<RecordsPage["records"][number]>
+                rows={data?.records}
+                rowKey={(record) => record._id}
+                error={error}
+                onRetry={reload}
+                noun="record"
+                minWidth={900}
+                pagination={
+                    data
+                        ? {
+                              page: data.pagination.page,
+                              totalPages: data.pagination.totalPages,
+                              total: data.pagination.total,
+                              onChange: (next) => setPageState({ key: appliedKey, page: next }),
+                          }
+                        : undefined
+                }
+                onRowClick={(record) => setOpenId(record._id)}
+                rowLabel={(record) => `Open the record ${record.reference}`}
+                empty={
+                    active
+                        ? {
+                              title: "No financial records match these filters",
+                              text: "Clear a filter to see more.",
+                          }
+                        : {
+                              title: "No financial records yet",
+                              text: "Extra-hours payments and deferred charges appear here.",
+                          }
+                }
+                columns={[
+                    {
+                        key: "student",
+                        header: "Student",
+                        render: (record) => (
+                            <PersonCell
+                                name={record.student?.fullName ?? "Unavailable"}
+                                detail={record.student?.studentId ?? "No student ID"}
+                            />
+                        ),
+                    },
+                    {
+                        key: "request",
+                        header: "Request",
+                        render: (record) => (
+                            <Text fz={14} ff="monospace" title={record.requestId}>
+                                …{record.requestId.slice(-8)}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "amount",
+                        header: "Amount",
+                        align: "right",
+                        nowrap: true,
+                        render: (record) => (
+                            <Text fz={14} fw={600}>
+                                {money(record.amountCents)}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "settlement",
+                        header: "Settlement option",
+                        render: (record) => record.settlementOption,
+                    },
+                    {
+                        key: "reference",
+                        header: "Reference",
+                        render: (record) => (
+                            <>
+                                <Text fz={13} c="dimmed">
+                                    {record.referenceKind}
                                 </Text>
-                                <Pagination
-                                    total={data.pagination.totalPages}
-                                    value={data.pagination.page}
-                                    onChange={setPage}
-                                    radius="md"
-                                    size="sm"
-                                />
-                            </Group>
-                        </>
-                    )}
-                </Stack>
-            </Paper>
+                                <Text fz={14} style={{ overflowWrap: "anywhere" }}>
+                                    {record.reference}
+                                </Text>
+                            </>
+                        ),
+                    },
+                    {
+                        key: "date",
+                        header: "Date",
+                        nowrap: true,
+                        render: (record) => formatDate(record.relevantDate),
+                    },
+                    {
+                        key: "status",
+                        header: "Status",
+                        render: (record) => <StatusBadge status={record.status} />,
+                    },
+                ]}
+            />
+
             {openId && <FinancialRecordDetailsModal id={openId} onClose={() => setOpenId(null)} />}
         </Stack>
     );

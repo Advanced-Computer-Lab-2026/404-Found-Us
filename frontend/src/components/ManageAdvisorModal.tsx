@@ -1,19 +1,9 @@
 import { useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Group,
-    Loader,
-    Modal,
-    Stack,
-    Text,
-    TextInput,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
 import { IconAlertCircle, IconCheck } from "@tabler/icons-react";
 import { addAdvisor, removeAdvisor } from "../api/advisorManagement.ts";
 import { useAdvisorLookup } from "../hooks/useAdvisorLookup.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 interface Props {
     mode: "add" | "remove";
@@ -88,8 +78,6 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
             opened={opened}
             onClose={handleClose}
             title={adding ? "Add advisor" : "Remove advisor"}
-            centered
-            radius="lg"
         >
             <Stack gap="md">
                 <Text fz={14} c="dimmed">
@@ -116,12 +104,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                 />
 
                 {lookup.checking && (
-                    <Group gap="xs">
-                        <Loader size="xs" />
-                        <Text fz={13} c="dimmed">
-                            Looking up advisor...
-                        </Text>
-                    </Group>
+                    <LoadingState variant="list" rows={3} label="Looking up advisor" />
                 )}
 
                 {lookup.error && (

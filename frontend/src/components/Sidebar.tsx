@@ -47,21 +47,21 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
-    { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "My Courses", to: "/my-courses", icon: IconBook },
+    { label: "My courses", to: "/my-courses", icon: IconBook },
     { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
-    { label: "Academic History", to: "/academic-history", icon: IconBook },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
 // Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
+    // Req 54: only Advising Students view their academic history
+    { label: "Academic history", to: "/academic-history", icon: IconBook },
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
     // Req 41-42: the advising student's slot-change requests
@@ -69,26 +69,26 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
-    { label: "Extra Hours Requests", to: "/extra-hours-requests", icon: IconWallet },
+    { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
     {
-        label: "Term Management",
+        label: "Term management",
         to: "/academicterm",
         icon: IconCalendar,
     },
 
     {
-        label: "Course Catalogue",
+        label: "Course catalogue",
         to: "/courses",
         icon: IconBook,
     },
-    { label: "Student Directory", to: "/students", icon: IconList },
+    { label: "Student directory", to: "/students", icon: IconList },
     {
-        label: "User Management",
+        label: "User management",
         to: "/user-management",
         icon: IconUsers,
     },
     {
-        label: "Course Offerings",
+        label: "Course offerings",
         to: "/course-offerings",
         icon: IconBook,
     },
@@ -118,7 +118,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
-    { label: "Advising History", to: "/advising-history", icon: IconBook },
+    { label: "Advising history", to: "/advising-history", icon: IconBook },
 ];
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
@@ -128,25 +128,25 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         icon: IconLayoutDashboard,
     },
     {
-        label: "Requests & Approvals",
+        label: "Requests & approvals",
         icon: IconInbox,
         items: [
-            { label: "Graduation Plans", to: "/graduation-plans/submitted", icon: IconCertificate },
-            { label: "Exit Exam Requests", to: "/exit-exam-requests", icon: IconList },
-            { label: "Swap Requests", to: "/swap-requests", icon: IconArrowsLeftRight },
-            { label: "Slot-change Requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
-            { label: "Extra-hours Requests", to: "/extra-hours-requests", icon: IconWallet },
-            { label: "Removal Requests", to: "/removal-requests", icon: IconArrowsLeftRight },
+            { label: "Graduation plans", to: "/graduation-plans/submitted", icon: IconCertificate },
+            { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
+            { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
+            { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
+            { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
+            { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
         ],
     },
     {
-        label: "Students & Advisors",
+        label: "Students & advisors",
         icon: IconUsers,
         items: [
-            { label: "Bachelor Topics", to: "/bachelor-topics", icon: IconBook },
+            { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
             { label: "Advisors", to: "/advisors", icon: IconUsers },
-            { label: "Assign Advisors", to: "/advisor-assignments", icon: IconUserPlus },
-            { label: "Student Directory", to: "/students", icon: IconList },
+            { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
+            { label: "Student directory", to: "/students", icon: IconList },
         ],
     },
     {
@@ -154,16 +154,16 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         icon: IconCalendar,
         items: [
             { label: "Schedules", to: "/schedule", icon: IconCalendar },
-            { label: "Schedule Templates", to: "/schedule-templates", icon: IconTemplate },
+            { label: "Schedule templates", to: "/schedule-templates", icon: IconTemplate },
         ],
     },
     {
         label: "Records",
         icon: IconFolder,
         items: [
-            { label: "Advising History", to: "/advising-history", icon: IconBook },
-            { label: "Schedule History", to: "/schedule-history", icon: IconHistory },
-            { label: "Financial Records", to: "/financial-records", icon: IconWallet },
+            { label: "Advising history", to: "/advising-history", icon: IconBook },
+            { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+            { label: "Financial records", to: "/financial-records", icon: IconWallet },
         ],
     },
 ];
@@ -222,7 +222,7 @@ export function Sidebar() {
         user?.role === "Advisor"
             ? "Advisor portal"
             : user?.role === "Coordinator"
-              ? "Coordinator Portal"
+              ? "Coordinator portal"
               : user?.role === "Administrator"
                 ? "Administrator portal"
                 : "Student portal";
@@ -316,7 +316,7 @@ export function Sidebar() {
                     width: expanded ? FULL_WIDTH : RAIL_WIDTH,
                     overflowX: "hidden",
                     overflowY: "auto",
-                    borderRadius: 24,
+                    borderRadius: 16,
                     transition: "width 200ms ease, box-shadow 200ms ease",
                     boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
                 }}
@@ -372,7 +372,7 @@ export function Sidebar() {
 
                 {user?.role !== "Coordinator" && (
                     <Text
-                        fz={11}
+                        fz={12}
                         fw={600}
                         c="dimmed"
                         tt="uppercase"
@@ -452,7 +452,7 @@ export function Sidebar() {
                         component="button"
                         type="button"
                         onClick={() => navigate("/profile")}
-                        label={user?.role === "Coordinator" ? "My Profile" : "My profile"}
+                        label="My profile"
                         leftSection={<IconUser size={20} />}
                         active={location.pathname === "/profile"}
                         variant="filled"
@@ -463,7 +463,7 @@ export function Sidebar() {
                     />
 
                     <NavLink
-                        label={user?.role === "Coordinator" ? "Log Out" : "Log out"}
+                        label="Log out"
                         leftSection={<IconLogout size={20} />}
                         onClick={() => void handleLogout()}
                         variant="filled"
