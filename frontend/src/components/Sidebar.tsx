@@ -13,7 +13,6 @@ import {
     IconArrowsLeftRight,
     IconCertificate,
     IconWallet,
-    IconBell,
     IconUser,
     IconLogout,
     IconUsers,
@@ -52,7 +51,11 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
-    ...STUDENT_MENU_ITEMS,
+    { label: "My schedule", to: "/schedule", icon: IconCalendar },
+    { label: "My Courses", to: "/my-courses", icon: IconBook },
+    { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
+    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+    { label: "Academic History", to: "/academic-history", icon: IconBook },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 

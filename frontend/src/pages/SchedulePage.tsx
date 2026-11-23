@@ -728,14 +728,17 @@ function ScheduleResult({
 
     const coursesBlock = (
         <>
-            {coursesError && <Alert color="red">{coursesError}</Alert>}
-
-            {courses && (
-                <RegisteredCourses
-                    courses={courses.courses}
-                    totalCreditHours={courses.totalRegisteredCreditHours}
-                    creditHoursComplete={courses.creditHoursComplete}
-                />
+            {!studentId && user?.role === "Normal Student" ? null : (
+                <>
+                    {coursesError && <Alert color="red">{coursesError}</Alert>}
+                    {courses && (
+                        <RegisteredCourses
+                            courses={courses.courses}
+                            totalCreditHours={courses.totalRegisteredCreditHours}
+                            creditHoursComplete={courses.creditHoursComplete}
+                        />
+                    )}
+                </>
             )}
         </>
     );

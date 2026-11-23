@@ -12,6 +12,7 @@ import CourseOfferingsPage from "./pages/CourseOfferingsPage.tsx";
 import CreateOfferingPage from "./pages/CreateOfferingPage.tsx";
 import OfferingDetailsPage from "./pages/OfferingDetailsPage.tsx";
 import { SchedulePage } from "./pages/SchedulePage.tsx";
+import { MyCoursesPage } from "./pages/MyCoursesPage.tsx";
 import DraftSchedulePage from "./pages/DraftSchedulePage.tsx";
 import { AcademicHistoryPage } from "./pages/AcademicHistoryPage.tsx";
 import { AdvisingHistoryListPage } from "./pages/AdvisingHistoryListPage.tsx";
@@ -104,6 +105,7 @@ export function App() {
                         element={<GraduationPlanPage />}
                     />
                     <Route path="/schedule" element={<SchedulePage />} />
+                    <Route path="/my-courses" element={<MyCoursesPage />} />
 
                     <Route
                         path="/advising-students/:studentId/schedule"
