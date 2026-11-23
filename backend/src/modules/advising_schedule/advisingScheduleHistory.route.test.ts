@@ -9,6 +9,7 @@ import { hashSecret } from "../../utils/hash.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { AdvisingSchedule } from "./AdvisingSchedule.js";
+import { Notification } from "../notifications/Notification.js";
 import { AdvisingScheduleHistory } from "./AdvisingScheduleHistory.js";
 import { loadHistoryExport } from "./advisingScheduleHistory.route.js";
 
@@ -549,6 +550,11 @@ describe("Schedule processing and reopening history (Req 123)", () => {
             .patch("/api/advising-schedules/61-09312/reopen")
             .send({ termId: String(term._id), reason: "Student changed major" });
         expect(reopen.status).toBe(200);
+
+        // Req 117: the student hears that the schedule was reopened.
+        const notified = await Notification.find({ userId: shady!._id, title: "Schedule reopened" });
+        expect(notified).toHaveLength(1);
+        expect(notified[0]!.type).toBe("SCHEDULE");
 
         const res = await agent.get(`${BASE}/students/61-09312`);
         expect(res.body.entries).toHaveLength(1);

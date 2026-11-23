@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { notifyCoordinators } from "../notifications/notify.js";
+import { notify, notifyCoordinators } from "../notifications/notify.js";
 import { User, type UserDocument } from "../users/User.js";
 import {
     GraduationPlan,
@@ -441,6 +441,20 @@ function decide(outcome: PlanReviewOutcome) {
                 { _id: decided.studentId },
                 { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
             );
+
+            // Req 117: the student hears the decision. A rejection only says the
+            // plan went back to the Advisor: the plan itself stays private until
+            // it is accepted (Req 114).
+            await notify(decided.studentId, {
+                type: "REQUEST",
+                title: outcome === "accepted" ? "Graduation plan accepted" : "Graduation plan returned",
+                body:
+                    outcome === "accepted"
+                        ? `The Coordinator accepted your graduation plan. You can now view it. Coordinator's note: ${note}`
+                        : "The Coordinator returned your graduation plan to your Advisor for changes. You will be able to view it once it is accepted.",
+                link: { kind: "graduation-plan", id: decided._id.toString() },
+                event: `graduation-plan-decision:${decided._id.toString()}:${review.reviewedAt.getTime()}`,
+            });
 
             res.json({ id: decided._id.toString(), saved: presentSaved(decided) });
         } catch (error) {

@@ -9,6 +9,7 @@ import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
+import { Notification } from "../notifications/Notification.js";
 import { ExitExamRequest } from "./ExitExamRequest.js";
 import { GraduationPlan } from "./GraduationPlan.js";
 
@@ -334,6 +335,24 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
             expect(fresh.body.saved).toBeNull();
             expect(fresh.body.plan.complete).toBe(true);
             expect(fresh.body.plan.exitExam.course.courseCode).toBe("STUCK 701");
+        });
+    });
+
+    describe("notifications (Req 117, 120)", () => {
+        it("tells every Coordinator about a new request and the student about the decision", async () => {
+            const coordinator = await User.findOne({ email: "exam.coordinator@guc.edu.eg" });
+            const forCoordinator = await Notification.find({ userId: coordinator!._id, title: "Exit-exam request" });
+            expect(forCoordinator.length).toBeGreaterThanOrEqual(2);
+            expect(forCoordinator[0]!.body).toContain("waiting for your decision");
+
+            const student = await studentUser(ELIGIBLE_ID);
+            const decided = await Notification.find({ userId: student._id, title: "Exit-exam request approved" });
+            expect(decided).toHaveLength(1);
+            expect(decided[0]!.body).toContain("Approved: take the exit exam.");
+
+            const second = await studentUser(SECOND_ID);
+            const rejected = await Notification.find({ userId: second._id, title: "Exit-exam request rejected" });
+            expect(rejected.length).toBeGreaterThanOrEqual(1);
         });
     });
 

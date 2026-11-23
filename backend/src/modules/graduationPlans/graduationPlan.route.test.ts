@@ -765,6 +765,18 @@ describe("Graduation plans (Req 103)", () => {
         });
     });
 
+    describe("notifications for decisions (Req 117)", () => {
+        it("tells the student about both decisions without exposing the plan", async () => {
+            // READY_ID was rejected once and then accepted (see above).
+            const student = await User.findOne({ "student.studentId": READY_ID });
+            const notices = await Notification.find({ userId: student!._id, link: { $exists: true }, title: /^Graduation plan/ }).sort({ createdAt: 1 });
+            expect(notices.map((n) => n.title)).toEqual(["Graduation plan returned", "Graduation plan accepted"]);
+            expect(notices[0]!.body).not.toContain("note");
+            expect(notices[1]!.body).toContain("Fine now.");
+            expect(notices.every((n) => n.type === "REQUEST")).toBe(true);
+        });
+    });
+
     describe("student views the accepted plan (Req 114)", () => {
         // Still: READY_ID accepted, STUDENT_ID a private draft (see above).
         const mine = async (email: string) => (await login(email)).get("/api/graduation-plans/mine");
