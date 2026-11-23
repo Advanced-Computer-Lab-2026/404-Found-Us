@@ -682,9 +682,7 @@ const backTo =
 
             const options = await getEligibleAdditionalCourses(targetStudentId, targetTermId);
             setAdditionalOptions(options);
-            if (options.unselectedMandatoryCourseIds.length > 0) {
-                throw new Error("Address all mandatory courses before continuing to slots.");
-            }
+           
             if (
                 details.schedule.mandatoryCourses.length +
                     details.schedule.additionalCourses.length ===
@@ -1976,7 +1974,7 @@ const backTo =
                                                                     !additionalOptions
                                                                   ? "Mandatory-course checks are unavailable."
                                                                   : mandatoryOutstanding
-                                                                    ? "Address the remaining mandatory courses before continuing."
+                                                                    ? "Some mandatory courses are still unselected."
                                                                     : "All mandatory courses are included or have an approved removal."}
                                                         </Text>
                                                     </Group>
@@ -2020,20 +2018,11 @@ const backTo =
                                                             </Button>
                                                         </span>
                                                     </Tooltip>
-                                                    <Tooltip
-                                                        label={
-                                                            settlementBlocked
-                                                                ? "Resolve the extra-hours request and payment or confirmed deferral before continuing."
-                                                                : "Address mandatory courses and stay within the credit allowance first."
-                                                        }
-                                                        disabled={
-                                                            !settlementBlocked &&
-                                                            !mandatoryOutstanding &&
-                                                            !exceedsBase &&
-                                                            baseAllowedHours !== null
-                                                        }
-                                                        withArrow
-                                                    >
+                                                   <Tooltip
+    label="Resolve the extra-hours request and payment or confirmed deferral before continuing."
+    disabled={!settlementBlocked}
+    withArrow
+>
                                                         <span
                                                             style={{ display: "flex", minWidth: 0 }}
                                                         >
@@ -2049,7 +2038,7 @@ const backTo =
                                                                 disabled={
                                                                     settlementBlocked ||
                                                                     selectedCourses.length === 0 ||
-                                                                    mandatoryOutstanding ||
+                                                                   
                                                                     additionalLoading ||
                                                                     Boolean(additionalError) ||
                                                                     !additionalOptions ||

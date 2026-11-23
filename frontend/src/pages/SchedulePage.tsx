@@ -12,7 +12,6 @@ import {
     Center,
     Grid,
     Modal,
-    Progress,
     Group,
     Loader,
     Paper,
@@ -32,7 +31,6 @@ import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx
 import { AdvisingStudentSchedule } from "../components/AdvisingStudentSchedule.tsx";
 import { PreferenceConflictsAlert } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
-import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 
@@ -301,55 +299,13 @@ function ReopenScheduleAction({
     );
 }
 
-/*
- * Visual-only credit hours card for the schedule page.
- * This is currently a UI placeholder and does not use backend credit-hour data.
- * Replace these constants with real data when the backend exposes it.
- */
-const PLACEHOLDER_USED_HOURS = 12;
-const PLACEHOLDER_ALLOWED_HOURS = 15;
-
-function CreditHoursCard() {
-    const percent = Math.min(100, (PLACEHOLDER_USED_HOURS / PLACEHOLDER_ALLOWED_HOURS) * 100);
-
-    return (
-        <Paper
-            bg="white"
-            radius={24}
-            p={24}
-            h="100%"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
-            <Group justify="space-between" align="center" wrap="nowrap">
-                <Text fz={18} fw={600}>
-                    Credit Hours
-                </Text>
-
-                <Text fz={13} c="dark">
-                    <Text component="span" fw={700} inherit>
-                        {PLACEHOLDER_USED_HOURS}
-                    </Text>{" "}
-                    <Text component="span" c="dimmed" fw={400} inherit>
-                        of {PLACEHOLDER_ALLOWED_HOURS} allowed
-                    </Text>
-                </Text>
-            </Group>
-
-            <Progress value={percent} size={8} radius="xl" mt={16} color="brand" />
-        </Paper>
-    );
-}
-
 function ScheduleResult({
     studentId,
     showPreferences = false,
-    showMandatoryCourses = false,
     canCreate = false,
 }: {
     studentId?: string;
     showPreferences?: boolean;
-    showMandatoryCourses?: boolean;
     canCreate?: boolean;
 }) {
     const { user } = useAuth();
@@ -492,10 +448,6 @@ function ScheduleResult({
     if (unavailable) {
         return (
             <Stack gap={24}>
-                {showMandatoryCourses && studentId && !isNormalStudent && (
-                    <MandatoryCoursesCard studentId={studentId} layout="table" />
-                )}
-
                 <Paper radius="xl" p={32}>
                     <Stack align="center" gap={8}>
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
@@ -552,10 +504,6 @@ function ScheduleResult({
             </Center>
         );
     }
-
-    // Mandatory courses and credit hours exist only for advising schedules; a
-    // Coordinator viewing a normal student's standard schedule sees just the schedule.
-    const showAdvisingCards = showMandatoryCourses && schedule.kind === "advising";
 
     /*
      * Preferences are only relevant while an Advisor/Coordinator is
@@ -724,19 +672,10 @@ function ScheduleResult({
     return (
         <Stack gap={24}>
             {showPreferencesPanel && studentId ? (
-                /*
-                 * Draft + advisor/coordinator: 9/3 layout. The right column
-                 * holds Credit Hours and the sticky Student Preferences panel
-                 * next to the schedule.
-                 */
                 <Grid align="start">
                     <Grid.Col span={{ base: 12, lg: 9 }}>
                         <Box id="printable-schedule">
                             <Stack gap={24}>
-                                {showAdvisingCards && studentId && (
-                                    <MandatoryCoursesCard studentId={studentId} layout="table" />
-                                )}
-
                                 {calendarCard}
 
                                 {reviewBlock}
@@ -747,40 +686,12 @@ function ScheduleResult({
                     </Grid.Col>
 
                     <Grid.Col span={{ base: 12, lg: 3 }}>
-                        <Stack gap={24}>
-                            {showAdvisingCards && <CreditHoursCard />}
-
-                            <StudentPreferencesPanel studentId={studentId} />
-                        </Stack>
+                        <StudentPreferencesPanel studentId={studentId} />
                     </Grid.Col>
                 </Grid>
             ) : (
-                /*
-                 * No preferences panel (not a draft, or read-only role):
-                 * Mandatory Courses and Credit Hours share a top row, and the
-                 * schedule fills the full page width below them.
-                 */
                 <Box id="printable-schedule">
                     <Stack gap={24}>
-                        {studentId && showAdvisingCards && (
-                            <Grid align="stretch">
-                                <Grid.Col span={{ base: 12, lg: 9 }}>
-                                    {showAdvisingCards && studentId && (
-                                        <MandatoryCoursesCard
-                                            studentId={studentId}
-                                            layout="table"
-                                        />
-                                    )}
-                                </Grid.Col>
-
-                                {showAdvisingCards && (
-                                    <Grid.Col span={{ base: 12, lg: 3 }}>
-                                        <CreditHoursCard />
-                                    </Grid.Col>
-                                )}
-                            </Grid>
-                        )}
-
                         {calendarCard}
 
                         {reviewBlock}
@@ -1025,10 +936,7 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
-    const canViewMandatoryCourses =
-        !slotSelection && (user?.role === "Advisor" || user?.role === "Coordinator");
-
-    const canCreateSchedule = canViewMandatoryCourses;
+    const canCreateSchedule = !slotSelection && canViewPreferences;
 
     const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
 
@@ -1083,7 +991,6 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
                     key={selectedId}
                     studentId={selectedId}
                     showPreferences={canViewPreferences}
-                    showMandatoryCourses={canViewMandatoryCourses}
                     canCreate={canCreateSchedule}
                 />
             )}

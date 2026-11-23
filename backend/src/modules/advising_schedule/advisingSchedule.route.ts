@@ -2348,11 +2348,14 @@ async function mutateSlot(
                 String(termId),
                 session,
             );
-            try { await validateSelectedDraft(student, term); }
-            catch (error) {
-                if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
-                throw error;
-            }
+           try {
+    await validateSelectedDraft(student, term, undefined, {
+        allowIncompleteMandatorySelection: true,
+    });
+} catch (error) {
+    if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
+    throw error;
+}
             if (
                 ![...schedule.mandatoryCourses, ...schedule.additionalCourses].some((entry) =>
                     entry.course.equals(courseId),
