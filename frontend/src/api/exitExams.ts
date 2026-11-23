@@ -67,3 +67,18 @@ export function decideExitExamRequest(
         { method: "POST", body: { decision, responseNote } },
     );
 }
+
+/** Req 115: an exit-exam request submitted for the signed-in student, with the Coordinator's response. */
+export interface MyExitExamRequest {
+    id: string;
+    status: ExitExamStatus;
+    course: { id: string; courseCode: string; courseName: string; creditHours: number };
+    advisor: { fullName: string };
+    submittedAt: string;
+    /** Null while the request is pending. */
+    response: { note: string | null; coordinatorName: string | null; decidedAt: string } | null;
+}
+
+export function getMyExitExamRequests() {
+    return apiRequest<{ items: MyExitExamRequest[] }>("/exit-exam-requests/mine");
+}
