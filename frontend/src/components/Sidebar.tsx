@@ -53,8 +53,12 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
+    // Req 114: the graduation plan the Coordinator accepted
+    { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 41-42: the advising student's slot-change requests
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
+    // Req 115: exit-exam requests submitted for the student and their status
+    { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [

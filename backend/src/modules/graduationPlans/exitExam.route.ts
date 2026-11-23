@@ -307,6 +307,48 @@ exitExamRouter.get("/eligibility", requireAuth, async (req, res, next) => {
     }
 });
 
+/**
+ * GET /api/exit-exam-requests/mine
+ *
+ * Req 115: an Advising Student sees the status and the Coordinator's response
+ * for the exit-exam requests submitted for them, newest first. Only what the
+ * requirement lists is returned (the course, the status and the Coordinator's
+ * response); the Advisor's justification stays with the Advisor and the
+ * Coordinator. Another student's requests are never matched.
+ */
+exitExamRouter.get("/mine", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can view their exit-exam requests." });
+            return;
+        }
+
+        const requests = await ExitExamRequest.find({ studentId: req.user._id }).sort({ createdAt: -1 });
+        const items = await Promise.all(
+            requests.map(async (item) => {
+                const full = present(await populatedRequest(item._id))!;
+                return {
+                    id: full.id,
+                    status: full.status,
+                    course: full.course,
+                    advisor: { fullName: full.advisor.fullName },
+                    submittedAt: full.createdAt,
+                    response: full.decidedAt
+                        ? {
+                              note: full.responseNote,
+                              coordinatorName: full.decidedBy?.fullName ?? null,
+                              decidedAt: full.decidedAt,
+                          }
+                        : null,
+                };
+            }),
+        );
+        res.json({ items });
+    } catch (error) {
+        next(error);
+    }
+});
+
 exitExamRouter.get("/:requestId", requireAuth, async (req, res, next) => {
     try {
         if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") {
