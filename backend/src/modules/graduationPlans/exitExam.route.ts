@@ -1,6 +1,7 @@
 import { Router, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 import { User } from "../users/User.js";
 import { ExitExamRequest, EXIT_EXAM_REQUEST_STATUSES } from "./ExitExamRequest.js";
 import { GraduationPlan } from "./GraduationPlan.js";
@@ -202,6 +203,15 @@ exitExamRouter.post("/students/:studentId", requireAuth, async (req, res, next) 
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
 
+        // Req 120: every Coordinator hears that an exit-exam request needs a decision.
+        await notifyCoordinators({
+            type: "REQUEST",
+            title: "Exit-exam request",
+            body: `${req.user.fullName} requested an exit exam in ${created.courseCode} for ${await studentLabel(created.studentId)}. It is waiting for your decision.`,
+            link: { kind: "exit-exam-request", id: created._id.toString() },
+            event: `exit-exam-request:${created._id.toString()}`,
+        });
+
         res.status(201).json(present(await populatedRequest(created._id)));
     } catch (error) {
         if (respondRefusal(error, res)) return;
@@ -297,6 +307,48 @@ exitExamRouter.get("/eligibility", requireAuth, async (req, res, next) => {
     }
 });
 
+/**
+ * GET /api/exit-exam-requests/mine
+ *
+ * Req 115: an Advising Student sees the status and the Coordinator's response
+ * for the exit-exam requests submitted for them, newest first. Only what the
+ * requirement lists is returned (the course, the status and the Coordinator's
+ * response); the Advisor's justification stays with the Advisor and the
+ * Coordinator. Another student's requests are never matched.
+ */
+exitExamRouter.get("/mine", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can view their exit-exam requests." });
+            return;
+        }
+
+        const requests = await ExitExamRequest.find({ studentId: req.user._id }).sort({ createdAt: -1 });
+        const items = await Promise.all(
+            requests.map(async (item) => {
+                const full = present(await populatedRequest(item._id))!;
+                return {
+                    id: full.id,
+                    status: full.status,
+                    course: full.course,
+                    advisor: { fullName: full.advisor.fullName },
+                    submittedAt: full.createdAt,
+                    response: full.decidedAt
+                        ? {
+                              note: full.responseNote,
+                              coordinatorName: full.decidedBy?.fullName ?? null,
+                              decidedAt: full.decidedAt,
+                          }
+                        : null,
+                };
+            }),
+        );
+        res.json({ items });
+    } catch (error) {
+        next(error);
+    }
+});
+
 exitExamRouter.get("/:requestId", requireAuth, async (req, res, next) => {
     try {
         if (req.user?.role !== "Advisor" && req.user?.role !== "Coordinator") {
@@ -372,6 +424,16 @@ exitExamRouter.post("/:requestId/decision", requireAuth, async (req, res, next) 
             { _id: updated.studentId },
             { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
+
+        // Req 117: the student hears the Coordinator's decision and response.
+        await notify(updated.studentId, {
+            type: "REQUEST",
+            title: `Exit-exam request ${decision}`,
+            body: `Your exit-exam request for ${updated.courseCode} was ${decision}. Coordinator's note: ${responseNote}`,
+            link: { kind: "exit-exam-request", id: updated._id.toString() },
+            event: `exit-exam-decision:${updated._id.toString()}`,
+        });
+
         res.json(present(await populatedRequest(updated._id)));
     } catch (error) {
         next(error);

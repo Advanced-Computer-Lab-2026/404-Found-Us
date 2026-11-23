@@ -74,6 +74,11 @@ const ExitExamRequestReviewPage = lazy(() =>
         default: module.ExitExamRequestReviewPage,
     })),
 );
+const MyExitExamRequestsPage = lazy(() =>
+    import("./pages/MyExitExamRequestsPage.tsx").then((module) => ({
+        default: module.MyExitExamRequestsPage,
+    })),
+);
 const TermManagementPage = lazy(() =>
     import("./pages/TermManagementPage.tsx").then((module) => ({
         default: module.TermManagementPage,
@@ -249,8 +254,12 @@ export function App() {
                             path="/graduation-plans/submitted/:planId"
                             element={<GraduationPlanPage />}
                         />
+                        {/* Req 114: an advising student's accepted graduation plan */}
+                        <Route path="/my-graduation-plan" element={<GraduationPlanPage own />} />
                         {/* Req 108-109: exit-exam requests (pages by Heba) */}
                         <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
+                        {/* Req 115: an advising student's own exit-exam requests */}
+                        <Route path="/my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
                         <Route
                             path="/exit-exam-requests/:requestId"
                             element={<ExitExamRequestReviewPage />}
