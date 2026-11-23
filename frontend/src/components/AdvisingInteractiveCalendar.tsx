@@ -65,8 +65,6 @@ export function AdvisingInteractiveCalendar({
     const [openOptionsKey, setOpenOptionsKey] = useState<string | null>(null);
     const optionTargetRefs = useRef(new Map<string, HTMLButtonElement>());
     const optionDropdownRefs = useRef(new Map<string, HTMLDivElement>());
-    const courseColorOrder = courses.map((course) => course.courseCode || id(course.course));
-
     useEffect(() => {
         if (!openOptionsKey) return;
 
@@ -143,10 +141,7 @@ export function AdvisingInteractiveCalendar({
         };
     }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
     function groupCard(cell: CourseCell, choice: GroupChoice) {
-        const color = advisingScheduleColor(
-            cell.course.courseCode || id(cell.course.course),
-            courseColorOrder,
-        );
+        const color = advisingScheduleColor(choice.slot.type);
         const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
         const seats = Math.max(0, choice.slot.remainingCapacity);
         const full = seats === 0;
@@ -220,10 +215,7 @@ export function AdvisingInteractiveCalendar({
         );
     }
     function courseCard(cell: CourseCell, choice: GroupChoice) {
-        const color = advisingScheduleColor(
-            cell.course.courseCode || id(cell.course.course),
-            courseColorOrder,
-        );
+        const color = advisingScheduleColor(choice.slot.type);
         const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
         return (
             <Box
@@ -493,13 +485,9 @@ export function AdvisingInteractiveCalendar({
                                                 choice.selected ||
                                                 id(choice.slot.id) === id(changingSlotId),
                                         );
-                                        const triggerCourse =
-                                            selectedCandidate?.cell.course ?? activeCourse;
-                                        const triggerColor = triggerCourse
+                                        const triggerColor = selectedCandidate
                                             ? advisingScheduleColor(
-                                                  triggerCourse.courseCode ||
-                                                      id(triggerCourse.course),
-                                                  courseColorOrder,
+                                                  selectedCandidate.choice.slot.type,
                                               )
                                             : null;
                                         return (

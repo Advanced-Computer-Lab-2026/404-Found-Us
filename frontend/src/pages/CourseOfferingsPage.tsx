@@ -6,7 +6,7 @@ import {
     Button,
     Table,
     Badge,
-    Checkbox,
+    Switch,
     Loader,
     Alert,
     Stack,
@@ -198,7 +198,7 @@ export default function CourseOfferingsPage() {
 
                         <Divider orientation="vertical" />
 
-                        <Checkbox
+                        <Switch
                             label="Published only"
                             checked={isPublishedOnly}
                             onChange={(event) => {
@@ -209,7 +209,8 @@ export default function CourseOfferingsPage() {
                         />
 
                         <Select
-                            placeholder="Filter by academic term"
+                            label="Academic term"
+                            placeholder="All academic terms"
                             aria-label="Academic term"
                             leftSection={<IconFilter size={16} />}
                             clearable
@@ -481,9 +482,10 @@ export default function CourseOfferingsPage() {
                                 p="md"
                                 style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
                             >
-                            <Text size="sm" c="dimmed">
-                                Showing {showingOfferingsFrom}–{showingOfferingsTo} of {offerings.length}
-                            </Text>
+                                <Text size="sm" c="dimmed">
+                                    Showing {showingOfferingsFrom}–{showingOfferingsTo} of{" "}
+                                    {offerings.length}
+                                </Text>
                                 <Pagination total={totalPages} value={page} onChange={setPage} />
                             </Group>
                         )}

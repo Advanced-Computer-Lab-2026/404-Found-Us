@@ -463,13 +463,9 @@ export function AdvisingSlotSelectionPage() {
                                                     const courseIssues =
                                                         validationDisplay.byCourse.get(courseId) ??
                                                         [];
-                                                    const color = advisingScheduleColor(
-                                                        course.courseCode || courseId,
-                                                        courses.map(
-                                                            (item) =>
-                                                                item.courseCode || id(item.course),
-                                                        ),
-                                                    );
+                                                    // Course cards remain uniform; session colors
+                                                    // are reserved for the timetable.
+                                                    const color = advisingScheduleColor();
                                                     return (
                                                         <Box
                                                             key={courseId}
