@@ -89,6 +89,7 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
                     eligibleGroups: [],
                     isPublished: true,
                     slots: [],
+                    groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
                 });
             }
         };
