@@ -1,4 +1,5 @@
 import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
+import type { ReactNode } from "react";
 import { ActionIcon, Badge, Box, Button, Flex, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
@@ -10,7 +11,20 @@ import type {
 } from "../api/schedules.ts";
 import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 
-const PX_PER_HOUR = 48;
+const HEADER_STYLE = {
+    fontFamily: "inherit",
+    fontSize: 16,
+    fontWeight: 600,
+    lineHeight: 1.3,
+};
+const SLOT_HEIGHT = 90;
+const SCHEDULE_SLOTS = [
+    { label: "1st", time: "08:15–09:45", start: "08:15", end: "09:45" },
+    { label: "2nd", time: "10:00–11:30", start: "10:00", end: "11:30" },
+    { label: "3rd", time: "11:45–13:15", start: "11:45", end: "13:15" },
+    { label: "4th", time: "13:45–15:15", start: "13:45", end: "15:15" },
+    { label: "5th", time: "15:45–17:15", start: "15:45", end: "17:15" },
+] as const;
 
 export interface ScheduleCalendarMeeting {
     courseCode: string;
@@ -26,10 +40,6 @@ export interface ScheduleCalendarMeeting {
 function minutes(value: string): number {
     const [hours, mins] = value.split(":").map(Number);
     return hours * 60 + mins;
-}
-
-function hourLabel(hour: number): string {
-    return `${String(hour).padStart(2, "0")}:00`;
 }
 
 function layoutMeetings(meetings: ScheduleCalendarMeeting[]) {
@@ -58,16 +68,6 @@ function layoutMeetings(meetings: ScheduleCalendarMeeting[]) {
     return placed.map((item) => ({ ...item, columnCount }));
 }
 
-function bounds(meetings: ScheduleCalendarMeeting[]) {
-    if (meetings.length === 0) return { start: 8, end: 16 };
-    const start = Math.min(
-        8,
-        Math.floor(Math.min(...meetings.map((m) => minutes(m.startTime))) / 60),
-    );
-    const end = Math.max(16, Math.ceil(Math.max(...meetings.map((m) => minutes(m.endTime))) / 60));
-    return { start, end };
-}
-
 function formatGroup(groupNumber: string | number): string {
     const group = String(groupNumber);
     return /^g/i.test(group) ? group : `G${group}`;
@@ -84,9 +84,31 @@ export function WeeklyScheduleGrid({
     canEdit?: boolean;
     onEditMeeting?: (index: number) => void;
 }) {
-    const { start, end } = bounds(meetings);
-    const height = (end - start) * PX_PER_HOUR;
-    const hours = Array.from({ length: end - start }, (_, index) => start + index);
+    const height = SCHEDULE_SLOTS.length * SLOT_HEIGHT;
+
+    function slotPosition(startTime: string) {
+        const meetingStart = minutes(startTime);
+        const slotIndex = SCHEDULE_SLOTS.findIndex((slot) =>
+            meetingStart >= minutes(slot.start) && meetingStart < minutes(slot.end),
+        );
+        if (slotIndex >= 0) {
+            const slot = SCHEDULE_SLOTS[slotIndex];
+            const offset =
+                ((meetingStart - minutes(slot.start)) /
+                    (minutes(slot.end) - minutes(slot.start))) *
+                SLOT_HEIGHT;
+            return {
+                top: slotIndex * SLOT_HEIGHT + Math.max(0, offset) + 4,
+                height: SLOT_HEIGHT - 8,
+            };
+        }
+
+        const fallbackIndex = SCHEDULE_SLOTS.findIndex((slot) =>
+            meetingStart < minutes(slot.start),
+        );
+        const index = fallbackIndex >= 0 ? fallbackIndex : SCHEDULE_SLOTS.length - 1;
+        return { top: index * SLOT_HEIGHT + 4, height: SLOT_HEIGHT - 8 };
+    }
 
     return (
         <Stack gap={10}>
@@ -118,7 +140,7 @@ export function WeeklyScheduleGrid({
                     <Box />
                     {week.map((day) => (
                         <Stack key={day.day} gap={2} align="center" pb={6}>
-                            <Text fz={12} fw={600}>
+                            <Text style={HEADER_STYLE}>
                                 {day.day}
                             </Text>
                             {day.isDayOff && (
@@ -130,17 +152,22 @@ export function WeeklyScheduleGrid({
                     ))}
 
                     <Box pos="relative" h={height}>
-                        {hours.map((hour, index) => (
-                            <Text
-                                key={hour}
-                                fz={11}
-                                c="dimmed"
+                        {SCHEDULE_SLOTS.map((slot, index) => (
+                            <Stack
+                                key={slot.label}
+                                gap={2}
+                                align="flex-end"
                                 pos="absolute"
-                                top={index * PX_PER_HOUR - 7}
+                                top={index * SLOT_HEIGHT + 10}
                                 right={5}
                             >
-                                {hourLabel(hour)}
-                            </Text>
+                                <Text fz={11} fw={700}>
+                                    {slot.label}
+                                </Text>
+                                <Text fz={9} c="dimmed" ta="right">
+                                    {slot.time}
+                                </Text>
+                            </Stack>
                         ))}
                     </Box>
 
@@ -164,11 +191,11 @@ export function WeeklyScheduleGrid({
                                     borderRadius: 12,
                                 }}
                             >
-                                {hours.map((hour, index) => (
+                                {SCHEDULE_SLOTS.map((slot, index) => (
                                     <Box
-                                        key={hour}
+                                        key={slot.label}
                                         pos="absolute"
-                                        top={index * PX_PER_HOUR}
+                                        top={(index + 1) * SLOT_HEIGHT}
                                         left={0}
                                         right={0}
                                         h={1}
@@ -187,16 +214,7 @@ export function WeeklyScheduleGrid({
                                 {placed.map(({ meeting, column, columnCount }) => {
                                     const style = SCHEDULE_SESSION_STYLES[meeting.sessionType];
                                     const meetingIndex = meetings.indexOf(meeting);
-                                    const top =
-                                        ((minutes(meeting.startTime) - start * 60) / 60) *
-                                        PX_PER_HOUR;
-                                    const blockHeight = Math.max(
-                                        ((minutes(meeting.endTime) - minutes(meeting.startTime)) /
-                                            60) *
-                                            PX_PER_HOUR -
-                                            4,
-                                        40,
-                                    );
+                                    const position = slotPosition(meeting.startTime);
                                     const width = `calc(${100 / columnCount}% - 8px)`;
                                     const left = `calc(${(100 / columnCount) * column}% + 4px)`;
 
@@ -204,20 +222,21 @@ export function WeeklyScheduleGrid({
                                         <Box
                                             key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}-${meeting.day}-${meeting.startTime}`}
                                             pos="absolute"
-                                            top={top + 2}
-                                            h={blockHeight}
+                                            top={position.top}
+                                            h={position.height}
                                             style={{
                                                 left,
                                                 width,
                                                 background: style.bg,
                                                 borderLeft: `3px solid ${style.border}`,
                                                 borderRadius: 10,
-                                                padding: "4px 5px",
+                                                padding: "7px 8px",
                                                 overflow: "hidden",
+                                                boxShadow: "0 4px 10px rgba(15, 23, 42, 0.08)",
                                             }}
                                         >
                                             <Group justify="space-between" wrap="nowrap" gap={4}>
-                                                <Text fz={11} fw={600} lh={1.2} lineClamp={1}>
+                                                <Text fz={13} fw={700} lh={1.2} lineClamp={1}>
                                                     {meeting.courseCode}
                                                 </Text>
                                                 {canEdit && onEditMeeting && (
@@ -234,16 +253,16 @@ export function WeeklyScheduleGrid({
                                                     </ActionIcon>
                                                 )}
                                             </Group>
-                                            <Text fz={10} lh={1.2} lineClamp={1}>
+                                            <Text fz={12} fw={600} lh={1.2} lineClamp={1}>
                                                 {meeting.courseName}
                                             </Text>
-                                            <Text fz={10} c="dimmed" lh={1.2} lineClamp={1}>
+                                            <Text fz={11} c="dimmed" lh={1.2} lineClamp={1}>
                                                 {style.label} · {formatGroup(meeting.groupNumber)}
                                             </Text>
-                                            <Text fz={10} lh={1.2}>
+                                            <Text fz={11} lh={1.2}>
                                                 {meeting.startTime}–{meeting.endTime}
                                             </Text>
-                                            <Text fz={10} fw={500} lh={1.2} lineClamp={1}>
+                                            <Text fz={11} fw={500} lh={1.2} lineClamp={1}>
                                                 {meeting.location}
                                             </Text>
                                         </Box>
@@ -263,55 +282,25 @@ export function WeeklyScheduleCalendar({
     onEditMeeting,
     onAssignSession,
     showScheduleMetadata = true,
+    headerActions,
 }: {
     schedule: WeeklySchedule;
     onEditMeeting?: (index: number, meeting: ScheduleMeeting) => void;
     onAssignSession?: (session: MissingSession) => void;
     showScheduleMetadata?: boolean;
+    headerActions?: ReactNode;
 }) {
     return (
         <Stack gap={16}>
-            <Flex justify="space-between" align="flex-end" gap={16} wrap="wrap">
-                <Box>
-                    <Text fz={18} fw={600}>
-                        {schedule.term.name}
-                    </Text>
-                    <Text fz={13} c="dimmed">
-                        {schedule.student.fullName}
-                        {schedule.student.studentId ? ` · ${schedule.student.studentId}` : ""}
-                        {schedule.student.major ? ` · ${schedule.student.major}` : ""}
-                    </Text>
-                </Box>
-                {(showScheduleMetadata || schedule.readOnly) && (
-                    <Group gap={8}>
-                        {showScheduleMetadata && (
-                            <>
-                                <Badge
-                                    color={schedule.status === "processed" ? "green" : "brand"}
-                                    variant="light"
-                                >
-                                    {schedule.statusLabel}
-                                </Badge>
-                                <Badge color="gray" variant="light">
-                                    {schedule.bachelorProjects?.length ? "Bachelor-project semester" : schedule.kind === "standard"
-                                        ? "Standard schedule"
-                                        : "Advising schedule"}
-                                </Badge>
-                            </>
-                        )}
-                        {schedule.readOnly && (
-                            <Badge color="orange" variant="light">
-                                Read-only
-                            </Badge>
-                        )}
-                    </Group>
-                )}
-            </Flex>
-
-            {schedule.readOnly && (
-                <Text fz={13} c="dimmed">
-                    This schedule is read-only.
-                </Text>
+            {showScheduleMetadata && (
+                <Flex justify="space-between" align="flex-end" gap={16} wrap="wrap">
+                    <Box>
+                        <Text style={HEADER_STYLE}>
+                            {schedule.term.name}
+                        </Text>
+                    </Box>
+                    {headerActions && <Box>{headerActions}</Box>}
+                </Flex>
             )}
 
             {schedule.canEdit && (
@@ -323,7 +312,7 @@ export function WeeklyScheduleCalendar({
 
             {schedule.blockingIssues && schedule.blockingIssues.length > 0 && (
                 <Paper radius="md" p={12} bg="orange.0">
-                    <Text fz={13} fw={600} mb={4}>
+                    <Text style={HEADER_STYLE} mb={4}>
                         Blocking issues
                     </Text>
                     {schedule.blockingIssues.map((issue) => (
@@ -337,7 +326,7 @@ export function WeeklyScheduleCalendar({
             {schedule.missingSessions && schedule.missingSessions.length > 0 && (
                 <Paper radius="md" p={12} bg="red.0">
                     <Stack gap={8}>
-                        <Text fz={13} fw={600}>
+                        <Text style={HEADER_STYLE}>
                             Missing slots
                         </Text>
                         {schedule.missingSessions.map((slot) => (
@@ -370,12 +359,12 @@ export function WeeklyScheduleCalendar({
                 <Paper key={project.courseCode} withBorder radius="lg" p="lg" bg="brand.0">
                     <Stack gap="sm">
                         <Group justify="space-between">
-                            <Text fw={600}>Bachelor project</Text>
+                            <Text style={HEADER_STYLE}>Bachelor project</Text>
                             <Badge variant="light" tt="none">
                                 Meetings arranged with instructor
                             </Badge>
                         </Group>
-                        <Text fw={600}>
+                        <Text style={HEADER_STYLE}>
                             {project.courseCode} · {project.courseName}
                         </Text>
                         <Text size="sm">
@@ -405,7 +394,7 @@ export function WeeklyScheduleCalendar({
             {Boolean(schedule.bachelorProjects?.length) && schedule.student.studentId && <BachelorTopicAssignment studentId={schedule.student.studentId} termId={schedule.term.id} showEmpty/>}
             {schedule.projectOnly ? (
                 <Paper radius="md" p="lg" bg="gray.0">
-                    <Text fw={600}>Project-only semester</Text>
+                    <Text style={HEADER_STYLE}>Project-only semester</Text>
                     <Text size="sm" c="dimmed" mt="xs">
                         There are no accompanying taught courses in this schedule. Project work and
                         instructor meetings are arranged separately; this does not mean every day is
@@ -415,7 +404,7 @@ export function WeeklyScheduleCalendar({
             ) : (
                 <>
                     {Boolean(schedule.bachelorProjects?.length) && (
-                        <Text fw={600}>Accompanying-course timetable</Text>
+                        <Text style={HEADER_STYLE}>Accompanying-course timetable</Text>
                     )}
                     <WeeklyScheduleGrid
                 week={schedule.week}

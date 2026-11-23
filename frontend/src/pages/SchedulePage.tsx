@@ -616,6 +616,16 @@ function ScheduleResult({
             <Paper radius="xl" p={24}>
                 <WeeklyScheduleCalendar
                     schedule={schedule}
+                    headerActions={
+                        courses && !studentId && user?.role === "Normal Student" ? (
+                            <ScheduleExportActions
+                                schedule={schedule}
+                                courses={courses.courses}
+                                totalCreditHours={courses.totalRegisteredCreditHours}
+                                compact
+                            />
+                        ) : undefined
+                    }
                     onEditMeeting={
                         schedule.canEdit
                             ? (index, meeting) =>
@@ -804,14 +814,6 @@ function ScheduleResult({
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
                 </>
-            )}
-
-            {courses && (
-                <ScheduleExportActions
-                    schedule={schedule}
-                    courses={courses.courses}
-                    totalCreditHours={courses.totalRegisteredCreditHours}
-                />
             )}
 
             {studentId &&

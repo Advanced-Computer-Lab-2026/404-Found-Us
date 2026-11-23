@@ -12,10 +12,12 @@ export function ScheduleExportActions({
     schedule,
     courses,
     totalCreditHours,
+    compact = false,
 }: {
     schedule: WeeklySchedule;
     courses: RegisteredCourse[];
     totalCreditHours: number;
+    compact?: boolean;
 }) {
     const [error, setError] = useState<string | null>(null);
 
@@ -50,6 +52,33 @@ export function ScheduleExportActions({
         } catch {
             setError("Could not generate the schedule document. Please try printing instead.");
         }
+    }
+
+    if (compact) {
+        return (
+            <Group gap={8} className="print-hidden" wrap="nowrap">
+                {error && (
+                    <Alert color="red" py={6}>
+                        {error}
+                    </Alert>
+                )}
+                <Button
+                    size="sm"
+                    variant="default"
+                    leftSection={<IconPrinter size={15} />}
+                    onClick={handlePrint}
+                >
+                    Print
+                </Button>
+                <Button
+                    size="sm"
+                    leftSection={<IconDownload size={15} />}
+                    onClick={handleDownload}
+                >
+                    Download
+                </Button>
+            </Group>
+        );
     }
 
     return (

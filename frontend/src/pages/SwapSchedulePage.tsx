@@ -239,19 +239,21 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                 <>
                     <CurrentRegistration data={data} />
 
-                    <Paper radius="xl" p={24} withBorder>
-                        <Stack gap={12}>
-                            <Box>
-                                <Text fz={18} fw={600}>
-                                    Your schedule
-                                </Text>
-                            </Box>
-                            <WeeklyScheduleCalendar
-                                schedule={schedule}
-                                showScheduleMetadata={false}
-                            />
-                        </Stack>
-                    </Paper>
+                    <Box id="printable-schedule">
+                        <Paper radius="xl" p={24} withBorder>
+                            <Stack gap={12}>
+                                <Box>
+                                    <Text fz={18} fw={600}>
+                                        Your schedule
+                                    </Text>
+                                </Box>
+                                <WeeklyScheduleCalendar
+                                    schedule={schedule}
+                                    showScheduleMetadata={false}
+                                />
+                            </Stack>
+                        </Paper>
+                    </Box>
 
                     {openRequest && (
                         <Alert color="brand">
