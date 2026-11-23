@@ -59,7 +59,7 @@ import { showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { UnsavedChangesGuard } from "../components/ui/UnsavedChangesGuard.tsx";
-import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
+import { LoadingState, ErrorState, NoAccess, EmptyState } from "../components/ui/PageStates.tsx";
 
 /*
  * Term columns page their courses so the whole plan fits the window, like
@@ -72,7 +72,7 @@ const COLUMN_CHROME = 178;
 // Space kept under the plan for the page margin.
 const PAGE_BOTTOM = 24;
 // Gap between the term columns and the "Not assigned" panel (the Stack's gap).
-const SECTION_GAP = 20;
+const SECTION_GAP = 24;
 const MIN_ROWS = 3;
 
 // The card style used across the app (Student details, Academic History, ...).
@@ -381,6 +381,9 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
     const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // Req 114: the student has no accepted plan yet, which is not an error.
+    const [noPlanYet, setNoPlanYet] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
@@ -446,14 +449,16 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 apply(response);
             })
             .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
+                if (cancelled) return;
+                if (own && err instanceof ApiError && err.status === 404) setNoPlanYet(true);
+                else setError(errorMessage(err));
             });
         return () => {
             cancelled = true;
         };
         // apply only touches state setters and refs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allowed, own, studentId, planId]);
+    }, [allowed, own, studentId, planId, attempt]);
 
     async function run(action: () => Promise<void>) {
         setBusy(true);
@@ -612,7 +617,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
               : "Incomplete";
 
     return (
-        <Stack gap={20} ref={pageRef}>
+        <Stack gap={24} ref={pageRef}>
             {!own && (
                 <Box>
                     <Button
@@ -640,7 +645,9 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                           ]
                               .filter(Boolean)
                               .join(" · ")
-                        : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
+                        : own
+                          ? "Your accepted plan for completing your remaining courses"
+                          : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
@@ -655,7 +662,23 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                     }
                 />
             )}
-            {error && <ErrorState message={error} />}
+            {error && (
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        setAttempt((value) => value + 1);
+                    }}
+                />
+            )}
+            {noPlanYet && (
+                <EmptyState
+                    framed
+                    icon={<IconCertificate size={24} />}
+                    title="No graduation plan yet"
+                    text="Your plan appears here once your advisor submits it and the coordinator accepts it."
+                />
+            )}
             {notice && (
                 <Alert
                     color={notice.color}
@@ -667,9 +690,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 </Alert>
             )}
 
-            {allowed && !data && !error && (
-                <LoadingState />
-            )}
+            {allowed && !data && !error && !noPlanYet && <LoadingState />}
 
             {data && plan && status && (
                 <>

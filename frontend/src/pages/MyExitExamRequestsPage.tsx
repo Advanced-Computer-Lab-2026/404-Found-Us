@@ -1,16 +1,57 @@
-import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Center, Group, Loader, Paper, Stack, Text } from "@mantine/core";
-import { IconMessage } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
-import { getMyExitExamRequests, type ExitExamStatus, type MyExitExamRequest } from "../api/exitExams.ts";
+import { Alert, Box, Group, Paper, Stack, Text } from "@mantine/core";
+import { IconCertificate, IconMessage } from "@tabler/icons-react";
+import { getMyExitExamRequests, type MyExitExamRequest } from "../api/exitExams.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { useLoad } from "../hooks/useLoad.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { statusColor } from "../utils/status.ts";
 
-const STATUS: Record<ExitExamStatus, { label: string; color: string }> = {
-    pending: { label: "Awaiting the Coordinator", color: "orange" },
-    approved: { label: "Approved", color: "green" },
-    rejected: { label: "Rejected", color: "red" },
-};
+function RequestCard({ request }: { request: MyExitExamRequest }) {
+    const { course, advisor, response, status } = request;
+    const decision = status === "approved" ? "Approved" : "Rejected";
+    const by = response?.coordinatorName ? ` by ${response.coordinatorName}` : "";
+
+    return (
+        <Paper p={24}>
+            <Stack gap={16}>
+                <Group justify="space-between" align="flex-start" gap={12}>
+                    <Box>
+                        <Text fw={700} fz={18}>
+                            {course.courseCode} · {course.courseName}
+                        </Text>
+                        <Text fz={14} c="dimmed">
+                            Submitted by {advisor.fullName} on {formatDateTime(request.submittedAt)}
+                        </Text>
+                    </Box>
+                    <StatusBadge
+                        status={status}
+                        label={status === "pending" ? "Awaiting the coordinator" : undefined}
+                        size="lg"
+                    />
+                </Group>
+
+                {response ? (
+                    <Alert
+                        icon={<IconMessage size={18} />}
+                        color={statusColor(status)}
+                        title={`${decision}${by} · ${formatDateTime(response.decidedAt)}`}
+                    >
+                        <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>
+                            {response.note || "No note was added."}
+                        </Text>
+                    </Alert>
+                ) : (
+                    <Text fz={14} c="dimmed">
+                        The coordinator has not responded yet.
+                    </Text>
+                )}
+            </Stack>
+        </Paper>
+    );
+}
 
 /**
  * Req 115: an Advising Student sees the status and the Coordinator's response
@@ -19,89 +60,35 @@ const STATUS: Record<ExitExamStatus, { label: string; color: string }> = {
 export function MyExitExamRequestsPage() {
     const { user } = useAuth();
     const allowed = user?.role === "Advising Student";
-    const [items, setItems] = useState<MyExitExamRequest[] | null>(null);
-    const [error, setError] = useState<string | null>(null);
+    const { data, error, reload } = useLoad(getMyExitExamRequests, "", {
+        enabled: allowed,
+        fallback: "Could not load your exit-exam requests.",
+    });
 
-    useEffect(() => {
-        if (!allowed) return;
-        let cancelled = false;
-        getMyExitExamRequests()
-            .then((response) => {
-                if (!cancelled) setItems(response.items);
-            })
-            .catch((err: unknown) => {
-                if (!cancelled)
-                    setError(err instanceof ApiError ? err.message : "Could not load your exit-exam requests.");
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [allowed]);
+    if (!allowed) {
+        return <NoAccess text="Only advising students can view their exit-exam requests." />;
+    }
 
     return (
-        <Stack gap={20}>
+        <Stack gap={24}>
             <AppHeader
                 title="Exit-exam requests"
-                subtitle="Requests your Advisor submitted for you, and the Coordinator's response"
+                subtitle="Requests your advisor submitted for you, and the coordinator's response"
             />
 
-            {!allowed && <Alert color="red">Only advising students can view their exit-exam requests.</Alert>}
-            {error && <Alert color="red">{error}</Alert>}
-            {allowed && !items && !error && (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
+            {error && <ErrorState message={error} onRetry={reload} />}
+            {!data && !error && <LoadingState />}
+            {data?.items.length === 0 && (
+                <EmptyState
+                    framed
+                    icon={<IconCertificate size={24} />}
+                    title="No exit-exam requests"
+                    text="No exit-exam request has been submitted for you. If your advisor submits one, you can follow it here."
+                />
             )}
-
-            {items && items.length === 0 && (
-                <Paper radius="xl" p={40} withBorder>
-                    <Text fw={600} ta="center">
-                        No exit-exam request has been submitted for you
-                    </Text>
-                </Paper>
-            )}
-
-            {items?.map((item) => {
-                const status = STATUS[item.status];
-                return (
-                    <Paper key={item.id} radius="xl" p="lg" withBorder>
-                        <Group justify="space-between" align="flex-start" wrap="wrap">
-                            <Box>
-                                <Text fw={700} fz={18}>
-                                    {item.course.courseCode} · {item.course.courseName}
-                                </Text>
-                                <Text fz={14} c="dimmed">
-                                    Submitted by {item.advisor.fullName} on{" "}
-                                    {new Date(item.submittedAt).toLocaleString()}
-                                </Text>
-                            </Box>
-                            <Badge color={status.color} variant="light" size="xl">
-                                {status.label}
-                            </Badge>
-                        </Group>
-
-                        {item.response ? (
-                            <Alert
-                                mt="md"
-                                radius="lg"
-                                icon={<IconMessage size={20} />}
-                                color={item.status === "approved" ? "green" : "red"}
-                                title={`${item.status === "approved" ? "Approved" : "Rejected"}${
-                                    item.response.coordinatorName ? ` by ${item.response.coordinatorName}` : ""
-                                } · ${new Date(item.response.decidedAt).toLocaleString()}`}
-                            >
-                                <Text fz={15} style={{ whiteSpace: "pre-wrap" }}>
-                                    {item.response.note}
-                                </Text>
-                            </Alert>
-                        ) : (
-                            <Text fz={14} c="dimmed" mt="md">
-                                The Coordinator has not responded yet.
-                            </Text>
-                        )}
-                    </Paper>
-                );
-            })}
+            {data?.items.map((request) => (
+                <RequestCard key={request.id} request={request} />
+            ))}
         </Stack>
     );
 }
