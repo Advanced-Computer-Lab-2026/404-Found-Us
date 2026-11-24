@@ -138,17 +138,17 @@ export function CreatePreference({ studentId }: { studentId: string }) {
         >
             <Flex justify="space-between" align="flex-start" gap={12}>
                 <div>
-                    <Text fz={18} fw={600}>
+                    <Text fz="lg" fw={600}>
                         Student preferences
                     </Text>
 
-                    <Text fz={13} c="dimmed" mt={4}>
+                    <Text fz="xs" c="dimmed" mt={4}>
                         In priority order
                     </Text>
                 </div>
 
                 {preferences?.updatedAt && (
-                    <Text fz={12} c="dimmed" ta="right">
+                    <Text fz="xs" c="dimmed" ta="right">
                         Updated
                         <br />
                         {formatDateTime(preferences.updatedAt)}
@@ -172,7 +172,7 @@ export function CreatePreference({ studentId }: { studentId: string }) {
                 )}
 
                 {!loading && !error && !preferences && (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         No preferences submitted. You can still create a schedule.
                     </Text>
                 )}
@@ -201,23 +201,23 @@ export function CreatePreference({ studentId }: { studentId: string }) {
                                     flexShrink: 0,
                                 }}
                             >
-                                <Text fz={12} fw={600} c="brand">
+                                <Text fz="xs" fw={600} c="brand">
                                     {row.ranked ? index + 1 : "–"}
                                 </Text>
                             </Flex>
 
                             <div>
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {PREFERENCE_LABELS[row.key]}
                                     {!row.ranked && (
-                                        <Text component="span" fz={12} fw={400} c="dimmed">
+                                        <Text component="span" fz="xs" fw={400} c="dimmed">
                                             {" "}
                                             · not ranked
                                         </Text>
                                     )}
                                 </Text>
 
-                                <Text fz={13} c="dimmed" mt={2}>
+                                <Text fz="xs" c="dimmed" mt={2}>
                                     {row.values.join(", ")}
                                 </Text>
                             </div>
@@ -226,16 +226,16 @@ export function CreatePreference({ studentId }: { studentId: string }) {
 
                 {!loading && !error && preferences?.notes && (
                     <Stack gap={4} p="12px 14px" bg="gray.0" style={{ borderRadius: 16 }}>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Note from student
                         </Text>
 
-                        <Text fz={13}>{preferences.notes}</Text>
+                        <Text fz="xs">{preferences.notes}</Text>
                     </Stack>
                 )}
             </Stack>
 
-            <Text fz={12} c="dimmed" mt={14}>
+            <Text fz="xs" c="dimmed" mt={14}>
                 Preferences are optional and never override academic or scheduling rules.
             </Text>
         </Paper>
@@ -303,8 +303,8 @@ export function UnmetPreferencesAlert({ items }: { items: UnmetPreference[] }) {
         >
             <Stack gap={4}>
                 {items.map((item) => (
-                    <Text key={`${item.preference}-${item.value}`} fz={13}>
-                        <Text component="span" fz={13} fw={600}>
+                    <Text key={`${item.preference}-${item.value}`} fz="xs">
+                        <Text component="span" fz="xs" fw={600}>
                             {PREFERENCE_LABELS[item.preference]}
                         </Text>
                         {" · "}
@@ -331,12 +331,12 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
             title="Preference conflicts"
         >
             <Stack gap={4}>
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     Move these sessions if a valid slot exists. Keep them if academic or scheduling
                     rules leave no other option.
                 </Text>
                 {items.map((item) => (
-                    <Text key={`${item.preference}-${item.value}`} fz={13}>
+                    <Text key={`${item.preference}-${item.value}`} fz="xs">
                         {item.message}
                     </Text>
                 ))}
@@ -485,10 +485,10 @@ export function MyPreferencesForm({
             <Paper p={24}>
                 <Flex justify="space-between" align="center" gap={12} wrap="wrap">
                     <div>
-                        <Text fz={18} fw={600}>
+                        <Text fz="lg" fw={600}>
                             Scheduling preferences
                         </Text>
-                        <Text fz={13} c="dimmed" mt={4}>
+                        <Text fz="xs" c="dimmed" mt={4}>
                             {data.term.name}
                             {data.preferences
                                 ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
@@ -515,7 +515,7 @@ export function MyPreferencesForm({
                     </Alert>
                 ) : (
                     firstTime && (
-                        <Text fz={13} c="dimmed" mt={12}>
+                        <Text fz="xs" c="dimmed" mt={12}>
                             You haven't sent any preferences yet. Fill in only what matters to you;
                             your advisor can build your schedule either way.
                         </Text>
@@ -561,7 +561,7 @@ export function MyPreferencesForm({
                         hint="Most important first. Only what you filled in is listed."
                     />
                     {ranking.length === 0 ? (
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Fill in a preference to rank it.
                         </Text>
                     ) : (
@@ -577,10 +577,10 @@ export function MyPreferencesForm({
                                         borderRadius: 12,
                                     }}
                                 >
-                                    <Text fz={13} fw={700} c="brand" w={18}>
+                                    <Text fz="xs" fw={700} c="brand" w={18}>
                                         {index + 1}
                                     </Text>
-                                    <Text fz={14} style={{ flex: 1 }}>
+                                    <Text fz="sm" style={{ flex: 1 }}>
                                         {PREFERENCE_LABELS[category]}
                                     </Text>
                                     <ActionIcon
@@ -618,7 +618,7 @@ export function MyPreferencesForm({
                         disabled={closed}
                     />
 
-                    <Text fz={16} fw={600} mt={20} mb={8}>
+                    <Text fz="md" fw={600} mt={20} mb={8}>
                         Note
                     </Text>
                     <Textarea
@@ -643,9 +643,9 @@ export function MyPreferencesForm({
                     title="Unable to save preferences"
                 >
                     <Stack gap={2}>
-                        <Text fz={13}>{saveError.message}</Text>
+                        <Text fz="xs">{saveError.message}</Text>
                         {saveError.issues?.map((issue) => (
-                            <Text key={`${issue.path}-${issue.message}`} fz={13}>
+                            <Text key={`${issue.path}-${issue.message}`} fz="xs">
                                 {issue.message}
                             </Text>
                         ))}
@@ -657,15 +657,15 @@ export function MyPreferencesForm({
                 <Paper p="14px 24px">
                     <Flex justify="space-between" align="center" gap={12} wrap="wrap">
                         {saved ? (
-                            <Text fz={14} fw={600} c="green.8">
+                            <Text fz="sm" fw={600} c="green.8">
                                 Your preferences were saved.
                             </Text>
                         ) : dirty ? (
-                            <Text fz={14} fw={600} c="orange.8">
+                            <Text fz="sm" fw={600} c="orange.8">
                                 You have unsaved changes
                             </Text>
                         ) : (
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 {firstTime ? "Nothing sent yet" : "No unsaved changes"}
                             </Text>
                         )}
@@ -686,10 +686,10 @@ export function MyPreferencesForm({
 function SectionTitle({ title, hint }: { title: string; hint: string }) {
     return (
         <div style={{ marginBottom: 14 }}>
-            <Text fz={16} fw={600}>
+            <Text fz="md" fw={600}>
                 {title}
             </Text>
-            <Text fz={13} c="dimmed" mt={2}>
+            <Text fz="xs" c="dimmed" mt={2}>
                 {hint}
             </Text>
         </div>
@@ -772,7 +772,7 @@ function DayGrid({
                         }}
                     >
                         <Text
-                            fz={14}
+                            fz="sm"
                             fw={600}
                             ta="center"
                             py={10}
@@ -792,9 +792,9 @@ function DayGrid({
                                     py={10}
                                     style={{
                                         textAlign: "center",
-                                        fontSize: 13,
+                                        fontSize: "var(--mantine-font-size-xs)",
                                         fontWeight: active ? 700 : 400,
-                                        color: "var(--mantine-color-gray-6)",
+                                        color: "var(--mantine-color-gray-7)",
                                         borderBottom:
                                             optionIndex < DAY_OPTIONS.length - 1
                                                 ? "1px solid var(--mantine-color-gray-1)"
@@ -875,17 +875,17 @@ function TimeRangeBox({
             }}
         >
             <Flex justify="space-between" align="center">
-                <Text fz={14} fw={700} c={`${colors.color}.8`}>
+                <Text fz="sm" fw={700} c={`${colors.color}.8`}>
                     {label}
                 </Text>
-                <Text fz={12} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     {value.length} added
                 </Text>
             </Flex>
 
             <Group gap={6} mih={28}>
                 {value.length === 0 && (
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         None yet
                     </Text>
                 )}
@@ -920,7 +920,7 @@ function TimeRangeBox({
                         onChange={(event) => setStart(event.currentTarget.value)}
                         w={120}
                     />
-                    <Text fz={13} c="dimmed" mt={8}>
+                    <Text fz="xs" c="dimmed" mt={8}>
                         to
                     </Text>
                     <TextInput

@@ -12,7 +12,6 @@ import {
     type EligibleGroupsResponse,
     type SwapRequest,
 } from "../api/swaps.ts";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showError, showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
@@ -27,10 +26,10 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
             <Stack gap={14}>
                 <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
                     <Box>
-                        <Text fz={18} fw={600}>
+                        <Text fz="lg" fw={600}>
                             Your current registration
                         </Text>
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {data.term?.name ?? "Current term"}
                             {data.currentStudyGroup && ` · Group ${data.currentStudyGroup}`}
                         </Text>
@@ -53,7 +52,7 @@ function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
                 </Group>
 
                 <Box>
-                    <Text fz={12} fw={600} c="dimmed" tt="uppercase" mb={6}>
+                    <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" mb={6}>
                         Your registered courses
                     </Text>
                     <Group gap={6}>
@@ -83,14 +82,14 @@ function EmptyState({ reason }: { reason: string | null }) {
         <Paper p={40}>
             <Stack align="center" gap={10}>
                 <IconCalendarOff size={32} color="var(--mantine-color-gray-5)" />
-                <Text fw={600} fz={16}>
+                <Text fw={600} fz="md">
                     No eligible groups for a whole-schedule swap
                 </Text>
-                <Text fz={14} c="dimmed" ta="center" maw={520}>
+                <Text fz="sm" c="dimmed" ta="center" maw={520}>
                     {reason ??
                         "No standard group this term is registered for exactly your set of courses."}
                 </Text>
-                <Text fz={13} c="dimmed" ta="center" maw={520}>
+                <Text fz="xs" c="dimmed" ta="center" maw={520}>
                     A group is only eligible when its courses match yours exactly. If you need a
                     different timetable, ask your academic advisor about a single-session swap
                     instead.
@@ -187,7 +186,6 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
         <Stack gap={24} style={{ flex: 1 }}>
             {!embedded && (
                 <>
-                    <BackNavigation label="My schedule" to="/schedule" />
                     <AppHeader
                         title="Whole-schedule swap"
                         subtitle="Request to move your complete processed schedule to an eligible group"
@@ -202,7 +200,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                     <Stack align="center" gap={8}>
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
                         <Text fw={600}>Swap unavailable</Text>
-                        <Text fz={14} c="dimmed" ta="center">
+                        <Text fz="sm" c="dimmed" ta="center">
                             {unavailable}
                         </Text>
                     </Stack>
@@ -221,7 +219,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                         <Paper p={24} withBorder>
                             <Stack gap={12}>
                                 <Box>
-                                    <Text fz={18} fw={600}>
+                                    <Text fz="lg" fw={600}>
                                         Your schedule
                                     </Text>
                                 </Box>
@@ -245,7 +243,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                         <EmptyState reason={data.emptyReason} />
                     ) : (
                         <Stack gap={20}>
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 Select one or more destination groups. Every option is checked
                                 against the existing swap eligibility rules.
                             </Text>
@@ -274,7 +272,7 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                                 }}
                             >
                                 <Group justify="space-between" align="center" wrap="wrap">
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         {selectedGroups.length} destination{" "}
                                         {selectedGroups.length === 1 ? "group" : "groups"} selected
                                     </Text>

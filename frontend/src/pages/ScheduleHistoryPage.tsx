@@ -19,7 +19,6 @@ import {
 import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
 import { IconAlertCircle, IconDownload, IconFilter, IconSearch } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import {
     downloadScheduleHistoryPdf,
     getScheduleHistory,
@@ -189,7 +188,7 @@ function StudentAvatar({ name }: { name: string }) {
                 flexShrink: 0,
             }}
         >
-            <Text fw={500} fz={14} c="brand">
+            <Text fw={500} fz="sm" c="brand">
                 {initials(name)}
             </Text>
         </Flex>
@@ -370,10 +369,10 @@ export function ScheduleHistoryPage() {
                         header: "By",
                         render: (row) => (
                             <>
-                                <Text fz={14}>
+                                <Text fz="sm">
                                     {row.latest.staffFullName} · {row.latest.staffRole}
                                 </Text>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {row.latest.staffEmail}
                                 </Text>
                             </>
@@ -403,7 +402,7 @@ export function ScheduleHistoryPage() {
 function Field({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box miw={0}>
-            <Text fz={12} fw={600} c="gray.7" tt="uppercase" lts={0.5} mb={3}>
+            <Text fz="xxs" fw={600} c="gray.7" tt="uppercase" lts={0.5} mb={3}>
                 {label}
             </Text>
             {children}
@@ -430,13 +429,13 @@ function VersionInfo({
             <Group gap={10} wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
                 <StudentAvatar name={student.fullName} />
                 <Box miw={0}>
-                    <Text fw={600} fz={16} lh={1.3}>
+                    <Text fw={600} fz="md" lh={1.3}>
                         {student.fullName}
                     </Text>
-                    <Text fz={14} c="gray.7">
+                    <Text fz="sm" c="gray.7">
                         {student.studentId}
                     </Text>
-                    <Text fz={13} c="gray.7" style={{ overflowWrap: "anywhere" }}>
+                    <Text fz="xs" c="gray.7" style={{ overflowWrap: "anywhere" }}>
                         {student.email}
                     </Text>
                 </Box>
@@ -445,7 +444,7 @@ function VersionInfo({
             {version && (
                 <>
                     <Field label="Version">
-                        <Text fz={16} fw={700} mb={4}>
+                        <Text fz="md" fw={700} mb={4}>
                             Version {version.scheduleVersion}
                         </Text>
                         <Group gap={6}>
@@ -458,35 +457,35 @@ function VersionInfo({
                         </Group>
                     </Field>
                     <Field label="Date & time">
-                        <Text fz={14}>{formatDate(version.dateTime)}</Text>
-                        <Text fz={14} c="gray.7">
+                        <Text fz="sm">{formatDate(version.dateTime)}</Text>
+                        <Text fz="sm" c="gray.7">
                             {formatTime(version.dateTime)}
                         </Text>
                     </Field>
                     <Field label={`${version.action} by`}>
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {version.staffFullName}
                         </Text>
-                        <Text fz={13} c="gray.7" style={{ overflowWrap: "anywhere" }}>
+                        <Text fz="xs" c="gray.7" style={{ overflowWrap: "anywhere" }}>
                             {version.staffEmail}
                         </Text>
-                        <Text fz={13} c="gray.7">
+                        <Text fz="xs" c="gray.7">
                             {version.staffRole}
                         </Text>
                     </Field>
                     {version.reason && (
                         <Field label="Reopening reason">
-                            <Text fz={14} style={{ overflowWrap: "anywhere" }}>
+                            <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
                                 {version.reason}
                             </Text>
                         </Field>
                     )}
                     {version.schedule && (
                         <Field label="Schedule">
-                            <Text fz={14}>
+                            <Text fz="sm">
                                 {courses.length} {courses.length === 1 ? "course" : "courses"}
                             </Text>
-                            <Text fz={14} c="gray.7">
+                            <Text fz="sm" c="gray.7">
                                 {creditHours} credit hours
                             </Text>
                         </Field>
@@ -510,10 +509,10 @@ function VersionSchedule({ version }: { version: ScheduleHistoryVersion }) {
                     borderRadius: 8,
                 }}
             >
-                <Text fz={14} fw={600}>
+                <Text fz="sm" fw={600}>
                     Schedule not recorded for this version
                 </Text>
-                <Text fz={14} c="gray.7" mt={2}>
+                <Text fz="sm" c="gray.7" mt={2}>
                     This action was recorded before schedules were kept with the history, so only
                     its details are available.
                 </Text>
@@ -523,7 +522,7 @@ function VersionSchedule({ version }: { version: ScheduleHistoryVersion }) {
 
     return (
         <Box maw={940} mx="auto">
-            <Text fz={14} fw={700} mb={10}>
+            <Text fz="sm" fw={700} mb={10}>
                 {version.action === "Processed"
                     ? "Schedule as processed"
                     : "Schedule that was reopened"}
@@ -584,12 +583,10 @@ export function StudentScheduleHistoryPage() {
     const loading = result?.key !== key;
     const data = result?.data;
     const error = loading ? undefined : result?.error;
-    const back = <BackNavigation label="Back to schedule history" to="/schedule-history" />;
 
     if (!data) {
         return (
             <Stack gap={16}>
-                {back}
                 <Paper
                     bg="white"
                     p="lg"
@@ -618,7 +615,6 @@ export function StudentScheduleHistoryPage() {
 
     return (
         <Stack gap={16}>
-            {back}
             <Paper
                 className="schedule-history-detail"
                 bg="white"
@@ -645,7 +641,7 @@ export function StudentScheduleHistoryPage() {
                         )}
                         {!error && selected && <VersionSchedule version={selected} />}
                         {!error && !selected && (
-                            <Text c="gray.7" fz={14} py={30} ta="center">
+                            <Text c="gray.7" fz="sm" py={30} ta="center">
                                 {narrowed
                                     ? "No versions match your search and filters."
                                     : "This student's schedule has not been processed or reopened yet."}
@@ -685,7 +681,7 @@ export function StudentScheduleHistoryPage() {
                         size="sm"
                         mb={8}
                     />
-                    <Group gap={8} mb={10} grow>
+                    <Group gap={8} mb={10} grow preventGrowOverflow={false} wrap="nowrap">
                         {/* Req 124: the filters stay folded away until asked for. */}
                         <Button
                             variant={filterCount > 0 ? "light" : "default"}
@@ -702,6 +698,7 @@ export function StudentScheduleHistoryPage() {
                             variant="default"
                             size="xs"
                             radius="md"
+                            px={10}
                             leftSection={<IconDownload size={14} />}
                             loading={exporting}
                             disabled={pagination.total === 0}
@@ -775,18 +772,18 @@ export function StudentScheduleHistoryPage() {
                                     <Group justify="space-between" wrap="nowrap" gap={8}>
                                         <Box miw={0}>
                                             <Group gap={6} wrap="nowrap">
-                                                <Text fz={14} fw={700}>
+                                                <Text fz="sm" fw={700}>
                                                     v{entry.scheduleVersion}
                                                 </Text>
                                                 <ActionBadge action={entry.action} size="xs" />
                                             </Group>
-                                            <Text fz={13} c="gray.7" truncate>
+                                            <Text fz="xs" c="gray.7" truncate>
                                                 {entry.staffFullName}
                                             </Text>
                                         </Box>
                                         <Box ta="right" style={{ whiteSpace: "nowrap" }}>
-                                            <Text fz={13}>{formatDate(entry.dateTime)}</Text>
-                                            <Text fz={12} c="gray.7">
+                                            <Text fz="xs">{formatDate(entry.dateTime)}</Text>
+                                            <Text fz="xs" c="gray.7">
                                                 {formatTime(entry.dateTime)}
                                             </Text>
                                         </Box>
@@ -795,7 +792,7 @@ export function StudentScheduleHistoryPage() {
                             );
                         })}
                         {entries.length === 0 && (
-                            <Text fz={14} c="gray.7" ta="center" py={16}>
+                            <Text fz="sm" c="gray.7" ta="center" py={16}>
                                 {narrowed ? "No matching versions." : "No versions yet."}
                             </Text>
                         )}

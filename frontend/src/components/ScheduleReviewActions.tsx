@@ -65,7 +65,7 @@ export function ScheduleReviewActions({
                 centered
             >
                 <Stack gap={14}>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         Tell your advisor what to change. The schedule goes back to them and stays
                         hidden until they mark it ready again.
                     </Text>
@@ -97,7 +97,7 @@ function BoxHeading() {
     return (
         <Stack gap={4}>
             <Text fw={600}>Review your schedule</Text>
-            <Text fz={13} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 If something needs to change, describe what you need and send a request to your
                 advisor.
             </Text>

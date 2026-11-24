@@ -93,7 +93,7 @@ export function DraftMeetingModal({
     return (
         <Modal opened onClose={onClose} title={title}>
             <Stack gap={14}>
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     {subtitle}
                 </Text>
                 {error && <Alert color="red">{error}</Alert>}

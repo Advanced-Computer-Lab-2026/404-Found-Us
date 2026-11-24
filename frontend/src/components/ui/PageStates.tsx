@@ -22,11 +22,11 @@ export function EmptyState({
             <ThemeIcon size={48} radius="xl" variant="light" color="gray" aria-hidden>
                 {icon ?? <IconInbox size={24} />}
             </ThemeIcon>
-            <Text fw={600} fz={16} ta="center">
+            <Text fw={600} fz="md" ta="center">
                 {title}
             </Text>
             {text && (
-                <Text fz={14} c="dimmed" ta="center" maw={480}>
+                <Text fz="sm" c="dimmed" ta="center" maw={480}>
                     {text}
                 </Text>
             )}
@@ -51,7 +51,7 @@ export function ErrorState({
     return (
         <Alert color="red" title={title} icon={<IconAlertCircle size={18} />} role="alert">
             <Stack gap={12} align="flex-start">
-                <Text fz={14}>{message}</Text>
+                <Text fz="sm">{message}</Text>
                 {onRetry && (
                     <Button
                         size="xs"

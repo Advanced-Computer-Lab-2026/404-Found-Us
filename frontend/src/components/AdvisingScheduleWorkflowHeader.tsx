@@ -1,6 +1,5 @@
 import { Avatar, Box, Group, Text } from "@mantine/core";
 import { IconChevronRight } from "@tabler/icons-react";
-import { BackNavigation } from "./BackNavigation.tsx";
 import { initials } from "../utils/format.ts";
 
 type Step = 1 | 2;
@@ -12,7 +11,6 @@ export function AdvisingScheduleWorkflowHeader({
     semester,
     termName,
     step,
-    backTo,
 }: {
     studentId: string;
     studentName?: string;
@@ -20,7 +18,6 @@ export function AdvisingScheduleWorkflowHeader({
     semester?: number;
     termName?: string;
     step: Step;
-    backTo: string;
 }) {
     const name = studentName ?? "Advising student";
     const nameInitials = initials(name);
@@ -35,14 +32,9 @@ export function AdvisingScheduleWorkflowHeader({
             pb="md"
             style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}
         >
-            <BackNavigation
-                label={step === 1 ? "Student Details" : "Course selection"}
-                to={backTo}
-            />
             <Group
                 className="advising-workflow-student"
                 justify="space-between"
-                mt="lg"
                 gap="md"
                 wrap="wrap"
                 px="md"

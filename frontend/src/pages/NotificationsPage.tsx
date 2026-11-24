@@ -215,7 +215,7 @@ export function NotificationsPage() {
                     {(["Today", "Earlier"] as const).map((section) =>
                         groups[section].length > 0 ? (
                             <Box key={section}>
-                                <Text fz={12} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={8}>
+                                <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={8}>
                                     {section}
                                 </Text>
                                 <Stack gap={8}>
@@ -263,13 +263,13 @@ export function NotificationsPage() {
                                                     <Icon size={18} />
                                                 </Flex>
                                                 <Box style={{ flex: 1 }}>
-                                                    <Text fz={14} fw={500} lh={1.3}>
+                                                    <Text fz="sm" fw={500} lh={1.3}>
                                                         {n.title}
                                                     </Text>
-                                                    <Text fz={13} c="gray.6" lh={1.45}>
+                                                    <Text fz="xs" c="gray.7" lh={1.45}>
                                                         {n.body}
                                                     </Text>
-                                                    <Text fz={12} c="dimmed" lh={1.35}>
+                                                    <Text fz="xs" c="dimmed" lh={1.35}>
                                                         {formatRelative(n.createdAt)}
                                                     </Text>
                                                 </Box>
@@ -294,13 +294,13 @@ export function NotificationsPage() {
                     )}
 
                     {filtered.length === 0 && (
-                        <Text c="dimmed" fz={14} ta="center" py={24}>
+                        <Text c="dimmed" fz="sm" ta="center" py={24}>
                             No notifications here.
                         </Text>
                     )}
 
                     <Group justify="space-between" pt={8} mt="auto">
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {filtered.length > 0
                                 ? `Showing ${pageStart + 1}-${pageStart + visible.length} of ${filtered.length} notifications`
                                 : "No notifications here."}

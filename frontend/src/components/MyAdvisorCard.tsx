@@ -39,7 +39,7 @@ export function MyAdvisorCard() {
             withBorder
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
         >
-            <Text fw={600} fz={16} mb={14}>
+            <Text fw={600} fz="md" mb={14}>
                 My advisor
             </Text>
 
@@ -52,7 +52,7 @@ export function MyAdvisorCard() {
             {!error && advisor === undefined && <LoadingState variant="list" rows={3} />}
 
             {!error && advisor === null && (
-                <Text c="dimmed" fz={14}>
+                <Text c="dimmed" fz="sm">
                     No advisor has been assigned to you yet.
                 </Text>
             )}
@@ -64,10 +64,10 @@ export function MyAdvisorCard() {
                     </ThemeIcon>
 
                     <div>
-                        <Text fw={600} fz={16}>
+                        <Text fw={600} fz="md">
                             {advisor.fullName}
                         </Text>
-                        <Anchor href={`mailto:${advisor.email}`} fz={14}>
+                        <Anchor href={`mailto:${advisor.email}`} fz="sm">
                             {advisor.email}
                         </Anchor>
                     </div>

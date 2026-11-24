@@ -221,17 +221,17 @@ function ProfileCard({
                             flexShrink: 0,
                         }}
                     >
-                        <Text fw={600} fz={18} c="brand">
+                        <Text fw={600} fz="lg" c="brand">
                             {nameInitials}
                         </Text>
                     </Flex>
 
                     <div>
-                        <Text fw={600} fz={18}>
+                        <Text fw={600} fz="lg">
                             {student.fullName}
                         </Text>
 
-                        <Text fz={13} c="dimmed" mt={2}>
+                        <Text fz="xs" c="dimmed" mt={2}>
                             {student.email}
                         </Text>
                     </div>
@@ -247,7 +247,7 @@ function ProfileCard({
                             View schedule
                         </Button>
 
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Last updated {formatRelative(student.lastUpdated)}
                         </Text>
                     </Stack>
@@ -263,13 +263,13 @@ function ProfileCard({
                     }}
                 >
                     <Field label="Student ID">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.studentId}
                         </Text>
                     </Field>
 
                     <Field label="Major · Semester">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.major} · Sem {student.currentSemester}
                         </Text>
                     </Field>
@@ -282,7 +282,7 @@ function ProfileCard({
                     </Field>
 
                     <Field label="Assigned advisor">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.assignedAdvisor?.fullName ?? "Unassigned"}
                         </Text>
                     </Field>
@@ -294,7 +294,7 @@ function ProfileCard({
                         />
 
                         <Text
-                            fz={12}
+                            fz="xs"
                             mt={4}
                             c={student.blockingStep ? "red.7" : "dimmed"}
                             style={{
@@ -320,7 +320,7 @@ function ProfileCard({
 
                     <Field label="Advising reason">
                         {(student.advisingReasons ?? []).length === 0 ? (
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 None recorded
                             </Text>
                         ) : (
@@ -334,7 +334,7 @@ function ProfileCard({
 
                     <Field label="Pending requests">
                         {(student.pendingRequestTypes ?? []).length === 0 ? (
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 No pending requests
                             </Text>
                         ) : (
@@ -354,7 +354,7 @@ function ProfileCard({
 function Field({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
-            <Text fz={12} c="dimmed" mb={6}>
+            <Text fz="xs" c="dimmed" mb={6}>
                 {label}
             </Text>
 

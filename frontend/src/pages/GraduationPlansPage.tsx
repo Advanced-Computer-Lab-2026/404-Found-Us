@@ -117,7 +117,7 @@ export function GraduationPlansPage() {
                                         }
                                     />
                                     {when && (
-                                        <Text fz={13} c="dimmed" mt={4}>
+                                        <Text fz="xs" c="dimmed" mt={4}>
                                             {submitted ? "Submitted" : "Saved"} {formatDate(when)}
                                         </Text>
                                     )}

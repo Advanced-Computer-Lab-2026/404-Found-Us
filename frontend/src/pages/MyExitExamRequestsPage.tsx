@@ -19,10 +19,10 @@ function RequestCard({ request }: { request: MyExitExamRequest }) {
             <Stack gap={16}>
                 <Group justify="space-between" align="flex-start" gap={12}>
                     <Box>
-                        <Text fw={700} fz={18}>
+                        <Text fw={700} fz="lg">
                             {course.courseCode} · {course.courseName}
                         </Text>
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             Submitted by {advisor.fullName} on {formatDateTime(request.submittedAt)}
                         </Text>
                     </Box>
@@ -39,12 +39,12 @@ function RequestCard({ request }: { request: MyExitExamRequest }) {
                         color={statusColor(status)}
                         title={`${decision}${by} · ${formatDateTime(response.decidedAt)}`}
                     >
-                        <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>
+                        <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
                             {response.note || "No note was added."}
                         </Text>
                     </Alert>
                 ) : (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         The coordinator has not responded yet.
                     </Text>
                 )}

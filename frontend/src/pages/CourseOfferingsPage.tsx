@@ -148,10 +148,10 @@ export default function CourseOfferingsPage() {
                             const course = courseById.get(offering.course);
                             return (
                                 <>
-                                    <Text fz={14} fw={600}>
+                                    <Text fz="sm" fw={600}>
                                         {course?.courseCode ?? "Course unavailable"}
                                     </Text>
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {course?.courseName}
                                     </Text>
                                 </>

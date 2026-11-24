@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { useLocation, useNavigate, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { Button, Select, Stack, Text } from "@mantine/core";
 import { IconCertificate } from "@tabler/icons-react";
 import { RequestExitExamModal } from "../components/RequestExitExamModal.tsx";
@@ -20,7 +20,6 @@ export function ExitExamRequestsPage() {
     const coordinator = user?.role === "Coordinator";
     const advisor = user?.role === "Advisor";
     const navigate = useNavigate();
-    const location = useLocation();
     const [params, setParams] = useSearchParams();
     const requestedStatus = params.get("status");
     const status =
@@ -66,9 +65,7 @@ export function ExitExamRequestsPage() {
         return <NoAccess text="Only advisors and coordinators can view exit-exam requests." />;
 
     function openRequest(item: ExitExamRequest) {
-        navigate(`/exit-exam-requests/${item.id}`, {
-            state: { returnTo: `${location.pathname}${location.search}` },
-        });
+        navigate(`/exit-exam-requests/${item.id}`);
     }
 
     return (
@@ -159,10 +156,10 @@ export function ExitExamRequestsPage() {
                         header: "Course",
                         render: (item) => (
                             <>
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {item.course.courseCode}
                                 </Text>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {item.course.courseName}
                                 </Text>
                             </>
@@ -173,8 +170,8 @@ export function ExitExamRequestsPage() {
                         header: "Advisor",
                         render: (item) => (
                             <>
-                                <Text fz={14}>{item.advisor.fullName}</Text>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="sm">{item.advisor.fullName}</Text>
+                                <Text fz="xs" c="dimmed">
                                     {item.advisor.email}
                                 </Text>
                             </>

@@ -25,7 +25,6 @@ import {
 import {
     IconTrash,
     IconEdit,
-    IconArrowLeft,
     IconBook,
     IconCalendar,
     IconUsers,
@@ -45,7 +44,7 @@ import { getCourse, type Course } from "../api/courses";
 import { getTerm, type Term } from "../api/terms";
 
 import { getInstructors, type UserRow } from "../api/students";
-import { LoadingState } from "../components/ui/PageStates.tsx";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 
@@ -123,7 +122,7 @@ export default function OfferingDetailsPage() {
         try {
             await deleteOffering(id);
             showSuccess("Offering deleted");
-            navigate("/course-offerings");
+            navigate("/course-offerings", { replace: true });
         } catch (err: unknown) {
             setError(err instanceof Error ? err.message : "Failed to delete offering");
             setDeleteLoading(false);
@@ -139,28 +138,7 @@ export default function OfferingDetailsPage() {
 
     if (error && !offering) {
         return (
-            <Stack gap="md">
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                    w="fit-content"
-                >
-                    Back to course offerings
-                </Button>
-
-                <Alert
-                    color="red"
-                    icon={<IconAlertCircle size={18} />}
-                    title="Unable to load course offering"
-                >
-                    {error}
-                </Alert>
-
-                <Button variant="light" onClick={fetchOffering} w="fit-content">
-                    Retry
-                </Button>
-            </Stack>
+            <ErrorState message={error} onRetry={() => void fetchOffering()} />
         );
     }
 
@@ -177,12 +155,6 @@ export default function OfferingDetailsPage() {
                     This course offering may have been deleted or is no longer available.
                 </Text>
 
-                <Button
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                >
-                    Back to course offerings
-                </Button>
             </Stack>
         );
     }
@@ -199,16 +171,7 @@ export default function OfferingDetailsPage() {
         <Stack gap="lg">
             {/* ================= HEADER ================= */}
 
-            <Group justify="space-between" wrap="wrap" gap="sm">
-                <Button
-                    variant="subtle"
-                    size="sm"
-                    leftSection={<IconArrowLeft size={16} />}
-                    onClick={() => navigate("/course-offerings")}
-                >
-                    Back to course offerings
-                </Button>
-
+            <Group justify="flex-end" wrap="wrap" gap="sm">
                 <Group gap="sm">
                     <Button
                         variant="light"
@@ -544,7 +507,7 @@ export default function OfferingDetailsPage() {
                 size="sm"
             >
                 <Stack gap={16}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         The offering and all of its slots will be deleted. This cannot be undone.
                     </Text>
                     <Group justify="flex-end" gap={8}>

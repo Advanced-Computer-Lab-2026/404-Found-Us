@@ -110,23 +110,23 @@ export function AdvisorAssignmentPage() {
             <Paper withBorder radius="md" p="md">
                 <Group justify="space-between" mb={10}>
                     <div>
-                        <Text fw={600} fz={14}>
+                        <Text fw={600} fz="sm">
                             Advisor workload snapshot
                         </Text>
-                        <Text c="dimmed" fz={12}>
+                        <Text c="dimmed" fz="xs">
                             Current assigned-student counts; no capacity limit is assumed.
                         </Text>
                     </div>
                 </Group>
                 <SimpleGrid cols={{ base: 1, md: 3 }} spacing="sm">
                     <div>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Advisors
                         </Text>
                         <Text fw={600}>{advisorsLoading ? "Loading…" : advisors.length}</Text>
                     </div>
                     <div>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Assigned students
                         </Text>
                         <Text fw={600}>
@@ -138,7 +138,7 @@ export function AdvisorAssignmentPage() {
                         </Text>
                     </div>
                     <div>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Caseload range
                         </Text>
                         <Text fw={600}>
@@ -197,8 +197,8 @@ export function AdvisorAssignmentPage() {
                             )?.caseload;
                             return (
                                 <>
-                                    <Text fz={14}>{student.assignedAdvisor.fullName}</Text>
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="sm">{student.assignedAdvisor.fullName}</Text>
+                                    <Text fz="xs" c="dimmed">
                                         {caseload === undefined
                                             ? "Caseload unavailable"
                                             : `${caseload} student${caseload === 1 ? "" : "s"}`}

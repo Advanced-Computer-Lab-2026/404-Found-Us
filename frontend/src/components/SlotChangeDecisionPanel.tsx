@@ -96,7 +96,7 @@ export function SlotChangeDecisionPanel({
 
             {comparison && current && !comparison.warning && (
                 <>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         <b>Current:</b> {current.day} {current.startTime}-{current.endTime} · Group{" "}
                         {current.groupNumber} · {current.location}
                         {current.seatsRemaining !== null &&
@@ -104,7 +104,7 @@ export function SlotChangeDecisionPanel({
                     </Text>
 
                     {comparison.alternatives.length === 0 ? (
-                        <Text c="dimmed" fz={14}>
+                        <Text c="dimmed" fz="sm">
                             There is no other {request.sessionType} slot for {request.courseCode}.
                         </Text>
                     ) : (
@@ -133,10 +133,10 @@ export function SlotChangeDecisionPanel({
                                                 />
                                             </Table.Td>
                                             <Table.Td>
-                                                <Text fz={14} fw={600}>
+                                                <Text fz="sm" fw={600}>
                                                     {slot.day} {slot.startTime}-{slot.endTime}
                                                 </Text>
-                                                <Text fz={12} c="dimmed">
+                                                <Text fz="xs" c="dimmed">
                                                     {slot.tutorialNumber
                                                         ? `Tutorial ${slot.tutorialNumber} · Lecture Group ${slot.lectureGroupNumber}`
                                                         : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`}{" "}
@@ -155,14 +155,14 @@ export function SlotChangeDecisionPanel({
                                             </Table.Td>
                                             <Table.Td>
                                                 {slot.clashes.length === 0 ? (
-                                                    <Text fz={13} c="green">
+                                                    <Text fz="xs" c="green">
                                                         No clash
                                                     </Text>
                                                 ) : (
                                                     slot.clashes.map((clash) => (
                                                         <Text
                                                             key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
-                                                            fz={13}
+                                                            fz="xs"
                                                             c="red"
                                                         >
                                                             Clashes with {clash.courseCode}{" "}

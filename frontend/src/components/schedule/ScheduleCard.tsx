@@ -4,6 +4,7 @@ import { IconCheck } from "@tabler/icons-react";
 import type { SessionType } from "../../api/schedules.ts";
 import { SCHEDULE_SESSION_STYLES } from "../scheduleSessionStyles.ts";
 import { formatGroup } from "./scheduleWeek.ts";
+import { findAdvisingScheduleSlot } from "../advisingScheduleSlots.ts";
 
 export interface ScheduleCardMeeting {
     courseCode: string;
@@ -66,29 +67,54 @@ export function ScheduleCard({
     const content = (
         <>
             <Group component="span" justify="space-between" wrap="nowrap" gap={4}>
-                <Text component="span" className="schedule-card-line" fz={13} fw={700}>
+                <Text
+                    component="span"
+                    className="schedule-card-line"
+                    fz="var(--schedule-title)"
+                    fw={700}
+                >
                     {meeting.courseCode}
                 </Text>
                 {selected && <IconCheck size={14} stroke={3} color={style.text} aria-hidden />}
                 {action}
             </Group>
-            <Text component="span" className="schedule-card-line" fz={12} fw={600}>
+            <Text
+                component="span"
+                className="schedule-card-line schedule-card-name"
+                fz="var(--schedule-text)"
+                fw={600}
+            >
                 {meeting.courseName}
             </Text>
-            <Text component="span" className="schedule-card-line" fz={12} c="dimmed">
-                {style.label} · {formatGroup(meeting.groupNumber)}
-            </Text>
-            <Text component="span" className="schedule-card-line" fz={12}>
-                {meeting.startTime}–{meeting.endTime}
-            </Text>
-            <Text component="span" className="schedule-card-line" fz={12} fw={500}>
-                {meeting.location}
-            </Text>
+            <span className="schedule-card-details">
+                <Text
+                    component="span"
+                    className="schedule-card-line"
+                    fz="var(--schedule-text)"
+                    c="dimmed"
+                >
+                    {style.label} · {formatGroup(meeting.groupNumber)}
+                </Text>
+                <Text
+                    component="span"
+                    className="schedule-card-line"
+                    fz="var(--schedule-text)"
+                    fw={600}
+                >
+                    {meeting.location}
+                </Text>
+            </span>
+            {/* The row already says when, unless this class keeps other hours. */}
+            {!findAdvisingScheduleSlot(meeting.startTime, meeting.endTime) && (
+                <Text component="span" className="schedule-card-line" fz="var(--schedule-text)">
+                    {meeting.startTime}–{meeting.endTime}
+                </Text>
+            )}
             {note && (
                 <Text
                     component="span"
                     className="schedule-card-line"
-                    fz={12}
+                    fz="var(--schedule-text)"
                     fw={700}
                     c={note.color}
                 >

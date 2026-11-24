@@ -12,14 +12,7 @@ import {
     Tabs,
     Text,
 } from "@mantine/core";
-import {
-    IconArrowLeft,
-    IconCalendar,
-    IconFileText,
-    IconHistory,
-    IconSchool,
-    IconUser,
-} from "@tabler/icons-react";
+import { IconCalendar, IconFileText, IconHistory, IconSchool, IconUser } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import type { StudentDetails } from "../api/students.ts";
 import { AdvisingScheduleAction } from "./AdvisingScheduleAction.tsx";
@@ -32,10 +25,10 @@ import { formatDateTime } from "../utils/format.ts";
 function Detail({ label, value }: { label: string; value: string | number | null | undefined }) {
     return (
         <Box>
-            <Text fz={12} c="dimmed" mb={5}>
+            <Text fz="xs" c="dimmed" mb={5}>
                 {label}
             </Text>
-            <Text fz={14} fw={600}>
+            <Text fz="sm" fw={600}>
                 {value ?? "—"}
             </Text>
         </Box>
@@ -51,15 +44,6 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
     const allowance = student.creditAllowance;
     return (
         <Stack gap={20} className="student-workspace">
-            <Button
-                variant="subtle"
-                color="gray"
-                w="fit-content"
-                leftSection={<IconArrowLeft size={16} />}
-                onClick={() => navigate("/students")}
-            >
-                Student directory
-            </Button>
             <Paper withBorder p="lg" className="student-identity-panel">
                 <Group justify="space-between" align="flex-start" gap={20}>
                     <Group wrap="nowrap" gap={16}>
@@ -72,10 +56,10 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                 .join("")}
                         </Avatar>
                         <Box miw={0}>
-                            <Text fz={23} fw={700} lh={1.25}>
+                            <Text fz="xxl" fw={700} lh={1.25}>
                                 {student.fullName}
                             </Text>
-                            <Text fz={13} c="dimmed" mt={5}>
+                            <Text fz="xs" c="dimmed" mt={5}>
                                 {student.email}
                             </Text>
                             <Group gap={7} mt={10}>
@@ -157,12 +141,12 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                     <div className="student-details-grid">
                         <Stack gap={20}>
                             <Paper withBorder p="lg">
-                                <Text fw={700} fz={16} mb={18}>
+                                <Text fw={700} fz="md" mb={18}>
                                     Scheduling & workflow
                                 </Text>
                                 <SimpleGrid cols={{ base: 1, sm: 2 }} spacing={20}>
                                     <Box>
-                                        <Text fz={12} c="dimmed" mb={6}>
+                                        <Text fz="xs" c="dimmed" mb={6}>
                                             Workflow status
                                         </Text>
                                         <Badge variant="light">{student.workflowStatus}</Badge>
@@ -196,13 +180,13 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                     </Alert>
                                 )}
                                 <Divider my={20} />
-                                <Text fz={12} c="dimmed" mb={6}>
+                                <Text fz="xs" c="dimmed" mb={6}>
                                     Next step
                                 </Text>
                                 <Alert color={student.blockingStep ? "orange" : "green"}>
                                     {student.blockingStep ?? "No blocking step recorded."}
                                 </Alert>
-                                <Text fz={12} c="dimmed" mt={16}>
+                                <Text fz="xs" c="dimmed" mt={16}>
                                     Last updated{" "}
                                     {student.lastUpdated
                                         ? formatDateTime(student.lastUpdated)
@@ -211,7 +195,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                             </Paper>
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={16}>
-                                    <Text fw={700} fz={16}>
+                                    <Text fw={700} fz="md">
                                         Pending requests
                                     </Text>
                                     <Badge
@@ -230,19 +214,19 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                         ))}
                                     </Group>
                                 ) : (
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         No pending requests for this student.
                                     </Text>
                                 )}
                                 {student.advisingReasons?.length > 0 && (
                                     <>
                                         <Divider my={18} />
-                                        <Text fz={12} c="dimmed" mb={8}>
+                                        <Text fz="xs" c="dimmed" mb={8}>
                                             Advising reasons
                                         </Text>
                                         <Stack gap={6}>
                                             {student.advisingReasons.map((reason) => (
-                                                <Text fz={13} key={reason}>
+                                                <Text fz="xs" key={reason}>
                                                     {reason}
                                                 </Text>
                                             ))}
@@ -254,7 +238,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         <Stack gap={20}>
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={18}>
-                                    <Text fw={700} fz={16}>
+                                    <Text fw={700} fz="md">
                                         Assigned advisor
                                     </Text>
                                     {advising && (
@@ -269,15 +253,15 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                 </Group>
                                 {student.assignedAdvisor ? (
                                     <>
-                                        <Text fw={600} fz={14}>
+                                        <Text fw={600} fz="sm">
                                             {student.assignedAdvisor.fullName}
                                         </Text>
-                                        <Text fz={12} c="dimmed" mt={5}>
+                                        <Text fz="xs" c="dimmed" mt={5}>
                                             {student.assignedAdvisor.email}
                                         </Text>
                                     </>
                                 ) : (
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {advising
                                             ? "No advisor assigned yet."
                                             : "Advisor assignment is not required for normal students."}
@@ -286,7 +270,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                             </Paper>
                             {advising && (
                                 <Paper withBorder p="lg">
-                                    <Text fw={700} fz={16} mb={18}>
+                                    <Text fw={700} fz="md" mb={18}>
                                         Extra hours
                                     </Text>
                                     <Stack gap={18}>
@@ -308,10 +292,10 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                 </Tabs.Panel>
                 <Tabs.Panel value="academic">
                     <Paper withBorder p="lg">
-                        <Text fw={700} fz={16} mb={6}>
+                        <Text fw={700} fz="md" mb={6}>
                             Academic records
                         </Text>
-                        <Text fz={13} c="dimmed" mb={20}>
+                        <Text fz="xs" c="dimmed" mb={20}>
                             Review the student's academic progress and official records.
                         </Text>
                         {advising ? (
@@ -332,7 +316,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                 </Button>
                             </Group>
                         ) : (
-                            <Text fz={13} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Advising history and transcripts are available for advising
                                 students.
                             </Text>
@@ -344,7 +328,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         {eligibility && (
                             <Paper withBorder p="lg">
                                 <Group justify="space-between" mb={16}>
-                                    <Text fw={700} fz={16}>
+                                    <Text fw={700} fz="md">
                                         Bachelor-project eligibility
                                     </Text>
                                     <Badge
@@ -354,20 +338,20 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                         {eligibility.eligible ? "Eligible" : "Not eligible"}
                                     </Badge>
                                 </Group>
-                                <Text fz={14}>{eligibility.reason}</Text>
+                                <Text fz="sm">{eligibility.reason}</Text>
                                 {eligibility.missingEnglishCourses.length > 0 && (
-                                    <Text fz={13} c="dimmed" mt={12}>
+                                    <Text fz="xs" c="dimmed" mt={12}>
                                         Incomplete English / RPW:{" "}
                                         {eligibility.missingEnglishCourses.join(", ")}
                                     </Text>
                                 )}
                                 {eligibility.missingCourses.length > 0 && (
-                                    <Text fz={13} c="dimmed" mt={12}>
+                                    <Text fz="xs" c="dimmed" mt={12}>
                                         Incomplete semester 1–6 courses:{" "}
                                         {eligibility.missingCourses.join(", ")}
                                     </Text>
                                 )}
-                                <Text fz={13} c="dimmed" mt={12}>
+                                <Text fz="xs" c="dimmed" mt={12}>
                                     Unresolved failed courses: {eligibility.unresolvedFailedCourses}
                                 </Text>
                             </Paper>

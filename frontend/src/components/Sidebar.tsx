@@ -23,6 +23,7 @@ import {
     IconHistory,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
+    IconHome,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -73,6 +74,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
+    { label: "Home", to: "/home", icon: IconHome },
     { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
     {
         label: "Term management",
@@ -107,7 +109,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
-    //{ label: "Dashboard", icon: IconLayoutDashboard },
+    { label: "Home", to: "/home", icon: IconHome },
     {
         label: "Advising students",
         to: "/advising-students",
@@ -120,7 +122,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
     { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
-    { label: "Schedules", to: "/schedule", icon: IconCalendar },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },
 ];
@@ -343,11 +344,11 @@ export function Sidebar() {
                     </ThemeIcon>
 
                     <Box style={{ ...fadeStyle, flex: 1, minWidth: 0 }}>
-                        <Text fz={16} fw={600} lh={1.3}>
+                        <Text fz="md" fw={600} lh={1.3}>
                             GUC Schedule
                         </Text>
 
-                        <Text fz={12} c="dimmed" lh={1.35}>
+                        <Text fz="xs" c="dimmed" lh={1.35}>
                             {portalLabel}
                         </Text>
                     </Box>
@@ -376,7 +377,7 @@ export function Sidebar() {
 
                 {user?.role !== "Coordinator" && (
                     <Text
-                        fz={12}
+                        fz="xxs"
                         fw={600}
                         c="dimmed"
                         tt="uppercase"

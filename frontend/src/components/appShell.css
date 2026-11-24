@@ -42,7 +42,6 @@
 }
 .app-shell .app-header > div:first-child > :is(p, h1):first-child {
     font-family: var(--mantine-font-family);
-    font-size: clamp(20px, 2vw, 24px);
     text-transform: none;
     letter-spacing: -0.015em;
     line-height: 1.25;
@@ -57,14 +56,14 @@
     background: var(--app-surface);
 }
 .app-shell .mantine-Table-table {
-    font-size: 13px;
+    font-size: var(--mantine-font-size-xs);
 }
 .app-shell .mantine-Table-thead {
     background: var(--mantine-color-gray-0);
 }
 .app-shell .mantine-Table-th {
     padding: 13px 12px;
-    font-size: 12px;
+    font-size: var(--mantine-font-size-xxs);
     font-weight: 600;
     color: var(--mantine-color-gray-7);
     white-space: nowrap;
@@ -82,7 +81,6 @@
     min-height: 40px;
 }
 .app-shell .mantine-InputWrapper-label {
-    font-size: 12px;
     font-weight: 600;
     margin-bottom: 6px;
 }
@@ -102,7 +100,7 @@
     gap: 4px;
 }
 .app-shell .mantine-Tabs-tab {
-    font-size: 13px;
+    font-size: var(--mantine-font-size-sm);
     min-height: 42px;
 }
 .app-shell .mantine-Tabs-tab[data-active] {

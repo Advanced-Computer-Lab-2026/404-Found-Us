@@ -69,15 +69,15 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
         >
             <Stack gap="md">
                 <div>
-                    <Text fw={600} fz={16}>
+                    <Text fw={600} fz="md">
                         {student?.fullName}
                     </Text>
 
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {student?.studentId} · {student?.email}
                     </Text>
 
-                    <Text fz={13} c="dimmed" mt={4}>
+                    <Text fz="xs" c="dimmed" mt={4}>
                         Current advisor: {student?.assignedAdvisor?.fullName ?? "Unassigned"}
                     </Text>
                 </div>
@@ -95,9 +95,9 @@ export function AssignAdvisorModal({ student, advisors, onClose, onDone }: Props
                         const advisor = advisors.find((item) => item.id === option.value);
                         return (
                             <Group justify="space-between" wrap="nowrap" w="100%">
-                                <Text fz={13}>{advisor?.fullName ?? option.label}</Text>
+                                <Text fz="xs">{advisor?.fullName ?? option.label}</Text>
                                 {advisor?.caseload === undefined ? (
-                                    <Text fz={12} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         Caseload unavailable
                                     </Text>
                                 ) : (

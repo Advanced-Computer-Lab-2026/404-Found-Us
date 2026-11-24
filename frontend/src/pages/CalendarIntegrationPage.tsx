@@ -58,14 +58,14 @@ function NotConnectedCard({ available, onConnect }: { available: boolean; onConn
             <ThemeIcon variant="light" color="brand" size={56} radius="xl">
                 <IconBrandGoogle size={28} />
             </ThemeIcon>
-            <Text fz={14} ta="center">
+            <Text fz="sm" ta="center">
                 Add your classes to Google Calendar.
             </Text>
             <Button color="brand" size="md" disabled={!available} onClick={onConnect}>
                 Connect Google Calendar
             </Button>
             {!available && (
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     Not available yet.
                 </Text>
             )}
@@ -106,15 +106,15 @@ function ConnectedCard({
                     {hasProblem ? <IconAlertTriangle size={22} /> : <IconCheck size={22} />}
                 </ThemeIcon>
                 <Box style={{ minWidth: 0 }}>
-                    <Text fz={16} fw={600} lh={1.3}>
+                    <Text fz="md" fw={600} lh={1.3}>
                         Google Calendar connected
                     </Text>
                     {connection.accountEmail && (
-                        <Text fz={13} c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                        <Text fz="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
                             {connection.accountEmail}
                         </Text>
                     )}
-                    <Text fz={13} c={status.color} mt={4} role="status">
+                    <Text fz="xs" c={status.color} mt={4} role="status">
                         {status.text}
                     </Text>
                 </Box>
@@ -306,7 +306,7 @@ export function CalendarIntegrationPage() {
                 withCloseButton={!redirecting}
             >
                 <Stack gap={20}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         Connect securely using Google. We never ask for or store your Google
                         password.
                     </Text>
@@ -340,7 +340,7 @@ export function CalendarIntegrationPage() {
                 closeButtonProps={{ "aria-label": "Close" }}
             >
                 <Stack gap={20}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         This removes the "University schedule" calendar from your Google account.
                     </Text>
                     <Group justify="flex-end" gap={10}>

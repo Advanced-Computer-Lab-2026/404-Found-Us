@@ -38,14 +38,14 @@ export function SwapGroupCard({
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
                         <Group gap={10} align="center">
-                            <Text fz={18} fw={700}>
+                            <Text fz="lg" fw={700}>
                                 Group {group.studyGroup}
                             </Text>
                             <Badge variant="light" color="gray">
                                 {group.major} · Semester {group.semester}
                             </Badge>
                         </Group>
-                        <Text fz={13} c="dimmed" mt={4}>
+                        <Text fz="xs" c="dimmed" mt={4}>
                             {plural(lecture, "lecture")} · {plural(tutorial, "tutorial")} ·{" "}
                             {plural(lab, "lab")}
                             {group.daysOff.length > 0 && ` · Days off: ${group.daysOff.join(", ")}`}
@@ -87,7 +87,7 @@ export function SwapGroupCard({
                 {selected ? (
                     <Group align="flex-start" gap="lg" wrap="wrap">
                         <Box style={{ flex: "1 1 520px", minWidth: 0 }}>
-                            <Text fw={600} fz={14} mb="sm">
+                            <Text fw={600} fz="sm" mb="sm">
                                 Your current schedule · Group {currentStudyGroup ?? "—"}
                             </Text>
                             <WeeklyScheduleGrid
@@ -96,7 +96,7 @@ export function SwapGroupCard({
                             />
                         </Box>
                         <Box style={{ flex: "1 1 520px", minWidth: 0 }}>
-                            <Text fw={600} fz={14} mb="sm">
+                            <Text fw={600} fz="sm" mb="sm">
                                 Destination schedule · Group {group.studyGroup}
                             </Text>
                             <WeeklyScheduleGrid

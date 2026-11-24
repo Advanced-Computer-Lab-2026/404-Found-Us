@@ -78,7 +78,7 @@ export function RequestExitExamModal({
             styles={{ title: { fontWeight: 600 } }}
         >
             <Stack gap={16}>
-                <Text fz={14} c="dimmed">
+                <Text fz="sm" c="dimmed">
                     For an 8th-semester student whose only remaining failed course cannot be
                     repeated before graduation: it is not offered, or has no valid place, in the
                     next Winter, Spring or Summer term.
@@ -120,7 +120,7 @@ export function RequestExitExamModal({
                                 {students
                                     .filter((item) => !item.canRequest)
                                     .map((item) => (
-                                        <Text key={item.studentId} fz={13} c="dimmed">
+                                        <Text key={item.studentId} fz="xs" c="dimmed">
                                             <Text span fw={600} c="dark.6">
                                                 {item.fullName}:
                                             </Text>{" "}

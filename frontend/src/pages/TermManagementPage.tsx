@@ -268,7 +268,7 @@ export function TermManagementPage() {
                                         <IconCalendarStats size={28} />
                                         <Box>
                                             <Text fw={700}>No active term</Text>
-                                            <Text fz={13} c="dimmed">
+                                            <Text fz="xs" c="dimmed">
                                                 Activate a term to set the teaching period and
                                                 deadlines globally.
                                             </Text>
@@ -293,13 +293,13 @@ export function TermManagementPage() {
                                             color="var(--mantine-color-green-7)"
                                         />
                                         <Box>
-                                            <Text fz={12} fw={700} c="green" tt="uppercase">
+                                            <Text fz="xxs" fw={700} c="green" tt="uppercase">
                                                 Active term
                                             </Text>
-                                            <Text fz={18} fw={700}>
+                                            <Text fz="lg" fw={700}>
                                                 {activeTerm.name}
                                             </Text>
-                                            <Text fz={13} c="dimmed">
+                                            <Text fz="xs" c="dimmed">
                                                 Teaching: {formatDate(activeTerm.teachingStart)} –{" "}
                                                 {formatDate(activeTerm.teachingEnd)}
                                             </Text>
@@ -307,7 +307,7 @@ export function TermManagementPage() {
                                     </Group>
                                     <Group gap="lg">
                                         <Box>
-                                            <Text fz={12} c="dimmed">
+                                            <Text fz="xs" c="dimmed">
                                                 Advising deadline
                                             </Text>
                                             <Text fw={600}>
@@ -315,7 +315,7 @@ export function TermManagementPage() {
                                             </Text>
                                         </Box>
                                         <Box>
-                                            <Text fz={12} c="dimmed">
+                                            <Text fz="xs" c="dimmed">
                                                 Swap deadline
                                             </Text>
                                             <Text fw={600}>
@@ -347,10 +347,10 @@ export function TermManagementPage() {
                                 header: "Term",
                                 render: (term) => (
                                     <>
-                                        <Text fz={14} fw={600}>
+                                        <Text fz="sm" fw={600}>
                                             {term.name}
                                         </Text>
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="xs" c="dimmed">
                                             {term.season} {term.academicYear}
                                         </Text>
                                     </>
@@ -361,11 +361,11 @@ export function TermManagementPage() {
                                 header: "Dates",
                                 render: (term) => (
                                     <>
-                                        <Text fz={14}>
+                                        <Text fz="sm">
                                             Term: {formatDate(term.termStart)} –{" "}
                                             {formatDate(term.termEnd)}
                                         </Text>
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="xs" c="dimmed">
                                             Teaching: {formatDate(term.teachingStart)} –{" "}
                                             {formatDate(term.teachingEnd)}
                                         </Text>
@@ -377,10 +377,10 @@ export function TermManagementPage() {
                                 header: "Deadlines",
                                 render: (term) => (
                                     <>
-                                        <Text fz={14}>
+                                        <Text fz="sm">
                                             Advising: {formatDate(term.advisingDeadline)}
                                         </Text>
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="xs" c="dimmed">
                                             Swap: {formatDate(term.swapDeadline)}
                                         </Text>
                                     </>
@@ -475,7 +475,7 @@ export function TermManagementPage() {
                         onBlur={handleNameBlur}
                     />
 
-                    <Group grow>
+                    <Group grow align="flex-end">
                         <TextInput
                             label="Academic Year"
                             placeholder="e.g. 2025/2026"

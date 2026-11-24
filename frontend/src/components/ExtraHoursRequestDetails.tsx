@@ -184,10 +184,10 @@ export function ExtraHoursRequestDetails({
                     <Paper p={22} bg="brand.0">
                         <Group justify="space-between" gap="md" mb={20}>
                             <Box>
-                                <Text size="xs" c="dimmed" fw={600} tt="uppercase" mb={5}>
+                                <Text fz="xxs" c="dimmed" fw={600} tt="uppercase" mb={5}>
                                     Student
                                 </Text>
-                                <Text fw={600} fz={18}>
+                                <Text fw={600} fz="lg">
                                     {name(request.student)}
                                 </Text>
                             </Box>
@@ -222,7 +222,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Extra hours requested
                                     </Text>
-                                    <Text fw={700} fz={24} c="brand.7">
+                                    <Text fw={700} fz="xxl" c="brand.7">
                                         +{request.totalHours}
                                         <Text component="span" size="sm" fw={400}>
                                             {" "}
@@ -234,7 +234,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Standard allowance
                                     </Text>
-                                    <Text fw={600} fz={24}>
+                                    <Text fw={600} fz="xxl">
                                         {request.eligibilityChecks.allowance}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
@@ -246,7 +246,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Proposed total
                                     </Text>
-                                    <Text fw={600} fz={24}>
+                                    <Text fw={600} fz="xxl">
                                         {request.eligibilityChecks.totalAfterRequest}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
@@ -341,7 +341,7 @@ export function ExtraHoursRequestDetails({
                                     <Text fw={500} size="sm">
                                         Total requested cost
                                     </Text>
-                                    <Text fw={700} fz={18} c="brand.7">
+                                    <Text fw={700} fz="lg" c="brand.7">
                                         {money(request.totalCost)}
                                     </Text>
                                 </Group>

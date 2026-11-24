@@ -28,15 +28,15 @@ function SwapRequestCard({
             <Stack gap={16}>
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
-                        <Text fz={18} fw={700}>
+                        <Text fz="lg" fw={700}>
                             {request.term?.name ?? "Schedule swap"}
                             {request.term?.academicYear ? ` · ${request.term.academicYear}` : ""}
                         </Text>
-                        <Text fz={13} c="dimmed" mt={4}>
+                        <Text fz="xs" c="dimmed" mt={4}>
                             Submitted {formatDateTime(request.createdAt)}
                         </Text>
                         {request.updatedAt !== request.createdAt && (
-                            <Text fz={12} c="dimmed" mt={2}>
+                            <Text fz="xs" c="dimmed" mt={2}>
                                 Last updated {formatDateTime(request.updatedAt)}
                             </Text>
                         )}
@@ -59,7 +59,7 @@ function SwapRequestCard({
                 </Group>
 
                 <Box>
-                    <Text fz={14} fw={600} mb={8}>
+                    <Text fz="sm" fw={600} mb={8}>
                         Requested destination groups
                     </Text>
                     {request.desiredGroups.length > 0 ? (
@@ -71,14 +71,14 @@ function SwapRequestCard({
                             ))}
                         </Group>
                     ) : (
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             No destination groups recorded.
                         </Text>
                     )}
                 </Box>
 
                 {request.completedAt && (
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Completed {formatDateTime(request.completedAt)}
                     </Text>
                 )}
@@ -189,7 +189,7 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                 <Paper p={32} withBorder>
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>You have no swap requests</Text>
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             Requests you submit and any completed swaps will appear here.
                         </Text>
                         <Group>
@@ -211,7 +211,7 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
 
             {requests && requests.length > 0 && (
                 <Stack gap={16}>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         {requests.length} {requests.length === 1 ? "request" : "requests"}
                     </Text>
                     {requests.map((request) => (
@@ -247,7 +247,7 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                 {selectedRequest && (
                     <Stack gap={18}>
                         {withdrawError && <Alert color="red">{withdrawError}</Alert>}
-                        <Text fz={14}>
+                        <Text fz="sm">
                             This will close your request to move from Group{" "}
                             {selectedRequest.originalGroup} to one of the selected destination
                             groups. You cannot undo this action.

@@ -4,6 +4,7 @@ import { Sidebar } from "./Sidebar.tsx";
 import { AppHeader } from "./AppHeader.tsx";
 import { PageBoundary } from "./ui/PageBoundary.tsx";
 import "./appShell.css";
+import { BackLink } from "./BackLink.tsx";
 
 function layoutHeader(path: string): { title: string; subtitle: string } | undefined {
     if (path === "/profile") {
@@ -58,6 +59,7 @@ export function AppLayout() {
                     gap: 24,
                 }}
             >
+                <BackLink />
                 {header && <AppHeader title={header.title} subtitle={header.subtitle} />}
                 <PageBoundary>
                     <Outlet />

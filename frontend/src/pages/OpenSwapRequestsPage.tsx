@@ -78,22 +78,22 @@ function OpenSwapRequestCard({
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
                         <Group gap={10}>
-                            <Text fz={18} fw={700}>
+                            <Text fz="lg" fw={700}>
                                 Currently in Group {request.currentGroup}
                             </Text>
                             <StatusBadge status="Open" />
                         </Group>
-                        <Text fz={13} c="dimmed" mt={4}>
+                        <Text fz="xs" c="dimmed" mt={4}>
                             Wants to move to one of the groups below
                         </Text>
                     </Box>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Posted {formatDateTime(request.createdAt)}
                     </Text>
                 </Group>
 
                 <Box>
-                    <Text fz={14} fw={600} mb={8}>
+                    <Text fz="sm" fw={600} mb={8}>
                         Requested groups
                     </Text>
                     <Group gap={8}>
@@ -124,7 +124,7 @@ function OpenSwapRequestCard({
                         <Accordion.Control>Preview peer timetable</Accordion.Control>
                         <Accordion.Panel>
                             {resolvedSlots.length === 0 ? (
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     No timetable slots are available for this schedule.
                                 </Text>
                             ) : (
@@ -253,7 +253,7 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                 <Paper p={32} withBorder>
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>No available swap requests</Text>
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             There are no open requests that match your current group and registered
                             courses.
                         </Text>
@@ -267,7 +267,7 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
             {requests && requests.length > 0 && (
                 <>
                     <Group justify="space-between" wrap="wrap">
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             {requests.length} compatible open{" "}
                             {requests.length === 1 ? "request" : "requests"}
                         </Text>
@@ -311,7 +311,7 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                 {selectedRequest && (
                     <Stack gap={18}>
                         {completionError && <Alert color="red">{completionError}</Alert>}
-                        <Text fz={14}>
+                        <Text fz="sm">
                             You and the student currently in Group {selectedRequest.currentGroup}{" "}
                             will exchange study groups and all timetable sessions. Your registered
                             courses will stay the same. This change takes effect immediately.

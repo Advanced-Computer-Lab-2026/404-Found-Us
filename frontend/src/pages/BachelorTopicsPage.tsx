@@ -216,10 +216,10 @@ function CoordinatorTopicsPage() {
                         header: "Topic",
                         render: (t) => (
                             <>
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {t.title}
                                 </Text>
-                                <Text fz={13} c="dimmed" lineClamp={2}>
+                                <Text fz="xs" c="dimmed" lineClamp={2}>
                                     {t.description}
                                 </Text>
                             </>
@@ -230,8 +230,8 @@ function CoordinatorTopicsPage() {
                         header: "Project · term",
                         render: (t) => (
                             <>
-                                <Text fz={14}>{t.course?.courseCode ?? "Unavailable course"}</Text>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="sm">{t.course?.courseCode ?? "Unavailable course"}</Text>
+                                <Text fz="xs" c="dimmed">
                                     {t.term?.name}
                                 </Text>
                             </>

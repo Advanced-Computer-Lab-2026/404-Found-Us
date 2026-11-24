@@ -1,19 +1,28 @@
 /* The week timetable shared by every role (see ScheduleGrid.tsx). */
 .schedule-grid-frame {
+    container-type: inline-size;
     border-radius: 12px;
     background: var(--app-surface);
 }
 .schedule-grid {
     --schedule-gutter: 56px;
-    --schedule-row-min: 98px;
+    --schedule-title: var(--mantine-font-size-xs);
+    --schedule-text: var(--mantine-font-size-xxs);
     display: grid;
+}
+/* Larger where the days are wide enough for it: not beside another panel. */
+@container (min-width: 960px) {
+    .schedule-grid {
+        --schedule-title: var(--mantine-font-size-sm);
+        --schedule-text: var(--mantine-font-size-xs);
+    }
 }
 .schedule-grid-cell {
     display: flex;
     flex-direction: column;
     gap: 4px;
     min-width: 0;
-    padding: 4px;
+    padding: 2px;
 }
 .schedule-card-target {
     display: flex;
@@ -24,7 +33,7 @@
     flex: 1;
     width: 100%;
     min-width: 0;
-    padding: 7px 8px;
+    padding: 4px 8px;
     border: 0;
     border-left: 3px solid var(--schedule-card-border);
     border-radius: 10px;
@@ -69,10 +78,27 @@ button.schedule-card:disabled {
     min-height: 24px;
     margin-block: -4px;
 }
+/* The session and its room share a line when both fit on it. */
+.schedule-card-details {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+}
 .schedule-card-line {
     display: block;
     overflow: hidden;
-    line-height: 1.25;
+    line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* A long name takes a second line where the rows have room for it. */
+.schedule-grid[data-roomy] .schedule-card-name {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+}
+/* An empty group would still add its gap under the timetable. */
+.hide-empty:empty {
+    display: none;
 }

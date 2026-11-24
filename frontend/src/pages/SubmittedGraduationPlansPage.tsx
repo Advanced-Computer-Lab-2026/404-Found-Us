@@ -82,8 +82,8 @@ export function SubmittedGraduationPlansPage() {
         header: "Advisor",
         render: (plan) => (
             <>
-                <Text fz={14}>{plan.advisor?.fullName ?? "—"}</Text>
-                <Text fz={13} c="dimmed">
+                <Text fz="sm">{plan.advisor?.fullName ?? "—"}</Text>
+                <Text fz="xs" c="dimmed">
                     {plan.advisor?.email}
                 </Text>
             </>

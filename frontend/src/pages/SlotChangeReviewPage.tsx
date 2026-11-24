@@ -95,10 +95,10 @@ function SlotChangeDetails({
                         <Alert color={statusColor(request.status)} title="Response">
                             <Stack gap={4}>
                                 {request.response.message && (
-                                    <Text fz={14}>{request.response.message}</Text>
+                                    <Text fz="sm">{request.response.message}</Text>
                                 )}
                                 {request.response.replacementSlot && (
-                                    <Text fz={14}>
+                                    <Text fz="sm">
                                         Replacement slot:{" "}
                                         {formatSlot(request.response.replacementSlot)}
                                     </Text>

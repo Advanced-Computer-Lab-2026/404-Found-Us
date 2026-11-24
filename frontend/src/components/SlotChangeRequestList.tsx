@@ -63,7 +63,7 @@ export function SlotChangeRequestList({
                                     <Text fw={600}>
                                         {request.courseCode} {request.sessionType}
                                     </Text>
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {request.courseName} · sent{" "}
                                         {formatDateTime(request.createdAt)}
                                     </Text>
@@ -71,8 +71,8 @@ export function SlotChangeRequestList({
                                 <StatusBadge status={request.status} />
                             </Group>
 
-                            <Text fz={14}>Current slot: {formatSlot(request.currentSlot)}</Text>
-                            {request.note && <Text fz={14}>Your note: {request.note}</Text>}
+                            <Text fz="sm">Current slot: {formatSlot(request.currentSlot)}</Text>
+                            {request.note && <Text fz="sm">Your note: {request.note}</Text>}
 
                             {request.response && (
                                 <Alert
@@ -82,10 +82,10 @@ export function SlotChangeRequestList({
                                 >
                                     <Stack gap={4}>
                                         {request.response.message && (
-                                            <Text fz={14}>{request.response.message}</Text>
+                                            <Text fz="sm">{request.response.message}</Text>
                                         )}
                                         {request.response.replacementSlot && (
-                                            <Text fz={14}>
+                                            <Text fz="sm">
                                                 Replacement slot:{" "}
                                                 {formatSlot(request.response.replacementSlot)}
                                             </Text>

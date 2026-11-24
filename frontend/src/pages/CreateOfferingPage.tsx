@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate, useParams, useLocation } from "react-router";
 import { Alert, Paper, Stack } from "@mantine/core";
 
 import { IconAlertCircle } from "@tabler/icons-react";
@@ -10,15 +10,16 @@ import {
     type CourseOffering,
 } from "../api/offerings";
 import { getCourse } from "../api/courses";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import OfferingForm from "../components/offerings/OfferingForm";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { showSuccess } from "../utils/feedback.ts";
+import { finishForm } from "../utils/pageHistory.ts";
 
 type OfferingFormData = Omit<CourseOffering, "_id">;
 
 export default function CreateOfferingPage() {
     const navigate = useNavigate();
+    const location = useLocation();
     const { id } = useParams();
     const isEditing = Boolean(id);
 
@@ -73,6 +74,7 @@ export default function CreateOfferingPage() {
                 : await createOffering(data);
 
             showSuccess(id ? "Offering updated" : "Offering created");
+            finishForm(location.pathname);
             navigate(`/course-offerings/${offering._id}`);
         } catch (err: unknown) {
             setError(
@@ -87,8 +89,6 @@ export default function CreateOfferingPage() {
 
     return (
         <Stack gap="lg">
-            <BackNavigation label="Back" />
-
             {/* ================= ERROR ================= */}
 
             {error && (

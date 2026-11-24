@@ -220,15 +220,15 @@ export function ExtraHoursPaymentsPanel({
                             <IconCalendarDollar size={22} color="var(--mantine-color-brand-6)" />
                         </Box>
                         <Box>
-                            <Text fz={13} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Deferred to next installment
                             </Text>
-                            <Text fz={24} fw={700} lh={1.2}>
+                            <Text fz="xxl" fw={700} lh={1.2}>
                                 {money(
                                     (data?.nextInstallment?.outstandingExtraHoursCents ?? 0) / 100,
                                 )}
                             </Text>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {!data
                                     ? "Loading…"
                                     : data.nextInstallment
@@ -525,7 +525,7 @@ export function ExtraHoursPaymentsPanel({
                             <Text size="sm" c="dimmed">
                                 Approved amount · {selected.totalHours} extra hours
                             </Text>
-                            <Text fz={24} fw={700}>
+                            <Text fz="xxl" fw={700}>
                                 {money(selected.totalCost)}
                             </Text>
                         </Paper>

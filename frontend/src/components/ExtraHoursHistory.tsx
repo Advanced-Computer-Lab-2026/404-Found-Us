@@ -101,7 +101,7 @@ function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
     return (
         <Stack gap={14}>
             {request.history.length === 0 ? (
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     No Coordinator decision or payment state yet.
                 </Text>
             ) : (
@@ -111,18 +111,18 @@ function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
                             key={`${entry.at}-${index}`}
                             color={EVENT_COLORS[entry.event] ?? "gray"}
                             title={
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {entry.event}
                                 </Text>
                             }
                         >
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {dateTime(entry.at)} ·{" "}
                                 {entry.by ? `${entry.by.fullName} (${entry.by.role})` : "System"}
                             </Text>
                             {entry.note && (
                                 <Text
-                                    fz={13}
+                                    fz="xs"
                                     mt={2}
                                     style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
                                 >
@@ -282,13 +282,13 @@ export function ExtraHoursHistory({
                             />
                             <Box style={{ minWidth: 0 }}>
                                 <Group gap={10} wrap="nowrap">
-                                    <Text fw={600} fz={14}>
+                                    <Text fw={600} fz="sm">
                                         {request.totalHours} extra hours ·{" "}
                                         {money(request.totalCost)}
                                     </Text>
                                     {awaiting && <AwaitingPaymentPill />}
                                 </Group>
-                                <Text fz={12} c="dimmed" truncate>
+                                <Text fz="xs" c="dimmed" truncate>
                                     {[
                                         request.term,
                                         request.courses

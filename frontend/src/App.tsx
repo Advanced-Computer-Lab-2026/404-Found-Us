@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import { Center, Loader } from "@mantine/core";
-import { Navigate, Route, Routes } from "react-router";
+import { Route, Routes } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
@@ -12,6 +12,12 @@ const ForgotPasswordPage = lazy(() =>
     import("./pages/ForgotPasswordPage.tsx").then((module) => ({
         default: module.ForgotPasswordPage,
     })),
+);
+const HomePage = lazy(() =>
+    import("./pages/HomePage.tsx").then((module) => ({ default: module.HomePage })),
+);
+const NotFoundPage = lazy(() =>
+    import("./pages/NotFoundPage.tsx").then((module) => ({ default: module.NotFoundPage })),
 );
 const ProfilePage = lazy(() =>
     import("./pages/ProfilePage.tsx").then((module) => ({ default: module.ProfilePage })),
@@ -214,6 +220,8 @@ export function App() {
                             </ProtectedRoute>
                         }
                     >
+                        <Route index element={<HomePage />} />
+                        <Route path="/home" element={<HomePage />} />
                         <Route path="/profile" element={<ProfilePage />} />
                         <Route path="/notifications" element={<NotificationsPage />} />
                         <Route path="/advising-students" element={<AdvisingStudentsPage />} />
@@ -325,9 +333,8 @@ export function App() {
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}
                         />
+                        <Route path="*" element={<NotFoundPage />} />
                     </Route>
-
-                    <Route path="*" element={<Navigate to="/login" replace />} />
                 </Routes>
             </Suspense>
         </AuthProvider>

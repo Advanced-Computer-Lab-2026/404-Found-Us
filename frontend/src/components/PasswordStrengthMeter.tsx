@@ -35,7 +35,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
                     />
                 ))}
             </Group>
-            <Text fz={12} mt={4} c={color}>
+            <Text fz="xs" mt={4} c={color}>
                 {label}
                 {level === 2 && " – make it longer or add a symbol"}
             </Text>

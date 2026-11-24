@@ -13,7 +13,7 @@ import {
     type ScheduleCardMeeting,
     type ScheduleCardState,
 } from "./schedule/ScheduleCard.tsx";
-import { ScheduleGrid } from "./schedule/ScheduleGrid.tsx";
+import { ScheduleGrid, ScheduleLegend } from "./schedule/ScheduleGrid.tsx";
 import { slotIndexOf } from "./schedule/scheduleWeek.ts";
 
 const HEADER_STYLE = {
@@ -34,15 +34,18 @@ export function WeeklyScheduleGrid<Meeting extends ScheduleCalendarMeeting>({
     canEdit = false,
     onEditMeeting,
     cardState,
+    legend,
 }: {
     week: ScheduleWeekDay[];
     meetings: Meeting[];
     canEdit?: boolean;
     onEditMeeting?: (index: number) => void;
     cardState?: (meeting: Meeting) => ScheduleCardState;
+    legend?: boolean;
 }) {
     return (
         <ScheduleGrid
+            legend={legend}
             week={week}
             renderCell={(day, slotIndex) =>
                 meetings.map((meeting, index) =>
@@ -88,18 +91,19 @@ export function WeeklyScheduleCalendar({
     cardState?: (meeting: ScheduleMeeting) => ScheduleCardState;
 }) {
     return (
-        <Stack gap={16}>
+        <Stack gap={12}>
             {showScheduleMetadata && (
-                <Flex justify="space-between" align="flex-end" gap={16} wrap="wrap">
-                    <Box>
+                <Flex justify="space-between" align="center" gap={16} wrap="wrap">
+                    <Group gap={20}>
                         <Text style={HEADER_STYLE}>{schedule.term.name}</Text>
-                    </Box>
+                        {!schedule.projectOnly && <ScheduleLegend />}
+                    </Group>
                     {headerActions && <Box>{headerActions}</Box>}
                 </Flex>
             )}
 
             {schedule.canEdit && (
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     Move a timeslot or assign a missing session to clear conflicts, then mark the
                     draft ready for student review.
                 </Text>
@@ -111,7 +115,7 @@ export function WeeklyScheduleCalendar({
                         Blocking issues
                     </Text>
                     {schedule.blockingIssues.map((issue) => (
-                        <Text key={issue} fz={13}>
+                        <Text key={issue} fz="xs">
                             {issue}
                         </Text>
                     ))}
@@ -128,7 +132,7 @@ export function WeeklyScheduleCalendar({
                                 justify="space-between"
                                 wrap="nowrap"
                             >
-                                <Text fz={13}>
+                                <Text fz="xs">
                                     {slot.courseCode} {slot.sessionType}: {slot.assigned} of{" "}
                                     {slot.required} assigned
                                 </Text>
@@ -206,6 +210,7 @@ export function WeeklyScheduleCalendar({
                         <Text style={HEADER_STYLE}>Accompanying-course timetable</Text>
                     )}
                     <WeeklyScheduleGrid
+                        legend={!showScheduleMetadata}
                         week={schedule.week}
                         meetings={schedule.meetings}
                         canEdit={schedule.canEdit}

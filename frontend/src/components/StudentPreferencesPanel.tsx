@@ -105,7 +105,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 overflowY: "auto",
             }}
         >
-            <Text fz={18} fw={600}>
+            <Text fz="lg" fw={600}>
                 Student preferences
             </Text>
 
@@ -117,12 +117,12 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 wrap="wrap"
                 mt={2}
             >
-                <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                     {rankedRows.length > 0 ? "In priority order" : ""}
                 </Text>
 
                 {preferences?.updatedAt && (
-                    <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         Updated {formatDateTime(preferences.updatedAt)}
                     </Text>
                 )}
@@ -144,7 +144,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 )}
 
                 {!loading && !error && !preferences && (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         No preferences submitted. You can still create a schedule.
                     </Text>
                 )}
@@ -161,7 +161,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                     ))}
 
                 {!loading && !error && unrankedRows.length > 0 && rankedRows.length > 0 && (
-                    <Text fz={12} c="dimmed" mt={2}>
+                    <Text fz="xs" c="dimmed" mt={2}>
                         Not ranked
                     </Text>
                 )}
@@ -179,16 +179,16 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
 
                 {!loading && !error && preferences?.notes && (
                     <Stack gap={4} p="12px 14px" bg="gray.0" style={{ borderRadius: 16 }}>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Note from student
                         </Text>
 
-                        <Text fz={13}>{preferences.notes}</Text>
+                        <Text fz="xs">{preferences.notes}</Text>
                     </Stack>
                 )}
             </Stack>
 
-            <Text fz={12} c="dimmed" mt={12}>
+            <Text fz="xs" c="dimmed" mt={12}>
                     {rankedRows.length > 0 ? "Preferences are optional and never override academic or scheduling rules." : ""}
             </Text>
         </Paper>
@@ -225,17 +225,17 @@ function PreferenceRow({
                     flexShrink: 0,
                 }}
             >
-                <Text fz={12} fw={600} c="brand">
+                <Text fz="xs" fw={600} c="brand">
                     {rank ?? "–"}
                 </Text>
             </Flex>
 
             <div>
-                <Text fz={13} fw={600} lh={1.3}>
+                <Text fz="xs" fw={600} lh={1.3}>
                     {label}
                 </Text>
 
-                <Text fz={12} c="dimmed" lh={1.3}>
+                <Text fz="xs" c="dimmed" lh={1.3}>
                     {values.join(", ")}
                 </Text>
             </div>

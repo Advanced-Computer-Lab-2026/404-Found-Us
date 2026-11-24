@@ -3,7 +3,7 @@ import "./ListFrame.css";
 import { Box, Stack, Text } from "@mantine/core";
 
 // One look for every list on the Wallet & payments page: a rounded bordered
-// frame, a tinted header row with small capital labels, and rows divided by
+// frame, a tinted header row, and rows divided by
 // thin lines.
 
 const BORDER = "1px solid var(--mantine-color-default-border)";
@@ -11,10 +11,8 @@ const BORDER = "1px solid var(--mantine-color-default-border)";
 /** Style of a header label, for table headers and plain header rows alike. */
 export const LIST_HEADER_STYLE = {
     background: "var(--mantine-color-gray-light)",
-    fontSize: 11,
-    fontWeight: 500,
-    textTransform: "uppercase",
-    letterSpacing: 0.6,
+    fontSize: "var(--mantine-font-size-xxs)",
+    fontWeight: 600,
     color: "var(--mantine-color-dimmed)",
     paddingTop: 14,
     paddingBottom: 14,
@@ -50,7 +48,7 @@ export function EmptyList({ icon, title, text }: { icon: ReactNode; title: strin
             <Stack align="center" gap={8} py={48} px="lg">
                 {icon}
                 <Text fw={600}>{title}</Text>
-                <Text fz={14} c="dimmed" ta="center">
+                <Text fz="sm" c="dimmed" ta="center">
                     {text}
                 </Text>
             </Stack>

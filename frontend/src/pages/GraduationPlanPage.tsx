@@ -23,7 +23,6 @@ import {
     IconArrowsExchange,
     IconCertificate,
     IconCheck,
-    IconChevronLeft,
     IconLock,
     IconMessage,
     IconRefresh,
@@ -139,7 +138,7 @@ function MoveMenu({
                         >
                             {term.key}
                             {!offered && (
-                                <Text span fz={13} c="dimmed">
+                                <Text span fz="xs" c="dimmed">
                                     {" "}
                                     (not offered)
                                 </Text>
@@ -182,10 +181,10 @@ function CourseLine({
         >
             <Box style={{ minWidth: 0 }}>
                 <Group gap={8} wrap="nowrap">
-                    <Text fz={16} fw={600}>
+                    <Text fz="md" fw={600}>
                         {course.courseCode}
                     </Text>
-                    <Text fz={14} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} h
                     </Text>
                     {course.fixed ? (
@@ -198,11 +197,11 @@ function CourseLine({
                         </Badge>
                     )}
                 </Group>
-                <Text fz={14} c="dimmed" truncate>
+                <Text fz="sm" c="dimmed" truncate>
                     {course.courseName}
                 </Text>
                 {reason && (
-                    <Text fz={14} c="orange.8" mt={2}>
+                    <Text fz="sm" c="orange.8" mt={2}>
                         {reason}
                     </Text>
                 )}
@@ -249,14 +248,14 @@ function TermColumn({
             <Stack gap={12}>
                 <Box>
                     <Group justify="space-between" align="baseline">
-                        <Text fz={18} fw={600}>
+                        <Text fz="lg" fw={600}>
                             {termTitle(term)}
                         </Text>
-                        <Text fz={14} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
+                        <Text fz="sm" fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
                             {term.totalCredits} / {term.creditLimit} h
                         </Text>
                     </Group>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         {term.academicYear}
                         {term.offeringsSource === "catalogue" && " · catalogue season"}
                     </Text>
@@ -270,7 +269,7 @@ function TermColumn({
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz={14} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
+                    <Text fz="sm" c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
@@ -332,7 +331,7 @@ function UnassignedPanel({
 }) {
     return (
         <Paper {...CARD}>
-            <Text fz={18} fw={600} mb={4}>
+            <Text fz="lg" fw={600} mb={4}>
                 Not assigned ({courses.length})
             </Text>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
@@ -603,9 +602,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     const readOnly = own || viewingSubmitted || (saved !== null && saved.status !== "draft");
     const plan = data?.plan;
     const student = data?.student;
-    const backTo = viewingSubmitted
-        ? { path: "/graduation-plans/submitted", label: "Submitted plans" }
-        : { path: "/graduation-plans", label: "Graduation plans" };
     const status = !plan
         ? null
         : readOnly
@@ -618,21 +614,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
     return (
         <Stack gap={24} ref={pageRef}>
-            {!own && (
-                <Box>
-                    <Button
-                        variant="subtle"
-                        color="brand"
-                        size="compact-md"
-                        leftSection={<IconChevronLeft size={18} />}
-                        onClick={() => navigate(backTo.path)}
-                        styles={{ root: { paddingLeft: 0 } }}
-                    >
-                        {backTo.label}
-                    </Button>
-                </Box>
-            )}
-
             <AppHeader
                 title="Graduation plan"
                 subtitle={
@@ -698,23 +679,23 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         <Group justify="space-between" gap={16} wrap="wrap">
                             <Group gap={28} wrap="wrap">
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Failed courses placed
                                     </Text>
-                                    <Text fz={18} fw={700}>
+                                    <Text fz="lg" fw={700}>
                                         {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
                                     </Text>
                                 </Box>
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Credit hours
                                     </Text>
-                                    <Text fz={18} fw={700}>
+                                    <Text fz="lg" fw={700}>
                                         {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Status
                                     </Text>
                                     <StatusBadge status={status} size="xl" mt={4} />
@@ -724,7 +705,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             {readOnly ? (
                                 <Group gap={10}>
                                     <IconLock size={18} color="var(--mantine-color-gray-6)" />
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
                                     </Text>
                                     {canDecide && (
@@ -751,7 +732,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                 </Group>
                             ) : (
                                 <Group gap={10}>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         {dirty
                                             ? "Unsaved changes"
                                             : saved
@@ -853,17 +834,17 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                       : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
                             }
                         >
-                            <Text fz={14} style={{ whiteSpace: "pre-wrap" }}>
+                            <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
                                 {review.note}
                             </Text>
                             {saved?.status === "accepted" && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     The student can complete the remaining graduation requirements
                                     within one year.
                                 </Text>
                             )}
                             {saved?.status === "draft" && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     Correct the plan and submit it again.
                                 </Text>
                             )}
@@ -904,12 +885,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             }
                         >
                             {exitExamRequest.responseNote ? (
-                                <Text fz={14}>Coordinator: {exitExamRequest.responseNote}</Text>
+                                <Text fz="sm">Coordinator: {exitExamRequest.responseNote}</Text>
                             ) : (
-                                <Text fz={14}>{exitExamRequest.justification}</Text>
+                                <Text fz="sm">{exitExamRequest.justification}</Text>
                             )}
                             {exitExamRequest.status === "rejected" && !readOnly && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     Place the course in a valid term before submitting the plan.
                                 </Text>
                             )}
@@ -922,15 +903,15 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             <Group justify="space-between" align="center" wrap="wrap" gap={12}>
                                 <Box>
                                     <Group gap={8}>
-                                        <Text fz={16} fw={600}>
+                                        <Text fz="md" fw={600}>
                                             {plan.exitExam.course.courseCode}
                                         </Text>
-                                        <Text fz={14} c="dimmed">
+                                        <Text fz="sm" c="dimmed">
                                             {plan.exitExam.course.creditHours} h ·{" "}
                                             {plan.exitExam.course.courseName}
                                         </Text>
                                     </Group>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Covered by an approved exit exam, so it needs no term.
                                         {plan.exitExam.responseNote
                                             ? ` Coordinator: ${plan.exitExam.responseNote}`
@@ -948,7 +929,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
-                                    <Text key={violation.message} fz={14}>
+                                    <Text key={violation.message} fz="sm">
                                         {violation.message}
                                     </Text>
                                 ))}
@@ -998,7 +979,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         The saved draft is removed, and the plan starts again with every failed
                         course unassigned.
                     </Text>
@@ -1023,7 +1004,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         The coordinator will review it. Once submitted it can no longer be changed
                         or deleted.
                     </Text>
@@ -1047,7 +1028,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         {deciding === "accept"
                             ? "Accepting confirms that the student can complete the remaining graduation requirements within one year."
                             : `The plan goes back to ${data?.advisor?.fullName ?? "its advisor"} as a private draft to correct and resubmit. It leaves your list until then.`}
@@ -1094,7 +1075,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         {exitExam?.eligibility.course?.courseCode} is the student's only remaining
                         failed course and cannot be repeated before graduation:{" "}
                         {exitExam?.eligibility.reason}

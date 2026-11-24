@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import {
     Alert,
     Badge,
@@ -13,7 +13,7 @@ import {
     Text,
     Textarea,
 } from "@mantine/core";
-import { IconArrowLeft, IconCheck, IconX } from "@tabler/icons-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import {
     decideExitExamRequest,
     getExitExamRequest,
@@ -23,19 +23,13 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDateTime } from "../utils/format.ts";
-import { LoadingState } from "../components/ui/PageStates.tsx";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 
 export function ExitExamRequestReviewPage() {
     const { requestId = "" } = useParams();
     const { user } = useAuth();
     const coordinator = user?.role === "Coordinator";
-    const navigate = useNavigate();
-    const location = useLocation();
-    const state = location.state as { returnTo?: string } | null;
-    const returnTo = state?.returnTo?.startsWith("/exit-exam-requests")
-        ? state.returnTo
-        : "/exit-exam-requests";
     const [data, setData] = useState<ExitExamRequest | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [loading, setLoading] = useState(true);
@@ -77,26 +71,11 @@ export function ExitExamRequestReviewPage() {
         );
     if (!data)
         return (
-            <Stack>
-                <Button variant="subtle" onClick={() => navigate(returnTo)}>
-                    Back
-                </Button>
-                <Alert color="red">{error ?? "Request not found."}</Alert>
-            </Stack>
+            <ErrorState message={error ?? "Request not found."} />
         );
 
     return (
         <Stack gap={20}>
-            <Box>
-                <Button
-                    variant="subtle"
-                    leftSection={<IconArrowLeft size={17} />}
-                    onClick={() => navigate(returnTo)}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Back to exit-exam requests
-                </Button>
-            </Box>
             <AppHeader
                 title={`${data.student.fullName} · exit-exam request`}
                 subtitle={`${data.student.studentId} · ${data.course.courseCode} · requested by ${data.advisor.fullName}`}
@@ -110,7 +89,7 @@ export function ExitExamRequestReviewPage() {
                 <Group justify="space-between" align="flex-start" wrap="wrap">
                     <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl">
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Status
                             </Text>
                             <Badge
@@ -126,7 +105,7 @@ export function ExitExamRequestReviewPage() {
                             </Badge>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Major / semester
                             </Text>
                             <Text fw={600}>
@@ -134,13 +113,13 @@ export function ExitExamRequestReviewPage() {
                             </Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 GPA
                             </Text>
                             <Text fw={600}>{data.student.gpa ?? "Not recorded"}</Text>
                         </Box>
                         <Box>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Requested
                             </Text>
                             <Text fw={600}>{formatDateTime(data.createdAt)}</Text>
@@ -169,22 +148,22 @@ export function ExitExamRequestReviewPage() {
             </Paper>
             <SimpleGrid cols={{ base: 1, md: 2 }}>
                 <Paper p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Failed course
                     </Text>
-                    <Text fz={18} fw={700}>
+                    <Text fz="lg" fw={700}>
                         {data.course.courseCode}
                     </Text>
                     <Text>
                         {data.course.courseName} · {data.course.creditHours} credit hours
                     </Text>
-                    <Text fz={13} c="dimmed" mt="md">
+                    <Text fz="xs" c="dimmed" mt="md">
                         Server-verified placement constraint
                     </Text>
                     <Text>{data.eligibilityReason}</Text>
                 </Paper>
                 <Paper p="lg" withBorder>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Advisor justification
                     </Text>
                     <Text mt={4}>{data.justification}</Text>
@@ -207,7 +186,7 @@ export function ExitExamRequestReviewPage() {
                 radius="lg"
             >
                 <Stack>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         {decision === "approved"
                             ? "Approval lets this course appear as an exit exam in the associated graduation plan."
                             : "Rejection means the course must be placed in a valid term before plan submission."}

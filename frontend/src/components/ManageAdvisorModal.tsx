@@ -80,7 +80,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
             title={adding ? "Add advisor" : "Remove advisor"}
         >
             <Stack gap="md">
-                <Text fz={14} c="dimmed">
+                <Text fz="sm" c="dimmed">
                     {adding
                         ? "Enter the advisor's GUC email to add them to the advising system."
                         : "Enter the advisor's GUC email to remove them from the advising system. Their previous actions are kept."}
@@ -121,13 +121,13 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                             borderRadius: 12,
                         }}
                     >
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Full name
                         </Text>
-                        <Text fw={600} fz={16}>
+                        <Text fw={600} fz="md">
                             {advisor.fullName}
                         </Text>
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {advisor.email}
                         </Text>
                         <Badge
@@ -143,7 +143,7 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                 )}
 
                 {hint && (
-                    <Text fz={13} c="orange">
+                    <Text fz="xs" c="orange">
                         {hint}
                     </Text>
                 )}

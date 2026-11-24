@@ -10,11 +10,11 @@ export function PersonCell({ name, detail }: { name: string; detail?: ReactNode 
                 {initials(name)}
             </Avatar>
             <Box miw={0}>
-                <Text fz={14} fw={600}>
+                <Text fz="sm" fw={600}>
                     {name}
                 </Text>
                 {detail && (
-                    <Text fz={13} c="dimmed" style={{ overflowWrap: "anywhere" }}>
+                    <Text fz="xs" c="dimmed" style={{ overflowWrap: "anywhere" }}>
                         {detail}
                     </Text>
                 )}

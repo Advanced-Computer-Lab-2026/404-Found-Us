@@ -21,7 +21,6 @@ import { getStudentSchedule, type WeeklySchedule } from "../api/schedules";
 import { type CourseOfferingSlot } from "../api/offerings";
 import { apiRequest } from "../api/client";
 import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { showError } from "../utils/feedback.ts";
@@ -148,7 +147,6 @@ export default function DraftSchedulePage() {
         <Container size="xl" py="xl">
             <LoadingOverlay visible={loading} />
             <Stack gap="lg">
-                <BackNavigation label="Student details" to={`/advising-students/${studentId}`} />
                 <Group justify="space-between">
                     <Title order={2}>Advising Draft Builder</Title>
                     <Group>

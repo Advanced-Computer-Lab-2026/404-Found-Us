@@ -76,7 +76,7 @@ export function SlotChangeRequestModal({
     return (
         <Modal opened={opened} onClose={handleClose} title="Request a slot change">
             <Stack gap={16}>
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     Your advisor reviews the request. The slot stays the same until they approve a
                     replacement.
                 </Text>

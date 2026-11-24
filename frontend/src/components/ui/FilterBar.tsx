@@ -48,7 +48,7 @@ export function FilterBar({
                 {children}
             </div>
             <Group justify="space-between" mt={12} gap={12}>
-                <Text component="div" fz={13} c="dimmed" aria-live="polite">
+                <Text component="div" fz="xs" c="dimmed" aria-live="polite">
                     {summary}
                 </Text>
                 <Group gap={8}>

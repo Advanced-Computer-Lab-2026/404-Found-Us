@@ -307,7 +307,7 @@ export function FinancialRecordsPage() {
                         key: "request",
                         header: "Request",
                         render: (record) => (
-                            <Text fz={14} ff="monospace" title={record.requestId}>
+                            <Text fz="sm" ff="monospace" title={record.requestId}>
                                 …{record.requestId.slice(-8)}
                             </Text>
                         ),
@@ -318,7 +318,7 @@ export function FinancialRecordsPage() {
                         align: "right",
                         nowrap: true,
                         render: (record) => (
-                            <Text fz={14} fw={600}>
+                            <Text fz="sm" fw={600}>
                                 {money(record.amountCents)}
                             </Text>
                         ),
@@ -333,10 +333,10 @@ export function FinancialRecordsPage() {
                         header: "Reference",
                         render: (record) => (
                             <>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {record.referenceKind}
                                 </Text>
-                                <Text fz={14} style={{ overflowWrap: "anywhere" }}>
+                                <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
                                     {record.reference}
                                 </Text>
                             </>

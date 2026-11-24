@@ -66,7 +66,7 @@ export function BachelorAccompanyingCourses({
     return (
         <Stack gap="lg">
             <div>
-                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8}>
+                <Text fz="xxs" fw={700} c="dimmed" tt="uppercase" mb={8}>
                     Bachelor-project semester
                 </Text>
                 <Title order={3}>Choose accompanying courses</Title>

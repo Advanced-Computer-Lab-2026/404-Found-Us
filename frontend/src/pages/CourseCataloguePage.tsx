@@ -366,7 +366,7 @@ export function CourseCataloguePage() {
                         header: "Code",
                         nowrap: true,
                         render: (course) => (
-                            <Text fz={14} fw={600}>
+                            <Text fz="sm" fw={600}>
                                 {course.courseCode}
                             </Text>
                         ),
@@ -378,10 +378,10 @@ export function CourseCataloguePage() {
                         nowrap: true,
                         render: (course) => (
                             <Group gap={6} wrap="nowrap">
-                                <Text fw={600} fz={14}>
+                                <Text fw={600} fz="sm">
                                     {course.creditHours}
                                 </Text>
-                                <Text c="dimmed" fz={13}>
+                                <Text c="dimmed" fz="xs">
                                     ({course.lectureHours ?? 0}L · {course.tutorialHours ?? 0}T ·{" "}
                                     {course.labHours ?? 0}Lab)
                                 </Text>

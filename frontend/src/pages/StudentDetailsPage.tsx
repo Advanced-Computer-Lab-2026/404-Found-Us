@@ -20,11 +20,9 @@ import {
     IconSchool,
     IconCalendar,
     IconChecklist,
-    IconAlertCircle,
     IconHistory,
     IconFileText,
 } from "@tabler/icons-react";
-import { BackNavigation } from "../components/BackNavigation.tsx";
 import { AdvisorHistoryCard } from "../components/AdvisorHistoryCard.tsx";
 import { ExtraHoursHistory } from "../components/ExtraHoursHistory.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
@@ -33,7 +31,7 @@ import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx
 import { NormalBachelorAssignment } from "../components/NormalBachelorAssignment.tsx";
 import { CoordinatorStudentDetails } from "../components/CoordinatorStudentDetails.tsx";
 import { initials, formatDateTime } from "../utils/format.ts";
-import { LoadingState } from "../components/ui/PageStates.tsx";
+import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 import { showSuccess, showError } from "../utils/feedback.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { errorMessage } from "../utils/errors.ts";
@@ -48,12 +46,12 @@ function InfoField({
 }) {
     return (
         <Box>
-            <Text fz={12} c="dimmed" fw={500} mb={4}>
+            <Text fz="xs" c="dimmed" fw={500} mb={4}>
                 {label}
             </Text>
             <Flex align="center" gap={8}>
                 {Icon && <Icon size={16} color="var(--mantine-color-dimmed)" />}
-                <Text fz={14} fw={600}>
+                <Text fz="sm" fw={600}>
                     {value || "-"}
                 </Text>
             </Flex>
@@ -71,10 +69,7 @@ export function StudentDetailsPage() {
     const [updating, setUpdating] = useState(false);
     const [confirmOpened, setConfirmOpened] = useState(false);
 
-    // Advisors reach this page from their advising-students list.
     const isAdvisor = currentUser?.role === "Advisor";
-    const backTo = isAdvisor ? "/advising-students" : "/students";
-    const backLabel = isAdvisor ? "Back to Advising Students" : "Back to Directory";
 
     useEffect(() => {
         async function loadStudent() {
@@ -130,13 +125,7 @@ export function StudentDetailsPage() {
 
     if (error || !student) {
         return (
-            <Stack align="center" justify="center" h="calc(100vh - 100px)">
-                <IconAlertCircle size={48} color="red" />
-                <Text fz="lg" fw={600}>
-                    {error || "Student not found"}
-                </Text>
-                <BackNavigation label={backLabel} to={backTo} />
-            </Stack>
+            <ErrorState message={error || "Student not found"} />
         );
     }
 
@@ -149,8 +138,6 @@ export function StudentDetailsPage() {
 
     return (
         <Stack gap={24}>
-            <BackNavigation label={backLabel} to={backTo} />
-
             {isAdvising && (
                 <Flex justify="space-between" align="flex-start" gap="md" wrap="wrap">
                     <Group gap="sm">
@@ -299,7 +286,7 @@ export function StudentDetailsPage() {
                                 </Grid.Col>
                                 <Grid.Col span={6}>
                                     <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                        <Text fz="xs" c="dimmed" fw={500} mb={4}>
                                             Workflow Status
                                         </Text>
                                         <Flex align="center" gap={8}>
@@ -311,7 +298,7 @@ export function StudentDetailsPage() {
                                 </Grid.Col>
                                 <Grid.Col span={6}>
                                     <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                        <Text fz="xs" c="dimmed" fw={500} mb={4}>
                                             Account Status
                                         </Text>
                                         <Flex align="center" gap={8}>
@@ -354,7 +341,7 @@ export function StudentDetailsPage() {
                                 </Title>
                                 <Flex align="center" justify="space-between">
                                     <Box>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                        <Text fz="xs" c="dimmed" fw={500} mb={4}>
                                             Current Status
                                         </Text>
                                         <Badge
@@ -442,7 +429,7 @@ export function StudentDetailsPage() {
                                     Pending Requests
                                 </Title>
                                 {pendingRequests.length === 0 ? (
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         No pending requests
                                     </Text>
                                 ) : (
@@ -461,7 +448,7 @@ export function StudentDetailsPage() {
                                             </Flex>
                                         ))}
                                         {student.blockingStep && (
-                                            <Text fz={13} c="dimmed" mt={4}>
+                                            <Text fz="xs" c="dimmed" mt={4}>
                                                 {student.blockingStep}
                                             </Text>
                                         )}
@@ -481,13 +468,13 @@ export function StudentDetailsPage() {
                                 </Title>
                                 <Grid>
                                     <Grid.Col span={6}>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                        <Text fz="xs" c="dimmed" fw={500} mb={4}>
                                             Approval status
                                         </Text>
                                         <StatusBadge status={student.extraHours.approval} />
                                     </Grid.Col>
                                     <Grid.Col span={6}>
-                                        <Text fz={12} c="dimmed" fw={500} mb={4}>
+                                        <Text fz="xs" c="dimmed" fw={500} mb={4}>
                                             Settlement status
                                         </Text>
                                         <StatusBadge status={student.extraHours.settlement} />

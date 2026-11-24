@@ -1,5 +1,5 @@
 import { useEffect, useState, type CSSProperties } from "react";
-import { useNavigate } from "react-router";
+import { useLocation, useNavigate } from "react-router";
 import {
     ActionIcon,
     Avatar,
@@ -27,8 +27,23 @@ import {
     type PaletteId,
 } from "../context/ThemePreferencesContext.tsx";
 import { initials } from "../utils/format.ts";
+import { recordVisit } from "../utils/pageHistory.ts";
 
-export function AppHeader({ title, subtitle }: { title: string; subtitle: string }) {
+export function AppHeader({
+    title,
+    subtitle,
+    pageName = title,
+}: {
+    title: string;
+    subtitle: string;
+    /** What Back calls this page on the next one, when the title is not enough. */
+    pageName?: string;
+}) {
+    const { key, pathname, search } = useLocation();
+    useEffect(() => {
+        recordVisit(pageName, pathname + search);
+    }, [pageName, key, pathname, search]);
+
     const { user, logout } = useAuth();
     const navigate = useNavigate();
     const [hasUnread, setHasUnread] = useState(false);
@@ -58,7 +73,7 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle: string
             <Box style={{ flex: 1, minWidth: 0 }}>
                 <Text
                     component="h1"
-                    fz={{ base: 20, sm: 24 }}
+                    fz="xxl"
                     fw={700}
                     lh={1.25}
                     style={{
@@ -68,7 +83,7 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle: string
                     {title}
                 </Text>
                 {subtitle && (
-                    <Text fz={13} c="dimmed" lh={1.45} truncate>
+                    <Text fz="xs" c="dimmed" lh={1.45} truncate>
                         {subtitle}
                     </Text>
                 )}
@@ -175,10 +190,10 @@ export function AppHeader({ title, subtitle }: { title: string; subtitle: string
                                 {initials(user.fullName)}
                             </Avatar>
                             <Box>
-                                <Text fz={13} fw={500} lh={1.3}>
+                                <Text fz="xs" fw={500} lh={1.3}>
                                     {user.fullName}
                                 </Text>
-                                <Text fz={12} c="dimmed" lh={1.35}>
+                                <Text fz="xs" c="dimmed" lh={1.35}>
                                     {user.role}
                                 </Text>
                             </Box>

@@ -55,7 +55,7 @@ export function ScheduleRecommendations({
                 <BoxHeader />
                 {error && <Alert color="red">{error}</Alert>}
                 {courses && courses.length === 0 && (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         No failed or untaken core courses are left for this student.
                     </Text>
                 )}
@@ -102,7 +102,7 @@ export function ScheduleRecommendations({
                                         {course.priority === "failed" ? "Failed" : "Not taken"}
                                     </Badge>
                                 </Group>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {note}
                                 </Text>
                             </Stack>
@@ -131,7 +131,7 @@ function BoxHeader() {
     return (
         <Stack gap={4}>
             <Text fw={600}>Recommended courses</Text>
-            <Text fz={13} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 Failed and untaken core courses for this student. Add the ones you want. A missing
                 prerequisite or a time clash is flagged and does not block the change.
             </Text>

@@ -16,7 +16,7 @@ export function WorkflowStatus({
             {blockingStep && (
                 <Group gap={4} mt={4} wrap="nowrap" c="red.8">
                     <IconAlertCircle size={14} style={{ flexShrink: 0 }} aria-hidden />
-                    <Text fz={13}>{blockingStep}</Text>
+                    <Text fz="xs">{blockingStep}</Text>
                 </Group>
             )}
         </>

@@ -101,9 +101,6 @@ export function ExtraHoursRequestPage() {
                 title="Request extra hours"
                 subtitle="Request approval for extra hours or courses accompanying the bachelor project"
             />
-            <Button component={Link} to={schedulePath} variant="subtle" w="fit-content">
-                Back to course selection
-            </Button>
             {!user || !["Advisor","Coordinator"].includes(user.role) ? (
                 <NoAccess text="Only the assigned advisor can request extra hours." />
             ) : (
@@ -150,7 +147,7 @@ export function ExtraHoursRequestPage() {
                                         Maximum: <b>{options.maximum} h</b>
                                     </Text>
                                 </Group>
-                                <Text fz={13} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {options.bachelorProject ? "Bachelor project: up to two core courses and two specified humanities. All accompanying hours require approval and settlement; maximum 34 total hours." : options.graduatingWithinYear
                                         ? "Curriculum projection: remaining courses fit within one year, based on prerequisites and offering seasons. Maximum 34 hours."
                                         : "Graduation within one year is not established by the curriculum projection. The limit is the standard allowance plus 3 hours, capped at 34."}
@@ -194,7 +191,7 @@ export function ExtraHoursRequestPage() {
                                                         {line.courseCode} · {line.creditHours}{" "}
                                                         course hours
                                                     </Text>
-                                                    <Text fz={14}>
+                                                    <Text fz="sm">
                                                         {!options.bachelorProject && <>{line.creditHours - line.extra} h within allowance + </>}
                                                         {line.extra} {options.bachelorProject ? "chargeable" : "extra"} h × EGP{" "}
                                                         {line.rate} = EGP {line.cost}
@@ -208,7 +205,7 @@ export function ExtraHoursRequestPage() {
                                                 {extraHours} · EGP {cost}
                                             </Text>
                                         )}
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="xs" c="dimmed">
                                             {options.bachelorProject ? "All accompanying course hours are charged." : "Only hours above the standard allowance are charged."}{" "}
                                             Submitting sends a request to the coordinator; it does
                                             not add the course or take payment.

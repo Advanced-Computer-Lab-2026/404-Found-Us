@@ -114,7 +114,7 @@ export function BachelorProjectCard({
                 <Stack gap="md">
                     <Group justify="space-between" align="flex-start" gap="sm">
                         <div style={{ flex: 1, minWidth: 220 }}>
-                            <Text size="xs" c="dimmed" fw={700} tt="uppercase">
+                            <Text fz="xxs" c="dimmed" fw={700} tt="uppercase">
                                 Semester plan
                             </Text>
                             <Title order={3} mt={5}>

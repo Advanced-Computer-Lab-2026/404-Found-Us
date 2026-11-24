@@ -12,6 +12,7 @@ import {
     Text,
     ActionIcon,
     Tooltip,
+    Group,
 } from "@mantine/core";
 import { IconArrowsLeftRight, IconCalendarOff, IconLock } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
@@ -40,6 +41,8 @@ import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
+import { NextClassCard } from "./schedule/NextClassCard.tsx";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
 
 const TABS = ["schedule", "courses", "requests", "preferences"] as const;
 type TabValue = (typeof TABS)[number];
@@ -96,7 +99,7 @@ function ProgressSteps({ step }: { step: number }) {
                             }}
                         />
                         <Text
-                            fz={13}
+                            fz="xs"
                             fw={number === step ? 700 : 400}
                             c={reached ? undefined : "dimmed"}
                         >
@@ -324,60 +327,69 @@ export function AdvisingStudentSchedule() {
     }
 
     return (
-        <Stack gap={24}>
-            <Paper p={28} className="print-hidden">
-                <Stack gap={22}>
-                    <Flex justify="space-between" align="center" gap={20} wrap="wrap">
-                        <Box>
-                            <Text fz={18} fw={600}>
-                                {title}
-                            </Text>
-                            <Text fz={14} c="dimmed" mt={4}>
-                                {subtitle}
-                            </Text>
-                        </Box>
+        <Stack gap={16}>
+            {phase === "processed" && schedule && !schedule.projectOnly ? (
+                // Every step is done, so the next class takes the progress card's place.
+                <NextClassCard
+                    schedule={schedule}
+                    aside={
+                        <StatusBadge status="Processed" label="Your schedule is final" size="lg" />
+                    }
+                />
+            ) : (
+                <Paper px={20} py={10} className="print-hidden">
+                    <Stack gap={10}>
+                        <Flex justify="space-between" align="center" gap={20} wrap="wrap">
+                            <Group gap={12} align="baseline" flex={1}>
+                                <Text fz="md" fw={600}>
+                                    {title}
+                                </Text>
+                                <Text fz="sm" c="dimmed">
+                                    {subtitle}
+                                </Text>
+                            </Group>
 
-                        {canRespond && (
-                            <Button
-                                size="md"
-                                leftSection={<IconArrowsLeftRight size={16} />}
-                                onClick={() => openSlotChange(null)}
-                            >
-                                Request slot change
-                            </Button>
+                            {canRespond && (
+                                <Button
+                                    leftSection={<IconArrowsLeftRight size={16} />}
+                                    onClick={() => openSlotChange(null)}
+                                >
+                                    Request slot change
+                                </Button>
+                            )}
+                        </Flex>
+
+                        <ProgressSteps step={step} />
+
+                        {reviewClosed && deadline && (
+                            <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
+                                Slot-change requests closed on {formatDateTime(deadline)}.
+                            </Alert>
                         )}
-                    </Flex>
 
-                    <ProgressSteps step={step} />
-
-                    {reviewClosed && deadline && (
-                        <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
-                            Slot-change requests closed on {formatDateTime(deadline)}.
-                        </Alert>
-                    )}
-
-                    {(schedule?.revisionComments?.length ?? 0) > 0 && phase !== "processed" && (
-                        <Box>
-                            <Text fz={13} fw={600} c="dimmed" mb={6}>
-                                Your earlier comments
-                            </Text>
-                            <Stack gap={6}>
-                                {schedule!.revisionComments.map((item) => (
-                                    <Text key={`${item.createdAt}-${item.body}`} fz={14}>
-                                        “{item.body}”{" "}
-                                        <Text component="span" fz={12} c="dimmed">
-                                            · {formatDate(item.createdAt)}
+                        {(schedule?.revisionComments?.length ?? 0) > 0 && phase !== "processed" && (
+                            <Box>
+                                <Text fz="xs" fw={600} c="dimmed" mb={6}>
+                                    Your earlier comments
+                                </Text>
+                                <Stack gap={6}>
+                                    {schedule!.revisionComments.map((item) => (
+                                        <Text key={`${item.createdAt}-${item.body}`} fz="sm">
+                                            “{item.body}”{" "}
+                                            <Text component="span" fz="xs" c="dimmed">
+                                                · {formatDate(item.createdAt)}
+                                            </Text>
                                         </Text>
-                                    </Text>
-                                ))}
-                            </Stack>
-                        </Box>
-                    )}
-                </Stack>
-            </Paper>
+                                    ))}
+                                </Stack>
+                            </Box>
+                        )}
+                    </Stack>
+                </Paper>
+            )}
 
             <Tabs value={tab} onChange={selectTab} variant="pills" radius="xl" keepMounted={false}>
-                <Tabs.List className="print-hidden" mb={20}>
+                <Tabs.List className="print-hidden" mb={12}>
                     <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
                     <Tabs.Tab value="courses">Courses</Tabs.Tab>
                     <Tabs.Tab
@@ -436,7 +448,7 @@ export function AdvisingStudentSchedule() {
                                 >
                                     <Flex align="center" gap={10}>
                                         <IconArrowsLeftRight size={18} />
-                                        <Text fz={14} fw={600}>
+                                        <Text fz="sm" fw={600}>
                                             Click the lecture, tutorial or lab you want to change
                                         </Text>
                                     </Flex>
@@ -457,7 +469,7 @@ export function AdvisingStudentSchedule() {
                                 direction={{ base: "column", lg: "row" }}
                             >
                                 <Box id="printable-schedule" style={{ flex: 1, minWidth: 0 }}>
-                                    <Paper p={24}>
+                                    <Paper px={20} py={14}>
                                         <WeeklyScheduleCalendar
                                             schedule={schedule}
                                             headerActions={
@@ -502,7 +514,7 @@ export function AdvisingStudentSchedule() {
                             <Stack align="center" gap={10}>
                                 <IconCalendarOff size={30} color="var(--mantine-color-gray-5)" />
                                 <Text fw={600}>Your schedule isn't available yet</Text>
-                                <Text fz={14} c="dimmed" ta="center" maw={440}>
+                                <Text fz="sm" c="dimmed" ta="center" maw={440}>
                                     {unavailable ??
                                         "Your advisor is working on it. Meanwhile, make sure your preferences are up to date."}
                                 </Text>

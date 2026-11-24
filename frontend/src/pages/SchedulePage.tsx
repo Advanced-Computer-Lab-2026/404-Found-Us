@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 
-import { Link, useNavigate, useParams, useSearchParams } from "react-router";
+import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import {listAdvisingScheduleStudents,} from "../api/advisingSchedules.ts";
 import {
@@ -18,7 +18,7 @@ import {
     Textarea,
 } from "@mantine/core";
 
-import { IconArrowLeft, IconArrowsLeftRight, IconCalendarOff } from "@tabler/icons-react";
+import { IconArrowsLeftRight, IconCalendarOff } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -68,8 +68,9 @@ import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime } from "../utils/format.ts";
+import { formatDateTime, daysUntil, formatDate } from "../utils/format.ts";
 import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
+import { NextClassCard } from "../components/schedule/NextClassCard.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
@@ -119,7 +120,7 @@ function ProcessScheduleAction({
                 <Stack gap={12}>
                     <Box>
                         <Text fw={600}>Process this schedule</Text>
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Processing finalizes the schedule. The student can view and download
                             it, but cannot submit pre-processing slot-change requests.
                         </Text>
@@ -142,7 +143,7 @@ function ProcessScheduleAction({
                 size="sm"
             >
                 <Stack gap={16}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         This finalizes the schedule. Any pending slot-change request or unresolved
                         approval/payment choice must be resolved before processing.
                     </Text>
@@ -237,7 +238,7 @@ function ReopenScheduleAction({
                 <Stack gap={12}>
                     <Box>
                         <Text fw={600}>Reopen this schedule</Text>
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Reopening returns it to a hidden draft. The student will not see it
                             again until it is completed, validated, and marked Ready for Student
                             Review.
@@ -265,7 +266,7 @@ function ReopenScheduleAction({
                 size="sm"
             >
                 <Stack gap={16}>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         The schedule will return to Draft and be hidden from the student until it
                         is ready for review again.
                     </Text>
@@ -323,11 +324,11 @@ function CreditHoursCard() {
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
         >
             <Group justify="space-between" align="center" wrap="nowrap">
-                <Text fz={18} fw={600}>
+                <Text fz="lg" fw={600}>
                     Credit hours
                 </Text>
 
-                <Text fz={13} c="dark">
+                <Text fz="xs" c="dark">
                     <Text component="span" fw={700} inherit>
                         {PLACEHOLDER_USED_HOURS}
                     </Text>{" "}
@@ -347,8 +348,11 @@ function ScheduleResult({
     showPreferences = false,
     showMandatoryCourses = false,
     canCreate = false,
+    aside,
 }: {
     studentId?: string;
+    /** Beside the next class, on the student's own schedule. */
+    aside?: ReactNode;
     showPreferences?: boolean;
     showMandatoryCourses?: boolean;
     canCreate?: boolean;
@@ -502,7 +506,7 @@ function ScheduleResult({
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
 
                         <Text fw={600}>Schedule unavailable</Text>
-                        <Text fz={14} c="dimmed" ta="center">
+                        <Text fz="sm" c="dimmed" ta="center">
                             {unavailable}
                         </Text>
 
@@ -537,7 +541,7 @@ function ScheduleResult({
             <Paper p={32}>
                 <Stack align="center" gap={8}>
                     <Text fw={600}>Change request sent</Text>
-                    <Text fz={14} c="dimmed" ta="center" maw={460}>
+                    <Text fz="sm" c="dimmed" ta="center" maw={460}>
                         {changeRequestSent}. Your advisor can see the comment and update the draft.
                         It stays hidden until they mark it ready for review again.
                     </Text>
@@ -585,7 +589,7 @@ function ScheduleResult({
                 <Alert color="orange" title="Prerequisite warning">
                     <Stack gap={2}>
                         {schedule.advisingWarnings?.map((warning) => (
-                            <Text key={warning} fz={13}>
+                            <Text key={warning} fz="xs">
                                 {warning}
                             </Text>
                         ))}
@@ -596,14 +600,14 @@ function ScheduleResult({
                 <Alert color="orange" title="Offering data needs attention">
                     <Stack gap={2}>
                         {schedule.offeringDataWarnings?.map((warning) => (
-                            <Text key={warning} fz={13}>
+                            <Text key={warning} fz="xs">
                                 {warning}
                             </Text>
                         ))}
                     </Stack>
                 </Alert>
             )}
-            <Paper p={24}>
+            <Paper px={20} py={14}>
                 <WeeklyScheduleCalendar
                     schedule={schedule}
                     headerActions={
@@ -640,7 +644,7 @@ function ScheduleResult({
     );
 
     const reviewBlock = (
-        <Stack gap={24} className="print-hidden">
+        <Stack gap={24} className="print-hidden hide-empty">
             {studentId &&
                 user?.role === "Advisor" &&
                 advisorAssignment?.key === `${studentId}:${user.id}` &&
@@ -656,8 +660,8 @@ function ScheduleResult({
                         <Text fw={600}>Requested changes</Text>
                         {schedule.revisionComments.map((comment) => (
                             <Box key={`${comment.createdAt}-${comment.body}`}>
-                                <Text fz={14}>{comment.body}</Text>
-                                <Text fz={12} c="dimmed">
+                                <Text fz="sm">{comment.body}</Text>
+                                <Text fz="xs" c="dimmed">
                                     {formatDateTime(comment.createdAt)}
                                 </Text>
                             </Box>
@@ -676,7 +680,7 @@ function ScheduleResult({
                     <Stack gap={12}>
                         <Box>
                             <Text fw={600}>Need a different slot?</Text>
-                            <Text fz={13} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Ask your advisor to change one lecture, tutorial or lab slot before
                                 the advising deadline.
                             </Text>
@@ -733,7 +737,10 @@ function ScheduleResult({
     );
 
     return (
-        <Stack gap={24}>
+        <Stack gap={16}>
+            {!studentId && schedule.status === "processed" && !schedule.projectOnly && (
+                <NextClassCard schedule={schedule} aside={aside} />
+            )}
             {showPreferencesPanel && studentId ? (
                 /*
                  * Draft + advisor/coordinator: 9/3 layout. The right column
@@ -945,7 +952,7 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                                     }
                                 />
                                 {student.schedulePhase === "draft" && !student.visibleToStudent && (
-                                    <Text fz={13} c="dimmed" mt={4}>
+                                    <Text fz="xs" c="dimmed" mt={4}>
                                         Hidden from student
                                     </Text>
                                 )}
@@ -959,10 +966,7 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                             managing &&
                             student.role === "Advising Student" &&
                             student.studentId ? (
-                                <AdvisingScheduleAction
-                                    studentId={student.studentId}
-                                    returnTo="/schedule"
-                                />
+                                <AdvisingScheduleAction studentId={student.studentId} inList />
                             ) : (
                                 <Button
                                     variant="light"
@@ -987,6 +991,7 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     const { user } = useAuth();
 
     const navigate = useNavigate();
+    const [swapDeadline, setSwapDeadline] = useState<string | null>(null);
     const [swapDeadlineOpen, setSwapDeadlineOpen] = useState(false);
     const [swapAvailabilityError, setSwapAvailabilityError] = useState<string | null>(null);
 
@@ -1003,7 +1008,9 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         let cancelled = false;
         getEligibleSwapGroups()
             .then((result) => {
-                if (!cancelled) setSwapDeadlineOpen(!result.swapDeadlinePassed);
+                if (cancelled) return;
+                setSwapDeadlineOpen(!result.swapDeadlinePassed);
+                setSwapDeadline(result.swapDeadline);
             })
             .catch((err: unknown) => {
                 if (cancelled) return;
@@ -1017,6 +1024,31 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         };
     }, [user?.role]);
 
+    const swapDays = daysUntil(swapDeadline);
+    const swapAside = swapDeadlineOpen ? (
+        <Group gap={16}>
+            {swapDeadline && (
+                <Box>
+                    <Text fz="xs" c="dimmed">
+                        Swaps close
+                    </Text>
+                    <Text fz="sm" fw={600}>
+                        {formatDate(swapDeadline)}
+                        {swapDays !== null &&
+                            swapDays >= 0 &&
+                            ` · ${swapDays === 0 ? "today" : `${swapDays} day${swapDays === 1 ? "" : "s"} left`}`}
+                    </Text>
+                </Box>
+            )}
+            <Button
+                leftSection={<IconArrowsLeftRight size={16} />}
+                onClick={() => navigate("/swap-schedule")}
+            >
+                Request schedule swap
+            </Button>
+        </Group>
+    ) : undefined;
+
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
     const canViewMandatoryCourses =
@@ -1024,7 +1056,13 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const canCreateSchedule = canViewMandatoryCourses;
 
-    const title = slotSelection ? "Choose schedule slots" : staff ? "Schedules" : "My schedule";
+    const title = slotSelection
+        ? "Choose schedule slots"
+        : !staff
+          ? "My schedule"
+          : selectedId
+            ? "Student's schedule"
+            : "Schedules";
 
     const isAdvisingStudent = user?.role === "Advising Student";
 
@@ -1036,56 +1074,27 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
               : "Weekly schedules for advising students"
           : isAdvisingStudent
             ? "Your advising schedule, slot changes and preferences"
-            : "Your semester schedule, project arrangements, and registered courses";
+            : "Your next class and your week";
+
+    // An advisor's schedules are in the Advising students list.
+    if (user?.role === "Advisor" && !selectedId) {
+        return <Navigate to="/advising-students" replace />;
+    }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
+        <Stack gap={selectedId || !staff ? 16 : 24} style={{ flex: 1 }}>
             <AppHeader title={title} subtitle={subtitle} />
 
-            {swapDeadlineOpen && !staff && user?.role === "Normal Student" && (
-                <Group justify="flex-end" className="print-hidden">
-                    <Button
-                        leftSection={<IconArrowsLeftRight size={16} />}
-                        onClick={() => navigate("/swap-schedule")}
-                    >
-                        Request schedule swap
-                    </Button>
-                </Group>
-            )}
             {swapAvailabilityError && !staff && user?.role === "Normal Student" && (
                 <Alert color="red" className="print-hidden">
                     Could not check the schedule swap deadline: {swapAvailabilityError}
                 </Alert>
             )}
 
-            {staff && selectedId && (
-                <Button
-                    variant="subtle"
-                    color="gray"
-                    leftSection={<IconArrowLeft size={16} />}
-                    w="fit-content"
-                    onClick={() => {
-                        if (routeStudentId) {
-                            navigate(
-                                `/advising-students/${encodeURIComponent(routeStudentId)}${slotSelection ? `/advising-schedule/courses${params.get("termId") ? `?termId=${encodeURIComponent(params.get("termId")!)}` : ""}` : ""}`,
-                            );
-                        } else {
-                            setParams({});
-                        }
-                    }}
-                >
-                    {slotSelection
-                        ? "Back to courses"
-                        : routeStudentId
-                          ? "Back to student"
-                          : "Back to students"}
-                </Button>
-            )}
-
             {isAdvisingStudent ? (
                 <AdvisingStudentSchedule />
             ) : (
-                !staff && <ScheduleResult />
+                !staff && <ScheduleResult aside={swapAside} />
             )}
 
             {staff && selectedId && (

@@ -36,13 +36,13 @@ function BalanceCard({ balance, currency }: { balance: number; currency: string 
                     <IconWallet size={22} color="var(--mantine-color-brand-6)" />
                 </Box>
                 <Box>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Wallet balance
                     </Text>
-                    <Text fz={24} fw={700} lh={1.2}>
+                    <Text fz="xxl" fw={700} lh={1.2}>
                         {formatMoney(balance, currency)}
                     </Text>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Refunds are credited here and can pay for extra hours.
                     </Text>
                 </Box>
@@ -203,7 +203,7 @@ export function WalletPage() {
             {!allowed && (
                 <Paper p={32}>
                     <Text fw={600}>Student wallet access required</Text>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         Extra-hours payments are available for advising students and normal students
                         with bachelor-course charges.
                     </Text>
@@ -214,10 +214,10 @@ export function WalletPage() {
                 <Paper p={48}>
                     <Stack align="center" gap={8}>
                         <IconWallet size={32} color="var(--mantine-color-gray-5)" />
-                        <Text fw={600} fz={16}>
+                        <Text fw={600} fz="md">
                             Nothing to pay
                         </Text>
-                        <Text fz={14} c="dimmed" ta="center" maw={460}>
+                        <Text fz="sm" c="dimmed" ta="center" maw={460}>
                             You have no charges. If bachelor accompanying courses are requested for
                             you, their cost, your payment options and your wallet appear here.
                         </Text>

@@ -42,7 +42,7 @@ export function UnsavedChangesGuard({
             size="sm"
         >
             <Stack gap={16}>
-                <Text fz={14}>Your unsaved {what} will be lost if you leave now.</Text>
+                <Text fz="sm">Your unsaved {what} will be lost if you leave now.</Text>
                 <Group justify="flex-end" gap={8}>
                     <Button variant="default" onClick={() => blocker.reset?.()}>
                         Keep editing

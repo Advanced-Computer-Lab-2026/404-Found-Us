@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useNavigate, useParams } from "react-router";
 import { Alert, Badge, Box, Button, Flex, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconChevronLeft, IconFileText } from "@tabler/icons-react";
+import { IconAlertCircle, IconFileText } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -76,20 +76,6 @@ export function AcademicHistoryPage() {
         };
     }, [resolvedStudentId]);
 
-    function handleBack() {
-        if (user?.role === "Advisor" && resolvedStudentId) {
-            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}`);
-            return;
-        }
-
-        if (user?.role === "Coordinator") {
-            navigate("/advising-history");
-            return;
-        }
-
-        navigate("/profile");
-    }
-
     // Req 55: open this student's transcript
     function handleViewTranscript() {
         if (isStaffView && resolvedStudentId) {
@@ -100,40 +86,12 @@ export function AcademicHistoryPage() {
         navigate("/transcript");
     }
 
-    function backLabel() {
-        if (user?.role === "Advisor") {
-            return "Student details";
-        }
-
-        if (user?.role === "Coordinator") {
-            return "Advising history";
-        }
-
-        return "My profile";
-    }
-
     return (
         <Stack gap={20}>
-            <Stack gap={8} align="flex-start">
-                {/* Students open this page from the sidebar; staff come from a student's details. */}
-                {isStaffView && (
-                    <Button
-                        variant="subtle"
-                        color="brand"
-                        size="compact-md"
-                        leftSection={<IconChevronLeft size={18} />}
-                        onClick={handleBack}
-                        styles={{ root: { paddingLeft: 0 } }}
-                    >
-                        {backLabel()}
-                    </Button>
-                )}
-
-                <AppHeader
-                    title="Academic history"
-                    subtitle="Completed, current, and remaining curriculum courses"
-                />
-            </Stack>
+            <AppHeader
+                title="Academic history"
+                subtitle="Completed, current, and remaining curriculum courses"
+            />
 
             {loading && (
                 <LoadingState variant="list" />
@@ -174,10 +132,10 @@ function SummaryCard({
         <Paper p="16px 22px">
             <Flex align="center" gap={24} wrap="wrap">
                 <Box miw={200}>
-                    <Text fw={600} fz={18}>
+                    <Text fw={600} fz="lg">
                         {history.fullName}
                     </Text>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {history.studentId} · {history.major}
                     </Text>
                 </Box>
@@ -212,10 +170,10 @@ function SummaryCard({
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={12} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 {label}
             </Text>
-            <Text fz={14} fw={700}>
+            <Text fz="sm" fw={700}>
                 {children}
             </Text>
         </Box>
@@ -349,7 +307,7 @@ function CourseTable({
 }) {
     if (rows.length === 0) {
         return (
-            <Text fz={14} c="dimmed" py={20}>
+            <Text fz="sm" c="dimmed" py={20}>
                 {empty}
             </Text>
         );
@@ -363,10 +321,8 @@ function CourseTable({
                         {columns.map((column) => (
                             <Table.Th
                                 key={column}
-                                fz={12}
+                                fz="xxs"
                                 c="dimmed"
-                                tt="uppercase"
-                                style={{ letterSpacing: 0.3 }}
                             >
                                 {column}
                             </Table.Th>
@@ -379,7 +335,7 @@ function CourseTable({
                             {cells.map((cell, cellIndex) => (
                                 <Table.Td
                                     key={cellIndex}
-                                    fz={14}
+                                    fz="sm"
                                     fw={cellIndex === 0 ? 700 : undefined}
                                     c={
                                         cellIndex >= 2 && typeof cell !== "object"

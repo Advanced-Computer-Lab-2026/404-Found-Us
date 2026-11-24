@@ -46,7 +46,7 @@ export function DailyBoostCard({
                     <ThemeIcon variant="light" color="brand" size={40} radius="md">
                         <IconBulb size={20} />
                     </ThemeIcon>
-                    <Text component="h2" fw={650} fz={18}>
+                    <Text component="h2" fw={650} fz="lg">
                         Daily boost
                     </Text>
                 </Group>
@@ -64,7 +64,7 @@ export function DailyBoostCard({
             <Box aria-live="polite" className="daily-boost-message">
                 <Group gap={6}>
                     <IconSparkles size={16} />
-                    <Text fw={700} fz={16}>
+                    <Text fw={700} fz="md">
                         {message.title}
                     </Text>
                 </Group>

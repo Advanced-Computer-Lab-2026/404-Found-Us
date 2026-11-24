@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useNavigate } from "react-router";
 
-import { Select, Stack, SegmentedControl } from "@mantine/core";
+import { Select, Stack, SegmentedControl, Box } from "@mantine/core";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 
@@ -23,6 +23,8 @@ import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { WorkflowStatus } from "../components/ui/WorkflowStatus.tsx";
 import { formatRelative } from "../utils/format.ts";
+import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
+import { listAdvisingScheduleStudents } from "../api/advisingSchedules.ts";
 
 interface StudentRowData extends AdvisingStudent {
     major?: AdvisingStudentDetails["major"];
@@ -105,6 +107,13 @@ export function AdvisingStudentsPage() {
         { fallback: "Failed to load advising students." },
     );
 
+    // Each student's schedule this term, for the Schedule column. The list works
+    // without it: with no active term there are no schedules to open.
+    const { data: schedules } = useLoad(() => listAdvisingScheduleStudents());
+    const scheduleOf = new Map(
+        schedules?.students.map((student) => [student.studentId, student.schedule]),
+    );
+
     // Every advisor from the backend, so the Advisor list stays the same
     // even after the students are filtered down.
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
@@ -122,7 +131,7 @@ export function AdvisingStudentsPage() {
         <Stack gap={24}>
             <AppHeader
                 title="Advising students"
-                subtitle="View and manage students and their advising workflow"
+                subtitle="Open a student's details, or go straight to their schedule"
             />
 
             <FilterBar
@@ -201,7 +210,7 @@ export function AdvisingStudentsPage() {
                 noun="student"
                 pageSize={10}
                 resetKey={appliedKey}
-                minWidth={980}
+                minWidth={1120}
                 onRowClick={(student) =>
                     navigate(`/advising-students/${encodeURIComponent(student.studentId)}`)
                 }
@@ -260,6 +269,26 @@ export function AdvisingStudentsPage() {
                         header: "Updated",
                         nowrap: true,
                         render: (student) => formatRelative(student.lastUpdated),
+                    },
+                    {
+                        key: "schedule",
+                        header: "Schedule",
+                        render: (student) =>
+                            schedules && scheduleOf.has(student.studentId) ? (
+                                // The row opens the student; the button only their schedule.
+                                <Box onClick={(event) => event.stopPropagation()}>
+                                    <AdvisingScheduleAction
+                                        inList
+                                        studentId={student.studentId}
+                                        known={{
+                                            termId: schedules.term.id,
+                                            schedule: scheduleOf.get(student.studentId) ?? null,
+                                        }}
+                                    />
+                                </Box>
+                            ) : (
+                                "—"
+                            ),
                     },
                 ]}
             />

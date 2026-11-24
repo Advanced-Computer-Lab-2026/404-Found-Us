@@ -164,7 +164,7 @@ export function UserManagement() {
                 radius="lg"
             >
                 <Stack gap={16}>
-                    <Text fz={14}>
+                    <Text fz="sm">
                         {confirmTarget?.isActive
                             ? `Are you sure you want to deactivate ${confirmTarget.fullName} (${confirmTarget.email})? They will immediately be logged out and cannot sign in until reactivated.`
                             : `Are you sure you want to activate ${confirmTarget?.fullName} (${confirmTarget?.email})? They will regain access to the portal.`}

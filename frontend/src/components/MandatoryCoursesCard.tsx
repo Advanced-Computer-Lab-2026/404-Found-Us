@@ -83,7 +83,7 @@ interface MandatoryCoursesCardProps {
 function CourseName({ name }: { name: string }) {
     return (
         <Text
-            fz={13}
+            fz="xs"
             lh={1.4}
             c="dimmed"
             mt={2}
@@ -377,7 +377,7 @@ export function MandatoryCoursesCard({
                     style={{ background: "#edf4ff", color: "#416ba5", borderRadius: 8 }}
                 >
                     <IconCheck size={13} />
-                    <Text fz={13} fw={500} lh={1}>Added</Text>
+                    <Text fz="xs" fw={500} lh={1}>Added</Text>
                 </Group>
             );
         }
@@ -391,7 +391,7 @@ export function MandatoryCoursesCard({
                 w={layout === "table" ? 84 : undefined}
                 h={layout === "table" ? 26 : undefined}
                 px={layout === "table" ? 6 : undefined}
-                fz={13}
+                fz="xs"
                 fw={500}
                 style={layout === "table" ? { flexShrink: 0 } : undefined}
                 leftSection={
@@ -474,7 +474,7 @@ export function MandatoryCoursesCard({
                         radius="sm"
                         h={22}
                         px={6}
-                        fz={12}
+                        fz="xs"
                         fw={500}
                         leftSection={<IconClock size={11} aria-hidden="true" />}
                         rightSection={<IconChevronRight size={11} aria-hidden="true" />}
@@ -739,7 +739,7 @@ export function MandatoryCoursesCard({
                                     h={32}
                                     px={12}
                                     leftSection={<IconFlag size={14} aria-hidden="true" />}
-                                    fz={13}
+                                    fz="xs"
                                     fw={500}
                                     disabled={submittingRemoval || requestableCourses.length === 0}
                                     onClick={openRemovalModal}
@@ -781,9 +781,8 @@ export function MandatoryCoursesCard({
                                         style={{ tableLayout: "fixed", width: "100%", minWidth: 340 }}
                                         styles={{
                                             th: {
-                                                color: "#8894a8",
-                                                fontSize: 11,
-                                                textTransform: "uppercase",
+                                                color: "var(--mantine-color-gray-7)",
+                                                fontSize: "var(--mantine-font-size-xxs)",
                                                 background: "#f7f9fc",
                                             },
                                             td: { borderColor: "#edf0f5", overflowWrap: "anywhere", verticalAlign: "top" },

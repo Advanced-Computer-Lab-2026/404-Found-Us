@@ -39,6 +39,7 @@ import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
 import { showSuccess } from "../../utils/feedback.ts";
 import { LoadingState } from "../../components/ui/PageStates.tsx";
+import { finishForm } from "../../utils/pageHistory.ts";
 
 type Data = AdvisingScheduleDetails & { student: StudentDetails; termName: string };
 const id = (value: unknown) => String(value ?? "");
@@ -64,9 +65,7 @@ export function AdvisingSlotSelectionPage() {
     const [refresh, setRefresh] = useState(0);
     const [query, setQuery] = useState("");
     const requestedTermId = params.get("termId");
-    const termId = data?.schedule.termId ?? requestedTermId ?? "";
     const workflowBase = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule`;
-    const workflowQuery = termId ? `?termId=${encodeURIComponent(termId)}` : "";
     useEffect(() => {
         let cancelled = false;
         async function load() {
@@ -288,6 +287,8 @@ export function AdvisingSlotSelectionPage() {
                 "Sent for review",
                 `${data.student.fullName} can now review the schedule.`,
             );
+            // Back from the student's page does not reopen the finished steps.
+            finishForm(workflowBase);
             navigate(`/advising-students/${encodeURIComponent(data.student.studentId)}`);
         } catch (reason) {
             setMessage(
@@ -303,6 +304,7 @@ export function AdvisingSlotSelectionPage() {
         <Stack gap="md" style={{ maxWidth: "100%" }}>
             <AppHeader
                 title="Advising schedule"
+                pageName="Slot selection"
                 subtitle="Select courses and timetable sessions for the advising student"
             />
             {loading && !data ? (
@@ -332,12 +334,6 @@ export function AdvisingSlotSelectionPage() {
                                 >
                                     Try again
                                 </Button>
-                                <Button
-                                    variant="default"
-                                    onClick={() => navigate("/advising-students")}
-                                >
-                                    Back to students
-                                </Button>
                             </Group>
                         </Stack>
                     </Paper>
@@ -352,7 +348,6 @@ export function AdvisingSlotSelectionPage() {
                             semester={data.student.currentSemester}
                             termName={data.termName}
                             step={2}
-                            backTo={`${workflowBase}/courses${workflowQuery}`}
                         />
                         <Paper withBorder style={{ overflow: "hidden" }}>
                             <Box p="lg" style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}>
@@ -413,7 +408,7 @@ export function AdvisingSlotSelectionPage() {
                                             </Badge>
                                         </Group>
                                         <Text
-                                            size="12px"
+                                            size="xs"
                                             c="dimmed"
                                             mt={2}
                                         >
@@ -545,7 +540,7 @@ export function AdvisingSlotSelectionPage() {
                                                                         {course.courseName}
                                                                     </Text>
                                                                     <Text
-                                                                        size="10px"
+                                                                        size="xs"
                                                                         c="dimmed"
                                                                         mt={4}
                                                                     >

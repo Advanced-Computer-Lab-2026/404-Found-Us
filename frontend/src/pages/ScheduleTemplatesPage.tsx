@@ -524,7 +524,7 @@ export function ScheduleTemplatesPage() {
                                 key: "template",
                                 header: "Template",
                                 render: (t) => (
-                                    <Text fz={14} fw={600}>
+                                    <Text fz="sm" fw={600}>
                                         {t.major} – {t.studyGroup}
                                     </Text>
                                 ),
@@ -534,8 +534,8 @@ export function ScheduleTemplatesPage() {
                                 header: "Details",
                                 render: (t) => (
                                     <>
-                                        <Text fz={14}>Semester {t.semester}</Text>
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="sm">Semester {t.semester}</Text>
+                                        <Text fz="xs" c="dimmed">
                                             {termNameOf(t.term)}
                                         </Text>
                                     </>
@@ -618,7 +618,7 @@ export function ScheduleTemplatesPage() {
             >
                 <Stack gap={12}>
                     {editing && (
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Term, major, semester and study group identify this template and can't
                             be changed. You can add or remove courses below.
                         </Text>
@@ -691,7 +691,7 @@ export function ScheduleTemplatesPage() {
                         }
                     />
                     {formReady && eligibleOfferings.length === 0 && (
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             No more courses to add: none are published for this term, major,
                             semester and group (or they were all added already).
                         </Text>
@@ -721,7 +721,7 @@ export function ScheduleTemplatesPage() {
                                         >
                                             <Box>
                                                 <Group gap={8}>
-                                                    <Text fw={600} fz={14}>
+                                                    <Text fw={600} fz="sm">
                                                         {offering
                                                             ? courseLabel(offering)
                                                             : "Offering no longer exists"}
@@ -733,7 +733,7 @@ export function ScheduleTemplatesPage() {
                                                     )}
                                                 </Group>
                                                 {course && (
-                                                    <Text fz={12} c="dimmed">
+                                                    <Text fz="xs" c="dimmed">
                                                         {course.creditHours} credit hours ·{" "}
                                                         {course.courseType}
                                                     </Text>
@@ -757,7 +757,7 @@ export function ScheduleTemplatesPage() {
                                                 return (
                                                     <Text
                                                         key={id}
-                                                        fz={12}
+                                                        fz="xs"
                                                         c={
                                                             !slot || conflictSlotIds.has(id)
                                                                 ? "red"
@@ -778,7 +778,7 @@ export function ScheduleTemplatesPage() {
                                                     size={14}
                                                     color="var(--mantine-color-red-6)"
                                                 />
-                                                <Text fz={12} c="red">
+                                                <Text fz="xs" c="red">
                                                     Overlaps another slot on the same day
                                                 </Text>
                                             </Group>
@@ -826,7 +826,7 @@ export function ScheduleTemplatesPage() {
             >
                 <Stack gap={12}>
                     {assignTemplate && (
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {assignTemplate.major} – {assignTemplate.studyGroup} · Semester{" "}
                             {assignTemplate.semester} · {termNameOf(assignTemplate.term)}
                         </Text>

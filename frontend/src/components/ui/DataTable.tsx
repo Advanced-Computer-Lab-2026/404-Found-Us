@@ -144,7 +144,7 @@ export function DataTable<Row>({
             </Box>
             {(noun || footer.pages > 1) && (
                 <Group justify="space-between" gap={12} mt={12}>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {summary}
                     </Text>
                     {footer.pages > 1 && (

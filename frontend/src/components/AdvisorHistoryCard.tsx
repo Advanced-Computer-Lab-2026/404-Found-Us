@@ -16,7 +16,7 @@ export function AdvisorHistoryCard({ student }: AdvisorHistoryCardProps) {
             </Title>
 
             {history.length === 0 ? (
-                <Text fz={14} c="dimmed">
+                <Text fz="sm" c="dimmed">
                     No previous advisors
                 </Text>
             ) : (
@@ -30,15 +30,15 @@ export function AdvisorHistoryCard({ student }: AdvisorHistoryCardProps) {
                             gap="sm"
                         >
                             <Box>
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {entry.fullName}
                                 </Text>
-                                <Text fz={12} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {entry.email}
                                 </Text>
                             </Box>
                             <Flex align="center" gap="sm">
-                                <Text fz={12} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {formatDate(entry.assignedAt)} to{" "}
                                     {entry.unassignedAt
                                         ? formatDate(entry.unassignedAt)

@@ -156,7 +156,7 @@ function SwapDetailsModal({
                 <LoadingState variant="list" />
             )}
             {requests && requests.length === 0 && (
-                <Text c="dimmed" fz={14}>
+                <Text c="dimmed" fz="sm">
                     No swap requests.
                 </Text>
             )}
@@ -171,29 +171,29 @@ function SwapDetailsModal({
                             <Group justify="space-between" mb={6}>
                                 <Group gap={8}>
                                     <StatusBadge status={request.status} />
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {request.term ?? "Unknown term"}
                                     </Text>
                                 </Group>
-                                <Text fz={12} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {request.role}
                                 </Text>
                             </Group>
-                            <Text fz={14}>
+                            <Text fz="sm">
                                 Group <b>{request.fromGroup || "-"}</b> →{" "}
                                 {request.desiredGroups.length ? request.desiredGroups.join(", ") : "-"}
                             </Text>
-                            <Text fz={13} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {plural(request.courseCodes.length, "course")}: {request.courseCodes.join(", ")}
                             </Text>
                             {request.otherStudent && (
-                                <Text fz={13}>
+                                <Text fz="xs">
                                     {request.role === "Requested the swap" ? "Completed by" : "Requested by"}{" "}
                                     {request.otherStudent.fullName}
                                     {request.otherStudent.studentId ? ` (${request.otherStudent.studentId})` : ""}
                                 </Text>
                             )}
-                            <Text fz={12} c="dimmed" mt={4}>
+                            <Text fz="xs" c="dimmed" mt={4}>
                                 Submitted {formatDate(request.createdAt)}
                                 {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ""}
                                 {request.withdrawnAt ? ` · Withdrawn ${formatDate(request.withdrawnAt)}` : ""}
@@ -297,10 +297,10 @@ function CountCard(props: {
         >
             <Group justify="space-between" wrap="nowrap" gap={8}>
                 <Box miw={0}>
-                    <Text fz={13} fw={500} truncate>
+                    <Text fz="xs" fw={500} truncate>
                         {props.label}
                     </Text>
-                    <Text fz={12} c="dimmed" truncate>
+                    <Text fz="xs" c="dimmed" truncate>
                         {props.detail ?? plural(props.count, props.unit)}
                     </Text>
                 </Box>
@@ -344,10 +344,10 @@ function ActionQueueCard({
         <Card withBorder radius="md" p="sm" style={{ minWidth: 0 }}>
             <Group justify="space-between" align="flex-start" wrap="nowrap">
                 <Box miw={0}>
-                    <Text fz={13} fw={600} lineClamp={1}>
+                    <Text fz="xs" fw={600} lineClamp={1}>
                         {item.title}
                     </Text>
-                    <Text fz={12} c="dimmed" lineClamp={2} mt={2}>
+                    <Text fz="xs" c="dimmed" lineClamp={2} mt={2}>
                         {item.detail}
                     </Text>
                 </Box>
@@ -360,7 +360,7 @@ function ActionQueueCard({
                 </Badge>
             </Group>
             <Group justify="space-between" mt="sm" wrap="nowrap">
-                <Text fz={12} c={item.count ? "orange.8" : "dimmed"}>
+                <Text fz="xs" c={item.count ? "orange.8" : "dimmed"}>
                     {item.count === null
                         ? loading
                             ? "Loading count"
@@ -386,7 +386,7 @@ function ActionQueueCard({
 function Details({ title, children }: { title: string; children: ReactNode }) {
     return (
         <Box mt={12} p={12} style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={12} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
+            <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
                 {title}
             </Text>
             {children}
@@ -415,7 +415,7 @@ function StudentsTable({
 }) {
     return (
         <Table.ScrollContainer minWidth={720}>
-            <Table verticalSpacing={6} fz={13} highlightOnHover>
+            <Table verticalSpacing={6} fz="xs" highlightOnHover>
                 <Table.Thead>
                     <Table.Tr>
                         <Table.Th>Student</Table.Th>
@@ -439,10 +439,10 @@ function StudentsTable({
                                 onClick={() => onOpen(student.studentId)}
                             >
                                 <Table.Td>
-                                    <Text fz={13} fw={500}>
+                                    <Text fz="xs" fw={500}>
                                         {student.fullName}
                                     </Text>
-                                    <Text fz={12} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {student.studentId}
                                     </Text>
                                 </Table.Td>
@@ -489,7 +489,7 @@ function SlotChangesTable({
 }) {
     return (
         <Table.ScrollContainer minWidth={720}>
-            <Table verticalSpacing={6} fz={13} highlightOnHover>
+            <Table verticalSpacing={6} fz="xs" highlightOnHover>
                 <Table.Thead>
                     <Table.Tr>
                         <Table.Th>Student</Table.Th>
@@ -510,19 +510,19 @@ function SlotChangesTable({
                                 onClick={() => onOpen(request.student?.studentId)}
                             >
                                 <Table.Td>
-                                    <Text fz={13} fw={500}>
+                                    <Text fz="xs" fw={500}>
                                         {request.student?.fullName ?? "Unknown student"}
                                     </Text>
-                                    <Text fz={12} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {request.student?.studentId ?? "-"}
                                     </Text>
                                 </Table.Td>
                                 <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
                                 <Table.Td>
-                                    <Text fz={13} fw={500}>
+                                    <Text fz="xs" fw={500}>
                                         {request.courseCode} {request.sessionType}
                                     </Text>
-                                    <Text fz={12} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         {request.courseName}
                                     </Text>
                                 </Table.Td>
@@ -540,7 +540,7 @@ function SlotChangesTable({
                                             onClick={() => onGo("/slot-change-review")}
                                         />
                                     ) : (
-                                        <Text fz={13} c="dimmed">
+                                        <Text fz="xs" c="dimmed">
                                             -
                                         </Text>
                                     )}
@@ -565,7 +565,7 @@ function SwapsTable({
 }) {
     return (
         <Table.ScrollContainer minWidth={560}>
-            <Table verticalSpacing={6} fz={13} highlightOnHover>
+            <Table verticalSpacing={6} fz="xs" highlightOnHover>
                 <Table.Thead>
                     <Table.Tr>
                         <Table.Th>Student</Table.Th>
@@ -584,10 +584,10 @@ function SwapsTable({
                             onClick={() => onOpen(request.student?.studentId)}
                         >
                             <Table.Td>
-                                <Text fz={13} fw={500}>
+                                <Text fz="xs" fw={500}>
                                     {request.student?.fullName ?? "Unknown student"}
                                 </Text>
-                                <Text fz={12} c="dimmed">
+                                <Text fz="xs" c="dimmed">
                                     {request.student?.studentId ?? "-"}
                                 </Text>
                             </Table.Td>
@@ -866,7 +866,7 @@ export function PendingWorkDashboardPage() {
         const selectedStudents = selected ? list.filter((s) => s.workflowStatus === selected) : [];
         return (
             <Box>
-                <Text fz={12} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
+                <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
                     {title} · {plural(list.length, "student")}
                 </Text>
                 <SimpleGrid cols={CARD_COLS} spacing={8}>
@@ -959,10 +959,10 @@ export function PendingWorkDashboardPage() {
             <Box className="coordinator-surface" bg="white" p={16} style={{ borderRadius: 16 }}>
                 <Group justify="space-between" mb={12}>
                     <Box>
-                        <Text fz={16} fw={700}>
+                        <Text fz="md" fw={700}>
                             Needs action
                         </Text>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Pending work across coordinator queues, ordered by oldest available item
                         </Text>
                     </Box>
@@ -992,10 +992,10 @@ export function PendingWorkDashboardPage() {
                         px={12}
                         style={{ borderRadius: 16, textAlign: "center" }}
                     >
-                        <Text fz={24} fw={600} c={color} lh={1.1}>
+                        <Text fz="xxl" fw={600} c={color} lh={1.1}>
                             {count}
                         </Text>
-                        <Text fz={12} c="dimmed" mt={4}>
+                        <Text fz="xs" c="dimmed" mt={4}>
                             {label}
                         </Text>
                     </UnstyledButton>
@@ -1013,16 +1013,16 @@ export function PendingWorkDashboardPage() {
                     color="brand"
                 >
                     <Tabs.List mb={8}>
-                        <Tabs.Tab value="overview" fz={16} fw={500} py={14} px={20}>
+                        <Tabs.Tab value="overview" fz="md" fw={500} py={14} px={20}>
                             Student overview
                         </Tabs.Tab>
-                        <Tabs.Tab value="type" fz={16} fw={500} py={14} px={20}>
+                        <Tabs.Tab value="type" fz="md" fw={500} py={14} px={20}>
                             By student type
                         </Tabs.Tab>
-                        <Tabs.Tab value="request" fz={16} fw={500} py={14} px={20}>
+                        <Tabs.Tab value="request" fz="md" fw={500} py={14} px={20}>
                             By request type
                         </Tabs.Tab>
-                        <Tabs.Tab value="advisor" fz={16} fw={500} py={14} px={20}>
+                        <Tabs.Tab value="advisor" fz="md" fw={500} py={14} px={20}>
                             By Advisor
                         </Tabs.Tab>
                     </Tabs.List>
@@ -1067,13 +1067,13 @@ export function PendingWorkDashboardPage() {
                             />
                         ) : (
                             <Center py={32}>
-                                <Text c="dimmed" fz={13}>
+                                <Text c="dimmed" fz="xs">
                                     No students match this search and filter.
                                 </Text>
                             </Center>
                         )}
                         <Group justify="space-between" mt={12}>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {filteredStudents.length} students · Page {currentPage} of {pages}
                             </Text>
                             <Pagination
@@ -1096,10 +1096,10 @@ export function PendingWorkDashboardPage() {
                             color="brand"
                         >
                             <Tabs.List mb={12}>
-                                <Tabs.Tab value="normal" fz={14} py={10} px={18}>
+                                <Tabs.Tab value="normal" fz="sm" py={10} px={18}>
                                     Normal students · {normal.length}
                                 </Tabs.Tab>
-                                <Tabs.Tab value="advising" fz={14} py={10} px={18}>
+                                <Tabs.Tab value="advising" fz="sm" py={10} px={18}>
                                     Advising students · {advising.length}
                                 </Tabs.Tab>
                             </Tabs.List>
@@ -1152,7 +1152,7 @@ export function PendingWorkDashboardPage() {
                                         onGo={go}
                                     />
                                 ) : (
-                                    <Text fz={13} c="dimmed">
+                                    <Text fz="xs" c="dimmed">
                                         No resolved slot-change requests.
                                     </Text>
                                 )}
@@ -1162,7 +1162,7 @@ export function PendingWorkDashboardPage() {
 
                     <Tabs.Panel value="advisor">
                         {advisorGroups.length === 0 ? (
-                            <Text c="dimmed" fz={14}>
+                            <Text c="dimmed" fz="sm">
                                 No advising students yet.
                             </Text>
                         ) : (

@@ -64,3 +64,17 @@ export function formatOptionalNumber(value: number | null | undefined): string {
 export function formatGpa(value: number | null | undefined): string {
     return value == null || Number.isNaN(value) ? EMPTY : value.toFixed(2);
 }
+
+/** Midnight at the start of that day, in the viewer's time zone. */
+export function startOfDay(value: string | Date): Date {
+    const date = new Date(value);
+    date.setHours(0, 0, 0, 0);
+    return date;
+}
+
+/** Whole calendar days from today; 0 is today, negative is past. */
+export function daysUntil(value: DateValue): number | null {
+    const date = parse(value);
+    if (!date) return null;
+    return Math.round((startOfDay(date).getTime() - startOfDay(new Date()).getTime()) / 86_400_000);
+}

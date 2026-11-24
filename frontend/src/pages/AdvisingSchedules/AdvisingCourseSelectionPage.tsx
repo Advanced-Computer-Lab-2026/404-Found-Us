@@ -148,10 +148,6 @@ export function AdvisingCourseSelectionPage({
         `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots`;
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
-const backTo =
-    searchParams.get("returnTo") === "/schedule"
-        ? "/schedule"
-        : `/advising-students/${encodeURIComponent(studentId ?? "")}`;
     const [activeTab, setActiveTab] = useState<string | null>("mandatory");
     const [semesterPlanOpen, setSemesterPlanOpen] = useState(true);
     const { user } = useAuth();
@@ -720,6 +716,7 @@ const backTo =
         <Stack gap={24} className="course-selection-page course-selection-reference">
             <AppHeader
                 title="Advising schedule"
+                pageName="Course selection"
                 subtitle="Select courses and timetable sessions for the advising student"
             />
             <Modal
@@ -804,7 +801,6 @@ const backTo =
                 semester={data?.student.currentSemester}
                 termName={data?.term.name}
                 step={1}
-                backTo={backTo}
             />
 
             {loading ? (
@@ -1010,7 +1006,7 @@ const backTo =
                                                                     color:
                                                                         activeTab === "mandatory"
                                                                             ? "var(--mantine-color-brand-7)"
-                                                                            : "var(--mantine-color-gray-6)",
+                                                                            : "var(--mantine-color-gray-7)",
                                                                 }}
                                                             >
                                                                 Mandatory
@@ -1021,7 +1017,7 @@ const backTo =
                                                                     color:
                                                                         activeTab === "additional"
                                                                             ? "var(--mantine-color-brand-7)"
-                                                                            : "var(--mantine-color-gray-6)",
+                                                                            : "var(--mantine-color-gray-7)",
                                                                 }}
                                                                 rightSection={
                                                                     mandatoryOutstanding ? (
@@ -1188,11 +1184,8 @@ const backTo =
                                                                                 horizontalSpacing="md"
                                                                                 styles={{
                                                                                     th: {
-                                                                                        color: "#8894a8",
-                                                                                        fontSize: 11,
-                                                                                        textTransform:
-                                                                                            "uppercase",
-                                                                                        letterSpacing: 1,
+                                                                                        color: "var(--mantine-color-gray-7)",
+                                                                                        fontSize: "var(--mantine-font-size-xxs)",
                                                                                         background:
                                                                                             "#f7f9fc",
                                                                                         paddingTop: 10,
@@ -1468,7 +1461,7 @@ const backTo =
                                                         ? "Bachelor-project semester"
                                                         : "Selected courses"}
                                                 </Title>
-                                                <Text fz={12} c="dimmed">
+                                                <Text fz="xs" c="dimmed">
                                                     {selectedCourses.length} selected
                                                 </Text>
                                             </Group>
@@ -1564,7 +1557,7 @@ const backTo =
                                                         <Stack gap={10}>
                                                             <Group gap={4}>
                                                                 <Text
-                                                                    size="xs"
+                                                                    fz="xxs"
                                                                     fw={600}
                                                                     c="dimmed"
                                                                     tt="uppercase"
@@ -1593,7 +1586,7 @@ const backTo =
                                                                         {selectedHours}
                                                                     </Text>
                                                                     <Text
-                                                                        fz={18}
+                                                                        fz="lg"
                                                                         fw={500}
                                                                         c="dimmed"
                                                                         lh={1}
@@ -1704,7 +1697,7 @@ const backTo =
                                                                       : "Approved"}
                                                             </Badge>
                                                         </Group>
-                                                        <Text fw={700} fz={24}>
+                                                        <Text fw={700} fz="xxl">
                                                             +{draftExtraHoursRequest.extraHours}{" "}
                                                             credit hours
                                                         </Text>

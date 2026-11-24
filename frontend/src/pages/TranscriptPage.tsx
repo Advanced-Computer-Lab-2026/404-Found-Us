@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { useLocation, useNavigate, useParams } from "react-router";
+import { useParams } from "react-router";
 import { Alert, Badge, Box, Button, Flex, Paper, Select, Stack, Table, Text } from "@mantine/core";
-import { IconAlertCircle, IconChevronLeft, IconDownload } from "@tabler/icons-react";
+import { IconAlertCircle, IconDownload } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -17,15 +17,11 @@ import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
 
 // Req 55: transcript for one attended academic year
 export function TranscriptPage() {
-    const navigate = useNavigate();
-    const location = useLocation();
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
     const { user } = useAuth();
 
     const resolvedStudentId =
         routeStudentId ?? (user?.role === "Advising Student" ? user.studentId : undefined);
-
-    const isStaffView = user?.role === "Advisor" || user?.role === "Coordinator";
 
     // Student summary and attended years (first request)
     const [summary, setSummary] = useState<AdvisingStudentTranscript | null>(null);
@@ -145,45 +141,12 @@ export function TranscriptPage() {
         }
     }
 
-    function handleBack() {
-        // Return to wherever the transcript was opened from
-        if (location.key !== "default") {
-            navigate(-1);
-            return;
-        }
-
-        if (isStaffView && resolvedStudentId) {
-            navigate(
-                `/advising-students/${encodeURIComponent(resolvedStudentId)}/academic-history`,
-            );
-            return;
-        }
-
-        navigate("/academic-history");
-    }
-
     return (
         <Stack gap={24}>
-            <Stack gap={8} align="flex-start">
-                {/* Staff come here from a student's details; students use the sidebar. */}
-                {isStaffView && (
-                    <Button
-                        variant="subtle"
-                        color="brand"
-                        size="compact-md"
-                        leftSection={<IconChevronLeft size={18} />}
-                        onClick={handleBack}
-                        styles={{ root: { paddingLeft: 0 } }}
-                    >
-                        Back
-                    </Button>
-                )}
-
-                <AppHeader
-                    title="Transcript"
-                    subtitle="Results for an attended academic year, including makeup exams"
-                />
-            </Stack>
+            <AppHeader
+                title="Transcript"
+                subtitle="Results for an attended academic year, including makeup exams"
+            />
 
             {loading && (
                 <LoadingState />
@@ -203,7 +166,7 @@ export function TranscriptPage() {
                 <>
                     <SummaryCard summary={summary}>
                         {summary.academicYears.length === 0 ? (
-                            <Text fz={14} c="dimmed" ml="auto">
+                            <Text fz="sm" c="dimmed" ml="auto">
                                 No attended academic years found.
                             </Text>
                         ) : (
@@ -260,7 +223,7 @@ export function TranscriptPage() {
                     )}
 
                     {!yearLoading && !yearError && selectedYear && terms.length === 0 && (
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             No transcript records found for {selectedYear}.
                         </Text>
                     )}
@@ -306,10 +269,10 @@ function SummaryCard({
         <Paper p="16px 22px">
             <Flex align="center" gap={24} wrap="wrap">
                 <Box miw={200}>
-                    <Text fw={600} fz={18}>
+                    <Text fw={600} fz="lg">
                         {summary.fullName}
                     </Text>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {summary.studentId} · {summary.major}
                     </Text>
                 </Box>
@@ -332,10 +295,10 @@ function SummaryCard({
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={12} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 {label}
             </Text>
-            <Text fz={14} fw={700}>
+            <Text fz="sm" fw={700}>
                 {children}
             </Text>
         </Box>
@@ -349,10 +312,10 @@ function TermCard({ term }: { term: TranscriptTerm }) {
     return (
         <Paper p="16px 24px">
             <Flex justify="space-between" align="baseline" gap={12} wrap="wrap">
-                <Text fz={18} fw={600}>
+                <Text fz="lg" fw={600}>
                     {term.termName}
                 </Text>
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     {term.courses.length} {term.courses.length === 1 ? "course" : "courses"} ·{" "}
                     {hours} credit hrs{failed > 0 ? ` · ${failed} failed` : ""}
                 </Text>
@@ -365,10 +328,8 @@ function TermCard({ term }: { term: TranscriptTerm }) {
                             {["Course", "Name", "Credit hrs", "Grade", "Status"].map((column) => (
                                 <Table.Th
                                     key={column}
-                                    fz={12}
+                                    fz="xxs"
                                     c="dimmed"
-                                    tt="uppercase"
-                                    style={{ letterSpacing: 0.3 }}
                                 >
                                     {column}
                                 </Table.Th>

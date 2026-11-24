@@ -1,184 +1,176 @@
-import { useState, type FormEvent } from "react";
-import { Link, useNavigate } from "react-router";
+import { Suspense, lazy, useRef, useState, type FormEvent } from "react";
+import { Link, Navigate, useLocation } from "react-router";
 import {
     Alert,
     Anchor,
-    Box,
     Button,
+    Center,
     Group,
-    Modal,
-    Paper,
+    Loader,
     PasswordInput,
     Stack,
     Text,
     TextInput,
-    ThemeIcon,
 } from "@mantine/core";
-import { IconLock, IconMail } from "@tabler/icons-react";
+import { IconAlertCircle } from "@tabler/icons-react";
 import { AuthLayout } from "../components/AuthLayout.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-import { errorMessage } from "../utils/errors.ts";
+import { ApiError } from "../api/client.ts";
+import { homePath, type SignInState } from "../utils/homePath.ts";
 
-const DEV_TEST_PASSWORD = "Password123!";
+// Test sign-ins for local work; a deployed build does not include them.
+const DevTestAccounts = import.meta.env.DEV
+    ? lazy(() => import("../components/DevTestAccounts.tsx"))
+    : null;
 
-const DEV_TEST_ACCOUNTS = [
-    { email: "admin@guc.edu.eg", role: "Administrator" },
-    { email: "coordinator@guc.edu.eg", role: "Coordinator" },
-    { email: "advisor1@guc.edu.eg", role: "Advisor" },
-    { email: "advising1@student.guc.edu.eg", role: "Advising Student" },
-    { email: "normal1@student.guc.edu.eg", role: "Normal Student" },
-    { email: "inactive1@student.guc.edu.eg", role: "Normal Student (inactive)" },
-];
+/** What went wrong, and what to do about it. */
+function signInError(error: unknown): string {
+    if (!(error instanceof ApiError)) {
+        return "We couldn't reach the server. Check your connection and try again.";
+    }
+    switch (error.status) {
+        case 401:
+            return "That email and password don't match. Check them, or reset your password.";
+        case 403:
+            return "This account is inactive. Contact your administrator.";
+        default:
+            return error.message;
+    }
+}
 
 export function LoginPage() {
-    const { login } = useAuth();
-    const navigate = useNavigate();
+    const { user, isLoading, login } = useAuth();
+    const location = useLocation();
     const [email, setEmail] = useState("");
     const [password, setPassword] = useState("");
     const [error, setError] = useState<string | null>(null);
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [showTestAccounts, setShowTestAccounts] = useState(false);
-
-    function fillTestAccount(accountEmail: string) {
-        setEmail(accountEmail);
-        setPassword(DEV_TEST_PASSWORD);
-        setShowTestAccounts(false);
-    }
+    const passwordRef = useRef<HTMLInputElement>(null);
 
     async function handleSubmit(e: FormEvent) {
         e.preventDefault();
         setError(null);
         setIsSubmitting(true);
         try {
-            await login({ email, password });
-            navigate("/profile");
+            // Signed in, this page sends the user on (see below).
+            await login({ email: email.trim(), password });
         } catch (err) {
-            setError(errorMessage(err));
+            setError(signInError(err));
+            // Ready for another try: typing replaces the password.
+            passwordRef.current?.select();
         } finally {
             setIsSubmitting(false);
         }
     }
 
+    if (isLoading) {
+        return (
+            <Center h="100vh">
+                <Loader />
+            </Center>
+        );
+    }
+
+    if (user) {
+        const { from, userId } = (location.state as SignInState | null) ?? {};
+        const ownPage = !userId || userId === user.id;
+        return <Navigate to={from && ownPage ? from : homePath(user.role)} replace />;
+    }
+
     return (
-        <AuthLayout>
-            <Paper
-                p={48}
-                w={496}
-                style={{
-                    boxShadow:
-                        "0px 3px 10px 0px rgba(31,71,140,0.07), 0px 24px 60px -14px rgba(31,71,140,0.14)",
-                }}
-            >
-                <Box component="form" onSubmit={handleSubmit}>
-                    <Stack gap={24}>
-                        <Stack gap={16}>
-                            <ThemeIcon
-                                size={52}
-                                radius="lg"
-                                color="brand"
-                                variant="light"
-                                onDoubleClick={() =>
-                                    import.meta.env.DEV && setShowTestAccounts(true)
-                                }
-                            >
-                                <IconLock size={24} />
-                            </ThemeIcon>
-                            <Stack gap={6}>
-                                <Text fz={24} fw={600} lh={1.2}>
-                                    Welcome back
-                                </Text>
-                                <Text fz={13} c="dimmed" lh={1.45}>
-                                    Sign in with your GUC email and password.
-                                </Text>
-                            </Stack>
-                        </Stack>
+        <AuthLayout
+            onLogoDoubleClick={DevTestAccounts ? () => setShowTestAccounts(true) : undefined}
+        >
+            <form onSubmit={(event) => void handleSubmit(event)}>
+                <Stack gap={24}>
+                    <Stack gap={6}>
+                        <Text component="h1" fz="xxl" fw={600} lh={1.2} m={0}>
+                            Welcome back
+                        </Text>
+                        <Text fz="xs" c="gray.7" lh={1.45}>
+                            Sign in with your GUC email and password.
+                        </Text>
+                    </Stack>
 
-                        {error && (
-                            <Alert color="red" radius="md">
-                                {error}
-                            </Alert>
-                        )}
+                    {error && (
+                        <Alert color="red" icon={<IconAlertCircle size={18} />} role="alert">
+                            {error}
+                        </Alert>
+                    )}
 
-                        <Stack gap={16}>
-                            <TextInput
-                                label="GUC email"
-                                type="email"
-                                placeholder="you@student.guc.edu.eg"
-                                value={email}
-                                onChange={(e) => setEmail(e.currentTarget.value)}
-                                leftSection={<IconMail size={18} />}
-                                size="md"
-                                required
-                                withAsterisk={false}
-                            />
+                    <Stack gap={16}>
+                        <TextInput
+                            label="GUC email"
+                            type="email"
+                            name="email"
+                            autoComplete="username"
+                            autoFocus
+                            placeholder="you@student.guc.edu.eg"
+                            value={email}
+                            onChange={(e) => setEmail(e.currentTarget.value)}
+                            size="md"
+                            required
+                            withAsterisk={false}
+                        />
+                        <Stack gap={8}>
                             <PasswordInput
+                                ref={passwordRef}
                                 label="Password"
                                 placeholder="Your password"
+                                name="password"
+                                autoComplete="current-password"
                                 value={password}
                                 onChange={(e) => setPassword(e.currentTarget.value)}
-                                leftSection={<IconLock size={18} />}
                                 size="md"
                                 withAsterisk={false}
                                 required
                             />
                             <Group justify="flex-end">
-                                <Anchor component={Link} to="/forgot-password" fz={13} fw={500}>
+                                <Anchor
+                                    component={Link}
+                                    to="/forgot-password"
+                                    state={{ email: email.trim() }}
+                                    fz="sm"
+                                    fw={500}
+                                    c="brand.7"
+                                >
                                     Forgot password?
                                 </Anchor>
                             </Group>
                         </Stack>
-
-                        <Button type="submit" fullWidth h={40} loading={isSubmitting}>
-                            Sign in
-                        </Button>
-
-                        <Group
-                            gap={10}
-                            align="flex-start"
-                            wrap="nowrap"
-                            bg="gray.0"
-                            p={12}
-                            style={{ borderRadius: 12 }}
-                        >
-                            <IconLock size={16} color="var(--mantine-color-gray-7)" />
-                            <Text fz={12} c="gray.6" lh={1.35}>
-                                Accounts are issued by the university. If you can&rsquo;t sign in,
-                                contact your administrator.
-                            </Text>
-                        </Group>
                     </Stack>
-                </Box>
-            </Paper>
-            <Modal
-                opened={showTestAccounts}
-                onClose={() => setShowTestAccounts(false)}
-                title="Test accounts"
-                centered
-                radius="lg"
-            >
-                <Stack gap={8}>
-                    {DEV_TEST_ACCOUNTS.map((account) => (
-                        <Button
-                            key={account.email}
-                            variant="default"
-                            fullWidth
-                            h="auto"
-                            py={10}
-                            justify="flex-start"
-                            onClick={() => fillTestAccount(account.email)}
-                        >
-                            <Stack gap={2} align="flex-start">
-                                <Text fz={14} fw={500}>
-                                    {account.email}
-                                </Text>
-                                <Text fz={12} c="dimmed">
-                                    {account.role}
-                                </Text>
-                            </Stack>
-                        </Button>
-                    ))}
+
+                    <Button
+                        type="submit"
+                        size="md"
+                        fullWidth
+                        color="brand.6"
+                        loading={isSubmitting}
+                    >
+                        Sign in
+                    </Button>
+
+                    <Text fz="xs" c="gray.7" ta="center">
+                        Can&rsquo;t sign in? Contact your administrator.
+                    </Text>
                 </Stack>
-            </Modal>
+            </form>
+
+            {DevTestAccounts && showTestAccounts && (
+                <Suspense>
+                    <DevTestAccounts
+                        opened
+                        onClose={() => setShowTestAccounts(false)}
+                        onPick={(account) => {
+                            setEmail(account.email);
+                            setPassword(account.password);
+                            setError(null);
+                            setShowTestAccounts(false);
+                        }}
+                    />
+                </Suspense>
+            )}
         </AuthLayout>
     );
 }
