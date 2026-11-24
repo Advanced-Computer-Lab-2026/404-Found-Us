@@ -19,6 +19,7 @@ import {
     getAllOfferingSessions,
 } from "../offerings/CourseOffering.js";
 import { Notification } from "../notifications/Notification.js";
+import { notify } from "../notifications/notify.js";
 import { SlotChangeRequest } from "../slotChanges/SlotChangeRequest.js";
 import {
     StudentSchedule,
@@ -2555,6 +2556,35 @@ advisingScheduleRouter.patch<{ studentId: string }>(
     },
 );
 
+/**
+ * Req 117: the student hears that their advising schedule was processed or
+ * reopened. Sent after the change is saved; a failure is only logged.
+ */
+async function notifyStudentOfScheduleChange(
+    studentNumber: string,
+    schedule: { _id: mongoose.Types.ObjectId; version: number },
+    change: "processed" | "reopened",
+): Promise<void> {
+    let student;
+    try {
+        student = await User.findOne({ "student.studentId": studentNumber }).select("_id");
+    } catch (error) {
+        console.error("[notifications] Could not load the student of a schedule change", error);
+        return;
+    }
+    if (!student) return;
+    await notify(student._id, {
+        type: "SCHEDULE",
+        title: change === "processed" ? "Schedule processed" : "Schedule reopened",
+        body:
+            change === "processed"
+                ? "Your advising schedule has been processed. You can now view your final schedule."
+                : "Your advising schedule was reopened for changes. It is hidden until it is processed again.",
+        link: { kind: "schedule", id: schedule._id.toString() },
+        event: `schedule-${change}:${schedule._id.toString()}:${schedule.version}`,
+    });
+}
+
 // Req 81: finalize a review-ready schedule after all validation and workflow blockers clear.
 advisingScheduleRouter.patch<{ studentId: string }>(
     "/:studentId/process",
@@ -2567,6 +2597,7 @@ advisingScheduleRouter.patch<{ studentId: string }>(
                 req.user!,
                 termId,
             );
+            await notifyStudentOfScheduleChange(req.params.studentId.trim(), schedule, "processed");
             res.json({ message: "Schedule processed successfully", schedule });
         } catch (error) {
             if (error instanceof AdvisingSlotError) {
@@ -2594,6 +2625,7 @@ advisingScheduleRouter.patch<{ studentId: string }>(
                 requiredStringId(rawTermId, "termId"),
                 reason,
             );
+            await notifyStudentOfScheduleChange(requiredStudentNumber(req), schedule, "reopened");
             res.json({ message: "Schedule reopened successfully", schedule });
         } catch (error) {
             if (error instanceof AdvisingSlotError) {

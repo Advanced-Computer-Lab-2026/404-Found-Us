@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { notifyCoordinators } from "../notifications/notify.js";
+import { notify, notifyCoordinators } from "../notifications/notify.js";
 import { User, type UserDocument } from "../users/User.js";
 import {
     GraduationPlan,
@@ -442,6 +442,20 @@ function decide(outcome: PlanReviewOutcome) {
                 { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
             );
 
+            // Req 117: the student hears the decision. A rejection only says the
+            // plan went back to the Advisor: the plan itself stays private until
+            // it is accepted (Req 114).
+            await notify(decided.studentId, {
+                type: "REQUEST",
+                title: outcome === "accepted" ? "Graduation plan accepted" : "Graduation plan returned",
+                body:
+                    outcome === "accepted"
+                        ? `The Coordinator accepted your graduation plan. You can now view it. Coordinator's note: ${note}`
+                        : "The Coordinator returned your graduation plan to your Advisor for changes. You will be able to view it once it is accepted.",
+                link: { kind: "graduation-plan", id: decided._id.toString() },
+                event: `graduation-plan-decision:${decided._id.toString()}:${review.reviewedAt.getTime()}`,
+            });
+
             res.json({ id: decided._id.toString(), saved: presentSaved(decided) });
         } catch (error) {
             next(error);
@@ -451,6 +465,54 @@ function decide(outcome: PlanReviewOutcome) {
 
 graduationPlanRouter.post("/submitted/:planId/accept", requireAuth, decide("accepted"));
 graduationPlanRouter.post("/submitted/:planId/reject", requireAuth, decide("rejected"));
+
+/**
+ * GET /api/graduation-plans/mine
+ *
+ * Req 114: an Advising Student views their own accepted graduation plan. The
+ * plan is visible to the student only after the Coordinator accepted it: a
+ * draft, a submitted plan awaiting a decision and a rejected plan (back to a
+ * draft) all answer 404, exactly like a student with no plan, so the student
+ * never sees work in progress. The plan is the frozen one the Coordinator
+ * accepted, with the Coordinator's response note.
+ */
+graduationPlanRouter.get("/mine", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advising Student") {
+            res.status(403).json({ error: "Only advising students can view their graduation plan" });
+            return;
+        }
+
+        const plan = await GraduationPlan.findOne({
+            studentId: req.user._id,
+            status: "accepted",
+        })
+            .sort({ updatedAt: -1 })
+            .populate<PlanParties>([
+                { path: "studentId", select: "fullName email student" },
+                { path: "advisorId", select: "fullName email" },
+            ]);
+        if (!plan) {
+            res.status(404).json({ error: "You have no accepted graduation plan yet" });
+            return;
+        }
+
+        res.json({
+            id: plan._id.toString(),
+            student: presentPlanStudent(plan.studentId),
+            advisor: presentPerson(plan.advisorId),
+            saved: {
+                status: plan.status,
+                savedAt: plan.updatedAt,
+                submittedAt: plan.submittedAt ?? null,
+                lastReview: presentReview(plan.reviews.at(-1)),
+            },
+            plan: plan.submittedPlan,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 /**
  * GET /api/graduation-plans/students
