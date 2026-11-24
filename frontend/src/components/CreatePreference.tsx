@@ -15,7 +15,6 @@ import {
     Select,
     TagsInput,
     Text,
-    TextInput,
     Textarea,
     UnstyledButton,
 } from "@mantine/core";
