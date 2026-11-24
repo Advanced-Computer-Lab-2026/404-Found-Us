@@ -11,8 +11,8 @@ import {
     Group,
     Paper,
     ScrollArea,
-    SimpleGrid,
     Stack,
+    Select,
     TagsInput,
     Text,
     TextInput,
@@ -22,12 +22,12 @@ import {
 
 import {
     IconAlertCircle,
-    IconArrowDown,
-    IconArrowUp,
     IconDeviceFloppy,
     IconInfoCircle,
     IconLock,
     IconPlus,
+        IconArrowDown,
+    IconArrowUp,
 } from "@tabler/icons-react";
 
 import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
@@ -450,10 +450,8 @@ export function MyPreferencesForm({
         }
     }
 
-    if (loading) {
-        return (
-            <LoadingState variant="list" rows={3} />
-        );
+        if (loading) {
+        return <LoadingState variant="list" rows={3} />;
     }
 
     if (error || !data) {
@@ -479,168 +477,191 @@ export function MyPreferencesForm({
             : `Open until ${formatDateTime(data.advisingDeadline)}`;
     }
 
-    return (
-        <Stack gap={16}>
-            <UnsavedChangesGuard when={dirty && !closed} what="preferences" />
-            <Paper p={24}>
-                <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                    <div>
-                        <Text fz="lg" fw={600}>
-                            Scheduling preferences
-                        </Text>
-                        <Text fz="xs" c="dimmed" mt={4}>
-                            {data.term.name}
-                            {data.preferences
-                                ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
-                                : " · Not sent yet"}
-                        </Text>
-                    </div>
-
-                    <Badge variant="light" color={closed ? "gray" : "green"} size="lg">
+    // Deadline passed: no form at all, just the message.
+    if (closed) {
+        return (
+            <Paper px={22} py={16}>
+                <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
+                    <Text fz={17} fw={600}>
+                        Scheduling preferences
+                    </Text>
+                    <Badge variant="light" color="gray" size="lg">
                         {deadlineLabel}
                     </Badge>
                 </Flex>
-
-                <Alert variant="light" color="brand" icon={<IconInfoCircle size={18} />} mt={16}>
-                    Preferences are optional and not guaranteed. Your advisor tries to meet them
-                    when possible, but they cannot override mandatory courses, prerequisites,
-                    published offerings, capacity, timetable clashes, credit-hour limits or approved
-                    extra-hour rules.
-                </Alert>
-
-                {closed ? (
-                    <Alert variant="light" color="gray" icon={<IconLock size={18} />} mt={12}>
-                        Preference submission is closed, so your preferences can no longer be
-                        changed.
-                    </Alert>
-                ) : (
-                    firstTime && (
-                        <Text fz="xs" c="dimmed" mt={12}>
-                            You haven't sent any preferences yet. Fill in only what matters to you;
-                            your advisor can build your schedule either way.
-                        </Text>
-                    )
-                )}
-            </Paper>
-
-            <Paper p={24}>
-                <SectionTitle
-                    title="Days"
-                    hint="Pick one option per day. Leave a day empty if you don't mind."
-                />
-                <DayGrid form={form} disabled={closed} onChange={setDays} />
-            </Paper>
-
-            <Paper p={24}>
-                <SectionTitle
-                    title="Time ranges"
-                    hint="Add the times of day you'd like or want to avoid, from and to."
-                />
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
-                    <TimeRangeBox
-                        label="Preferred times"
-                        tone="prefer"
-                        value={form.preferredTimeRanges}
-                        onChange={(value) => update("preferredTimeRanges", value)}
-                        disabled={closed}
-                    />
-                    <TimeRangeBox
-                        label="Times to avoid"
-                        tone="avoid"
-                        value={form.avoidedTimeRanges}
-                        onChange={(value) => update("avoidedTimeRanges", value)}
-                        disabled={closed}
-                    />
-                </SimpleGrid>
-            </Paper>
-
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
-                <Paper p={24}>
-                    <SectionTitle
-                        title="Priority"
-                        hint="Most important first. Only what you filled in is listed."
-                    />
-                    {ranking.length === 0 ? (
-                        <Text fz="xs" c="dimmed">
-                            Fill in a preference to rank it.
-                        </Text>
-                    ) : (
-                        <Stack gap={8}>
-                            {ranking.map((category, index) => (
-                                <Flex
-                                    key={category}
-                                    align="center"
-                                    gap={12}
-                                    p="8px 12px"
-                                    style={{
-                                        border: "1px solid var(--mantine-color-gray-2)",
-                                        borderRadius: 12,
-                                    }}
-                                >
-                                    <Text fz="xs" fw={700} c="brand" w={18}>
-                                        {index + 1}
-                                    </Text>
-                                    <Text fz="sm" style={{ flex: 1 }}>
-                                        {PREFERENCE_LABELS[category]}
-                                    </Text>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
-                                        disabled={closed || index === 0}
-                                        onClick={() => move(category, -1)}
-                                    >
-                                        <IconArrowUp size={16} />
-                                    </ActionIcon>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
-                                        disabled={closed || index === ranking.length - 1}
-                                        onClick={() => move(category, 1)}
-                                    >
-                                        <IconArrowDown size={16} />
-                                    </ActionIcon>
-                                </Flex>
-                            ))}
-                        </Stack>
-                    )}
-                </Paper>
-
-                <Paper p={24}>
-                    <SectionTitle title="Groups" hint="Groups you'd like to be in." />
-                    <TagsInput
-                        aria-label={PREFERENCE_LABELS.preferredGroups}
-                        placeholder="Type a group, for example T12, and press Enter"
-                        value={form.preferredGroups}
-                        onChange={(value) => update("preferredGroups", value)}
-                        maxTags={10}
-                        disabled={closed}
-                    />
-
-                    <Text fz="md" fw={600} mt={20} mb={8}>
-                        Note
+                <Stack
+                    align="center"
+                    gap={4}
+                    py={28}
+                    style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+                >
+                    <IconLock size={24} color="var(--mantine-color-gray-6)" />
+                    <Text fw={600}>The deadline has passed</Text>
+                    <Text fz="sm" c="dimmed" ta="center">
+                        {data.advisingDeadline
+                            ? `Scheduling preferences closed on ${formatDateTime(data.advisingDeadline)}. `
+                            : ""}
+                        You can no longer make changes.
                     </Text>
-                    <Textarea
-                        aria-label="Note"
-                        placeholder="Anything your advisor should know"
-                        description={`${form.notes.length}/500`}
-                        inputWrapperOrder={["label", "input", "description", "error"]}
-                        value={form.notes}
-                        onChange={(event) => update("notes", event.currentTarget.value)}
-                        maxLength={500}
-                        autosize
-                        minRows={2}
-                        disabled={closed}
-                    />
-                </Paper>
-            </SimpleGrid>
+                </Stack>
+            </Paper>
+        );
+    }
+
+    return (
+        <Paper px={22} py={16}>
+            <UnsavedChangesGuard when={dirty} what="preferences" />
+
+            <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
+                <div>
+                    <Text fz={17} fw={600}>
+                        Scheduling preferences
+                    </Text>
+                    <Text fz="xs" c="dimmed" mt={2}>
+                        {data.term.name}
+                        {data.preferences
+                            ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
+                            : " · Not sent yet"}
+                    </Text>
+                </div>
+                <Badge variant="light" color="green" size="lg">
+                    {deadlineLabel}
+                </Badge>
+            </Flex>
+
+            <PrefRow title="Days" hint="One option per day. Leave empty if you don't mind.">
+                <DayGrid form={form} disabled={false} onChange={setDays} />
+            </PrefRow>
+
+            <PrefRow title="Time ranges" hint="Times of day you'd like or want to avoid.">
+    <Flex gap={28} wrap="wrap" align="flex-start">
+        <Box style={{ flex: "1 1 380px" }}>
+            <TimeRangeRow
+                label="Prefer"
+                tone="prefer"
+                value={form.preferredTimeRanges}
+                otherValue={form.avoidedTimeRanges}
+                onChange={(value) => update("preferredTimeRanges", value)}
+            />
+        </Box>
+        <Box style={{ flex: "1 1 380px" }}>
+            <TimeRangeRow
+                label="Avoid"
+                tone="avoid"
+                value={form.avoidedTimeRanges}
+                otherValue={form.preferredTimeRanges}
+                onChange={(value) => update("avoidedTimeRanges", value)}
+            />
+        </Box>
+    </Flex>
+</PrefRow>
+<Flex
+    direction={{ base: "column", md: "row" }}
+    gap={28}
+    py={14}
+    style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+>
+    <Box style={{ flex: 1, minWidth: 0 }}>
+        <Text fz="sm" fw={600}>
+            Priority
+        </Text>
+        <Text fz="xs" c="dimmed" mt={2} mb={10}>
+            Most important first.
+        </Text>
+
+        {ranking.length === 0 ? (
+            <Text fz="xs" c="dimmed">
+                Fill in a preference to rank it.
+            </Text>
+        ) : (
+            <Stack gap={0}>
+                {ranking.map((category, index) => (
+                    <Flex
+                        key={category}
+                        align="center"
+                        gap={10}
+                        py={6}
+                        style={{
+                            borderTop: index > 0 ? "1px solid var(--mantine-color-gray-2)" : undefined,
+                        }}
+                    >
+                        <Text fz="xs" fw={700} c="brand" w={16}>
+                            {index + 1}
+                        </Text>
+                        <Text fz="sm" style={{ flex: 1 }}>
+                            {PREFERENCE_LABELS[category]}
+                        </Text>
+                        <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="gray"
+                            aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
+                            disabled={index === 0}
+                            onClick={() => move(category, -1)}
+                        >
+                            <IconArrowUp size={14} />
+                        </ActionIcon>
+                        <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="gray"
+                            aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
+                            disabled={index === ranking.length - 1}
+                            onClick={() => move(category, 1)}
+                        >
+                            <IconArrowDown size={14} />
+                        </ActionIcon>
+                    </Flex>
+                ))}
+            </Stack>
+        )}
+    </Box>
+
+    <Stack gap={16} style={{ flex: 1, minWidth: 0 }}>
+        <Box>
+            <Text fz="sm" fw={600}>
+                Groups
+            </Text>
+            <Text fz="xs" c="dimmed" mt={2} mb={8}>
+                Groups you'd like to be in.
+            </Text>
+            <TagsInput
+                aria-label={PREFERENCE_LABELS.preferredGroups}
+                placeholder="Type a group, for example T12, and press Enter"
+                value={form.preferredGroups}
+                onChange={(value) => update("preferredGroups", value)}
+                maxTags={10}
+            />
+        </Box>
+
+        <Box>
+            <Flex justify="space-between" align="baseline" mb={8}>
+                <Text fz="sm" fw={600}>
+                    Note
+                </Text>
+                <Text fz="xs" c="dimmed">
+                    {form.notes.length}/500
+                </Text>
+            </Flex>
+            <Textarea
+                aria-label="Note"
+                placeholder="Anything your advisor should know"
+                value={form.notes}
+                onChange={(event) => update("notes", event.currentTarget.value)}
+                maxLength={500}
+                autosize
+                minRows={2}
+            />
+        </Box>
+    </Stack>
+</Flex>
 
             {saveError && (
                 <Alert
                     icon={<IconAlertCircle size={18} />}
                     color="red"
                     title="Unable to save preferences"
+                    mb={12}
                 >
                     <Stack gap={2}>
                         <Text fz="xs">{saveError.message}</Text>
@@ -653,48 +674,70 @@ export function MyPreferencesForm({
                 </Alert>
             )}
 
-            {!closed && (
-                <Paper p="14px 24px">
-                    <Flex justify="space-between" align="center" gap={12} wrap="wrap">
-                        {saved ? (
-                            <Text fz="sm" fw={600} c="green.8">
-                                Your preferences were saved.
-                            </Text>
-                        ) : dirty ? (
-                            <Text fz="sm" fw={600} c="orange.8">
-                                You have unsaved changes
-                            </Text>
-                        ) : (
-                            <Text fz="sm" c="dimmed">
-                                {firstTime ? "Nothing sent yet" : "No unsaved changes"}
-                            </Text>
-                        )}
-                        <Button
-                            leftSection={<IconDeviceFloppy size={16} />}
-                            loading={saving}
-                            onClick={() => void handleSave()}
-                        >
-                            {firstTime ? "Submit preferences" : "Update preferences"}
-                        </Button>
-                    </Flex>
-                </Paper>
-            )}
-        </Stack>
+            <Flex
+                justify="space-between"
+                align="center"
+                gap={12}
+                wrap="wrap"
+                pt={12}
+                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+            >
+                {saved ? (
+                    <Text fz="sm" fw={600} c="green.8">
+                        Your preferences were saved.
+                    </Text>
+                ) : dirty ? (
+                    <Text fz="sm" fw={600} c="orange.8">
+                        You have unsaved changes
+                    </Text>
+                ) : (
+                    <Text fz="sm" c="dimmed">
+                        {firstTime ? "Nothing sent yet" : "No unsaved changes"}
+                    </Text>
+                )}
+                <Button
+                    leftSection={<IconDeviceFloppy size={16} />}
+                    loading={saving}
+                    onClick={() => void handleSave()}
+                >
+                    {firstTime ? "Submit preferences" : "Update preferences"}
+                </Button>
+            </Flex>
+        </Paper>
     );
 }
 
-function SectionTitle({ title, hint }: { title: string; hint: string }) {
+function PrefRow({
+    title,
+    hint,
+    children,
+}: {
+    title: string;
+    hint?: string;
+    children: React.ReactNode;
+}) {
     return (
-        <div style={{ marginBottom: 14 }}>
-            <Text fz="md" fw={600}>
-                {title}
-            </Text>
-            <Text fz="xs" c="dimmed" mt={2}>
-                {hint}
-            </Text>
-        </div>
+        <Flex
+            direction={{ base: "column", md: "row" }}
+            gap={{ base: 8, md: 18 }}
+            py={14}
+            style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+        >
+            <Box w={{ base: "100%", md: 140 }} style={{ flexShrink: 0 }}>
+                <Text fz="sm" fw={600}>
+                    {title}
+                </Text>
+                {hint && (
+                    <Text fz="xs" c="dimmed" mt={2}>
+                        {hint}
+                    </Text>
+                )}
+            </Box>
+            <Box style={{ flex: 1, minWidth: 0 }}>{children}</Box>
+        </Flex>
     );
 }
+
 
 // The GUC teaching week, as on the timetable.
 const TEACHING_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -775,7 +818,7 @@ function DayGrid({
                             fz="sm"
                             fw={600}
                             ta="center"
-                            py={10}
+                            py={8}
                             bg="gray.0"
                             style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}
                         >
@@ -789,7 +832,7 @@ function DayGrid({
                                     disabled={disabled}
                                     aria-pressed={active}
                                     onClick={() => choose(day, option.key)}
-                                    py={10}
+                                    py={6}
                                     style={{
                                         textAlign: "center",
                                         fontSize: "var(--mantine-font-size-xs)",
@@ -814,31 +857,54 @@ function DayGrid({
     );
 }
 
+
+const START_TIMES = [
+    { value: "08:15", label: "8:15 AM" },
+    { value: "10:00", label: "10:00 AM" },
+    { value: "11:45", label: "11:45 AM" },
+    { value: "13:45", label: "1:45 PM" },
+    { value: "15:45", label: "3:45 PM" },
+];
+
+const END_TIMES = [
+    { value: "09:45", label: "9:45 AM" },
+    { value: "11:30", label: "11:30 AM" },
+    { value: "13:15", label: "1:15 PM" },
+    { value: "15:15", label: "3:15 PM" },
+    { value: "17:15", label: "5:15 PM" },
+];
+
 const RANGE_TONES = {
-    prefer: {
-        color: "brand",
-        border: "var(--mantine-color-brand-1)",
-        bg: "var(--mantine-color-brand-0)",
-    },
-    avoid: { color: "red", border: "var(--mantine-color-red-1)", bg: "var(--mantine-color-red-0)" },
+    prefer: { color: "brand", dot: "var(--mantine-color-brand-5)" },
+    avoid: { color: "red", dot: "var(--mantine-color-red-6)" },
 } as const;
 
-/** Req 57 time ranges: the added from-to ranges and a row to add another. */
-function TimeRangeBox({
+function timeLabel(value: string): string {
+    return [...START_TIMES, ...END_TIMES].find((time) => time.value === value)?.label ?? value;
+}
+
+function rangesOverlap(a: string, b: string): boolean {
+    const [aStart, aEnd] = a.split("-");
+    const [bStart, bEnd] = b.split("-");
+    return aStart < bEnd && bStart < aEnd;
+}
+
+/** Req 57 time ranges: pick a start and an end from the teaching slots, then add. */
+function TimeRangeRow({
     label,
     tone,
     value,
+    otherValue,
     onChange,
-    disabled,
 }: {
     label: string;
     tone: keyof typeof RANGE_TONES;
     value: string[];
+    otherValue: string[];
     onChange: (value: string[]) => void;
-    disabled: boolean;
 }) {
-    const [start, setStart] = useState("");
-    const [end, setEnd] = useState("");
+    const [start, setStart] = useState<string | null>(null);
+    const [end, setEnd] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const colors = RANGE_TONES[tone];
 
@@ -853,93 +919,100 @@ function TimeRangeBox({
         }
 
         const range = `${start}-${end}`;
-        if (value.includes(range)) {
-            setError("That range is already added.");
+        if (value.some((item) => rangesOverlap(item, range))) {
+            setError("That overlaps a range you already added.");
+            return;
+        }
+        if (otherValue.some((item) => rangesOverlap(item, range))) {
+            setError(
+                tone === "prefer"
+                    ? "That overlaps your avoided times."
+                    : "That overlaps your preferred times.",
+            );
             return;
         }
 
         onChange([...value, range]);
-        setStart("");
-        setEnd("");
+        setStart(null);
+        setEnd(null);
         setError(null);
     }
 
     return (
-        <Stack
-            gap={12}
-            p="14px 16px"
-            style={{
-                borderRadius: 16,
-                background: colors.bg,
-                border: `1px solid ${colors.border}`,
-            }}
-        >
-            <Flex justify="space-between" align="center">
-                <Text fz="sm" fw={700} c={`${colors.color}.8`}>
-                    {label}
-                </Text>
-                <Text fz="xs" c="dimmed">
-                    {value.length} added
-                </Text>
-            </Flex>
-
-            <Group gap={6} mih={28}>
-                {value.length === 0 && (
-                    <Text fz="xs" c="dimmed">
-                        None yet
+        <Box py={6}>
+            <Group gap={8} wrap="wrap">
+                <Group gap={6} w={64} wrap="nowrap">
+                    <Box w={7} h={7} style={{ borderRadius: "50%", background: colors.dot }} />
+                    <Text fz="xs" fw={600}>
+                        {label}
                     </Text>
-                )}
-                {value.map((range) => (
-                    <Badge
-                        key={range}
-                        variant="white"
-                        color={colors.color}
-                        size="lg"
-                        radius="xl"
-                        rightSection={
-                            disabled ? null : (
+                </Group>
+
+                <Select
+                    size="xs"
+                    aria-label={`${label} time from`}
+                    placeholder="From"
+                    data={START_TIMES.map((time) => ({
+                        ...time,
+                        disabled: end !== null && time.value >= end,
+                    }))}
+                    value={start}
+                    onChange={setStart}
+                    allowDeselect={false}
+                    w={104}
+                />
+                <Text fz="xs" c="dimmed">
+                    to
+                </Text>
+                <Select
+                    size="xs"
+                    aria-label={`${label} time to`}
+                    placeholder="To"
+                    data={END_TIMES.map((time) => ({
+                        ...time,
+                        disabled: start !== null && time.value <= start,
+                    }))}
+                    value={end}
+                    onChange={setEnd}
+                    allowDeselect={false}
+                    w={104}
+                />
+                <Button
+                    size="xs"
+                    variant="light"
+                    leftSection={<IconPlus size={14} />}
+                    onClick={handleAdd}
+                >
+                    Add
+                </Button>
+
+                {value.map((range) => {
+                    const [from, to] = range.split("-");
+                    return (
+                        <Badge
+                            key={range}
+                            variant="light"
+                            color={colors.color}
+                            size="md"
+                            radius="xl"
+                            rightSection={
                                 <CloseButton
                                     size="xs"
                                     aria-label={`Remove ${range}`}
                                     onClick={() => onChange(value.filter((item) => item !== range))}
                                 />
-                            )
-                        }
-                    >
-                        {range.replace("-", " – ")}
-                    </Badge>
-                ))}
+                            }
+                        >
+                            {timeLabel(from)} – {timeLabel(to)}
+                        </Badge>
+                    );
+                })}
             </Group>
-
-            {!disabled && (
-                <Group gap={8} align="flex-start" wrap="nowrap">
-                    <TextInput
-                        type="time"
-                        aria-label={`${label} from`}
-                        value={start}
-                        onChange={(event) => setStart(event.currentTarget.value)}
-                        w={120}
-                    />
-                    <Text fz="xs" c="dimmed" mt={8}>
-                        to
-                    </Text>
-                    <TextInput
-                        type="time"
-                        aria-label={`${label} to`}
-                        value={end}
-                        onChange={(event) => setEnd(event.currentTarget.value)}
-                        w={120}
-                        error={error}
-                    />
-                    <Button
-                        variant="light"
-                        leftSection={<IconPlus size={16} />}
-                        onClick={handleAdd}
-                    >
-                        Add
-                    </Button>
-                </Group>
+            {error && (
+                <Text fz="xs" c="red" mt={4} ml={72}>
+                    {error}
+                </Text>
             )}
-        </Stack>
+        </Box>
     );
 }
