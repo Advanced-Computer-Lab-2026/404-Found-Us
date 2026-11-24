@@ -295,7 +295,7 @@ function CountCard(props: {
             style={{
                 borderRadius: 12,
                 border: `1px solid ${props.selected ? "var(--mantine-color-brand-5)" : "var(--mantine-color-gray-2)"}`,
-                background: props.selected ? "var(--mantine-color-brand-0)" : undefined,
+                background: props.selected ? "var(--mantine-color-brand-0)" : "var(--app-surface)",
                 cursor: empty ? "default" : "pointer",
                 opacity: empty ? 0.45 : 1,
             }}
@@ -390,7 +390,7 @@ function ActionQueueCard({
 /** The details block under a card grid: a title line plus the table. */
 function Details({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Box mt={12} p={12} style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}>
+        <Box mt={20}>
             <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={6}>
                 {title}
             </Text>
@@ -1020,210 +1020,208 @@ export function PendingWorkDashboardPage() {
             </SimpleGrid>
 
             {/* The three groupings, one tab each; rows expand in place */}
-            <Box className="coordinator-surface" bg="white" px={20} py={16} style={{ borderRadius: 16 }}>
-                <Tabs
-                    value={tab}
-                    onChange={(value) => {
-                        setTab(value);
-                        setOpenRow(null);
-                    }}
-                    color="brand"
-                >
-                    <Tabs.List mb={8}>
-                        <Tabs.Tab value="overview" fz="md" fw={500} py={14} px={20}>
-                            Student overview
-                        </Tabs.Tab>
-                        <Tabs.Tab value="type" fz="md" fw={500} py={14} px={20}>
-                            By student type
-                        </Tabs.Tab>
-                        <Tabs.Tab value="request" fz="md" fw={500} py={14} px={20}>
-                            By request type
-                        </Tabs.Tab>
-                        <Tabs.Tab value="advisor" fz="md" fw={500} py={14} px={20}>
-                            By Advisor
-                        </Tabs.Tab>
-                    </Tabs.List>
+            <Tabs
+                value={tab}
+                onChange={(value) => {
+                    setTab(value);
+                    setOpenRow(null);
+                }}
+                color="brand"
+            >
+                <Tabs.List mb={8}>
+                    <Tabs.Tab value="overview" fz="md" fw={500} py={14} px={20}>
+                        Student overview
+                    </Tabs.Tab>
+                    <Tabs.Tab value="type" fz="md" fw={500} py={14} px={20}>
+                        By student type
+                    </Tabs.Tab>
+                    <Tabs.Tab value="request" fz="md" fw={500} py={14} px={20}>
+                        By request type
+                    </Tabs.Tab>
+                    <Tabs.Tab value="advisor" fz="md" fw={500} py={14} px={20}>
+                        By Advisor
+                    </Tabs.Tab>
+                </Tabs.List>
 
-                    <Tabs.Panel value="overview">
-                        <Group align="flex-end" mb={12}>
-                            <TextInput
-                                aria-label="Search students"
-                                placeholder="Search students, IDs, advisors, or workflow status"
-                                leftSection={<IconSearch size={16} />}
-                                value={search}
-                                onChange={(event) => {
-                                    setSearch(event.currentTarget.value);
-                                    setPage(1);
-                                }}
-                                style={{ flex: 1, minWidth: 240 }}
-                            />
-                            <Select
-                                aria-label="Filter student overview"
-                                label="Show"
-                                value={studentFilter}
-                                onChange={(value) => {
-                                    setStudentFilter(value);
-                                    setPage(1);
-                                }}
-                                data={[
-                                    { value: "all", label: "All students" },
-                                    { value: "pending", label: "Pending work" },
-                                    { value: "blocked", label: "Blocking step" },
-                                    { value: "requests", label: "Awaiting action" },
-                                ]}
-                                w={200}
-                            />
-                        </Group>
-                        {pageStudents.length ? (
-                            <StudentsTable
-                                students={pageStudents}
-                                awaitingActionOf={awaitingActionOf}
-                                onOpen={openStudent}
-                                onGo={go}
-                                onSwaps={setSwapsOf}
-                            />
-                        ) : (
-                            <Center py={32}>
-                                <Text c="dimmed" fz="xs">
-                                    No students match this search and filter.
-                                </Text>
-                            </Center>
-                        )}
-                        <Group justify="space-between" mt={12}>
-                            <Text fz="xs" c="dimmed">
-                                {filteredStudents.length} students · Page {currentPage} of {pages}
-                            </Text>
-                            <Pagination
-                                size="sm"
-                                total={pages}
-                                value={currentPage}
-                                onChange={setPage}
-                            />
-                        </Group>
-                    </Tabs.Panel>
-
-                    <Tabs.Panel value="type">
-                        <Tabs
-                            value={typeTab}
-                            onChange={(value) => {
-                                setTypeTab(value);
-                                setOpenRow(null);
+                <Tabs.Panel value="overview">
+                    <Group align="flex-end" mb={12}>
+                        <TextInput
+                            aria-label="Search students"
+                            placeholder="Search students, IDs, advisors, or workflow status"
+                            leftSection={<IconSearch size={16} />}
+                            value={search}
+                            onChange={(event) => {
+                                setSearch(event.currentTarget.value);
+                                setPage(1);
                             }}
-                            variant="pills"
-                            color="brand"
-                        >
-                            <Tabs.List mb={12}>
-                                <Tabs.Tab value="normal" fz="sm" py={10} px={18}>
-                                    Normal students · {normal.length}
-                                </Tabs.Tab>
-                                <Tabs.Tab value="advising" fz="sm" py={10} px={18}>
-                                    Advising students · {advising.length}
-                                </Tabs.Tab>
-                            </Tabs.List>
-                            <Tabs.Panel value="normal">
-                                {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
-                            </Tabs.Panel>
-                            <Tabs.Panel value="advising">
-                                {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
-                            </Tabs.Panel>
-                        </Tabs>
-                    </Tabs.Panel>
+                            style={{ flex: 1, minWidth: 240 }}
+                        />
+                        <Select
+                            aria-label="Filter student overview"
+                            label="Show"
+                            value={studentFilter}
+                            onChange={(value) => {
+                                setStudentFilter(value);
+                                setPage(1);
+                            }}
+                            data={[
+                                { value: "all", label: "All students" },
+                                { value: "pending", label: "Pending work" },
+                                { value: "blocked", label: "Blocking step" },
+                                { value: "requests", label: "Awaiting action" },
+                            ]}
+                            w={200}
+                        />
+                    </Group>
+                    {pageStudents.length ? (
+                        <StudentsTable
+                            students={pageStudents}
+                            awaitingActionOf={awaitingActionOf}
+                            onOpen={openStudent}
+                            onGo={go}
+                            onSwaps={setSwapsOf}
+                        />
+                    ) : (
+                        <Center py={32}>
+                            <Text c="dimmed" fz="xs">
+                                No students match this search and filter.
+                            </Text>
+                        </Center>
+                    )}
+                    <Group justify="space-between" mt={12}>
+                        <Text fz="xs" c="dimmed">
+                            {filteredStudents.length} students · Page {currentPage} of {pages}
+                        </Text>
+                        <Pagination
+                            size="sm"
+                            total={pages}
+                            value={currentPage}
+                            onChange={setPage}
+                        />
+                    </Group>
+                </Tabs.Panel>
 
-                    <Tabs.Panel value="request">
-                        <SimpleGrid cols={CARD_COLS} spacing={8}>
-                            {requestCards.map((card) => (
-                                <CountCard
-                                    key={card.key}
-                                    label={card.label}
-                                    count={card.count}
-                                    unit="request"
-                                    detail={card.detail}
-                                    color={card.color}
-                                    selected={openRow === card.key}
-                                    onToggle={() => toggle(card.key)}
-                                />
-                            ))}
-                        </SimpleGrid>
-                        {selectedRequest && (
-                            <Details title={`${selectedRequest.label} · ${selectedRequest.detail}`}>
-                                {selectedRequest.table}
-                            </Details>
-                        )}
-                        <Button
-                            variant="subtle"
-                            size="compact-sm"
-                            mt={12}
-                            onClick={() => setShowResolvedRequests((shown) => !shown)}
+                <Tabs.Panel value="type">
+                    <Tabs
+                        value={typeTab}
+                        onChange={(value) => {
+                            setTypeTab(value);
+                            setOpenRow(null);
+                        }}
+                        variant="pills"
+                        color="brand"
+                    >
+                        <Tabs.List mb={12}>
+                            <Tabs.Tab value="normal" fz="sm" py={10} px={18}>
+                                Normal students · {normal.length}
+                            </Tabs.Tab>
+                            <Tabs.Tab value="advising" fz="sm" py={10} px={18}>
+                                Advising students · {advising.length}
+                            </Tabs.Tab>
+                        </Tabs.List>
+                        <Tabs.Panel value="normal">
+                            {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
+                        </Tabs.Panel>
+                        <Tabs.Panel value="advising">
+                            {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
+                        </Tabs.Panel>
+                    </Tabs>
+                </Tabs.Panel>
+
+                <Tabs.Panel value="request">
+                    <SimpleGrid cols={CARD_COLS} spacing={8}>
+                        {requestCards.map((card) => (
+                            <CountCard
+                                key={card.key}
+                                label={card.label}
+                                count={card.count}
+                                unit="request"
+                                detail={card.detail}
+                                color={card.color}
+                                selected={openRow === card.key}
+                                onToggle={() => toggle(card.key)}
+                            />
+                        ))}
+                    </SimpleGrid>
+                    {selectedRequest && (
+                        <Details title={`${selectedRequest.label} · ${selectedRequest.detail}`}>
+                            {selectedRequest.table}
+                        </Details>
+                    )}
+                    <Button
+                        variant="subtle"
+                        size="compact-sm"
+                        mt={12}
+                        onClick={() => setShowResolvedRequests((shown) => !shown)}
+                    >
+                        {showResolvedRequests ? "Hide" : "Show"} resolved slot changes (
+                        {resolvedSlotChanges.length})
+                    </Button>
+                    {showResolvedRequests && (
+                        <Details
+                            title={`Resolved slot changes · ${plural(resolvedSlotChanges.length, "request")}`}
                         >
-                            {showResolvedRequests ? "Hide" : "Show"} resolved slot changes (
-                            {resolvedSlotChanges.length})
-                        </Button>
-                        {showResolvedRequests && (
-                            <Details
-                                title={`Resolved slot changes · ${plural(resolvedSlotChanges.length, "request")}`}
-                            >
-                                {resolvedSlotChanges.length ? (
-                                    <SlotChangesTable
-                                        requests={resolvedSlotChanges}
+                            {resolvedSlotChanges.length ? (
+                                <SlotChangesTable
+                                    requests={resolvedSlotChanges}
+                                    onOpen={openStudent}
+                                    onGo={go}
+                                />
+                            ) : (
+                                <Text fz="xs" c="dimmed">
+                                    No resolved slot-change requests.
+                                </Text>
+                            )}
+                        </Details>
+                    )}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="advisor">
+                    {advisorGroups.length === 0 ? (
+                        <Text c="dimmed" fz="sm">
+                            No advising students yet.
+                        </Text>
+                    ) : (
+                        <>
+                            <SimpleGrid cols={CARD_COLS} spacing={8}>
+                                {advisorGroups.map((group) => {
+                                    const pending = group.students.filter(isPending).length;
+                                    const slots = pendingSlotChanges.filter(
+                                        (r) => (r.advisor?.id ?? null) === group.id,
+                                    ).length;
+                                    const parts = [plural(group.students.length, "student"), `${pending} pending`];
+                                    if (slots > 0) parts.push(plural(slots, "slot change"));
+                                    return (
+                                        <CountCard
+                                            key={group.id ?? "none"}
+                                            label={group.name}
+                                            count={pending}
+                                            unit="pending"
+                                            detail={parts.join(" · ")}
+                                            color={pending ? "orange" : "green"}
+                                            selected={openRow === `advisor:${group.id ?? "none"}`}
+                                            onToggle={() => toggle(`advisor:${group.id ?? "none"}`)}
+                                        />
+                                    );
+                                })}
+                            </SimpleGrid>
+                            {selectedAdvisor && (
+                                <Details
+                                    title={`${selectedAdvisor.name} · ${plural(selectedAdvisor.students.length, "student")}`}
+                                >
+                                    <StudentsTable
+                                        students={selectedAdvisor.students}
+                                        awaitingActionOf={awaitingActionOf}
                                         onOpen={openStudent}
                                         onGo={go}
+                                        onSwaps={setSwapsOf}
                                     />
-                                ) : (
-                                    <Text fz="xs" c="dimmed">
-                                        No resolved slot-change requests.
-                                    </Text>
-                                )}
-                            </Details>
-                        )}
-                    </Tabs.Panel>
-
-                    <Tabs.Panel value="advisor">
-                        {advisorGroups.length === 0 ? (
-                            <Text c="dimmed" fz="sm">
-                                No advising students yet.
-                            </Text>
-                        ) : (
-                            <>
-                                <SimpleGrid cols={CARD_COLS} spacing={8}>
-                                    {advisorGroups.map((group) => {
-                                        const pending = group.students.filter(isPending).length;
-                                        const slots = pendingSlotChanges.filter(
-                                            (r) => (r.advisor?.id ?? null) === group.id,
-                                        ).length;
-                                        const parts = [plural(group.students.length, "student"), `${pending} pending`];
-                                        if (slots > 0) parts.push(plural(slots, "slot change"));
-                                        return (
-                                            <CountCard
-                                                key={group.id ?? "none"}
-                                                label={group.name}
-                                                count={pending}
-                                                unit="pending"
-                                                detail={parts.join(" · ")}
-                                                color={pending ? "orange" : "green"}
-                                                selected={openRow === `advisor:${group.id ?? "none"}`}
-                                                onToggle={() => toggle(`advisor:${group.id ?? "none"}`)}
-                                            />
-                                        );
-                                    })}
-                                </SimpleGrid>
-                                {selectedAdvisor && (
-                                    <Details
-                                        title={`${selectedAdvisor.name} · ${plural(selectedAdvisor.students.length, "student")}`}
-                                    >
-                                        <StudentsTable
-                                            students={selectedAdvisor.students}
-                                            awaitingActionOf={awaitingActionOf}
-                                            onOpen={openStudent}
-                                            onGo={go}
-                                            onSwaps={setSwapsOf}
-                                        />
-                                    </Details>
-                                )}
-                            </>
-                        )}
-                    </Tabs.Panel>
-                </Tabs>
-            </Box>
+                                </Details>
+                            )}
+                        </>
+                    )}
+                </Tabs.Panel>
+            </Tabs>
 
             {/* key: a new student starts the pop-up fresh, with no leftover rows or error */}
             <SwapDetailsModal

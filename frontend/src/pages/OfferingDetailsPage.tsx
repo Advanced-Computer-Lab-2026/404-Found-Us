@@ -330,175 +330,173 @@ export default function OfferingDetailsPage() {
 
             {/* ================= SLOTS ================= */}
 
-            <Paper withBorder p="lg">
-                <Stack gap="lg">
-                    <Group justify="space-between">
-                        <Box>
-                            <Title order={4}>Scheduled slots</Title>
+            <Stack gap="lg">
+                <Group justify="space-between">
+                    <Box>
+                        <Title order={4}>Scheduled slots</Title>
 
-                            <Text size="sm" c="dimmed" mt={2}>
-                                Lecture, tutorial, and lab groups belonging to this offering.
-                            </Text>
-                        </Box>
+                        <Text size="sm" c="dimmed" mt={2}>
+                            Lecture, tutorial, and lab groups belonging to this offering.
+                        </Text>
+                    </Box>
 
-                        <Badge variant="light" size="lg">
-                            {offering.slots.length} {offering.slots.length === 1 ? "slot" : "slots"}
-                        </Badge>
-                    </Group>
+                    <Badge variant="light" size="lg">
+                        {offering.slots.length} {offering.slots.length === 1 ? "slot" : "slots"}
+                    </Badge>
+                </Group>
 
-                    <Divider />
+                <Divider />
 
-                    {offering.slots.length === 0 ? (
-                        <Stack align="center" py="xl" gap="xs">
-                            <ThemeIcon size={48} radius="xl" variant="light" color="gray">
-                                <IconCalendar size={24} />
-                            </ThemeIcon>
+                {offering.slots.length === 0 ? (
+                    <Stack align="center" py="xl" gap="xs">
+                        <ThemeIcon size={48} radius="xl" variant="light" color="gray">
+                            <IconCalendar size={24} />
+                        </ThemeIcon>
 
-                            <Text fw={600}>No slots scheduled</Text>
+                        <Text fw={600}>No slots scheduled</Text>
 
-                            <Text size="sm" c="dimmed">
-                                This offering does not have any lecture, tutorial, or lab slots.
-                            </Text>
-                        </Stack>
-                    ) : (
-                        <ScrollArea>
-                            <Table
-                                verticalSpacing="md"
-                                horizontalSpacing="md"
-                                highlightOnHover
-                                miw={850}
-                            >
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th ta="center">Type</Table.Th>
+                        <Text size="sm" c="dimmed">
+                            This offering does not have any lecture, tutorial, or lab slots.
+                        </Text>
+                    </Stack>
+                ) : (
+                    <ScrollArea>
+                        <Table
+                            verticalSpacing="md"
+                            horizontalSpacing="md"
+                            highlightOnHover
+                            miw={850}
+                        >
+                            <Table.Thead>
+                                <Table.Tr>
+                                    <Table.Th ta="center">Type</Table.Th>
 
-                                        <Table.Th ta="center">Group</Table.Th>
+                                    <Table.Th ta="center">Group</Table.Th>
 
-                                        <Table.Th ta="center">Day</Table.Th>
+                                    <Table.Th ta="center">Day</Table.Th>
 
-                                        <Table.Th ta="center">Time</Table.Th>
+                                    <Table.Th ta="center">Time</Table.Th>
 
-                                        <Table.Th ta="center">Room</Table.Th>
+                                    <Table.Th ta="center">Room</Table.Th>
 
-                                        <Table.Th ta="center">Capacity</Table.Th>
+                                    <Table.Th ta="center">Capacity</Table.Th>
 
-                                        <Table.Th ta="center">Assigned</Table.Th>
+                                    <Table.Th ta="center">Assigned</Table.Th>
 
-                                        <Table.Th ta="center">Remaining</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
+                                    <Table.Th ta="center">Remaining</Table.Th>
+                                </Table.Tr>
+                            </Table.Thead>
 
-                                <Table.Tbody>
-                                    {visibleSlots.map((slot) => {
-                                        const remaining =
-                                            slot.remainingCapacity ??
-                                            slot.maxCapacity - slot.assignedCount;
+                            <Table.Tbody>
+                                {visibleSlots.map((slot) => {
+                                    const remaining =
+                                        slot.remainingCapacity ??
+                                        slot.maxCapacity - slot.assignedCount;
 
-                                        const isFull = remaining <= 0;
+                                    const isFull = remaining <= 0;
 
-                                        return (
-                                            <Table.Tr key={slot.id}>
-                                                <Table.Td ta="center">
+                                    return (
+                                        <Table.Tr key={slot.id}>
+                                            <Table.Td ta="center">
+                                                <Badge
+                                                    variant="light"
+                                                    color={
+                                                        slot.type === "Lecture"
+                                                            ? "blue"
+                                                            : slot.type === "Tutorial"
+                                                              ? "orange"
+                                                              : "green"
+                                                    }
+                                                >
+                                                    {slot.type}
+                                                </Badge>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.groupNumber}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconCalendar size={15} />
+
+                                                    <Text size="sm">{slot.day}</Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconClock size={15} />
+
+                                                    <Text size="sm">
+                                                        {slot.startTime} - {slot.endTime}
+                                                    </Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Group gap={6} wrap="nowrap" justify="center">
+                                                    <IconMapPin size={15} />
+
+                                                    <Text size="sm">{slot.room}</Text>
+                                                </Group>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.maxCapacity}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Text fw={600}>{slot.assignedCount}</Text>
+                                            </Table.Td>
+
+                                            <Table.Td ta="center">
+                                                <Tooltip
+                                                    label={
+                                                        isFull
+                                                            ? "No remaining capacity"
+                                                            : `${remaining} seats available`
+                                                    }
+                                                >
                                                     <Badge
-                                                        variant="light"
                                                         color={
-                                                            slot.type === "Lecture"
-                                                                ? "blue"
-                                                                : slot.type === "Tutorial"
+                                                            isFull
+                                                                ? "red"
+                                                                : remaining <= 5
                                                                   ? "orange"
                                                                   : "green"
                                                         }
+                                                        variant="light"
                                                     >
-                                                        {slot.type}
+                                                        {remaining}
                                                     </Badge>
-                                                </Table.Td>
+                                                </Tooltip>
+                                            </Table.Td>
+                                        </Table.Tr>
+                                    );
+                                })}
+                            </Table.Tbody>
+                        </Table>
+                    </ScrollArea>
+                )}
 
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.groupNumber}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconCalendar size={15} />
-
-                                                        <Text size="sm">{slot.day}</Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconClock size={15} />
-
-                                                        <Text size="sm">
-                                                            {slot.startTime} - {slot.endTime}
-                                                        </Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Group gap={6} wrap="nowrap" justify="center">
-                                                        <IconMapPin size={15} />
-
-                                                        <Text size="sm">{slot.room}</Text>
-                                                    </Group>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.maxCapacity}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Text fw={600}>{slot.assignedCount}</Text>
-                                                </Table.Td>
-
-                                                <Table.Td ta="center">
-                                                    <Tooltip
-                                                        label={
-                                                            isFull
-                                                                ? "No remaining capacity"
-                                                                : `${remaining} seats available`
-                                                        }
-                                                    >
-                                                        <Badge
-                                                            color={
-                                                                isFull
-                                                                    ? "red"
-                                                                    : remaining <= 5
-                                                                      ? "orange"
-                                                                      : "green"
-                                                            }
-                                                            variant="light"
-                                                        >
-                                                            {remaining}
-                                                        </Badge>
-                                                    </Tooltip>
-                                                </Table.Td>
-                                            </Table.Tr>
-                                        );
-                                    })}
-                                </Table.Tbody>
-                            </Table>
-                        </ScrollArea>
-                    )}
-
-                    {offering.slots.length > SLOTS_PER_PAGE && (
-                        <Group
-                            justify="center"
-                            pt="md"
-                            style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
-                        >
-                            <Text size="sm" c="dimmed">
-                                Showing {showingSlotsFrom}–{showingSlotsTo} of {offering.slots.length}
-                            </Text>
-                            <Pagination
-                                total={totalSlotPages}
-                                value={slotsPage}
-                                onChange={setSlotsPage}
-                            />
-                        </Group>
-                    )}
-                </Stack>
-            </Paper>
+                {offering.slots.length > SLOTS_PER_PAGE && (
+                    <Group
+                        justify="center"
+                        pt="md"
+                        style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
+                    >
+                        <Text size="sm" c="dimmed">
+                            Showing {showingSlotsFrom}–{showingSlotsTo} of {offering.slots.length}
+                        </Text>
+                        <Pagination
+                            total={totalSlotPages}
+                            value={slotsPage}
+                            onChange={setSlotsPage}
+                        />
+                    </Group>
+                )}
+            </Stack>
 
             <Modal
                 opened={confirmDelete}

@@ -122,7 +122,7 @@ export function AdvisingSlotManager({
                     ) : (
                         <Paged items={slots.slots} noun="slot">
                             {(shown) => (
-                                <Table striped withTableBorder>
+                                <Table striped>
                                     <Table.Thead>
                                         <Table.Tr>
                                             <Table.Th>Type</Table.Th>

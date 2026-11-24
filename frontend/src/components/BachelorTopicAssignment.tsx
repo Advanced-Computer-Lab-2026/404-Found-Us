@@ -12,6 +12,8 @@ type TopicAssignmentProps = {
     studentId: string;
     termId?: string;
     showEmpty?: boolean;
+    /** Says the supervisor is not the advisor. Not for students who have no advisor. */
+    advisorNote?: boolean;
     onChanged?: () => void;
 };
 
@@ -23,6 +25,7 @@ function TopicAssignment({
     studentId,
     termId,
     showEmpty = false,
+    advisorNote = true,
     onChanged,
 }: TopicAssignmentProps) {
     const [data, setData] = useState<StudentTopic | null>(null),
@@ -102,9 +105,11 @@ function TopicAssignment({
                             : "Choose a bachelor project first. Normal-student schedules activate after approval and settlement."}
                     </Text>
                 )}
-                <Text size="xs" c="dimmed">
-                    The topic supervisor is separate from the student's academic advisor.
-                </Text>
+                {advisorNote && (
+                    <Text size="xs" c="dimmed">
+                        The topic supervisor is separate from the student's academic advisor.
+                    </Text>
+                )}
                 {data?.canAssign && data.projectCourseId && (
                     <>
                         <Select

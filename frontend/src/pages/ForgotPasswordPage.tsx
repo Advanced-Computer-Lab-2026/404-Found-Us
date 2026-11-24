@@ -49,7 +49,7 @@ export function ForgotPasswordPage() {
         return () => clearTimeout(timer);
     }, [step, resendIn]);
 
-    // Opened with "Change password" from the profile.
+    // Opened with "Change password" from the user menu.
     useEffect(() => {
         if (mustSignOut) void logout();
     }, [mustSignOut, logout]);

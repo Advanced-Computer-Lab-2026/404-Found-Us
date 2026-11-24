@@ -1,11 +1,5 @@
 /* The look shared by every role's pages. */
 
-.student-details-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) 320px;
-    gap: 20px;
-    align-items: start;
-}
 .student-workspace .mantine-Tabs-list {
     border-bottom-color: var(--mantine-color-gray-2);
 }
@@ -15,17 +9,6 @@
         var(--mantine-color-brand-0),
         var(--app-surface)
     ) !important;
-}
-@media (max-width: 1150px) {
-    .student-details-grid {
-        grid-template-columns: minmax(0, 1fr);
-    }
-}
-@media (max-width: 600px) {
-    .student-primary-actions,
-    .student-primary-actions > * {
-        width: 100%;
-    }
 }
 .app-shell .coordinator-surface {
     border-radius: 16px !important;
@@ -58,19 +41,16 @@
 .app-shell .mantine-Table-table {
     font-size: var(--mantine-font-size-xs);
 }
-.app-shell .mantine-Table-thead {
-    background: var(--mantine-color-gray-0);
-}
 .app-shell .mantine-Table-th {
     padding: 13px 12px;
-    font-size: var(--mantine-font-size-xxs);
-    font-weight: 600;
-    color: var(--mantine-color-gray-7);
     white-space: nowrap;
 }
 .app-shell .mantine-Table-td {
     padding: 16px 12px;
     border-color: var(--mantine-color-gray-1);
+}
+.app-shell .mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td):first-child {
+    padding-inline-start: 20px;
 }
 .app-shell .mantine-Table-tr[data-hover]:hover {
     background: var(--mantine-color-brand-0);

@@ -17,7 +17,6 @@ import {
     IconLogout,
     IconUsers,
     IconUserPlus,
-    IconUserCheck,
     IconList,
     IconTemplate,
     IconHistory,
@@ -54,7 +53,6 @@ const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "My courses", to: "/my-courses", icon: IconBook },
     { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
-    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
@@ -64,7 +62,6 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     // Req 54: only Advising Students view their academic history
     { label: "Academic history", to: "/academic-history", icon: IconBook },
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
-    { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 41-42: the advising student's slot-change requests

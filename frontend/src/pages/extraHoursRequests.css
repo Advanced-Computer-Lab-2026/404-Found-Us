@@ -7,7 +7,7 @@
 .extra-hours-details-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
 .extra-hours-details-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 22px; align-items: start; }
 .extra-hours-details-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.extra-hours-details .mantine-Table-th { font-size: var(--mantine-font-size-xxs); color: var(--mantine-color-gray-7); white-space: nowrap; }
+.extra-hours-details .mantine-Table-th { white-space: nowrap; }
 .extra-hours-details .mantine-Paper-root[data-with-border] { border-color: var(--mantine-color-gray-2); }
 @media (max-width: 55em) {
     .extra-hours-details-layout { grid-template-columns: minmax(0, 1fr); }

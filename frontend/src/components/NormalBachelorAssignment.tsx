@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, Group, Paper, Select, Stack, Text, Title } from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Paper, Select, Stack, Text } from "@mantine/core";
 import { apiRequest } from "../api/client.ts";
 import { showSuccess } from "../utils/feedback.ts";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
@@ -62,10 +62,10 @@ export function NormalBachelorAssignment({ studentId }: { studentId: string }) {
         }
     }
     return (
-        <Paper withBorder p="xl" mb="lg">
+        <Paper withBorder p="lg">
             <Stack gap="md">
                 <Group justify="space-between">
-                    <Title order={4}>Bachelor-project semester</Title>
+                    <Text fw={600}>Bachelor-project semester</Text>
                     {data && (
                         <StatusBadge status={data.eligibility.eligible ? "Eligible" : "Not eligible"} />
                     )}

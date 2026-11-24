@@ -446,7 +446,7 @@ export function CourseCataloguePage() {
                             <Box mt={8}>
                                 <Paged items={importErrors} noun="error">
                                     {(shown) => (
-                                        <Table striped withTableBorder>
+                                        <Table striped>
                                             <Table.Thead>
                                                 <Table.Tr>
                                                     <Table.Th>Row</Table.Th>

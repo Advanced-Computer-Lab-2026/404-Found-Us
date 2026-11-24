@@ -116,6 +116,17 @@ body {
 .mantine-Table-table:has(> thead) .mantine-Table-td .person-cell.mantine-Group-root {
     justify-content: flex-start;
 }
+/* Every table is white with a tinted header; its corners are its own, with no card around it. */
+.mantine-Table-table {
+    background: var(--app-surface);
+    clip-path: inset(0 round 10px);
+}
+.mantine-Table-thead .mantine-Table-th {
+    background: var(--mantine-color-brand-1);
+    color: var(--mantine-color-brand-9);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+}
 html {
     scroll-padding-top: 88px;
 }

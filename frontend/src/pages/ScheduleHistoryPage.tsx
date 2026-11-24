@@ -16,7 +16,7 @@ import {
     TextInput,
     UnstyledButton,
 } from "@mantine/core";
-import { useDebouncedValue, useMediaQuery } from "@mantine/hooks";
+import { useDebouncedValue } from "@mantine/hooks";
 import { IconAlertCircle, IconDownload, IconFilter, IconSearch } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -29,8 +29,7 @@ import {
     type ScheduleHistoryStudent,
     type ScheduleHistoryVersion,
 } from "../api/scheduleHistory.ts";
-import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
-import { weekOf } from "../components/schedule/scheduleWeek.ts";
+import { HistoryTimetable } from "../components/schedule/HistoryTimetable.tsx";
 import { errorMessage } from "../utils/errors.ts";
 import { initials, formatDate, formatTime, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
@@ -40,6 +39,7 @@ import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
+import "./scheduleHistory.css";
 
 /*
  * Req 123: Coordinators and Administrators view the automatically recorded
@@ -204,37 +204,6 @@ function ActionBadge({
 }) {
     return <StatusBadge status={action} size={size} />;
 }
-
-const hoverStyles = `
-.schedule-history-version:hover, .schedule-history-version:focus-visible {
-    background: var(--mantine-color-brand-0);
-}
-/* Student screen: the details sit above the timetable, and move into their own
-   left column once the panel is wide enough for three columns. */
-.schedule-history-detail { container-type: inline-size; }
-.schedule-history-main {
-    min-width: 0;
-    display: grid;
-    grid-template-columns: minmax(0, 1fr);
-}
-.schedule-history-info {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: flex-start;
-    gap: 16px 36px;
-    border-bottom: 1px solid var(--mantine-color-gray-2);
-}
-@container (min-width: 1200px) {
-    .schedule-history-main { grid-template-columns: 250px minmax(0, 1fr); }
-    .schedule-history-info {
-        flex-direction: column;
-        flex-wrap: nowrap;
-        align-items: stretch;
-        gap: 18px;
-        border-bottom: 0;
-        border-right: 1px solid var(--mantine-color-gray-2);
-    }
-}`;
 
 /* -------------------------------------------------------------------------- */
 /* All students                                                               */
@@ -412,7 +381,7 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
 }
 
 // The student and the selected version's details, as labelled fields. Sits to
-// the left of the timetable on wide screens and above it on narrower ones.
+// the left of the timetable, or above it where there is no room beside it.
 function VersionInfo({
     student,
     version,
@@ -426,7 +395,7 @@ function VersionInfo({
     const creditHours = courses.reduce((total, course) => total + course.creditHours, 0);
 
     return (
-        <Box className="schedule-history-info" p="lg">
+        <Box className="schedule-history-info">
             <Group gap={10} wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
                 <StudentAvatar name={student.fullName} />
                 <Box miw={0}>
@@ -458,9 +427,11 @@ function VersionInfo({
                         </Group>
                     </Field>
                     <Field label="Date & time">
-                        <Text fz="sm">{formatDate(version.dateTime)}</Text>
-                        <Text fz="sm" c="gray.7">
-                            {formatTime(version.dateTime)}
+                        <Text fz="sm">
+                            {formatDate(version.dateTime)}{" "}
+                            <Text span inherit c="gray.7">
+                                · {formatTime(version.dateTime)}
+                            </Text>
                         </Text>
                     </Field>
                     <Field label={`${version.action} by`}>
@@ -474,20 +445,13 @@ function VersionInfo({
                             {version.staffRole}
                         </Text>
                     </Field>
-                    {version.reason && (
-                        <Field label="Reopening reason">
-                            <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
-                                {version.reason}
-                            </Text>
-                        </Field>
-                    )}
                     {version.schedule && (
                         <Field label="Schedule">
                             <Text fz="sm">
-                                {courses.length} {courses.length === 1 ? "course" : "courses"}
-                            </Text>
-                            <Text fz="sm" c="gray.7">
-                                {creditHours} credit hours
+                                {courses.length} {courses.length === 1 ? "course" : "courses"}{" "}
+                                <Text span inherit c="gray.7">
+                                    · {creditHours} credit hours
+                                </Text>
                             </Text>
                         </Field>
                     )}
@@ -497,13 +461,24 @@ function VersionInfo({
     );
 }
 
-// The selected version's timetable, centred in the middle of the screen.
+// Why the schedule was reopened, above the timetable it is about.
+function ReopeningReason({ version }: { version: ScheduleHistoryVersion }) {
+    if (!version.reason) return null;
+    return (
+        <Text fz="sm" mb={10} style={{ overflowWrap: "anywhere" }}>
+            <Text span inherit fw={600}>
+                Reopening reason:
+            </Text>{" "}
+            {version.reason}
+        </Text>
+    );
+}
+
+// The selected version's timetable, in the middle.
 function VersionSchedule({ version }: { version: ScheduleHistoryVersion }) {
     if (!version.schedule) {
         return (
             <Box
-                maw={940}
-                mx="auto"
                 p="md"
                 style={{
                     border: "1px dashed var(--mantine-color-gray-4)",
@@ -522,16 +497,13 @@ function VersionSchedule({ version }: { version: ScheduleHistoryVersion }) {
     }
 
     return (
-        <Box maw={940} mx="auto">
-            <Text fz="sm" fw={700} mb={10}>
+        <Box>
+            <Text fz="sm" fw={600} mb={10}>
                 {version.action === "Processed"
                     ? "Schedule as processed"
                     : "Schedule that was reopened"}
             </Text>
-            <WeeklyScheduleGrid
-                week={weekOf(version.schedule.meetings)}
-                meetings={version.schedule.meetings}
-            />
+            <HistoryTimetable meetings={version.schedule.meetings} />
         </Box>
     );
 }
@@ -540,7 +512,6 @@ export function StudentScheduleHistoryPage() {
     const { studentId = "" } = useParams<{ studentId: string }>();
     const { user } = useAuth();
     const allowed = canViewHistory(user?.role);
-    const wide = useMediaQuery("(min-width: 62em)", true, { getInitialValueInEffect: false });
 
     // The students' list passes its filters in the URL, and its search when the
     // student was found through a staff member, so the versions open on the
@@ -610,37 +581,30 @@ export function StudentScheduleHistoryPage() {
     // Opens on the most recent version; a selection that is not on the current
     // page falls back to the first version shown.
     const selected = entries.find((entry) => entry.id === selectedId) ?? entries[0] ?? null;
-    const divider = "1px solid var(--mantine-color-gray-2)";
     const filterCount = countFilters(filters);
     const narrowed = Boolean(debouncedSearch.trim()) || filterCount > 0;
 
     return (
         <Stack gap={16}>
-            <Paper
-                className="schedule-history-detail"
-                bg="white"
-                withBorder
-                style={{
-                    borderColor: "var(--mantine-color-gray-1)",
-                    overflow: "hidden",
-                    display: "grid",
-                    gridTemplateColumns: wide ? "minmax(0, 1fr) 270px" : "minmax(0, 1fr)",
-                }}
-            >
-                <style>{hoverStyles}</style>
-                <Box className="schedule-history-main">
+            <Paper className="schedule-history-panel">
+                <div className="schedule-history-layout">
                     <VersionInfo
                         student={student}
                         version={error ? null : selected}
                         latest={selected != null && selected.id === latestEntryId}
                     />
-                    <Box p="lg" style={{ minWidth: 0 }}>
+                    <Box className="schedule-history-main">
                         {error && (
                             <Alert icon={<IconAlertCircle size={18} />} color="red" title="Error">
                                 {error}
                             </Alert>
                         )}
-                        {!error && selected && <VersionSchedule version={selected} />}
+                        {!error && selected && (
+                            <>
+                                <ReopeningReason version={selected} />
+                                <VersionSchedule version={selected} />
+                            </>
+                        )}
                         {!error && !selected && (
                             <Text c="gray.7" fz="sm" py={30} ta="center">
                                 {narrowed
@@ -649,168 +613,160 @@ export function StudentScheduleHistoryPage() {
                             </Text>
                         )}
                     </Box>
-                </Box>
-
-                <Box
-                    p="lg"
-                    bg="gray.0"
-                    style={{
-                        borderLeft: wide ? divider : undefined,
-                        borderTop: wide ? undefined : divider,
-                    }}
-                >
-                    <Group justify="space-between" mb={10}>
-                        <Group gap={8}>
-                            <Text fw={700}>Version history</Text>
-                            {loading && <Loader size={14} color="brand" />}
+                    <Box className="schedule-history-versions">
+                        <Group justify="space-between" mb={10}>
+                            <Group gap={8}>
+                                <Text fw={700}>Version history</Text>
+                                {loading && <Loader size={14} color="brand" />}
+                            </Group>
+                            <Badge variant="light" color="gray">
+                                {pagination.total}
+                            </Badge>
                         </Group>
-                        <Badge variant="light" color="gray">
-                            {pagination.total}
-                        </Badge>
-                    </Group>
-                    <TextInput
-                        aria-label="Search versions by staff, action, reason or version number"
-                        placeholder="Search versions"
-                        leftSection={<IconSearch size={15} />}
-                        value={search}
-                        onChange={(event) => {
-                            setSearch(event.currentTarget.value);
-                            setPage(1);
-                        }}
-                        maxLength={100}
-                        radius="md"
-                        size="sm"
-                        mb={8}
-                    />
-                    <Group gap={8} mb={10} grow preventGrowOverflow={false} wrap="nowrap">
-                        {/* Req 124: the filters stay folded away until asked for. */}
-                        <Button
-                            variant={filterCount > 0 ? "light" : "default"}
-                            size="xs"
+                        <TextInput
+                            aria-label="Search versions by staff, action, reason or version number"
+                            placeholder="Search versions"
+                            leftSection={<IconSearch size={15} />}
+                            value={search}
+                            onChange={(event) => {
+                                setSearch(event.currentTarget.value);
+                                setPage(1);
+                            }}
+                            maxLength={100}
                             radius="md"
-                            leftSection={<IconFilter size={14} />}
-                            aria-expanded={filtersOpen}
-                            onClick={() => setFiltersOpen((open) => !open)}
-                        >
-                            Filters{filterCount > 0 ? ` (${filterCount})` : ""}
-                        </Button>
-                        {/* Req 126: this student's matching versions. */}
-                        <Button
-                            variant="default"
-                            size="xs"
-                            radius="md"
-                            px={10}
-                            leftSection={<IconDownload size={14} />}
-                            loading={exporting}
-                            disabled={pagination.total === 0}
-                            onClick={() =>
-                                void exportPdf({
-                                    studentId,
-                                    search: debouncedSearch,
-                                    action,
-                                    from,
-                                    to,
-                                })
-                            }
-                        >
-                            Export PDF
-                        </Button>
-                    </Group>
-                    {filtersOpen && (
-                        <Stack gap={8} mb={12}>
-                            <FilterFields
-                                filters={filters}
-                                onChange={(next) => {
-                                    setFilters(next);
-                                    setPage(1);
-                                }}
-                            />
+                            size="sm"
+                            mb={8}
+                        />
+                        <Group gap={8} mb={10} grow preventGrowOverflow={false} wrap="nowrap">
+                            {/* Req 124: the filters stay folded away until asked for. */}
                             <Button
-                                variant="subtle"
-                                size="compact-sm"
-                                w="fit-content"
-                                disabled={filterCount === 0}
-                                onClick={() => {
-                                    setFilters(NO_FILTERS);
-                                    setPage(1);
-                                }}
+                                variant={filterCount > 0 ? "light" : "default"}
+                                size="xs"
+                                radius="md"
+                                leftSection={<IconFilter size={14} />}
+                                aria-expanded={filtersOpen}
+                                onClick={() => setFiltersOpen((open) => !open)}
                             >
-                                Clear filters
+                                Filters{filterCount > 0 ? ` (${filterCount})` : ""}
                             </Button>
-                        </Stack>
-                    )}
-                    {exportError && (
-                        <Alert
-                            color="red"
-                            title="Export failed"
-                            mb={10}
-                            withCloseButton
-                            onClose={clearExportError}
-                        >
-                            {exportError}
-                        </Alert>
-                    )}
-                    <Stack gap={6} style={{ opacity: loading ? 0.6 : 1 }}>
-                        {entries.map((entry) => {
-                            const active = entry.id === selected?.id;
-                            return (
-                                <UnstyledButton
-                                    key={entry.id}
-                                    className="schedule-history-version"
-                                    aria-pressed={active}
-                                    aria-label={`Version ${entry.scheduleVersion}, ${entry.action} by ${entry.staffFullName} on ${formatDate(entry.dateTime)}`}
-                                    onClick={() => setSelectedId(entry.id)}
-                                    px={10}
-                                    py={7}
-                                    style={{
-                                        borderRadius: 8,
-                                        border: `1px solid ${active ? "var(--mantine-color-brand-5)" : "var(--mantine-color-gray-3)"}`,
-                                        background: active
-                                            ? "var(--mantine-color-brand-0)"
-                                            : "var(--mantine-color-white)",
+                            {/* Req 126: this student's matching versions. */}
+                            <Button
+                                variant="default"
+                                size="xs"
+                                radius="md"
+                                px={10}
+                                leftSection={<IconDownload size={14} />}
+                                loading={exporting}
+                                disabled={pagination.total === 0}
+                                onClick={() =>
+                                    void exportPdf({
+                                        studentId,
+                                        search: debouncedSearch,
+                                        action,
+                                        from,
+                                        to,
+                                    })
+                                }
+                            >
+                                Export PDF
+                            </Button>
+                        </Group>
+                        {filtersOpen && (
+                            <Stack gap={8} mb={12}>
+                                <FilterFields
+                                    filters={filters}
+                                    onChange={(next) => {
+                                        setFilters(next);
+                                        setPage(1);
+                                    }}
+                                />
+                                <Button
+                                    variant="subtle"
+                                    size="compact-sm"
+                                    w="fit-content"
+                                    disabled={filterCount === 0}
+                                    onClick={() => {
+                                        setFilters(NO_FILTERS);
+                                        setPage(1);
                                     }}
                                 >
-                                    <Group justify="space-between" wrap="nowrap" gap={8}>
-                                        <Box miw={0}>
-                                            <Group gap={6} wrap="nowrap">
-                                                <Text fz="sm" fw={700}>
-                                                    v{entry.scheduleVersion}
-                                                </Text>
-                                                <ActionBadge action={entry.action} size="xs" />
-                                            </Group>
-                                            <Text fz="xs" c="gray.7" truncate>
-                                                {entry.staffFullName}
-                                            </Text>
-                                        </Box>
-                                        <Box ta="right" style={{ whiteSpace: "nowrap" }}>
-                                            <Text fz="xs">{formatDate(entry.dateTime)}</Text>
-                                            <Text fz="xs" c="gray.7">
-                                                {formatTime(entry.dateTime)}
-                                            </Text>
-                                        </Box>
-                                    </Group>
-                                </UnstyledButton>
-                            );
-                        })}
-                        {entries.length === 0 && (
-                            <Text fz="sm" c="gray.7" ta="center" py={16}>
-                                {narrowed ? "No matching versions." : "No versions yet."}
-                            </Text>
+                                    Clear filters
+                                </Button>
+                            </Stack>
                         )}
-                    </Stack>
-                    {pagination.totalPages > 1 && (
-                        <Flex justify="center" mt={12}>
-                            <Pagination
-                                value={pagination.page}
-                                onChange={setPage}
-                                total={pagination.totalPages}
-                                radius="md"
-                                color="brand"
-                                size="sm"
-                            />
-                        </Flex>
-                    )}
-                </Box>
+                        {exportError && (
+                            <Alert
+                                color="red"
+                                title="Export failed"
+                                mb={10}
+                                withCloseButton
+                                onClose={clearExportError}
+                            >
+                                {exportError}
+                            </Alert>
+                        )}
+                        <Stack gap={6} style={{ opacity: loading ? 0.6 : 1 }}>
+                            {entries.map((entry) => {
+                                const active = entry.id === selected?.id;
+                                return (
+                                    <UnstyledButton
+                                        key={entry.id}
+                                        className="schedule-history-version"
+                                        aria-pressed={active}
+                                        aria-label={`Version ${entry.scheduleVersion}, ${entry.action} by ${entry.staffFullName} on ${formatDate(entry.dateTime)}`}
+                                        onClick={() => setSelectedId(entry.id)}
+                                        px={10}
+                                        py={7}
+                                        style={{
+                                            borderRadius: 8,
+                                            border: `1px solid ${active ? "var(--mantine-color-brand-5)" : "var(--mantine-color-gray-3)"}`,
+                                            background: active
+                                                ? "var(--mantine-color-brand-0)"
+                                                : "var(--mantine-color-white)",
+                                        }}
+                                    >
+                                        <Group justify="space-between" wrap="nowrap" gap={8}>
+                                            <Box miw={0}>
+                                                <Group gap={6} wrap="nowrap">
+                                                    <Text fz="sm" fw={700}>
+                                                        v{entry.scheduleVersion}
+                                                    </Text>
+                                                    <ActionBadge action={entry.action} size="xs" />
+                                                </Group>
+                                                <Text fz="xs" c="gray.7" truncate>
+                                                    {entry.staffFullName}
+                                                </Text>
+                                            </Box>
+                                            <Box ta="right" style={{ whiteSpace: "nowrap" }}>
+                                                <Text fz="xs">{formatDate(entry.dateTime)}</Text>
+                                                <Text fz="xs" c="gray.7">
+                                                    {formatTime(entry.dateTime)}
+                                                </Text>
+                                            </Box>
+                                        </Group>
+                                    </UnstyledButton>
+                                );
+                            })}
+                            {entries.length === 0 && (
+                                <Text fz="sm" c="gray.7" ta="center" py={16}>
+                                    {narrowed ? "No matching versions." : "No versions yet."}
+                                </Text>
+                            )}
+                        </Stack>
+                        {pagination.totalPages > 1 && (
+                            <Flex justify="center" mt={12}>
+                                <Pagination
+                                    value={pagination.page}
+                                    onChange={setPage}
+                                    total={pagination.totalPages}
+                                    radius="md"
+                                    color="brand"
+                                    size="sm"
+                                />
+                            </Flex>
+                        )}
+                    </Box>
+                </div>
             </Paper>
         </Stack>
     );

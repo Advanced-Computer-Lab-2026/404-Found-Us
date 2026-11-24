@@ -220,79 +220,77 @@ function CourseTabs({ history }: { history: AdvisingStudentAcademicHistory }) {
                 ))}
             </Tabs.List>
 
-            <Paper p="6px 24px 12px">
-                <Tabs.Panel value="completed">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
-                        empty="No completed courses yet."
-                        rows={history.completedCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.termName ?? "—",
-                            course.grade ? (
-                                <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
-                                    {course.grade}
-                                </Badge>
-                            ) : (
-                                "—"
-                            ),
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="completed">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
+                    empty="No completed courses yet."
+                    rows={history.completedCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.termName ?? "—",
+                        course.grade ? (
+                            <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
+                                {course.grade}
+                            </Badge>
+                        ) : (
+                            "—"
+                        ),
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="current">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs"]}
-                        empty="No current courses this term."
-                        rows={history.currentCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="current">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs"]}
+                    empty="No current courses this term."
+                    rows={history.currentCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="remaining">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
-                        empty="No remaining courses in the catalogue for this major."
-                        rows={history.remainingCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.prerequisites.length > 0
-                                ? course.prerequisites.join(", ")
-                                : "None",
-                            <Badge
-                                variant="light"
-                                radius="xl"
-                                color={course.offeringSeason === "Winter" ? "brand" : "green"}
-                            >
-                                {course.offeringSeason}
-                            </Badge>,
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="remaining">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
+                    empty="No remaining courses in the catalogue for this major."
+                    rows={history.remainingCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.prerequisites.length > 0
+                            ? course.prerequisites.join(", ")
+                            : "None",
+                        <Badge
+                            variant="light"
+                            radius="xl"
+                            color={course.offeringSeason === "Winter" ? "brand" : "green"}
+                        >
+                            {course.offeringSeason}
+                        </Badge>,
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="failed">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
-                        empty="No failed or unattended courses."
-                        rows={failed.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.termName ?? "—",
-                            <Badge variant="light" radius="sm" color="red">
-                                {course.status === "unattended"
-                                    ? "Not attended"
-                                    : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
-                            </Badge>,
-                        ])}
-                    />
-                </Tabs.Panel>
-            </Paper>
+            <Tabs.Panel value="failed">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
+                    empty="No failed or unattended courses."
+                    rows={failed.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.termName ?? "—",
+                        <Badge variant="light" radius="sm" color="red">
+                            {course.status === "unattended"
+                                ? "Not attended"
+                                : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
+                        </Badge>,
+                    ])}
+                />
+            </Tabs.Panel>
         </Tabs>
     );
 }
@@ -325,8 +323,6 @@ function CourseTable({
                                     <Table.Th
                                         key={column}
                                         ta={column === "Name" ? "left" : undefined}
-                                        fz="xxs"
-                                        c="dimmed"
                                     >
                                         {column}
                                     </Table.Th>

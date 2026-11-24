@@ -805,12 +805,7 @@ export function MandatoryCoursesCard({
                                                 </Table.Tr>
                                             )}
                                             {groupCourses.map((course) => (
-                                                <Table.Tr
-                                                    key={course.courseId}
-                                                    style={{
-                                                        backgroundColor: "white",
-                                                    }}
-                                                >
+                                                <Table.Tr key={course.courseId}>
                                                     <Table.Td>
                                                         <Group gap={5} align="center" wrap="nowrap" style={{ minHeight: 26 }}>
                                                             <Text size="sm" fw={700} style={{ whiteSpace: "nowrap", flexShrink: 0 }}>

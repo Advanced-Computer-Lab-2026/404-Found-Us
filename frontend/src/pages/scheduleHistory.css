@@ -1,0 +1,137 @@
+/*
+ * One student's schedule history: the version's details, its timetable and the
+ * list of versions. They follow the width of the panel, not of the window,
+ * because the sidebar can be pinned open.
+ */
+.app-shell .schedule-history-panel.mantine-Paper-root {
+    container-type: inline-size;
+    padding: 0;
+    overflow: hidden;
+}
+.schedule-history-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+}
+.schedule-history-info {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 14px 32px;
+    padding: 18px 16px;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.schedule-history-main {
+    min-width: 0;
+    padding: 18px 16px;
+}
+.schedule-history-versions {
+    min-width: 0;
+    padding: 18px 16px;
+    border-top: 1px solid var(--mantine-color-gray-2);
+    background: var(--mantine-color-gray-0);
+}
+.schedule-history-version:hover,
+.schedule-history-version:focus-visible {
+    background: var(--mantine-color-brand-0);
+}
+/* The versions move beside the timetable first, then the details too. */
+@container (min-width: 720px) {
+    .schedule-history-layout {
+        /* What is above and below the rows of the timetable. */
+        --history-above: 460px;
+        grid-template-columns: minmax(0, 1fr) 250px;
+    }
+    .schedule-history-info {
+        grid-column: 1 / -1;
+        gap: 12px;
+        padding-block: 12px;
+    }
+    .schedule-history-main {
+        padding-block: 12px;
+    }
+    .schedule-history-versions {
+        border-top: 0;
+        border-left: 1px solid var(--mantine-color-gray-2);
+    }
+}
+@container (min-width: 980px) {
+    .schedule-history-layout {
+        --history-above: 340px;
+        grid-template-columns: 208px minmax(0, 1fr) 250px;
+    }
+    .schedule-history-info {
+        grid-column: auto;
+        flex-direction: column;
+        flex-wrap: nowrap;
+        align-items: stretch;
+        gap: 12px;
+        padding-block: 18px;
+        border-right: 1px solid var(--mantine-color-gray-2);
+        border-bottom: 0;
+    }
+    .schedule-history-main {
+        padding-block: 18px;
+    }
+}
+
+/* The timetable: a plain grid of lines, where a class fills its cell. */
+.history-timetable {
+    --history-line: 1px solid var(--mantine-color-gray-3);
+    container-type: inline-size;
+    border: var(--history-line);
+    border-radius: 10px;
+    overflow: hidden;
+}
+.history-timetable-grid {
+    display: grid;
+    grid-template-columns: 40px repeat(var(--history-days), minmax(0, 1fr));
+    /* The week ends at the bottom of the screen, within reason. */
+    grid-template-rows: auto repeat(5, minmax(clamp(60px, calc((100vh - var(--history-above, 340px)) / 5), 88px), auto));
+}
+.history-timetable-head,
+.history-timetable-slot {
+    background: var(--mantine-color-gray-0);
+    text-align: center;
+}
+.history-timetable-head {
+    padding: 6px 2px;
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+}
+.history-timetable-slot {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border-top: var(--history-line);
+}
+.history-timetable-cell {
+    display: grid;
+    gap: 1px;
+    min-width: 0;
+    border-top: var(--history-line);
+}
+.history-timetable-head:not(:first-child),
+.history-timetable-cell {
+    border-left: var(--history-line);
+}
+.history-timetable-class {
+    min-width: 0;
+    padding: 6px 8px;
+    border-left: 4px solid var(--history-class-line);
+    background: var(--history-class-bg);
+}
+.history-timetable-wide {
+    display: none;
+}
+@container (min-width: 540px) {
+    .history-timetable-grid {
+        grid-template-columns: 66px repeat(var(--history-days), minmax(0, 1fr));
+    }
+    .history-timetable-wide {
+        display: revert;
+    }
+    .history-timetable-narrow {
+        display: none;
+    }
+}

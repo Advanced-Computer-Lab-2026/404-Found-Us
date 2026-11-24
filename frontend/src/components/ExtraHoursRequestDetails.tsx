@@ -255,7 +255,7 @@ export function ExtraHoursRequestDetails({
                                     </Text>
                                 </Paper>
                             </div>
-                            <Paper withBorder p={20}>
+                            <Box>
                                 <Text fw={600} mb={5}>
                                     Courses & cost breakdown
                                 </Text>
@@ -345,7 +345,7 @@ export function ExtraHoursRequestDetails({
                                         {money(request.totalCost)}
                                     </Text>
                                 </Group>
-                            </Paper>
+                            </Box>
                             <Paper withBorder p={20}>
                                 <Group justify="space-between" mb={16}>
                                     <Text fw={600}>Eligibility</Text>

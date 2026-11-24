@@ -37,6 +37,7 @@ const SETTLEMENT_OPTIONS = ["Pay Now", "Next Installment"];
 
 // Req 101: one financial record opened from the results.
 function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () => void }) {
+    const { user } = useAuth();
     const [record, setRecord] = useState<FinancialRecordDetails | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -118,7 +119,7 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                             {record.reversal.reason ? `. Reason: ${record.reversal.reason}` : ""}
                         </Alert>
                     )}
-                    {record.courses.length > 0 && (
+                    {user?.role !== "Administrator" && record.courses.length > 0 && (
                         <Table.ScrollContainer minWidth={400}>
                             <Table>
                                 <Table.Thead>
@@ -269,7 +270,7 @@ export function FinancialRecordsPage() {
                 error={error}
                 onRetry={reload}
                 noun="record"
-                minWidth={900}
+                minWidth={720}
                 pagination={
                     data
                         ? {
@@ -281,7 +282,9 @@ export function FinancialRecordsPage() {
                         : undefined
                 }
                 onRowClick={(record) => setOpenId(record._id)}
-                rowLabel={(record) => `Open the record ${record.reference}`}
+                rowLabel={(record) =>
+                    `Open the ${formatDate(record.relevantDate)} record of ${record.student?.fullName ?? "an unavailable student"}`
+                }
                 empty={
                     active
                         ? {
@@ -305,15 +308,6 @@ export function FinancialRecordsPage() {
                         ),
                     },
                     {
-                        key: "request",
-                        header: "Request",
-                        render: (record) => (
-                            <Text fz="sm" ff="monospace" title={record.requestId}>
-                                …{record.requestId.slice(-8)}
-                            </Text>
-                        ),
-                    },
-                    {
                         key: "amount",
                         header: "Amount",
                         nowrap: true,
@@ -327,20 +321,6 @@ export function FinancialRecordsPage() {
                         key: "settlement",
                         header: "Settlement option",
                         render: (record) => record.settlementOption,
-                    },
-                    {
-                        key: "reference",
-                        header: "Reference",
-                        render: (record) => (
-                            <>
-                                <Text fz="xs" c="dimmed">
-                                    {record.referenceKind}
-                                </Text>
-                                <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
-                                    {record.reference}
-                                </Text>
-                            </>
-                        ),
                     },
                     {
                         key: "date",

@@ -249,7 +249,7 @@ export function TranscriptPage() {
                                 })}
                             </Flex>
 
-                            <TermCard term={activeTerm} />
+                            <TermCourses term={activeTerm} />
                         </>
                     )}
                 </>
@@ -305,12 +305,12 @@ function SummaryField({ label, children }: { label: string; children: ReactNode 
     );
 }
 
-function TermCard({ term }: { term: TranscriptTerm }) {
+function TermCourses({ term }: { term: TranscriptTerm }) {
     const hours = term.courses.reduce((total, course) => total + course.creditHours, 0);
     const failed = term.courses.filter((course) => course.status === "failed").length;
 
     return (
-        <Paper p="16px 24px">
+        <Box>
             <Flex justify="space-between" align="baseline" gap={12} wrap="wrap">
                 <Text fz="lg" fw={600}>
                     {term.termName}
@@ -329,8 +329,6 @@ function TermCard({ term }: { term: TranscriptTerm }) {
                                 <Table.Th
                                     key={column}
                                     ta={column === "Name" ? "left" : undefined}
-                                    fz="xxs"
-                                    c="dimmed"
                                 >
                                     {column}
                                 </Table.Th>
@@ -360,6 +358,6 @@ function TermCard({ term }: { term: TranscriptTerm }) {
                     </Table.Tbody>
                 </Table>
             </Table.ScrollContainer>
-        </Paper>
+        </Box>
     );
 }

@@ -1184,10 +1184,6 @@ export function AdvisingCourseSelectionPage({
                                                                                 horizontalSpacing="md"
                                                                                 styles={{
                                                                                     th: {
-                                                                                        color: "var(--mantine-color-gray-7)",
-                                                                                        fontSize: "var(--mantine-font-size-xxs)",
-                                                                                        background:
-                                                                                            "#f7f9fc",
                                                                                         paddingTop: 10,
                                                                                         paddingBottom: 10,
                                                                                     },

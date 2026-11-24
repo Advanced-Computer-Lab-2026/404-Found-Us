@@ -8,7 +8,7 @@ import { BackLink } from "./BackLink.tsx";
 
 function layoutHeader(path: string): { title: string; subtitle: string } | undefined {
     if (path === "/profile") {
-        return { title: "My profile", subtitle: "Manage your account information and security" };
+        return { title: "My profile", subtitle: "View your account information" };
     }
     if (path === "/user-management") {
         return { title: "User management", subtitle: "Manage system users and roles" };

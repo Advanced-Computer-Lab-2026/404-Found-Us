@@ -66,18 +66,10 @@ export function DataTable<Row>({
 
     if (error) return <ErrorState message={error} onRetry={onRetry} />;
     if (loading || !rows) {
-        return (
-            <Box className="data-table-frame">
-                <LoadingState variant="list" rows={Math.min(pageSize ?? 6, 8)} />
-            </Box>
-        );
+        return <LoadingState variant="list" rows={Math.min(pageSize ?? 6, 8)} />;
     }
     if (rows.length === 0) {
-        return (
-            <Box className="data-table-frame">
-                <EmptyState {...empty} />
-            </Box>
-        );
+        return <EmptyState {...empty} />;
     }
 
     const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
@@ -94,56 +86,54 @@ export function DataTable<Row>({
 
     return (
         <Box>
-            <Box className="data-table-frame">
-                <Table.ScrollContainer minWidth={minWidth} type="native">
-                    <Table highlightOnHover={Boolean(onRowClick)}>
-                        <Table.Thead>
-                            <Table.Tr>
+            <Table.ScrollContainer minWidth={minWidth} type="native">
+                <Table highlightOnHover={Boolean(onRowClick)}>
+                    <Table.Thead>
+                        <Table.Tr>
+                            {columns.map((column) => (
+                                <Table.Th key={column.key} ta={column.align} w={column.width}>
+                                    {column.header}
+                                </Table.Th>
+                            ))}
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {shown.map((row) => (
+                            <Table.Tr
+                                key={rowKey(row)}
+                                {...(onRowClick
+                                    ? {
+                                          className: "data-table-row",
+                                          tabIndex: 0,
+                                          "aria-label": rowLabel?.(row),
+                                          onClick: () => onRowClick(row),
+                                          onKeyDown: (event) => {
+                                              // Not for keys pressed in a button inside the row.
+                                              if (event.target !== event.currentTarget) return;
+                                              if (event.key === "Enter" || event.key === " ") {
+                                                  event.preventDefault();
+                                                  onRowClick(row);
+                                              }
+                                          },
+                                      }
+                                    : {})}
+                            >
                                 {columns.map((column) => (
-                                    <Table.Th key={column.key} ta={column.align} w={column.width}>
-                                        {column.header}
-                                    </Table.Th>
+                                    <Table.Td
+                                        key={column.key}
+                                        ta={column.align}
+                                        style={
+                                            column.nowrap ? { whiteSpace: "nowrap" } : undefined
+                                        }
+                                    >
+                                        {column.render(row)}
+                                    </Table.Td>
                                 ))}
                             </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {shown.map((row) => (
-                                <Table.Tr
-                                    key={rowKey(row)}
-                                    {...(onRowClick
-                                        ? {
-                                              className: "data-table-row",
-                                              tabIndex: 0,
-                                              "aria-label": rowLabel?.(row),
-                                              onClick: () => onRowClick(row),
-                                              onKeyDown: (event) => {
-                                                  // Not for keys pressed in a button inside the row.
-                                                  if (event.target !== event.currentTarget) return;
-                                                  if (event.key === "Enter" || event.key === " ") {
-                                                      event.preventDefault();
-                                                      onRowClick(row);
-                                                  }
-                                              },
-                                          }
-                                        : {})}
-                                >
-                                    {columns.map((column) => (
-                                        <Table.Td
-                                            key={column.key}
-                                            ta={column.align}
-                                            style={
-                                                column.nowrap ? { whiteSpace: "nowrap" } : undefined
-                                            }
-                                        >
-                                            {column.render(row)}
-                                        </Table.Td>
-                                    ))}
-                                </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                </Table.ScrollContainer>
-            </Box>
+                        ))}
+                    </Table.Tbody>
+                </Table>
+            </Table.ScrollContainer>
             {(noun || footer.pages > 1) && (
                 <Box mt={12}>
                     <PageFooter summary={summary} {...footer} />
