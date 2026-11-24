@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Text, Button, Stack, Select, Box, Checkbox, Divider, Group, Paper } from "@mantine/core";
+import { Text, Button, Stack, Select, Box, Divider, Group, Paper, Switch } from "@mantine/core";
 import { IconPlus, IconFilter } from "@tabler/icons-react";
 import { getOfferings, type CourseOffering } from "../api/offerings";
 import { useNavigate } from "react-router";
@@ -82,7 +82,7 @@ export default function CourseOfferingsPage() {
 
                         <Divider orientation="vertical" />
 
-                        <Checkbox
+                        <Switch
                             label="Published only"
                             checked={filters.published === "true"}
                             onChange={(event) =>
@@ -91,8 +91,8 @@ export default function CourseOfferingsPage() {
                         />
 
                         <Select
-                            placeholder="Filter by academic term"
-                            aria-label="Academic term"
+                            label="Academic term"
+                            placeholder="All academic terms"
                             leftSection={<IconFilter size={16} />}
                             clearable
                             searchable
