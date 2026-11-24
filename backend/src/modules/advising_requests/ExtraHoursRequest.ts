@@ -1,4 +1,5 @@
 import mongoose from "mongoose";
+import { EXTRA_HOURS_EVENTS } from "./extraHoursHistory.js";
 
 const courseLineSchema = new mongoose.Schema(
   {
@@ -11,6 +12,17 @@ const courseLineSchema = new mongoose.Schema(
     isRepeated: { type: Boolean, required: true },
     pricePerHour: { type: Number, required: true },
     subtotal: { type: Number, required: true },
+  },
+  { _id: false }
+);
+
+// Req 95: one step in the request's status and decision history.
+const historyEntrySchema = new mongoose.Schema(
+  {
+    at: { type: Date, required: true },
+    byUserId: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    event: { type: String, required: true, enum: EXTRA_HOURS_EVENTS },
+    note: { type: String, trim: true },
   },
   { _id: false }
 );
@@ -66,6 +78,8 @@ const extraHoursRequestSchema = new mongoose.Schema(
     paymentId: mongoose.Schema.Types.ObjectId,
     activatedAt: Date,
     activationIssue: String,
+
+    history: { type: [historyEntrySchema], default: [] },
   },
   {
     timestamps: true,

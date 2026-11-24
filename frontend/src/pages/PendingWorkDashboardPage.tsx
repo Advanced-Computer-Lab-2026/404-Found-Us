@@ -8,6 +8,7 @@ import {
     Center,
     Group,
     Loader,
+    Modal,
     SimpleGrid,
     Stack,
     Table,
@@ -25,7 +26,12 @@ import {
     getSlotChangeRequests,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
-import { getSwapRequests, type StaffSwapRequest } from "../api/swaps.ts";
+import {
+    getStudentSwapDetails,
+    getSwapRequests,
+    type StaffSwapRequest,
+    type StudentSwapDetail,
+} from "../api/swaps.ts";
 
 /*
  * Req 122: the Coordinator's pending-work dashboard. It reads the existing
@@ -74,6 +80,150 @@ function statusColor(status: string): string {
     if (status === "Not Started") return "gray";
     if (status === "Reopened") return "red";
     return "orange";
+}
+
+// Normal-student statuses whose quick action shows the student's swap details.
+const SWAP_DETAIL_STATUSES = new Set(["Swap Completed", "Swap Withdrawn", "Swap Expired"]);
+
+// Req 122: the quick action for a student row, where the coordinator views or resolves it.
+// It either links to a page (`to`) or opens the swap-details pop-up (`swapsOf`).
+function studentAction(
+    student: StudentDirectoryEntry,
+): { label: string; to?: string; swapsOf?: StudentDirectoryEntry } {
+    const id = encodeURIComponent(student.studentId);
+    if (student.studentType === "Advising") {
+        const to = `/advising-students/${id}/schedule`;
+        if (student.workflowStatus === "Processed") return { label: "View processed schedule", to };
+        if (student.workflowStatus === "Change Request Pending") return { label: "Review change request", to };
+        return { label: "Open schedule", to };
+    }
+    if (student.workflowStatus === "Schedule Assigned") {
+        return { label: "View schedule", to: `/advising-students/${id}/schedule` };
+    }
+    if (student.workflowStatus === "Swap Request Open") return { label: "Review swap", to: "/swap-requests" };
+    if (SWAP_DETAIL_STATUSES.has(student.workflowStatus)) {
+        return { label: "View swap details", swapsOf: student };
+    }
+    return { label: "View student", to: `/students/${id}` };
+}
+
+const SWAP_STATUS_COLORS: Record<StudentSwapDetail["status"], string> = {
+    Open: "orange",
+    Completed: "green",
+    Withdrawn: "gray",
+    Expired: "red",
+};
+
+/** Req 122: a pop-up with one normal student's swaps in any status. */
+function SwapDetailsModal({
+    student,
+    onClose,
+}: {
+    student: StudentDirectoryEntry | null;
+    onClose: () => void;
+}) {
+    const [requests, setRequests] = useState<StudentSwapDetail[] | null>(null);
+    const [error, setError] = useState<string | null>(null);
+
+    useEffect(() => {
+        if (!student) return;
+        let cancelled = false;
+        getStudentSwapDetails(student.studentId)
+            .then((result) => {
+                if (!cancelled) setRequests(result.requests);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setError(errorMessage(err));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [student]);
+
+    return (
+        <Modal
+            opened={student !== null}
+            onClose={onClose}
+            title={student ? `Swap details · ${student.fullName} (${student.studentId})` : ""}
+            size="lg"
+            radius="lg"
+            centered
+            styles={{ title: { fontWeight: 600 } }}
+        >
+            {error && <Alert color="red">{error}</Alert>}
+            {!requests && !error && (
+                <Center py={30}>
+                    <Loader color="brand" />
+                </Center>
+            )}
+            {requests && requests.length === 0 && (
+                <Text c="dimmed" fz={14}>
+                    No swap requests.
+                </Text>
+            )}
+            {requests && requests.length > 0 && (
+                <Stack gap={10}>
+                    {requests.map((request) => (
+                        <Box
+                            key={request.id}
+                            p={12}
+                            style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}
+                        >
+                            <Group justify="space-between" mb={6}>
+                                <Group gap={8}>
+                                    <Badge variant="light" color={SWAP_STATUS_COLORS[request.status]}>
+                                        {request.status}
+                                    </Badge>
+                                    <Text fz={13} c="dimmed">
+                                        {request.term ?? "Unknown term"}
+                                    </Text>
+                                </Group>
+                                <Text fz={12} c="dimmed">
+                                    {request.role}
+                                </Text>
+                            </Group>
+                            <Text fz={14}>
+                                Group <b>{request.fromGroup || "-"}</b> →{" "}
+                                {request.desiredGroups.length ? request.desiredGroups.join(", ") : "-"}
+                            </Text>
+                            <Text fz={13} c="dimmed">
+                                {plural(request.courseCodes.length, "course")}: {request.courseCodes.join(", ")}
+                            </Text>
+                            {request.otherStudent && (
+                                <Text fz={13}>
+                                    {request.role === "Requested the swap" ? "Completed by" : "Requested by"}{" "}
+                                    {request.otherStudent.fullName}
+                                    {request.otherStudent.studentId ? ` (${request.otherStudent.studentId})` : ""}
+                                </Text>
+                            )}
+                            <Text fz={12} c="dimmed" mt={4}>
+                                Submitted {formatDate(request.createdAt)}
+                                {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ""}
+                                {request.withdrawnAt ? ` · Withdrawn ${formatDate(request.withdrawnAt)}` : ""}
+                            </Text>
+                        </Box>
+                    ))}
+                </Stack>
+            )}
+        </Modal>
+    );
+}
+
+// A small button in a table row; stopPropagation keeps the row's own click from firing too.
+function ActionButton({ label, onClick }: { label: string; onClick: () => void }) {
+    return (
+        <Button
+            size="xs"
+            variant="light"
+            color="brand"
+            onClick={(event) => {
+                event.stopPropagation();
+                onClick();
+            }}
+        >
+            {label}
+        </Button>
+    );
 }
 
 interface DashboardData {
@@ -174,10 +324,14 @@ function StudentsTable({
     students,
     awaitingActionOf,
     onOpen,
+    onGo,
+    onSwaps,
 }: {
     students: StudentDirectoryEntry[];
     awaitingActionOf: (student: StudentDirectoryEntry) => string[];
     onOpen: (studentId: string | null | undefined) => void;
+    onGo: (to: string) => void;
+    onSwaps: (student: StudentDirectoryEntry) => void;
 }) {
     return (
         <Table.ScrollContainer minWidth={720}>
@@ -191,11 +345,13 @@ function StudentsTable({
                         <Table.Th>Blocking step</Table.Th>
                         <Table.Th>Awaiting action</Table.Th>
                         <Table.Th>Last update</Table.Th>
+                        <Table.Th>Quick action</Table.Th>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
                     {students.map((student) => {
                         const awaiting = awaitingActionOf(student);
+                        const action = studentAction(student);
                         return (
                             <Table.Tr
                                 key={student.id}
@@ -226,6 +382,15 @@ function StudentsTable({
                                 <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                     {formatDate(student.lastUpdated)}
                                 </Table.Td>
+                                <Table.Td>
+                                    <ActionButton
+                                        label={action.label}
+                                        onClick={() => {
+                                            if (action.swapsOf) onSwaps(action.swapsOf);
+                                            else if (action.to) onGo(action.to);
+                                        }}
+                                    />
+                                </Table.Td>
                             </Table.Tr>
                         );
                     })}
@@ -238,9 +403,11 @@ function StudentsTable({
 function SlotChangesTable({
     requests,
     onOpen,
+    onGo,
 }: {
     requests: StaffSlotChangeRequest[];
     onOpen: (studentId: string | null | undefined) => void;
+    onGo: (to: string) => void;
 }) {
     return (
         <Table.ScrollContainer minWidth={720}>
@@ -253,6 +420,7 @@ function SlotChangesTable({
                         <Table.Th>Current slot</Table.Th>
                         <Table.Th>Status</Table.Th>
                         <Table.Th>Submitted</Table.Th>
+                        <Table.Th>Quick action</Table.Th>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -290,6 +458,18 @@ function SlotChangesTable({
                                 <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                     {formatDate(request.createdAt)}
                                 </Table.Td>
+                                <Table.Td>
+                                    {request.status === "pending" ? (
+                                        <ActionButton
+                                            label="Review slot change"
+                                            onClick={() => onGo("/slot-change-review")}
+                                        />
+                                    ) : (
+                                        <Text fz={13} c="dimmed">
+                                            -
+                                        </Text>
+                                    )}
+                                </Table.Td>
                             </Table.Tr>
                         );
                     })}
@@ -302,9 +482,11 @@ function SlotChangesTable({
 function SwapsTable({
     requests,
     onOpen,
+    onGo,
 }: {
     requests: StaffSwapRequest[];
     onOpen: (studentId: string | null | undefined) => void;
+    onGo: (to: string) => void;
 }) {
     return (
         <Table.ScrollContainer minWidth={560}>
@@ -316,6 +498,7 @@ function SwapsTable({
                         <Table.Th>To group</Table.Th>
                         <Table.Th>Courses</Table.Th>
                         <Table.Th>Submitted</Table.Th>
+                        <Table.Th>Quick action</Table.Th>
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
@@ -339,6 +522,9 @@ function SwapsTable({
                             <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                 {formatDate(request.createdAt)}
                             </Table.Td>
+                            <Table.Td>
+                                <ActionButton label="Review swap" onClick={() => onGo("/swap-requests")} />
+                            </Table.Td>
                         </Table.Tr>
                     ))}
                 </Table.Tbody>
@@ -356,8 +542,12 @@ export function PendingWorkDashboardPage() {
     const [data, setData] = useState<DashboardData | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [tab, setTab] = useState<string | null>("type");
+    // The Normal / Advising sub-tab inside "By student type".
+    const [typeTab, setTypeTab] = useState<string | null>("normal");
     // Which row is expanded; one at a time keeps the page short.
     const [openRow, setOpenRow] = useState<string | null>(null);
+    // The normal student whose swap details are shown in the pop-up.
+    const [swapsOf, setSwapsOf] = useState<StudentDirectoryEntry | null>(null);
 
     useEffect(() => {
         Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
@@ -458,6 +648,7 @@ export function PendingWorkDashboardPage() {
     const openStudent = (studentId: string | null | undefined) => {
         if (studentId) navigate(`/students/${studentId}`);
     };
+    const go = (to: string) => navigate(to);
     const toggle = (key: string) => setOpenRow((current) => (current === key ? null : key));
 
     // A grid of status cards for one student type, with the selected status's
@@ -493,6 +684,8 @@ export function PendingWorkDashboardPage() {
                             students={selectedStudents}
                             awaitingActionOf={awaitingActionOf}
                             onOpen={openStudent}
+                            onGo={go}
+                            onSwaps={setSwapsOf}
                         />
                     </Details>
                 )}
@@ -508,7 +701,7 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(openSwaps.length, "open request")} from normal students`,
             count: openSwaps.length,
             color: "orange",
-            table: <SwapsTable requests={openSwaps} onOpen={openStudent} />,
+            table: <SwapsTable requests={openSwaps} onOpen={openStudent} onGo={go} />,
         },
         {
             key: "slots-pending",
@@ -516,7 +709,7 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(pendingSlotChanges.length, "request")} awaiting a decision`,
             count: pendingSlotChanges.length,
             color: "orange",
-            table: <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} />,
+            table: <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} onGo={go} />,
         },
         {
             key: "slots-resolved",
@@ -524,7 +717,7 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(resolvedSlotChanges.length, "request")} approved, rejected or withdrawn`,
             count: resolvedSlotChanges.length,
             color: "green",
-            table: <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} />,
+            table: <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} onGo={go} />,
         },
         {
             key: "change-requests",
@@ -532,7 +725,15 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(changeRequests.length, "advising student")} sent a draft back`,
             count: changeRequests.length,
             color: "orange",
-            table: <StudentsTable students={changeRequests} awaitingActionOf={awaitingActionOf} onOpen={openStudent} />,
+            table: (
+                <StudentsTable
+                    students={changeRequests}
+                    awaitingActionOf={awaitingActionOf}
+                    onOpen={openStudent}
+                    onGo={go}
+                    onSwaps={setSwapsOf}
+                />
+            ),
         },
     ];
     const selectedRequest = requestCards.find((card) => card.key === openRow);
@@ -568,16 +769,42 @@ export function PendingWorkDashboardPage() {
                     color="brand"
                 >
                     <Tabs.List mb={8}>
-                        <Tabs.Tab value="type">By student type</Tabs.Tab>
-                        <Tabs.Tab value="request">By request type</Tabs.Tab>
-                        <Tabs.Tab value="advisor">By Advisor</Tabs.Tab>
+                        <Tabs.Tab value="type" fz={16} fw={500} py={14} px={20}>
+                            By student type
+                        </Tabs.Tab>
+                        <Tabs.Tab value="request" fz={16} fw={500} py={14} px={20}>
+                            By request type
+                        </Tabs.Tab>
+                        <Tabs.Tab value="advisor" fz={16} fw={500} py={14} px={20}>
+                            By Advisor
+                        </Tabs.Tab>
                     </Tabs.List>
 
                     <Tabs.Panel value="type">
-                        <Stack gap={16}>
-                            {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
-                            {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
-                        </Stack>
+                        <Tabs
+                            value={typeTab}
+                            onChange={(value) => {
+                                setTypeTab(value);
+                                setOpenRow(null);
+                            }}
+                            variant="pills"
+                            color="brand"
+                        >
+                            <Tabs.List mb={12}>
+                                <Tabs.Tab value="normal" fz={15} py={10} px={18}>
+                                    Normal students · {normal.length}
+                                </Tabs.Tab>
+                                <Tabs.Tab value="advising" fz={15} py={10} px={18}>
+                                    Advising students · {advising.length}
+                                </Tabs.Tab>
+                            </Tabs.List>
+                            <Tabs.Panel value="normal">
+                                {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
+                            </Tabs.Panel>
+                            <Tabs.Panel value="advising">
+                                {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
+                            </Tabs.Panel>
+                        </Tabs>
                     </Tabs.Panel>
 
                     <Tabs.Panel value="request">
@@ -639,6 +866,8 @@ export function PendingWorkDashboardPage() {
                                             students={selectedAdvisor.students}
                                             awaitingActionOf={awaitingActionOf}
                                             onOpen={openStudent}
+                                            onGo={go}
+                                            onSwaps={setSwapsOf}
                                         />
                                     </Details>
                                 )}
@@ -647,6 +876,13 @@ export function PendingWorkDashboardPage() {
                     </Tabs.Panel>
                 </Tabs>
             </Box>
+
+            {/* key: a new student starts the pop-up fresh, with no leftover rows or error */}
+            <SwapDetailsModal
+                key={swapsOf?.id ?? "closed"}
+                student={swapsOf}
+                onClose={() => setSwapsOf(null)}
+            />
         </Stack>
     );
 }

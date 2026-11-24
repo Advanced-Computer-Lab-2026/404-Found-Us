@@ -1,16 +1,7 @@
 
 import { useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
-import {
-    ActionIcon,
-    Box,
-    Flex,
-    NavLink,
-    Stack,
-    Text,
-    ThemeIcon,
-    Tooltip,
-} from "@mantine/core";
+import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
     IconSchool,
     IconCalendar,
@@ -28,6 +19,7 @@ import {
     IconUserCheck,
     IconList,
     IconTemplate,
+    IconHistory,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
 } from "@tabler/icons-react";
@@ -42,16 +34,16 @@ interface NavItem {
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
-    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
     { label: "Notifications", to: "/notifications", icon: IconBell },
-    { label: "Academic History", to: "/academic-history", icon: IconBook }
+    { label: "Academic History", to: "/academic-history", icon: IconBook },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
+    { label: "Whole-schedule swap", to: "/swap-schedule", icon: IconArrowsLeftRight },
     { label: "Available swaps", to: "/available-swaps", icon: IconArrowsLeftRight },
     { label: "My swap requests", to: "/my-swap-requests", icon: IconArrowsLeftRight },
 ];
@@ -61,8 +53,12 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     { label: "My advisor", to: "/my-advisor", icon: IconUserCheck },
+    // Req 114: the graduation plan the Coordinator accepted
+    { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 41-42: the advising student's slot-change requests
     { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
+    // Req 115: exit-exam requests submitted for the student and their status
+    { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
 const ADMIN_MENU_ITEMS: NavItem[] = [
@@ -73,7 +69,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconCalendar,
     },
 
-        {
+    {
         label: "Course Catalogue",
         to: "/courses",
         icon: IconBook,
@@ -100,6 +96,7 @@ const ADMIN_MENU_ITEMS: NavItem[] = [
         icon: IconBell,
     },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -140,6 +137,7 @@ const COORDINATOR_MENU_ITEMS: NavItem[] = [
     { label: "Pending work", to: "/pending-work", icon: IconLayoutDashboard },
     { label: "Notifications", to: "/notifications", icon: IconBell },
     { label: "Advising History", to: "/advising-history", icon: IconBook },
+    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
     { label: "Financial records", to: "/financial-records", icon: IconWallet },
     { label: "Removal requests", to: "/removal-requests", icon: IconArrowsLeftRight },
     ];
@@ -191,7 +189,7 @@ export function Sidebar() {
                   ? ADVISING_STUDENT_MENU_ITEMS
                   : user?.role === "Normal Student"
                     ? NORMAL_STUDENT_MENU_ITEMS
-                  : STUDENT_MENU_ITEMS;
+                    : STUDENT_MENU_ITEMS;
 
     const portalLabel =
         user?.role === "Advisor"
@@ -254,25 +252,11 @@ export function Sidebar() {
                     overflowY: "auto",
                     borderRadius: 24,
                     transition: "width 200ms ease, box-shadow 200ms ease",
-                    boxShadow:
-                        expanded && !pinned
-                            ? "0 12px 32px rgba(15, 23, 42, 0.18)"
-                            : "none",
+                    boxShadow: expanded && !pinned ? "0 12px 32px rgba(15, 23, 42, 0.18)" : "none",
                 }}
             >
-                <Flex
-                    align="center"
-                    gap={12}
-                    pb={20}
-                    pl={expanded ? 8 : 0}
-                    wrap="nowrap"
-                >
-                    <ThemeIcon
-                        size={40}
-                        radius="md"
-                        color="brand"
-                        style={{ flexShrink: 0 }}
-                    >
+                <Flex align="center" gap={12} pb={20} pl={expanded ? 8 : 0} wrap="nowrap">
+                    <ThemeIcon size={40} radius="md" color="brand" style={{ flexShrink: 0 }}>
                         <IconSchool size={20} />
                     </ThemeIcon>
 
@@ -295,9 +279,7 @@ export function Sidebar() {
                                 variant="subtle"
                                 color="gray"
                                 size={28}
-                                aria-label={
-                                    pinned ? "Unpin sidebar" : "Pin sidebar open"
-                                }
+                                aria-label={pinned ? "Unpin sidebar" : "Pin sidebar open"}
                                 onClick={togglePinned}
                             >
                                 {pinned ? (

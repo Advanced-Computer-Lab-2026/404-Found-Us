@@ -1,21 +1,24 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties } from "react";
 
 import {
     ActionIcon,
     Alert,
     Badge,
+    Box,
     Button,
-    Chip,
     CloseButton,
     Flex,
     Group,
     Loader,
     Paper,
+    ScrollArea,
+    SimpleGrid,
     Stack,
     TagsInput,
     Text,
     TextInput,
     Textarea,
+    UnstyledButton,
 } from "@mantine/core";
 
 import {
@@ -24,6 +27,7 @@ import {
     IconArrowUp,
     IconDeviceFloppy,
     IconInfoCircle,
+    IconLock,
     IconPlus,
 } from "@tabler/icons-react";
 
@@ -242,8 +246,6 @@ export function CreatePreference({ studentId }: { studentId: string }) {
 /* Student form (Req 57)                                                      */
 /* -------------------------------------------------------------------------- */
 
-const WEEK_DAYS = ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"];
-
 const CATEGORIES = Object.keys(PREFERENCE_LABELS) as PreferenceCategory[];
 
 const EMPTY_PREFERENCES: SchedulingPreferencesInput = {
@@ -367,6 +369,7 @@ export function MyPreferencesForm({
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<ApiError | null>(null);
     const [saved, setSaved] = useState(false);
+    const [dirty, setDirty] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -400,6 +403,16 @@ export function MyPreferencesForm({
     ) {
         setForm((current) => ({ ...current, [key]: value }));
         setSaved(false);
+        setDirty(true);
+    }
+
+    // A day is preferred, avoided or a day off, never two at once.
+    function setDays(
+        next: Pick<SchedulingPreferencesInput, "preferredDays" | "avoidedDays" | "desiredDaysOff">,
+    ) {
+        setForm((current) => ({ ...current, ...next }));
+        setSaved(false);
+        setDirty(true);
     }
 
     function move(category: PreferenceCategory, offset: -1 | 1) {
@@ -433,6 +446,7 @@ export function MyPreferencesForm({
                 setForm(formValues(result.preferences));
             }
             setSaved(true);
+            setDirty(false);
         } catch (err) {
             setSaveError(
                 err instanceof ApiError ? err : new ApiError(0, "Failed to save preferences."),
@@ -464,6 +478,7 @@ export function MyPreferencesForm({
 
     const closed = !data.isOpen;
     const ranking = rankedCategories(form);
+    const firstTime = !data.preferences;
 
     let deadlineLabel = "Not open";
     if (data.advisingDeadline) {
@@ -473,17 +488,18 @@ export function MyPreferencesForm({
     }
 
     return (
-        <Paper radius="xl" p={24}>
-            <Stack gap={20}>
-                <Flex justify="space-between" align="flex-start" gap={12} wrap="wrap">
+        <Stack gap={16}>
+            <Paper radius="xl" p={24}>
+                <Flex justify="space-between" align="center" gap={12} wrap="wrap">
                     <div>
                         <Text fz={18} fw={600}>
                             Scheduling preferences
                         </Text>
                         <Text fz={13} c="dimmed" mt={4}>
                             {data.term.name}
-                            {data.preferences &&
-                                ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`}
+                            {data.preferences
+                                ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
+                                : " · Not sent yet"}
                         </Text>
                     </div>
 
@@ -492,209 +508,338 @@ export function MyPreferencesForm({
                     </Badge>
                 </Flex>
 
-                <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />}>
+                <Alert variant="light" color="blue" icon={<IconInfoCircle size={18} />} mt={16}>
                     Preferences are optional and not guaranteed. Your advisor tries to meet them
                     when possible, but they cannot override mandatory courses, prerequisites,
                     published offerings, capacity, timetable clashes, credit-hour limits or approved
                     extra-hour rules.
                 </Alert>
 
-                {closed && (
-                    <Alert variant="light" color="gray">
+                {closed ? (
+                    <Alert variant="light" color="gray" icon={<IconLock size={18} />} mt={12}>
                         Preference submission is closed, so your preferences can no longer be
                         changed.
                     </Alert>
+                ) : (
+                    firstTime && (
+                        <Text fz={13} c="dimmed" mt={12}>
+                            You haven't sent any preferences yet. Fill in only what matters to you;
+                            your advisor can build your schedule either way.
+                        </Text>
+                    )
                 )}
+            </Paper>
 
-                <UnmetPreferencesAlert items={data.unmetPreferences} />
+            <Paper radius="xl" p={24}>
+                <SectionTitle
+                    title="Days"
+                    hint="Pick one option per day. Leave a day empty if you don't mind."
+                />
+                <DayGrid form={form} disabled={closed} onChange={setDays} />
+            </Paper>
 
-                <DayChips
-                    label={PREFERENCE_LABELS.preferredDays ?? ""}
-                    value={form.preferredDays}
-                    onChange={(value) => update("preferredDays", value)}
-                    disabled={closed}
+            <Paper radius="xl" p={24}>
+                <SectionTitle
+                    title="Time ranges"
+                    hint="Add the times of day you'd like or want to avoid, from and to."
                 />
-                <DayChips
-                    label={PREFERENCE_LABELS.avoidedDays ?? ""}
-                    value={form.avoidedDays}
-                    onChange={(value) => update("avoidedDays", value)}
-                    disabled={closed}
-                />
-                <DayChips
-                    label={PREFERENCE_LABELS.desiredDaysOff ?? ""}
-                    value={form.desiredDaysOff}
-                    onChange={(value) => update("desiredDaysOff", value)}
-                    disabled={closed}
-                />
+                <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
+                    <TimeRangeBox
+                        label="Preferred times"
+                        tone="prefer"
+                        value={form.preferredTimeRanges}
+                        onChange={(value) => update("preferredTimeRanges", value)}
+                        disabled={closed}
+                    />
+                    <TimeRangeBox
+                        label="Times to avoid"
+                        tone="avoid"
+                        value={form.avoidedTimeRanges}
+                        onChange={(value) => update("avoidedTimeRanges", value)}
+                        disabled={closed}
+                    />
+                </SimpleGrid>
+            </Paper>
 
-                <TimeRanges
-                    label={PREFERENCE_LABELS.preferredTimeRanges ?? ""}
-                    value={form.preferredTimeRanges}
-                    onChange={(value) => update("preferredTimeRanges", value)}
-                    disabled={closed}
-                />
-                <TimeRanges
-                    label={PREFERENCE_LABELS.avoidedTimeRanges ?? ""}
-                    value={form.avoidedTimeRanges}
-                    onChange={(value) => update("avoidedTimeRanges", value)}
-                    disabled={closed}
-                />
-
-                <TagsInput
-                    label={PREFERENCE_LABELS.preferredGroups}
-                    description="Type a group (for example T12) and press Enter"
-                    value={form.preferredGroups}
-                    onChange={(value) => update("preferredGroups", value)}
-                    maxTags={10}
-                    disabled={closed}
-                />
-
-                <Stack gap={8}>
-                    <div>
-                        <Text fz={14} fw={500}>
-                            Priority
-                        </Text>
-                        <Text fz={12} c="dimmed">
-                            Order your filled-in preferences from most to least important.
-                        </Text>
-                    </div>
-
-                    {ranking.length === 0 && (
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing={16}>
+                <Paper radius="xl" p={24}>
+                    <SectionTitle
+                        title="Priority"
+                        hint="Most important first. Only what you filled in is listed."
+                    />
+                    {ranking.length === 0 ? (
                         <Text fz={13} c="dimmed">
-                            Fill in a preference above to rank it.
+                            Fill in a preference to rank it.
                         </Text>
-                    )}
-
-                    {ranking.map((category, index) => (
-                        <Flex
-                            key={category}
-                            align="center"
-                            gap={12}
-                            p="8px 12px"
-                            style={{
-                                border: "1px solid var(--mantine-color-gray-2)",
-                                borderRadius: 16,
-                            }}
-                        >
-                            <Text fz={13} fw={600} c="brand" w={20}>
-                                {index + 1}
-                            </Text>
-                            <Text fz={14} style={{ flex: 1 }}>
-                                {PREFERENCE_LABELS[category]}
-                            </Text>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
-                                disabled={closed || index === 0}
-                                onClick={() => move(category, -1)}
-                            >
-                                <IconArrowUp size={16} />
-                            </ActionIcon>
-                            <ActionIcon
-                                variant="subtle"
-                                color="gray"
-                                aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
-                                disabled={closed || index === ranking.length - 1}
-                                onClick={() => move(category, 1)}
-                            >
-                                <IconArrowDown size={16} />
-                            </ActionIcon>
-                        </Flex>
-                    ))}
-                </Stack>
-
-                <Textarea
-                    label="Note (optional)"
-                    description={`${form.notes.length}/500`}
-                    value={form.notes}
-                    onChange={(event) => update("notes", event.currentTarget.value)}
-                    maxLength={500}
-                    autosize
-                    minRows={2}
-                    disabled={closed}
-                />
-
-                {saveError && (
-                    <Alert
-                        icon={<IconAlertCircle size={18} />}
-                        color="red"
-                        title="Unable to save preferences"
-                    >
-                        <Stack gap={2}>
-                            <Text fz={13}>{saveError.message}</Text>
-                            {saveError.issues?.map((issue) => (
-                                <Text key={`${issue.path}-${issue.message}`} fz={13}>
-                                    {issue.message}
-                                </Text>
+                    ) : (
+                        <Stack gap={8}>
+                            {ranking.map((category, index) => (
+                                <Flex
+                                    key={category}
+                                    align="center"
+                                    gap={12}
+                                    p="8px 12px"
+                                    style={{
+                                        border: "1px solid var(--mantine-color-gray-2)",
+                                        borderRadius: 14,
+                                    }}
+                                >
+                                    <Text fz={13} fw={700} c="brand" w={18}>
+                                        {index + 1}
+                                    </Text>
+                                    <Text fz={14} style={{ flex: 1 }}>
+                                        {PREFERENCE_LABELS[category]}
+                                    </Text>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
+                                        disabled={closed || index === 0}
+                                        onClick={() => move(category, -1)}
+                                    >
+                                        <IconArrowUp size={16} />
+                                    </ActionIcon>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
+                                        disabled={closed || index === ranking.length - 1}
+                                        onClick={() => move(category, 1)}
+                                    >
+                                        <IconArrowDown size={16} />
+                                    </ActionIcon>
+                                </Flex>
                             ))}
                         </Stack>
-                    </Alert>
-                )}
+                    )}
+                </Paper>
 
-                {saved && (
-                    <Alert variant="light" color="green">
-                        Your preferences were saved.
-                    </Alert>
-                )}
+                <Paper radius="xl" p={24}>
+                    <SectionTitle title="Groups" hint="Groups you'd like to be in." />
+                    <TagsInput
+                        aria-label={PREFERENCE_LABELS.preferredGroups}
+                        placeholder="Type a group, for example T12, and press Enter"
+                        value={form.preferredGroups}
+                        onChange={(value) => update("preferredGroups", value)}
+                        maxTags={10}
+                        disabled={closed}
+                    />
 
-                {!closed && (
-                    <Button
-                        leftSection={<IconDeviceFloppy size={16} />}
-                        w="fit-content"
-                        loading={saving}
-                        onClick={() => void handleSave()}
-                    >
-                        {data.preferences ? "Update preferences" : "Submit preferences"}
-                    </Button>
-                )}
-            </Stack>
-        </Paper>
+                    <Text fz={16} fw={600} mt={20} mb={8}>
+                        Note
+                    </Text>
+                    <Textarea
+                        aria-label="Note"
+                        placeholder="Anything your advisor should know"
+                        description={`${form.notes.length}/500`}
+                        inputWrapperOrder={["label", "input", "description", "error"]}
+                        value={form.notes}
+                        onChange={(event) => update("notes", event.currentTarget.value)}
+                        maxLength={500}
+                        autosize
+                        minRows={2}
+                        disabled={closed}
+                    />
+                </Paper>
+            </SimpleGrid>
+
+            {saveError && (
+                <Alert
+                    icon={<IconAlertCircle size={18} />}
+                    color="red"
+                    title="Unable to save preferences"
+                >
+                    <Stack gap={2}>
+                        <Text fz={13}>{saveError.message}</Text>
+                        {saveError.issues?.map((issue) => (
+                            <Text key={`${issue.path}-${issue.message}`} fz={13}>
+                                {issue.message}
+                            </Text>
+                        ))}
+                    </Stack>
+                </Alert>
+            )}
+
+            {!closed && (
+                <Paper radius="xl" p="14px 24px">
+                    <Flex justify="space-between" align="center" gap={12} wrap="wrap">
+                        {saved ? (
+                            <Text fz={14} fw={600} c="green.8">
+                                Your preferences were saved.
+                            </Text>
+                        ) : dirty ? (
+                            <Text fz={14} fw={600} c="orange.8">
+                                You have unsaved changes
+                            </Text>
+                        ) : (
+                            <Text fz={14} c="dimmed">
+                                {firstTime ? "Nothing sent yet" : "No unsaved changes"}
+                            </Text>
+                        )}
+                        <Button
+                            leftSection={<IconDeviceFloppy size={16} />}
+                            loading={saving}
+                            onClick={() => void handleSave()}
+                        >
+                            {firstTime ? "Submit preferences" : "Update preferences"}
+                        </Button>
+                    </Flex>
+                </Paper>
+            )}
+        </Stack>
     );
 }
 
-function FieldLabel({ children }: { children: ReactNode }) {
+function SectionTitle({ title, hint }: { title: string; hint: string }) {
     return (
-        <Text fz={14} fw={500} mb={8}>
-            {children}
-        </Text>
-    );
-}
-
-function DayChips({
-    label,
-    value,
-    onChange,
-    disabled,
-}: {
-    label: string;
-    value: string[];
-    onChange: (value: string[]) => void;
-    disabled: boolean;
-}) {
-    return (
-        <div>
-            <FieldLabel>{label}</FieldLabel>
-            <Chip.Group multiple value={value} onChange={onChange}>
-                <Group gap={8}>
-                    {WEEK_DAYS.map((day) => (
-                        <Chip key={day} value={day} size="sm" disabled={disabled}>
-                            {day}
-                        </Chip>
-                    ))}
-                </Group>
-            </Chip.Group>
+        <div style={{ marginBottom: 14 }}>
+            <Text fz={16} fw={600}>
+                {title}
+            </Text>
+            <Text fz={13} c="dimmed" mt={2}>
+                {hint}
+            </Text>
         </div>
     );
 }
 
-function TimeRanges({
+// The GUC teaching week, as on the timetable.
+const TEACHING_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+
+type DayChoice = "preferredDays" | "avoidedDays" | "desiredDaysOff";
+type DaySelection = Pick<SchedulingPreferencesInput, DayChoice>;
+
+const DAY_OPTIONS: { key: DayChoice; label: string; on: CSSProperties }[] = [
+    {
+        key: "preferredDays",
+        label: "Prefer",
+        on: { background: "var(--mantine-color-brand-0)", color: "var(--mantine-color-brand-8)" },
+    },
+    {
+        key: "avoidedDays",
+        label: "Avoid",
+        on: { background: "var(--mantine-color-red-0)", color: "var(--mantine-color-red-8)" },
+    },
+    {
+        key: "desiredDaysOff",
+        label: "Day off",
+        on: {
+            background:
+                "repeating-linear-gradient(135deg, var(--mantine-color-gray-1) 0 6px, var(--mantine-color-gray-2) 6px 12px)",
+            color: "var(--mantine-color-dark-6)",
+        },
+    },
+];
+
+/** One column per teaching day; each day is preferred, avoided, a day off, or left empty. */
+function DayGrid({
+    form,
+    disabled,
+    onChange,
+}: {
+    form: DaySelection;
+    disabled: boolean;
+    onChange: (next: DaySelection) => void;
+}) {
+    function choose(day: string, key: DayChoice) {
+        const active = form[key].includes(day);
+        const next: DaySelection = {
+            preferredDays: form.preferredDays.filter((item) => item !== day),
+            avoidedDays: form.avoidedDays.filter((item) => item !== day),
+            desiredDaysOff: form.desiredDaysOff.filter((item) => item !== day),
+        };
+        if (!active) next[key] = [...next[key], day];
+        onChange(next);
+    }
+
+    return (
+        <ScrollArea type="auto" offsetScrollbars>
+            <Box
+                miw={600}
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: `repeat(${TEACHING_DAYS.length}, minmax(0, 1fr))`,
+                    border: "1px solid var(--mantine-color-gray-2)",
+                    borderRadius: 12,
+                    overflow: "hidden",
+                }}
+            >
+                {TEACHING_DAYS.map((day, index) => (
+                    <Box
+                        key={day}
+                        role="group"
+                        aria-label={day}
+                        style={{
+                            display: "flex",
+                            flexDirection: "column",
+                            borderRight:
+                                index < TEACHING_DAYS.length - 1
+                                    ? "1px solid var(--mantine-color-gray-2)"
+                                    : undefined,
+                        }}
+                    >
+                        <Text
+                            fz={14}
+                            fw={600}
+                            ta="center"
+                            py={10}
+                            bg="gray.0"
+                            style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}
+                        >
+                            {day}
+                        </Text>
+                        {DAY_OPTIONS.map((option, optionIndex) => {
+                            const active = form[option.key].includes(day);
+                            return (
+                                <UnstyledButton
+                                    key={option.key}
+                                    disabled={disabled}
+                                    aria-pressed={active}
+                                    onClick={() => choose(day, option.key)}
+                                    py={10}
+                                    style={{
+                                        textAlign: "center",
+                                        fontSize: 13,
+                                        fontWeight: active ? 700 : 400,
+                                        color: "var(--mantine-color-gray-6)",
+                                        borderBottom:
+                                            optionIndex < DAY_OPTIONS.length - 1
+                                                ? "1px solid var(--mantine-color-gray-1)"
+                                                : undefined,
+                                        cursor: disabled ? "not-allowed" : "pointer",
+                                        ...(active ? option.on : {}),
+                                    }}
+                                >
+                                    {option.label}
+                                </UnstyledButton>
+                            );
+                        })}
+                    </Box>
+                ))}
+            </Box>
+        </ScrollArea>
+    );
+}
+
+const RANGE_TONES = {
+    prefer: {
+        color: "brand",
+        border: "var(--mantine-color-brand-1)",
+        bg: "var(--mantine-color-brand-0)",
+    },
+    avoid: { color: "red", border: "var(--mantine-color-red-1)", bg: "var(--mantine-color-red-0)" },
+} as const;
+
+/** Req 57 time ranges: the added from-to ranges and a row to add another. */
+function TimeRangeBox({
     label,
+    tone,
     value,
     onChange,
     disabled,
 }: {
     label: string;
+    tone: keyof typeof RANGE_TONES;
     value: string[];
     onChange: (value: string[]) => void;
     disabled: boolean;
@@ -702,6 +847,7 @@ function TimeRanges({
     const [start, setStart] = useState("");
     const [end, setEnd] = useState("");
     const [error, setError] = useState<string | null>(null);
+    const colors = RANGE_TONES[tone];
 
     function handleAdd() {
         if (!start || !end) {
@@ -726,50 +872,70 @@ function TimeRanges({
     }
 
     return (
-        <div>
-            <FieldLabel>{label}</FieldLabel>
+        <Stack
+            gap={12}
+            p="14px 16px"
+            style={{
+                borderRadius: 16,
+                background: colors.bg,
+                border: `1px solid ${colors.border}`,
+            }}
+        >
+            <Flex justify="space-between" align="center">
+                <Text fz={14} fw={700} c={`${colors.color}.8`}>
+                    {label}
+                </Text>
+                <Text fz={12} c="dimmed">
+                    {value.length} added
+                </Text>
+            </Flex>
 
-            {value.length > 0 && (
-                <Group gap={8} mb={8}>
-                    {value.map((range) => (
-                        <Badge
-                            key={range}
-                            variant="light"
-                            color="brand"
-                            size="lg"
-                            rightSection={
-                                disabled ? null : (
-                                    <CloseButton
-                                        size="xs"
-                                        aria-label={`Remove ${range}`}
-                                        onClick={() =>
-                                            onChange(value.filter((item) => item !== range))
-                                        }
-                                    />
-                                )
-                            }
-                        >
-                            {range}
-                        </Badge>
-                    ))}
-                </Group>
-            )}
+            <Group gap={6} mih={28}>
+                {value.length === 0 && (
+                    <Text fz={13} c="dimmed">
+                        None yet
+                    </Text>
+                )}
+                {value.map((range) => (
+                    <Badge
+                        key={range}
+                        variant="white"
+                        color={colors.color}
+                        size="lg"
+                        radius="xl"
+                        rightSection={
+                            disabled ? null : (
+                                <CloseButton
+                                    size="xs"
+                                    aria-label={`Remove ${range}`}
+                                    onClick={() => onChange(value.filter((item) => item !== range))}
+                                />
+                            )
+                        }
+                    >
+                        {range.replace("-", " – ")}
+                    </Badge>
+                ))}
+            </Group>
 
             {!disabled && (
-                <Group gap={8} align="flex-start">
+                <Group gap={8} align="flex-start" wrap="nowrap">
                     <TextInput
                         type="time"
-                        aria-label={`${label} start`}
+                        aria-label={`${label} from`}
                         value={start}
                         onChange={(event) => setStart(event.currentTarget.value)}
-                        w={130}
+                        w={120}
                     />
+                    <Text fz={13} c="dimmed" mt={8}>
+                        to
+                    </Text>
                     <TextInput
                         type="time"
-                        aria-label={`${label} end`}
+                        aria-label={`${label} to`}
                         value={end}
                         onChange={(event) => setEnd(event.currentTarget.value)}
-                        w={130}
+                        w={120}
                         error={error}
                     />
                     <Button
@@ -781,6 +947,6 @@ function TimeRanges({
                     </Button>
                 </Group>
             )}
-        </div>
+        </Stack>
     );
 }

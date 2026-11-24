@@ -113,6 +113,16 @@ npm run test -w backend
 
 Runs against an ephemeral `mongodb-memory-server` replica set — no Atlas connection needed.
 
+### Reset payments between tests
+
+To make every Approved extra-hours request payable again while testing:
+
+```bash
+npm run reset:payments -w backend
+```
+
+(or `npm run reset:payments` from `backend/`). For each Approved request it revokes the activated hours and courses (the same reversal a Coordinator uses), deletes the payment and deferred-charge records and their wallet ledger entries, and puts the request back to `Awaiting Payment Choice`. A wallet payment is refunded to the balance. A gateway sandbox charge cannot be refunded here, but the wallet is left as if it never happened. It only changes data for requests that were already settled.
+
 ## Bachelor topics
 
 Administrators create a course with type `project` and a name containing `Bachelor`

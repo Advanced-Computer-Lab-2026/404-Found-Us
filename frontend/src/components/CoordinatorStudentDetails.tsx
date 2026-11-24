@@ -24,6 +24,7 @@ import { useNavigate } from "react-router";
 import type { StudentDetails } from "../api/students.ts";
 import { AdvisingScheduleAction } from "./AdvisingScheduleAction.tsx";
 import { AdvisorHistoryCard } from "./AdvisorHistoryCard.tsx";
+import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
 import { NormalBachelorAssignment } from "./NormalBachelorAssignment.tsx";
 
@@ -88,6 +89,20 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                         </Box>
                     </Group>
                     <Group gap={8} className="student-primary-actions">
+                        {/* Req 123: this student's processing and reopening history */}
+                        {advising && (
+                            <Button
+                                variant="light"
+                                leftSection={<IconHistory size={16} />}
+                                onClick={() =>
+                                    navigate(
+                                        `/schedule-history/${encodeURIComponent(student.studentId)}`,
+                                    )
+                                }
+                            >
+                                Schedule history
+                            </Button>
+                        )}
                         {advising ? (
                             <AdvisingScheduleAction studentId={student.studentId} />
                         ) : (
@@ -285,6 +300,7 @@ export function CoordinatorStudentDetails({ student }: { student: StudentDetails
                                     </Stack>
                                 </Paper>
                             )}
+                            <ExtraHoursHistory studentId={student.studentId} />
                             <AdvisorHistoryCard student={student} />
                         </Stack>
                     </div>

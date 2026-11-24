@@ -9,8 +9,9 @@ import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
-import { GraduationPlan } from "./GraduationPlan.js";
 import { Notification } from "../notifications/Notification.js";
+import { ExitExamRequest } from "./ExitExamRequest.js";
+import { GraduationPlan } from "./GraduationPlan.js";
 
 const PASSWORD = "Password123!";
 
@@ -90,6 +91,7 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
                     eligibleGroups: [],
                     isPublished: true,
                     slots: [],
+                    groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
                 });
             }
         };
@@ -357,5 +359,66 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
         ]);
         const rejected = await Notification.findOne({ title: "Exit exam rejected" });
         expect(rejected!.body).toContain("Find a term for it.");
+    });
+
+    describe("notifications (Req 117, 120)", () => {
+        it("tells every Coordinator about a new request and the student about the decision", async () => {
+            const coordinator = await User.findOne({ email: "exam.coordinator@guc.edu.eg" });
+            const forCoordinator = await Notification.find({ userId: coordinator!._id, title: "Exit-exam request" });
+            expect(forCoordinator.length).toBeGreaterThanOrEqual(2);
+            expect(forCoordinator[0]!.body).toContain("waiting for your decision");
+
+            const student = await studentUser(ELIGIBLE_ID);
+            const decided = await Notification.find({ userId: student._id, title: "Exit-exam request approved" });
+            expect(decided).toHaveLength(1);
+            expect(decided[0]!.body).toContain("Approved: take the exit exam.");
+
+            const second = await studentUser(SECOND_ID);
+            const rejected = await Notification.find({ userId: second._id, title: "Exit-exam request rejected" });
+            expect(rejected.length).toBeGreaterThanOrEqual(1);
+        });
+    });
+
+    describe("student views their exit-exam requests (Req 115)", () => {
+        const mine = async (studentId: string) =>
+            (await login(`${studentId}@student.guc.edu.eg`)).get(`${base}/mine`);
+
+        it("shows the status and the Coordinator's response", async () => {
+            const approved = await mine(ELIGIBLE_ID);
+            expect(approved.status).toBe(200);
+            expect(approved.body.items).toHaveLength(1);
+            expect(approved.body.items[0]).toMatchObject({
+                status: "approved",
+                course: { courseCode: "STUCK 701" },
+                advisor: { fullName: "exam.advisor@guc.edu.eg" },
+                response: { note: "Approved: take the exit exam.", coordinatorName: "Exam Coordinator" },
+            });
+            // The Advisor's justification is not part of what the student sees.
+            expect(approved.body.items[0]).not.toHaveProperty("justification");
+
+            const rejected = await mine(SECOND_ID);
+            // A rejected request can be corrected and submitted again, so a
+            // student may have several; the rejection is still listed.
+            const rejection = rejected.body.items.find((item: { status: string }) => item.status === "rejected");
+            expect(rejection.response.note).toBeTruthy();
+        });
+
+        it("shows a pending request with no response yet", async () => {
+            const student = await studentUser(SECOND_ID);
+            const latest = (await ExitExamRequest.findOne({ studentId: student._id }).sort({ createdAt: -1 }))!;
+            await ExitExamRequest.updateOne(
+                { _id: latest._id },
+                { status: "pending", $unset: { responseNote: "", decidedBy: "", decidedAt: "" } },
+            );
+            const pending = await mine(SECOND_ID);
+            expect(pending.body.items[0]).toMatchObject({ id: latest._id.toString(), status: "pending", response: null });
+        });
+
+        it("is empty for a student with no request and limited to advising students", async () => {
+            expect((await mine(PLACEABLE_ID)).body.items).toEqual([]);
+            expect((await (await login("exam.advisor@guc.edu.eg")).get(`${base}/mine`)).status).toBe(403);
+            expect((await (await login("exam.coordinator@guc.edu.eg")).get(`${base}/mine`)).status).toBe(403);
+            expect((await request(app).get(`${base}/mine`)).status).toBe(401);
+        });
     });
 });

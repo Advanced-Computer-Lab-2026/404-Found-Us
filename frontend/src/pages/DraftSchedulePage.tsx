@@ -25,6 +25,18 @@ import { apiRequest } from "../api/client";
 import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
 import { BackNavigation } from "../components/BackNavigation.tsx";
 
+interface EligibleCourseResponse {
+    courses: any[];
+}
+interface CourseSlotsResponse {
+    slots: CourseOfferingSlot[];
+}
+interface ScheduleMutationResponse {
+    schedule: WeeklySchedule;
+}
+interface ValidationResponse {
+    issues: any[];
+}
 
 export default function DraftSchedulePage() {
     const { studentId } = useParams<{ studentId: string }>();
@@ -50,7 +62,9 @@ export default function DraftSchedulePage() {
             const details = await getAdvisingScheduleDetails(studentId!);
             setTotalCredits(details?.creditSummary.selectedHours ?? 0);
 
-            const res = await apiRequest<{courses: {courseCode: string; courseName: string; creditHours: number}[]}>(`/schedules/draft/students/${studentId}/eligible-courses`);
+            const res = await apiRequest<EligibleCourseResponse>(
+                `/schedules/draft/students/${studentId}/eligible-courses`,
+            );
             setEligibleCourses(res.courses);
         } catch (e) {
             console.error(e);
@@ -62,7 +76,7 @@ export default function DraftSchedulePage() {
     async function handleSelectCourse(course: any) {
         setSelectedCourse(course);
         try {
-            const res = await apiRequest<{slots: CourseOfferingSlot[]}>(
+            const res = await apiRequest<CourseSlotsResponse>(
                 `/schedules/draft/students/${studentId}/course-slots/${course.courseCode}`,
             );
             setAvailableSlots(res.slots);
@@ -75,19 +89,16 @@ export default function DraftSchedulePage() {
         try {
             const body = {
                 courseCode: selectedCourse?.courseCode,
-                slotId: slot.id,
-                sessionType: slot.type.toLowerCase(),
-                groupNumber: slot.groupNumber,
-                day: slot.day,
-                startTime: slot.startTime,
-                endTime: slot.endTime,
-                room: slot.room,
+                tutorialNumber: slot.tutorialNumber ?? Number(slot.groupNumber),
             };
-            await apiRequest(`/schedules/draft/students/${studentId}/assign-slot`, {
-                method: "POST",
-                body,
-            });
-            setSchedule(await getStudentSchedule(studentId!));
+            const updated = await apiRequest<ScheduleMutationResponse>(
+                `/schedules/draft/students/${studentId}/assign-slot`,
+                {
+                    method: "POST",
+                    body,
+                },
+            );
+            setSchedule(updated.schedule);
         } catch (e: any) {
             alert(e.message || "Error assigning slot");
         }
@@ -100,13 +111,13 @@ export default function DraftSchedulePage() {
 
     async function confirmRemoveSlot() {
         try {
-            await apiRequest(
+            const updated = await apiRequest<ScheduleMutationResponse>(
                 `/schedules/draft/students/${studentId}/remove-slot/${slotToRemove}`,
                 {
                     method: "DELETE",
                 },
             );
-            setSchedule(await getStudentSchedule(studentId!));
+            setSchedule(updated.schedule);
         } catch (e: any) {
             alert(e.message || "Error removing slot");
         } finally {
@@ -117,14 +128,22 @@ export default function DraftSchedulePage() {
 
     async function checkValidation() {
         try {
-            const res = await apiRequest<{issues: {type: string; message: string}[]}>(`/schedules/draft/students/${studentId}/validate`);
+            const res = await apiRequest<ValidationResponse>(
+                `/schedules/draft/students/${studentId}/validate`,
+            );
             setValidationIssues(res.issues);
         } catch (e: any) {
             alert(e.message || "Error validating");
         }
     }
 
-    if (!schedule) return <Center py={70}><Loader color="brand" /><Text>Loading draft schedule…</Text></Center>;
+    if (!schedule)
+        return (
+            <Center py={70}>
+                <Loader color="brand" />
+                <Text>Loading draft schedule…</Text>
+            </Center>
+        );
 
 
     return (
@@ -172,7 +191,7 @@ export default function DraftSchedulePage() {
                                                     {course.creditHours} Cr
                                                 </Badge>
                                             </Group>
-                                            <Text size="xs" color="dimmed">
+                                            <Text size="xs" c="dimmed">
                                                 {course.courseName}
                                             </Text>
                                         </Card>
@@ -196,13 +215,18 @@ export default function DraftSchedulePage() {
                                                 <Group justify="space-between">
                                                     <Stack gap={0}>
                                                         <Text size="sm" fw={500}>
-                                                            {slot.type} - Group {slot.groupNumber}
+                                                            Tutorial{" "}
+                                                            {slot.tutorialNumber ??
+                                                                slot.groupNumber}
+                                                            {slot.lectureGroupNumber
+                                                                ? ` · Lecture Group ${slot.lectureGroupNumber}`
+                                                                : ""}
                                                         </Text>
                                                         <Text size="xs">
                                                             {slot.day} {slot.startTime}-
                                                             {slot.endTime} | {slot.room}
                                                         </Text>
-                                                        <Text size="xs" color="dimmed">
+                                                        <Text size="xs" c="dimmed">
                                                             Remaining: {slot.remainingCapacity}
                                                         </Text>
                                                     </Stack>
@@ -322,7 +346,7 @@ export default function DraftSchedulePage() {
                                     </Alert>
                                 ))}
                                 {validationIssues.length === 0 && !loading && (
-                                    <Text size="xs" color="dimmed" ta="center">
+                                    <Text size="xs" c="dimmed" ta="center">
                                         No issues checked yet
                                     </Text>
                                 )}

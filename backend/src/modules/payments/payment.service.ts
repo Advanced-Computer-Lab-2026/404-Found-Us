@@ -8,6 +8,8 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { User } from "../users/User.js";
 import { WalletTransaction } from "../wallet/WalletTransaction.js";
+import { historyEntry } from "../advising_requests/extraHoursHistory.js";
+import { formatEgp, notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 import {
     DeferredCharge,
     PaymentRecord,
@@ -243,7 +245,7 @@ export async function settleWithoutGateway(
     studentId: string,
     method: "Wallet" | "Deferred",
 ) {
-    return mongoose.connection.transaction(async (session) => {
+    const payment = await mongoose.connection.transaction(async (session) => {
         const request = await requestForPayment(requestId, studentId, session);
         if (
             request.paymentId &&
@@ -329,9 +331,32 @@ export async function settleWithoutGateway(
         request.paymentId = payment!._id;
         request.settlementOption = method === "Deferred" ? "Next Installment" : "Pay Now";
         request.settlementStatus = method === "Deferred" ? "Deferred to Next Installment" : "Paid";
+        request.history.push(
+            method === "Deferred"
+                ? historyEntry(
+                      "Deferred to Next Installment",
+                      studentId,
+                      `${formatEgp(amountCents)} added to the installment "${installment!.label}".`,
+                  )
+                : historyEntry("Paid", studentId, `${formatEgp(amountCents)} paid from the wallet.`),
+        );
         await request.save({ session });
         return payment!;
     });
+
+    // Req 117: the student hears about the payment or the deferred charge.
+    const amount = formatEgp(payment.amountCents);
+    await notify(studentId, {
+        type: "PAYMENT",
+        title: method === "Wallet" ? "Payment completed" : "Charge deferred to next installment",
+        body:
+            method === "Wallet"
+                ? `${amount} was paid from your wallet for your extra-hours request. The approved courses are now active.`
+                : `${amount} for your extra-hours request was added to your next university installment. The approved courses are now active.`,
+        link: { kind: "payment", id: payment._id.toString() },
+        event: `payment-settled:${payment._id.toString()}`,
+    });
+    return payment;
 }
 
 export async function retryPaidActivation(requestId: string, studentId: string) {
@@ -413,16 +438,76 @@ export async function startGatewayPayment(requestId: string, studentId: string, 
                 );
                 await ExtraHoursRequest.updateOne(
                     { _id: attempt.request, paymentId: attempt._id },
-                    { $set: { settlementStatus: "Failed" } },
+                    {
+                        $set: { settlementStatus: "Failed" },
+                        $push: {
+                            history: historyEntry(
+                                "Failed",
+                                null,
+                                "The payment gateway refused to open a checkout. No money was taken.",
+                            ),
+                        },
+                    },
                     { session },
                 );
             });
+            await notifyPaymentOutcome(attempt, "Failed");
         }
         throw new PaymentError(
             502,
             "Paymob did not confirm checkout creation. Refresh your payment history before retrying",
         );
     }
+}
+
+type PaymentDocument = InstanceType<typeof PaymentRecord>;
+
+// Req 117: the student hears how an online payment attempt ended.
+async function notifyPaymentOutcome(
+    payment: PaymentDocument,
+    outcome: "Paid" | "Failed" | "Cancelled",
+): Promise<void> {
+    const amount = formatEgp(payment.amountCents);
+    const messages = {
+        Paid: {
+            title: "Payment completed",
+            body: `Your online payment of ${amount} for your extra-hours request was received.`,
+        },
+        Failed: {
+            title: "Payment failed",
+            body: `Your online payment of ${amount} for your extra-hours request failed. No money was taken; you can try again or choose another method.`,
+        },
+        Cancelled: {
+            title: "Payment cancelled",
+            body: `Your online payment of ${amount} for your extra-hours request was cancelled. No money was taken; you can try again or choose another method.`,
+        },
+    };
+    await notify(payment.student, {
+        type: "PAYMENT",
+        ...messages[outcome],
+        link: { kind: "payment", id: payment._id.toString() },
+        event: `payment-${outcome.toLowerCase()}:${payment._id.toString()}`,
+    });
+}
+
+// A payment that arrived for a superseded attempt can only be put right by a
+// Coordinator (Req 120: a financial reversal that requires action).
+async function notifyPaymentNeedsReview(payment: PaymentDocument): Promise<void> {
+    const amount = formatEgp(payment.amountCents);
+    await notify(payment.student, {
+        type: "PAYMENT",
+        title: "Payment needs review",
+        body: `Your online payment of ${amount} arrived for an attempt that was already replaced. Do not pay again; a coordinator will reconcile it.`,
+        link: { kind: "payment", id: payment._id.toString() },
+        event: `payment-review:${payment._id.toString()}`,
+    });
+    await notifyCoordinators({
+        type: "PAYMENT",
+        title: "Payment needs a financial reversal",
+        body: `${await studentLabel(payment.student)} paid ${amount} for a superseded extra-hours payment attempt. Review the financial record and reverse or reconcile it.`,
+        link: { kind: "payment", id: payment._id.toString() },
+        event: `payment-review:${payment._id.toString()}`,
+    });
 }
 
 export async function finishGatewayPayment(
@@ -432,7 +517,7 @@ export async function finishGatewayPayment(
     outcome: "Paid" | "Failed" | "Cancelled",
 ) {
     try {
-        return await mongoose.connection.transaction(async (session) => {
+        const result = await mongoose.connection.transaction(async (session) => {
             const payment = await PaymentRecord.findOne({
                 gatewayOrderId: orderId,
                 method: "Paymob",
@@ -465,7 +550,7 @@ export async function finishGatewayPayment(
                 payment.reviewIssue =
                     "A payment arrived for a superseded attempt. Contact the coordinator for reconciliation; do not pay again.";
                 await payment.save({ session });
-                return;
+                return { payment, needsReview: true };
             }
             if (outcome === "Paid") {
                 try {
@@ -485,9 +570,23 @@ export async function finishGatewayPayment(
             payment.gatewayTransactionId = transactionId;
             payment.settledAt = new Date();
             request.settlementStatus = outcome;
+            request.history.push(
+                historyEntry(
+                    outcome,
+                    payment.student,
+                    outcome === "Paid"
+                        ? `${formatEgp(payment.amountCents)} paid online.${request.activationIssue ? ` Activation needs review: ${request.activationIssue}` : ""}`
+                        : `The online payment ${outcome === "Failed" ? "failed" : "was cancelled"}. No money was taken.`,
+                ),
+            );
             await payment.save({ session });
             await request.save({ session });
+            return { payment, needsReview: false };
         });
+
+        // Notifications go out only after the transaction has committed.
+        if (result?.needsReview) await notifyPaymentNeedsReview(result.payment);
+        else if (result) await notifyPaymentOutcome(result.payment, outcome);
     } catch (error) {
         if (
             error &&

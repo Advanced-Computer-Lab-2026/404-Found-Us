@@ -1,17 +1,30 @@
 import { validateSelectedDraft, DraftTransferError } from "../schedules/advisingDraftTransfer.js";
 import { Router, type Request } from "express";
 import mongoose from "mongoose";
+import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { validate } from "../../middleware/validate.js";
 import { User, type UserDocument } from "../users/User.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { AdvisingSchedule, type AdvisingScheduleDocument } from "./AdvisingSchedule.js";
+import { AdvisingScheduleHistory } from "./AdvisingScheduleHistory.js";
+import { findUnresolvedApprovalOrPaymentBlocker } from "./processingBlockers.js";
 import { calculateCreditAllowance } from "./creditAllowance.js";
 import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
-import { CourseOffering } from "../offerings/CourseOffering.js";
+import {
+    CourseOffering,
+    findOfferingSession,
+    getAllOfferingSessions,
+} from "../offerings/CourseOffering.js";
 import { Notification } from "../notifications/Notification.js";
-import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { notify } from "../notifications/notify.js";
+import { SlotChangeRequest } from "../slotChanges/SlotChangeRequest.js";
+import {
+    StudentSchedule,
+    type StudentScheduleDocument,
+} from "../schedules/StudentSchedule.js";
 import {
     AdvisingSlotError,
     assertNoClash,
@@ -26,8 +39,21 @@ import {
 
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 import { bachelorRouter } from "./bachelor.route.js";
+import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
 export const advisingScheduleRouter = Router();
 
+// Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
+// never read as a student ID.
+advisingScheduleRouter.use("/schedule-history", scheduleHistoryRouter);
+
+const reopenScheduleBodySchema = z.object({
+    termId: z.string().min(1),
+    reason: z
+        .string()
+        .trim()
+        .min(1, "A reopening reason is required")
+        .max(1000, "The reopening reason cannot exceed 1000 characters"),
+});
 advisingScheduleRouter.use("/:studentId", requireAuth, async (req, res, next) => {
     try {
         if (!["POST", "PATCH", "DELETE", "PUT"].includes(req.method) || !req.user || !["Advisor", "Coordinator"].includes(req.user.role)) { next(); return; }
@@ -116,18 +142,24 @@ export async function getAdditionalCourseOptions(
     session?: mongoose.ClientSession,
 ) {
     const records = await AcademicRecord.find({ student: studentId })
-        .select("course status").session(session ?? null).lean();
+        .select("course status")
+        .session(session ?? null)
+        .lean();
     const approvedRemovals = await MandatoryCourseRemovalRequest.find({
         student: studentId,
         status: "Approved",
-    }).select("course").session(session ?? null).lean();
+    })
+        .select("course")
+        .session(session ?? null)
+        .lean();
     const offerings = await CourseOffering.find({
         term: termId,
         isPublished: true,
-    }).select("course isPublished eligibleGroups").session(session ?? null).lean();
-    const publishedCourseIds = new Set(
-    offerings.map((offering) => offering.course.toString()),
-);
+    })
+        .select("course isPublished eligibleGroups")
+        .session(session ?? null)
+        .lean();
+    const publishedCourseIds = new Set(offerings.map((offering) => offering.course.toString()));
     const resolvedIds = new Set(
         records
             .filter((record) => record.status === "completed" || record.status === "current")
@@ -136,20 +168,17 @@ export async function getAdditionalCourseOptions(
 
     const approvedRemovalIds = new Set(approvedRemovals.map((entry) => entry.course.toString()));
 
-   const mandatoryCandidateIds = new Set(
-    records
-        .filter(
-            (record) =>
-                (
-                    record.status === "failed" ||
-                    record.status === "unattended"
-                ) &&
-                !resolvedIds.has(record.course.toString()) &&
-                !approvedRemovalIds.has(record.course.toString()) &&
-                publishedCourseIds.has(record.course.toString()),
-        )
-        .map((record) => record.course.toString()),
-);
+    const mandatoryCandidateIds = new Set(
+        records
+            .filter(
+                (record) =>
+                    (record.status === "failed" || record.status === "unattended") &&
+                    !resolvedIds.has(record.course.toString()) &&
+                    !approvedRemovalIds.has(record.course.toString()) &&
+                    publishedCourseIds.has(record.course.toString()),
+            )
+            .map((record) => record.course.toString()),
+    );
 
     const mandatoryReasons = new Map<string, "failed" | "unattended">();
     for (const record of records) {
@@ -185,11 +214,11 @@ export async function getAdditionalCourseOptions(
     ]);
 
     const courses = await Course.find({
-    _id: { $in: offerings.map((offering) => offering.course) },
-})
-    .sort({ recommendedSemester: 1, courseCode: 1 })
-    .session(session ?? null)
-    .lean();
+        _id: { $in: offerings.map((offering) => offering.course) },
+    })
+        .sort({ recommendedSemester: 1, courseCode: 1 })
+        .session(session ?? null)
+        .lean();
 
     const context: EligibilityContext = {
         student: profile,
@@ -227,8 +256,9 @@ class DraftSaveError extends Error {
 }
 
 function isCourseIdList(value: unknown): value is string[] {
-    return Array.isArray(value) && value.every(
-        (id) => typeof id === "string" && mongoose.isObjectIdOrHexString(id),
+    return (
+        Array.isArray(value) &&
+        value.every((id) => typeof id === "string" && mongoose.isObjectIdOrHexString(id))
     );
 }
 
@@ -238,9 +268,15 @@ function getCreditDetails(
     gpa: number | undefined,
 ) {
     const selectedHours = courses.reduce((total, course) => total + course.creditHours, 0);
-    const validProfile = semester !== undefined && gpa !== undefined &&
-        Number.isInteger(semester) && semester >= 3 && semester <= 10 &&
-        Number.isFinite(gpa) && gpa >= 0.7 && gpa <= 5;
+    const validProfile =
+        semester !== undefined &&
+        gpa !== undefined &&
+        Number.isInteger(semester) &&
+        semester >= 3 &&
+        semester <= 10 &&
+        Number.isFinite(gpa) &&
+        gpa >= 0.7 &&
+        gpa <= 5;
     const allowance = validProfile ? calculateCreditAllowance(semester, gpa) : null;
 
     return {
@@ -250,8 +286,9 @@ function getCreditDetails(
             baseAllowedHours: allowance?.allowedHours ?? null,
             isOnProbation: allowance?.isOnProbation ?? null,
         },
-        creditAllowanceError: validProfile ? null :
-            "A valid semester and GPA are required to calculate the credit allowance.",
+        creditAllowanceError: validProfile
+            ? null
+            : "A valid semester and GPA are required to calculate the credit allowance.",
     };
 }
 
@@ -357,7 +394,20 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 });
                 return;
             }
-
+            await User.updateOne(
+    {
+        _id: student._id,
+        "student.workflow.status": "Not Started",
+    },
+    {
+        $set: {
+            "student.workflow.status": "Draft",
+            "student.workflow.termId": term._id,
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
             res.status(created ? 201 : 200).json({
                 message: created
                     ? "Draft schedule created successfully"
@@ -369,6 +419,133 @@ advisingScheduleRouter.post<{ studentId: string }>(
         }
     },
 );
+// Advisor/Coordinator schedule list.
+// Schedule status comes exclusively from AdvisingSchedule.
+advisingScheduleRouter.get("/", requireAuth, async (req, res, next) => {
+    try {
+       if (
+    req.user?.role !== "Advisor" &&
+    req.user?.role !== "Coordinator" 
+   
+) {
+    res.status(403).json({ error: "Forbidden" });
+    return;
+}
+
+        const termId = req.query.termId;
+
+        if (
+            termId !== undefined &&
+            (
+                typeof termId !== "string" ||
+                !mongoose.isObjectIdOrHexString(termId)
+            )
+        ) {
+            res.status(400).json({ error: "A valid termId is required" });
+            return;
+        }
+
+        const term = await AcademicTerm.findOne(
+            termId === undefined
+                ? { isActive: true }
+                : { _id: termId },
+        ).select("_id name isActive");
+
+        if (!term) {
+            res.status(404).json({ error: "Academic term not found" });
+            return;
+        }
+
+        const search =
+            typeof req.query.search === "string"
+                ? req.query.search.trim()
+                : "";
+
+        const escapedSearch = search.replace(
+            /[.*+?^${}()|[\]\\]/g,
+            "\\$&",
+        );
+
+        const students = await User.find({
+            role: "Advising Student",
+            ...(search
+                ? {
+                      $or: [
+                          {
+                              fullName: {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                          {
+                              email: {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                          {
+                              "student.studentId": {
+                                  $regex: escapedSearch,
+                                  $options: "i",
+                              },
+                          },
+                      ],
+                  }
+                : {}),
+        })
+            .select(
+                "_id fullName email student.studentId student.major student.currentSemester",
+            )
+            .sort({ fullName: 1, _id: 1 });
+
+        const schedules = await AdvisingSchedule.find({
+            termId: term._id,
+            studentId: {
+                $in: students.map((student) => student._id),
+            },
+        }).select("_id studentId status updatedAt");
+
+        const scheduleByStudent = new Map(
+            schedules.map((schedule) => [
+                String(schedule.studentId),
+                schedule,
+            ]),
+        );
+
+        res.json({
+            term: {
+                id: String(term._id),
+                name: term.name,
+                isActive: term.isActive,
+            },
+            students: students
+                .filter((student) => student.student)
+                .map((student) => {
+                    const schedule = scheduleByStudent.get(
+                        String(student._id),
+                    );
+
+                    return {
+                        studentId: student.student!.studentId,
+                        fullName: student.fullName,
+                        email: student.email,
+                        major: student.student!.major,
+                        currentSemester:
+                            student.student!.currentSemester,
+                        schedule: schedule
+                            ? {
+                                  id: String(schedule._id),
+                                  status: schedule.status,
+                                  updatedAt: schedule.updatedAt,
+                              }
+                            : null,
+                    };
+                }),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 // View an existing schedule in any status, including past terms.
 advisingScheduleRouter.get<{ studentId: string }>(
@@ -488,12 +665,15 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 return;
             }
 
-            const { termId, expectedUpdatedAt, mandatoryCourseIds, additionalCourseIds } = req.body ?? {};
+            const { termId, expectedUpdatedAt, mandatoryCourseIds, additionalCourseIds } =
+                req.body ?? {};
             if (
-                typeof termId !== "string" || !mongoose.isObjectIdOrHexString(termId) ||
+                typeof termId !== "string" ||
+                !mongoose.isObjectIdOrHexString(termId) ||
                 typeof expectedUpdatedAt !== "string" ||
                 !Number.isFinite(Date.parse(expectedUpdatedAt)) ||
-                !isCourseIdList(mandatoryCourseIds) || !isCourseIdList(additionalCourseIds)
+                !isCourseIdList(mandatoryCourseIds) ||
+                !isCourseIdList(additionalCourseIds)
             ) {
                 res.status(400).json({
                     error: "A valid termId, expectedUpdatedAt and both course-ID arrays are required",
@@ -501,8 +681,12 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 return;
             }
 
-            const mandatoryIds = mandatoryCourseIds.map((id) => new mongoose.Types.ObjectId(id).toHexString());
-            const additionalIds = additionalCourseIds.map((id) => new mongoose.Types.ObjectId(id).toHexString());
+            const mandatoryIds = mandatoryCourseIds.map((id) =>
+                new mongoose.Types.ObjectId(id).toHexString(),
+            );
+            const additionalIds = additionalCourseIds.map((id) =>
+                new mongoose.Types.ObjectId(id).toHexString(),
+            );
             const selectedIds = new Set([...mandatoryIds, ...additionalIds]);
             if (selectedIds.size !== mandatoryIds.length + additionalIds.length) {
                 res.status(400).json({ error: "Each course can be selected only once" });
@@ -513,16 +697,22 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 const student = await User.findOne({
                     role: "Advising Student",
                     "student.studentId": req.params.studentId.trim(),
-                }).select("_id student.major student.currentSemester student.gpa").session(session);
+                })
+                    .select("_id student.major student.currentSemester student.gpa")
+                    .session(session);
                 if (!student?.student) {
                     throw new DraftSaveError(404, "Advising student not found");
                 }
 
                 const term = await AcademicTerm.findById(termId)
-                    .select("_id season isActive").session(session);
+                    .select("_id season isActive")
+                    .session(session);
                 if (!term) throw new DraftSaveError(404, "Academic term not found");
                 if (!term.isActive) {
-                    throw new DraftSaveError(409, "Only schedules for the active term can be edited");
+                    throw new DraftSaveError(
+                        409,
+                        "Only schedules for the active term can be edited",
+                    );
                 }
                 if (!term.season) {
                     throw new DraftSaveError(409, "The selected term has no season configured");
@@ -537,8 +727,10 @@ advisingScheduleRouter.post<{ studentId: string }>(
                     throw new DraftSaveError(409, "Only draft schedules can be edited");
                 }
                 if (schedule.updatedAt.getTime() !== Date.parse(expectedUpdatedAt)) {
-                    throw new DraftSaveError(409,
-                        "This draft changed since you opened it. Refresh the page before saving again.");
+                    throw new DraftSaveError(
+                        409,
+                        "This draft changed since you opened it. Refresh the page before saving again.",
+                    );
                 }
 
                 if (schedule.bachelorProject) {
@@ -547,37 +739,55 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 const snapshot = schedule.toObject();
                 // Pass no selected courses so eligibility includes courses being retained.
                 const options = await getAdditionalCourseOptions(
-                    student._id, student.student, term._id, term.season, [], session,
+                    student._id,
+                    student.student,
+                    term._id,
+                    term.season,
+                    [],
+                    session,
                 );
                 const selectedMandatoryIds = new Set(mandatoryIds);
-                const missingMandatoryIds = [...options.mandatoryReasons.keys()]
-                    .filter((id) => !selectedMandatoryIds.has(id));
+                const missingMandatoryIds = [...options.mandatoryReasons.keys()].filter(
+                    (id) => !selectedMandatoryIds.has(id),
+                );
                 const previousAdditionalIds = new Set(
                     snapshot.additionalCourses.map((course) => course.course.toString()),
                 );
-                const newAdditionalIds = additionalIds.filter((id) => !previousAdditionalIds.has(id));
+                const newAdditionalIds = additionalIds.filter(
+                    (id) => !previousAdditionalIds.has(id),
+                );
                 // An incomplete draft may keep its existing additional courses.
                 // Only newly added additional courses require all mandatory courses.
                 if (newAdditionalIds.length > 0 && missingMandatoryIds.length > 0) {
-                    throw new DraftSaveError(409,
-                        "Select all mandatory courses before adding additional courses");
+                    throw new DraftSaveError(
+                        409,
+                        "Select all mandatory courses before adding additional courses",
+                    );
                 }
 
                 const eligibleAdditionalIds = new Set(
                     options.eligibleCourses.map((course) => course._id.toString()),
                 );
                 if (newAdditionalIds.some((id) => !eligibleAdditionalIds.has(id))) {
-                    throw new DraftSaveError(400,
-                        "An additional course is no longer eligible for this student and term");
+                    throw new DraftSaveError(
+                        400,
+                        "An additional course is no longer eligible for this student and term",
+                    );
                 }
                 // Reclassification cannot turn a mandatory obligation into an additional course.
                 if (additionalIds.some((id) => options.mandatoryReasons.has(id))) {
-                    throw new DraftSaveError(400,
-                        "A mandatory course must be selected in the mandatory list");
+                    throw new DraftSaveError(
+                        400,
+                        "A mandatory course must be selected in the mandatory list",
+                    );
                 }
 
-                const courses = await Course.find({ _id: { $in: [...selectedIds] } }).session(session);
-                const coursesById = new Map(courses.map((course) => [course._id.toString(), course]));
+                const courses = await Course.find({ _id: { $in: [...selectedIds] } }).session(
+                    session,
+                );
+                const coursesById = new Map(
+                    courses.map((course) => [course._id.toString(), course]),
+                );
                 if (courses.length !== selectedIds.size) {
                     throw new DraftSaveError(400, "A selected course no longer exists");
                 }
@@ -587,10 +797,14 @@ advisingScheduleRouter.post<{ studentId: string }>(
                     const course = coursesById.get(id);
                     const mandatoryReason = options.mandatoryReasons.get(id);
                     if (!course || !mandatoryReason) {
-                        throw new DraftSaveError(400,
-                            "A selected course is no longer a mandatory-course candidate");
+                        throw new DraftSaveError(
+                            400,
+                            "A selected course is no longer a mandatory-course candidate",
+                        );
                     }
-                    const previous = snapshot.mandatoryCourses.find((entry) => entry.course.toString() === id);
+                    const previous = snapshot.mandatoryCourses.find(
+                        (entry) => entry.course.toString() === id,
+                    );
                     return {
                         ...(previous ?? {
                             course: course._id,
@@ -606,26 +820,38 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 const additionalCourses = additionalIds.map((id) => {
                     const course = coursesById.get(id);
                     if (!course) throw new DraftSaveError(400, "Course not found");
-                    const previous = snapshot.additionalCourses.find((entry) => entry.course.toString() === id);
-                    return previous ?? {
-                        course: course._id,
-                        courseCode: course.courseCode,
-                        courseName: course.courseName,
-                        creditHours: course.creditHours,
-                        addedBy: staff._id,
-                        addedAt: now,
-                    };
+                    const previous = snapshot.additionalCourses.find(
+                        (entry) => entry.course.toString() === id,
+                    );
+                    return (
+                        previous ?? {
+                            course: course._id,
+                            courseCode: course.courseCode,
+                            courseName: course.courseName,
+                            creditHours: course.creditHours,
+                            addedBy: staff._id,
+                            addedAt: now,
+                        }
+                    );
                 });
                 const selectedCourses = [...mandatoryCourses, ...additionalCourses];
-                if (selectedCourses.some((course) => !Number.isFinite(course.creditHours) || course.creditHours < 0)) {
+                if (
+                    selectedCourses.some(
+                        (course) => !Number.isFinite(course.creditHours) || course.creditHours < 0,
+                    )
+                ) {
                     throw new DraftSaveError(409, "A selected course has invalid credit hours");
                 }
                 const creditDetails = getCreditDetails(
-                    selectedCourses, student.student.currentSemester, student.student.gpa,
+                    selectedCourses,
+                    student.student.currentSemester,
+                    student.student.gpa,
                 );
-                const previousIds = new Set([
-                    ...snapshot.mandatoryCourses, ...snapshot.additionalCourses,
-                ].map((course) => course.course.toString()));
+                const previousIds = new Set(
+                    [...snapshot.mandatoryCourses, ...snapshot.additionalCourses].map((course) =>
+                        course.course.toString(),
+                    ),
+                );
                 const hasNewCourses = [...selectedIds].some((id) => !previousIds.has(id));
                 const baseHours = creditDetails.creditSummary.baseAllowedHours;
                 const allowedHours = baseHours === null ? null : Math.min(34, baseHours + await settledExtraHours(student._id, term._id));
@@ -633,16 +859,22 @@ advisingScheduleRouter.post<{ studentId: string }>(
                     throw new DraftSaveError(409,
                         "A valid semester and GPA are required before adding courses");
                 }
-                if (hasNewCourses && allowedHours !== null && creditDetails.creditSummary.selectedHours > allowedHours) {
-                    throw new DraftSaveError(409,
-                        "The selected courses exceed the student's base credit allowance");
+                if (
+                    hasNewCourses &&
+                    allowedHours !== null &&
+                    creditDetails.creditSummary.selectedHours > allowedHours
+                ) {
+                    throw new DraftSaveError(
+                        409,
+                        "The selected courses exceed the student's base credit allowance",
+                    );
                 }
 
                 const removedSlots = snapshot.selectedSlots.filter(
                     (slot) => !selectedIds.has(slot.course.toString()),
                 );
-                const selectedSlots = snapshot.selectedSlots.filter(
-                    (slot) => selectedIds.has(slot.course.toString()),
+                const selectedSlots = snapshot.selectedSlots.filter((slot) =>
+                    selectedIds.has(slot.course.toString()),
                 );
                 schedule.set({ mandatoryCourses, additionalCourses, selectedSlots });
                 await schedule.validate();
@@ -663,14 +895,19 @@ advisingScheduleRouter.post<{ studentId: string }>(
                         { session },
                     );
                     if (release.modifiedCount !== 1) {
-                        throw new DraftSaveError(409,
-                            "A removed course's seat reservation could not be released. Refresh and try again.");
+                        throw new DraftSaveError(
+                            409,
+                            "A removed course's seat reservation could not be released. Refresh and try again.",
+                        );
                     }
                     releasedSlots.add(key);
                 }
 
-                const mandatoryChanged = snapshot.mandatoryCourses.length !== mandatoryIds.length ||
-                    snapshot.mandatoryCourses.some((course) => !selectedMandatoryIds.has(course.course.toString()));
+                const mandatoryChanged =
+                    snapshot.mandatoryCourses.length !== mandatoryIds.length ||
+                    snapshot.mandatoryCourses.some(
+                        (course) => !selectedMandatoryIds.has(course.course.toString()),
+                    );
                 const updatedSchedule = await AdvisingSchedule.findOneAndUpdate(
                     {
                         _id: schedule._id,
@@ -682,15 +919,22 @@ advisingScheduleRouter.post<{ studentId: string }>(
                         selectedSlots: snapshot.selectedSlots,
                     },
                     {
-                        $set: { mandatoryCourses, additionalCourses, selectedSlots, lastEditedBy: staff._id },
+                        $set: {
+                            mandatoryCourses,
+                            additionalCourses,
+                            selectedSlots,
+                            lastEditedBy: staff._id,
+                        },
                         ...(mandatoryChanged ? { $unset: { mandatoryConfirmedAt: 1 } } : {}),
                         $inc: { __v: 1 },
                     },
                     { new: true, runValidators: true, session },
                 );
                 if (!updatedSchedule) {
-                    throw new DraftSaveError(409,
-                        "The draft changed while saving. Refresh the page and try again.");
+                    throw new DraftSaveError(
+                        409,
+                        "The draft changed while saving. Refresh the page and try again.",
+                    );
                 }
                 return { schedule: updatedSchedule, ...creditDetails };
             });
@@ -791,18 +1035,17 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 return;
             }
             const publishedOffering = await CourseOffering.exists({
-    course: course._id,
-    term: term._id,
-    isPublished: true,
-});
+                course: course._id,
+                term: term._id,
+                isPublished: true,
+            });
 
-if (!publishedOffering) {
-    res.status(409).json({
-        error:
-            "This mandatory course has no published offering in the active term",
-    });
-    return;
-}
+            if (!publishedOffering) {
+                res.status(409).json({
+                    error: "This mandatory course has no published offering in the active term",
+                });
+                return;
+            }
             const alreadySelected = [
                 ...schedule.mandatoryCourses,
                 ...schedule.additionalCourses,
@@ -1311,11 +1554,22 @@ function requiredStringId(value: unknown, name: string): mongoose.Types.ObjectId
     return new mongoose.Types.ObjectId(value);
 }
 
+function requiredStudentNumber(req: Request): string {
+    const value = req.params.studentId;
+    if (typeof value !== "string" || !value.trim()) {
+        throw new AdvisingSlotError("A valid student ID is required", 400);
+    }
+    return value.trim();
+}
+
 type ValidationIssue = {
     code: string;
     message: string;
     severity: "blocking" | "warning";
     courseId?: string;
+    courseCode?: string;
+    courseName?: string;
+    relatedCourseIds?: string[];
     slotId?: string;
 };
 
@@ -1323,6 +1577,7 @@ async function getDraftValidationIssues(
     student: UserDocument,
     schedule: AdvisingScheduleDocument,
     term: { _id: mongoose.Types.ObjectId; season: string },
+    session?: mongoose.ClientSession,
 ): Promise<ValidationIssue[]> {
     if (!student.student) throw new AdvisingSlotError("Advising student not found", 404);
     const issues: ValidationIssue[] = [];
@@ -1340,28 +1595,47 @@ async function getDraftValidationIssues(
         term._id,
         term.season,
         selectedCourses,
+        session,
+    );
+    const unselectedMandatoryCourses = await Course.find({
+        _id: { $in: options.unselectedMandatoryCourseIds },
+    })
+        .select("courseCode courseName")
+        .lean();
+    const unselectedMandatoryById = new Map(
+        unselectedMandatoryCourses.map((course) => [String(course._id), course]),
     );
     for (const id of options.unselectedMandatoryCourseIds) {
+        const course = unselectedMandatoryById.get(id);
         issues.push({
             code: "MISSING_MANDATORY_COURSE",
-            message: "A failed or unattended mandatory course has not been selected.",
+            message: course
+                ? `${course.courseCode} is a failed or unattended mandatory course and has not been selected.`
+                : "A failed or unattended mandatory course has not been selected.",
             severity: "blocking",
             courseId: id,
+            courseCode: course?.courseCode,
+            courseName: course?.courseName,
         });
     }
-    for (const missing of await scheduleSlotCompleteness(schedule)) {
+    for (const missing of await scheduleSlotCompleteness(schedule, session)) {
         issues.push({
             code: "MISSING_REQUIRED_SLOT",
             message: `${missing.course.courseCode} is missing a ${missing.type.toLowerCase()} assignment.`,
             severity: "blocking",
             courseId: String(missing.course._id),
+            courseCode: missing.course.courseCode,
+            courseName: missing.course.courseName,
         });
     }
     const courses = await Course.find({
         _id: { $in: selectedCourses.map((entry) => entry.course) },
-    }).lean();
+    })
+        .session(session ?? null)
+        .lean();
     const passed = await AcademicRecord.find({ student: student._id, status: "completed" })
         .populate("course", "courseCode")
+        .session(session ?? null)
         .lean();
     const passedCodes = new Set(
         passed.flatMap((record) => {
@@ -1377,7 +1651,9 @@ async function getDraftValidationIssues(
     const offerings = await CourseOffering.find({
         term: term._id,
         course: { $in: courses.map((course) => course._id) },
-    }).lean();
+    })
+        .session(session ?? null)
+        .lean();
     for (const course of courses) {
         if (String(course._id) !== String(schedule.bachelorProject?.course) && !course.prerequisites.every((code) => passedCodes.has(code))) {
             issues.push({
@@ -1385,6 +1661,8 @@ async function getDraftValidationIssues(
                 message: `${course.courseCode} has unmet prerequisites.`,
                 severity: "blocking",
                 courseId: String(course._id),
+                courseCode: course.courseCode,
+                courseName: course.courseName,
             });
         }
         if (
@@ -1397,24 +1675,62 @@ async function getDraftValidationIssues(
                 message: `${course.courseCode} has no published offering for this term.`,
                 severity: "blocking",
                 courseId: String(course._id),
+                courseCode: course.courseCode,
+                courseName: course.courseName,
             });
         }
     }
-    const assigned = await selectedOfferingSlots(schedule);
+    const assigned = await selectedOfferingSlots(schedule, session);
+    const assignedByKey = new Map(
+        assigned.map((entry) => [
+            `${entry.selected.offering.toString()}:${entry.selected.slotId.toString()}`,
+            entry,
+        ]),
+    );
+    const courseById = new Map(courses.map((course) => [String(course._id), course]));
+    for (const selected of schedule.selectedSlots) {
+        const key = `${selected.offering.toString()}:${selected.slotId.toString()}`;
+        const resolved = assignedByKey.get(key);
+        const course = courseById.get(String(selected.course));
+        if (
+            !resolved ||
+            !course ||
+            !resolved.offering.course.equals(selected.course) ||
+            !resolved.offering.term.equals(term._id) ||
+            !resolved.offering.isPublished ||
+            requiredSlotCounts(course)[resolved.slot.type] === 0
+        ) {
+            issues.push({
+                code: "INVALID_SELECTED_SLOT",
+                message: "An assigned slot must belong to this course's published offering for the active term.",
+                severity: "blocking",
+                courseId: String(selected.course),
+                slotId: String(selected.slotId),
+            });
+        }
+    }
     assigned.forEach(({ selected, slot }, index) => {
         if (slot.assignedCount > slot.maxCapacity) {
             issues.push({
                 code: "OVER_CAPACITY_SLOT",
                 message: "An assigned slot is over capacity.",
                 severity: "blocking",
+                courseId: String(selected.course),
                 slotId: String(selected.slotId),
             });
         }
-        if (assigned.slice(index + 1).some(({ slot: other }) => slotsOverlap(slot, other))) {
+        const overlapping = assigned
+            .slice(index + 1)
+            .filter(({ slot: other }) => slotsOverlap(slot, other));
+        if (overlapping.length > 0) {
             issues.push({
                 code: "TIMETABLE_OVERLAP",
                 message: "Assigned slots overlap in the timetable.",
                 severity: "blocking",
+                relatedCourseIds: [
+                    String(selected.course),
+                    ...overlapping.map(({ selected: other }) => String(other.course)),
+                ],
                 slotId: String(selected.slotId),
             });
         }
@@ -1464,7 +1780,7 @@ async function buildStudentScheduleSnapshot(
     const meetings = schedule.selectedSlots.map((selected) => {
         const course = courseById.get(String(selected.course));
         const offering = offeringById.get(String(selected.offering));
-        const slot = offering?.slots.find((candidate) => candidate.id.equals(selected.slotId));
+        const slot = offering ? findOfferingSession(offering, selected.slotId) : undefined;
         if (!course || !slot) {
             throw new AdvisingSlotError("An assigned slot can no longer be displayed", 409);
         }
@@ -1505,6 +1821,454 @@ async function buildStudentScheduleSnapshot(
         ),
         meetings,
     };
+}
+
+export async function releaseAdvisingScheduleForReview(
+    studentNumber: string,
+    actor: UserDocument,
+    termId?: mongoose.Types.ObjectId,
+) {
+    if (actor.role !== "Advisor" && actor.role !== "Coordinator") {
+        throw new AdvisingSlotError("Forbidden", 403);
+    }
+
+    const dbSession = await mongoose.startSession();
+    let result:
+        | {
+              student: UserDocument;
+              term: InstanceType<typeof AcademicTerm>;
+              schedule: AdvisingScheduleDocument;
+              studentSchedule: StudentScheduleDocument;
+          }
+        | undefined;
+    try {
+        await dbSession.withTransaction(async () => {
+            let requestedTermId = termId;
+            if (!requestedTermId) {
+                const activeTerm = await AcademicTerm.findOne({ isActive: true })
+                    .select("_id")
+                    .session(dbSession);
+                if (!activeTerm) {
+                    throw new AdvisingSlotError("No current academic term is configured", 404);
+                }
+                requestedTermId = activeTerm._id;
+            }
+
+            const { student, term, schedule } = await loadDraftForSlotChange(
+                studentNumber,
+                requestedTermId.toString(),
+                dbSession,
+            );
+            if (
+                actor.role === "Advisor" &&
+                !student.student?.assignedAdvisorId?.equals(actor._id)
+            ) {
+                throw new AdvisingSlotError(
+                    "You can only release schedules for students assigned to you",
+                    403,
+                );
+            }
+
+            const issues = await getDraftValidationIssues(student, schedule, term, dbSession);
+            if (issues.some((issue) => issue.severity === "blocking")) {
+                throw new AdvisingSlotError(
+                    "Resolve every blocking issue and assign all required slots first",
+                );
+            }
+
+            const snapshot = await buildStudentScheduleSnapshot(schedule, dbSession);
+            const existingStudentSchedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            }).session(dbSession);
+            if (existingStudentSchedule?.status === "processed") {
+                throw new AdvisingSlotError("A processed schedule cannot be replaced", 409);
+            }
+
+            const studentSchedule =
+                existingStudentSchedule ??
+                new StudentSchedule({
+                    studentId: student._id,
+                    termId: term._id,
+                    kind: "advising",
+                });
+            studentSchedule.kind = "advising";
+            studentSchedule.status = "ready_for_review";
+            studentSchedule.blockingIssues = [];
+            studentSchedule.registeredCourses = snapshot.registeredCourses;
+            studentSchedule.requiredSessions = snapshot.requiredSessions;
+            studentSchedule.meetings = snapshot.meetings;
+            studentSchedule.meetingsSourcedFromOfferings = true;
+            studentSchedule.offeringDataWarnings = [];
+            await studentSchedule.save({ session: dbSession });
+
+            schedule.status = "ready_for_review";
+            schedule.lastEditedBy = actor._id;
+            await schedule.save({ session: dbSession });
+
+            if (!student.student) {
+                throw new AdvisingSlotError("Advising student not found", 404);
+            }
+            student.student.workflow.status = "Ready for Student Review";
+            student.student.workflow.termId = term._id;
+            student.student.workflow.updatedAt = new Date();
+            await student.save({ session: dbSession });
+
+            await Notification.updateOne(
+                { dedupeKey: `advising-ready:${schedule._id.toString()}` },
+                {
+                    $setOnInsert: {
+                        userId: student._id,
+                        type: "SCHEDULE",
+                        title: "Schedule ready for review",
+                        body: "Your advising schedule is ready to review. You can request a slot change before the advising deadline.",
+                        link: { kind: "schedule", id: studentSchedule._id.toString() },
+                        dedupeKey: `advising-ready:${schedule._id.toString()}`,
+                    },
+                },
+                { upsert: true, session: dbSession },
+            );
+            result = { student, term, schedule, studentSchedule };
+        });
+        return result!;
+    } finally {
+        await dbSession.endSession();
+    }
+}
+
+export async function processAdvisingSchedule(
+    studentNumber: string,
+    actor: UserDocument,
+    termId: mongoose.Types.ObjectId,
+) {
+    if (actor.role !== "Advisor" && actor.role !== "Coordinator") {
+        throw new AdvisingSlotError("Forbidden", 403);
+    }
+    const staffRole: "Advisor" | "Coordinator" = actor.role;
+
+    const dbSession = await mongoose.startSession();
+    let result:
+        | {
+              schedule: AdvisingScheduleDocument;
+          }
+        | undefined;
+    try {
+        await dbSession.withTransaction(async () => {
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentNumber,
+            }).session(dbSession);
+            if (!student || !student.student) {
+                throw new AdvisingSlotError("Advising student not found", 404);
+            }
+            const studentProfile = student.student;
+
+            if (
+                staffRole === "Advisor" &&
+                !studentProfile.assignedAdvisorId?.equals(actor._id)
+            ) {
+                throw new AdvisingSlotError(
+                    "You can only process schedules for students assigned to you",
+                    403,
+                );
+            }
+
+            const term = await AcademicTerm.findById(termId).session(dbSession);
+            if (!term) throw new AdvisingSlotError("Academic term not found", 404);
+            if (!term.isActive) {
+                throw new AdvisingSlotError(
+                    "Only schedules for the active term can be processed",
+                );
+            }
+
+            const schedule = await AdvisingSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            }).session(dbSession);
+            if (!schedule) {
+                throw new AdvisingSlotError("Advising schedule not found", 404);
+            }
+            if (schedule.status !== "ready_for_review") {
+                throw new AdvisingSlotError(
+                    "Only schedules ready for student review can be processed",
+                );
+            }
+
+            const studentSchedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+                kind: "advising",
+            }).session(dbSession);
+            if (!studentSchedule || studentSchedule.status !== "ready_for_review") {
+                throw new AdvisingSlotError(
+                    "The student schedule is not ready for student review",
+                );
+            }
+
+            const pendingSlotChange = await SlotChangeRequest.exists({
+                scheduleId: studentSchedule._id,
+                status: "pending",
+            }).session(dbSession);
+            if (pendingSlotChange) {
+                throw new AdvisingSlotError(
+                    "Resolve all pending slot-change requests before processing",
+                );
+            }
+
+            const approvalOrPaymentBlocker =
+                await findUnresolvedApprovalOrPaymentBlocker(student, dbSession);
+            if (approvalOrPaymentBlocker) {
+                throw new AdvisingSlotError(approvalOrPaymentBlocker);
+            }
+
+            if (
+                studentProfile.workflow.status !== "Ready for Student Review" &&
+                studentProfile.workflow.status !== "Deferred to Next Installment" &&
+                studentProfile.workflow.status !== "Ready to Process"
+            ) {
+                throw new AdvisingSlotError(
+                    "The advising workflow is not ready for processing",
+                );
+            }
+
+            const issues = await getDraftValidationIssues(
+                student,
+                schedule,
+                term,
+                dbSession,
+            );
+            if (issues.some((issue) => issue.severity === "blocking")) {
+                throw new AdvisingSlotError(
+                    "Resolve every blocking issue and assign all required slots before processing",
+                );
+            }
+
+            const snapshot = await buildStudentScheduleSnapshot(schedule, dbSession);
+            const processedSchedule = await AdvisingSchedule.findOneAndUpdate(
+                {
+                    _id: schedule._id,
+                    status: "ready_for_review",
+                    __v: schedule.__v,
+                },
+                {
+                    $set: { status: "processed", lastEditedBy: actor._id },
+                    $inc: { __v: 1 },
+                },
+                { returnDocument: "after", runValidators: true, session: dbSession },
+            );
+            if (!processedSchedule) {
+                throw new AdvisingSlotError(
+                    "The schedule changed while processing. Refresh and try again",
+                );
+            }
+
+            const finalizedStudentSchedule =
+                await StudentSchedule.findOneAndUpdate(
+                    {
+                        _id: studentSchedule._id,
+                        status: "ready_for_review",
+                        __v: studentSchedule.__v,
+                    },
+                    {
+                        $set: {
+                            status: "processed",
+                            blockingIssues: [],
+                            registeredCourses: snapshot.registeredCourses,
+                            requiredSessions: snapshot.requiredSessions,
+                            meetings: snapshot.meetings,
+                            meetingsSourcedFromOfferings: true,
+                            offeringDataWarnings: [],
+                        },
+                        $inc: { __v: 1 },
+                    },
+                    { returnDocument: "after", runValidators: true, session: dbSession },
+                );
+            if (!finalizedStudentSchedule) {
+                throw new AdvisingSlotError(
+                    "The student schedule changed while processing. Refresh and try again",
+                );
+            }
+
+            studentProfile.workflow.status = "Processed";
+            studentProfile.workflow.updatedAt = new Date();
+            studentProfile.workflow.termId = term._id;
+            await student.save({ session: dbSession });
+
+            await AdvisingScheduleHistory.create(
+                [
+                    {
+                        scheduleId: processedSchedule._id,
+                        studentRef: student._id,
+                        studentId: studentProfile.studentId,
+                        action: "Processed",
+                        scheduleVersion: processedSchedule.version,
+                        // Req 123: keep a copy of the schedule that was processed.
+                        scheduleSnapshot: {
+                            registeredCourses: snapshot.registeredCourses,
+                            meetings: snapshot.meetings,
+                        },
+                        staffFullName: actor.fullName,
+                        staffEmail: actor.email,
+                        staffRole,
+                        dateTime: new Date(),
+                    },
+                ],
+                { session: dbSession },
+            );
+
+            result = { schedule: processedSchedule };
+        });
+        if (!result) {
+            throw new Error("Schedule processing transaction completed without a result");
+        }
+        return result;
+    } finally {
+        await dbSession.endSession();
+    }
+}
+
+export async function reopenAdvisingSchedule(
+    studentNumber: string,
+    actor: UserDocument,
+    termId: mongoose.Types.ObjectId,
+    reason: string,
+) {
+    if (actor.role !== "Advisor" && actor.role !== "Coordinator") {
+        throw new AdvisingSlotError("Forbidden", 403);
+    }
+
+    const normalizedReason = typeof reason === "string" ? reason.trim() : "";
+    if (!normalizedReason || normalizedReason.length > 1000) {
+        throw new AdvisingSlotError("A valid reopening reason is required", 400);
+    }
+
+    const staffRole: "Advisor" | "Coordinator" = actor.role;
+    const dbSession = await mongoose.startSession();
+    let result: { schedule: AdvisingScheduleDocument } | undefined;
+    try {
+        await dbSession.withTransaction(async () => {
+            const student = await User.findOne({
+                role: "Advising Student",
+                "student.studentId": studentNumber,
+            }).session(dbSession);
+            if (!student?.student) {
+                throw new AdvisingSlotError("Advising student not found", 404);
+            }
+
+            if (
+                staffRole === "Advisor" &&
+                !student.student.assignedAdvisorId?.equals(actor._id)
+            ) {
+                throw new AdvisingSlotError(
+                    "You can only reopen schedules for students assigned to you",
+                    403,
+                );
+            }
+
+            const term = await AcademicTerm.findById(termId).session(dbSession);
+            if (!term) throw new AdvisingSlotError("Academic term not found", 404);
+            if (!term.isActive) {
+                throw new AdvisingSlotError(
+                    "Only schedules for the active term can be reopened",
+                );
+            }
+
+            const schedule = await AdvisingSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+            }).session(dbSession);
+            if (!schedule) {
+                throw new AdvisingSlotError("Advising schedule not found", 404);
+            }
+            if (schedule.status !== "processed") {
+                throw new AdvisingSlotError(
+                    "Only processed schedules can be reopened",
+                );
+            }
+
+            const studentSchedule = await StudentSchedule.findOne({
+                studentId: student._id,
+                termId: term._id,
+                kind: "advising",
+            }).session(dbSession);
+            if (!studentSchedule || studentSchedule.status !== "processed") {
+                throw new AdvisingSlotError(
+                    "The student schedule is not in the processed state",
+                );
+            }
+
+            const reopenedSchedule = await AdvisingSchedule.findOneAndUpdate(
+                {
+                    _id: schedule._id,
+                    status: "processed",
+                    version: schedule.version,
+                    __v: schedule.__v,
+                },
+                {
+                    $set: { status: "draft", lastEditedBy: actor._id },
+                    $inc: { version: 1, __v: 1 },
+                },
+                { returnDocument: "after", runValidators: true, session: dbSession },
+            );
+            if (!reopenedSchedule) {
+                throw new AdvisingSlotError(
+                    "The schedule changed while reopening. Refresh and try again",
+                );
+            }
+
+            const hiddenStudentSchedule = await StudentSchedule.findOneAndUpdate(
+                {
+                    _id: studentSchedule._id,
+                    status: "processed",
+                    __v: studentSchedule.__v,
+                },
+                { $set: { status: "draft" }, $inc: { __v: 1 } },
+                { returnDocument: "after", runValidators: true, session: dbSession },
+            );
+            if (!hiddenStudentSchedule) {
+                throw new AdvisingSlotError(
+                    "The student schedule changed while reopening. Refresh and try again",
+                );
+            }
+
+            student.student.workflow.status = "Reopened";
+            student.student.workflow.termId = term._id;
+            student.student.workflow.updatedAt = new Date();
+            await student.save({ session: dbSession });
+
+            // Req 123: keep a copy of the processed schedule that is being reopened.
+            const reopenedCopy = studentSchedule.toObject();
+            await AdvisingScheduleHistory.create(
+                [
+                    {
+                        scheduleId: reopenedSchedule._id,
+                        studentRef: student._id,
+                        studentId: student.student.studentId,
+                        action: "Reopened",
+                        scheduleVersion: reopenedSchedule.version,
+                        scheduleSnapshot: {
+                            registeredCourses: reopenedCopy.registeredCourses,
+                            meetings: reopenedCopy.meetings,
+                        },
+                        reason: normalizedReason,
+                        staffFullName: actor.fullName,
+                        staffEmail: actor.email,
+                        staffRole,
+                        dateTime: new Date(),
+                    },
+                ],
+                { session: dbSession },
+            );
+
+            result = { schedule: reopenedSchedule };
+        });
+        if (!result) {
+            throw new Error("Schedule reopening transaction completed without a result");
+        }
+        return result;
+    } finally {
+        await dbSession.endSession();
+    }
 }
 
 // Req 75: retrieve the live offering slots, including capacity, for one selected course.
@@ -1549,7 +2313,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 },
                 offering: {
                     _id: offering._id,
-                    slots: offering.slots.map((slot) => ({
+                    slots: getAllOfferingSessions(offering).map((slot) => ({
                         ...slot,
                         remainingCapacity: slot.maxCapacity - slot.assignedCount,
                     })),
@@ -1561,7 +2325,10 @@ advisingScheduleRouter.get<{ studentId: string }>(
     },
 );
 
-async function mutateSlot(req: Request, mode: "assign" | "replace" | "remove") {
+async function mutateSlot(
+    req: Request<{ studentId: string; slotId?: string }>,
+    mode: "assign" | "replace" | "remove",
+) {
     if (!staffCanEdit(req)) throw new AdvisingSlotError("Forbidden", 403);
     const termId = requiredStringId(req.body?.termId ?? req.query.termId, "termId");
     const courseId = requiredStringId(req.body?.courseId ?? req.query.courseId, "courseId");
@@ -1578,7 +2345,7 @@ async function mutateSlot(req: Request, mode: "assign" | "replace" | "remove") {
         let result: AdvisingScheduleDocument | undefined;
         await session.withTransaction(async () => {
             const { student, term, schedule } = await loadDraftForSlotChange(
-                String(req.params.studentId).trim(),
+                requiredStudentNumber(req),
                 String(termId),
                 session,
             );
@@ -1612,7 +2379,9 @@ async function mutateSlot(req: Request, mode: "assign" | "replace" | "remove") {
                     term: termId,
                     isPublished: true,
                 }).session(session);
-                const candidate = offering?.slots.find((entry) => entry.id.equals(targetSlotId));
+                const candidate = offering
+                    ? findOfferingSession(offering, targetSlotId)
+                    : undefined;
                 if (!offering || !candidate)
                     throw new AdvisingSlotError(
                         "The requested slot is not part of a published offering for this course",
@@ -1745,7 +2514,7 @@ advisingScheduleRouter.post<{ studentId: string }>(
             if (!staffCanEdit(req)) return void res.status(403).json({ error: "Forbidden" });
             const termId = requiredStringId(req.body?.termId, "termId");
             const { student, term, schedule } = await loadDraftForSlotChange(
-                req.params.studentId.trim(),
+                requiredStudentNumber(req),
                 String(termId),
             );
             const issues = await getDraftValidationIssues(student, schedule, term);
@@ -1763,81 +2532,16 @@ advisingScheduleRouter.patch<{ studentId: string }>(
     "/:studentId/ready-for-review",
     requireAuth,
     async (req, res, next) => {
-        if (!staffCanEdit(req)) {
-            res.status(403).json({ error: "Forbidden" });
-            return;
-        }
-        const dbSession = await mongoose.startSession();
         try {
             const termId = requiredStringId(req.body?.termId, "termId");
-            let result: AdvisingScheduleDocument | undefined;
-            await dbSession.withTransaction(async () => {
-                const { student, term, schedule } = await loadDraftForSlotChange(
-                    req.params.studentId.trim(),
-                    String(termId),
-                    dbSession,
-                );
-                const issues = await getDraftValidationIssues(student, schedule, term);
-                if (issues.some((issue) => issue.severity === "blocking")) {
-                    throw new AdvisingSlotError(
-                        "Resolve every blocking issue and assign all required slots first",
-                    );
-                }
-                const snapshot = await buildStudentScheduleSnapshot(schedule, dbSession);
-                const studentSchedule = await StudentSchedule.findOne({
-                    studentId: student._id,
-                    termId: term._id,
-                }).session(dbSession);
-                if (studentSchedule?.status === "processed") {
-                    throw new AdvisingSlotError("A processed schedule cannot be replaced", 409);
-                }
-                const visibleSchedule =
-                    studentSchedule ??
-                    new StudentSchedule({
-                        studentId: student._id,
-                        termId: term._id,
-                        kind: "advising",
-                    });
-                visibleSchedule.kind = "advising";
-                visibleSchedule.status = "ready_for_review";
-                visibleSchedule.blockingIssues = [];
-                visibleSchedule.registeredCourses = snapshot.registeredCourses;
-                visibleSchedule.requiredSessions = snapshot.requiredSessions;
-                visibleSchedule.meetings = snapshot.meetings;
-                visibleSchedule.meetingsSourcedFromOfferings = true;
-                visibleSchedule.offeringDataWarnings = [];
-                await visibleSchedule.save({ session: dbSession });
-
-                schedule.status = "ready_for_review";
-                schedule.lastEditedBy = req.user!._id;
-                await schedule.save({ session: dbSession });
-
-                if (!student.student)
-                    throw new AdvisingSlotError("Advising student not found", 404);
-                student.student.workflow.status = "Ready for Student Review";
-                student.student.workflow.termId = term._id;
-                student.student.workflow.updatedAt = new Date();
-                await student.save({ session: dbSession });
-
-                await Notification.updateOne(
-                    { dedupeKey: `advising-ready:${schedule._id.toString()}` },
-                    {
-                        $setOnInsert: {
-                            userId: student._id,
-                            type: "SCHEDULE",
-                            title: "Schedule ready for review",
-                            body: "Your advising schedule is ready to review. You can request a slot change before the advising deadline.",
-                            link: { kind: "schedule", id: visibleSchedule._id.toString() },
-                            dedupeKey: `advising-ready:${schedule._id.toString()}`,
-                        },
-                    },
-                    { upsert: true, session: dbSession },
-                );
-                result = schedule;
-            });
+            const { schedule } = await releaseAdvisingScheduleForReview(
+                req.params.studentId.trim(),
+                req.user!,
+                termId,
+            );
             res.json({
                 message: "Schedule marked ready for student review",
-                schedule: result,
+                schedule,
             });
         } catch (error) {
             if (error instanceof AdvisingSlotError) {
@@ -1845,8 +2549,87 @@ advisingScheduleRouter.patch<{ studentId: string }>(
                 return;
             }
             next(error);
-        } finally {
-            await dbSession.endSession();
+        }
+    },
+);
+
+/**
+ * Req 117: the student hears that their advising schedule was processed or
+ * reopened. Sent after the change is saved; a failure is only logged.
+ */
+async function notifyStudentOfScheduleChange(
+    studentNumber: string,
+    schedule: { _id: mongoose.Types.ObjectId; version: number },
+    change: "processed" | "reopened",
+): Promise<void> {
+    let student;
+    try {
+        student = await User.findOne({ "student.studentId": studentNumber }).select("_id");
+    } catch (error) {
+        console.error("[notifications] Could not load the student of a schedule change", error);
+        return;
+    }
+    if (!student) return;
+    await notify(student._id, {
+        type: "SCHEDULE",
+        title: change === "processed" ? "Schedule processed" : "Schedule reopened",
+        body:
+            change === "processed"
+                ? "Your advising schedule has been processed. You can now view your final schedule."
+                : "Your advising schedule was reopened for changes. It is hidden until it is processed again.",
+        link: { kind: "schedule", id: schedule._id.toString() },
+        event: `schedule-${change}:${schedule._id.toString()}:${schedule.version}`,
+    });
+}
+
+// Req 81: finalize a review-ready schedule after all validation and workflow blockers clear.
+advisingScheduleRouter.patch<{ studentId: string }>(
+    "/:studentId/process",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            const termId = requiredStringId(req.body?.termId, "termId");
+            const { schedule } = await processAdvisingSchedule(
+                req.params.studentId.trim(),
+                req.user!,
+                termId,
+            );
+            await notifyStudentOfScheduleChange(req.params.studentId.trim(), schedule, "processed");
+            res.json({ message: "Schedule processed successfully", schedule });
+        } catch (error) {
+            if (error instanceof AdvisingSlotError) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
+            next(error);
+        }
+    },
+);
+
+// Req 82: reopen a processed schedule as a hidden draft and record the reason.
+advisingScheduleRouter.patch<{ studentId: string }>(
+    "/:studentId/reopen",
+    requireAuth,
+    validate({ body: reopenScheduleBodySchema }),
+    async (req, res, next) => {
+        try {
+            const { termId: rawTermId, reason } = req.body as z.infer<
+                typeof reopenScheduleBodySchema
+            >;
+            const { schedule } = await reopenAdvisingSchedule(
+                requiredStudentNumber(req),
+                req.user!,
+                requiredStringId(rawTermId, "termId"),
+                reason,
+            );
+            await notifyStudentOfScheduleChange(requiredStudentNumber(req), schedule, "reopened");
+            res.json({ message: "Schedule reopened successfully", schedule });
+        } catch (error) {
+            if (error instanceof AdvisingSlotError) {
+                res.status(error.status).json({ error: error.message });
+                return;
+            }
+            next(error);
         }
     },
 );

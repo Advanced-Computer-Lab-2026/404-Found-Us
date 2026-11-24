@@ -16,11 +16,20 @@ function layoutHeader(path: string): { title: string; subtitle: string } | undef
     if (path === "/advising-history") {
         return { title: "Advising History", subtitle: "View past advising records" };
     }
+    if (path === "/schedule-history" || /^\/schedule-history\/[^/]+$/.test(path)) {
+        return {
+            title: "Schedule history",
+            subtitle: "Processing and reopening actions on advising schedules",
+        };
+    }
     if (path === "/swap-schedule") {
         return { title: "Swap Schedule", subtitle: "Request and manage schedule swaps" };
     }
     if (path === "/course-offerings/new") {
         return { title: "Create Course Offering", subtitle: "Publish an offering for the term" };
+    }
+    if (/^\/course-offerings\/[^/]+\/edit$/.test(path)) {
+        return { title: "Edit Course Offering", subtitle: "Update the offering for this term" };
     }
     if (/^\/course-offerings\/[^/]+$/.test(path)) {
         return { title: "Course Offering", subtitle: "View and manage offering details" };

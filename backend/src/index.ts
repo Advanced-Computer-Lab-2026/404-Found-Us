@@ -3,6 +3,8 @@ import { connectDB, disconnectDB } from "./config/db.js";
 import { createApp } from "./app.js";
 import { migrateLegacyPendingSwapRequests } from "./modules/swaps/ScheduleSwapRequest.js";
 import { sendAdvisingDeadlineEmails } from "./modules/notifications/notification.route.js";
+import { migrateOfferingTutorialGroups } from "./modules/offerings/offeringMigration.js";
+import { sendProbationWarnings } from "./modules/records/probationWarning.js";
 
 console.log("1. INDEX MODULE STARTED");
 console.log("STEP 2: Starting backend");
@@ -10,6 +12,7 @@ const mongooseConnection = await connectDB();
 console.log("STEP 3: MongoDB connected");
 console.log("4. Creating Express app...");
 await migrateLegacyPendingSwapRequests();
+await migrateOfferingTutorialGroups();
 
 const app = createApp(mongooseConnection);
 console.log("5.Express app created ...");
@@ -26,6 +29,12 @@ const checkDeadlineEmails = () =>
 void checkDeadlineEmails();
 const reminderTimer = setInterval(checkDeadlineEmails, 12 * 60 * 60_000);
 
+// Req 118: when the server starts, warn every student who has now stayed on
+// probation for two consecutive semesters. Each is warned once.
+void sendProbationWarnings()
+    .then((count) => count > 0 && console.log(`[probation] Sent ${count} warning email(s)`))
+    .catch((error) => console.error("[probation] Warning check failed", error));
+
 async function shutdown(signal: string) {
     console.log(`${signal} received, shutting down`);
     clearInterval(reminderTimer);
@@ -36,6 +45,3 @@ async function shutdown(signal: string) {
 
 process.on("SIGINT", () => shutdown("SIGINT"));
 process.on("SIGTERM", () => shutdown("SIGTERM"));
-
-
-

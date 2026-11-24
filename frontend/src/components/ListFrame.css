@@ -1,0 +1,43 @@
+/*
+ * A request row: a bordered, rounded, clickable row. The whole row (text,
+ * badge and action button) changes background together on hover, and the
+ * details open as a floating panel over the rows below.
+ */
+.request-row {
+    cursor: pointer;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 14px;
+    background-color: var(--mantine-color-body);
+    transition: background-color 120ms ease;
+}
+
+/* Hover tints a closed row only: an open row and its details are one colour. */
+.request-row:not([data-open]):hover {
+    background-color: var(--mantine-color-gray-light-hover);
+}
+
+/*
+ * An open row and its floating details are one container: they share the edge
+ * between them (square corners, no divider line, one background colour) and the
+ * details sit directly against the row.
+ */
+.request-row[data-open] {
+    border-bottom-left-radius: 0;
+    border-bottom-right-radius: 0;
+    border-bottom-color: transparent;
+}
+
+.request-details {
+    border-radius: 14px;
+}
+
+.request-details[data-position^="bottom"] {
+    border-top-width: 0;
+    border-top-left-radius: 0;
+    border-top-right-radius: 0;
+}
+
+.request-row:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-5);
+    outline-offset: 2px;
+}

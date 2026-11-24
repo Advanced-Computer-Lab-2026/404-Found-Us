@@ -54,6 +54,7 @@ import { BachelorAccompanyingCourses } from "../../components/BachelorAccompanyi
 import { WithdrawExtraHoursButton } from "../../components/WithdrawExtraHoursButton.tsx";
 import "../advisingWorkspace.css";
 import "./courseSelection.css";
+import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import {
     getExtraHoursOptions,
@@ -146,7 +147,10 @@ export function AdvisingCourseSelectionPage({
         `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule/slots`;
     const [searchParams] = useSearchParams();
     const termId = searchParams.get("termId");
-
+const backTo =
+    searchParams.get("returnTo") === "/schedule"
+        ? "/schedule"
+        : `/advising-students/${encodeURIComponent(studentId ?? "")}`;
     const [activeTab, setActiveTab] = useState<string | null>("mandatory");
     const [semesterPlanOpen, setSemesterPlanOpen] = useState(true);
     const { user } = useAuth();
@@ -621,23 +625,28 @@ export function AdvisingCourseSelectionPage({
         setLocalDraft(null);
         return details;
     }
-    async function handleSaveDraft() {
-        if (!dirty || draftAction || isReadOnly) return;
-        setDraftAction("save");
-        setDraftError(null);
-        try {
-            await persistDraft();
-            setAdditionalAttempt((value) => value + 1);
-        } catch (err) {
-            setDraftError(
-                err instanceof Error
-                    ? err.message
-                    : "Unable to save draft. Your changes are still here.",
-            );
-        } finally {
-            setDraftAction(null);
-        }
+   async function handleSaveDraft(): Promise<boolean> {
+    if (draftAction || isReadOnly) return false;
+    if (!dirty) return true;
+
+    setDraftAction("save");
+    setDraftError(null);
+
+    try {
+        await persistDraft();
+        setAdditionalAttempt((value) => value + 1);
+        return true;
+    } catch (err) {
+        setDraftError(
+            err instanceof Error
+                ? err.message
+                : "Unable to save draft. Your changes are still here.",
+        );
+        return false;
+    } finally {
+        setDraftAction(null);
     }
+}
     async function handleContinueToSlots() {
         if (
             !data ||
@@ -708,39 +717,85 @@ export function AdvisingCourseSelectionPage({
 
     return (
         <Stack gap={24} className="course-selection-page course-selection-reference">
+            <AppHeader
+                title="Advising Schedule"
+                subtitle="Select courses and timetable sessions for the advising student"
+            />
             <Modal
-                opened={blocker.state === "blocked"}
-                onClose={() => {
-                    if (blocker.state === "blocked") blocker.reset();
+    opened={blocker.state === "blocked"}
+    onClose={() => {
+        if (blocker.state === "blocked" && !draftAction) {
+            blocker.reset();
+        }
+    }}
+    title="Save your changes?"
+    size={520}
+    radius="lg"
+    padding="lg"
+    centered
+    closeOnEscape={!draftAction}
+    closeOnClickOutside={!draftAction}
+    withCloseButton={!draftAction}
+>
+    <Stack gap="lg">
+        <Text size="sm" c="dimmed" lh={1.6}>
+            Your course selection has unsaved changes.
+            Save your draft before leaving?
+        </Text>
+
+        {draftError && (
+            <Alert color="red" title="Draft could not be saved">
+                {draftError}
+            </Alert>
+        )}
+
+        <Divider />
+
+        <Group justify="space-between" gap="sm">
+            <Button
+                variant="subtle"
+                color="red"
+                disabled={draftAction !== null}
+                onClick={() => {
+                    if (blocker.state === "blocked") {
+                        blocker.proceed();
+                    }
                 }}
-                title="Unsaved course changes"
-                centered
             >
-                <Stack>
-                    <Text size="sm">
-                        Your course selection has not been saved. Stay on this page to save it, or
-                        leave and discard these changes.
-                    </Text>
-                    <Group justify="flex-end">
-                        <Button
-                            variant="default"
-                            onClick={() => {
-                                if (blocker.state === "blocked") blocker.reset();
-                            }}
-                        >
-                            Keep editing
-                        </Button>
-                        <Button
-                            color="red"
-                            onClick={() => {
-                                if (blocker.state === "blocked") blocker.proceed();
-                            }}
-                        >
-                            Discard and leave
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
+                Discard
+            </Button>
+
+            <Group gap="xs">
+                <Button
+                    variant="default"
+                    disabled={draftAction !== null}
+                    onClick={() => {
+                        if (blocker.state === "blocked") {
+                            blocker.reset();
+                        }
+                    }}
+                >
+                    Keep editing
+                </Button>
+
+                <Button
+                    color="brand"
+                    loading={draftAction === "save"}
+                    disabled={draftAction !== null}
+                    onClick={async () => {
+                        const saved = await handleSaveDraft();
+
+                        if (saved && blocker.state === "blocked") {
+                            blocker.proceed();
+                        }
+                    }}
+                >
+                    Save and leave
+                </Button>
+            </Group>
+        </Group>
+    </Stack>
+</Modal>
             <AdvisingScheduleWorkflowHeader
                 studentId={studentId ?? ""}
                 studentName={data?.student.fullName}
@@ -748,7 +803,7 @@ export function AdvisingCourseSelectionPage({
                 semester={data?.student.currentSemester}
                 termName={data?.term.name}
                 step={1}
-                backTo={`/advising-students/${encodeURIComponent(studentId ?? "")}`}
+                backTo={backTo}
             />
 
             {loading ? (
@@ -1085,80 +1140,31 @@ export function AdvisingCourseSelectionPage({
                                                                             Retry
                                                                         </Button>
                                                                     </Alert>
-                                                                ) : mandatoryOutstanding ? (
-                                                                    <Group
-                                                                        gap="md"
-                                                                        align="flex-start"
-                                                                        wrap="nowrap"
-                                                                        py="md"
-                                                                        role="status"
-                                                                    >
-                                                                        <Box
-                                                                            p={10}
-                                                                            style={{
-                                                                                display: "flex",
-                                                                                flexShrink: 0,
-                                                                                alignItems:
-                                                                                    "center",
-                                                                                justifyContent:
-                                                                                    "center",
-                                                                                background:
-                                                                                    "var(--mantine-color-brand-0)",
-                                                                                borderRadius: 12,
-                                                                                color: "var(--mantine-color-brand-5)",
-                                                                            }}
-                                                                        >
-                                                                            <IconLock
-                                                                                size={24}
-                                                                                stroke={1.5}
-                                                                            />
-                                                                        </Box>
-                                                                        <Stack
-                                                                            gap={6}
-                                                                            style={{ minWidth: 0 }}
-                                                                        >
-                                                                            <Text fw={600}>
-                                                                                Mandatory courses
-                                                                                come first
-                                                                            </Text>
-                                                                            <Text
-                                                                                size="sm"
-                                                                                c="dimmed"
-                                                                                lh={1.5}
-                                                                            >
-                                                                                Include each
-                                                                                mandatory course in
-                                                                                the draft, or obtain
-                                                                                an approved removal,
-                                                                                to unlock additional
-                                                                                courses.
-                                                                            </Text>
-                                                                            <Button
-                                                                                variant="subtle"
-                                                                                color="brand"
-                                                                                size="compact-sm"
-                                                                                rightSection={
-                                                                                    <IconArrowRight
-                                                                                        size={16}
-                                                                                    />
-                                                                                }
-                                                                                onClick={() =>
-                                                                                    setActiveTab(
-                                                                                        "mandatory",
-                                                                                    )
-                                                                                }
-                                                                                style={{
-                                                                                    alignSelf:
-                                                                                        "flex-start",
-                                                                                }}
-                                                                            >
-                                                                                Back to mandatory
-                                                                                courses
-                                                                            </Button>
-                                                                        </Stack>
-                                                                    </Group>
                                                                 ) : (
-                                                                    <>
+    <>
+        {mandatoryOutstanding && (
+            <Group
+                gap={8}
+                wrap="nowrap"
+                role="status"
+                px={10}
+                py={8}
+                style={{
+                    background: "#fff8eb",
+                    borderLeft: "3px solid #e7bf70",
+                    borderRadius: 6,
+                }}
+            >
+                <IconLock size={16} color="#94651f" />
+
+                <Text size="sm" c="#795b22" lh={1.5}>
+                    <Text component="span" inherit fw={600}>
+                        Add all mandatory courses first
+                    </Text>
+                    {" to unlock additional courses."}
+                </Text>
+            </Group>
+        )}
                                                                         <TextInput
                                                                             aria-label="Search additional courses"
                                                                             placeholder="Search course name or code"

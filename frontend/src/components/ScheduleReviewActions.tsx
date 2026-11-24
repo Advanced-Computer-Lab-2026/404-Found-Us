@@ -1,41 +1,25 @@
 import { useState } from "react";
 import { Alert, Button, Group, Modal, Paper, Stack, Text, Textarea } from "@mantine/core";
-import { IconCheck, IconMessage } from "@tabler/icons-react";
+import { IconMessage } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
-import { acceptMySchedule, requestScheduleChange, type WeeklySchedule } from "../api/schedules.ts";
+import { requestScheduleChange } from "../api/schedules.ts";
 
 function errorMessage(err: unknown): string {
     return err instanceof ApiError ? err.message : "Something went wrong";
 }
 
 /**
- * Accept or request a change while an advising schedule is ready for review.
- * Accept makes it official. A comment sends it back to the advisor as a draft.
+ * Request a whole-schedule change while an advising schedule is ready for review.
  */
 export function ScheduleReviewActions({
-    onAccepted,
     onChangeRequested,
 }: {
-    onAccepted: (schedule: WeeklySchedule) => void;
     onChangeRequested: (message: string) => void;
 }) {
-    const [accepting, setAccepting] = useState(false);
     const [sending, setSending] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [opened, setOpened] = useState(false);
     const [comment, setComment] = useState("");
-
-    async function handleAccept() {
-        setAccepting(true);
-        setError(null);
-        try {
-            onAccepted(await acceptMySchedule());
-        } catch (err) {
-            setError(errorMessage(err));
-        } finally {
-            setAccepting(false);
-        }
-    }
 
     async function handleRequestChange() {
         const trimmed = comment.trim();
@@ -64,13 +48,6 @@ export function ScheduleReviewActions({
                 <BoxHeading />
                 {error && <Alert color="red">{error}</Alert>}
                 <Group gap={12}>
-                    <Button
-                        leftSection={<IconCheck size={16} />}
-                        loading={accepting}
-                        onClick={() => void handleAccept()}
-                    >
-                        Accept schedule
-                    </Button>
                     <Button
                         variant="default"
                         leftSection={<IconMessage size={16} />}
@@ -125,8 +102,8 @@ function BoxHeading() {
         <Stack gap={4}>
             <Text fw={600}>Review your schedule</Text>
             <Text fz={13} c="dimmed">
-                Accept it to make this your official schedule, or request a change and describe what
-                you need.
+                If something needs to change, describe what you need and send a request to your
+                advisor.
             </Text>
         </Stack>
     );

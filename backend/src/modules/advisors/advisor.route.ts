@@ -7,6 +7,7 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import { notifyCoordinators } from "../notifications/notify.js";
 import { calculate } from "./Calculations.js";
 import {
     TERM_SEASONS,
@@ -14,8 +15,9 @@ import {
     AcademicTerm,
 } from "../terms/AcademicTerm.js";
 import {
-    StudentSchedule,
-} from "../schedules/StudentSchedule.js";
+      AdvisingSchedule,
+    type AdvisingScheduleStatus,
+} from "../advising_schedule/AdvisingSchedule.js";
 import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
 import {
     renderTranscriptPdf,
@@ -104,29 +106,42 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
             filter["student.advisingReasons"] = advisingReason;
         }
 
-        // Req 52: Filter by schedule/workflow status
-        if (scheduleStatus) {
-            const allowedStatuses = [
-                "Not Started",
-                "Draft",
-                "Ready for Student Review",
-                "Change Request Pending",
-                "Pending Approval",
-                "Awaiting Payment Choice",
-                "Deferred to Next Installment",
-                "Ready to Process",
-                "Processed",
-                "Reopened",
-            ];
+ // Req 52: Filter by schedule status
+if (scheduleStatus) {
+    const statusMap = new Map<string, AdvisingScheduleStatus>([
+        ["Draft", "draft"],
+        ["Ready for Student Review", "ready_for_review"],
+        ["Processed", "processed"],
+    ]);
 
-            if (!allowedStatuses.includes(scheduleStatus)) {
-                res.status(400).json({ error: "Invalid schedule status" });
-                return;
-            }
+    const mappedStatus = statusMap.get(scheduleStatus);
 
-            filter["student.workflow.status"] = scheduleStatus;
-        }
+    if (!mappedStatus) {
+        res.status(400).json({ error: "Invalid schedule status" });
+        return;
+    }
 
+    const term = await AcademicTerm.findOne({ isActive: true });
+
+    if (!term) {
+        res.status(404).json({
+            error: "No current academic term is configured",
+        });
+        return;
+    }
+
+    const matchingSchedules = await AdvisingSchedule.find({
+        termId: term._id,
+        status: mappedStatus,
+    }).select("studentId");
+
+    const matchingStudentIds = matchingSchedules.map(
+        (schedule) => schedule.studentId,
+    );
+
+    filter._id = { $in: matchingStudentIds };
+}
+          
         // Req 52: Filter by pending-request type
         if (pendingRequestType === "None") {
             filter["student.workflow.pendingRequestTypes"] = {
@@ -242,12 +257,11 @@ advisorRouter.get(
 
             // Get the student's advising schedule for the current term.
             const schedule = currentTerm
-                ? await StudentSchedule.findOne({
-                    studentId: student._id,
-                    termId: currentTerm._id,
-                    kind: "advising",
-                })
-                : null;
+    ? await AdvisingSchedule.findOne({
+        studentId: student._id,
+        termId: currentTerm._id,
+    })
+    : null;
 
             // Schedule status is calculated from the actual schedule.
             // It is not manually selected by the advisor.
@@ -647,6 +661,51 @@ if (!reasonText || reasonText.length > 1000) {
     status: "Pending",
 });
 
+            // Req 120: every Coordinator hears that a removal request needs a decision.
+            await notifyCoordinators({
+                type: "REQUEST",
+                title: "Mandatory-course removal request",
+                body: `${advisor.fullName} asked to remove ${course.courseCode} from the mandatory courses of ${student.fullName} (${student.student?.studentId ?? "unknown"}). It is waiting for your decision.`,
+                link: { kind: "removal-request", id: removalRequest._id.toString() },
+                event: `removal-request:${removalRequest._id.toString()}`,
+            });
+
+await User.updateOne(
+    { _id: student._id },
+    {
+        $addToSet: {
+            "student.workflow.pendingRequestTypes":
+                "Mandatory Course Removal",
+        },
+        $set: {
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
+
+await User.updateOne(
+    {
+        _id: student._id,
+        $or: [
+            { "student.workflow.blockingStep": { $exists: false } },
+            { "student.workflow.blockingStep": null },
+            { "student.workflow.blockingStep": "" },
+            {
+                "student.workflow.blockingStep":
+                    "Awaiting Removal Decision",
+            },
+        ],
+    },
+    {
+        $set: {
+            "student.workflow.blockingStep":
+                "Awaiting Removal Decision",
+            "student.workflow.updatedAt": new Date(),
+        },
+    },
+    { runValidators: true },
+);
             res.status(201).json({
                 message: "Mandatory course removal request created successfully",
                 request: removalRequest,
@@ -867,6 +926,36 @@ advisorRouter.get<{ studentId: string }>(
                 }))
                 .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
+            // Failed or unattended and not passed or retaken since; one entry per course.
+            const failedByCourse = new Map<
+                string,
+                {
+                    courseCode: string;
+                    courseName: string;
+                    creditHours: number;
+                    termName: string | null;
+                    grade: string | null;
+                    status: "failed" | "unattended";
+                }
+            >();
+            for (const record of populatedRecords) {
+                if (record.status !== "failed" && record.status !== "unattended") continue;
+                const courseId = record.course._id.toString();
+                if (resolvedCourseIds.has(courseId)) continue;
+                if (failedByCourse.get(courseId)?.status === "failed") continue;
+                failedByCourse.set(courseId, {
+                    courseCode: record.course.courseCode,
+                    courseName: record.course.courseName,
+                    creditHours: record.course.creditHours,
+                    termName: record.term?.name ?? null,
+                    grade: record.grade ?? null,
+                    status: record.status,
+                });
+            }
+            const failedCourses = [...failedByCourse.values()].sort((a, b) =>
+                a.courseCode.localeCompare(b.courseCode),
+            );
+
             // Catalogue courses for this major
             const catalogueCourses = await Course.find({
                 faculty: student.student.major,
@@ -895,6 +984,7 @@ advisorRouter.get<{ studentId: string }>(
                 completedCourses,
                 currentCourses,
                 remainingCourses,
+                failedCourses,
             });
         } catch (error) {
             next(error);

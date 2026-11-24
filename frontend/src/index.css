@@ -85,14 +85,23 @@ body {
     position: sticky;
     top: 0;
     z-index: 10;
-    padding: 10px 0;
+    padding: 10px 0 16px;
     background: color-mix(in srgb, var(--page-bg, var(--app-canvas)) 90%, transparent);
     backdrop-filter: blur(14px);
-    border-bottom: 1px solid transparent;
+    border-bottom: 1px solid
+        color-mix(
+            in srgb,
+            var(--mantine-primary-color-filled) 18%,
+            var(--mantine-color-default-border)
+        );
     box-shadow: none;
 }
 .app-header.is-scrolled {
-    border-bottom-color: color-mix(in srgb, var(--mantine-color-gray-4) 45%, transparent);
+    border-bottom-color: color-mix(
+        in srgb,
+        var(--mantine-primary-color-filled) 28%,
+        var(--mantine-color-default-border)
+    );
     box-shadow: 0 4px 16px rgba(38, 64, 110, 0.04);
 }
 

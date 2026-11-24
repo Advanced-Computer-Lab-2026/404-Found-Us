@@ -47,6 +47,7 @@ import {
     deleteGraduationPlan,
     acceptGraduationPlan,
     getGraduationPlan,
+    getMyGraduationPlan,
     getSubmittedGraduationPlan,
     rejectGraduationPlan,
     placementsOf,
@@ -512,16 +513,20 @@ type PlanView = Omit<GraduationPlanResponse, "student"> & {
 /**
  * Req 103-107: an advisor places every failed course in the next three terms.
  * Opened as /graduation-plans/submitted/:planId it is a read-only view of a
- * submitted plan, for its Advisor or any Coordinator (Req 110).
+ * submitted plan, for its Advisor or any Coordinator (Req 110). With `own`
+ * (/my-graduation-plan) it is the signed-in Advising Student's accepted plan
+ * (Req 114), read-only.
  */
-export function GraduationPlanPage() {
+export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     const { studentId = "", planId } = useParams();
     const viewingSubmitted = planId !== undefined;
     const navigate = useNavigate();
     const { user } = useAuth();
-    const allowed = viewingSubmitted
-        ? user?.role === "Advisor" || user?.role === "Coordinator"
-        : user?.role === "Advisor";
+    const allowed = own
+        ? user?.role === "Advising Student"
+        : viewingSubmitted
+          ? user?.role === "Advisor" || user?.role === "Coordinator"
+          : user?.role === "Advisor";
 
     const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -591,9 +596,11 @@ export function GraduationPlanPage() {
     useEffect(() => {
         if (!allowed) return;
         let cancelled = false;
-        const load: Promise<PlanView> = viewingSubmitted
-            ? getSubmittedGraduationPlan(planId)
-            : getGraduationPlan(studentId);
+        const load: Promise<PlanView> = own
+            ? getMyGraduationPlan()
+            : viewingSubmitted
+              ? getSubmittedGraduationPlan(planId)
+              : getGraduationPlan(studentId);
         load
             .then((response) => {
                 if (cancelled) return;
@@ -608,7 +615,7 @@ export function GraduationPlanPage() {
         };
         // apply only touches state setters and refs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allowed, studentId, planId]);
+    }, [allowed, own, studentId, planId]);
 
     async function run(action: () => Promise<void>) {
         setBusy(true);
@@ -771,7 +778,7 @@ export function GraduationPlanPage() {
     const review = saved?.lastReview ?? null;
 
     // Anything past a draft (submitted, and later decided) is read-only.
-    const readOnly = viewingSubmitted || (saved !== null && saved.status !== "draft");
+    const readOnly = own || viewingSubmitted || (saved !== null && saved.status !== "draft");
 
     // A course covered by an approved exit exam counts as placed (Req 107).
     const coveredCourses = data?.plan.exitExam ? 1 : 0;
@@ -913,18 +920,20 @@ export function GraduationPlanPage() {
 
     return (
         <Stack gap={20} ref={pageRef}>
-            <Box>
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate(backTo.path)}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    {backTo.label}
-                </Button>
-            </Box>
+            {!own && (
+                <Box>
+                    <Button
+                        variant="subtle"
+                        color="brand"
+                        size="compact-md"
+                        leftSection={<IconChevronLeft size={18} />}
+                        onClick={() => navigate(backTo.path)}
+                        styles={{ root: { paddingLeft: 0 } }}
+                    >
+                        {backTo.label}
+                    </Button>
+                </Box>
+            )}
 
             <AppHeader
                 title="Graduation plan"
@@ -944,9 +953,11 @@ export function GraduationPlanPage() {
 
             {!allowed && (
                 <Alert color="red">
-                    {viewingSubmitted
-                        ? "Only advisors and coordinators can view submitted graduation plans."
-                        : "Only advisors can create graduation plans."}
+                    {own
+                        ? "Only advising students can view their graduation plan."
+                        : viewingSubmitted
+                          ? "Only advisors and coordinators can view submitted graduation plans."
+                          : "Only advisors can create graduation plans."}
                 </Alert>
             )}
             {error && <Alert color="red">{error}</Alert>}

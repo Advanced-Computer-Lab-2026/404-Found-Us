@@ -41,9 +41,13 @@ function SessionBlock({ session }: { session: GroupSession }) {
             </Text>
             <Text fz={11} fw={600} lh={1.4} mt={2}>
                 {style.label}
-                {session.groupNumber && session.groupNumber !== "shared"
-                    ? ` · Group ${session.groupNumber}`
-                    : ""}
+                {session.tutorialNumber
+                    ? ` · Tutorial ${session.tutorialNumber} (Lecture Group ${session.lectureGroupNumber})`
+                    : session.lectureGroupNumber
+                      ? ` · Lecture Group ${session.lectureGroupNumber}`
+                      : session.groupNumber && session.groupNumber !== "shared"
+                        ? ` · Group ${session.groupNumber}`
+                        : ""}
             </Text>
             <Text fz={11} lh={1.4}>
                 {session.startTime} – {session.endTime}

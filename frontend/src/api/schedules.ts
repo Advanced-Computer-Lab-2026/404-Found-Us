@@ -8,6 +8,8 @@ export interface ScheduleMeeting {
     courseName: string;
     sessionType: SessionType;
     groupNumber: number;
+    lectureGroupNumber?: number;
+    tutorialNumber?: number;
     day: string;
     startTime: string;
     endTime: string;
@@ -74,6 +76,11 @@ export interface WeeklySchedule {
     week: ScheduleWeekDay[];
     daysOff: string[];
     meetings: ScheduleMeeting[];
+    registeredCourses?: Array<{
+        courseCode: string;
+        courseName: string;
+        creditHours: number;
+    }>;
     blockingIssues?: string[];
     missingSessions?: MissingSession[];
     requiredSessions?: RequiredSession[];
@@ -143,10 +150,6 @@ export function addScheduleCourse(studentId: string, courseCode: string): Promis
     });
 }
 
-export function acceptMySchedule(): Promise<WeeklySchedule> {
-    return apiRequest("/schedules/me/accept", { method: "POST" });
-}
-
 export function requestScheduleChange(comment: string): Promise<{
     message: string;
     status: "draft";
@@ -155,12 +158,6 @@ export function requestScheduleChange(comment: string): Promise<{
     return apiRequest("/schedules/me/change-request", {
         method: "POST",
         body: { comment },
-    });
-}
-
-export function markScheduleReadyForReview(studentId: string): Promise<WeeklySchedule> {
-    return apiRequest(`/schedules/students/${encodeURIComponent(studentId)}/ready-for-review`, {
-        method: "PATCH",
     });
 }
 

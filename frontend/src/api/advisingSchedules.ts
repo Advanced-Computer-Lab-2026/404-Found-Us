@@ -60,6 +60,14 @@ export interface AdvisingScheduleDetails {
 interface ScheduleResponse {
     schedule: AdvisingSchedule;
 }
+interface ProcessScheduleResponse {
+    message: string;
+    schedule: AdvisingSchedule;
+}
+interface ReopenScheduleResponse {
+    message: string;
+    schedule: AdvisingSchedule;
+}
 
 export async function getAdvisingScheduleDetails(
     studentId: string,
@@ -284,6 +292,9 @@ export interface AdvisingValidationIssue {
     message: string;
     severity: "blocking" | "warning";
     courseId?: string;
+    courseCode?: string;
+    courseName?: string;
+    relatedCourseIds?: string[];
     slotId?: string;
 }
 export async function validateAdvisingSchedule(
@@ -308,6 +319,31 @@ export async function markAdvisingScheduleReadyForReview(
     ).schedule;
 }
 
+export async function processAdvisingSchedule(
+    studentId: string,
+    termId: string,
+): Promise<AdvisingSchedule> {
+    return (
+        await apiRequest<ProcessScheduleResponse>(
+            `/advising-schedules/${encodeURIComponent(studentId)}/process`,
+            { method: "PATCH", body: { termId } },
+        )
+    ).schedule;
+}
+
+export async function reopenAdvisingSchedule(
+    studentId: string,
+    termId: string,
+    reason: string,
+): Promise<AdvisingSchedule> {
+    return (
+        await apiRequest<ReopenScheduleResponse>(
+            `/advising-schedules/${encodeURIComponent(studentId)}/reopen`,
+            { method: "PATCH", body: { termId, reason } },
+        )
+    ).schedule;
+}
+
 export function saveDraftCourses(
     studentId: string,
     termId: string,
@@ -325,3 +361,47 @@ export function saveDraftCourses(
         },
     );
 }
+export interface AdvisingScheduleListRow {
+    studentId: string;
+    fullName: string;
+    email: string;
+    major: string;
+    currentSemester: number;
+    schedule: {
+        id: string;
+        status: AdvisingScheduleStatus;
+        updatedAt: string;
+    } | null;
+}
+
+export interface AdvisingScheduleListResponse {
+    term: {
+        id: string;
+        name: string;
+        isActive: boolean;
+    };
+    students: AdvisingScheduleListRow[];
+}
+
+
+export function listAdvisingScheduleStudents(
+    search = "",
+    termId?: string,
+): Promise<AdvisingScheduleListResponse> {
+    const params = new URLSearchParams();
+
+    if (search.trim()) {
+        params.set("search", search.trim());
+    }
+
+    if (termId) {
+        params.set("termId", termId);
+    }
+
+    const query = params.toString();
+
+    return apiRequest(
+        `/advising-schedules${query ? `?${query}` : ""}`,
+    );
+}
+

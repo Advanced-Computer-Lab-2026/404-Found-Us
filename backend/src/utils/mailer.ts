@@ -164,6 +164,45 @@ export async function sendAdvisingDeadlineReminderEmail(input: {
     });
 }
 
+/** Req 118: the warning after a second consecutive semester on probation. */
+export async function sendProbationWarningEmail(input: {
+    to: string;
+    fullName: string;
+}): Promise<void> {
+    const message =
+        "You have remained on academic probation for two consecutive semesters. " +
+        "If you do not leave probation in the following semester, you may be exposed to termination from the university.";
+
+    await sendMail({
+        to: input.to,
+        subject: "Academic warning: two consecutive semesters on probation",
+        text: `Dear ${input.fullName},\n\n${message}\n\nPlease contact your academic advisor.`,
+        html: `<!DOCTYPE html>
+<html>
+<body style="margin:0;padding:0;background:#eef1f6;font-family:Arial,sans-serif;">
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="padding:40px 16px;">
+    <tr>
+      <td align="center">
+        <table role="presentation" width="496" cellspacing="0" cellpadding="0" style="max-width:496px;width:100%;background:#ffffff;border-radius:24px;padding:48px;">
+          <tr>
+            <td>
+              <p style="margin:0 0 6px;font-size:11px;font-weight:600;letter-spacing:0.66px;text-transform:uppercase;color:#d6563a;">Academic warning</p>
+              <p style="margin:0 0 16px;font-size:28px;font-weight:600;line-height:1.2;color:#151515;">Two semesters on probation</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#555;">Dear ${escapeHtml(input.fullName)},</p>
+              <p style="margin:0 0 16px;font-size:14px;line-height:1.5;color:#555;">${escapeHtml(message)}</p>
+              <p style="margin:0;font-size:14px;line-height:1.5;color:#555;">Please contact your academic advisor.</p>
+            </td>
+          </tr>
+        </table>
+        <p style="margin:24px 0 0;font-size:12px;color:#80858e;">German University in Cairo</p>
+      </td>
+    </tr>
+  </table>
+</body>
+</html>`,
+    });
+}
+
 function advisorStatusEmailHtml(
     fullName: string,
     added: boolean,

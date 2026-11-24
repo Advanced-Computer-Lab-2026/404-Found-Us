@@ -1481,6 +1481,20 @@ it("allows an advisor to request removal of a mandatory course", async () => {
             prerequisites: ["CSEN 601"],
             offeringSeason: "Spring",
         });
+
+        // Failed or unattended and not passed since; CSEN 503 was failed then passed.
+        expect(
+            res.body.failedCourses.map(
+                (course: { courseCode: string; status: string; grade: string | null }) => [
+                    course.courseCode,
+                    course.status,
+                    course.grade,
+                ],
+            ),
+        ).toEqual([
+            ["CSEN 501", "failed", "F"],
+            ["MATH 501", "unattended", null],
+        ]);
     });
 
     it("allows an advising student to view their own academic history", async () => {
