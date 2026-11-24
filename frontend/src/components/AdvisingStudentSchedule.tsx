@@ -579,11 +579,39 @@ export function AdvisingStudentSchedule() {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="preferences">
-                    <Stack gap={20}>
-                        <UnmetPreferencesAlert items={unmetPreferences} />
-                        <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
-                    </Stack>
-                </Tabs.Panel>
+    {preferences !== null && !preferences.isOpen ? (
+        <Paper px={22} py={16}>
+            <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
+                <Text fz={17} fw={600}>
+                    Scheduling preferences
+                </Text>
+                <Badge color="gray" variant="light" size="lg" radius="xl">
+                    {deadline ? `Closed ${formatDateTime(deadline)}` : "Closed"}
+                </Badge>
+            </Flex>
+            <Stack
+                align="center"
+                gap={4}
+                py={28}
+                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+            >
+                <IconLock size={24} color="var(--mantine-color-gray-6)" />
+                <Text fw={600}>The deadline has passed</Text>
+                <Text fz="sm" c="dimmed" ta="center">
+                    {deadline
+                        ? `Scheduling preferences closed on ${formatDateTime(deadline)}. `
+                        : ""}
+                    You can no longer make changes.
+                </Text>
+            </Stack>
+        </Paper>
+    ) : (
+        <Stack gap={20}>
+            <UnmetPreferencesAlert items={unmetPreferences} />
+            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
+        </Stack>
+    )}
+</Tabs.Panel>
             </Tabs>
         </Stack>
     );
