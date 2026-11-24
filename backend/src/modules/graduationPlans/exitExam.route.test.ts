@@ -93,7 +93,7 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
                 });
             }
         };
-        await offer("Summer 2027", "2026/2027", "Summer", ["EASY 701", "OTHER 101"]);
+        await offer("Summer 2028", "2027/2028", "Summer", ["EASY 701", "OTHER 101"]);
         await offer("Winter 2027", "2027/2028", "Winter", ["OTHER 101"]);
         await offer("Spring 2028", "2027/2028", "Spring", ["OTHER 101"]);
 

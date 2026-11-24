@@ -21,18 +21,21 @@ export interface ExitExamEligibility {
  * chooses the course or asserts that it cannot be repeated.
  */
 export function evaluateExitExamEligibility(context: PlanningContext): ExitExamEligibility {
-    if (context.input.remaining.length !== 1) {
+    // Only failed courses count: the plan can also hold prerequisites of
+    // theirs the student never completed, which are not failed courses.
+    const failed = context.input.remaining.filter((item) => item.failed);
+    if (failed.length !== 1) {
         return {
             eligible: false,
             course: null,
             reason:
-                context.input.remaining.length === 0
+                failed.length === 0
                     ? "The student has no remaining failed course."
-                    : `The student has ${context.input.remaining.length} remaining failed courses; exactly one is required.`,
+                    : `The student has ${failed.length} remaining failed courses; exactly one is required.`,
         };
     }
 
-    const course = context.input.remaining[0]!;
+    const course = failed[0]!;
     const proposal = evaluatePlan(context.input, proposePlacements(context.input));
     const unassigned = proposal.unassigned.find((item) => item.courseCode === course.courseCode);
     if (!unassigned) {

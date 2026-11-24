@@ -19,7 +19,7 @@ export function GraduationPlanTabs({ active }: { active: (typeof TABS)[number]["
                         key={tab.path}
                         variant={isActive ? "light" : "default"}
                         color="brand"
-                        radius="xl"
+                        radius="md"
                         size="sm"
                         leftSection={isActive ? <IconCheck size={16} /> : undefined}
                         onClick={() => navigate(tab.path)}

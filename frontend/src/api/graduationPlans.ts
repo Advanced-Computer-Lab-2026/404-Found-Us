@@ -11,6 +11,17 @@ export interface PlannedCourse {
     recommendedSemester: number;
     offeringSeason: string;
     failed: boolean;
+    /**
+     * Set on a prerequisite the student never completed that a failed course
+     * needs first (TA's rule): the failed courses it unlocks.
+     */
+    prerequisiteFor?: string[];
+    /**
+     * Set on a regular course freed from its semester because it needs a course
+     * still to be placed: its usual semester, and what it has to follow.
+     */
+    regularSemester?: number;
+    waitsFor?: string[];
     /** Term keys this course can be moved to. */
     offeredIn: string[];
     /** A regular course of that semester; only failed courses can be moved. */

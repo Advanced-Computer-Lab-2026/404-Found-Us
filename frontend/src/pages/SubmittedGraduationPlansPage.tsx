@@ -184,7 +184,7 @@ export function SubmittedGraduationPlansPage() {
         { label: "Student", key: "student" },
         { label: "ID", key: "id" },
         ...(isCoordinator ? [{ label: "Advisor", key: "advisor" as const }] : []),
-        { label: "Failed courses", key: "failed" },
+        { label: "Courses to place", key: "failed" },
         { label: "Submitted", key: "submitted" },
         { label: "Status", key: "status" },
         { label: "" },
@@ -244,7 +244,7 @@ export function SubmittedGraduationPlansPage() {
                                     <FilterPills options={statusOptions} value={status} onChange={setStatus} />
                                     <Select
                                         size="sm"
-                                        radius="xl"
+                                        radius="md"
                                         w={200}
                                         placeholder="All advisors"
                                         aria-label="Advisor"
@@ -253,11 +253,11 @@ export function SubmittedGraduationPlansPage() {
                                         onChange={setAdvisor}
                                         searchable
                                         clearable
-                                        // Set directly so it stays round and as tall as the buttons
+                                        // Set directly so it keeps the 12px corners and the buttons' height
                                         // (coordinator.css squares inputs at 10px and makes them 40px).
                                         styles={{
                                             input: {
-                                                borderRadius: 999,
+                                                borderRadius: "var(--mantine-radius-md)",
                                                 borderColor: "var(--mantine-color-gray-3)",
                                                 height: 36,
                                                 minHeight: 36,
@@ -277,10 +277,10 @@ export function SubmittedGraduationPlansPage() {
                                     <Button
                                         variant="subtle"
                                         color="gray"
-                                        radius="xl"
+                                        radius="md"
                                         leftSection={<IconAdjustmentsHorizontal size={18} />}
                                         onClick={clearFilters}
-                                        styles={{ root: { fontWeight: 400, borderRadius: 999 } }}
+                                        styles={{ root: { fontWeight: 400, borderRadius: "var(--mantine-radius-md)" } }}
                                     >
                                         Clear filters
                                     </Button>

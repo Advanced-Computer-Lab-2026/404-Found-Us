@@ -18,6 +18,17 @@ export interface PlanCourse {
     offeringSeason: string;
     /** Failed before and not passed since, so it has to be repeated. */
     failed: boolean;
+    /**
+     * Set on a course the student never completed that a failed course needs
+     * first (directly or further down the chain): the failed courses it unlocks.
+     */
+    prerequisiteFor?: string[];
+    /**
+     * Set on a regular course moved out of its semester because it needs a
+     * course still to be placed: its usual semester, and what it waits for.
+     */
+    regularSemester?: number;
+    waitsFor?: string[];
 }
 
 export interface PlanTermSlot {
@@ -107,22 +118,23 @@ function nextAcademicYear(academicYear: string): string {
 export interface PlanningSlot {
     season: PlanSeason;
     academicYear: string;
-    /** The student's semester in that term; the Summer counts as after semester 8. */
+    /** The student's semester in that term; the Summer counts as after semester 10. */
     semester: number;
 }
 
 /**
- * Semester 8 is the bachelor thesis and offers no courses, so a graduation
- * plan uses the Summer after it, then semester 9 (Winter) and semester 10
- * (Spring). An academic year runs Winter, then Spring, then Summer, so that
- * Summer closes the active academic year.
+ * The TA's academic sequence for an 8th-semester student: semester 9
+ * (Winter), semester 10 (Spring), then the Summer right before graduation in
+ * October. All three are in the academic year after the active one, in the
+ * order they happen, so prerequisites go in Winter or Spring and the course
+ * that needs them can follow in Summer.
  */
 export function graduationPlanningSlots(activeAcademicYear: string): PlanningSlot[] {
     const following = nextAcademicYear(activeAcademicYear);
     return [
-        { season: "Summer", academicYear: activeAcademicYear, semester: 8 },
         { season: "Winter", academicYear: following, semester: 9 },
         { season: "Spring", academicYear: following, semester: 10 },
+        { season: "Summer", academicYear: following, semester: 10 },
     ];
 }
 
@@ -274,6 +286,12 @@ function unassignedReason(
     );
     if (readyIndexes.length === 0) {
         const blocking = course.prerequisites.find((code) => !input.satisfied.has(code))!;
+        // A prerequisite that is itself in the plan but not placed yet: say what
+        // to do rather than that it cannot be done.
+        const inPlan = input.remaining.some((item) => item.courseCode === blocking);
+        if (inPlan && !placementIndex.has(blocking)) {
+            return `Place ${blocking} in an earlier term first.`;
+        }
         return `Needs ${blocking} first, which cannot be finished before ${listTerms(
             offeredIndexes.map((index) => input.terms[index]!.key),
         )}.`;

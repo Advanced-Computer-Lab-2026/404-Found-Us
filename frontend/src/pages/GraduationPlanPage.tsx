@@ -1,11 +1,13 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useBlocker, useNavigate, useParams } from "react-router";
 import {
+    ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
     Center,
+    Flex,
     Group,
     Loader,
     Menu,
@@ -26,6 +28,7 @@ import {
     IconArrowsExchange,
     IconCertificate,
     IconCheck,
+    IconDotsVertical,
     IconChevronDown,
     IconChevronLeft,
     IconChevronUp,
@@ -34,6 +37,7 @@ import {
     IconRefresh,
     IconSend,
     IconTrash,
+    IconWand,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { requestExitExam } from "../api/exitExams.ts";
@@ -74,12 +78,17 @@ const SECTION_GAP = 20;
 const MIN_ROWS = 3;
 
 // The card style used across the app (Student details, Academic History, ...).
+// The page's cards take the page's own background and are set apart by a
+// thin border and a faint shadow, instead of solid white blocks.
 const CARD = {
-    bg: "white",
+    bg: "transparent",
     radius: 24,
     p: "lg",
     withBorder: true,
-    style: { borderColor: "var(--mantine-color-gray-1)" },
+    style: {
+        borderColor: "var(--mantine-color-gray-3)",
+        boxShadow: "0 1px 2px rgba(15, 23, 42, 0.04)",
+    },
 } as const;
 
 function errorMessage(err: unknown): string {
@@ -98,8 +107,10 @@ function formatDateTime(value: string): string {
 /** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
 function termTitle(term: PlanTerm): string {
     if (typeof term.semester !== "number") return term.season;
+    // The TA's sequence: semesters 9 and 10, then the Summer right before
+    // graduation in October.
     return term.season === "Summer"
-        ? `Summer · after semester ${term.semester}`
+        ? "Summer · before graduation"
         : `Semester ${term.semester} · ${term.season}`;
 }
 
@@ -199,18 +210,30 @@ function CourseLine({
                     <Text fz={14} c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} h
                     </Text>
-                    {course.fixed ? (
+                    {course.fixed || course.regularSemester ? (
                         <Badge color="gray" variant="light" size="md">
                             Regular
                         </Badge>
-                    ) : (
+                    ) : course.failed ? (
                         <Badge color="red" variant="light" size="md">
                             Failed
+                        </Badge>
+                    ) : (
+                        <Badge color="brand" variant="light" size="md">
+                            Prerequisite
                         </Badge>
                     )}
                 </Group>
                 <Text fz={14} c="dimmed" truncate>
                     {course.courseName}
+                    {/* TA's rule: say which failed course it has to come before. */}
+                    {course.prerequisiteFor?.length
+                        ? ` · needed before ${course.prerequisiteFor.join(", ")}`
+                        : ""}
+                    {/* A regular course freed so it can follow a failed one (no dead end). */}
+                    {course.regularSemester
+                        ? ` · semester ${course.regularSemester} course, after ${course.waitsFor?.join(", ")}`
+                        : ""}
                 </Text>
                 {reason && (
                     <Text fz={14} c="orange.8" mt={2}>
@@ -386,19 +409,29 @@ function UnassignedPanel({
 }) {
     // Each course is its own small card, so its Assign button sits right
     // beside it instead of across a wide panel.
+    // A compact strip: the title sits beside the courses instead of above them,
+    // and each course card is only as wide as it needs to be.
     return (
-        <Paper {...CARD}>
-            <Text fz={18} fw={600} mb={10}>
-                Not assigned ({courses.length})
-            </Text>
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing={12}>
+        <Paper {...CARD} py="md">
+            <Flex gap={16} align="center" wrap="wrap">
+                <Box style={{ flexShrink: 0 }}>
+                    <Text fz={18} fw={600}>
+                        Not assigned ({courses.length})
+                    </Text>
+                    <Text fz={13} c="dimmed">
+                        Assign each to a term
+                    </Text>
+                </Box>
                 {courses.map((course) => (
                     <Box
                         key={course.courseCode}
                         px={14}
+                        maw={460}
                         style={{
-                            border: "1px solid var(--mantine-color-gray-2)",
+                            flex: "1 1 320px",
+                            border: "1px solid var(--mantine-color-gray-3)",
                             borderRadius: 14,
+                            background: "var(--mantine-color-white)",
                         }}
                     >
                         <CourseLine course={course} reason={course.reason}>
@@ -415,7 +448,7 @@ function UnassignedPanel({
                         </CourseLine>
                     </Box>
                 ))}
-            </SimpleGrid>
+            </Flex>
         </Paper>
     );
 }
@@ -435,8 +468,9 @@ interface StatusItem {
  */
 function PlanStatusPanel({ items }: { items: StatusItem[] }) {
     if (items.length === 0) return null;
+    // Sits inside the header card, under a thin divider.
     return (
-        <Paper {...CARD} py="md">
+        <Box mt={12} pt={4} style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}>
             <Stack gap={0}>
                 {items.map((item, index) => (
                     <Group
@@ -444,7 +478,7 @@ function PlanStatusPanel({ items }: { items: StatusItem[] }) {
                         align="flex-start"
                         wrap="nowrap"
                         gap={12}
-                        py={10}
+                        py={8}
                         style={{
                             borderTop: index === 0 ? undefined : "1px solid var(--mantine-color-gray-2)",
                         }}
@@ -465,7 +499,7 @@ function PlanStatusPanel({ items }: { items: StatusItem[] }) {
                     </Group>
                 ))}
             </Stack>
-        </Paper>
+        </Box>
     );
 }
 
@@ -596,6 +630,20 @@ export function GraduationPlanPage() {
         void run(async () => {
             apply(await previewGraduationPlan(studentId, placements));
             setDirty(true);
+        });
+    }
+
+    // TA's rule, applied for the advisor: missing prerequisites in Winter or
+    // Spring, then the failed course after them (often the Summer before
+    // graduation). It only fills the page; nothing is saved until Save draft.
+    function handleAutoArrange() {
+        void run(async () => {
+            apply(await previewGraduationPlan(studentId));
+            setDirty(true);
+            setNotice({
+                color: "brand",
+                message: "Courses arranged in prerequisite order. Review them, then save the draft.",
+            });
         });
     }
 
@@ -831,20 +879,23 @@ export function GraduationPlanPage() {
     }
 
     // Why Submit is disabled, in words next to it rather than a hover hint.
+    // Shown as the first row of the status list; the rule problems and the exit
+    // exam have rows of their own, so this only counts what is left to place.
     const submitBlocker = (() => {
         const current = data?.plan;
-        if (!current || readOnly || current.complete) return null;
-        if (current.violations.length > 0) {
-            const n = current.violations.length;
-            return `Fix ${n} problem${n === 1 ? "" : "s"} below before submitting.`;
-        }
+        if (!current || readOnly || current.complete || current.violations.length > 0) return null;
         const n = current.unassigned.length;
-        const waiting =
-            exitExamRequest?.status === "pending"
-                ? ` The exit exam for ${exitExamRequest.courseCode} awaits the coordinator.`
-                : "";
-        return `${n} failed course${n === 1 ? " is" : "s are"} still unassigned.${waiting}`;
+        return `${n} course${n === 1 ? " is" : "s are"} still unassigned.`;
     })();
+    if (submitBlocker) {
+        statusItems.unshift({
+            key: "not-ready",
+            color: "orange",
+            icon: <IconSend size={18} />,
+            title: "Not ready to submit",
+            body: submitBlocker,
+        });
+    }
     const plan = data?.plan;
     const student = data?.student;
     const backTo = viewingSubmitted
@@ -918,14 +969,15 @@ export function GraduationPlanPage() {
 
             {data && plan && status && (
                 <>
-                    <Paper {...CARD}>
-                        <Group justify="space-between" gap={16} wrap="wrap">
-                            <Group gap={28} wrap="wrap">
+                    {/* One header: what is placed, the status, what needs attention, and the actions. */}
+                    <Paper {...CARD} py="md">
+                        <Group justify="space-between" align="center" gap={16} wrap="wrap">
+                            <Group gap={28} wrap="wrap" align="center">
                                 <Box>
-                                    <Text fz={14} c="dimmed">
-                                        Failed courses placed
+                                    <Text fz={13} c="dimmed">
+                                        Courses placed
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz={20} fw={700} lh={1.2}>
                                         {plan.summary.assignedCourses + coveredCourses} /{" "}
                                         {plan.summary.remainingCourses}
                                     </Text>
@@ -936,22 +988,17 @@ export function GraduationPlanPage() {
                                     )}
                                 </Box>
                                 <Box>
-                                    <Text fz={14} c="dimmed">
-                                        Failed-course hours placed
+                                    <Text fz={13} c="dimmed">
+                                        Hours placed
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz={20} fw={700} lh={1.2}>
                                         {plan.summary.assignedCredits + coveredHours} /{" "}
                                         {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
-                                <Box>
-                                    <Text fz={14} c="dimmed">
-                                        Status
-                                    </Text>
-                                    <Badge color={status.color} variant="light" size="xl" mt={4}>
-                                        {status.label}
-                                    </Badge>
-                                </Box>
+                                <Badge color={status.color} variant="light" size="xl">
+                                    {status.label}
+                                </Badge>
                             </Group>
 
                             {readOnly ? (
@@ -983,6 +1030,7 @@ export function GraduationPlanPage() {
                                     )}
                                 </Group>
                             ) : (
+                                // The two everyday actions stay visible; the rest is one menu away.
                                 <Group gap={10}>
                                     <Text fz={14} c="dimmed">
                                         {dirty
@@ -991,25 +1039,6 @@ export function GraduationPlanPage() {
                                               ? `Draft saved ${formatDateTime(saved.savedAt)}`
                                               : "Not saved"}
                                     </Text>
-                                    <Button
-                                        variant="light"
-                                        leftSection={<IconRefresh size={18} />}
-                                        disabled={busy || plan.summary.assignedCourses === 0}
-                                        onClick={handleClearAll}
-                                    >
-                                        Clear all
-                                    </Button>
-                                    {saved && (
-                                        <Button
-                                            variant="light"
-                                            color="red"
-                                            leftSection={<IconTrash size={18} />}
-                                            disabled={busy}
-                                            onClick={() => setConfirming("delete")}
-                                        >
-                                            Delete draft
-                                        </Button>
-                                    )}
                                     <Button
                                         variant="light"
                                         loading={busy}
@@ -1026,40 +1055,72 @@ export function GraduationPlanPage() {
                                     >
                                         Submit plan
                                     </Button>
-                                    {showExitExamButton && (
-                                        <Tooltip
-                                            label={`Not available: ${exitExam?.eligibility.reason ?? ""}`}
-                                            disabled={canRequestExitExam}
-                                            multiline
-                                            w={320}
-                                            withArrow
-                                        >
-                                            {/* A span, so the tooltip still shows on a disabled button. */}
-                                            <span>
-                                                <Button
-                                                    variant="light"
-                                                    color="brand"
-                                                    leftSection={<IconCertificate size={18} />}
-                                                    disabled={busy || !canRequestExitExam}
+                                    <Menu position="bottom-end" withinPortal shadow="md" width={280}>
+                                        <Menu.Target>
+                                            <Tooltip label="More actions" withArrow>
+                                                <ActionIcon
+                                                    variant="default"
+                                                    size={36}
+                                                    radius="md"
+                                                    aria-label="More actions"
+                                                    disabled={busy}
+                                                >
+                                                    <IconDotsVertical size={18} />
+                                                </ActionIcon>
+                                            </Tooltip>
+                                        </Menu.Target>
+                                        <Menu.Dropdown>
+                                            <Menu.Item
+                                                leftSection={<IconWand size={16} />}
+                                                onClick={handleAutoArrange}
+                                            >
+                                                Arrange automatically
+                                                <Text fz={12} c="dimmed">
+                                                    Prerequisites first, then the failed course
+                                                </Text>
+                                            </Menu.Item>
+                                            {showExitExamButton && (
+                                                <Menu.Item
+                                                    leftSection={<IconCertificate size={16} />}
+                                                    disabled={!canRequestExitExam}
                                                     onClick={() => setExitExamOpened(true)}
                                                 >
                                                     Request exit exam
-                                                </Button>
-                                            </span>
-                                        </Tooltip>
-                                    )}
+                                                    {!canRequestExitExam && (
+                                                        <Text fz={12} c="dimmed">
+                                                            {exitExam?.eligibility.reason}
+                                                        </Text>
+                                                    )}
+                                                </Menu.Item>
+                                            )}
+                                            <Menu.Item
+                                                leftSection={<IconRefresh size={16} />}
+                                                disabled={plan.summary.assignedCourses === 0}
+                                                onClick={handleClearAll}
+                                            >
+                                                Clear all placements
+                                            </Menu.Item>
+                                            {saved && (
+                                                <>
+                                                    <Menu.Divider />
+                                                    <Menu.Item
+                                                        color="red"
+                                                        leftSection={<IconTrash size={16} />}
+                                                        onClick={() => setConfirming("delete")}
+                                                    >
+                                                        Delete draft
+                                                    </Menu.Item>
+                                                </>
+                                            )}
+                                        </Menu.Dropdown>
+                                    </Menu>
                                 </Group>
                             )}
                         </Group>
-                        {submitBlocker && (
-                            <Text fz={14} c="orange.8" ta="right" mt={8}>
-                                {submitBlocker}
-                            </Text>
-                        )}
-                    </Paper>
 
-                    {/* Everything the advisor or coordinator should know about this plan, in one card. */}
-                    <PlanStatusPanel items={statusItems} />
+                        {/* What needs attention, inside the same card instead of a card of its own. */}
+                        <PlanStatusPanel items={statusItems} />
+                    </Paper>
 
                     <SimpleGrid ref={termsRef} cols={{ base: 1, md: 3 }} spacing={16}>
                         {plan.terms.map((term) => (

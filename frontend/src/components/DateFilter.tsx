@@ -2,10 +2,10 @@ import { useRef } from "react";
 import { Box, CloseButton, TextInput } from "@mantine/core";
 import { IconCalendar } from "@tabler/icons-react";
 
-/** A rounded input the same height as the filter buttons, with dark placeholder text. */
+/** An input shaped like the filter buttons (12px corners, same height), with dark placeholder text. */
 const PILL_INPUT = {
     cursor: "pointer",
-    borderRadius: 999,
+    borderRadius: "var(--mantine-radius-md)",
     borderColor: "var(--mantine-color-gray-3)",
     height: 36,
     minHeight: 36,
@@ -63,7 +63,7 @@ export function DateFilter({
         <Box pos="relative">
             <TextInput
                 size="sm"
-                radius="xl"
+                radius="md"
                 w={200}
                 readOnly
                 placeholder={`${label}: any date`}

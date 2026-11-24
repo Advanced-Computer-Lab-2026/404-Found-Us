@@ -23,17 +23,17 @@ export function FilterPills<V extends string>({
                         key={option.value}
                         variant={active ? "light" : "default"}
                         color="brand"
-                        radius="xl"
+                        radius="md"
                         size="sm"
                         leftSection={active ? <IconCheck size={16} /> : undefined}
                         onClick={() => onChange(option.value)}
                         aria-pressed={active}
-                        // Set directly so they stay round on coordinator pages too, where
-                        // coordinator.css squares every button off at 9px.
+                        // Set directly so they keep the app's 12px corners on coordinator pages too,
+                        // where coordinator.css squares every button off at 9px.
                         styles={{
                             root: {
                                 fontWeight: 400,
-                                borderRadius: 999,
+                                borderRadius: "var(--mantine-radius-md)",
                                 borderColor: active ? "transparent" : "var(--mantine-color-gray-3)",
                             },
                         }}
