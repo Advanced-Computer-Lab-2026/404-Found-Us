@@ -396,20 +396,22 @@ function VersionInfo({
 
     return (
         <Box className="schedule-history-info">
-            <Group gap={10} wrap="nowrap" align="flex-start" style={{ minWidth: 0 }}>
-                <StudentAvatar name={student.fullName} />
-                <Box miw={0}>
-                    <Text fw={600} fz="md" lh={1.3}>
-                        {student.fullName}
-                    </Text>
-                    <Text fz="sm" c="gray.7">
-                        {student.studentId}
-                    </Text>
-                    <Text fz="xs" c="gray.7" style={{ overflowWrap: "anywhere" }}>
-                        {student.email}
-                    </Text>
-                </Box>
-            </Group>
+            <Box miw={0}>
+                <Group gap={10} wrap="nowrap" align="flex-start">
+                    <StudentAvatar name={student.fullName} />
+                    <Box miw={0}>
+                        <Text fw={600} fz="md" lh={1.3}>
+                            {student.fullName}
+                        </Text>
+                        <Text fz="sm" c="gray.7">
+                            {student.studentId}
+                        </Text>
+                    </Box>
+                </Group>
+                <Text fz="xxs" c="gray.7" mt={4} truncate title={student.email}>
+                    {student.email}
+                </Text>
+            </Box>
 
             {version && (
                 <>
@@ -438,7 +440,7 @@ function VersionInfo({
                         <Text fz="sm" fw={600}>
                             {version.staffFullName}
                         </Text>
-                        <Text fz="xs" c="gray.7" style={{ overflowWrap: "anywhere" }}>
+                        <Text fz="xxs" c="gray.7" truncate title={version.staffEmail}>
                             {version.staffEmail}
                         </Text>
                         <Text fz="xs" c="gray.7">

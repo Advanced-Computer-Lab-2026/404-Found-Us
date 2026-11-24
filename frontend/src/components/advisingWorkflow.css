@@ -1,0 +1,32 @@
+/* The student and the step they are at, above both steps of an advising schedule. */
+.advising-workflow {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px 28px;
+    padding: 8px 16px;
+    border: 1px solid var(--mantine-color-brand-2);
+    border-radius: 14px;
+    background: var(--mantine-color-brand-0);
+}
+.advising-workflow-step {
+    padding: 5px 12px;
+    border-radius: 8px;
+    color: var(--mantine-color-gray-7);
+    white-space: nowrap;
+}
+.advising-workflow-step[aria-current="step"] {
+    background: var(--mantine-color-brand-1);
+    color: var(--mantine-color-brand-9);
+    font-weight: 700;
+}
+.semester-plan {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+}
+.semester-plan p {
+    overflow-wrap: normal;
+}

@@ -1,9 +1,17 @@
+import { Fragment, type ReactNode } from "react";
 import { Avatar, Box, Group, Text } from "@mantine/core";
 import { IconChevronRight } from "@tabler/icons-react";
 import { initials } from "../utils/format.ts";
+import "./advisingWorkflow.css";
 
 type Step = 1 | 2;
 
+const STEPS: { label: string; value: Step }[] = [
+    { label: "Courses", value: 1 },
+    { label: "Slots", value: 2 },
+];
+
+/** Whose schedule this is and how far it is, on one line. */
 export function AdvisingScheduleWorkflowHeader({
     studentId,
     studentName,
@@ -11,6 +19,7 @@ export function AdvisingScheduleWorkflowHeader({
     semester,
     termName,
     step,
+    aside,
 }: {
     studentId: string;
     studentName?: string;
@@ -18,103 +27,49 @@ export function AdvisingScheduleWorkflowHeader({
     semester?: number;
     termName?: string;
     step: Step;
+    /** What else a step keeps at hand, such as the semester plan. */
+    aside?: ReactNode;
 }) {
     const name = studentName ?? "Advising student";
-    const nameInitials = initials(name);
-    const steps: { label: string; value: Step }[] = [
-        { label: "Courses", value: 1 },
-        { label: "Slots", value: 2 },
-    ];
+    const details = [studentId, major, semester !== undefined && `Semester ${semester}`, termName];
 
     return (
-        <Box
-            className="advising-workflow-header"
-            pb="md"
-            style={{ borderBottom: "1px solid var(--mantine-color-gray-3)" }}
-        >
-            <Group
-                className="advising-workflow-student"
-                justify="space-between"
-                gap="md"
-                wrap="wrap"
-                px="md"
-                py="sm"
-                style={{
-                    background: "var(--mantine-color-brand-0)",
-                    border: "1px solid var(--mantine-color-brand-2)",
-                    borderRadius: 12,
-                }}
-            >
-                <Group gap="sm" wrap="nowrap">
-                    <Avatar color="brand" radius="xl" size={40}>
-                        {nameInitials}
-                    </Avatar>
-                    <Box>
-                        <Text fw={700}>{name}</Text>
-                        <Text size="sm" c="dimmed">
-                            {studentId}
-                            {major ? ` · ${major}` : ""}
-                        </Text>
-                    </Box>
-                </Group>
-                <Group gap="lg">
-                    {semester !== undefined && (
-                        <Box>
-                            <Text size="xs" c="dimmed">
-                                Current semester
-                            </Text>
-                            <Text fw={700}>Semester {semester}</Text>
-                        </Box>
-                    )}
-                    {termName && (
-                        <Box>
-                            <Text size="xs" c="dimmed">
-                                Academic term
-                            </Text>
-                            <Text fw={700}>{termName}</Text>
-                        </Box>
-                    )}
-                </Group>
+        <Box className="advising-workflow">
+            <Group gap={12} wrap="nowrap" miw={0}>
+                <Avatar color="brand" radius="xl" size={38} aria-hidden>
+                    {initials(name)}
+                </Avatar>
+                <Box miw={0}>
+                    <Text fw={700} lh={1.3}>
+                        {name}
+                    </Text>
+                    <Text fz="xs" c="dimmed">
+                        {details.filter(Boolean).join(" · ")}
+                    </Text>
+                </Box>
             </Group>
-            <Group
-                className="advising-workflow-steps"
-                gap={8}
-                mt="lg"
-                role="list"
-                aria-label="Schedule creation steps"
-            >
-                {steps.map((item, index) => (
-                    <Group
-                        key={item.value}
-                        gap={8}
-                        role="listitem"
-                        aria-current={item.value === step ? "step" : undefined}
-                    >
-                        <Box
-                            px="sm"
-                            py={6}
-                            style={{
-                                borderRadius: 8,
-                                background:
-                                    item.value === step
-                                        ? "var(--mantine-color-brand-1)"
-                                        : "transparent",
-                            }}
-                        >
-                            <Text
-                                size="sm"
-                                fw={item.value === step ? 700 : 500}
-                                c={item.value === step ? "brand.9" : "dimmed"}
-                            >
-                                {item.value} · {item.label}
-                            </Text>
-                        </Box>
-                        {index < steps.length - 1 && (
-                            <IconChevronRight size={16} color="var(--mantine-color-gray-5)" />
+            <Group gap={6} wrap="nowrap" role="list" aria-label="Schedule creation steps">
+                {STEPS.map((item, index) => (
+                    <Fragment key={item.value}>
+                        {index > 0 && (
+                            <IconChevronRight
+                                size={16}
+                                color="var(--mantine-color-gray-5)"
+                                aria-hidden
+                            />
                         )}
-                    </Group>
+                        <Text
+                            className="advising-workflow-step"
+                            role="listitem"
+                            aria-current={item.value === step ? "step" : undefined}
+                            fz="sm"
+                        >
+                            {item.value} · {item.label}
+                        </Text>
+                    </Fragment>
                 ))}
             </Group>
+            {aside}
         </Box>
     );
 }

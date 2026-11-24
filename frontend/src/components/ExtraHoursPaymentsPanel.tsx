@@ -28,6 +28,7 @@ import {
 } from "../api/payments.ts";
 import { CenteredLoader, FILL_COLUMN, PagedList, WALLET_PAGE_SIZE } from "./PagedList.tsx";
 import { EmptyList, LIST_TABLE_PROPS } from "./ListFrame.tsx";
+import { ExtraHoursCostTable } from "./ExtraHoursCostTable.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { formatDate } from "../utils/format.ts";
@@ -285,28 +286,34 @@ export function ExtraHoursPaymentsPanel({
                             );
                         }}
                         renderExtra={(id) => {
-                            // Only an error needs more than the history: a payment that
-                            // arrived but could not activate the courses.
-                            const request = actionable.find((item) => item._id === id);
-                            if (!request?.activationIssue) return null;
+                            // Req 88: what an approved request costs, before and after
+                            // it is paid.
+                            const request = data?.requests.find((item) => item._id === id);
+                            if (!request) return null;
                             return (
-                                <Alert
-                                    color="orange"
-                                    title="Payment received; activation needs review"
-                                >
-                                    {request.activationIssue} Contact your advisor. Do not pay
-                                    again.
-                                    <Button
-                                        mt="sm"
-                                        variant="light"
-                                        size="compact-sm"
-                                        loading={activating === request._id}
-                                        disabled={Boolean(activating)}
-                                        onClick={() => void retryActivation(request._id)}
-                                    >
-                                        Retry course activation
-                                    </Button>
-                                </Alert>
+                                <>
+                                    {/* A payment that arrived but could not activate the courses. */}
+                                    {request.activationIssue && !request.activatedAt && (
+                                        <Alert
+                                            color="orange"
+                                            title="Payment received; activation needs review"
+                                        >
+                                            {request.activationIssue} Contact your advisor. Do not
+                                            pay again.
+                                            <Button
+                                                mt="sm"
+                                                variant="light"
+                                                size="compact-sm"
+                                                loading={activating === request._id}
+                                                disabled={Boolean(activating)}
+                                                onClick={() => void retryActivation(request._id)}
+                                            >
+                                                Retry course activation
+                                            </Button>
+                                        </Alert>
+                                    )}
+                                    <ExtraHoursCostTable request={request} />
+                                </>
                             );
                         }}
                     />
@@ -509,7 +516,7 @@ export function ExtraHoursPaymentsPanel({
                     if (!saving) setSelected(null);
                 }}
                 title="Settle approved extra hours"
-                size="md"
+                size="lg"
                 radius="xl"
                 centered
                 closeOnClickOutside={!saving}
@@ -525,6 +532,7 @@ export function ExtraHoursPaymentsPanel({
                                 {money(selected.totalCost)}
                             </Text>
                         </Paper>
+                        <ExtraHoursCostTable request={selected} />
                         {actionError && <Alert color="red">{actionError}</Alert>}
                         {gatewayLocked && (
                             <Alert color="brand">

@@ -206,6 +206,7 @@ export function AdvisorHome() {
                                 {
                                     key: "status",
                                     header: "Schedule",
+                                    align: "left",
                                     render: (row) => (
                                         <WorkflowStatus
                                             status={row.status}

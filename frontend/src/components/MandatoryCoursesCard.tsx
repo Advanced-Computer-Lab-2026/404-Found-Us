@@ -10,7 +10,6 @@ import {
     Modal,
     Popover,
     NativeSelect,
-    SimpleGrid,
     Stack,
     Table,
     Text,
@@ -44,11 +43,6 @@ type CourseWithSemester = MandatoryCourseCandidate & {
     recommendedSemester?: number | null;
 };
 
-const mandatoryGroups = [
-    { status: "failed", label: "Failed courses", empty: "No failed courses." },
-    { status: "unattended", label: "Unattended courses", empty: "No unattended courses." },
-] as const;
-
 const removalReasons = [
     { value: "FIRST_MAKEUP_ELIGIBILITY", label: "First makeup eligibility" },
     { value: "SECOND_MAKEUP_ELIGIBILITY", label: "Second makeup eligibility" },
@@ -80,21 +74,6 @@ interface MandatoryCoursesCardProps {
     onRequestExtraHours?: (courseId: string) => void;
     canRequestRemoval?: boolean;
 }
-function CourseName({ name }: { name: string }) {
-    return (
-        <Text
-            fz="xs"
-            lh={1.4}
-            c="dimmed"
-            mt={2}
-            lineClamp={2}
-            style={{ height: "2.8em", overflowWrap: "anywhere" }}
-        >
-            {name}
-        </Text>
-    );
-}
-
 export function MandatoryCoursesCard({
     studentId,
     selectedCourseIds = [],
@@ -338,6 +317,14 @@ export function MandatoryCoursesCard({
             course.courseName.toLowerCase().includes(query),
     );
 
+    // Failed courses first, then in the order they are recommended.
+    const sortedCourses = [...filteredCourses].sort(
+        (a, b) =>
+            Number(b.status === "failed") - Number(a.status === "failed") ||
+            (a.recommendedSemester ?? Infinity) - (b.recommendedSemester ?? Infinity) ||
+            a.courseCode.localeCompare(b.courseCode),
+    );
+
     function statusBadge(course: MandatoryCourseCandidate) {
         return (
             <Badge
@@ -346,6 +333,7 @@ export function MandatoryCoursesCard({
                 size="sm"
                 tt="none"
                 fw={500}
+                miw="max-content"
                 color={course.status === "failed" ? "red" : "orange"}
             >
                 {course.status === "failed" ? "Failed" : "Unattended"}
@@ -370,14 +358,15 @@ export function MandatoryCoursesCard({
                     gap={6}
                     wrap="nowrap"
                     justify="center"
-                    w={layout === "table" ? 84 : undefined}
                     h={26}
-                    px={6}
+                    px={10}
+                    w="fit-content"
+                    mx="auto"
                     aria-label={`${course.courseCode} already added to draft`}
                     style={{ background: "#edf4ff", color: "#416ba5", borderRadius: 8 }}
                 >
                     <IconCheck size={13} />
-                    <Text fz="xs" fw={500} lh={1}>Added</Text>
+                    <Text fz="xs" fw={500} lh={1} style={{ whiteSpace: "nowrap" }}>Added</Text>
                 </Group>
             );
         }
@@ -388,9 +377,8 @@ export function MandatoryCoursesCard({
                 color="brand"
                 size={layout === "table" ? "compact-xs" : "xs"}
                 radius="sm"
-                w={layout === "table" ? 84 : undefined}
-                h={layout === "table" ? 26 : undefined}
-                px={layout === "table" ? 6 : undefined}
+                h={layout === "table" ? 28 : undefined}
+                px={layout === "table" ? 12 : undefined}
                 fz="xs"
                 fw={500}
                 style={layout === "table" ? { flexShrink: 0 } : undefined}
@@ -411,7 +399,7 @@ export function MandatoryCoursesCard({
                 }
                 styles={{
                     root: {
-                        minWidth: 96,
+                        minWidth: 88,
                         justifyContent: "center",
                         ...(selected
                             ? {
@@ -562,7 +550,7 @@ export function MandatoryCoursesCard({
             removalTarget?.studentId === studentId ? removalTarget : null;
 
         return (
-            <Stack gap="md">
+            <Stack gap={10} className="mandatory-courses">
                 <style>{`
                     .mandatory-course-removal-action:not(:disabled):not([data-disabled]) {
     color: #4a5a73;              /* Text (slate) */
@@ -719,7 +707,7 @@ export function MandatoryCoursesCard({
                         value={search}
                         onChange={(event) => setSearch(event.currentTarget.value)}
                         radius="md"
-                        size="md"
+                        size="sm"
                         style={{ flex: "1 1 220px", minWidth: 0 }}
                     />
                     {canRequestRemoval && (
@@ -736,7 +724,7 @@ export function MandatoryCoursesCard({
                                     color="gray"
                                     size="compact-sm"
                                     radius="sm"
-                                    h={32}
+                                    h={40}
                                     px={12}
                                     leftSection={<IconFlag size={14} aria-hidden="true" />}
                                     fz="xs"
@@ -751,95 +739,60 @@ export function MandatoryCoursesCard({
                     )}
                 </Flex>
 
-                <SimpleGrid className="mandatory-course-groups" cols={{ base: 1, sm: 2 }} spacing="md">
-                    {mandatoryGroups.map(({ status, label, empty }) => {
-                        const groupCourses = filteredCourses
-                            .filter((course) => course.status === status)
-                            .sort((a, b) => {
-                                const firstSemester = a.recommendedSemester ?? Infinity;
-                                const secondSemester = b.recommendedSemester ?? Infinity;
-
-                                if (firstSemester !== secondSemester) {
-                                    return firstSemester - secondSemester;
-                                }
-
-                                return a.courseCode.localeCompare(b.courseCode);
-                            });
-
-                        const emptyMessage = query && courses.some((course) => course.status === status)
-                            ? "No courses match your search."
-                            : empty;
-
-                        return (
-                            <Stack key={status} gap="xs" component="section" aria-label={label} style={{ minWidth: 0 }}>
-                                <Text size="sm" fw={600}>{label}</Text>
-
-                                <CourseListViewport rowSelector="tbody > tr" role="region" aria-label={label} tabIndex={0} style={{ minWidth: 0, width: "100%", overflowX: "auto" }}>
-                                    <Table
-                                        verticalSpacing={8}
-                                        horizontalSpacing="xs"
-                                        style={{ tableLayout: "fixed", width: "100%", minWidth: 340 }}
-                                        styles={{
-                                            th: {
-                                                color: "var(--mantine-color-gray-7)",
-                                                fontSize: "var(--mantine-font-size-xxs)",
-                                                background: "#f7f9fc",
-                                            },
-                                            td: { borderColor: "#edf0f5", overflowWrap: "anywhere", verticalAlign: "top" },
-                                        }}
-                                    >
-
-                                        <colgroup>
-                                            <col />
-                                            <col style={{ width: 56 }} />
-                                            <col style={{ width: 100 }} />
-                                        </colgroup>
-                                        <Table.Tbody>
-                                            {groupCourses.length === 0 && (
-                                                <Table.Tr>
-                                                    <Table.Td colSpan={3}>
-                                                        <Text size="sm" c="dimmed" py="sm">
-                                                            {emptyMessage}
-                                                        </Text>
-                                                    </Table.Td>
-                                                </Table.Tr>
-                                            )}
-                                            {groupCourses.map((course) => (
-                                                <Table.Tr key={course.courseId}>
-                                                    <Table.Td>
-                                                        <Group gap={5} align="center" wrap="nowrap" style={{ minHeight: 26 }}>
-                                                            <Text size="sm" fw={700} style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
-                                                                {course.courseCode}
-                                                            </Text>
-                                                            {removalAction(course)}
-                                                        </Group>
-                                                       <CourseName name={course.courseName} />
-                                                        {course.recommendedSemester != null && (
-                                                            <Text size="xs" lh={1.4} c="dimmed" mt={2}>
-                                                                Semester {course.recommendedSemester}
-                                                            </Text>
-                                                        )}
-
-                                                    </Table.Td>
-                                                    <Table.Td ta="center" style={{ verticalAlign: "top" }}>
-                                                        <Text size="sm" fw={600} lh="26px">
-                                                            {course.creditHours}<Text component="span" size="xs" c="dimmed" fw={400}> hrs</Text>
-                                                        </Text>
-                                                    </Table.Td>
-                                                    <Table.Td ta="center" style={{ verticalAlign: "top" }}>
-                                                        <Box w={84} style={{ marginInline: "auto" }}>
-                                                            {courseAction(course)}
-                                                        </Box>
-                                                    </Table.Td>
-                                                </Table.Tr>
-                                            ))}
-                                        </Table.Tbody>
-                                    </Table>
-                                </CourseListViewport>
-                            </Stack>
-                        );
-                    })}
-                </SimpleGrid>
+                <CourseListViewport
+                    className="mandatory-courses-list course-list"
+                    rowSelector="tbody > tr"
+                    role="region"
+                    aria-label="Failed and unattended courses"
+                    tabIndex={0}
+                    style={{ minWidth: 0, width: "100%", overflowX: "auto" }}
+                >
+                    <Table verticalSpacing={8} horizontalSpacing="xs" miw={onAdd ? 460 : 340}>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Course</Table.Th>
+                                <Table.Th>Status</Table.Th>
+                                <Table.Th>Credit hours</Table.Th>
+                                {onAdd && <Table.Th>Action</Table.Th>}
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {sortedCourses.map((course) => (
+                                <Table.Tr key={course.courseId}>
+                                    <Table.Td>
+                                        <Group gap={8} wrap="nowrap">
+                                            <Text size="sm" fw={700} style={{ whiteSpace: "nowrap" }}>
+                                                {course.courseCode}
+                                            </Text>
+                                            {removalAction(course)}
+                                        </Group>
+                                        <Text fz="xs" lh={1.4} c="dimmed">
+                                            {course.courseName}
+                                            {course.recommendedSemester != null &&
+                                                ` · Semester ${course.recommendedSemester}`}
+                                        </Text>
+                                    </Table.Td>
+                                    <Table.Td>{statusBadge(course)}</Table.Td>
+                                    <Table.Td>
+                                        <Text size="sm" fw={600}>
+                                            {course.creditHours}
+                                        </Text>
+                                    </Table.Td>
+                                    {onAdd && <Table.Td>{courseAction(course)}</Table.Td>}
+                                </Table.Tr>
+                            ))}
+                            {sortedCourses.length === 0 && (
+                                <Table.Tr>
+                                    <Table.Td colSpan={onAdd ? 4 : 3}>
+                                        <Text size="sm" c="dimmed" py="sm">
+                                            No courses match your search.
+                                        </Text>
+                                    </Table.Td>
+                                </Table.Tr>
+                            )}
+                        </Table.Tbody>
+                    </Table>
+                </CourseListViewport>
             </Stack>
         );
     }

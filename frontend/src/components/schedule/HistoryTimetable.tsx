@@ -82,7 +82,10 @@ export function HistoryTimetable({ meetings }: { meetings: ScheduleHistoryMeetin
 function HistoryClass({ meeting }: { meeting: ScheduleHistoryMeeting }) {
     const style = SCHEDULE_SESSION_STYLES[meeting.sessionType];
     return (
-        <Tooltip label={`${meeting.courseName} · ${meeting.location}`} withArrow>
+        <Tooltip
+            label={`${meeting.courseName} · ${style.label} ${formatGroup(meeting.groupNumber)} · ${meeting.location}`}
+            withArrow
+        >
             <Box
                 className="history-timetable-class"
                 style={

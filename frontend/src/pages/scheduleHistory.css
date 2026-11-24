@@ -65,7 +65,7 @@
         flex-wrap: nowrap;
         align-items: stretch;
         gap: 12px;
-        padding-block: 18px;
+        padding: 18px 14px;
         border-right: 1px solid var(--mantine-color-gray-2);
         border-bottom: 0;
     }
@@ -117,7 +117,7 @@
 }
 .history-timetable-class {
     min-width: 0;
-    padding: 6px 8px;
+    padding: 6px 5px 6px 6px;
     border-left: 4px solid var(--history-class-line);
     background: var(--history-class-bg);
 }

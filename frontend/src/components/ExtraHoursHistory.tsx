@@ -25,7 +25,7 @@ import { StatusBadge } from "./ui/StatusBadge.tsx";
 const PAGE_SIZE = WALLET_PAGE_SIZE;
 
 /** The tallest an opened row's details get; longer content scrolls inside them. */
-const DETAILS_MAX_HEIGHT = 190;
+const DETAILS_MAX_HEIGHT = 380;
 
 // Colour of each history step and of the payment badge.
 const EVENT_COLORS: Record<string, string> = {

@@ -114,7 +114,8 @@
         flex-wrap: wrap;
     }
     .app-shell .app-header > div:first-child {
-        min-width: 180px;
+        /* Over the inline style, or the title breaks into single letters. */
+        min-width: 180px !important;
     }
     .app-shell .mantine-Paper-root {
         padding: 16px;

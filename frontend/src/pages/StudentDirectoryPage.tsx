@@ -200,6 +200,7 @@ export function StudentDirectoryPage() {
                     {
                         key: "status",
                         header: "Workflow status",
+                        align: "left",
                         render: (student) => (
                             <WorkflowStatus
                                 status={student.workflowStatus}
