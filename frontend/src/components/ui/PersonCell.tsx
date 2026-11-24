@@ -5,7 +5,7 @@ import { initials } from "../../utils/format.ts";
 /** A person in a list: initials, name, and a second line such as their email. */
 export function PersonCell({ name, detail }: { name: string; detail?: ReactNode }) {
     return (
-        <Group gap={12} wrap="nowrap">
+        <Group gap={12} wrap="nowrap" className="person-cell">
             <Avatar color="brand" radius="xl" size={36} aria-hidden>
                 {initials(name)}
             </Avatar>

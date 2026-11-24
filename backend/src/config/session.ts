@@ -11,6 +11,8 @@ export function buildSessionMiddleware(mongooseConnection: Connection) {
         saveUninitialized: false,
         store: MongoStore.create({
             client: mongooseConnection.getClient(),
+            // Extend an active session at most once an hour, not on every request.
+            touchAfter: 60 * 60,
         }),
         cookie: {
             httpOnly: true,

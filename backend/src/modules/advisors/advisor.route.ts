@@ -8,7 +8,7 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
 import { notifyCoordinators } from "../notifications/notify.js";
-import { calculate } from "./Calculations.js";
+import { advisingReasonsFor, calculate } from "./Calculations.js";
 import {
     TERM_SEASONS,
     type TermSeason,
@@ -153,15 +153,31 @@ if (scheduleStatus) {
         }
 
         // "never" is used here because this Mongoose version does not expose RootFilterQuery.
-        const students = await User.find(
-            filter as never,
-        ).populate("student.assignedAdvisorId", "fullName email");
+        const students = await User.find(filter as never);
+
+        const [reasonsByStudent] = await Promise.all([
+            advisingReasonsFor(
+                students.flatMap((student) =>
+                    student.student
+                        ? [{ id: student._id, profile: student.student }]
+                        : [],
+                ),
+            ),
+            User.populate(students, {
+                path: "student.assignedAdvisorId",
+                select: "fullName email",
+            }),
+        ]);
 
         res.json(
             students.map((student) => ({
                 studentId: student.student?.studentId,
                 fullName: student.fullName,
                 email: student.email,
+                major: student.student?.major,
+                currentSemester: student.student?.currentSemester,
+                // Req 59: calculated, the same as on the student's details
+                advisingReasons: reasonsByStudent.get(student._id.toString()) ?? [],
                 assignedAdvisor: student.student?.assignedAdvisorId,
                 workflowStatus: student.student?.workflow.status,
                 blockingStep: student.student?.workflow.blockingStep,
@@ -223,16 +239,17 @@ advisorRouter.get(
             const profile = student.student;
 
             // Calculate advising reasons and bachelor-project eligibility.
-            const details = await calculate(
-                student._id,
-                {
+            // The current active academic term is read at the same time.
+            const [details, currentTerm] = await Promise.all([
+                calculate(student._id, {
                     major: profile.major,
                     majorDeclared: profile.majorDeclared,
                     isTransferStudent: profile.isTransferStudent,
                     currentSemester: profile.currentSemester,
                     gpa: profile.gpa,
-                },
-            );
+                }),
+                AcademicTerm.findOne({ isActive: true }),
+            ]);
 
             // Calculate the student's credit-hour allowance.
             let creditAllowance = null;
@@ -249,11 +266,6 @@ advisorRouter.get(
                         ? error.message
                         : "Unable to calculate credit allowance.";
             }
-
-            // Get the current active academic term.
-            const currentTerm = await AcademicTerm.findOne({
-                isActive: true,
-            });
 
             // Get the student's advising schedule for the current term.
             const schedule = currentTerm

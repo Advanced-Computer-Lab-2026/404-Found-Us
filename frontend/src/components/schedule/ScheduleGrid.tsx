@@ -57,7 +57,6 @@ export function ScheduleGrid({
                 <Box
                     ref={ref}
                     className="schedule-grid"
-                    data-roomy={rowHeight >= 84 || undefined}
                     style={{
                         gridTemplateColumns: `var(--schedule-gutter) repeat(${week.length}, minmax(0, 1fr))`,
                         gridTemplateRows: `auto repeat(${rows}, minmax(${rowHeight}px, auto))`,

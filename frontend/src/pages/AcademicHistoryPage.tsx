@@ -321,6 +321,7 @@ function CourseTable({
                         {columns.map((column) => (
                             <Table.Th
                                 key={column}
+                                ta={column === "Name" ? "left" : undefined}
                                 fz="xxs"
                                 c="dimmed"
                             >
@@ -335,6 +336,7 @@ function CourseTable({
                             {cells.map((cell, cellIndex) => (
                                 <Table.Td
                                     key={cellIndex}
+                                    ta={columns[cellIndex] === "Name" ? "left" : undefined}
                                     fz="sm"
                                     fw={cellIndex === 0 ? 700 : undefined}
                                     c={

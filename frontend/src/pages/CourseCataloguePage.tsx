@@ -371,7 +371,12 @@ export function CourseCataloguePage() {
                             </Text>
                         ),
                     },
-                    { key: "name", header: "Name", render: (course) => course.courseName },
+                    {
+                        key: "name",
+                        header: "Name",
+                        align: "left",
+                        render: (course) => course.courseName,
+                    },
                     {
                         key: "credits",
                         header: "Credit hours",

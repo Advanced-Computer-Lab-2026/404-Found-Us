@@ -1,14 +1,15 @@
 import type { SessionType } from "../api/schedules.ts";
 
+/** Fixed colors: the theme color of some palettes looks like a tutorial or a lab. */
 export const SCHEDULE_SESSION_STYLES: Record<
     SessionType,
     { bg: string; border: string; label: string; text: string }
 > = {
     lecture: {
-        bg: "var(--mantine-color-brand-0)",
-        border: "var(--mantine-color-brand-5)",
+        bg: "#eef5ff",
+        border: "#4f8ef0",
         label: "Lecture",
-        text: "var(--mantine-color-brand-9)",
+        text: "#1f4785",
     },
     tutorial: {
         bg: "var(--mantine-color-orange-0)",

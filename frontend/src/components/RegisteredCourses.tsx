@@ -11,7 +11,7 @@ import { errorMessage } from "../utils/errors.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 
 const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {
-    lecture: { label: "Lecture", color: "brand" },
+    lecture: { label: "Lecture", color: "blue" },
     tutorial: { label: "Tutorial", color: "orange" },
     lab: { label: "Lab", color: "green" },
 };

@@ -56,9 +56,7 @@ export function ScheduleCard({
             "--schedule-card-bg": style.bg,
             "--schedule-card-border": style.border,
         } as CSSProperties,
-        title: [meeting.courseName, meeting.location, meeting.instructor]
-            .filter(Boolean)
-            .join(" · "),
+        title: [meeting.location, meeting.instructor].filter(Boolean).join(" · "),
         "data-selected": selected || undefined,
         "data-dimmed": dimmed || undefined,
         "data-option": option || undefined,

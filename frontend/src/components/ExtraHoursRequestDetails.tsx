@@ -267,9 +267,9 @@ export function ExtraHoursRequestDetails({
                                         <Table.Thead>
                                             <Table.Tr>
                                                 <Table.Th>Course</Table.Th>
-                                                <Table.Th ta="right">Course h</Table.Th>
-                                                <Table.Th ta="right">Extra h</Table.Th>
-                                                <Table.Th ta="right">Cost</Table.Th>
+                                                <Table.Th>Course h</Table.Th>
+                                                <Table.Th>Extra h</Table.Th>
+                                                <Table.Th>Cost</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
@@ -306,15 +306,15 @@ export function ExtraHoursRequestDetails({
                                                                     : "New"}
                                                             </Badge>
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             {course?.creditHours ?? "—"}
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             <Text fw={600} size="sm">
                                                                 {line.hours}
                                                             </Text>
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             <Text
                                                                 fw={600}
                                                                 size="sm"

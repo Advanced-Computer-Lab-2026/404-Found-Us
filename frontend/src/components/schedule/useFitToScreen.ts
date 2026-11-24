@@ -28,7 +28,10 @@ export function useFitToScreen(rows: number) {
             const room = Math.floor(
                 (window.innerHeight - top - window.scrollY - days - SPACE_BELOW - extra) / rows,
             );
-            current.current = room < SMALLEST_ROW ? NORMAL_ROW : Math.min(room, LARGEST_ROW);
+            // Only the taller rows do not fit: the others stay small to make up for them.
+            const fitsWithoutExtra = room + extra / rows >= SMALLEST_ROW;
+            if (room >= SMALLEST_ROW) current.current = Math.min(room, LARGEST_ROW);
+            else current.current = fitsWithoutExtra ? SMALLEST_ROW : NORMAL_ROW;
             setRowHeight(current.current);
         };
         measure();

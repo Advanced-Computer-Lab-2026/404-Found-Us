@@ -473,15 +473,9 @@ export function AdvisingStudentSchedule() {
                                         <WeeklyScheduleCalendar
                                             schedule={schedule}
                                             headerActions={
-                                                courses && !picking ? (
-                                                    <ScheduleExportActions
-                                                        schedule={schedule}
-                                                        courses={courses.courses}
-                                                        totalCreditHours={
-                                                            courses.totalRegisteredCreditHours
-                                                        }
-                                                    />
-                                                ) : undefined
+                                                picking ? undefined : (
+                                                    <ScheduleExportActions schedule={schedule} />
+                                                )
                                             }
                                             cardState={slotChangeCardState}
                                         />

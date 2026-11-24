@@ -9,12 +9,10 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 
 import {
-    getAdvisingStudent,
     getAdvisingStudents,
     getAdvisors,
     type Advisor,
     type AdvisingStudent,
-    type AdvisingStudentDetails,
 } from "../api/advisors.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
@@ -26,17 +24,11 @@ import { formatRelative } from "../utils/format.ts";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { listAdvisingScheduleStudents } from "../api/advisingSchedules.ts";
 
-interface StudentRowData extends AdvisingStudent {
-    major?: AdvisingStudentDetails["major"];
-    currentSemester?: AdvisingStudentDetails["currentSemester"];
-    advisingReasons?: AdvisingStudentDetails["advisingReasons"];
-}
-
 // The list endpoint sends the populated advisor as { _id, ... } rather than
 // the { id, ... } its type declares, so accept either.
-function advisorIdOf(student: StudentRowData): string | undefined {
+function advisorIdOf(student: AdvisingStudent): string | undefined {
     const advisor = student.assignedAdvisor as
-        (StudentRowData["assignedAdvisor"] & { _id?: string }) | null;
+        (AdvisingStudent["assignedAdvisor"] & { _id?: string }) | null;
     return advisor?.id ?? advisor?._id;
 }
 
@@ -63,20 +55,6 @@ const DEFAULT_FILTERS = {
     scope: "all",
 };
 
-async function withDetails(student: AdvisingStudent): Promise<StudentRowData> {
-    try {
-        const details = await getAdvisingStudent(student.studentId);
-        return {
-            ...student,
-            major: details.major,
-            currentSemester: details.currentSemester,
-            advisingReasons: details.advisingReasons,
-        };
-    } catch {
-        return student;
-    }
-}
-
 export function AdvisingStudentsPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -87,22 +65,16 @@ export function AdvisingStudentsPage() {
     // My students / all students is applied here, so it does not ask the server again.
     const serverFilters = { ...applied, scope: "" };
     const { data, error, reload } = useLoad(
-        async () =>
-            Promise.all(
-                (
-                    await getAdvisingStudents({
-                        search: applied.search.trim() || undefined,
-                        advisor: applied.advisor || undefined,
-                        major:
-                            applied.major === "CS" || applied.major === "DMET"
-                                ? applied.major
-                                : undefined,
-                        advisingReason: applied.reason || undefined,
-                        scheduleStatus: applied.status || undefined,
-                        pendingRequestType: applied.pending || undefined,
-                    })
-                ).map(withDetails),
-            ),
+        () =>
+            getAdvisingStudents({
+                search: applied.search.trim() || undefined,
+                advisor: applied.advisor || undefined,
+                major:
+                    applied.major === "CS" || applied.major === "DMET" ? applied.major : undefined,
+                advisingReason: applied.reason || undefined,
+                scheduleStatus: applied.status || undefined,
+                pendingRequestType: applied.pending || undefined,
+            }),
         JSON.stringify(serverFilters),
         { fallback: "Failed to load advising students." },
     );
@@ -202,7 +174,7 @@ export function AdvisingStudentsPage() {
                 />
             </FilterBar>
 
-            <DataTable<StudentRowData>
+            <DataTable<AdvisingStudent>
                 rows={data ? shown : null}
                 rowKey={(student) => student.studentId}
                 error={error}

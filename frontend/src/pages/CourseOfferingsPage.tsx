@@ -175,7 +175,6 @@ export default function CourseOfferingsPage() {
                     {
                         key: "slots",
                         header: "Scheduled slots",
-                        align: "right",
                         render: (offering) => offering.slots.length,
                     },
                     {

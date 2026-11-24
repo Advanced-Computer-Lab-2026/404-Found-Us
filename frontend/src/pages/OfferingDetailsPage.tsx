@@ -403,10 +403,10 @@ export default function OfferingDetailsPage() {
                                                         variant="light"
                                                         color={
                                                             slot.type === "Lecture"
-                                                                ? "brand"
+                                                                ? "blue"
                                                                 : slot.type === "Tutorial"
                                                                   ? "orange"
-                                                                  : "orange"
+                                                                  : "green"
                                                         }
                                                     >
                                                         {slot.type}

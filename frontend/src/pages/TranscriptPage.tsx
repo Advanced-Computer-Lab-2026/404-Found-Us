@@ -328,6 +328,7 @@ function TermCard({ term }: { term: TranscriptTerm }) {
                             {["Course", "Name", "Credit hrs", "Grade", "Status"].map((column) => (
                                 <Table.Th
                                     key={column}
+                                    ta={column === "Name" ? "left" : undefined}
                                     fz="xxs"
                                     c="dimmed"
                                 >
@@ -341,7 +342,7 @@ function TermCard({ term }: { term: TranscriptTerm }) {
                         {term.courses.map((course) => (
                             <Table.Tr key={course.courseCode}>
                                 <Table.Td fw={700}>{course.courseCode}</Table.Td>
-                                <Table.Td>{course.courseName}</Table.Td>
+                                <Table.Td ta="left">{course.courseName}</Table.Td>
                                 <Table.Td c="dimmed">{course.creditHours}</Table.Td>
                                 <Table.Td fw={700}>{course.grade ?? "—"}</Table.Td>
                                 <Table.Td>

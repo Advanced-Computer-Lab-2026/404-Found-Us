@@ -94,18 +94,40 @@ body {
     border-radius: 10px;
     background: var(--accent-soft);
 }
+/*
+ * Every table lines its column titles up with the cells below them. The first
+ * column (who or what the row is about) starts at the left, so names and avatars
+ * share one edge; the short values after it are centered. This is not under
+ * .app-shell because dialogs, which hold tables too, render outside it. A table
+ * with no column titles keeps its own alignment.
+ */
+.mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td) {
+    text-align: center;
+    vertical-align: middle;
+}
+/* Flex rows inside a cell do not follow text-align. */
+.mantine-Table-table:has(> thead) .mantine-Table-td :is(.mantine-Group-root, .mantine-Radio-body) {
+    justify-content: center;
+}
+.mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td):first-child {
+    text-align: start;
+}
+.mantine-Table-table:has(> thead) .mantine-Table-td:first-child :is(.mantine-Group-root, .mantine-Radio-body),
+.mantine-Table-table:has(> thead) .mantine-Table-td .person-cell.mantine-Group-root {
+    justify-content: flex-start;
+}
 html {
     scroll-padding-top: 88px;
 }
 /*
- * Print Schedule isolates the processed schedule container: everything else is
- * hidden, and the container is pulled to the top-left of the sheet so the
- * sidebar and page chrome don't reserve space.
+ * Print Schedule leaves only the schedule container: everything that is not it,
+ * in it or around it is taken out of the page, and what is around it loses its
+ * layout so that it reserves no space. The timetable then fills the sheet.
  */
 @media print {
     @page {
         size: A4 landscape;
-        margin: 10mm;
+        margin: 8mm;
     }
 
     body {
@@ -116,20 +138,61 @@ html {
         display: none !important;
     }
 
-    body.printing-schedule * {
-        visibility: hidden;
+    body.printing-schedule
+        :not(.printing-schedule-target, .printing-schedule-target *):not(
+            :has(.printing-schedule-target)
+        ) {
+        display: none !important;
+    }
+
+    body.printing-schedule :has(.printing-schedule-target) {
+        display: block !important;
+        width: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
         box-shadow: none !important;
     }
+}
 
-    body.printing-schedule #printable-schedule,
-    body.printing-schedule #printable-schedule * {
-        visibility: visible;
-    }
+/*
+ * The schedule as it goes on the sheet. Not only for print media, because it is
+ * measured first to find the text size at which the week fits on one page. The
+ * height is a little less than the 194mm between the margins.
+ */
+.printing-schedule-target {
+    display: flex !important;
+    flex: none !important;
+    flex-direction: column;
+    width: 281mm !important;
+    min-height: 193mm;
+    print-color-adjust: exact;
+}
 
-    body.printing-schedule #printable-schedule {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-    }
+.printing-schedule-target .print-hidden {
+    display: none !important;
+}
+
+.printing-schedule-target * {
+    box-shadow: none !important;
+}
+
+.printing-schedule-target :has(.schedule-grid) {
+    display: flex !important;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.printing-schedule-target .schedule-grid {
+    --schedule-title: calc(16px * var(--print-scale, 1));
+    --schedule-text: calc(14px * var(--print-scale, 1));
+    flex: 1 0 auto;
+    /* What is left of the sheet is shared between the rows. */
+    grid-template-rows: auto repeat(5, minmax(calc(122px * var(--print-scale, 1)), auto)) !important;
+    align-content: stretch;
 }

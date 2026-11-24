@@ -1,30 +1,40 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { Alert, Button, Group } from "@mantine/core";
 import { IconDownload, IconPrinter } from "@tabler/icons-react";
-import type { RegisteredCourse } from "../api/scheduleCourses.ts";
 import type { WeeklySchedule } from "../api/schedules.ts";
 import { buildSchedulePdf, scheduleFileName } from "../utils/schedulePdf.ts";
 
-/** Class added to <body> so the print stylesheet can isolate the schedule container. */
+/** Classes with which the print stylesheet leaves only this schedule on the page. */
 const PRINT_MODE_CLASS = "printing-schedule";
+const PRINT_TARGET_CLASS = "printing-schedule-target";
+const SMALLEST_PRINT_SCALE = 0.4;
 
-export function ScheduleExportActions({
-    schedule,
-    courses,
-    totalCreditHours,
-}: {
-    schedule: WeeklySchedule;
-    courses: RegisteredCourse[];
-    totalCreditHours: number;
-}) {
+/** Shrinks the text of a schedule laid out for printing until it fits on one sheet. */
+function fitToSheet(target: HTMLElement) {
+    const sheetHeight = parseFloat(getComputedStyle(target).minHeight);
+    for (let scale = 1; scale >= SMALLEST_PRINT_SCALE; scale -= 0.05) {
+        target.style.setProperty("--print-scale", String(scale));
+        if (target.getBoundingClientRect().height <= sheetHeight + 1) return;
+    }
+}
+
+export function ScheduleExportActions({ schedule }: { schedule: WeeklySchedule }) {
     const [error, setError] = useState<string | null>(null);
+    const actions = useRef<HTMLDivElement>(null);
 
     function handlePrint() {
         setError(null);
         const { body } = document;
+        const target = actions.current?.closest<HTMLElement>("#printable-schedule");
         body.classList.add(PRINT_MODE_CLASS);
+        target?.classList.add(PRINT_TARGET_CLASS);
+        if (target) fitToSheet(target);
 
-        const cleanup = () => body.classList.remove(PRINT_MODE_CLASS);
+        const cleanup = () => {
+            body.classList.remove(PRINT_MODE_CLASS);
+            target?.classList.remove(PRINT_TARGET_CLASS);
+            target?.style.removeProperty("--print-scale");
+        };
         window.addEventListener("afterprint", cleanup, { once: true });
 
         try {
@@ -38,7 +48,7 @@ export function ScheduleExportActions({
     function handleDownload() {
         setError(null);
         try {
-            const blob = buildSchedulePdf({ schedule, courses, totalCreditHours });
+            const blob = buildSchedulePdf(schedule);
             const url = URL.createObjectURL(blob);
             const link = document.createElement("a");
             link.href = url;
@@ -53,7 +63,7 @@ export function ScheduleExportActions({
     }
 
     return (
-        <Group gap={8} className="print-hidden" wrap="nowrap">
+        <Group ref={actions} gap={8} className="print-hidden" wrap="nowrap">
             {error && (
                 <Alert color="red" py={6}>
                     {error}

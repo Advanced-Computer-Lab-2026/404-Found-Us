@@ -11,7 +11,11 @@ import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseR
 
 export async function studentOverview(user: UserDocument) {
     const profile = user.student!;
-    const calculations = await calculate(user._id, profile);
+    const [calculations, term, hasPendingRemoval] = await Promise.all([
+        calculate(user._id, profile),
+        AcademicTerm.findOne({ isActive: true }),
+        MandatoryCourseRemovalRequest.exists({ student: user._id, status: "Pending" }),
+    ]);
     let creditAllowance = null;
     let creditAllowanceError: string | null = null;
     try {
@@ -19,9 +23,7 @@ export async function studentOverview(user: UserDocument) {
     } catch (error) {
         creditAllowanceError = error instanceof Error ? error.message : "Allowance unavailable";
     }
-    const term =
-        await AcademicTerm.findOne({ isActive: true });
-    const [draft, weekly, requests, grant] = term
+    const [draft, weekly, requests, grant, hasPendingSlotChange] = term
         ? await Promise.all([
               AdvisingSchedule.findOne({ studentId: user._id, termId: term._id }),
               StudentSchedule.findOne({ studentId: user._id, termId: term._id, kind: "advising" }),
@@ -31,21 +33,17 @@ export async function studentOverview(user: UserDocument) {
                   status: { $in: ["Pending", "Approved"] },
               }).sort({ createdAt: -1 }),
               settledExtraHours(user._id, term._id),
+              SlotChangeRequest.exists({
+                  studentId: user._id,
+                  termId: term._id,
+                  status: "pending",
+              }),
           ])
-        : ([null, null, [], 0] as const);
+        : ([null, null, [], 0, null] as const);
     const pendingTypes: string[] = [];
     if (requests.some((r) => r.status === "Pending")) pendingTypes.push("Extra Hours");
-    if (
-        term &&
-        (await SlotChangeRequest.exists({
-            studentId: user._id,
-            termId: term._id,
-            status: "pending",
-        }))
-    )
-        pendingTypes.push("Slot Change");
-    if (await MandatoryCourseRemovalRequest.exists({ student: user._id, status: "Pending" }))
-        pendingTypes.push("Mandatory Course Removal");
+    if (hasPendingSlotChange) pendingTypes.push("Slot Change");
+    if (hasPendingRemoval) pendingTypes.push("Mandatory Course Removal");
     const pending = pendingTypes.length > 0;
     const unsettled = requests.find((r) => r.status === "Approved" && !r.activatedAt);
     const deferred = requests.some(

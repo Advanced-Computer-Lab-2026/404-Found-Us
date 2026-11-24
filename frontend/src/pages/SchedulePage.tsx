@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 
 import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
@@ -611,12 +611,8 @@ function ScheduleResult({
                 <WeeklyScheduleCalendar
                     schedule={schedule}
                     headerActions={
-                        courses && !studentId && user?.role === "Normal Student" ? (
-                            <ScheduleExportActions
-                                schedule={schedule}
-                                courses={courses.courses}
-                                totalCreditHours={courses.totalRegisteredCreditHours}
-                            />
+                        !studentId && user?.role === "Normal Student" ? (
+                            <ScheduleExportActions schedule={schedule} />
                         ) : undefined
                     }
                     onEditMeeting={
@@ -866,12 +862,21 @@ const SCHEDULE_STATUS_LABELS = {
     processed: "Processed",
 };
 
-async function loadScheduleStudents(search: string, managing: boolean): Promise<ScheduleStudent[]> {
+/** A row and, for staff who build schedules, what its button needs to open one. */
+type DirectoryStudent = ScheduleStudent & {
+    known?: ComponentProps<typeof AdvisingScheduleAction>["known"];
+};
+
+async function loadScheduleStudents(
+    search: string,
+    managing: boolean,
+): Promise<DirectoryStudent[]> {
     if (!managing) return (await listScheduleStudents(search)).students;
 
-    const { students } = await listAdvisingScheduleStudents(search);
+    const { term, students } = await listAdvisingScheduleStudents(search);
     return students.map((student) => ({
         ...student,
+        known: { termId: term.id, schedule: student.schedule },
         role: "Advising Student",
         schedulePhase: student.schedule?.status ?? null,
         scheduleStatus: student.schedule
@@ -904,7 +909,7 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                 active={active}
                 onClear={clear}
             />
-            <DataTable<ScheduleStudent>
+            <DataTable<DirectoryStudent>
                 rows={data}
                 rowKey={(student) => student.studentId ?? student.email}
                 error={error}
@@ -966,7 +971,11 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                             managing &&
                             student.role === "Advising Student" &&
                             student.studentId ? (
-                                <AdvisingScheduleAction studentId={student.studentId} inList />
+                                <AdvisingScheduleAction
+                                    inList
+                                    studentId={student.studentId}
+                                    known={student.known}
+                                />
                             ) : (
                                 <Button
                                     variant="light"

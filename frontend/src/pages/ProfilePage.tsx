@@ -97,9 +97,8 @@ function StudentDetails({
                 <Detail label="Schedule status">
                     <StatusBadge status={profile.scheduleStatus ?? "Not Started"} />
                 </Detail>
-                <Detail label="GPA" hint="Lower is better; probation starts at 3.70">
-                    {formatGpa(gpa)}
-                </Detail>
+        
+            <Detail label="GPA">{formatGpa(gpa)}</Detail>
                 <Detail label="Completed hours">{formatOptionalNumber(completedHours)}</Detail>
                 {advising && (
                     <Detail label="Assigned advisor" hint={profile.assignedAdvisor?.email}>

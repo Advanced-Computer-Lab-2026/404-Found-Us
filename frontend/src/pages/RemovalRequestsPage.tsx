@@ -261,6 +261,7 @@ export default function RemovalRequestsPage() {
                     {
                         key: "advisor",
                         header: "Advisor",
+                        align: "left",
                         render: (request) => (
                             <PersonCell
                                 name={request.advisor ?? "Advisor"}

@@ -7,7 +7,8 @@ export interface DataColumn<Row> {
     key: string;
     header: ReactNode;
     render: (row: Row) => ReactNode;
-    align?: "left" | "center" | "right";
+    /** For longer text after the first column, such as names. Title and cells move together. */
+    align?: "left";
     width?: StyleProp<number | string>;
     nowrap?: boolean;
 }

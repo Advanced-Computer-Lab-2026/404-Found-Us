@@ -88,8 +88,8 @@ function WalletTransactions({
                                 <Table.Tr>
                                     <Table.Th>Date / reference</Table.Th>
                                     <Table.Th>Transaction type</Table.Th>
-                                    <Table.Th ta="right">Amount</Table.Th>
-                                    <Table.Th ta="right">Resulting balance</Table.Th>
+                                    <Table.Th>Amount</Table.Th>
+                                    <Table.Th>Resulting balance</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
@@ -115,7 +115,7 @@ function WalletTransactions({
                                                     {credit ? "Refund credit" : "Payment debit"}
                                                 </Badge>
                                             </Table.Td>
-                                            <Table.Td ta="right">
+                                            <Table.Td>
                                                 <Text
                                                     fw={600}
                                                     size="sm"
@@ -125,7 +125,7 @@ function WalletTransactions({
                                                     {formatMoney(entry.amount, wallet.currency)}
                                                 </Text>
                                             </Table.Td>
-                                            <Table.Td ta="right">
+                                            <Table.Td>
                                                 <Text size="sm">
                                                     {formatMoney(
                                                         entry.balanceAfter,

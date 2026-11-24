@@ -212,13 +212,11 @@ export function CoordinatorExtraHoursRequestsPage() {
                     {
                         key: "hours",
                         header: "Extra hours",
-                        align: "right",
                         render: (request) => request.totalHours,
                     },
                     {
                         key: "cost",
                         header: "Total cost",
-                        align: "right",
                         nowrap: true,
                         render: (request) => `EGP ${request.totalCost}`,
                     },

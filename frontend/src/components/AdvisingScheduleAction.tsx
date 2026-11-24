@@ -127,7 +127,7 @@ export function AdvisingScheduleAction({
             : "View schedule";
 
     return (
-        <Stack gap={8} align={inList ? "flex-start" : "flex-end"} maw="100%">
+        <Stack gap={8} align={inList ? "center" : "flex-end"} maw="100%">
             <Button
                 variant={inList ? "light" : "filled"}
                 size={inList ? "xs" : "sm"}

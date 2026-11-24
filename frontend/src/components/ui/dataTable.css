@@ -4,6 +4,9 @@
     overflow: hidden;
     background: var(--app-surface);
 }
+.app-shell .data-table-frame :is(th, td):first-child {
+    padding-inline-start: 24px;
+}
 .data-table-row {
     cursor: pointer;
 }

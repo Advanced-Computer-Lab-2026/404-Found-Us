@@ -344,7 +344,7 @@ export function ExtraHoursPaymentsPanel({
                                                         <Table.Th>Date / reference</Table.Th>
                                                         <Table.Th>Settlement option</Table.Th>
                                                         <Table.Th>Method</Table.Th>
-                                                        <Table.Th ta="right">Amount</Table.Th>
+                                                        <Table.Th>Amount</Table.Th>
                                                         <Table.Th>Status</Table.Th>
                                                         <Table.Th>Document</Table.Th>
                                                     </Table.Tr>
@@ -403,7 +403,7 @@ export function ExtraHoursPaymentsPanel({
                                                                     ? "Deferred charge"
                                                                     : record.method}
                                                             </Table.Td>
-                                                            <Table.Td ta="right">
+                                                            <Table.Td>
                                                                 <Text fw={600} size="sm">
                                                                     {money(
                                                                         record.amountCents / 100,

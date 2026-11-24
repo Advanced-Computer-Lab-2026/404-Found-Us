@@ -92,7 +92,12 @@ export function AdvisorsPage() {
                         header: "Name",
                         render: (advisor) => <PersonCell name={advisor.fullName} />,
                     },
-                    { key: "email", header: "GUC email", render: (advisor) => advisor.email },
+                    {
+                        key: "email",
+                        header: "GUC email",
+                        align: "left",
+                        render: (advisor) => advisor.email,
+                    },
                 ]}
             />
 

@@ -1202,11 +1202,11 @@ export function AdvisingCourseSelectionPage({
                                                                                         <Table.Th>
                                                                                             Course
                                                                                         </Table.Th>
-                                                                                        <Table.Th ta="right">
+                                                                                        <Table.Th>
                                                                                             Credit
                                                                                             hrs
                                                                                         </Table.Th>
-                                                                                        <Table.Th ta="right">
+                                                                                        <Table.Th>
                                                                                             Action
                                                                                         </Table.Th>
                                                                                     </Table.Tr>
@@ -1303,7 +1303,7 @@ export function AdvisingCourseSelectionPage({
                                                                                                             </Text>
                                                                                                         )}
                                                                                                     </Table.Td>
-                                                                                                    <Table.Td ta="right">
+                                                                                                    <Table.Td>
                                                                                                         <Text
                                                                                                             fw={
                                                                                                                 600
@@ -1314,7 +1314,7 @@ export function AdvisingCourseSelectionPage({
                                                                                                             }
                                                                                                         </Text>
                                                                                                     </Table.Td>
-                                                                                                    <Table.Td ta="right">
+                                                                                                    <Table.Td>
                                                                                                         {requested ? (
                                                                                                             <Badge
                                                                                                                 color="orange"

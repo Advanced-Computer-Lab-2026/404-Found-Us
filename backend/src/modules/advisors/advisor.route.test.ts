@@ -456,6 +456,36 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
         expect(res.body.error).toBe("Forbidden");
     });
 
+    it("lists the same major, semester and advising reasons as each student's details", async () => {
+        const agent = request.agent(app);
+
+        await agent.post("/api/auth/login").send({
+            email: "advisor.one@guc.edu.eg",
+            password: PASSWORD,
+        });
+
+        await User.updateOne(
+            { "student.studentId": "64-11111" },
+            { $set: { "student.isTransferStudent": true } },
+        );
+        const list = await agent.get("/api/advisors/advising-students");
+        const seen = [];
+
+        for (const row of list.body) {
+            const details = await agent.get(`/api/advisors/advising-students/${row.studentId}`);
+            expect(row.major).toBe(details.body.major);
+            expect(row.currentSemester).toBe(details.body.currentSemester);
+            expect(row.advisingReasons).toEqual(details.body.advisingReasons);
+            seen.push(...row.advisingReasons);
+        }
+
+        expect(seen).toContain("Transfer student");
+        await User.updateOne(
+            { "student.studentId": "64-11111" },
+            { $unset: { "student.isTransferStudent": 1 } },
+        );
+    });
+
     it("denies access to unauthenticated users", async () => {
         const res = await request(app).get(
             "/api/advisors/advising-students",

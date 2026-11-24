@@ -124,9 +124,9 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                                 <Table.Thead>
                                     <Table.Tr>
                                         <Table.Th>Course</Table.Th>
-                                        <Table.Th ta="right">Extra hours</Table.Th>
-                                        <Table.Th ta="right">Rate / hour</Table.Th>
-                                        <Table.Th ta="right">Subtotal</Table.Th>
+                                        <Table.Th>Extra hours</Table.Th>
+                                        <Table.Th>Rate / hour</Table.Th>
+                                        <Table.Th>Subtotal</Table.Th>
                                     </Table.Tr>
                                 </Table.Thead>
                                 <Table.Tbody>
@@ -140,11 +140,11 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                                                     {course.name}
                                                 </Text>
                                             </Table.Td>
-                                            <Table.Td ta="right">{course.extraHours}</Table.Td>
-                                            <Table.Td ta="right">
+                                            <Table.Td>{course.extraHours}</Table.Td>
+                                            <Table.Td>
                                                 {money(course.rate * 100)}
                                             </Table.Td>
-                                            <Table.Td ta="right">
+                                            <Table.Td>
                                                 {money(course.subtotal * 100)}
                                             </Table.Td>
                                         </Table.Tr>
@@ -315,7 +315,6 @@ export function FinancialRecordsPage() {
                     {
                         key: "amount",
                         header: "Amount",
-                        align: "right",
                         nowrap: true,
                         render: (record) => (
                             <Text fz="sm" fw={600}>
