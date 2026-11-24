@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
 import { IconArrowBackUp } from "@tabler/icons-react";
 import { withdrawExtraHoursRequest } from "../api/extraHours.ts";
+import { showSuccess } from "../utils/feedback.ts";
 export function WithdrawExtraHoursButton({
     requestId,
     onWithdrawn,
@@ -19,6 +20,7 @@ export function WithdrawExtraHoursButton({
             await withdrawExtraHoursRequest(requestId);
             await onWithdrawn();
             setOpened(false);
+            showSuccess("Request withdrawn");
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to withdraw request");
         } finally {

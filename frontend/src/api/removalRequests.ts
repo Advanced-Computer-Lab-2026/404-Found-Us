@@ -5,6 +5,8 @@ export type RemovalStatus = "Pending" | "Approved" | "Rejected";
 export interface RemovalRequestRow {
     id: string;
     studentId?: string;
+    studentName?: string;
+    studentEmail?: string;
     courseCode?: string;
     advisorId?: string;
     advisor?: string;
@@ -34,12 +36,6 @@ export interface RemovalRequestDetails {
     responseNote?: string | null;
     respondedAt?: string | null;
 }
-
-export const REMOVAL_STATUS_BADGES: Record<RemovalStatus, { color: string; label: string }> = {
-    Pending: { color: "orange", label: "Pending" },
-    Approved: { color: "green", label: "Approved" },
-    Rejected: { color: "red", label: "Rejected" },
-};
 
 export const REASON_LABELS: Record<string, string> = {
     FIRST_MAKEUP_ELIGIBILITY: "First makeup eligibility",

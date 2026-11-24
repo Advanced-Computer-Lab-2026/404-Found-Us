@@ -1,30 +1,30 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Group,
-    Select,
-    Stack,
-    Table,
-    Text,
-    TextInput,
-    Title,
-} from "@mantine/core";
+import { Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
+import { IconAlertTriangle } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAllUsers, updateAccountStatus, type UserRow } from "../api/students.ts";
+import { showError, showSuccess } from "../utils/feedback.ts";
+import { DataTable } from "./ui/DataTable.tsx";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
+import { FilterBar } from "./ui/FilterBar.tsx";
+import { PersonCell } from "./ui/PersonCell.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+
+const DEFAULT_FILTERS = { search: "", role: "" };
 
 export function UserManagement() {
     const { user: me } = useAuth();
     const [users, setUsers] = useState<UserRow[]>([]);
-    const [search, setSearch] = useState("");
-    const [roleFilter, setRoleFilter] = useState<string | null>(null);
+    const { filters, appliedKey, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
     const [error, setError] = useState("");
-    const [, setLoading] = useState(true);
+    const [loading, setLoading] = useState(true);
+    const [updatingId, setUpdatingId] = useState<string | null>(null);
+    const [confirmTarget, setConfirmTarget] = useState<UserRow | null>(null);
 
     async function load() {
         try {
             setLoading(true);
+            setError("");
             setUsers(await getAllUsers());
         } catch (e) {
             setError(e instanceof Error ? e.message : "Failed to load users");
@@ -34,38 +34,49 @@ export function UserManagement() {
     }
 
     useEffect(() => {
+        // eslint-disable-next-line react-hooks/set-state-in-effect
         void load();
     }, []);
 
-    async function toggle(u: UserRow) {
-        setError("");
+    async function performToggle(u: UserRow) {
+        setUpdatingId(u.id);
+        const nextState = !u.isActive;
         try {
-            await updateAccountStatus(u.id, !u.isActive);
+            await updateAccountStatus(u.id, nextState);
             setUsers((prev) =>
-                prev.map((x) => (x.id === u.id ? { ...x, isActive: !u.isActive } : x)),
+                prev.map((x) => (x.id === u.id ? { ...x, isActive: nextState } : x)),
+            );
+            showSuccess(
+                nextState ? "Account activated" : "Account deactivated",
+                `${u.fullName}'s account has been ${nextState ? "activated" : "deactivated"}.`,
             );
         } catch (e) {
-            setError(e instanceof Error ? e.message : "Update failed");
+            const msg = e instanceof Error ? e.message : "Update failed";
+            showError("Status update failed", msg);
+        } finally {
+            setUpdatingId(null);
+            setConfirmTarget(null);
         }
     }
 
+    const query = filters.search.trim().toLowerCase();
     const shown = users.filter(
         (u) =>
-            (!roleFilter || u.role === roleFilter) &&
-            `${u.fullName} ${u.email}`.toLowerCase().includes(search.toLowerCase()),
+            (!filters.role || u.role === filters.role) &&
+            `${u.fullName} ${u.email}`.toLowerCase().includes(query),
     );
 
     return (
-        <Stack>
-            <Title order={2}>User Management</Title>
-
-            <Group>
-                <TextInput
-                    placeholder="Search name or email"
-                    value={search}
-                    onChange={(e) => setSearch(e.currentTarget.value)}
-                />
+        <Stack gap={24}>
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Name or GUC email"
+                active={active}
+                onClear={clear}
+            >
                 <Select
+                    label="Role"
                     placeholder="All roles"
                     clearable
                     data={[
@@ -75,51 +86,109 @@ export function UserManagement() {
                         "Advising Student",
                         "Normal Student",
                     ]}
-                    value={roleFilter}
-                    onChange={setRoleFilter}
+                    value={filters.role || null}
+                    onChange={(role) => setFilters({ role })}
                 />
-            </Group>
+            </FilterBar>
 
-            {error && <Alert color="red">{error}</Alert>}
+            <DataTable<UserRow>
+                rows={shown}
+                loading={loading}
+                rowKey={(u) => u.id}
+                error={error}
+                onRetry={() => void load()}
+                noun="user"
+                pageSize={10}
+                resetKey={appliedKey}
+                minWidth={640}
+                empty={
+                    active
+                        ? {
+                              title: "No users match these filters",
+                              text: "Clear a filter to see more.",
+                          }
+                        : { title: "No users" }
+                }
+                columns={[
+                    {
+                        key: "name",
+                        header: "User",
+                        render: (u) => <PersonCell name={u.fullName} detail={u.email} />,
+                    },
+                    { key: "role", header: "Role", render: (u) => u.role },
+                    {
+                        key: "status",
+                        header: "Status",
+                        render: (u) => <StatusBadge status={u.isActive ? "Active" : "Inactive"} />,
+                    },
+                    {
+                        key: "actions",
+                        header: "Actions",
+                        render: (u) => (
+                            <Button
+                                size="xs"
+                                variant="light"
+                                color={u.isActive ? "red" : "green"}
+                                disabled={u.email === me?.email || updatingId === u.id}
+                                loading={updatingId === u.id}
+                                onClick={() => setConfirmTarget(u)}
+                            >
+                                {u.isActive ? "Deactivate" : "Activate"}
+                            </Button>
+                        ),
+                    },
+                ]}
+            />
 
-            <Table striped highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th>Name</Table.Th>
-                        <Table.Th>Email</Table.Th>
-                        <Table.Th>Role</Table.Th>
-                        <Table.Th>Status</Table.Th>
-                        <Table.Th />
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {shown.map((u) => (
-                        <Table.Tr key={u.id}>
-                            <Table.Td>{u.fullName}</Table.Td>
-                            <Table.Td>{u.email}</Table.Td>
-                            <Table.Td>{u.role}</Table.Td>
-                            <Table.Td>
-                                <Badge color={u.isActive ? "green" : "red"}>
-                                    {u.isActive ? "Active" : "Inactive"}
-                                </Badge>
-                            </Table.Td>
-                            <Table.Td>
-                                <Button
-                                    size="xs"
-                                    variant="light"
-                                    color={u.isActive ? "red" : "green"}
-                                    disabled={u.email === me?.email}
-                                    onClick={() => void toggle(u)}
-                                >
-                                    {u.isActive ? "Deactivate" : "Activate"}
-                                </Button>
-                            </Table.Td>
-                        </Table.Tr>
-                    ))}
-                </Table.Tbody>
-            </Table>
-
-            {shown.length === 0 && <Text c="dimmed">No users found.</Text>}
+            <Modal
+                opened={confirmTarget !== null}
+                onClose={() => setConfirmTarget(null)}
+                title={
+                    <Group gap={8}>
+                        <IconAlertTriangle
+                            size={20}
+                            color={
+                                confirmTarget?.isActive
+                                    ? "var(--mantine-color-red-6)"
+                                    : "var(--mantine-color-green-6)"
+                            }
+                        />
+                        <Text fw={600}>
+                            {confirmTarget?.isActive
+                                ? "Deactivate this account?"
+                                : "Activate this account?"}
+                        </Text>
+                    </Group>
+                }
+                centered
+                radius="lg"
+            >
+                <Stack gap={16}>
+                    <Text fz="sm">
+                        {confirmTarget?.isActive
+                            ? `Are you sure you want to deactivate ${confirmTarget.fullName} (${confirmTarget.email})? They will immediately be logged out and cannot sign in until reactivated.`
+                            : `Are you sure you want to activate ${confirmTarget?.fullName} (${confirmTarget?.email})? They will regain access to the portal.`}
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button
+                            variant="default"
+                            onClick={() => setConfirmTarget(null)}
+                            disabled={updatingId !== null}
+                        >
+                            Cancel
+                        </Button>
+                        <Button
+                            color={confirmTarget?.isActive ? "red" : "green"}
+                            loading={updatingId !== null}
+                            onClick={() => {
+                                if (confirmTarget) void performToggle(confirmTarget);
+                            }}
+                        >
+                            {confirmTarget?.isActive ? "Deactivate" : "Activate"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
         </Stack>
     );
 }

@@ -1,0 +1,103 @@
+/* The week timetable shared by every role (see ScheduleGrid.tsx). */
+.schedule-grid-frame {
+    container-type: inline-size;
+    border-radius: 12px;
+    background: var(--app-surface);
+}
+.schedule-grid {
+    --schedule-title: var(--mantine-font-size-xs);
+    --schedule-text: var(--mantine-font-size-xxs);
+    display: grid;
+}
+/* Larger where the days are wide enough for it: not beside another panel. */
+@container (min-width: 960px) {
+    .schedule-grid {
+        --schedule-title: var(--mantine-font-size-sm);
+        --schedule-text: var(--mantine-font-size-xs);
+    }
+}
+.schedule-grid-cell {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    padding: 2px;
+}
+.schedule-card-target {
+    display: flex;
+    flex: 1;
+    min-width: 0;
+}
+.schedule-card {
+    flex: 1 0 auto;
+    width: 100%;
+    min-width: 0;
+    padding: 4px 8px;
+    border: 0;
+    border-left: 3px solid var(--schedule-card-border);
+    border-radius: 10px;
+    background: var(--schedule-card-bg);
+    box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08);
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    overflow: hidden;
+}
+button.schedule-card {
+    cursor: pointer;
+}
+button.schedule-card:hover:not(:disabled) {
+    box-shadow: 0 6px 16px rgba(15, 23, 42, 0.16);
+}
+button.schedule-card:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 1px;
+}
+button.schedule-card:disabled {
+    cursor: not-allowed;
+}
+/* A group that could be chosen but is not on the schedule yet. */
+.schedule-card[data-option] {
+    background: var(--mantine-color-white);
+    box-shadow: inset 0 0 0 1px var(--mantine-color-gray-3);
+}
+.schedule-card[data-selected] {
+    box-shadow:
+        inset 0 0 0 2px var(--schedule-card-border),
+        0 4px 10px rgba(15, 23, 42, 0.08);
+}
+.schedule-card[data-dimmed] {
+    opacity: 0.5;
+}
+/* A control in the corner does not make its card taller than the others. */
+.app-shell .schedule-card .mantine-ActionIcon-root {
+    width: 24px;
+    min-width: 24px;
+    height: 24px;
+    min-height: 24px;
+    margin-block: -4px;
+}
+/* The session and its room share a line when both fit on it. */
+.schedule-card-details {
+    display: flex;
+    flex-wrap: wrap;
+    column-gap: 8px;
+}
+.schedule-card-line {
+    display: block;
+    overflow: hidden;
+    line-height: 1.2;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+/* A long name takes as many lines as it needs; they sit close so the card stays small. */
+.schedule-card-name {
+    line-height: 1.1;
+    overflow-wrap: break-word;
+    hyphens: auto;
+    white-space: normal;
+}
+/* An empty group would still add its gap under the timetable. */
+.hide-empty:empty {
+    display: none;
+}

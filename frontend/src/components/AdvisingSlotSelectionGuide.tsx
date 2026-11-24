@@ -53,7 +53,6 @@ export function AdvisingSlotSelectionGuide() {
             >
                 <Paper
                     p="md"
-                    radius="lg"
                     style={{
                         background: "var(--mantine-color-brand-0)",
                         border: "1px solid var(--mantine-color-brand-2)",
@@ -96,7 +95,7 @@ export function AdvisingSlotSelectionGuide() {
                                         p="sm"
                                         style={{
                                             background: "var(--mantine-color-white)",
-                                            borderRadius: 10,
+                                            borderRadius: 8,
                                             minWidth: 0,
                                         }}
                                     >

@@ -5,9 +5,7 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Group,
-    Loader,
     Menu,
     Modal,
     Pagination,
@@ -25,7 +23,6 @@ import {
     IconArrowsExchange,
     IconCertificate,
     IconCheck,
-    IconChevronLeft,
     IconLock,
     IconMessage,
     IconRefresh,
@@ -44,7 +41,7 @@ import {
     getSubmittedGraduationPlan,
     rejectGraduationPlan,
     placementsOf,
-    planStatusBadge,
+    planStatusLabel,
     previewGraduationPlan,
     saveGraduationPlan,
     submitGraduationPlan,
@@ -56,6 +53,12 @@ import {
     type PlannedCourse,
     type UnassignedCourse,
 } from "../api/graduationPlans.ts";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { UnsavedChangesGuard } from "../components/ui/UnsavedChangesGuard.tsx";
+import { LoadingState, ErrorState, NoAccess, EmptyState } from "../components/ui/PageStates.tsx";
 
 /*
  * Term columns page their courses so the whole plan fits the window, like
@@ -68,7 +71,7 @@ const COLUMN_CHROME = 178;
 // Space kept under the plan for the page margin.
 const PAGE_BOTTOM = 24;
 // Gap between the term columns and the "Not assigned" panel (the Stack's gap).
-const SECTION_GAP = 20;
+const SECTION_GAP = 24;
 const MIN_ROWS = 3;
 
 // The card style used across the app (Student details, Academic History, ...).
@@ -79,19 +82,6 @@ const CARD = {
     withBorder: true,
     style: { borderColor: "var(--mantine-color-gray-1)" },
 } as const;
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
-
-function formatDateTime(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        day: "numeric",
-        month: "short",
-        hour: "numeric",
-        minute: "2-digit",
-    });
-}
 
 /** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
 function termTitle(term: PlanTerm): string {
@@ -148,7 +138,7 @@ function MoveMenu({
                         >
                             {term.key}
                             {!offered && (
-                                <Text span fz={13} c="dimmed">
+                                <Text span fz="xs" c="dimmed">
                                     {" "}
                                     (not offered)
                                 </Text>
@@ -191,10 +181,10 @@ function CourseLine({
         >
             <Box style={{ minWidth: 0 }}>
                 <Group gap={8} wrap="nowrap">
-                    <Text fz={16} fw={600}>
+                    <Text fz="md" fw={600}>
                         {course.courseCode}
                     </Text>
-                    <Text fz={14} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         {course.creditHours} h
                     </Text>
                     {course.fixed ? (
@@ -207,11 +197,11 @@ function CourseLine({
                         </Badge>
                     )}
                 </Group>
-                <Text fz={14} c="dimmed" truncate>
+                <Text fz="sm" c="dimmed" truncate>
                     {course.courseName}
                 </Text>
                 {reason && (
-                    <Text fz={14} c="orange.8" mt={2}>
+                    <Text fz="sm" c="orange.8" mt={2}>
                         {reason}
                     </Text>
                 )}
@@ -258,14 +248,14 @@ function TermColumn({
             <Stack gap={12}>
                 <Box>
                     <Group justify="space-between" align="baseline">
-                        <Text fz={18} fw={600}>
+                        <Text fz="lg" fw={600}>
                             {termTitle(term)}
                         </Text>
-                        <Text fz={15} fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
+                        <Text fz="sm" fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
                             {term.totalCredits} / {term.creditLimit} h
                         </Text>
                     </Group>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         {term.academicYear}
                         {term.offeringsSource === "catalogue" && " · catalogue season"}
                     </Text>
@@ -279,7 +269,7 @@ function TermColumn({
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz={15} c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
+                    <Text fz="sm" c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
@@ -341,7 +331,7 @@ function UnassignedPanel({
 }) {
     return (
         <Paper {...CARD}>
-            <Text fz={18} fw={600} mb={4}>
+            <Text fz="lg" fw={600} mb={4}>
                 Not assigned ({courses.length})
             </Text>
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
@@ -390,6 +380,9 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
     const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
+    // Req 114: the student has no accepted plan yet, which is not an error.
+    const [noPlanYet, setNoPlanYet] = useState(false);
+    const [attempt, setAttempt] = useState(0);
     const [notice, setNotice] = useState<{ color: string; message: string } | null>(null);
     const [busy, setBusy] = useState(false);
     const [dirty, setDirty] = useState(false);
@@ -455,14 +448,16 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 apply(response);
             })
             .catch((err: unknown) => {
-                if (!cancelled) setError(errorMessage(err));
+                if (cancelled) return;
+                if (own && err instanceof ApiError && err.status === 404) setNoPlanYet(true);
+                else setError(errorMessage(err));
             });
         return () => {
             cancelled = true;
         };
         // apply only touches state setters and refs.
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [allowed, own, studentId, planId]);
+    }, [allowed, own, studentId, planId, attempt]);
 
     async function run(action: () => Promise<void>) {
         setBusy(true);
@@ -505,7 +500,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 apply(response);
                 setSaved(response.saved ?? null);
                 setDirty(false);
-                setNotice({ color: "green", message: "Draft saved." });
+                showSuccess("Draft saved");
             } catch (err) {
                 // 422 carries the plan with its problems highlighted.
                 if (err instanceof ApiError && err.status === 422) {
@@ -525,7 +520,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             apply(await getGraduationPlan(studentId));
             setSaved(null);
             setDirty(false);
-            setNotice({ color: "green", message: "Draft deleted." });
+            showSuccess("Draft deleted");
         });
     }
 
@@ -539,10 +534,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 apply(response);
                 setSaved(response.saved ?? null);
                 setDirty(false);
-                setNotice({
-                    color: "green",
-                    message: "Plan submitted. It now awaits the coordinator's decision.",
-                });
+                showSuccess("Plan submitted", "It now awaits the coordinator's decision.");
             } catch (err) {
                 if (err instanceof ApiError && err.status === 422) {
                     setNotice({ color: "red", message: err.message });
@@ -564,10 +556,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             setSaved(response.saved ?? null);
             setDirty(false);
             setJustification("");
-            setNotice({
-                color: "green",
-                message: "Exit-exam request sent to the coordinator.",
-            });
+            showSuccess("Exit-exam request sent", "The coordinator will review it.");
         });
     }
 
@@ -584,12 +573,11 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             if (outcome === "accept") {
                 const response = await acceptGraduationPlan(planId, text);
                 setSaved(response.saved);
-                setNotice({ color: "green", message: "Plan accepted." });
+                showSuccess("Plan accepted");
             } else {
                 await rejectGraduationPlan(planId, text);
-                navigate("/graduation-plans/submitted", {
-                    state: { notice: "Plan rejected and returned to its advisor as a draft." },
-                });
+                showSuccess("Plan rejected", "It was returned to its advisor as a draft.");
+                navigate("/graduation-plans/submitted");
             }
             setNote("");
         });
@@ -614,36 +602,18 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     const readOnly = own || viewingSubmitted || (saved !== null && saved.status !== "draft");
     const plan = data?.plan;
     const student = data?.student;
-    const backTo = viewingSubmitted
-        ? { path: "/graduation-plans/submitted", label: "Submitted plans" }
-        : { path: "/graduation-plans", label: "Graduation plans" };
     const status = !plan
         ? null
         : readOnly
-          ? planStatusBadge(saved ?? { status: "submitted" })
+          ? planStatusLabel(saved ?? { status: "submitted" })
           : plan.violations.length > 0
-          ? { label: "Has problems", color: "red" }
-          : plan.complete
-            ? { label: "Complete", color: "green" }
-            : { label: "Incomplete", color: "orange" };
+            ? "Has problems"
+            : plan.complete
+              ? "Complete"
+              : "Incomplete";
 
     return (
-        <Stack gap={20} ref={pageRef}>
-            {!own && (
-                <Box>
-                    <Button
-                        variant="subtle"
-                        color="brand"
-                        size="compact-md"
-                        leftSection={<IconChevronLeft size={18} />}
-                        onClick={() => navigate(backTo.path)}
-                        styles={{ root: { paddingLeft: 0 } }}
-                    >
-                        {backTo.label}
-                    </Button>
-                </Box>
-            )}
-
+        <Stack gap={24} ref={pageRef}>
             <AppHeader
                 title="Graduation plan"
                 subtitle={
@@ -656,20 +626,40 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                           ]
                               .filter(Boolean)
                               .join(" · ")
-                        : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
+                        : own
+                          ? "Your accepted plan for completing your remaining courses"
+                          : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
                 }
             />
 
             {!allowed && (
-                <Alert color="red">
-                    {own
-                        ? "Only advising students can view their graduation plan."
-                        : viewingSubmitted
-                          ? "Only advisors and coordinators can view submitted graduation plans."
-                          : "Only advisors can create graduation plans."}
-                </Alert>
+                <NoAccess
+                    text={
+                        own
+                            ? "Only advising students can view their graduation plan."
+                            : viewingSubmitted
+                              ? "Only advisors and coordinators can view submitted graduation plans."
+                              : "Only advisors can create graduation plans."
+                    }
+                />
             )}
-            {error && <Alert color="red">{error}</Alert>}
+            {error && (
+                <ErrorState
+                    message={error}
+                    onRetry={() => {
+                        setError(null);
+                        setAttempt((value) => value + 1);
+                    }}
+                />
+            )}
+            {noPlanYet && (
+                <EmptyState
+                    framed
+                    icon={<IconCertificate size={24} />}
+                    title="No graduation plan yet"
+                    text="Your plan appears here once your advisor submits it and the coordinator accepts it."
+                />
+            )}
             {notice && (
                 <Alert
                     color={notice.color}
@@ -681,11 +671,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 </Alert>
             )}
 
-            {allowed && !data && !error && (
-                <Center py={60}>
-                    <Loader color="brand" />
-                </Center>
-            )}
+            {allowed && !data && !error && !noPlanYet && <LoadingState />}
 
             {data && plan && status && (
                 <>
@@ -693,35 +679,33 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         <Group justify="space-between" gap={16} wrap="wrap">
                             <Group gap={28} wrap="wrap">
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Failed courses placed
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz="lg" fw={700}>
                                         {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
                                     </Text>
                                 </Box>
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Credit hours
                                     </Text>
-                                    <Text fz={22} fw={700}>
+                                    <Text fz="lg" fw={700}>
                                         {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
                                     </Text>
                                 </Box>
                                 <Box>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Status
                                     </Text>
-                                    <Badge color={status.color} variant="light" size="xl" mt={4}>
-                                        {status.label}
-                                    </Badge>
+                                    <StatusBadge status={status} size="xl" mt={4} />
                                 </Box>
                             </Group>
 
                             {readOnly ? (
                                 <Group gap={10}>
                                     <IconLock size={18} color="var(--mantine-color-gray-6)" />
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
                                     </Text>
                                     {canDecide && (
@@ -748,7 +732,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                 </Group>
                             ) : (
                                 <Group gap={10}>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         {dirty
                                             ? "Unsaved changes"
                                             : saved
@@ -850,17 +834,17 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                       : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
                             }
                         >
-                            <Text fz={15} style={{ whiteSpace: "pre-wrap" }}>
+                            <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
                                 {review.note}
                             </Text>
                             {saved?.status === "accepted" && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     The student can complete the remaining graduation requirements
                                     within one year.
                                 </Text>
                             )}
                             {saved?.status === "draft" && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     Correct the plan and submit it again.
                                 </Text>
                             )}
@@ -901,12 +885,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             }
                         >
                             {exitExamRequest.responseNote ? (
-                                <Text fz={15}>Coordinator: {exitExamRequest.responseNote}</Text>
+                                <Text fz="sm">Coordinator: {exitExamRequest.responseNote}</Text>
                             ) : (
-                                <Text fz={15}>{exitExamRequest.justification}</Text>
+                                <Text fz="sm">{exitExamRequest.justification}</Text>
                             )}
                             {exitExamRequest.status === "rejected" && !readOnly && (
-                                <Text fz={14} c="dimmed" mt={4}>
+                                <Text fz="sm" c="dimmed" mt={4}>
                                     Place the course in a valid term before submitting the plan.
                                 </Text>
                             )}
@@ -919,15 +903,15 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             <Group justify="space-between" align="center" wrap="wrap" gap={12}>
                                 <Box>
                                     <Group gap={8}>
-                                        <Text fz={16} fw={600}>
+                                        <Text fz="md" fw={600}>
                                             {plan.exitExam.course.courseCode}
                                         </Text>
-                                        <Text fz={14} c="dimmed">
+                                        <Text fz="sm" c="dimmed">
                                             {plan.exitExam.course.creditHours} h ·{" "}
                                             {plan.exitExam.course.courseName}
                                         </Text>
                                     </Group>
-                                    <Text fz={14} c="dimmed">
+                                    <Text fz="sm" c="dimmed">
                                         Covered by an approved exit exam, so it needs no term.
                                         {plan.exitExam.responseNote
                                             ? ` Coordinator: ${plan.exitExam.responseNote}`
@@ -945,7 +929,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
-                                    <Text key={violation.message} fz={15}>
+                                    <Text key={violation.message} fz="sm">
                                         {violation.message}
                                     </Text>
                                 ))}
@@ -995,7 +979,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={15}>
+                    <Text fz="sm">
                         The saved draft is removed, and the plan starts again with every failed
                         course unassigned.
                     </Text>
@@ -1020,7 +1004,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={20}>
-                    <Text fz={15}>
+                    <Text fz="sm">
                         The coordinator will review it. Once submitted it can no longer be changed
                         or deleted.
                     </Text>
@@ -1044,7 +1028,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={15}>
+                    <Text fz="sm">
                         {deciding === "accept"
                             ? "Accepting confirms that the student can complete the remaining graduation requirements within one year."
                             : `The plan goes back to ${data?.advisor?.fullName ?? "its advisor"} as a private draft to correct and resubmit. It leaves your list until then.`}
@@ -1091,7 +1075,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz={15}>
+                    <Text fz="sm">
                         {exitExam?.eligibility.course?.courseCode} is the student's only remaining
                         failed course and cannot be repeated before graduation:{" "}
                         {exitExam?.eligibility.reason}
@@ -1124,6 +1108,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                     </Group>
                 </Stack>
             </Modal>
+            <UnsavedChangesGuard when={dirty} what="graduation plan changes" />
         </Stack>
     );
 }

@@ -1,7 +1,8 @@
 import { useEffect, useState } from "react";
-import { Alert, Anchor, Flex, Loader, Paper, Text, ThemeIcon } from "@mantine/core";
+import { Alert, Anchor, Flex, Paper, Text, ThemeIcon } from "@mantine/core";
 import { IconAlertCircle, IconUserCheck } from "@tabler/icons-react";
 import { getMyAdvisor, type AdvisorSummary } from "../api/advisorManagement.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 export function MyAdvisorCard() {
     // undefined = still loading, null = no advisor assigned yet
@@ -34,12 +35,11 @@ export function MyAdvisorCard() {
     return (
         <Paper
             bg="white"
-            radius={24}
             p="lg"
             withBorder
             style={{ borderColor: "var(--mantine-color-gray-1)" }}
         >
-            <Text fw={600} fz={16} mb={14}>
+            <Text fw={600} fz="md" mb={14}>
                 My advisor
             </Text>
 
@@ -49,10 +49,10 @@ export function MyAdvisorCard() {
                 </Alert>
             )}
 
-            {!error && advisor === undefined && <Loader color="brand" size="sm" />}
+            {!error && advisor === undefined && <LoadingState variant="list" rows={3} />}
 
             {!error && advisor === null && (
-                <Text c="dimmed" fz={14}>
+                <Text c="dimmed" fz="sm">
                     No advisor has been assigned to you yet.
                 </Text>
             )}
@@ -64,10 +64,10 @@ export function MyAdvisorCard() {
                     </ThemeIcon>
 
                     <div>
-                        <Text fw={600} fz={16}>
+                        <Text fw={600} fz="md">
                             {advisor.fullName}
                         </Text>
-                        <Anchor href={`mailto:${advisor.email}`} fz={14}>
+                        <Anchor href={`mailto:${advisor.email}`} fz="sm">
                             {advisor.email}
                         </Anchor>
                     </div>

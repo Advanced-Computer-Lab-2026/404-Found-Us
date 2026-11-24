@@ -1,28 +1,17 @@
 import { useState } from "react";
-import {
-    Accordion,
-    Alert,
-    Badge,
-    Box,
-    Center,
-    Group,
-    Loader,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Accordion, Alert, Badge, Box, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
 import { IconBook2, IconClock, IconMapPin, IconUser } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import {
     getCourseSessions,
     type CourseSessions,
     type RegisteredCourse,
 } from "../api/scheduleCourses.ts";
 import type { SessionType } from "../api/schedules.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {
-    lecture: { label: "Lecture", color: "brand" },
+    lecture: { label: "Lecture", color: "blue" },
     tutorial: { label: "Tutorial", color: "orange" },
     lab: { label: "Lab", color: "green" },
 };
@@ -44,13 +33,13 @@ function SessionGroup({
     const { label, color } = SESSION_LABELS[sessionType];
 
     return (
-        <Paper radius="lg" p={16} bg="gray.0">
+        <Paper p={16} bg="gray.0">
             <Stack gap={10}>
                 <Group gap={8}>
                     <Badge color={color} variant="light">
                         {label}
                     </Badge>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {sessions.length === 0
                             ? "Not assigned"
                             : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`}
@@ -58,7 +47,7 @@ function SessionGroup({
                 </Group>
 
                 {sessions.length === 0 && (
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         No {label.toLowerCase()} is assigned for this course.
                     </Text>
                 )}
@@ -68,22 +57,22 @@ function SessionGroup({
                         key={`${session.day}-${session.startTime}-${session.groupNumber}`}
                         gap={4}
                     >
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {session.day} · Group {session.groupNumber}
                         </Text>
                         <Group gap={6} wrap="nowrap">
                             <IconClock size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz={13}>
+                            <Text fz="xs">
                                 {session.startTime} – {session.endTime}
                             </Text>
                         </Group>
                         <Group gap={6} wrap="nowrap">
                             <IconMapPin size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz={13}>{session.location}</Text>
+                            <Text fz="xs">{session.location}</Text>
                         </Group>
                         <Group gap={6} wrap="nowrap">
                             <IconUser size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz={13}>
+                            <Text fz="xs">
                                 {session.instructor ?? "Instructor to be announced"}
                             </Text>
                         </Group>
@@ -105,9 +94,7 @@ function CourseSessionDetails({
 }) {
     if (loading) {
         return (
-            <Center py={24}>
-                <Loader color="brand" size="sm" />
-            </Center>
+            <LoadingState variant="list" rows={3} />
         );
     }
 
@@ -154,7 +141,7 @@ export function RegisteredCourses({
         } catch (err) {
             setErrors((current) => ({
                 ...current,
-                [courseCode]: err instanceof ApiError ? err.message : "Could not load sessions",
+                [courseCode]: errorMessage(err, "Could not load sessions"),
             }));
         } finally {
             setLoading(null);
@@ -169,27 +156,27 @@ export function RegisteredCourses({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Stack gap={20}>
                 <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
                     <Box>
-                        <Text fz={18} fw={600}>
+                        <Text fz="lg" fw={600}>
                             Registered courses
                         </Text>
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Select a course to see its lecture, tutorial, and lab details.
                         </Text>
                     </Box>
 
-                    <Paper radius="lg" px={20} py={14} bg="brand.0" withBorder={false}>
-                        <Text fz={12} fw={600} c="brand.7" tt="uppercase">
+                    <Paper px={20} py={14} bg="brand.0" withBorder={false}>
+                        <Text fz="xxs" fw={600} c="brand.7" tt="uppercase">
                             Total registered credit hours
                         </Text>
                         <Group gap={8} align="baseline">
-                            <Text fz={32} fw={700} lh={1.1} c="brand.8">
+                            <Text fz="xxl" fw={700} lh={1.1} c="brand.8">
                                 {totalCreditHours}
                             </Text>
-                            <Text fz={13} c="brand.7">
+                            <Text fz="xs" c="brand.7">
                                 across {courses.length}{" "}
                                 {courses.length === 1 ? "course" : "courses"}
                             </Text>
@@ -205,7 +192,7 @@ export function RegisteredCourses({
                 )}
 
                 {courses.length === 0 && (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         You have no registered courses for this term.
                     </Text>
                 )}
@@ -223,10 +210,10 @@ export function RegisteredCourses({
                                 <Accordion.Control icon={<IconBook2 size={18} />}>
                                     <Group justify="space-between" wrap="nowrap" pr={8}>
                                         <Box>
-                                            <Text fz={15} fw={600}>
+                                            <Text fz="sm" fw={600}>
                                                 {course.courseCode}
                                             </Text>
-                                            <Text fz={13} c="dimmed">
+                                            <Text fz="xs" c="dimmed">
                                                 {course.courseName}
                                             </Text>
                                         </Box>

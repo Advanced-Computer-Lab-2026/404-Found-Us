@@ -169,15 +169,6 @@ export interface ExtraHoursDecisionInput {
     responseNote: string;
 }
 
-export const EXTRA_HOURS_STATUS_BADGES: Record<ExtraHoursStatus, { color: string; label: string }> =
-    {
-        Pending: { color: "orange", label: "Pending" },
-        Approved: { color: "green", label: "Approved" },
-        Rejected: { color: "red", label: "Rejected" },
-        Withdrawn: { color: "gray", label: "Withdrawn" },
-        Cancelled: { color: "gray", label: "Cancelled" },
-    };
-
 // Req 83: Advisor submits an extra-hours request.
 export function requestExtraHours(input: ExtraHoursInput): Promise<{ request: ExtraHoursRequest }> {
     return apiRequest("/extra-hours", {

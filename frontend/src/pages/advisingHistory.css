@@ -16,11 +16,9 @@
 }
 .advising-history-page .history-table th {
     background: var(--mantine-color-gray-0);
-    color: var(--mantine-color-gray-6);
-    font-size: 11px;
+    color: var(--mantine-color-gray-7);
+    font-size: var(--mantine-font-size-xxs);
     font-weight: 600;
-    letter-spacing: 0.6px;
-    text-transform: uppercase;
     white-space: nowrap;
 }
 .advising-history-page .history-table td {

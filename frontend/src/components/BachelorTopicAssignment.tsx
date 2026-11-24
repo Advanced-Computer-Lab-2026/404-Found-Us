@@ -6,11 +6,16 @@ import {
     removeBachelorTopic,
     type StudentTopic,
 } from "../api/bachelorTopics.ts";
+import { showSuccess } from "../utils/feedback.ts";
 
 type TopicAssignmentProps = {
     studentId: string;
     termId?: string;
     showEmpty?: boolean;
+    /** Says the supervisor is not the advisor. Not for students who have no advisor. */
+    advisorNote?: boolean;
+    /** Leaves out the card, for a place that already is one. */
+    bare?: boolean;
     onChanged?: () => void;
 };
 
@@ -22,6 +27,8 @@ function TopicAssignment({
     studentId,
     termId,
     showEmpty = false,
+    advisorNote = true,
+    bare = false,
     onChanged,
 }: TopicAssignmentProps) {
     const [data, setData] = useState<StudentTopic | null>(null),
@@ -56,6 +63,7 @@ function TopicAssignment({
         try {
             if (remove) await removeBachelorTopic(studentId, data.termId);
             else await assignBachelorTopic(studentId, selected!);
+            showSuccess(remove ? "Topic removed" : "Topic assigned");
             setAttempt((a) => a + 1);
             onChanged?.();
         } catch (e) {
@@ -66,87 +74,94 @@ function TopicAssignment({
     }
     if (!showEmpty && !data?.assignment && !data?.projectCourseId) return null;
     const topic = data?.assignment?.topic;
-    return (
-        <Paper withBorder radius="lg" p="lg">
-            <Stack gap="sm">
-                <Group justify="space-between">
-                    <Text fw={600}>Bachelor topic & supervisor</Text>
-                    {topic && <Badge variant="light">Assigned</Badge>}
-                </Group>
-                {error && (
-                    <Alert color="red">
-                        {error}
-                        <Button variant="subtle" size="xs" onClick={() => setAttempt((a) => a + 1)}>
-                            Retry
-                        </Button>
-                    </Alert>
-                )}
-                {topic ? (
-                    <>
-                        <Text fw={600}>{topic.title}</Text>
-                        <Text size="sm">
-                            Supervisor: {topic.supervisor?.fullName ?? "Unavailable"}
-                        </Text>
-                        {topic.description && (
-                            <Text size="sm" c="dimmed">
-                                {topic.description}
-                            </Text>
-                        )}
-                    </>
-                ) : (
-                    <Text size="sm" c="dimmed">
-                        {data?.projectCourseId
-                            ? "No topic assigned yet."
-                            : "Choose a bachelor project first. Normal-student schedules activate after approval and settlement."}
+    const content = (
+        <Stack gap="sm">
+            <Group justify="space-between">
+                <Text fw={600}>Bachelor topic & supervisor</Text>
+                {topic && <Badge variant="light">Assigned</Badge>}
+            </Group>
+            {error && (
+                <Alert color="red">
+                    {error}
+                    <Button variant="subtle" size="xs" onClick={() => setAttempt((a) => a + 1)}>
+                        Retry
+                    </Button>
+                </Alert>
+            )}
+            {topic ? (
+                <>
+                    <Text fw={600}>{topic.title}</Text>
+                    <Text size="sm">
+                        Supervisor: {topic.supervisor?.fullName ?? "Unavailable"}
                     </Text>
-                )}
+                    {topic.description && (
+                        <Text size="sm" c="dimmed">
+                            {topic.description}
+                        </Text>
+                    )}
+                </>
+            ) : (
+                <Text size="sm" c="dimmed">
+                    {data?.projectCourseId
+                        ? "No topic assigned yet."
+                        : "Choose a bachelor project first. Normal-student schedules activate after approval and settlement."}
+                </Text>
+            )}
+            {advisorNote && (
                 <Text size="xs" c="dimmed">
                     The topic supervisor is separate from the student's academic advisor.
                 </Text>
-                {data?.canAssign && data.projectCourseId && (
-                    <>
-                        <Select
-                            label="Topic"
-                            placeholder="Choose an available topic"
-                            value={selected}
-                            onChange={setSelected}
-                            searchable
-                            disabled={busy}
-                            data={data.topics.map((t) => ({
-                                value: t._id,
-                                label: `${t.title} · ${t.supervisor?.fullName ?? "Unavailable"} · ${Math.max(0, t.capacity - t.assignedCount)} ${t.capacity - t.assignedCount === 1 ? "place" : "places"} left`,
-                                disabled:
-                                    (!t.supervisor?.isActive || t.assignedCount >= t.capacity) &&
-                                    t._id !== topic?._id,
-                            }))}
-                        />
-                        <Group>
+            )}
+            {data?.canAssign && data.projectCourseId && (
+                <>
+                    <Select
+                        label="Topic"
+                        placeholder="Choose an available topic"
+                        value={selected}
+                        onChange={setSelected}
+                        searchable
+                        disabled={busy}
+                        data={data.topics.map((t) => ({
+                            value: t._id,
+                            label: `${t.title} · ${t.supervisor?.fullName ?? "Unavailable"} · ${Math.max(0, t.capacity - t.assignedCount)} ${t.capacity - t.assignedCount === 1 ? "place" : "places"} left`,
+                            disabled:
+                                (!t.supervisor?.isActive || t.assignedCount >= t.capacity) &&
+                                t._id !== topic?._id,
+                        }))}
+                    />
+                    <Group>
+                        <Button
+                            onClick={() => void save()}
+                            loading={busy}
+                            disabled={!selected || selected === topic?._id}
+                        >
+                            Assign topic
+                        </Button>
+                        {topic && (
                             <Button
-                                onClick={() => void save()}
-                                loading={busy}
-                                disabled={!selected || selected === topic?._id}
+                                variant="subtle"
+                                color="red"
+                                disabled={busy}
+                                onClick={() => void save(true)}
                             >
-                                Assign topic
+                                Remove assignment
                             </Button>
-                            {topic && (
-                                <Button
-                                    variant="subtle"
-                                    color="red"
-                                    disabled={busy}
-                                    onClick={() => void save(true)}
-                                >
-                                    Remove assignment
-                                </Button>
-                            )}
-                        </Group>
-                        {data.topics.length === 0 && (
-                            <Text size="sm" c="dimmed">
-                                No active topics have been created for this project and term.
-                            </Text>
                         )}
-                    </>
-                )}
-            </Stack>
+                    </Group>
+                    {data.topics.length === 0 && (
+                        <Text size="sm" c="dimmed">
+                            No active topics have been created for this project and term.
+                        </Text>
+                    )}
+                </>
+            )}
+        </Stack>
+    );
+    return bare ? (
+        content
+    ) : (
+        <Paper withBorder p="lg">
+            {content}
         </Paper>
     );
 }

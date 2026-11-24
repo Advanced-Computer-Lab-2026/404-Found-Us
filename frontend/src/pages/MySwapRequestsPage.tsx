@@ -1,43 +1,19 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Center,
-    Group,
-    Loader,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { ApiError } from "../api/client.ts";
 import {
     getMySwapRequests,
     type MySwapRequest,
     withdrawScheduleSwapRequest,
 } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
-
-const STATUS_COLORS: Record<MySwapRequest["status"], string> = {
-    Open: "blue",
-    Completed: "green",
-    Withdrawn: "gray",
-    Expired: "orange",
-};
-
-function errorMessage(error: unknown): string {
-    return error instanceof ApiError ? error.message : "Something went wrong";
-}
-
-function formatDate(value: string | null): string {
-    if (!value) return "—";
-    const date = new Date(value);
-    return Number.isNaN(date.getTime()) ? "—" : date.toLocaleString();
-}
+import { showSuccess } from "../utils/feedback.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { Paged } from "../components/ui/Paged.tsx";
 
 function SwapRequestCard({
     request,
@@ -49,21 +25,24 @@ function SwapRequestCard({
     onWithdraw: () => void;
 }) {
     return (
-        <Paper radius="xl" p={24} withBorder>
+        <Paper p={24} withBorder>
             <Stack gap={16}>
                 <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
                     <Box>
-                        <Text fz={18} fw={700}>
+                        <Text fz="lg" fw={700}>
                             {request.term?.name ?? "Schedule swap"}
                             {request.term?.academicYear ? ` · ${request.term.academicYear}` : ""}
                         </Text>
-                        <Text fz={13} c="dimmed" mt={4}>
-                            Submitted {formatDate(request.createdAt)}
+                        <Text fz="xs" c="dimmed" mt={4}>
+                            Submitted {formatDateTime(request.createdAt)}
                         </Text>
+                        {request.updatedAt !== request.createdAt && (
+                            <Text fz="xs" c="dimmed" mt={2}>
+                                Last updated {formatDateTime(request.updatedAt)}
+                            </Text>
+                        )}
                     </Box>
-                    <Badge color={STATUS_COLORS[request.status]} variant="light" size="lg">
-                        {request.status}
-                    </Badge>
+                    <StatusBadge status={request.status} size="lg" />
                 </Group>
 
                 <Group gap={8} wrap="wrap">
@@ -81,7 +60,7 @@ function SwapRequestCard({
                 </Group>
 
                 <Box>
-                    <Text fz={14} fw={600} mb={8}>
+                    <Text fz="sm" fw={600} mb={8}>
                         Requested destination groups
                     </Text>
                     {request.desiredGroups.length > 0 ? (
@@ -93,15 +72,15 @@ function SwapRequestCard({
                             ))}
                         </Group>
                     ) : (
-                        <Text fz={13} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             No destination groups recorded.
                         </Text>
                     )}
                 </Box>
 
                 {request.completedAt && (
-                    <Text fz={13} c="dimmed">
-                        Completed {formatDate(request.completedAt)}
+                    <Text fz="xs" c="dimmed">
+                        Completed {formatDateTime(request.completedAt)}
                     </Text>
                 )}
 
@@ -122,14 +101,13 @@ function SwapRequestCard({
     );
 }
 
-export function MySwapRequestsPage() {
+export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } = {}) {
     const { user } = useAuth();
     const [requests, setRequests] = useState<MySwapRequest[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedRequest, setSelectedRequest] = useState<MySwapRequest | null>(null);
     const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
     const [withdrawError, setWithdrawError] = useState<string | null>(null);
-    const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
     useEffect(() => {
         if (user?.role !== "Normal Student") return;
@@ -154,7 +132,6 @@ export function MySwapRequestsPage() {
         const request = selectedRequest;
         setWithdrawingId(request.id);
         setWithdrawError(null);
-        setSuccessMessage(null);
 
         try {
             const result = await withdrawScheduleSwapRequest(request.id);
@@ -172,7 +149,7 @@ export function MySwapRequestsPage() {
                       )
                     : current,
             );
-            setSuccessMessage(result.message);
+            showSuccess("Swap request withdrawn", result.message);
             setSelectedRequest(null);
 
             try {
@@ -191,30 +168,29 @@ export function MySwapRequestsPage() {
     }
 
     if (user?.role !== "Normal Student") {
-        return <Alert color="red">Only normal students can view their swap requests.</Alert>;
+        return <NoAccess text="Only normal students can view their swap requests." />;
     }
 
     return (
         <Stack gap={24} style={{ flex: 1 }}>
-            <AppHeader
-                title="My swap requests"
-                subtitle="Track the status of your whole-schedule swap requests"
-            />
+            {!embedded && (
+                <AppHeader
+                    title="My swap requests"
+                    subtitle="Track the status of your whole-schedule swap requests"
+                />
+            )}
 
-            {successMessage && <Alert color="green">{successMessage}</Alert>}
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
             {!requests && !error && (
-                <Center py={40}>
-                    <Loader color="brand" />
-                </Center>
+                <LoadingState variant="list" />
             )}
 
             {requests && requests.length === 0 && (
-                <Paper radius="xl" p={32} withBorder>
+                <Paper p={32} withBorder>
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>You have no swap requests</Text>
-                        <Text fz={14} c="dimmed">
+                        <Text fz="sm" c="dimmed">
                             Requests you submit and any completed swaps will appear here.
                         </Text>
                         <Group>
@@ -236,20 +212,26 @@ export function MySwapRequestsPage() {
 
             {requests && requests.length > 0 && (
                 <Stack gap={16}>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         {requests.length} {requests.length === 1 ? "request" : "requests"}
                     </Text>
-                    {requests.map((request) => (
-                        <SwapRequestCard
-                            key={request.id}
-                            request={request}
-                            withdrawing={withdrawingId === request.id}
-                            onWithdraw={() => {
-                                setWithdrawError(null);
-                                setSelectedRequest(request);
-                            }}
-                        />
-                    ))}
+                    <Paged items={requests} noun="request">
+                        {(shown) => (
+                            <Stack gap={16}>
+                                {shown.map((request) => (
+                                    <SwapRequestCard
+                                        key={request.id}
+                                        request={request}
+                                        withdrawing={withdrawingId === request.id}
+                                        onWithdraw={() => {
+                                            setWithdrawError(null);
+                                            setSelectedRequest(request);
+                                        }}
+                                    />
+                                ))}
+                            </Stack>
+                        )}
+                    </Paged>
                 </Stack>
             )}
 
@@ -272,7 +254,7 @@ export function MySwapRequestsPage() {
                 {selectedRequest && (
                     <Stack gap={18}>
                         {withdrawError && <Alert color="red">{withdrawError}</Alert>}
-                        <Text fz={14}>
+                        <Text fz="sm">
                             This will close your request to move from Group{" "}
                             {selectedRequest.originalGroup} to one of the selected destination
                             groups. You cannot undo this action.

@@ -5,13 +5,14 @@ import {
     Badge,
     Box,
     Button,
-    Center,
     Flex,
-    Loader,
     Paper,
     Stack,
     Tabs,
     Text,
+    ActionIcon,
+    Tooltip,
+    Group,
 } from "@mantine/core";
 import { IconArrowsLeftRight, IconCalendarOff, IconLock } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
@@ -34,28 +35,20 @@ import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
 import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
 import { SlotChangePanel } from "./SlotChangePanel.tsx";
 import { meetingKey } from "./meetingKey.ts";
-import { StudentTimetable } from "./StudentTimetable.tsx";
+import type { ScheduleCardState } from "./schedule/ScheduleCard.tsx";
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate, formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
+import { NextClassCard } from "./schedule/NextClassCard.tsx";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
 
 const TABS = ["schedule", "courses", "requests", "preferences"] as const;
 type TabValue = (typeof TABS)[number];
 
 function isTab(value: string | null): value is TabValue {
     return (TABS as readonly string[]).includes(value ?? "");
-}
-
-function formatDeadline(value: string): string {
-    return new Date(value).toLocaleString(undefined, {
-        weekday: "short",
-        day: "numeric",
-        month: "short",
-        hour: "2-digit",
-        minute: "2-digit",
-    });
 }
 
 function daysLeft(value: string): number {
@@ -106,7 +99,7 @@ function ProgressSteps({ step }: { step: number }) {
                             }}
                         />
                         <Text
-                            fz={13}
+                            fz="xs"
                             fw={number === step ? 700 : 400}
                             c={reached ? undefined : "dimmed"}
                         >
@@ -262,11 +255,7 @@ export function AdvisingStudentSchedule() {
     }
 
     if (!scheduleLoaded) {
-        return (
-            <Center py={40}>
-                <Loader color="brand" />
-            </Center>
-        );
+        return <LoadingState variant="schedule" />;
     }
 
     if (scheduleError) return <Alert color="red">{scheduleError}</Alert>;
@@ -292,71 +281,115 @@ export function AdvisingStudentSchedule() {
         subtitle = reviewClosed
             ? "The review period has ended. Your advisor will process your schedule."
             : deadline && remaining !== null && remaining >= 0
-              ? `Review it before ${formatDeadline(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
+              ? `Review it before ${formatDateTime(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
               : "Check your classes. You can ask for a different slot before the deadline.";
     } else if (preferences?.isOpen && deadline) {
-        subtitle = `You can send scheduling preferences until ${formatDeadline(deadline)}.`;
+        subtitle = `You can send scheduling preferences until ${formatDateTime(deadline)}.`;
     } else {
         subtitle = "You'll see it here once your advisor marks it ready for review.";
     }
 
-    const useSlotGrid = Boolean(schedule) && !schedule?.bachelorProjects?.length;
+    // Req 40: what each class on the timetable offers. In pick mode the class itself
+    // is the button; otherwise a small control asks for a different slot.
+    function slotChangeCardState(meeting: ScheduleMeeting): ScheduleCardState {
+        const pending = pendingKeys.has(meetingKey(meeting));
+        const note = pending ? { text: "Change pending", color: "orange.8" } : undefined;
+        if (!canRespond) return { note };
+
+        const session = SCHEDULE_SESSION_STYLES[meeting.sessionType].label;
+        if (picking) {
+            if (pending) return { note, dimmed: true };
+            const selected = picked !== null && meetingKey(picked) === meetingKey(meeting);
+            return {
+                onClick: () => setPicked(meeting),
+                ariaLabel: `Change ${meeting.courseCode} ${session}, ${meeting.day} ${meeting.startTime}`,
+                ariaPressed: selected,
+                selected,
+            };
+        }
+        return {
+            note,
+            action: pending ? undefined : (
+                <Tooltip label="Ask for a different slot" withArrow>
+                    <ActionIcon
+                        size={22}
+                        variant="subtle"
+                        color="gray"
+                        className="print-hidden"
+                        aria-label={`Request a different slot for ${meeting.courseCode} ${session}`}
+                        onClick={() => openSlotChange(meeting)}
+                    >
+                        <IconArrowsLeftRight size={13} />
+                    </ActionIcon>
+                </Tooltip>
+            ),
+        };
+    }
 
     return (
-        <Stack gap={24}>
-            <Paper radius="xl" p={28} className="print-hidden">
-                <Stack gap={22}>
-                    <Flex justify="space-between" align="center" gap={20} wrap="wrap">
-                        <Box>
-                            <Text fz={22} fw={600}>
-                                {title}
-                            </Text>
-                            <Text fz={15} c="dimmed" mt={4}>
-                                {subtitle}
-                            </Text>
-                        </Box>
+        <Stack gap={16}>
+            {phase === "processed" && schedule && !schedule.projectOnly ? (
+                // Every step is done, so the next class takes the progress card's place.
+                <NextClassCard
+                    schedule={schedule}
+                    aside={
+                        <StatusBadge status="Processed" label="Your schedule is final" size="lg" />
+                    }
+                />
+            ) : (
+                <Paper px={20} py={10} className="print-hidden">
+                    <Stack gap={10}>
+                        <Flex justify="space-between" align="center" gap={20} wrap="wrap">
+                            <Group gap={12} align="baseline" flex={1}>
+                                <Text fz="md" fw={600}>
+                                    {title}
+                                </Text>
+                                <Text fz="sm" c="dimmed">
+                                    {subtitle}
+                                </Text>
+                            </Group>
 
-                        {canRespond && (
-                            <Button
-                                size="md"
-                                leftSection={<IconArrowsLeftRight size={16} />}
-                                onClick={() => openSlotChange(null)}
-                            >
-                                Request slot change
-                            </Button>
+                            {canRespond && (
+                                <Button
+                                    leftSection={<IconArrowsLeftRight size={16} />}
+                                    onClick={() => openSlotChange(null)}
+                                >
+                                    Request slot change
+                                </Button>
+                            )}
+                        </Flex>
+
+                        <ProgressSteps step={step} />
+
+                        {reviewClosed && deadline && (
+                            <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
+                                Slot-change requests closed on {formatDateTime(deadline)}.
+                            </Alert>
                         )}
-                    </Flex>
 
-                    <ProgressSteps step={step} />
-
-                    {reviewClosed && deadline && (
-                        <Alert color="gray" variant="light" icon={<IconLock size={18} />}>
-                            Slot-change requests closed on {formatDeadline(deadline)}.
-                        </Alert>
-                    )}
-
-                    {(schedule?.revisionComments?.length ?? 0) > 0 && phase !== "processed" && (
-                        <Box>
-                            <Text fz={13} fw={600} c="dimmed" mb={6}>
-                                Your earlier comments
-                            </Text>
-                            <Stack gap={6}>
-                                {schedule!.revisionComments.map((item) => (
-                                    <Text key={`${item.createdAt}-${item.body}`} fz={14}>
-                                        “{item.body}”{" "}
-                                        <Text component="span" fz={12} c="dimmed">
-                                            · {new Date(item.createdAt).toLocaleDateString()}
+                        {(schedule?.revisionComments?.length ?? 0) > 0 && phase !== "processed" && (
+                            <Box>
+                                <Text fz="xs" fw={600} c="dimmed" mb={6}>
+                                    Your earlier comments
+                                </Text>
+                                <Stack gap={6}>
+                                    {schedule!.revisionComments.map((item) => (
+                                        <Text key={`${item.createdAt}-${item.body}`} fz="sm">
+                                            “{item.body}”{" "}
+                                            <Text component="span" fz="xs" c="dimmed">
+                                                · {formatDate(item.createdAt)}
+                                            </Text>
                                         </Text>
-                                    </Text>
-                                ))}
-                            </Stack>
-                        </Box>
-                    )}
-                </Stack>
-            </Paper>
+                                    ))}
+                                </Stack>
+                            </Box>
+                        )}
+                    </Stack>
+                </Paper>
+            )}
 
             <Tabs value={tab} onChange={selectTab} variant="pills" radius="xl" keepMounted={false}>
-                <Tabs.List className="print-hidden" mb={20}>
+                <Tabs.List className="print-hidden" mb={12}>
                     <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
                     <Tabs.Tab value="courses">Courses</Tabs.Tab>
                     <Tabs.Tab
@@ -411,11 +444,11 @@ export function AdvisingStudentSchedule() {
                                     p="12px 18px"
                                     bg="brand.6"
                                     c="white"
-                                    style={{ borderRadius: 18 }}
+                                    style={{ borderRadius: 16 }}
                                 >
                                     <Flex align="center" gap={10}>
                                         <IconArrowsLeftRight size={18} />
-                                        <Text fz={15} fw={600}>
+                                        <Text fz="sm" fw={600}>
                                             Click the lecture, tutorial or lab you want to change
                                         </Text>
                                     </Flex>
@@ -436,22 +469,17 @@ export function AdvisingStudentSchedule() {
                                 direction={{ base: "column", lg: "row" }}
                             >
                                 <Box id="printable-schedule" style={{ flex: 1, minWidth: 0 }}>
-                                    {useSlotGrid ? (
-                                        <StudentTimetable
+                                    <Paper px={20} py={14}>
+                                        <WeeklyScheduleCalendar
                                             schedule={schedule}
-                                            pendingKeys={pendingKeys}
-                                            onRequestChange={
-                                                canRespond ? openSlotChange : undefined
+                                            headerActions={
+                                                picking ? undefined : (
+                                                    <ScheduleExportActions schedule={schedule} />
+                                                )
                                             }
-                                            picking={picking && canRespond}
-                                            selectedKey={picked ? meetingKey(picked) : null}
-                                            onSelect={setPicked}
+                                            cardState={slotChangeCardState}
                                         />
-                                    ) : (
-                                        <Paper radius="xl" p={24}>
-                                            <WeeklyScheduleCalendar schedule={schedule} />
-                                        </Paper>
-                                    )}
+                                    </Paper>
                                 </Box>
 
                                 {picking && canRespond && (
@@ -459,7 +487,7 @@ export function AdvisingStudentSchedule() {
                                         <SlotChangePanel
                                             meeting={picked}
                                             deadlineLabel={
-                                                deadline ? formatDeadline(deadline) : null
+                                                deadline ? formatDateTime(deadline) : null
                                             }
                                             onSent={(meeting) => {
                                                 setPicking(false);
@@ -474,21 +502,13 @@ export function AdvisingStudentSchedule() {
                                     </Box>
                                 )}
                             </Flex>
-
-                            {courses && !picking && (
-                                <ScheduleExportActions
-                                    schedule={schedule}
-                                    courses={courses.courses}
-                                    totalCreditHours={courses.totalRegisteredCreditHours}
-                                />
-                            )}
                         </Stack>
                     ) : (
-                        <Paper radius="xl" p={40}>
+                        <Paper p={40}>
                             <Stack align="center" gap={10}>
                                 <IconCalendarOff size={30} color="var(--mantine-color-gray-5)" />
                                 <Text fw={600}>Your schedule isn't available yet</Text>
-                                <Text fz={14} c="dimmed" ta="center" maw={440}>
+                                <Text fz="sm" c="dimmed" ta="center" maw={440}>
                                     {unavailable ??
                                         "Your advisor is working on it. Meanwhile, make sure your preferences are up to date."}
                                 </Text>
@@ -517,7 +537,7 @@ export function AdvisingStudentSchedule() {
                             />
                         ) : (
                             !coursesError && (
-                                <Paper radius="xl" p={32}>
+                                <Paper p={32}>
                                     <Text c="dimmed">No registered courses yet.</Text>
                                 </Paper>
                             )
@@ -559,11 +579,39 @@ export function AdvisingStudentSchedule() {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="preferences">
-                    <Stack gap={20}>
-                        <UnmetPreferencesAlert items={unmetPreferences} />
-                        <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
-                    </Stack>
-                </Tabs.Panel>
+    {preferences !== null && !preferences.isOpen ? (
+        <Paper px={22} py={16}>
+            <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
+                <Text fz={17} fw={600}>
+                    Scheduling preferences
+                </Text>
+                <Badge color="gray" variant="light" size="lg" radius="xl">
+                    {deadline ? `Closed ${formatDateTime(deadline)}` : "Closed"}
+                </Badge>
+            </Flex>
+            <Stack
+                align="center"
+                gap={4}
+                py={28}
+                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+            >
+                <IconLock size={24} color="var(--mantine-color-gray-6)" />
+                <Text fw={600}>The deadline has passed</Text>
+                <Text fz="sm" c="dimmed" ta="center">
+                    {deadline
+                        ? `Scheduling preferences closed on ${formatDateTime(deadline)}. `
+                        : ""}
+                    You can no longer make changes.
+                </Text>
+            </Stack>
+        </Paper>
+    ) : (
+        <Stack gap={20}>
+            <UnmetPreferencesAlert items={unmetPreferences} />
+            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
+        </Stack>
+    )}
+</Tabs.Panel>
             </Tabs>
         </Stack>
     );

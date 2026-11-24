@@ -1,21 +1,11 @@
 import { useState } from "react";
-import {
-    Alert,
-    Badge,
-    Button,
-    Checkbox,
-    Group,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-    Title,
-} from "@mantine/core";
+import { Alert, Badge, Button, Checkbox, Group, Stack, Text } from "@mantine/core";
 import {
     requestExtraHours,
     type ExtraHoursOptions,
     type DraftExtraHoursRequest,
 } from "../api/extraHours.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 export function BachelorAccompanyingCourses({
     studentId,
     termId,
@@ -74,20 +64,15 @@ export function BachelorAccompanyingCourses({
           }))
         : (options?.courses ?? []);
     return (
-        <Stack gap="lg">
-            <div>
-                <Text size="xs" fw={700} c="dimmed" tt="uppercase" mb={8}>
-                    Bachelor-project semester
-                </Text>
-                <Title order={3}>Choose accompanying courses</Title>
-                <Text size="sm" c="dimmed" mt={6}>
-                    Select up to two core courses and two humanities, then submit one request here.
-                    All accompanying hours require approval and settlement.
-                </Text>
-            </div>
+        <div className="course-fill">
+            <Text fz="xs" c="dimmed">
+                Select up to two core courses and two humanities, then submit one request here. All
+                accompanying hours require approval and settlement.
+            </Text>
             {request && (
                 <Alert
-                    color={request.activated ? "green" : "blue"}
+                    py={8}
+                    color={request.activated ? "green" : "brand"}
                     title={
                         request.activated
                             ? "Courses active in this schedule"
@@ -102,97 +87,105 @@ export function BachelorAccompanyingCourses({
                 </Alert>
             )}
             {(error || actionError) && <Alert color="red">{actionError ?? error}</Alert>}
-            {loading && !request ? (
-                <Loader size="sm" />
-            ) : (
-                (["core", "humanities"] as const).map((category) => {
-                    const courses = shown.filter((c) => c.category === category);
-                    const count = request
-                        ? courses.length
-                        : selected.filter((c) => c.category === category).length;
-                    return (
-                        <Stack gap="sm" key={category}>
-                            <Group justify="space-between">
-                                <Text fw={600}>
-                                    {category === "core" ? "Core courses" : "Humanities"}
-                                </Text>
-                                <Badge variant="light" tt="none">
-                                    {count} / 2 {request ? "requested" : "chosen"}
-                                </Badge>
-                            </Group>
-                            {category === "humanities" && (
-                                <Text size="xs" c="dimmed">
-                                    German, Seminar, Introduction to Management and Project
-                                    Management.
-                                </Text>
-                            )}
-                            {courses.map((c) => {
-                                const checked = request ? true : ids.includes(c._id);
-                                const disabled =
-                                    readOnly ||
-                                    Boolean(request) ||
-                                    saving ||
-                                    submitted ||
-                                    Boolean(error) ||
-                                    (!checked &&
-                                        (count >= 2 ||
-                                            (options?.selectedHours ?? 0) + hours + c.creditHours >
-                                                34));
-                                return (
-                                    <Paper
-                                        withBorder
-                                        radius="md"
-                                        p="md"
-                                        key={c._id}
-                                        bg={checked ? "brand.0" : undefined}
-                                    >
-                                        <Group justify="space-between" wrap="nowrap">
-                                            <Checkbox
-                                                checked={checked}
-                                                disabled={disabled}
-                                                onChange={() =>
-                                                    setIds((current) =>
-                                                        checked
-                                                            ? current.filter((id) => id !== c._id)
-                                                            : [...current, c._id],
-                                                    )
-                                                }
-                                                label={
-                                                    <Stack gap={3}>
-                                                        <Text size="sm" fw={600}>
-                                                            {c.courseCode}
-                                                        </Text>
-                                                        <Text size="sm">{c.courseName}</Text>
-                                                    </Stack>
-                                                }
-                                            />
-                                            <Stack gap={4} align="flex-end">
-                                                <Text size="sm" fw={600}>
-                                                    {c.creditHours} h
-                                                </Text>
-                                                <Text size="xs" c="dimmed">
+            <div
+                className="course-list course-fill"
+                role="region"
+                aria-label="Accompanying courses"
+                tabIndex={0}
+            >
+                {loading && !request ? (
+                    <LoadingState variant="list" rows={3} />
+                ) : (
+                    <div className="accompanying-groups">
+                        {(["core", "humanities"] as const).map((category) => {
+                            const courses = shown.filter((c) => c.category === category);
+                            const count = request
+                                ? courses.length
+                                : selected.filter((c) => c.category === category).length;
+                            return (
+                                <Stack gap={4} key={category}>
+                                    <Group justify="space-between" px={10}>
+                                        <Text fw={600} fz="sm">
+                                            {category === "core" ? "Core courses" : "Humanities"}
+                                        </Text>
+                                        <Badge variant="light">
+                                            {count} / 2 {request ? "requested" : "chosen"}
+                                        </Badge>
+                                    </Group>
+                                    {category === "humanities" && (
+                                        <Text fz="xs" c="dimmed" px={10}>
+                                            German, Seminar, Introduction to Management and Project
+                                            Management.
+                                        </Text>
+                                    )}
+                                    {courses.map((c) => {
+                                        const checked = request ? true : ids.includes(c._id);
+                                        const disabled =
+                                            readOnly ||
+                                            Boolean(request) ||
+                                            saving ||
+                                            submitted ||
+                                            Boolean(error) ||
+                                            (!checked &&
+                                                (count >= 2 ||
+                                                    (options?.selectedHours ?? 0) +
+                                                        hours +
+                                                        c.creditHours >
+                                                        34));
+                                        return (
+                                            <div
+                                                key={c._id}
+                                                className="accompanying-course"
+                                                data-checked={checked || undefined}
+                                            >
+                                                <Checkbox
+                                                    checked={checked}
+                                                    disabled={disabled}
+                                                    onChange={() =>
+                                                        setIds((current) =>
+                                                            checked
+                                                                ? current.filter(
+                                                                      (id) => id !== c._id,
+                                                                  )
+                                                                : [...current, c._id],
+                                                        )
+                                                    }
+                                                    label={
+                                                        <>
+                                                            <Text span fz="sm" fw={600}>
+                                                                {c.courseCode}
+                                                            </Text>
+                                                            <Text fz="xs">{c.courseName}</Text>
+                                                        </>
+                                                    }
+                                                />
+                                                <Text fz="xs" c="dimmed" ta="right">
+                                                    <Text span fz="sm" fw={600} c="gray.9">
+                                                        {c.creditHours} h
+                                                    </Text>
+                                                    <br />
                                                     {request
                                                         ? request.activated
                                                             ? "Active"
                                                             : "Requested"
                                                         : c.status}
                                                 </Text>
-                                            </Stack>
-                                        </Group>
-                                    </Paper>
-                                );
-                            })}
-                            {!courses.length && (
-                                <Text size="sm" c="dimmed">
-                                    {request
-                                        ? "No courses in this category were requested."
-                                        : "No eligible courses in this category are currently available."}
-                                </Text>
-                            )}
-                        </Stack>
-                    );
-                })
-            )}
+                                            </div>
+                                        );
+                                    })}
+                                    {!courses.length && (
+                                        <Text fz="sm" c="dimmed" px={10}>
+                                            {request
+                                                ? "No courses in this category were requested."
+                                                : "No eligible courses in this category are currently available."}
+                                        </Text>
+                                    )}
+                                </Stack>
+                            );
+                        })}
+                    </div>
+                )}
+            </div>
             {request?.courses.some((c) => !c.category) && (
                 <Alert color="orange">
                     Some older request courses have no category information. Refresh after the
@@ -200,18 +193,18 @@ export function BachelorAccompanyingCourses({
                 </Alert>
             )}
             {!request && !readOnly && (
-                <Paper bg="gray.0" p="md" radius="md">
-                    <Stack gap="sm">
-                        <Group justify="space-between">
-                            <Text fw={600}>
-                                {selected.length} / 4 courses chosen · {hours} chargeable hours
+                <div className="course-summary-foot">
+                    <Group justify="space-between" gap={12}>
+                        <div>
+                            <Text fw={600} fz="sm">
+                                {selected.length} / 4 courses chosen · {hours} chargeable hours ·
+                                EGP {cost.toLocaleString()}
                             </Text>
-                            <Text fw={700}>EGP {cost.toLocaleString()}</Text>
-                        </Group>
-                        <Text size="xs" c="dimmed">
-                            Submitting requests approval. It does not charge the student or activate
-                            the courses.
-                        </Text>
+                            <Text fz="xs" c="dimmed">
+                                Submitting requests approval. It does not charge the student or
+                                activate the courses.
+                            </Text>
+                        </div>
                         <Button
                             onClick={() => void submit()}
                             loading={saving}
@@ -223,13 +216,11 @@ export function BachelorAccompanyingCourses({
                                 submitted
                             }
                         >
-                            {submitted
-                                ? "Request submitted"
-                                : "Submit accompanying courses for approval"}
+                            {submitted ? "Request submitted" : "Submit for approval"}
                         </Button>
-                    </Stack>
-                </Paper>
+                    </Group>
+                </div>
             )}
-        </Stack>
+        </div>
     );
 }

@@ -8,37 +8,42 @@ import {
     getAdvisingSchedule,
     type AdvisingSchedule,
 } from "../api/advisingSchedules.ts";
+import { useAuth } from "../context/AuthContext.tsx";
 
 interface ActionState {
     studentId: string;
     termId: string;
-    schedule: AdvisingSchedule | null;
+    schedule: Pick<AdvisingSchedule, "status"> | null;
 }
 
+/** Opens a student's schedule: starts a draft, continues it, or shows the finished one. */
 export function AdvisingScheduleAction({
     studentId,
-    returnTo,
+    known,
+    inList = false,
 }: {
     studentId: string;
-    returnTo?: string;
+    /** What a list already loaded; without it the button asks for itself. */
+    known?: Pick<ActionState, "termId" | "schedule">;
+    /** A smaller, lighter button for a table row. */
+    inList?: boolean;
 }) {
     const navigate = useNavigate();
-    const returnQuery =
-    returnTo === "/schedule"
-        ? `&returnTo=${encodeURIComponent(returnTo)}`
-        : "";
-    const [state, setState] = useState<ActionState | null>(null);
-    const [loading, setLoading] = useState(true);
+    const { user } = useAuth();
+    const [loaded, setLoaded] = useState<ActionState | null>(null);
+    const isKnown = known !== undefined;
+    const [loading, setLoading] = useState(!isKnown);
     const [creating, setCreating] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
 
     useEffect(() => {
+        if (isKnown) return;
         let cancelled = false;
 
         async function load() {
             setLoading(true);
-            setState(null);
+            setLoaded(null);
             setError(null);
 
             try {
@@ -51,7 +56,7 @@ export function AdvisingScheduleAction({
                 const schedule = await getAdvisingSchedule(studentId, term._id);
 
                 if (!cancelled) {
-                    setState({
+                    setLoaded({
                         studentId,
                         termId: term._id,
                         schedule,
@@ -71,8 +76,9 @@ export function AdvisingScheduleAction({
         return () => {
             cancelled = true;
         };
-    }, [studentId, attempt]);
+    }, [studentId, attempt, isKnown]);
 
+    const state: ActionState | null = known ? { studentId, ...known } : loaded;
     const ready = state?.studentId === studentId;
 
     async function handleOpen() {
@@ -86,19 +92,24 @@ export function AdvisingScheduleAction({
                 await createAdvisingDraft(studentId, state.termId);
                 navigate(
                     `/advising-students/${encodeURIComponent(studentId)}` +
-                        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}${returnQuery}`,
+                        `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
                 );
                 return;
             }
 
             if (state.schedule.status !== "draft") {
-                navigate(`/schedule?student=${encodeURIComponent(studentId)}`);
+                const id = encodeURIComponent(studentId);
+                navigate(
+                    user?.role === "Advisor"
+                        ? `/advising-students/${id}/schedule`
+                        : `/schedule?student=${id}`,
+                );
                 return;
             }
 
             navigate(
                 `/advising-students/${encodeURIComponent(studentId)}` +
-                    `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}${returnQuery}`,
+                    `/advising-schedule/courses?termId=${encodeURIComponent(state.termId)}`,
             );
         } catch (err) {
             setError(err instanceof Error ? err.message : "Unable to open schedule.");
@@ -110,18 +121,17 @@ export function AdvisingScheduleAction({
     const label = !ready
         ? "Schedule"
         : !state.schedule
-          ? "Create Draft"
+          ? "Create draft"
           : state.schedule.status === "draft"
-            ? "Continue Draft"
-            : "View Schedule";
+            ? "Continue draft"
+            : "View schedule";
 
     return (
-        <Stack gap={8} align="flex-end" maw="100%">
+        <Stack gap={8} align={inList ? "center" : "flex-end"} maw="100%">
             <Button
-                variant="filled"
-                color="brand"
-                radius="md"
-                leftSection={<IconCalendarEvent size={18} />}
+                variant={inList ? "light" : "filled"}
+                size={inList ? "xs" : "sm"}
+                leftSection={inList ? undefined : <IconCalendarEvent size={18} />}
                 loading={loading || creating}
                 disabled={!ready}
                 onClick={() => void handleOpen()}

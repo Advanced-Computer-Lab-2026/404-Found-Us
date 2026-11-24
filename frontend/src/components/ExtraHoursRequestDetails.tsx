@@ -16,7 +16,6 @@ import {
     Checkbox,
 } from "@mantine/core";
 import {
-    EXTRA_HOURS_STATUS_BADGES,
     decideExtraHoursRequest,
     reverseExtraHoursRequest,
     getExtraHoursRequestById,
@@ -26,17 +25,12 @@ import {
 import "../pages/extraHoursRequests.css";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
+import { formatDate } from "../utils/format.ts";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const date = (value?: string) =>
-    value
-        ? new Date(value).toLocaleDateString(undefined, {
-              day: "numeric",
-              month: "short",
-              year: "numeric",
-          })
-        : "Not decided";
+const date = formatDate;
 const name = (person: ExtraHoursPerson | string) =>
     typeof person === "string" ? "Unavailable" : person.fullName;
 
@@ -145,7 +139,6 @@ export function ExtraHoursRequestDetails({
         }
     }
 
-    const badge = request ? EXTRA_HOURS_STATUS_BADGES[request.status] : null;
     const term = request && typeof request.term !== "string" ? request.term : null;
     return (
         <Modal
@@ -153,8 +146,6 @@ export function ExtraHoursRequestDetails({
             onClose={onClose}
             title="Extra-hours request"
             size={1040}
-            radius={24}
-            centered
             classNames={{
                 content: "extra-hours-details",
                 header: "extra-hours-details-header",
@@ -183,26 +174,24 @@ export function ExtraHoursRequestDetails({
                         Try again
                     </Button>
                 </Alert>
-            ) : request && badge ? (
+            ) : request ? (
                 <Stack gap={22}>
                     {success && (
                         <Alert color="green" role="status">
                             {success}
                         </Alert>
                     )}
-                    <Paper radius="lg" p={22} bg="brand.0">
+                    <Paper p={22} bg="brand.0">
                         <Group justify="space-between" gap="md" mb={20}>
                             <Box>
-                                <Text size="xs" c="dimmed" fw={600} tt="uppercase" mb={5}>
+                                <Text fz="xxs" c="dimmed" fw={600} tt="uppercase" mb={5}>
                                     Student
                                 </Text>
-                                <Text fw={600} fz={22}>
+                                <Text fw={600} fz="lg">
                                     {name(request.student)}
                                 </Text>
                             </Box>
-                            <Badge color={badge.color} variant="white" tt="none" size="lg">
-                                {badge.label}
-                            </Badge>
+                            <StatusBadge status={request.status} size="lg" />
                         </Group>
                         <div className="extra-hours-details-meta">
                             <Field
@@ -233,7 +222,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Extra hours requested
                                     </Text>
-                                    <Text fw={700} fz={26} c="brand.7">
+                                    <Text fw={700} fz="xxl" c="brand.7">
                                         +{request.totalHours}
                                         <Text component="span" size="sm" fw={400}>
                                             {" "}
@@ -245,7 +234,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Standard allowance
                                     </Text>
-                                    <Text fw={600} fz={26}>
+                                    <Text fw={600} fz="xxl">
                                         {request.eligibilityChecks.allowance}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
@@ -257,7 +246,7 @@ export function ExtraHoursRequestDetails({
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Proposed total
                                     </Text>
-                                    <Text fw={600} fz={26}>
+                                    <Text fw={600} fz="xxl">
                                         {request.eligibilityChecks.totalAfterRequest}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
@@ -266,7 +255,7 @@ export function ExtraHoursRequestDetails({
                                     </Text>
                                 </Paper>
                             </div>
-                            <Paper withBorder radius="lg" p={20}>
+                            <Box>
                                 <Text fw={600} mb={5}>
                                     Courses & cost breakdown
                                 </Text>
@@ -278,9 +267,9 @@ export function ExtraHoursRequestDetails({
                                         <Table.Thead>
                                             <Table.Tr>
                                                 <Table.Th>Course</Table.Th>
-                                                <Table.Th ta="right">Course h</Table.Th>
-                                                <Table.Th ta="right">Extra h</Table.Th>
-                                                <Table.Th ta="right">Cost</Table.Th>
+                                                <Table.Th>Course h</Table.Th>
+                                                <Table.Th>Extra h</Table.Th>
+                                                <Table.Th>Cost</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
@@ -317,15 +306,15 @@ export function ExtraHoursRequestDetails({
                                                                     : "New"}
                                                             </Badge>
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             {course?.creditHours ?? "—"}
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             <Text fw={600} size="sm">
                                                                 {line.hours}
                                                             </Text>
                                                         </Table.Td>
-                                                        <Table.Td ta="right">
+                                                        <Table.Td>
                                                             <Text
                                                                 fw={600}
                                                                 size="sm"
@@ -352,12 +341,12 @@ export function ExtraHoursRequestDetails({
                                     <Text fw={500} size="sm">
                                         Total requested cost
                                     </Text>
-                                    <Text fw={700} fz={22} c="brand.7">
+                                    <Text fw={700} fz="lg" c="brand.7">
                                         {money(request.totalCost)}
                                     </Text>
                                 </Group>
-                            </Paper>
-                            <Paper withBorder radius="lg" p={20}>
+                            </Box>
+                            <Paper withBorder p={20}>
                                 <Group justify="space-between" mb={16}>
                                     <Text fw={600}>Eligibility</Text>
                                     <Badge
@@ -378,7 +367,7 @@ export function ExtraHoursRequestDetails({
                             </Paper>
                         </Stack>
                         <Stack gap={18}>
-                            <Paper withBorder radius="lg" p={20}>
+                            <Paper withBorder p={20}>
                                 <Text fw={600} mb={8}>
                                     Coordinator decision
                                 </Text>
@@ -460,7 +449,7 @@ export function ExtraHoursRequestDetails({
                                     </Stack>
                                 )}
                             </Paper>
-                            <Paper radius="lg" p={20} bg="gray.0">
+                            <Paper p={20} bg="gray.0">
                                 <Text fw={600} size="sm" mb={16}>
                                     Settlement
                                 </Text>
@@ -474,7 +463,7 @@ export function ExtraHoursRequestDetails({
                                         value={request.settlementStatus?.trim() || "Not started"}
                                     />
                                     {request.reversal?.reversedAt ? (
-                                        <Alert color="blue" title={request.reversal.kind}>
+                                        <Alert color="brand" title={request.reversal.kind}>
                                             {money(request.reversal.amountCents / 100)} ·{" "}
                                             {date(request.reversal.reversedAt)}
                                             <Text size="sm">{request.reversal.reason}</Text>
@@ -531,7 +520,7 @@ export function ExtraHoursRequestDetails({
                                     )}
                                 </Stack>
                             </Paper>
-                            <Paper radius="lg" p={20} bg="gray.0">
+                            <Paper p={20} bg="gray.0">
                                 <Text fw={600} size="sm" mb={16}>
                                     Status and decision history
                                 </Text>

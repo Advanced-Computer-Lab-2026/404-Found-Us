@@ -1,15 +1,13 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import {
     ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
-    Center,
-    Flex,
     Group,
-    Loader,
     Modal,
+    MultiSelect,
     NumberInput,
     Select,
     Stack,
@@ -17,7 +15,7 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconEdit, IconPlus, IconSearch, IconTrash, IconUpload } from "@tabler/icons-react";
+import { IconEdit, IconPlus, IconTrash, IconUpload } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createCourse,
@@ -32,8 +30,14 @@ import {
     type OfferingSeason,
     type ImportError,
 } from "../api/courses.ts";
-import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { DataTable, type DataColumn } from "../components/ui/DataTable.tsx";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+import { showSuccess } from "../utils/feedback.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "core", label: "Core" },
@@ -64,30 +68,35 @@ function emptyForm(): CourseInput {
     };
 }
 
-function errorMessage(err: unknown, fallback: string): string {
-    return err instanceof ApiError ? err.message : fallback;
-}
+const DEFAULT_FILTERS = { search: "", faculty: "", type: "", season: "" };
 
 export function CourseCataloguePage() {
     const { user } = useAuth();
     const isAdmin = user?.role === "Administrator";
 
-    const [courses, setCourses] = useState<Course[] | null>(null);
-    const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
-
-    // Filter states
-    const [search, setSearch] = useState("");
-    const [facultyFilter, setFacultyFilter] = useState<string | null>(null);
-    const [typeFilter, setTypeFilter] = useState<string | null>(null);
-    const [seasonFilter, setSeasonFilter] = useState<string | null>(null);
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
+        useFilterParams(DEFAULT_FILTERS);
+    const {
+        data: courses,
+        error: loadError,
+        reload,
+    } = useLoad(
+        () =>
+            listCourses({
+                search: applied.search || undefined,
+                faculty: applied.faculty || undefined,
+                courseType: applied.type || undefined,
+                offeringSeason: applied.season || undefined,
+            }),
+        appliedKey,
+        { fallback: "Failed to load courses." },
+    );
 
     // Modal & Form state
     const [opened, setOpened] = useState(false);
     const [editingCourse, setEditingCourse] = useState<Course | null>(null);
     const [formData, setFormData] = useState<CourseInput>(emptyForm);
-    const [prereqInput, setPrereqInput] = useState("");
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
 
@@ -101,26 +110,6 @@ export function CourseCataloguePage() {
     const [importErrors, setImportErrors] = useState<ImportError[] | null>(null);
     const [importModalOpen, setImportModalOpen] = useState(false);
 
-    function fetchCourses() {
-        setLoading(true);
-        return listCourses({
-            search: search || undefined,
-            faculty: facultyFilter || undefined,
-            courseType: typeFilter || undefined,
-            offeringSeason: seasonFilter || undefined,
-        })
-            .then((res) => {
-                setCourses(res);
-                setError(null);
-            })
-            .catch((err) => setError(errorMessage(err, "Failed to load courses")))
-            .finally(() => setLoading(false));
-    }
-
-    useEffect(() => {
-        void fetchCourses();
-    }, [search, facultyFilter, typeFilter, seasonFilter]);
-
     function updateHours(
         field: "lectureHours" | "tutorialHours" | "labHours",
         value: number | string,
@@ -131,10 +120,11 @@ export function CourseCataloguePage() {
                 ...prev,
                 [field]: sanitized,
             };
-            if (next.courseType !== "project") next.creditHours =
-                (Number(next.lectureHours) || 0) +
-                (Number(next.tutorialHours) || 0) +
-                (Number(next.labHours) || 0);
+            if (next.courseType !== "project")
+                next.creditHours =
+                    (Number(next.lectureHours) || 0) +
+                    (Number(next.tutorialHours) || 0) +
+                    (Number(next.labHours) || 0);
             return next;
         });
     }
@@ -143,7 +133,6 @@ export function CourseCataloguePage() {
         setFormError(null);
         setEditingCourse(null);
         setFormData(emptyForm());
-        setPrereqInput("");
         setOpened(true);
     }
 
@@ -154,8 +143,12 @@ export function CourseCataloguePage() {
         const tut = course.tutorialHours ?? 0;
         const lab = course.labHours ?? 0;
         const sum = lec + tut + lab;
-        const initialLecture = course.courseType !== "project" && sum === 0 && course.creditHours > 0 ? course.creditHours : lec;
-        const totalCredits = course.courseType === "project" ? course.creditHours : initialLecture + tut + lab;
+        const initialLecture =
+            course.courseType !== "project" && sum === 0 && course.creditHours > 0
+                ? course.creditHours
+                : lec;
+        const totalCredits =
+            course.courseType === "project" ? course.creditHours : initialLecture + tut + lab;
 
         setFormData({
             courseCode: course.courseCode,
@@ -170,7 +163,6 @@ export function CourseCataloguePage() {
             offeringSeason: course.offeringSeason,
             prerequisites: [...course.prerequisites],
         });
-        setPrereqInput(course.prerequisites.join(", "));
         setOpened(true);
     }
 
@@ -183,15 +175,13 @@ export function CourseCataloguePage() {
         setSaving(true);
         setFormError(null);
 
-        const prerequisites = prereqInput
-            .split(",")
-            .map((s) => s.trim())
-            .filter((s) => s.length > 0);
-
         const lectureHours = Math.max(0, Number(formData.lectureHours) || 0);
         const tutorialHours = Math.max(0, Number(formData.tutorialHours) || 0);
         const labHours = Math.max(0, Number(formData.labHours) || 0);
-        const creditHours = formData.courseType === "project" ? formData.creditHours : lectureHours + tutorialHours + labHours;
+        const creditHours =
+            formData.courseType === "project"
+                ? formData.creditHours
+                : lectureHours + tutorialHours + labHours;
 
         const payload: CourseInput = {
             ...formData,
@@ -199,19 +189,19 @@ export function CourseCataloguePage() {
             tutorialHours,
             labHours,
             creditHours,
-            prerequisites,
+            prerequisites: [...new Set(formData.prerequisites)],
         };
 
         try {
             if (editingCourse) {
                 await updateCourse(editingCourse._id, payload);
-                setSuccess(`Course ${payload.courseCode} updated successfully.`);
+                showSuccess("Course updated", `${payload.courseCode} was saved.`);
             } else {
                 await createCourse(payload);
-                setSuccess(`Course ${payload.courseCode} created successfully.`);
+                showSuccess("Course created", `${payload.courseCode} is in the catalogue.`);
             }
             setOpened(false);
-            void fetchCourses();
+            reload();
         } catch (err) {
             setFormError(errorMessage(err, "Failed to save course."));
         } finally {
@@ -224,10 +214,10 @@ export function CourseCataloguePage() {
         setDeleting(true);
         try {
             await deleteCourse(courseToDelete._id);
-            setSuccess(`Course ${courseToDelete.courseCode} deleted successfully.`);
+            showSuccess("Course deleted", `${courseToDelete.courseCode} was removed.`);
             setDeleteModalOpen(false);
             setCourseToDelete(null);
-            void fetchCourses();
+            reload();
         } catch (err) {
             setError(errorMessage(err, "Failed to delete course."));
         } finally {
@@ -243,11 +233,12 @@ export function CourseCataloguePage() {
         setImportErrors(null);
         try {
             const result = await importCourses(file);
-            setSuccess(
-                `Import complete: ${result.summary.created} created, ${result.summary.updated} updated.`,
+            showSuccess(
+                "Import complete",
+                `${result.summary.created} created, ${result.summary.updated} updated.`,
             );
             setImportModalOpen(false);
-            void fetchCourses();
+            reload();
         } catch (err) {
             if (err instanceof ImportApiError && Array.isArray(err.details)) {
                 setImportErrors(err.details as ImportError[]);
@@ -262,17 +253,34 @@ export function CourseCataloguePage() {
         }
     }
 
-    const typeBadgeColor: Record<CourseType, string> = {
-        core: "blue",
-        elective: "cyan",
-        huma: "grape",
-        project: "orange",
+    const actionsColumn: DataColumn<Course> = {
+        key: "actions",
+        header: "Actions",
+        render: (course) => (
+            <Group gap={4} wrap="nowrap">
+                <ActionIcon
+                    variant="subtle"
+                    onClick={() => openEditModal(course)}
+                    aria-label={`Edit ${course.courseCode}`}
+                >
+                    <IconEdit size={16} />
+                </ActionIcon>
+                <ActionIcon
+                    variant="subtle"
+                    color="red"
+                    onClick={() => openDeleteModal(course)}
+                    aria-label={`Delete ${course.courseCode}`}
+                >
+                    <IconTrash size={16} />
+                </ActionIcon>
+            </Group>
+        ),
     };
 
     return (
         <Stack gap={24}>
             <AppHeader
-                title="Course Catalogue"
+                title="Course catalogue"
                 subtitle="Baseline course registry and curriculum catalogue"
             />
 
@@ -282,162 +290,137 @@ export function CourseCataloguePage() {
                 </Alert>
             )}
 
-            {success && (
-                <Alert color="green" withCloseButton onClose={() => setSuccess(null)}>
-                    {success}
-                </Alert>
-            )}
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Course code or name"
+                filterCount={filterCount}
+                active={active}
+                onClear={clear}
+                actions={
+                    isAdmin && (
+                        <>
+                            <Button
+                                size="xs"
+                                variant="default"
+                                leftSection={<IconUpload size={16} />}
+                                onClick={() => setImportModalOpen(true)}
+                            >
+                                Import CSV
+                            </Button>
+                            <Button
+                                size="xs"
+                                leftSection={<IconPlus size={16} />}
+                                onClick={openAddModal}
+                            >
+                                Add course
+                            </Button>
+                        </>
+                    )
+                }
+            >
+                <Select
+                    label="Faculty"
+                    placeholder="All faculties"
+                    clearable
+                    data={["MET", "DMET", "General"]}
+                    value={filters.faculty || null}
+                    onChange={(faculty) => setFilters({ faculty })}
+                />
+                <Select
+                    label="Course type"
+                    placeholder="All types"
+                    clearable
+                    data={COURSE_TYPES}
+                    value={filters.type || null}
+                    onChange={(type) => setFilters({ type })}
+                />
+                <Select
+                    label="Season"
+                    placeholder="All seasons"
+                    clearable
+                    data={OFFERING_SEASONS}
+                    value={filters.season || null}
+                    onChange={(season) => setFilters({ season })}
+                />
+            </FilterBar>
 
-            {/* Controls Bar */}
-            <Flex justify="space-between" align="center" wrap="wrap" gap={12}>
-                <Group gap={12} wrap="wrap">
-                    <TextInput
-                        placeholder="Search by code or title..."
-                        leftSection={<IconSearch size={16} />}
-                        value={search}
-                        onChange={(e) => setSearch(e.currentTarget.value)}
-                        w={260}
-                    />
-                    <Select
-                        placeholder="Faculty"
-                        clearable
-                        data={["MET", "DMET", "General"]}
-                        value={facultyFilter}
-                        onChange={setFacultyFilter}
-                        w={140}
-                    />
-                    <Select
-                        placeholder="Course Type"
-                        clearable
-                        data={COURSE_TYPES}
-                        value={typeFilter}
-                        onChange={setTypeFilter}
-                        w={160}
-                    />
-                    <Select
-                        placeholder="Season"
-                        clearable
-                        data={OFFERING_SEASONS}
-                        value={seasonFilter}
-                        onChange={setSeasonFilter}
-                        w={140}
-                    />
-                </Group>
-
-                {isAdmin && (
-                    <Group gap={12}>
-                        <Button
-                            variant="outline"
-                            leftSection={<IconUpload size={16} />}
-                            onClick={() => setImportModalOpen(true)}
-                        >
-                            Import CSV
-                        </Button>
-                        <Button leftSection={<IconPlus size={16} />} onClick={openAddModal}>
-                            Add Course
-                        </Button>
-                    </Group>
-                )}
-            </Flex>
-
-            {/* Courses Table */}
-            <Box bg="white" p={20} style={{ borderRadius: 16 }}>
-                {loading && !courses ? (
-                    <Center py={48}>
-                        <Loader />
-                    </Center>
-                ) : courses && courses.length > 0 ? (
-                    <Table verticalSpacing="sm" highlightOnHover>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Code</Table.Th>
-                                <Table.Th>Title</Table.Th>
-                                <Table.Th>Credits</Table.Th>
-                                <Table.Th>Type</Table.Th>
-                                <Table.Th>Faculty</Table.Th>
-                                <Table.Th>Semester</Table.Th>
-                                <Table.Th>Season</Table.Th>
-                                <Table.Th>Prerequisites</Table.Th>
-                                {isAdmin && (
-                                    <Table.Th style={{ textAlign: "right" }}>Actions</Table.Th>
-                                )}
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {courses.map((course) => (
-                                <Table.Tr key={course._id}>
-                                    <Table.Td fw={600}>{course.courseCode}</Table.Td>
-                                    <Table.Td>{course.courseName}</Table.Td>
-                                    <Table.Td>
-                                        <Group gap={6} wrap="nowrap">
-                                            <Text fw={600} fz="sm">
-                                                {course.creditHours}
-                                            </Text>
-                                            <Text c="dimmed" fz="xs">
-                                                ({course.lectureHours ?? 0}L ·{" "}
-                                                {course.tutorialHours ?? 0}T ·{" "}
-                                                {course.labHours ?? 0}Lab)
-                                            </Text>
-                                        </Group>
-                                    </Table.Td>
-                                    <Table.Td>
-                                        <Badge
-                                            color={typeBadgeColor[course.courseType]}
-                                            variant="light"
-                                        >
-                                            {course.courseType}
-                                        </Badge>
-                                    </Table.Td>
-                                    <Table.Td>{course.faculty}</Table.Td>
-                                    <Table.Td>Sem {course.recommendedSemester}</Table.Td>
-                                    <Table.Td>{course.offeringSeason}</Table.Td>
-                                    <Table.Td>
-                                        {course.prerequisites.length > 0 ? (
-                                            <Group gap={4}>
-                                                {course.prerequisites.map((prereq) => (
-                                                    <Badge key={prereq} size="xs" variant="outline">
-                                                        {prereq}
-                                                    </Badge>
-                                                ))}
-                                            </Group>
-                                        ) : (
-                                            <Text c="dimmed" fz="xs">
-                                                None
-                                            </Text>
-                                        )}
-                                    </Table.Td>
-                                    {isAdmin && (
-                                        <Table.Td style={{ textAlign: "right" }}>
-                                            <Group gap={8} justify="flex-end">
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    color="blue"
-                                                    onClick={() => openEditModal(course)}
-                                                    title="Edit course"
-                                                >
-                                                    <IconEdit size={16} />
-                                                </ActionIcon>
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    color="red"
-                                                    onClick={() => openDeleteModal(course)}
-                                                    title="Delete course"
-                                                >
-                                                    <IconTrash size={16} />
-                                                </ActionIcon>
-                                            </Group>
-                                        </Table.Td>
-                                    )}
-                                </Table.Tr>
-                            ))}
-                        </Table.Tbody>
-                    </Table>
-                ) : (
-                    <Center py={48}>
-                        <Text c="dimmed">No courses found matching criteria.</Text>
-                    </Center>
-                )}
-            </Box>
+            <DataTable<Course>
+                rows={courses}
+                rowKey={(course) => course._id}
+                error={loadError}
+                onRetry={reload}
+                noun="course"
+                pageSize={10}
+                resetKey={appliedKey}
+                minWidth={980}
+                empty={
+                    active
+                        ? {
+                              title: "No courses match these filters",
+                              text: "Clear a filter to see more.",
+                          }
+                        : { title: "No courses yet", text: "Add a course or import a CSV file." }
+                }
+                columns={[
+                    {
+                        key: "code",
+                        header: "Code",
+                        nowrap: true,
+                        render: (course) => (
+                            <Text fz="sm" fw={600}>
+                                {course.courseCode}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "name",
+                        header: "Name",
+                        align: "left",
+                        render: (course) => course.courseName,
+                    },
+                    {
+                        key: "credits",
+                        header: "Credit hours",
+                        nowrap: true,
+                        render: (course) => (
+                            <Group gap={6} wrap="nowrap">
+                                <Text fw={600} fz="sm">
+                                    {course.creditHours}
+                                </Text>
+                                <Text c="dimmed" fz="xs">
+                                    ({course.lectureHours ?? 0}L · {course.tutorialHours ?? 0}T ·{" "}
+                                    {course.labHours ?? 0}Lab)
+                                </Text>
+                            </Group>
+                        ),
+                    },
+                    {
+                        key: "type",
+                        header: "Type",
+                        render: (course) => (
+                            <Badge variant="light" color="gray">
+                                {COURSE_TYPES.find((type) => type.value === course.courseType)
+                                    ?.label ?? course.courseType}
+                            </Badge>
+                        ),
+                    },
+                    { key: "faculty", header: "Faculty", render: (course) => course.faculty },
+                    {
+                        key: "semester",
+                        header: "Semester",
+                        nowrap: true,
+                        render: (course) => `Sem ${course.recommendedSemester}`,
+                    },
+                    { key: "season", header: "Season", render: (course) => course.offeringSeason },
+                    {
+                        key: "prerequisites",
+                        header: "Prerequisites",
+                        render: (course) => course.prerequisites.join(", ") || "None",
+                    },
+                    ...(isAdmin ? [actionsColumn] : []),
+                ]}
+            />
 
             {/* CSV Import Modal */}
             <Modal
@@ -446,7 +429,7 @@ export function CourseCataloguePage() {
                     setImportModalOpen(false);
                     setImportErrors(null);
                 }}
-                title="Import Courses from CSV"
+                title="Import courses from CSV"
             >
                 <Stack gap={16}>
                     <Text size="sm" c="dimmed">
@@ -456,29 +439,33 @@ export function CourseCataloguePage() {
                     </Text>
 
                     {importErrors && (
-                        <Alert color="red" title="Import Validation Errors">
+                        <Alert color="red" title="Import validation errors">
                             <Text size="xs">
                                 The following errors were found. Please fix the file and try again:
                             </Text>
-                            <Box mt={8} style={{ maxHeight: 300, overflowY: "auto" }}>
-                                <Table striped withTableBorder>
-                                    <Table.Thead>
-                                        <Table.Tr>
-                                            <Table.Th>Row</Table.Th>
-                                            <Table.Th>Field</Table.Th>
-                                            <Table.Th>Error</Table.Th>
-                                        </Table.Tr>
-                                    </Table.Thead>
-                                    <Table.Tbody>
-                                        {importErrors.map((err, idx) => (
-                                            <Table.Tr key={idx}>
-                                                <Table.Td>{err.row}</Table.Td>
-                                                <Table.Td>{err.field}</Table.Td>
-                                                <Table.Td>{err.message}</Table.Td>
-                                            </Table.Tr>
-                                        ))}
-                                    </Table.Tbody>
-                                </Table>
+                            <Box mt={8}>
+                                <Paged items={importErrors} noun="error">
+                                    {(shown) => (
+                                        <Table striped>
+                                            <Table.Thead>
+                                                <Table.Tr>
+                                                    <Table.Th>Row</Table.Th>
+                                                    <Table.Th>Field</Table.Th>
+                                                    <Table.Th>Error</Table.Th>
+                                                </Table.Tr>
+                                            </Table.Thead>
+                                            <Table.Tbody>
+                                                {shown.map((err, idx) => (
+                                                    <Table.Tr key={idx}>
+                                                        <Table.Td>{err.row}</Table.Td>
+                                                        <Table.Td>{err.field}</Table.Td>
+                                                        <Table.Td>{err.message}</Table.Td>
+                                                    </Table.Tr>
+                                                ))}
+                                            </Table.Tbody>
+                                        </Table>
+                                    )}
+                                </Paged>
                             </Box>
                         </Alert>
                     )}
@@ -496,10 +483,10 @@ export function CourseCataloguePage() {
                             htmlFor="csv-upload"
                             loading={importLoading}
                             variant="light"
-                            color="blue"
+                            color="brand"
                             size="md"
                         >
-                            {importLoading ? "Importing..." : "Select CSV File"}
+                            {importLoading ? "Importing..." : "Select CSV file"}
                         </Button>
                     </Group>
 
@@ -556,15 +543,33 @@ export function CourseCataloguePage() {
                             <Text fz="sm" fw={600}>
                                 Credit Hours Breakdown
                             </Text>
-                            <Badge color="blue" variant="light" size="lg">
+                            <Badge color="brand" variant="light" size="lg">
                                 Total: {formData.creditHours}{" "}
                                 {formData.creditHours === 1 ? "Credit Hour" : "Credit Hours"}
                             </Badge>
                         </Group>
-                        {formData.courseType === "project" && <Stack gap="xs" mb="md">
-                            <NumberInput required label="Project credit hours" min={1} max={34} value={formData.creditHours} onChange={v=>setFormData({...formData,creditHours:typeof v==="number"?v:0})}/>
-                            <Text size="sm" c="dimmed">Project credits are independent of weekly teaching hours. After a Bachelor Project course is saved, the coordinator creates its topics and assigns supervising advisors.</Text>
-                        </Stack>}
+                        {formData.courseType === "project" && (
+                            <Stack gap="xs" mb="md">
+                                <NumberInput
+                                    required
+                                    label="Project credit hours"
+                                    min={1}
+                                    max={34}
+                                    value={formData.creditHours}
+                                    onChange={(v) =>
+                                        setFormData({
+                                            ...formData,
+                                            creditHours: typeof v === "number" ? v : 0,
+                                        })
+                                    }
+                                />
+                                <Text size="sm" c="dimmed">
+                                    Project credits are independent of weekly teaching hours. After
+                                    a Bachelor Project course is saved, the coordinator creates its
+                                    topics and assigns supervising advisors.
+                                </Text>
+                            </Stack>
+                        )}
                         <Group grow>
                             <NumberInput
                                 label="Lecture Hours"
@@ -606,7 +611,9 @@ export function CourseCataloguePage() {
                                 setFormData({
                                     ...formData,
                                     courseType: (val as CourseType) || "core",
-                                    ...(val === "project" ? {lectureHours:0,tutorialHours:0,labHours:0} : {}),
+                                    ...(val === "project"
+                                        ? { lectureHours: 0, tutorialHours: 0, labHours: 0 }
+                                        : {}),
                                 })
                             }
                         />
@@ -646,12 +653,27 @@ export function CourseCataloguePage() {
                         />
                     </Group>
 
-                    <TextInput
+                    <MultiSelect
                         label="Prerequisites"
-                        description="Comma-separated course codes, e.g. CSEN 501, CSEN 502"
-                        placeholder="CSEN 501, CSEN 502"
-                        value={prereqInput}
-                        onChange={(e) => setPrereqInput(e.currentTarget.value)}
+                        description="Search the catalogue and select valid prerequisite courses"
+                        placeholder="Search course codes"
+                        data={(courses ?? [])
+                            .filter((course) => course.courseCode !== formData.courseCode)
+                            .map((course) => ({
+                                value: course.courseCode,
+                                label: `${course.courseCode} — ${course.courseName}`,
+                            }))}
+                        value={formData.prerequisites}
+                        onChange={(values) =>
+                            setFormData((current) => ({
+                                ...current,
+                                prerequisites: [...new Set(values)],
+                            }))
+                        }
+                        searchable
+                        clearable
+                        hidePickedOptions
+                        nothingFoundMessage="No catalogue courses found"
                     />
 
                     <Group justify="flex-end" pt={16}>
@@ -669,7 +691,7 @@ export function CourseCataloguePage() {
             <Modal
                 opened={deleteModalOpen}
                 onClose={() => setDeleteModalOpen(false)}
-                title="Confirm Course Deletion"
+                title="Delete this course?"
             >
                 <Stack gap={16}>
                     <Text>

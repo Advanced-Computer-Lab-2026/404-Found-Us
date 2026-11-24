@@ -69,6 +69,24 @@ const HOURS_PER_SLOT = 2;
 
 const DAYS: SlotDay[] = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
 const ELIGIBLE_MAJORS = ["MET", "DMET"] as const;
+const ROOM_OPTIONS: string[] = [
+    ...Array.from({ length: 18 }, (_, index) => `H${index + 1}`),
+    ...["A", "B", "C", "D"].flatMap((building) =>
+        Array.from({ length: 7 }, (_, buildingNumber) =>
+            [1, 2, 3].flatMap((floor) =>
+                Array.from(
+                    { length: 15 },
+                    (_, roomNumber) =>
+                        `${building}${buildingNumber + 1}.${floor}${String(roomNumber + 1).padStart(2, "0")}`,
+                ),
+            ),
+        ).flat(),
+    ),
+    ...Array.from({ length: 7 }, (_, buildingNumber) =>
+        Array.from({ length: 15 }, (_, roomNumber) => `C${buildingNumber + 1}.T${roomNumber + 1}`),
+    ).flat(),
+];
+const ROOM_SELECT_OPTIONS = ROOM_OPTIONS.map((room) => ({ value: room, label: room }));
 
 function isEligibleMajor(major: string): boolean {
     return major === "MET" || major === "DMET";
@@ -93,6 +111,22 @@ function createSlot(
         maxCapacity: 30,
         assignedCount: 0,
     };
+}
+
+function orderSlotsByGroup(slots: FormSlot[]): FormSlot[] {
+    const typeOrder: Record<SlotType, number> = { Lecture: 0, Tutorial: 1, Lab: 2 };
+
+    return [...slots].sort((first, second) => {
+        const groupDifference = first.lectureGroupNumber - second.lectureGroupNumber;
+        if (groupDifference !== 0) return groupDifference;
+
+        const firstTutorial = first.tutorialNumber ?? 0;
+        const secondTutorial = second.tutorialNumber ?? 0;
+        const tutorialDifference = firstTutorial - secondTutorial;
+        if (tutorialDifference !== 0) return tutorialDifference;
+
+        return typeOrder[first.type] - typeOrder[second.type];
+    });
 }
 
 function getSlotCount(hours: number | null | undefined): number {
@@ -198,26 +232,28 @@ export default function OfferingForm({
         { value: string; label: string }[]
     >([]);
 
-    const [slots, setSlots] = useState<FormSlot[]>(
-        initialData?.slots?.map((slot) => ({
-            id: slot.id,
-            type: slot.type,
-            groupNumber: slot.groupNumber,
-            lectureGroupNumber:
-                slot.lectureGroupNumber ??
-                (slot.tutorialNumber
-                    ? Math.floor((slot.tutorialNumber - 1) / 8) + 1
-                    : Number(slot.groupNumber) || 1),
-            tutorialNumber:
-                slot.tutorialNumber ??
-                (slot.type === "Lecture" ? undefined : Number(slot.groupNumber) || 1),
-            day: slot.day,
-            startTime: slot.startTime,
-            endTime: slot.endTime,
-            room: slot.room,
-            maxCapacity: slot.maxCapacity,
-            assignedCount: slot.assignedCount,
-        })) ?? [],
+    const [slots, setSlots] = useState<FormSlot[]>(() =>
+        orderSlotsByGroup(
+            initialData?.slots?.map((slot) => ({
+                id: slot.id,
+                type: slot.type,
+                groupNumber: slot.groupNumber,
+                lectureGroupNumber:
+                    slot.lectureGroupNumber ??
+                    (slot.tutorialNumber
+                        ? Math.floor((slot.tutorialNumber - 1) / 8) + 1
+                        : Number(slot.groupNumber) || 1),
+                tutorialNumber:
+                    slot.tutorialNumber ??
+                    (slot.type === "Lecture" ? undefined : Number(slot.groupNumber) || 1),
+                day: slot.day,
+                startTime: slot.startTime,
+                endTime: slot.endTime,
+                room: slot.room,
+                maxCapacity: slot.maxCapacity,
+                assignedCount: slot.assignedCount,
+            })) ?? [],
+        ),
     );
 
     const [addSlotModalOpened, setAddSlotModalOpened] = useState(false);
@@ -242,6 +278,13 @@ export default function OfferingForm({
 
                 setCourses(courseData as CourseWithHours[]);
                 setTerms(termData);
+                // A new offering belongs to the active term unless the user chooses otherwise.
+                if (!initialData) {
+                    setTerm(
+                        (currentTerm) =>
+                            currentTerm || termData.find((item) => item.isActive)?._id || "",
+                    );
+                }
 
                 const instructors = instructorData
                     .filter(
@@ -271,7 +314,7 @@ export default function OfferingForm({
         return () => {
             active = false;
         };
-    }, []);
+    }, [initialData]);
 
     const selectedCourse = courses.find((item) => item._id === course);
 
@@ -377,6 +420,19 @@ export default function OfferingForm({
         const tutorialSessionCount = getTutorialSlotCount(selectedCourse);
         const labCount = getSlotCount(selectedCourse.labHours);
         const groupCount = Math.ceil(requestedTutorials / 8);
+        const existingTutorialCount = slots.reduce(
+            (highest, slot) => Math.max(highest, slot.tutorialNumber ?? 0),
+            0,
+        );
+
+        if (requestedTutorials <= existingTutorialCount) {
+            setGroupNumberError(
+                existingTutorialCount === 1
+                    ? "Tutorial 1 already exists. Enter a larger total to generate more tutorials."
+                    : `Tutorials 1–${existingTutorialCount} already exist. Enter a larger total to generate more tutorials.`,
+            );
+            return;
+        }
 
         const totalSlots =
             groupCount * lectureCount + requestedTutorials * (tutorialSessionCount + labCount);
@@ -388,13 +444,20 @@ export default function OfferingForm({
 
         const generatedSlots: FormSlot[] = [];
         for (let groupNumber = 1; groupNumber <= groupCount; groupNumber += 1) {
+            const existingLectures = slots.filter(
+                (slot) => slot.type === "Lecture" && slot.lectureGroupNumber === groupNumber,
+            ).length;
             generatedSlots.push(
-                ...Array.from({ length: lectureCount }, () =>
+                ...Array.from({ length: Math.max(0, lectureCount - existingLectures) }, () =>
                     createSlot("Lecture", String(groupNumber), groupNumber),
                 ),
             );
         }
-        for (let tutorialNumber = 1; tutorialNumber <= requestedTutorials; tutorialNumber += 1) {
+        for (
+            let tutorialNumber = existingTutorialCount + 1;
+            tutorialNumber <= requestedTutorials;
+            tutorialNumber += 1
+        ) {
             const lectureGroupNumber = Math.floor((tutorialNumber - 1) / 8) + 1;
             generatedSlots.push(
                 ...Array.from({ length: tutorialSessionCount }, () =>
@@ -413,7 +476,7 @@ export default function OfferingForm({
 
         setGeneratingSlots(true);
 
-        setSlots(generatedSlots);
+        setSlots((current) => orderSlotsByGroup([...current, ...generatedSlots]));
         setSlotsError(null);
 
         setGeneratingSlots(false);
@@ -621,7 +684,7 @@ export default function OfferingForm({
 
             <Box>
                 <Text fw={600} size="md">
-                    General Information
+                    General information
                 </Text>
                 <Text size="sm" c="dimmed" mt={2}></Text>
             </Box>
@@ -669,7 +732,7 @@ export default function OfferingForm({
                 </Tooltip>
 
                 <Select
-                    label="Academic Term"
+                    label="Academic term"
                     placeholder="Select an academic term"
                     searchable
                     clearable={Boolean(term)}
@@ -688,7 +751,7 @@ export default function OfferingForm({
 
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
                 <MultiSelect
-                    label="Assigned Instructors"
+                    label="Assigned instructors"
                     placeholder={assignedInstructors.length > 0 ? undefined : "Select instructors"}
                     required
                     searchable={assignedInstructors.length === 0}
@@ -804,7 +867,7 @@ export default function OfferingForm({
                             onClick={openAddSlotModal}
                             disabled={isLoading || !!optionsError}
                         >
-                            Generate Structure
+                            Generate Slots
                         </Button>
                     </Group>
                 </Group>
@@ -923,18 +986,31 @@ export default function OfferingForm({
                                 </SimpleGrid>
 
                                 <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                                    <TextInput
+                                    <Select
                                         label="Room"
-                                        placeholder="e.g. H3"
+                                        placeholder="Search for a room"
                                         required
+                                        searchable
+                                        clearable
                                         value={slot.room}
-                                        onChange={(event) => {
+                                        data={
+                                            ROOM_OPTIONS.includes(slot.room) || !slot.room
+                                                ? ROOM_SELECT_OPTIONS
+                                                : [
+                                                      { value: slot.room, label: slot.room },
+                                                      ...ROOM_SELECT_OPTIONS,
+                                                  ]
+                                        }
+                                        onChange={(value) => {
                                             updateSlot(index, {
-                                                room: event.currentTarget.value,
+                                                room: value ?? "",
                                             });
                                             setSlotError(slot.id, "room", null);
                                         }}
                                         disabled={isLoading}
+                                        nothingFoundMessage="No rooms found"
+                                        // Over a thousand rooms: only the open list is in the page.
+                                        comboboxProps={{ keepMounted: false }}
                                         error={slotErrors[slot.id]?.room}
                                     />
 
@@ -1010,14 +1086,14 @@ export default function OfferingForm({
                     loading={isLoading}
                     disabled={loadingOptions || !!optionsError}
                 >
-                    {initialData ? "Save Changes" : "Create Offering"}
+                    {initialData ? "Save Changes" : "Create offering"}
                 </Button>
             </Group>
 
             <Modal
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
-                title="Generate Tutorial Structure"
+                title="Generate tutorial structure"
                 centered
             >
                 <Stack gap="md">

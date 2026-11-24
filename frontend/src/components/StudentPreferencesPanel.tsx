@@ -1,10 +1,12 @@
 import { useEffect, useState } from "react";
 
-import { Alert, Flex, Loader, Paper, Stack, Text } from "@mantine/core";
+import { Alert, Flex, Paper, Stack, Text } from "@mantine/core";
 
 import { IconAlertCircle } from "@tabler/icons-react";
 
 import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
+import { formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 const PREFERENCE_LABELS: Record<string, string> = {
     desiredDaysOff: "Desired days off",
@@ -21,13 +23,6 @@ function valuesOf(preferences: SchedulingPreferences, key: string): string[] {
     const value = (preferences as unknown as Record<string, unknown>)[key];
 
     return Array.isArray(value) ? (value as string[]) : [];
-}
-
-function formatUpdatedAt(value: string): string {
-    return new Date(value).toLocaleString("en-US", {
-        dateStyle: "medium",
-        timeStyle: "short",
-    });
 }
 
 /*
@@ -99,7 +94,6 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
     return (
         <Paper
             bg="white"
-            radius={24}
             p={20}
             withBorder
             style={{
@@ -111,8 +105,8 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 overflowY: "auto",
             }}
         >
-            <Text fz={18} fw={600}>
-                Student Preferences
+            <Text fz="lg" fw={600}>
+                Student preferences
             </Text>
 
             <Flex
@@ -123,22 +117,20 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 wrap="wrap"
                 mt={2}
             >
-                <Text fz={12} c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                     {rankedRows.length > 0 ? "In priority order" : ""}
                 </Text>
 
                 {preferences?.updatedAt && (
-                    <Text fz={11} c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                        Updated {formatUpdatedAt(preferences.updatedAt)}
+                    <Text fz="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        Updated {formatDateTime(preferences.updatedAt)}
                     </Text>
                 )}
             </Flex>
 
             <Stack gap={8} mt={12}>
                 {loading && (
-                    <Flex justify="center" py={24}>
-                        <Loader size="sm" color="brand" />
-                    </Flex>
+                    <LoadingState variant="list" rows={3} />
                 )}
 
                 {error && !loading && (
@@ -152,7 +144,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                 )}
 
                 {!loading && !error && !preferences && (
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         No preferences submitted. You can still create a schedule.
                     </Text>
                 )}
@@ -169,7 +161,7 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
                     ))}
 
                 {!loading && !error && unrankedRows.length > 0 && rankedRows.length > 0 && (
-                    <Text fz={12} c="dimmed" mt={2}>
+                    <Text fz="xs" c="dimmed" mt={2}>
                         Not ranked
                     </Text>
                 )}
@@ -187,16 +179,16 @@ export function StudentPreferencesPanel({ studentId }: { studentId: string }) {
 
                 {!loading && !error && preferences?.notes && (
                     <Stack gap={4} p="12px 14px" bg="gray.0" style={{ borderRadius: 16 }}>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             Note from student
                         </Text>
 
-                        <Text fz={13}>{preferences.notes}</Text>
+                        <Text fz="xs">{preferences.notes}</Text>
                     </Stack>
                 )}
             </Stack>
 
-            <Text fz={12} c="dimmed" mt={12}>
+            <Text fz="xs" c="dimmed" mt={12}>
                     {rankedRows.length > 0 ? "Preferences are optional and never override academic or scheduling rules." : ""}
             </Text>
         </Paper>
@@ -219,7 +211,7 @@ function PreferenceRow({
             p="8px 12px"
             style={{
                 border: "1px solid var(--mantine-color-gray-2)",
-                borderRadius: 14,
+                borderRadius: 12,
             }}
         >
             <Flex
@@ -233,17 +225,17 @@ function PreferenceRow({
                     flexShrink: 0,
                 }}
             >
-                <Text fz={11} fw={600} c="brand">
+                <Text fz="xs" fw={600} c="brand">
                     {rank ?? "–"}
                 </Text>
             </Flex>
 
             <div>
-                <Text fz={13} fw={600} lh={1.3}>
+                <Text fz="xs" fw={600} lh={1.3}>
                     {label}
                 </Text>
 
-                <Text fz={12} c="dimmed" lh={1.3}>
+                <Text fz="xs" c="dimmed" lh={1.3}>
                     {values.join(", ")}
                 </Text>
             </div>

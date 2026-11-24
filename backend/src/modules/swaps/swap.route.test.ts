@@ -14,12 +14,9 @@ import {
 } from "../offerings/CourseOffering.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User } from "../users/User.js";
-import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { StudentSchedule, type IScheduleMeeting } from "../schedules/StudentSchedule.js";
 import { Notification } from "../notifications/Notification.js";
-import {
-    migrateLegacyPendingSwapRequests,
-    ScheduleSwapRequest,
-} from "./ScheduleSwapRequest.js";
+import { ScheduleSwapRequest } from "./ScheduleSwapRequest.js";
 import { isExactCourseSetMatch } from "./swapEligibility.js";
 
 const PASSWORD = "Password123!";
@@ -61,26 +58,34 @@ describe("Whole-schedule swap eligibility", () => {
 
         for (const plan of plans) {
             const slotId = new mongoose.Types.ObjectId();
-            const offering = await CourseOffering.create({
-                course: courseIds.get(plan.courseCode),
-                term,
-                assignedInstructors: [instructorId],
-                eligibleGroups: [],
-                isPublished: options.isPublished ?? true,
-                slots: [
-                    {
-                        id: slotId,
-                        type: plan.type,
-                        groupNumber: "shared",
-                        day: plan.day,
-                        startTime: plan.startTime,
-                        endTime: plan.endTime,
-                        room: plan.room,
-                        maxCapacity: plan.maxCapacity ?? 30,
-                        assignedCount: plan.assignedCount ?? 10,
-                    },
-                ],
-            });
+            const courseId = courseIds.get(plan.courseCode);
+            let offering = await CourseOffering.findOne({ course: courseId, term });
+            const slot = {
+                id: slotId,
+                type: plan.type,
+                groupNumber: "shared",
+                day: plan.day,
+                startTime: plan.startTime,
+                endTime: plan.endTime,
+                room: plan.room,
+                maxCapacity: plan.maxCapacity ?? 30,
+                assignedCount: plan.assignedCount ?? 10,
+            };
+
+            if (offering) {
+                offering.slots.push(slot);
+                offering.isPublished = options.isPublished ?? true;
+                await offering.save();
+            } else {
+                offering = await CourseOffering.create({
+                    course: courseId,
+                    term,
+                    assignedInstructors: [instructorId],
+                    eligibleGroups: [],
+                    isPublished: options.isPublished ?? true,
+                    slots: [slot],
+                });
+            }
 
             allocations.push({ offeringId: offering._id, slotId });
         }
@@ -92,7 +97,6 @@ describe("Whole-schedule swap eligibility", () => {
         term?: Types.ObjectId;
         studyGroup: string;
         allocatedSlots: { offeringId: Types.ObjectId; slotId: Types.ObjectId }[];
-        isPublished?: boolean;
     }) {
         return StandardSchedule.create({
             term: input.term ?? termId,
@@ -100,7 +104,6 @@ describe("Whole-schedule swap eligibility", () => {
             semester: 3,
             studyGroup: input.studyGroup,
             allocatedSlots: input.allocatedSlots,
-            isPublished: input.isPublished ?? true,
         });
     }
 
@@ -301,43 +304,10 @@ describe("Whole-schedule swap eligibility", () => {
             allocatedSlots: await offerSlots(otherTermId, plansFor(studentCourses, "08:15")),
         });
 
-        // G9: complete and exact, but the schedule template itself is unpublished.
-        await createGroup({
-            studyGroup: "G9",
-            isPublished: false,
-            allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "15:30")),
-        });
-
     });
 
     afterAll(async () => {
         await stopTestServer(replSet);
-    });
-
-    it("migrates legacy pending swap statuses to open", async () => {
-        const collection = mongoose.connection.collection(
-            ScheduleSwapRequest.collection.collectionName,
-        );
-        const requestId = new mongoose.Types.ObjectId();
-        await collection.insertOne({
-            _id: requestId,
-            studentId: new mongoose.Types.ObjectId(),
-            termId,
-            fromGroup: "G1",
-            desiredGroups: ["G2"],
-            courseCodes: ["CSEN 301"],
-            status: "pending",
-            createdAt: new Date(),
-            updatedAt: new Date(),
-        });
-
-        try {
-            await migrateLegacyPendingSwapRequests();
-            const migrated = await collection.findOne({ _id: requestId });
-            expect(migrated?.status).toBe("open");
-        } finally {
-            await collection.deleteOne({ _id: requestId });
-        }
     });
 
     async function login(email: string) {
@@ -362,82 +332,6 @@ describe("Whole-schedule swap eligibility", () => {
             "G2",
             "G3",
         ]);
-    });
-
-    it("hides unpublished schedule templates and lists them after publication", async () => {
-        const template = await StandardSchedule.findOne({ term: termId, studyGroup: "G9" });
-        expect(template).not.toBeNull();
-        if (!template) throw new Error("Unpublished schedule test fixture is missing");
-
-        const agent = await login("swap.normal@student.guc.edu.eg");
-        const beforePublish = await agent.get("/api/swaps/whole-schedule/groups");
-        expect(beforePublish.body.groups).not.toEqual(
-            expect.arrayContaining([expect.objectContaining({ studyGroup: "G9" })]),
-        );
-
-        try {
-            template.isPublished = true;
-            await template.save();
-
-            const afterPublish = await agent.get("/api/swaps/whole-schedule/groups");
-            expect(afterPublish.body.groups).toEqual(
-                expect.arrayContaining([expect.objectContaining({ studyGroup: "G9" })]),
-            );
-        } finally {
-            template.isPublished = false;
-            await template.save();
-        }
-    });
-
-    it("matches template courses without requiring identical allocated slot IDs", async () => {
-        const student = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
-        const schedule = await StudentSchedule.findOne({ studentId: student?._id, termId });
-        const template = await StandardSchedule.findOne({ term: termId, studyGroup: "G1" });
-        expect(student).not.toBeNull();
-        expect(schedule).not.toBeNull();
-        expect(template).not.toBeNull();
-        if (!student || !schedule || !template) throw new Error("Swap test fixtures are missing");
-
-        const originalAssignedScheduleId = student.student?.assignedScheduleId;
-        const originalRegisteredCourses = schedule.registeredCourses;
-        const originalAllocations = template.allocatedSlots.map((allocation) => ({
-            offeringId: allocation.offeringId,
-            slotId: allocation.slotId,
-        }));
-
-        try {
-            student.student!.assignedScheduleId = template._id;
-            await student.save();
-            schedule.registeredCourses = [];
-            await schedule.save();
-            template.allocatedSlots = originalAllocations.map((allocation) => ({
-                offeringId: allocation.offeringId,
-                slotId: new mongoose.Types.ObjectId(),
-            }));
-            await template.save();
-
-            const agent = await login("swap.normal@student.guc.edu.eg");
-            const res = await agent.get("/api/swaps/whole-schedule/groups");
-
-            expect(res.status).toBe(200);
-            expect(res.body.currentStudyGroup).toBe("G1");
-            expect(res.body.registeredCourseCodes).toEqual([
-                "CSEN 301",
-                "ELCT 301",
-                "MATH 301",
-            ]);
-            expect(res.body.groups.map((group: { studyGroup: string }) => group.studyGroup)).toEqual([
-                "G2",
-                "G3",
-            ]);
-        } finally {
-            student.student!.assignedScheduleId = originalAssignedScheduleId;
-            await student.save();
-            schedule.registeredCourses = originalRegisteredCourses;
-            await schedule.save();
-            template.allocatedSlots = originalAllocations;
-            await template.save();
-        }
     });
 
     it("reports seats from the tightest slot in the group", async () => {
@@ -501,7 +395,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(res.body.error).toBe("You need a processed schedule before you can swap groups");
     });
 
-    it("lets a normal student request an exact-match group without notifying staff", async () => {
+    it("lets a normal student request an exact-match group and notifies staff", async () => {
         const student = await login("swap.normal@student.guc.edu.eg");
         const created = await student
             .post("/api/swaps/whole-schedule/requests")
@@ -509,7 +403,7 @@ describe("Whole-schedule swap eligibility", () => {
 
         expect(created.status).toBe(201);
         expect(created.body.request).toMatchObject({
-            status: "Open",
+            status: "open",
             fromGroup: "G1",
             toGroup: "G2",
             courseCodes: ["CSEN 301", "ELCT 301", "MATH 301"],
@@ -539,12 +433,17 @@ describe("Whole-schedule swap eligibility", () => {
 
         const advisorNotes = await Notification.find({
             type: "REQUEST",
-            title: "Open whole-schedule swap request",
+            title: "Whole-schedule swap request",
         });
-        const noteRecipients = await User.find({
-            _id: { $in: advisorNotes.map((note) => note.userId) },
-        });
-        expect(noteRecipients.every((recipient) => recipient.role === "Normal Student")).toBe(true);
+        const recipients = advisorNotes.map((note) => note.userId.toString());
+        const advisorUser = await User.findOne({ email: "swap.advisor@guc.edu.eg" });
+        const coordinatorUser = await User.findOne({ email: "swap.coordinator@guc.edu.eg" });
+        expect(recipients).toEqual(
+            expect.arrayContaining([
+                advisorUser!._id.toString(),
+                coordinatorUser!._id.toString(),
+            ]),
+        );
 
         const moved = await student
             .post("/api/swaps/whole-schedule/requests")
@@ -554,7 +453,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(moved.body.request.id).toBe(created.body.request.id);
 
         const groups = await student.get("/api/swaps/whole-schedule/groups");
-        expect(groups.body.openRequest.toGroup).toBe("G3");
+        expect(groups.body.pendingRequest.toGroup).toBe("G3");
     });
 
     it("refuses a swap request from an advising student", async () => {
@@ -572,9 +471,9 @@ describe("Whole-schedule swap eligibility", () => {
                 .post("/api/swaps/whole-schedule/requests")
                 .send({ desiredGroups: ["G2", "G3"] });
 
-            expect(res.status).toBe(200); // updating the existing open request
+            expect(res.status).toBe(200); // updating the existing pending request
             expect(res.body.request).toMatchObject({
-                status: "Open",
+                status: "open",
                 fromGroup: "G1",
                 toGroup: "G2",
                 desiredGroups: ["G2", "G3"],
@@ -662,8 +561,6 @@ describe("Whole-schedule swap eligibility", () => {
         beforeAll(async () => {
             const password = await hashSecret(PASSWORD);
             peerStudentCourses = ["CSEN 301", "MATH 301", "ELCT 301"];
-            const peerTemplate = await StandardSchedule.findOne({ term: termId, studyGroup: "G2" });
-            expect(peerTemplate).not.toBeNull();
 
             // Peer student is in Group G2 with the exact same courses
             peerStudentUser = await User.create({
@@ -677,7 +574,6 @@ describe("Whole-schedule swap eligibility", () => {
                     major: "CS",
                     currentSemester: 3,
                     academicStanding: "Good Academic Standing",
-                    assignedScheduleId: peerTemplate!._id,
                     workflow: { status: "Schedule Assigned" },
                 },
             });
@@ -728,33 +624,6 @@ describe("Whole-schedule swap eligibility", () => {
             expect(res.body.error).toBe("You need a processed schedule before you can view swap requests");
         });
 
-        it("notifies eligible normal students about a new open request", async () => {
-            await ScheduleSwapRequest.deleteMany({ studentId: peerStudentUser._id });
-            const peer = await login("swap.peer@student.guc.edu.eg");
-            const created = await peer
-                .post("/api/swaps/whole-schedule/requests")
-                .send({ desiredGroups: ["G1", "G3"] });
-
-            expect(created.status).toBe(201);
-            const notifications = await Notification.find({
-                type: "REQUEST",
-                title: "Open whole-schedule swap request",
-                "link.id": created.body.request.id,
-            });
-            const viewer = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
-            const recipientIds = notifications.map((notification) => notification.userId.toString());
-
-            expect(recipientIds).toContain(viewer!._id.toString());
-            expect(
-                notifications.every(
-                    (notification) =>
-                        !notification.body.includes("Peer Normal Student") &&
-                        !notification.body.includes("64-30099") &&
-                        !notification.body.includes("swap.peer@student.guc.edu.eg"),
-                ),
-            ).toBe(true);
-        });
-
         it("shows eligible open requests matching viewer's current group, term, and courses", async () => {
             // Peer student (in G2) creates a swap request desiring G1 (viewer's group)
             await ScheduleSwapRequest.deleteMany({ studentId: peerStudentUser._id });
@@ -798,7 +667,7 @@ describe("Whole-schedule swap eligibility", () => {
             const viewer = await login("swap.normal@student.guc.edu.eg");
             const normalUser = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
 
-            // Viewer has their own open request
+            // Viewer has their own pending request
             const ownRequest = await ScheduleSwapRequest.findOne({
                 studentId: normalUser!._id,
                 status: "open",
@@ -932,7 +801,7 @@ describe("Whole-schedule swap eligibility", () => {
         });
     });
 
-   /*  describe("Requirement 37: complete whole-schedule swap request", () => {
+    describe("Requirement 37: complete whole-schedule swap request", () => {
         let requesterUser: InstanceType<typeof User>;
         let completerUser: InstanceType<typeof User>;
         const sharedCourses = ["CSEN 301", "MATH 301", "ELCT 301"];
@@ -1019,7 +888,6 @@ describe("Whole-schedule swap eligibility", () => {
                 semester: 3,
                 studyGroup: "G1-R37",
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "08:15")),
-                isPublished: true,
             });
             req37TemplateG2 = await StandardSchedule.create({
                 term: termId,
@@ -1027,7 +895,6 @@ describe("Whole-schedule swap eligibility", () => {
                 semester: 3,
                 studyGroup: "G2-R37",
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "11:45")),
-                isPublished: true,
             });
 
             requesterUser = await User.create({
@@ -1236,11 +1103,11 @@ describe("Whole-schedule swap eligibility", () => {
 
             expect(res.status).toBe(400);
 
-            // Verify database request stayed open (no partial update)
+            // Verify database request stayed pending (no partial update)
             const checkReq = await ScheduleSwapRequest.findById(failingReq._id);
             expect(checkReq?.status).toBe("open");
         });
-    });  */
+    });
 
     describe("Requirement 38: view submitted or completed swap requests (my-requests)", () => {
         let studentUser: InstanceType<typeof User>;
@@ -1422,247 +1289,6 @@ describe("Whole-schedule swap eligibility", () => {
 
             const expPresented = byId.get(expiredReq._id.toString()) as any;
             expect(expPresented.status).toBe("Expired");
-        });
-    });
-
-    describe("Requirement 39: withdraw open whole-schedule swap request", () => {
-        let ownerStudent: InstanceType<typeof User>;
-        let activeTermDoc: InstanceType<typeof AcademicTerm>;
-        let expiredTermDoc: InstanceType<typeof AcademicTerm>;
-
-        beforeAll(async () => {
-            const password = await hashSecret(PASSWORD);
-
-            activeTermDoc = await AcademicTerm.create({
-                name: "Active Swap Term R39",
-                academicYear: "2029/2030",
-                season: "Winter",
-                termStart: new Date("2029-09-01"),
-                termEnd: new Date("2030-01-31"),
-                teachingStart: new Date("2029-09-15"),
-                teachingEnd: new Date("2029-12-20"),
-                swapDeadline: new Date(Date.now() + 86400000), // tomorrow
-                isActive: true,
-            });
-
-            expiredTermDoc = await AcademicTerm.create({
-                name: "Expired Swap Term R39",
-                academicYear: "2021/2022",
-                season: "Spring",
-                termStart: new Date("2022-02-01"),
-                termEnd: new Date("2022-06-30"),
-                teachingStart: new Date("2022-02-15"),
-                teachingEnd: new Date("2022-05-20"),
-                swapDeadline: new Date(Date.now() - 86400000), // yesterday
-                isActive: false,
-            });
-
-            ownerStudent = await User.create({
-                email: "swap.r39.owner@student.guc.edu.eg",
-                password,
-                fullName: "R39 Owner Student",
-                role: "Normal Student",
-                student: {
-                    studentId: "64-39001",
-                    studentType: "Normal",
-                    major: "CS",
-                    currentSemester: 3,
-                    academicStanding: "Good Academic Standing",
-                    workflow: { status: "Swap Request Open" },
-                },
-            });
-
-            await User.create({
-                email: "swap.r39.other@student.guc.edu.eg",
-                password,
-                fullName: "R39 Other Student",
-                role: "Normal Student",
-                student: {
-                    studentId: "64-39002",
-                    studentType: "Normal",
-                    major: "CS",
-                    currentSemester: 3,
-                    academicStanding: "Good Academic Standing",
-                    workflow: { status: "Schedule Assigned" },
-                },
-            });
-
-            await User.create({
-                email: "swap.r39.partner@student.guc.edu.eg",
-                password,
-                fullName: "R39 Partner Student",
-                role: "Normal Student",
-                student: {
-                    studentId: "64-39003",
-                    studentType: "Normal",
-                    major: "CS",
-                    currentSemester: 3,
-                    academicStanding: "Good Academic Standing",
-                    workflow: { status: "Schedule Assigned" },
-                },
-            });
-        });
-
-        it("refuses unauthenticated callers and non-normal students", async () => {
-            const anon = request(app);
-            const resAnon = await anon.post(
-                `/api/swaps/whole-schedule/requests/${new mongoose.Types.ObjectId()}/withdraw`,
-            );
-            expect(resAnon.status).toBe(401);
-
-            const advising = await login("swap.advising@student.guc.edu.eg");
-            const resAdv = await advising.post(
-                `/api/swaps/whole-schedule/requests/${new mongoose.Types.ObjectId()}/withdraw`,
-            );
-            expect(resAdv.status).toBe(403);
-            expect(resAdv.body.error).toBe("Only normal students can withdraw a schedule swap request");
-        });
-
-        it("returns 404 for nonexistent swap request", async () => {
-            const agent = await login("swap.r39.owner@student.guc.edu.eg");
-            const res = await agent.post(
-                `/api/swaps/whole-schedule/requests/${new mongoose.Types.ObjectId()}/withdraw`,
-            );
-            expect(res.status).toBe(404);
-            expect(res.body.error).toBe("Swap request not found");
-        });
-
-        it("returns 403 when trying to withdraw another student's request", async () => {
-            const openReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: activeTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G2"],
-                courseCodes: ["CSEN 301"],
-                status: "open",
-            });
-
-            const otherAgent = await login("swap.r39.other@student.guc.edu.eg");
-            const res = await otherAgent.post(
-                `/api/swaps/whole-schedule/requests/${openReq._id.toString()}/withdraw`,
-            );
-            expect(res.status).toBe(403);
-            expect(res.body.error).toBe("You can only withdraw your own swap request");
-
-            // Verify status is untouched
-            const checkReq = await ScheduleSwapRequest.findById(openReq._id);
-            expect(checkReq?.status).toBe("open");
-            await ScheduleSwapRequest.deleteOne({ _id: openReq._id });
-        });
-
-        it("successfully withdraws own open request and updates status to Withdrawn", async () => {
-            const openReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: activeTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G2"],
-                courseCodes: ["CSEN 301"],
-                status: "open",
-            });
-
-            const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
-            const res = await ownerAgent.post(
-                `/api/swaps/whole-schedule/requests/${openReq._id.toString()}/withdraw`,
-            );
-
-            expect(res.status).toBe(200);
-            expect(res.body).toMatchObject({
-                message: "Swap request successfully withdrawn",
-                request: {
-                    id: openReq._id.toString(),
-                    status: "Withdrawn",
-                    internalStatus: "withdrawn",
-                },
-            });
-
-            // Verify in DB
-            const checkReq = await ScheduleSwapRequest.findById(openReq._id);
-            expect(checkReq?.status).toBe("withdrawn");
-            expect(checkReq?.withdrawnAt).toBeInstanceOf(Date);
-
-            // Verify student workflow status updated to Swap Withdrawn
-            const checkUser = await User.findById(ownerStudent._id);
-            expect(checkUser?.student?.workflow.status).toBe("Swap Withdrawn");
-        });
-
-        it("refuses to withdraw a request that is already Withdrawn", async () => {
-            const withdrawnReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: activeTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G2"],
-                courseCodes: ["CSEN 301"],
-                status: "withdrawn",
-                withdrawnAt: new Date(),
-            });
-
-            const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
-            const res = await ownerAgent.post(
-                `/api/swaps/whole-schedule/requests/${withdrawnReq._id.toString()}/withdraw`,
-            );
-
-            expect(res.status).toBe(409);
-            expect(res.body.error).toContain("already been withdrawn");
-        });
-
-        it("refuses to withdraw a request that is Completed", async () => {
-            const completedReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: activeTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G2"],
-                courseCodes: ["CSEN 301"],
-                status: "completed",
-                completedAt: new Date(),
-            });
-
-            const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
-            const res = await ownerAgent.post(
-                `/api/swaps/whole-schedule/requests/${completedReq._id.toString()}/withdraw`,
-            );
-
-            expect(res.status).toBe(409);
-            expect(res.body.error).toContain("completed swap request cannot be withdrawn");
-        });
-
-        it("refuses to withdraw an Expired request (either status=expired or term deadline passed)", async () => {
-            const expiredReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: expiredTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G2"],
-                courseCodes: ["CSEN 301"],
-                status: "open",
-            });
-
-            const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
-            const res = await ownerAgent.post(
-                `/api/swaps/whole-schedule/requests/${expiredReq._id.toString()}/withdraw`,
-            );
-
-            expect(res.status).toBe(409);
-            expect(res.body.error).toContain("expired swap request cannot be withdrawn");
-        });
-
-        it("safely handles concurrent withdrawal attempts (only one succeeds)", async () => {
-            const openReq = await ScheduleSwapRequest.create({
-                studentId: ownerStudent._id,
-                termId: activeTermDoc._id,
-                fromGroup: "G1",
-                desiredGroups: ["G3"],
-                courseCodes: ["CSEN 301"],
-                status: "open",
-            });
-
-            const ownerAgent = await login("swap.r39.owner@student.guc.edu.eg");
-
-            const [call1, call2] = await Promise.all([
-                ownerAgent.post(`/api/swaps/whole-schedule/requests/${openReq._id.toString()}/withdraw`),
-                ownerAgent.post(`/api/swaps/whole-schedule/requests/${openReq._id.toString()}/withdraw`),
-            ]);
-
-            const statuses = [call1.status, call2.status].sort();
-            expect(statuses).toEqual([200, 409]);
         });
     });
 

@@ -27,22 +27,20 @@ import {
     type PaymentsPage,
 } from "../api/payments.ts";
 import { CenteredLoader, FILL_COLUMN, PagedList, WALLET_PAGE_SIZE } from "./PagedList.tsx";
-import { EmptyList, ListFrame, LIST_TABLE_PROPS } from "./ListFrame.tsx";
+import { EmptyList, LIST_TABLE_PROPS } from "./ListFrame.tsx";
+import { ExtraHoursCostTable } from "./ExtraHoursCostTable.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
+import { showSuccess } from "../utils/feedback.ts";
+import { formatDate } from "../utils/format.ts";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
-const date = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
+const date = formatDate;
 const color = (status: string) =>
     status === "Paid"
         ? "green"
         : status === "Deferred"
-          ? "blue"
+          ? "brand"
           : status === "Failed" || status === "Cancelled"
             ? "red"
             : "orange";
@@ -71,7 +69,6 @@ export function ExtraHoursPaymentsPanel({
 }: ExtraHoursPaymentsPanelProps) {
     const [data, setData] = useState<PaymentsPage | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [message, setMessage] = useState<string | null>(null);
     const [refresh, setRefresh] = useState(0);
     const [page, setPage] = useState(1);
     // The page the shown payments belong to; differs from `page` while a newly
@@ -161,7 +158,7 @@ export function ExtraHoursPaymentsPanel({
                 window.location.assign(result.checkoutUrl);
                 return;
             }
-            setMessage(result.message ?? "Settlement completed.");
+            showSuccess("Settlement confirmed", result.message ?? "Settlement completed.");
             setSelected(null);
             setRefresh((value) => value + 1);
             onSettled();
@@ -180,7 +177,7 @@ export function ExtraHoursPaymentsPanel({
         setActivating(requestId);
         try {
             const result = await retryPaymentActivation(requestId);
-            setMessage(result.message);
+            showSuccess("Extra hours activated", result.message);
             onSettled();
             setRefresh((value) => value + 1);
         } catch (err) {
@@ -194,15 +191,10 @@ export function ExtraHoursPaymentsPanel({
     return (
         <Stack gap={20} style={{ flex: 1 }}>
             {new URLSearchParams(window.location.search).get("paymentReturn") && (
-                <Alert color="blue">
+                <Alert color="brand">
                     You have returned from Paymob. Payment is confirmed only after its verified
                     server callback or backend payment inquiry confirms it. This page refreshes
                     while confirmation is pending.
-                </Alert>
-            )}
-            {message && (
-                <Alert color="green" role="status">
-                    {message}
                 </Alert>
             )}
             {error && (
@@ -212,14 +204,14 @@ export function ExtraHoursPaymentsPanel({
             )}
             <SimpleGrid cols={{ base: 1, md: 2 }} spacing={20}>
                 {balanceCard}
-                <Paper radius="xl" p={24}>
+                <Paper p={24}>
                     <Group gap={16} align="center" wrap="nowrap">
                         <Box
                             w={48}
                             h={48}
                             bg="brand.0"
                             style={{
-                                borderRadius: 14,
+                                borderRadius: 12,
                                 display: "flex",
                                 alignItems: "center",
                                 justifyContent: "center",
@@ -229,15 +221,15 @@ export function ExtraHoursPaymentsPanel({
                             <IconCalendarDollar size={22} color="var(--mantine-color-brand-6)" />
                         </Box>
                         <Box>
-                            <Text fz={13} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 Deferred to next installment
                             </Text>
-                            <Text fz={32} fw={700} lh={1.2}>
+                            <Text fz="xxl" fw={700} lh={1.2}>
                                 {money(
                                     (data?.nextInstallment?.outstandingExtraHoursCents ?? 0) / 100,
                                 )}
                             </Text>
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {!data
                                     ? "Loading…"
                                     : data.nextInstallment
@@ -248,281 +240,283 @@ export function ExtraHoursPaymentsPanel({
                     </Group>
                 </Paper>
             </SimpleGrid>
-            {/* This card takes the height left on the page, so it ends level with the sidebar. */}
-            <Paper radius="xl" p={24} style={FILL_COLUMN}>
-                <Tabs defaultValue="requests" color="brand" keepMounted={false} style={FILL_COLUMN}>
-                    <Tabs.List mb={20}>
-                        <Tabs.Tab value="requests">Requests</Tabs.Tab>
-                        <Tabs.Tab value="payments">Payments</Tabs.Tab>
-                        <Tabs.Tab value="wallet">Wallet transactions</Tabs.Tab>
-                        <Button
-                            ml="auto"
-                            variant="subtle"
-                            size="compact-sm"
-                            leftSection={<IconRefresh size={15} />}
-                            onClick={() => {
-                                setRefresh((value) => value + 1);
-                                onSettled();
-                            }}
-                        >
-                            Refresh
-                        </Button>
-                    </Tabs.List>
-                    <Tabs.Panel value="requests" style={FILL_COLUMN}>
-                        {/* A request waiting for payment is paid from its own row. */}
-                        <ExtraHoursHistory
-                            bare
-                            height="fill"
-                            refreshKey={`${historyKey}-${refresh}`}
-                            priorityIds={actionable.map((request) => request._id)}
-                            renderAction={(id) => {
-                                const request = actionable.find((item) => item._id === id);
-                                if (!request || request.activationIssue) return null;
-                                const status = request.settlementStatus;
-                                return (
-                                    <Button
-                                        radius="xl"
-                                        size="sm"
-                                        style={{ flexShrink: 0 }}
-                                        onClick={() => open(request)}
-                                    >
-                                        {status === "Pending"
-                                            ? "Resume checkout"
-                                            : status === "Failed" || status === "Cancelled"
-                                              ? "Retry payment"
-                                              : "Pay now"}
-                                    </Button>
-                                );
-                            }}
-                            renderExtra={(id) => {
-                                // Only an error needs more than the history: a payment that
-                                // arrived but could not activate the courses.
-                                const request = actionable.find((item) => item._id === id);
-                                if (!request?.activationIssue) return null;
-                                return (
-                                    <Alert
-                                        color="orange"
-                                        title="Payment received; activation needs review"
-                                    >
-                                        {request.activationIssue} Contact your advisor. Do not pay
-                                        again.
-                                        <Button
-                                            mt="sm"
-                                            variant="light"
-                                            size="compact-sm"
-                                            loading={activating === request._id}
-                                            disabled={Boolean(activating)}
-                                            onClick={() => void retryActivation(request._id)}
+            {/* The tabs take the height left on the page, so they end level with the sidebar. */}
+            <Tabs defaultValue="requests" color="brand" keepMounted={false} style={FILL_COLUMN}>
+                <Tabs.List mb={20}>
+                    <Tabs.Tab value="requests">Requests</Tabs.Tab>
+                    <Tabs.Tab value="payments">Payments</Tabs.Tab>
+                    <Tabs.Tab value="wallet">Wallet transactions</Tabs.Tab>
+                    <Button
+                        ml="auto"
+                        variant="subtle"
+                        size="compact-sm"
+                        leftSection={<IconRefresh size={15} />}
+                        onClick={() => {
+                            setRefresh((value) => value + 1);
+                            onSettled();
+                        }}
+                    >
+                        Refresh
+                    </Button>
+                </Tabs.List>
+                <Tabs.Panel value="requests" style={FILL_COLUMN}>
+                    {/* A request waiting for payment is paid from its own row. */}
+                    <ExtraHoursHistory
+                        bare
+                        height="fill"
+                        refreshKey={`${historyKey}-${refresh}`}
+                        priorityIds={actionable.map((request) => request._id)}
+                        renderAction={(id) => {
+                            const request = actionable.find((item) => item._id === id);
+                            if (!request || request.activationIssue) return null;
+                            const status = request.settlementStatus;
+                            return (
+                                <Button
+                                    radius="xl"
+                                    size="sm"
+                                    style={{ flexShrink: 0 }}
+                                    onClick={() => open(request)}
+                                >
+                                    {status === "Pending"
+                                        ? "Resume checkout"
+                                        : status === "Failed" || status === "Cancelled"
+                                          ? "Retry payment"
+                                          : "Pay now"}
+                                </Button>
+                            );
+                        }}
+                        renderExtra={(id) => {
+                            // Req 88: what an approved request costs, before and after
+                            // it is paid.
+                            const request = data?.requests.find((item) => item._id === id);
+                            if (!request) return null;
+                            return (
+                                <>
+                                    {/* A payment that arrived but could not activate the courses. */}
+                                    {request.activationIssue && !request.activatedAt && (
+                                        <Alert
+                                            color="orange"
+                                            title="Payment received; activation needs review"
                                         >
-                                            Retry course activation
-                                        </Button>
-                                    </Alert>
-                                );
-                            }}
-                        />
-                    </Tabs.Panel>
-                    <Tabs.Panel value="payments" style={FILL_COLUMN}>
-                        {!data && !error ? <CenteredLoader /> : null}
-                        {!data ? null : (
-                            <PagedList
-                                height="fill"
-                                page={page}
-                                loading={loadedPage !== page}
-                                totalPages={data.pagination.totalPages}
-                                total={data.pagination.total}
-                                noun="payment"
-                                onPageChange={setPage}
-                            >
-                                {data.records.length === 0 ? (
-                                    <EmptyList
-                                        icon={
-                                            <IconReceiptOff
-                                                size={28}
-                                                color="var(--mantine-color-gray-5)"
-                                            />
-                                        }
-                                        title="No payments yet"
-                                        text="Your payment attempts and confirmed deferred charges will appear here."
-                                    />
-                                ) : (
-                                    <ListFrame>
-                                        <Table.ScrollContainer minWidth={760}>
-                                            <Table {...LIST_TABLE_PROPS}>
-                                                <Table.Thead>
-                                                    <Table.Tr>
-                                                        <Table.Th>Date / reference</Table.Th>
-                                                        <Table.Th>Settlement option</Table.Th>
-                                                        <Table.Th>Method</Table.Th>
-                                                        <Table.Th ta="right">Amount</Table.Th>
-                                                        <Table.Th>Status</Table.Th>
-                                                        <Table.Th>Document</Table.Th>
-                                                    </Table.Tr>
-                                                </Table.Thead>
-                                                <Table.Tbody>
-                                                    {data.records.map((record) => (
-                                                        <Table.Tr key={record._id}>
-                                                            <Table.Td>
-                                                                <Text size="sm">
-                                                                    {date(record.createdAt)}
-                                                                </Text>
-                                                                <Text size="xs" c="dimmed" mt={3}>
-                                                                    {record.reference}
-                                                                </Text>
-                                                                {record.gatewayTransactionId && (
-                                                                    <Text size="xs" c="dimmed">
-                                                                        Paymob transaction{" "}
-                                                                        {
-                                                                            record.gatewayTransactionId
-                                                                        }
-                                                                    </Text>
+                                            {request.activationIssue} Contact your advisor. Do not
+                                            pay again.
+                                            <Button
+                                                mt="sm"
+                                                variant="light"
+                                                size="compact-sm"
+                                                loading={activating === request._id}
+                                                disabled={Boolean(activating)}
+                                                onClick={() => void retryActivation(request._id)}
+                                            >
+                                                Retry course activation
+                                            </Button>
+                                        </Alert>
+                                    )}
+                                    <ExtraHoursCostTable request={request} />
+                                </>
+                            );
+                        }}
+                    />
+                </Tabs.Panel>
+                <Tabs.Panel value="payments" style={FILL_COLUMN}>
+                    {!data && !error ? <CenteredLoader /> : null}
+                    {!data ? null : (
+                        <PagedList
+                            height="fill"
+                            page={page}
+                            loading={loadedPage !== page}
+                            totalPages={data.pagination.totalPages}
+                            total={data.pagination.total}
+                            noun="payment"
+                            onPageChange={setPage}
+                        >
+                            {data.records.length === 0 ? (
+                                <EmptyList
+                                    icon={
+                                        <IconReceiptOff
+                                            size={28}
+                                            color="var(--mantine-color-gray-5)"
+                                        />
+                                    }
+                                    title="No payments yet"
+                                    text="Your payment attempts and confirmed deferred charges will appear here."
+                                />
+                            ) : (
+                                <Table.ScrollContainer minWidth={760}>
+                                    <Table {...LIST_TABLE_PROPS}>
+                                        <Table.Thead>
+                                            <Table.Tr>
+                                                <Table.Th>Date / reference</Table.Th>
+                                                <Table.Th>Settlement option</Table.Th>
+                                                <Table.Th>Method</Table.Th>
+                                                <Table.Th>Amount</Table.Th>
+                                                <Table.Th>Status</Table.Th>
+                                                <Table.Th>Document</Table.Th>
+                                            </Table.Tr>
+                                        </Table.Thead>
+                                        <Table.Tbody>
+                                            {data.records.map((record) => (
+                                                <Table.Tr key={record._id}>
+                                                    <Table.Td>
+                                                        <Text size="sm">
+                                                            {date(record.createdAt)}
+                                                        </Text>
+                                                        <Text size="xs" c="dimmed" mt={3}>
+                                                            {record.reference}
+                                                        </Text>
+                                                        {record.gatewayTransactionId && (
+                                                            <Text size="xs" c="dimmed">
+                                                                Paymob transaction{" "}
+                                                                {
+                                                                    record.gatewayTransactionId
+                                                                }
+                                                            </Text>
+                                                        )}
+                                                        {record.reviewIssue && (
+                                                            <Text
+                                                                size="xs"
+                                                                c="orange.8"
+                                                                mt={5}
+                                                            >
+                                                                {record.reviewIssue}
+                                                            </Text>
+                                                        )}
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Text size="sm">
+                                                            {record.method === "Deferred"
+                                                                ? "Next university installment"
+                                                                : "Pay now"}
+                                                        </Text>
+                                                        {record.installment && (
+                                                            <Text
+                                                                size="xs"
+                                                                c="dimmed"
+                                                                mt={3}
+                                                            >
+                                                                {record.installment.label} ·
+                                                                Due{" "}
+                                                                {date(
+                                                                    record.installment
+                                                                        .dueAt,
                                                                 )}
-                                                                {record.reviewIssue && (
-                                                                    <Text
-                                                                        size="xs"
-                                                                        c="orange.8"
-                                                                        mt={5}
-                                                                    >
-                                                                        {record.reviewIssue}
-                                                                    </Text>
+                                                            </Text>
+                                                        )}
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        {record.method === "Deferred"
+                                                            ? "Deferred charge"
+                                                            : record.method}
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Text fw={600} size="sm">
+                                                            {money(
+                                                                record.amountCents / 100,
+                                                            )}
+                                                        </Text>
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Badge
+                                                            color={color(record.status)}
+                                                            variant="light"
+                                                            tt="none"
+                                                        >
+                                                            {record.reversal?.reversedAt
+                                                                ? record.reversal.kind
+                                                                : record.status ===
+                                                                    "Deferred"
+                                                                  ? "Deferral confirmed"
+                                                                  : record.status}
+                                                        </Badge>
+                                                        {record.reversal?.reversedAt && (
+                                                            <Text size="xs" c="dimmed">
+                                                                {money(
+                                                                    record.reversal
+                                                                        .amountCents / 100,
+                                                                )}{" "}
+                                                                ·{" "}
+                                                                {date(
+                                                                    record.reversal
+                                                                        .reversedAt,
                                                                 )}
-                                                            </Table.Td>
-                                                            <Table.Td>
-                                                                <Text size="sm">
-                                                                    {record.method === "Deferred"
-                                                                        ? "Next university installment"
-                                                                        : "Pay now"}
-                                                                </Text>
-                                                                {record.installment && (
-                                                                    <Text
-                                                                        size="xs"
-                                                                        c="dimmed"
-                                                                        mt={3}
-                                                                    >
-                                                                        {record.installment.label} ·
-                                                                        Due{" "}
-                                                                        {date(
-                                                                            record.installment
-                                                                                .dueAt,
-                                                                        )}
-                                                                    </Text>
-                                                                )}
-                                                            </Table.Td>
-                                                            <Table.Td>
-                                                                {record.method === "Deferred"
-                                                                    ? "Deferred charge"
-                                                                    : record.method}
-                                                            </Table.Td>
-                                                            <Table.Td ta="right">
-                                                                <Text fw={600} size="sm">
-                                                                    {money(
-                                                                        record.amountCents / 100,
-                                                                    )}
-                                                                </Text>
-                                                            </Table.Td>
-                                                            <Table.Td>
-                                                                <Badge
-                                                                    color={color(record.status)}
-                                                                    variant="light"
-                                                                    tt="none"
+                                                                <br />
+                                                                {record.reversal.reason}
+                                                            </Text>
+                                                        )}
+                                                        {record.status === "Deferred" &&
+                                                            !record.reversal
+                                                                ?.reversedAt && (
+                                                                <Text
+                                                                    size="xs"
+                                                                    c="dimmed"
+                                                                    mt={5}
                                                                 >
-                                                                    {record.reversal?.reversedAt
-                                                                        ? record.reversal.kind
-                                                                        : record.status ===
-                                                                            "Deferred"
-                                                                          ? "Deferral confirmed"
-                                                                          : record.status}
-                                                                </Badge>
-                                                                {record.reversal?.reversedAt && (
-                                                                    <Text size="xs" c="dimmed">
-                                                                        {money(
-                                                                            record.reversal
-                                                                                .amountCents / 100,
-                                                                        )}{" "}
-                                                                        ·{" "}
-                                                                        {date(
-                                                                            record.reversal
-                                                                                .reversedAt,
-                                                                        )}
-                                                                        <br />
-                                                                        {record.reversal.reason}
-                                                                    </Text>
-                                                                )}
-                                                                {record.status === "Deferred" &&
-                                                                    !record.reversal
-                                                                        ?.reversedAt && (
-                                                                        <Text
-                                                                            size="xs"
-                                                                            c="dimmed"
-                                                                            mt={5}
-                                                                        >
-                                                                            Outstanding · not paid
-                                                                            {record.settledAt &&
-                                                                                ` · Confirmed ${date(record.settledAt)}`}
-                                                                        </Text>
-                                                                    )}
-                                                            </Table.Td>
-                                                            <Table.Td>
-                                                                {record.status === "Paid" ||
-                                                                (record.status === "Deferred" &&
-                                                                    !record.reversal
-                                                                        ?.reversedAt) ? (
-                                                                    <Button
-                                                                        variant="light"
-                                                                        size="compact-sm"
-                                                                        leftSection={
-                                                                            <IconDownload
-                                                                                size={14}
-                                                                            />
-                                                                        }
-                                                                        loading={
-                                                                            downloading ===
-                                                                            record._id
-                                                                        }
-                                                                        disabled={
-                                                                            Boolean(downloading) &&
-                                                                            downloading !==
-                                                                                record._id
-                                                                        }
-                                                                        onClick={() =>
-                                                                            void download(
-                                                                                record._id,
-                                                                                record.status ===
-                                                                                    "Deferred",
-                                                                            )
-                                                                        }
-                                                                    >
-                                                                        {record.status === "Paid"
-                                                                            ? "Download receipt"
-                                                                            : "Download confirmation"}
-                                                                    </Button>
-                                                                ) : (
-                                                                    <Text size="xs" c="dimmed">
-                                                                        Available after settlement
-                                                                    </Text>
-                                                                )}
-                                                            </Table.Td>
-                                                        </Table.Tr>
-                                                    ))}
-                                                </Table.Tbody>
-                                            </Table>
-                                        </Table.ScrollContainer>
-                                    </ListFrame>
-                                )}
-                            </PagedList>
-                        )}
-                    </Tabs.Panel>
-                    <Tabs.Panel value="wallet" style={FILL_COLUMN}>
-                        {walletTab}
-                    </Tabs.Panel>
-                </Tabs>
-            </Paper>
+                                                                    Outstanding · not paid
+                                                                    {record.settledAt &&
+                                                                        ` · Confirmed ${date(record.settledAt)}`}
+                                                                </Text>
+                                                            )}
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        {record.status === "Paid" ||
+                                                        (record.status === "Deferred" &&
+                                                            !record.reversal
+                                                                ?.reversedAt) ? (
+                                                            <Button
+                                                                variant="light"
+                                                                size="compact-sm"
+                                                                leftSection={
+                                                                    <IconDownload
+                                                                        size={14}
+                                                                    />
+                                                                }
+                                                                loading={
+                                                                    downloading ===
+                                                                    record._id
+                                                                }
+                                                                disabled={
+                                                                    Boolean(downloading) &&
+                                                                    downloading !==
+                                                                        record._id
+                                                                }
+                                                                onClick={() =>
+                                                                    void download(
+                                                                        record._id,
+                                                                        record.status ===
+                                                                            "Deferred",
+                                                                    )
+                                                                }
+                                                            >
+                                                                {record.status === "Paid"
+                                                                    ? "Download receipt"
+                                                                    : "Download confirmation"}
+                                                            </Button>
+                                                        ) : (
+                                                            <Text size="xs" c="dimmed">
+                                                                Available after settlement
+                                                            </Text>
+                                                        )}
+                                                    </Table.Td>
+                                                </Table.Tr>
+                                            ))}
+                                        </Table.Tbody>
+                                    </Table>
+                                </Table.ScrollContainer>
+                            )}
+                        </PagedList>
+                    )}
+                </Tabs.Panel>
+                <Tabs.Panel value="wallet" style={FILL_COLUMN}>
+                    {walletTab}
+                </Tabs.Panel>
+            </Tabs>
             <Modal
                 opened={Boolean(selected)}
                 onClose={() => {
                     if (!saving) setSelected(null);
                 }}
                 title="Settle approved extra hours"
-                size="md"
+                size="lg"
                 radius="xl"
                 centered
                 closeOnClickOutside={!saving}
@@ -534,13 +528,14 @@ export function ExtraHoursPaymentsPanel({
                             <Text size="sm" c="dimmed">
                                 Approved amount · {selected.totalHours} extra hours
                             </Text>
-                            <Text fz={28} fw={700}>
+                            <Text fz="xxl" fw={700}>
                                 {money(selected.totalCost)}
                             </Text>
                         </Paper>
+                        <ExtraHoursCostTable request={selected} />
                         {actionError && <Alert color="red">{actionError}</Alert>}
                         {gatewayLocked && (
-                            <Alert color="blue">
+                            <Alert color="brand">
                                 This request has an open Paymob order. Resume or retry that
                                 checkout; choosing another method could cause a duplicate payment.
                             </Alert>
@@ -597,7 +592,7 @@ export function ExtraHoursPaymentsPanel({
                             />
                         )}
                         {method === "Deferred" && (
-                            <Alert color="blue">
+                            <Alert color="brand">
                                 Add {money(selected.totalCost)} to{" "}
                                 {data?.nextInstallment?.label ?? "your next installment"}.
                                 {data?.nextInstallment &&
