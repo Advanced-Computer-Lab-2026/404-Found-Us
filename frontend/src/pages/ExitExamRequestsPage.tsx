@@ -15,21 +15,25 @@ import { formatDateTime } from "../utils/format.ts";
 import { showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
 
+const STATUS_OPTIONS = [
+    { value: "all", label: "All statuses" },
+    { value: "pending", label: "Pending" },
+    { value: "approved", label: "Approved" },
+    { value: "rejected", label: "Rejected" },
+] as const;
+
 export function ExitExamRequestsPage() {
     const { user } = useAuth();
     const coordinator = user?.role === "Coordinator";
     const advisor = user?.role === "Advisor";
     const navigate = useNavigate();
     const [params, setParams] = useSearchParams();
-    const requestedStatus = params.get("status");
-    const status =
-        requestedStatus === "pending" ||
-        requestedStatus === "approved" ||
-        requestedStatus === "rejected"
-            ? requestedStatus
-            : coordinator
-              ? "pending"
-              : undefined;
+    // A coordinator starts with what needs a decision, an advisor with everything.
+    const defaultChoice = coordinator ? "pending" : "all";
+    const choice =
+        STATUS_OPTIONS.find((option) => option.value === params.get("status"))?.value ??
+        defaultChoice;
+    const status = choice === "all" ? undefined : choice;
     const [items, setItems] = useState<ExitExamRequest[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -79,7 +83,7 @@ export function ExitExamRequestsPage() {
                 }
             />
             <FilterBar
-                active={Boolean(params.get("status"))}
+                active={choice !== defaultChoice}
                 onClear={() => setParams(new URLSearchParams(), { replace: true })}
                 summary={`${items.length} matching request${items.length === 1 ? "" : "s"}`}
                 actions={
@@ -96,17 +100,12 @@ export function ExitExamRequestsPage() {
             >
                 <Select
                     label="Status"
-                    placeholder="All statuses"
-                    value={status ?? null}
-                    clearable={!coordinator}
-                    data={[
-                        { value: "pending", label: "Pending" },
-                        { value: "approved", label: "Approved" },
-                        { value: "rejected", label: "Rejected" },
-                    ]}
+                    value={choice}
+                    allowDeselect={false}
+                    data={STATUS_OPTIONS}
                     onChange={(value) => {
                         const next = new URLSearchParams();
-                        if (value) next.set("status", value);
+                        if (value && value !== defaultChoice) next.set("status", value);
                         setParams(next, { replace: true });
                     }}
                     maw={280}
@@ -130,7 +129,7 @@ export function ExitExamRequestsPage() {
                 onRetry={() => void load()}
                 pageSize={10}
                 noun="request"
-                resetKey={status ?? ""}
+                resetKey={choice}
                 minWidth={850}
                 onRowClick={openRequest}
                 rowLabel={(item) => `Open ${item.student.fullName}'s request`}

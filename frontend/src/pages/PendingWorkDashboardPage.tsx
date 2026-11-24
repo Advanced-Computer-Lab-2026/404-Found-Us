@@ -5,22 +5,17 @@ import {
     Badge,
     Box,
     Button,
-    Card,
-    Center,
     Group,
-    Loader,
     Modal,
-    Pagination,
-    Select,
     SimpleGrid,
     Stack,
     Table,
     Tabs,
     Text,
-    TextInput,
     UnstyledButton,
 } from "@mantine/core";
-import { IconArrowUpRight, IconChevronRight, IconSearch } from "@tabler/icons-react";
+import { IconChevronRight } from "@tabler/icons-react";
+import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
 import {
@@ -28,16 +23,10 @@ import {
     getSlotChangeRequests,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
-import { listExitExamRequests, type ExitExamRequest } from "../api/exitExams.ts";
 import {
-    getSubmittedGraduationPlans,
-    type SubmittedPlanSummary,
-} from "../api/graduationPlans.ts";
-import {
-    getExtraHoursRequests,
-    type CoordinatorExtraHoursRequest,
-} from "../api/extraHours.ts";
-import { fetchRemovalRequests, type RemovalRequestRow } from "../api/removalRequests.ts";
+    listAdvisingScheduleStudents,
+    type AdvisingScheduleListResponse,
+} from "../api/advisingSchedules.ts";
 import {
     getStudentSwapDetails,
     getSwapRequests,
@@ -96,26 +85,65 @@ function isPending(student: StudentDirectoryEntry): boolean {
 // Normal-student statuses whose quick action shows the student's swap details.
 const SWAP_DETAIL_STATUSES = new Set(["Swap Completed", "Swap Withdrawn", "Swap Expired"]);
 
+/** A list already filtered to one student. */
+function listOf(path: string, filter: string, studentId: string, more = ""): string {
+    return `${path}?${filter}=${encodeURIComponent(studentId)}${more}`;
+}
+
+const swapsOfStudent = (id: string) => listOf("/swap-requests", "search", id);
+const slotChangesOfStudent = (id: string) =>
+    listOf("/slot-change-review", "search", id, "&status=pending");
+const extraHoursOfStudent = (id: string) => listOf("/extra-hours-requests", "studentId", id);
+const removalsOfStudent = (id: string) => listOf("/removal-requests", "search", id);
+
+// Statuses whose schedule is still being built: the button creates or continues the draft.
+const DRAFT_STATUSES = new Set(["Not Started", "Draft", "Reopened"]);
+
 // Req 122: the quick action for a student row, where the coordinator views or resolves it.
-// It either links to a page (`to`) or opens the swap-details pop-up (`swapsOf`).
+// It links to a page (`to`), opens the swap-details pop-up (`swapsOf`) or the draft (`draft`).
 function studentAction(
     student: StudentDirectoryEntry,
-): { label: string; to?: string; swapsOf?: StudentDirectoryEntry } {
-    const id = encodeURIComponent(student.studentId);
+    hasSlotChange: boolean,
+): { label: string; to?: string; swapsOf?: StudentDirectoryEntry; draft?: boolean } {
+    const { studentId, workflowStatus } = student;
+    const schedule = listOf("/schedule", "student", studentId);
+
     if (student.studentType === "Advising") {
-        const to = `/advising-students/${id}/schedule`;
-        if (student.workflowStatus === "Processed") return { label: "View processed schedule", to };
-        if (student.workflowStatus === "Change Request Pending") return { label: "Review change request", to };
-        return { label: "Open schedule", to };
+        if (workflowStatus === "Processed") return { label: "View processed schedule", to: schedule };
+        if (workflowStatus === "Change Request Pending") {
+            return { label: "Review change request", to: schedule };
+        }
+        if (workflowStatus === "Pending Approval") {
+            const blocking = student.blockingStep?.toLowerCase() ?? "";
+            if (hasSlotChange || blocking.includes("slot change")) {
+                return { label: "Review slot change", to: slotChangesOfStudent(studentId) };
+            }
+            if (blocking.includes("removal")) {
+                return { label: "Review removal", to: removalsOfStudent(studentId) };
+            }
+            if (blocking.includes("extra hours")) {
+                return { label: "Review extra hours", to: extraHoursOfStudent(studentId) };
+            }
+        }
+        if (
+            workflowStatus === "Awaiting Payment Choice" ||
+            workflowStatus === "Deferred to Next Installment"
+        ) {
+            return { label: "View extra hours", to: extraHoursOfStudent(studentId) };
+        }
+        if (DRAFT_STATUSES.has(workflowStatus)) {
+            return { label: "View student", to: `/students/${encodeURIComponent(studentId)}`, draft: true };
+        }
+        return { label: "Open schedule", to: schedule };
     }
-    if (student.workflowStatus === "Schedule Assigned") {
-        return { label: "View schedule", to: `/advising-students/${id}/schedule` };
+    if (workflowStatus === "Schedule Assigned") return { label: "View schedule", to: schedule };
+    if (workflowStatus === "Swap Request Open") {
+        return { label: "Review swap", to: swapsOfStudent(studentId) };
     }
-    if (student.workflowStatus === "Swap Request Open") return { label: "Review swap", to: "/swap-requests" };
-    if (SWAP_DETAIL_STATUSES.has(student.workflowStatus)) {
+    if (SWAP_DETAIL_STATUSES.has(workflowStatus)) {
         return { label: "View swap details", swapsOf: student };
     }
-    return { label: "View student", to: `/students/${id}` };
+    return { label: "View student", to: `/students/${encodeURIComponent(studentId)}` };
 }
 
 /** Req 122: a pop-up with one normal student's swaps in any status. */
@@ -234,41 +262,8 @@ interface DashboardData {
     swaps: StaffSwapRequest[];
 }
 
-interface ActionQueueData {
-    exitExams: ExitExamRequest[] | null;
-    graduationPlans: SubmittedPlanSummary[] | null;
-    extraHours: CoordinatorExtraHoursRequest[] | null;
-    removals: RemovalRequestRow[] | null;
-}
-
-type ActionQueueKey = keyof ActionQueueData;
-
-const EMPTY_ACTION_QUEUES: ActionQueueData = {
-    exitExams: null,
-    graduationPlans: null,
-    extraHours: null,
-    removals: null,
-};
-
 function plural(count: number, word: string): string {
     return `${count} ${word}${count === 1 ? "" : "s"}`;
-}
-
-function ageLabel(iso: string | null): string {
-    if (!iso) return "Age unavailable";
-    const time = new Date(iso).getTime();
-    if (!Number.isFinite(time)) return "Age unavailable";
-    const days = Math.max(0, Math.floor((Date.now() - time) / 86_400_000));
-    return days === 0 ? "Waiting since today" : `Waiting ${days}d`;
-}
-
-function oldestDate(values: string[]): string | null {
-    const valid = values.filter((value) => Number.isFinite(new Date(value).getTime()));
-    return valid.length
-        ? valid.reduce((oldest, value) =>
-              new Date(value).getTime() < new Date(oldest).getTime() ? value : oldest,
-          )
-        : null;
 }
 
 /* ------------------------------------------------------------------------ */
@@ -329,64 +324,6 @@ function CountCard(props: {
     );
 }
 
-interface ActionQueueItem {
-    key: string;
-    title: string;
-    detail: string;
-    count: number | null;
-    oldestAt: string | null;
-    onReview: () => void;
-}
-
-function ActionQueueCard({
-    item,
-    loading,
-}: {
-    item: ActionQueueItem;
-    loading: boolean;
-}) {
-    return (
-        <Card withBorder radius="md" p="sm" style={{ minWidth: 0 }}>
-            <Group justify="space-between" align="flex-start" wrap="nowrap">
-                <Box miw={0}>
-                    <Text fz="xs" fw={600} lineClamp={1}>
-                        {item.title}
-                    </Text>
-                    <Text fz="xs" c="dimmed" lineClamp={2} mt={2}>
-                        {item.detail}
-                    </Text>
-                </Box>
-                <Badge
-                    variant="light"
-                    color={item.count === null ? "gray" : item.count > 0 ? "orange" : "green"}
-                    size="lg"
-                >
-                    {item.count ?? (loading ? "…" : "—")}
-                </Badge>
-            </Group>
-            <Group justify="space-between" mt="sm" wrap="nowrap">
-                <Text fz="xs" c={item.count ? "orange.8" : "dimmed"}>
-                    {item.count === null
-                        ? loading
-                            ? "Loading count"
-                            : "Count unavailable"
-                        : item.count === 0
-                          ? "No pending work"
-                          : ageLabel(item.oldestAt)}
-                </Text>
-                <Button
-                    size="compact-sm"
-                    variant="subtle"
-                    rightSection={<IconArrowUpRight size={14} />}
-                    onClick={item.onReview}
-                >
-                    Review
-                </Button>
-            </Group>
-        </Card>
-    );
-}
-
 /** The details block under a card grid: a title line plus the table. */
 function Details({ title, children }: { title: string; children: ReactNode }) {
     return (
@@ -408,12 +345,17 @@ const CARD_COLS = { base: 1, xs: 2, md: 3, xl: 4 };
 function StudentsTable({
     students,
     awaitingActionOf,
+    hasSlotChange,
+    schedules,
     onOpen,
     onGo,
     onSwaps,
 }: {
     students: StudentDirectoryEntry[];
     awaitingActionOf: (student: StudentDirectoryEntry) => string[];
+    hasSlotChange: (studentId: string) => boolean;
+    /** This term's schedules; without them a draft opens from the student's page. */
+    schedules: AdvisingScheduleListResponse | null;
     onOpen: (studentId: string | null | undefined) => void;
     onGo: (to: string) => void;
     onSwaps: (student: StudentDirectoryEntry) => void;
@@ -438,7 +380,15 @@ function StudentsTable({
                         <Table.Tbody>
                             {shown.map((student) => {
                                 const awaiting = awaitingActionOf(student);
-                                const action = studentAction(student);
+                                const action = studentAction(
+                                    student,
+                                    hasSlotChange(student.studentId),
+                                );
+                                const row = action.draft
+                                    ? schedules?.students.find(
+                                          (item) => item.studentId === student.studentId,
+                                      )
+                                    : undefined;
                                 return (
                                     <Table.Tr
                                         key={student.id}
@@ -453,10 +403,10 @@ function StudentsTable({
                                                 {student.studentId}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td>{student.studentType}</Table.Td>
+                                        <Table.Td style={{ whiteSpace: "nowrap" }}>{student.studentType}</Table.Td>
                                         <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
                                         <Table.Td>
-                                            <StatusBadge status={student.workflowStatus} />
+                                            <StatusBadge status={student.workflowStatus} miw="max-content" />
                                         </Table.Td>
                                         <Table.Td c={student.blockingStep ? undefined : "dimmed"}>
                                             {student.blockingStep ?? "-"}
@@ -468,13 +418,27 @@ function StudentsTable({
                                             {formatDate(student.lastUpdated)}
                                         </Table.Td>
                                         <Table.Td>
-                                            <ActionButton
-                                                label={action.label}
-                                                onClick={() => {
-                                                    if (action.swapsOf) onSwaps(action.swapsOf);
-                                                    else if (action.to) onGo(action.to);
-                                                }}
-                                            />
+                                            {schedules && row ? (
+                                                // The row opens the student; the button the draft.
+                                                <Box onClick={(event) => event.stopPropagation()}>
+                                                    <AdvisingScheduleAction
+                                                        inList
+                                                        studentId={student.studentId}
+                                                        known={{
+                                                            termId: schedules.term.id,
+                                                            schedule: row.schedule,
+                                                        }}
+                                                    />
+                                                </Box>
+                                            ) : (
+                                                <ActionButton
+                                                    label={action.label}
+                                                    onClick={() => {
+                                                        if (action.swapsOf) onSwaps(action.swapsOf);
+                                                        else if (action.to) onGo(action.to);
+                                                    }}
+                                                />
+                                            )}
                                         </Table.Td>
                                     </Table.Tr>
                                 );
@@ -548,7 +512,15 @@ function SlotChangesTable({
                                             {request.status === "pending" ? (
                                                 <ActionButton
                                                     label="Review slot change"
-                                                    onClick={() => onGo("/slot-change-review")}
+                                                    onClick={() =>
+                                                        onGo(
+                                                            request.student?.studentId
+                                                                ? slotChangesOfStudent(
+                                                                      request.student.studentId,
+                                                                  )
+                                                                : "/slot-change-review",
+                                                        )
+                                                    }
                                                 />
                                             ) : (
                                                 <Text fz="xs" c="dimmed">
@@ -613,7 +585,16 @@ function SwapsTable({
                                         {formatDate(request.createdAt)}
                                     </Table.Td>
                                     <Table.Td>
-                                        <ActionButton label="Review swap" onClick={() => onGo("/swap-requests")} />
+                                        <ActionButton
+                                            label="Review swap"
+                                            onClick={() =>
+                                                onGo(
+                                                    request.student?.studentId
+                                                        ? swapsOfStudent(request.student.studentId)
+                                                        : "/swap-requests",
+                                                )
+                                            }
+                                        />
                                     </Table.Td>
                                 </Table.Tr>
                             ))}
@@ -632,70 +613,33 @@ function SwapsTable({
 export function PendingWorkDashboardPage() {
     const navigate = useNavigate();
     const [data, setData] = useState<DashboardData | null>(null);
-    const [actionQueues, setActionQueues] = useState<ActionQueueData>(EMPTY_ACTION_QUEUES);
-    const [queueErrors, setQueueErrors] = useState<Partial<Record<ActionQueueKey, string>>>({});
+    const [schedules, setSchedules] = useState<AdvisingScheduleListResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [loading, setLoading] = useState(true);
-    const [tab, setTab] = useState<string | null>("overview");
+    const [tab, setTab] = useState<string | null>("type");
     // The Normal / Advising sub-tab inside "By student type".
     const [typeTab, setTypeTab] = useState<string | null>("normal");
     // Which row is expanded; one at a time keeps the page short.
     const [openRow, setOpenRow] = useState<string | null>(null);
     // The normal student whose swap details are shown in the pop-up.
     const [swapsOf, setSwapsOf] = useState<StudentDirectoryEntry | null>(null);
-    const [search, setSearch] = useState("");
-    const [studentFilter, setStudentFilter] = useState<string | null>("all");
-    const [page, setPage] = useState(1);
-    const [showResolvedRequests, setShowResolvedRequests] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
 
-        const coreLoad = Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
-            .then(([students, slotChanges, swaps]) =>
-                !cancelled && setData({ students, slotChanges: slotChanges.requests, swaps: swaps.requests }),
-            )
+        Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
+            .then(([students, slotChanges, swaps]) => {
+                if (cancelled) return;
+                setData({ students, slotChanges: slotChanges.requests, swaps: swaps.requests });
+            })
             .catch((err: unknown) => {
                 if (!cancelled) setError(errorMessage(err));
             });
-
-        const queueLoad = Promise.allSettled([
-            listExitExamRequests("pending"),
-            getSubmittedGraduationPlans({ status: "submitted" }),
-            getExtraHoursRequests({ status: "Pending" }),
-            fetchRemovalRequests({ status: "Pending" }),
-        ]).then(([exitExams, graduationPlans, extraHours, removals]) => {
-            if (cancelled) return;
-            const results = [exitExams, graduationPlans, extraHours, removals] as const;
-            const values: ActionQueueData = {
-                exitExams: exitExams.status === "fulfilled" ? exitExams.value.items : null,
-                graduationPlans:
-                    graduationPlans.status === "fulfilled" ? graduationPlans.value : null,
-                extraHours:
-                    extraHours.status === "fulfilled" ? extraHours.value.requests : null,
-                removals: removals.status === "fulfilled" ? removals.value : null,
-            };
-            const errors: Partial<Record<ActionQueueKey, string>> = {};
-            const keys: ActionQueueKey[] = [
-                "exitExams",
-                "graduationPlans",
-                "extraHours",
-                "removals",
-            ];
-            results.forEach((result, index) => {
-                if (result.status === "rejected") {
-                    errors[keys[index]!] = errorMessage(result.reason);
-                }
-            });
-            setActionQueues(values);
-            setQueueErrors(errors);
-        });
-
-        void Promise.all([coreLoad, queueLoad]).finally(() => {
-            if (!cancelled) {
-                setLoading(false);
-            }
-        });
+        // Only for the draft buttons: with no active term there are no drafts to open.
+        listAdvisingScheduleStudents()
+            .then((result) => {
+                if (!cancelled) setSchedules(result);
+            })
+            .catch(() => undefined);
         return () => {
             cancelled = true;
         };
@@ -704,11 +648,11 @@ export function PendingWorkDashboardPage() {
     const header = (
         <AppHeader
             title="Pending work"
-            subtitle="Prioritized coordinator queues, workflow status, and advising workload"
+            subtitle="Workflow statuses and requests awaiting action, by student type, request type and Advisor"
         />
     );
 
-    if (error && !data) {
+    if (error) {
         return (
             <Stack gap={24}>
                 {header}
@@ -743,11 +687,6 @@ export function PendingWorkDashboardPage() {
     }
     const openSwapIds = new Set(openSwaps.map((r) => r.student?.studentId));
     const changeRequests = advising.filter((s) => s.workflowStatus === "Change Request Pending");
-    const pendingExitExams = actionQueues.exitExams ?? [];
-    const pendingGraduationPlans = actionQueues.graduationPlans ?? [];
-    const pendingExtraHours = actionQueues.extraHours ?? [];
-    const pendingRemovals = actionQueues.removals ?? [];
-
     function awaitingActionOf(student: StudentDirectoryEntry): string[] {
         const labels: string[] = [];
         if (openSwapIds.has(student.studentId)) labels.push("Whole-schedule swap");
@@ -783,98 +722,11 @@ export function PendingWorkDashboardPage() {
     ];
 
     const openStudent = (studentId: string | null | undefined) => {
-        if (studentId) navigate(`/students/${studentId}`);
+        if (studentId) navigate(`/students/${encodeURIComponent(studentId)}`);
     };
     const go = (to: string) => navigate(to);
+    const hasSlotChange = (studentId: string) => slotChangeCount.has(studentId);
     const toggle = (key: string) => setOpenRow((current) => (current === key ? null : key));
-
-    const actionQueueItems: ActionQueueItem[] = [
-        {
-            key: "swaps",
-            title: "Whole-schedule swaps",
-            detail: "Normal students waiting for a swap decision",
-            count: openSwaps.length,
-            oldestAt: oldestDate(openSwaps.map((request) => request.createdAt)),
-            onReview: () => go("/swap-requests"),
-        },
-        {
-            key: "slot-changes",
-            title: "Slot changes",
-            detail: "Requests waiting for advisor review",
-            count: pendingSlotChanges.length,
-            oldestAt: oldestDate(pendingSlotChanges.map((request) => request.createdAt)),
-            onReview: () => go("/slot-change-review"),
-        },
-        {
-            key: "schedule-changes",
-            title: "Schedule change requests",
-            detail: "Advising students who returned a draft",
-            count: changeRequests.length,
-            oldestAt: oldestDate(changeRequests.map((student) => student.lastUpdated)),
-            onReview: () => {
-                setTab("request");
-                setOpenRow("change-requests");
-            },
-        },
-        {
-            key: "exit-exams",
-            title: "Exit-exam requests",
-            detail: "Pending coordinator decisions",
-            count: actionQueues.exitExams === null ? null : pendingExitExams.length,
-            oldestAt: oldestDate(pendingExitExams.map((request) => request.createdAt)),
-            onReview: () => go("/exit-exam-requests"),
-        },
-        {
-            key: "graduation-plans",
-            title: "Graduation plans",
-            detail: "Submitted plans awaiting review",
-            count: actionQueues.graduationPlans === null ? null : pendingGraduationPlans.length,
-            oldestAt: oldestDate(
-                pendingGraduationPlans.flatMap((plan) => (plan.submittedAt ? [plan.submittedAt] : [])),
-            ),
-            onReview: () => go("/graduation-plans/submitted"),
-        },
-        {
-            key: "extra-hours",
-            title: "Extra-hours requests",
-            detail: "Pending advisor requests",
-            count: actionQueues.extraHours === null ? null : pendingExtraHours.length,
-            oldestAt: oldestDate(pendingExtraHours.map((request) => request.createdAt)),
-            onReview: () => go("/extra-hours-requests"),
-        },
-        {
-            key: "removals",
-            title: "Removal requests",
-            detail: "Pending course-removal decisions",
-            count: actionQueues.removals === null ? null : pendingRemovals.length,
-            oldestAt: oldestDate(pendingRemovals.map((request) => request.submissionDate)),
-            onReview: () => go("/removal-requests"),
-        },
-    ].sort((a, b) => {
-        if (!a.oldestAt && !b.oldestAt) return 0;
-        if (!a.oldestAt) return 1;
-        if (!b.oldestAt) return -1;
-        return new Date(a.oldestAt).getTime() - new Date(b.oldestAt).getTime();
-    });
-
-    const filteredStudents = students.filter((student) => {
-        const searchText =
-            `${student.fullName} ${student.studentId} ${student.assignedAdvisor?.fullName ?? ""} ${student.workflowStatus}`.toLowerCase();
-        const matchesSearch = searchText.includes(search.trim().toLowerCase());
-        const matchesFilter =
-            studentFilter === "pending"
-                ? isPending(student)
-                : studentFilter === "blocked"
-                  ? Boolean(student.blockingStep)
-                  : studentFilter === "requests"
-                    ? awaitingActionOf(student).length > 0
-                    : true;
-        return matchesSearch && matchesFilter;
-    });
-    const pageSize = 10;
-    const pages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
-    const currentPage = Math.min(page, pages);
-    const pageStudents = filteredStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);
 
     // A grid of status cards for one student type, with the selected status's
     // students shown right under the grid.
@@ -908,6 +760,8 @@ export function PendingWorkDashboardPage() {
                         <StudentsTable
                             students={selectedStudents}
                             awaitingActionOf={awaitingActionOf}
+                            hasSlotChange={hasSlotChange}
+                            schedules={schedules}
                             onOpen={openStudent}
                             onGo={go}
                             onSwaps={setSwapsOf}
@@ -937,6 +791,14 @@ export function PendingWorkDashboardPage() {
             table: <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} onGo={go} />,
         },
         {
+            key: "slots-resolved",
+            label: "Slot changes · resolved",
+            detail: `${plural(resolvedSlotChanges.length, "request")} approved, rejected or withdrawn`,
+            count: resolvedSlotChanges.length,
+            color: "green",
+            table: <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} onGo={go} />,
+        },
+        {
             key: "change-requests",
             label: "Schedule change requests",
             detail: `${plural(changeRequests.length, "advising student")} sent a draft back`,
@@ -946,6 +808,8 @@ export function PendingWorkDashboardPage() {
                 <StudentsTable
                     students={changeRequests}
                     awaitingActionOf={awaitingActionOf}
+                    hasSlotChange={hasSlotChange}
+                    schedules={schedules}
                     onOpen={openStudent}
                     onGo={go}
                     onSwaps={setSwapsOf}
@@ -961,53 +825,16 @@ export function PendingWorkDashboardPage() {
         <Stack gap={16}>
             {header}
 
-            {error && data && (
-                <Alert color="red" title="Student workflow data could not be refreshed">
-                    Showing the last successfully loaded student, swap, and slot-change data.{" "}
-                    {error}
-                </Alert>
-            )}
-            {Object.entries(queueErrors).map(([key, message]) => (
-                <Alert key={key} color="red" title={`${key.replace(/([A-Z])/g, " $1")} count unavailable`}>
-                    {message} Reload the page to try again.
-                </Alert>
-            ))}
-
-            <Box className="coordinator-surface" bg="white" p={16} style={{ borderRadius: 16 }}>
-                <Group justify="space-between" mb={12}>
-                    <Box>
-                        <Text fz="md" fw={700}>
-                            Needs action
-                        </Text>
-                        <Text fz="xs" c="dimmed">
-                            Pending work across coordinator queues, ordered by oldest available item
-                        </Text>
-                    </Box>
-                    {loading && <Loader size="sm" color="brand" />}
-                </Group>
-                <SimpleGrid cols={{ base: 1, sm: 2, xl: 3 }} spacing={8}>
-                    {actionQueueItems.map((item) => (
-                        <ActionQueueCard key={item.key} item={item} loading={loading} />
-                    ))}
-                </SimpleGrid>
-            </Box>
-
             {/* Totals */}
             <SimpleGrid cols={{ base: 2, md: 4 }} spacing={12}>
                 {totals.map(({ label, count, color }) => (
-                    <UnstyledButton
+                    <Box
                         key={label}
-                        aria-label={`Filter student overview: ${label}`}
-                        onClick={() => {
-                            const filters = ["all", "pending", "blocked", "requests"];
-                            setStudentFilter(filters[totals.findIndex((item) => item.label === label)] ?? "all");
-                            setPage(1);
-                            setTab("overview");
-                        }}
-                        bg="white"
+                        bg="var(--app-surface)"
                         py={16}
                         px={12}
-                        style={{ borderRadius: 16, textAlign: "center" }}
+                        ta="center"
+                        style={{ borderRadius: 16 }}
                     >
                         <Text fz="xxl" fw={600} c={color} lh={1.1}>
                             {count}
@@ -1015,7 +842,7 @@ export function PendingWorkDashboardPage() {
                         <Text fz="xs" c="dimmed" mt={4}>
                             {label}
                         </Text>
-                    </UnstyledButton>
+                    </Box>
                 ))}
             </SimpleGrid>
 
@@ -1029,9 +856,6 @@ export function PendingWorkDashboardPage() {
                 color="brand"
             >
                 <Tabs.List mb={8}>
-                    <Tabs.Tab value="overview" fz="md" fw={500} py={14} px={20}>
-                        Student overview
-                    </Tabs.Tab>
                     <Tabs.Tab value="type" fz="md" fw={500} py={14} px={20}>
                         By student type
                     </Tabs.Tab>
@@ -1042,64 +866,6 @@ export function PendingWorkDashboardPage() {
                         By Advisor
                     </Tabs.Tab>
                 </Tabs.List>
-
-                <Tabs.Panel value="overview">
-                    <Group align="flex-end" mb={12}>
-                        <TextInput
-                            aria-label="Search students"
-                            placeholder="Search students, IDs, advisors, or workflow status"
-                            leftSection={<IconSearch size={16} />}
-                            value={search}
-                            onChange={(event) => {
-                                setSearch(event.currentTarget.value);
-                                setPage(1);
-                            }}
-                            style={{ flex: 1, minWidth: 240 }}
-                        />
-                        <Select
-                            aria-label="Filter student overview"
-                            label="Show"
-                            value={studentFilter}
-                            onChange={(value) => {
-                                setStudentFilter(value);
-                                setPage(1);
-                            }}
-                            data={[
-                                { value: "all", label: "All students" },
-                                { value: "pending", label: "Pending work" },
-                                { value: "blocked", label: "Blocking step" },
-                                { value: "requests", label: "Awaiting action" },
-                            ]}
-                            w={200}
-                        />
-                    </Group>
-                    {pageStudents.length ? (
-                        <StudentsTable
-                            students={pageStudents}
-                            awaitingActionOf={awaitingActionOf}
-                            onOpen={openStudent}
-                            onGo={go}
-                            onSwaps={setSwapsOf}
-                        />
-                    ) : (
-                        <Center py={32}>
-                            <Text c="dimmed" fz="xs">
-                                No students match this search and filter.
-                            </Text>
-                        </Center>
-                    )}
-                    <Group justify="space-between" mt={12}>
-                        <Text fz="xs" c="dimmed">
-                            {filteredStudents.length} students · Page {currentPage} of {pages}
-                        </Text>
-                        <Pagination
-                            size="sm"
-                            total={pages}
-                            value={currentPage}
-                            onChange={setPage}
-                        />
-                    </Group>
-                </Tabs.Panel>
 
                 <Tabs.Panel value="type">
                     <Tabs
@@ -1148,32 +914,6 @@ export function PendingWorkDashboardPage() {
                             {selectedRequest.table}
                         </Details>
                     )}
-                    <Button
-                        variant="subtle"
-                        size="compact-sm"
-                        mt={12}
-                        onClick={() => setShowResolvedRequests((shown) => !shown)}
-                    >
-                        {showResolvedRequests ? "Hide" : "Show"} resolved slot changes (
-                        {resolvedSlotChanges.length})
-                    </Button>
-                    {showResolvedRequests && (
-                        <Details
-                            title={`Resolved slot changes · ${plural(resolvedSlotChanges.length, "request")}`}
-                        >
-                            {resolvedSlotChanges.length ? (
-                                <SlotChangesTable
-                                    requests={resolvedSlotChanges}
-                                    onOpen={openStudent}
-                                    onGo={go}
-                                />
-                            ) : (
-                                <Text fz="xs" c="dimmed">
-                                    No resolved slot-change requests.
-                                </Text>
-                            )}
-                        </Details>
-                    )}
                 </Tabs.Panel>
 
                 <Tabs.Panel value="advisor">
@@ -1212,6 +952,8 @@ export function PendingWorkDashboardPage() {
                                     <StudentsTable
                                         students={selectedAdvisor.students}
                                         awaitingActionOf={awaitingActionOf}
+                                        hasSlotChange={hasSlotChange}
+                                        schedules={schedules}
                                         onOpen={openStudent}
                                         onGo={go}
                                         onSwaps={setSwapsOf}

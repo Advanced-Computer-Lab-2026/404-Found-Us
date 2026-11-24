@@ -5,6 +5,8 @@ export type RemovalStatus = "Pending" | "Approved" | "Rejected";
 export interface RemovalRequestRow {
     id: string;
     studentId?: string;
+    studentName?: string;
+    studentEmail?: string;
     courseCode?: string;
     advisorId?: string;
     advisor?: string;

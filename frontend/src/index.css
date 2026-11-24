@@ -127,6 +127,28 @@ body {
     font-size: var(--mantine-font-size-xs);
     font-weight: 700;
 }
+/* Messages take as little room as their text needs, in pages and dialogs alike. */
+.mantine-Alert-root {
+    padding: 8px 14px;
+}
+.mantine-Alert-body {
+    gap: 2px;
+}
+.mantine-Alert-icon {
+    margin-inline-end: 10px;
+}
+/* A button in a message is small, and a pale one would vanish on its color. */
+.mantine-Alert-root .mantine-Alert-body .mantine-Button-root.mantine-Button-root {
+    height: 28px;
+    min-height: 28px;
+    padding-inline: 10px;
+}
+.mantine-Alert-root .mantine-Button-root[data-variant="light"]:not(:disabled, [data-disabled]) {
+    background: var(--app-surface);
+}
+.mantine-Alert-root .mantine-Button-root[data-variant="light"]:not(:disabled, [data-disabled]):hover {
+    background: color-mix(in srgb, var(--app-surface) 70%, transparent);
+}
 html {
     scroll-padding-top: 88px;
 }

@@ -125,7 +125,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
     {
-        label: "Dashboard",
+        label: "Pending Work",
         to: "/pending-work",
         icon: IconLayoutDashboard,
     },

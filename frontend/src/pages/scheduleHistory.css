@@ -84,7 +84,7 @@
 }
 .history-timetable-grid {
     display: grid;
-    grid-template-columns: 40px repeat(var(--history-days), minmax(0, 1fr));
+    grid-template-columns: 66px repeat(var(--history-days), minmax(0, 1fr));
     /* The week ends at the bottom of the screen, within reason. */
     grid-template-rows: auto repeat(5, minmax(clamp(60px, calc((100vh - var(--history-above, 340px)) / 5), 88px), auto));
 }
@@ -125,9 +125,6 @@
     display: none;
 }
 @container (min-width: 540px) {
-    .history-timetable-grid {
-        grid-template-columns: 66px repeat(var(--history-days), minmax(0, 1fr));
-    }
     .history-timetable-wide {
         display: revert;
     }

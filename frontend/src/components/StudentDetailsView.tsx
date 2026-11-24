@@ -26,6 +26,7 @@ import type { StudentDetails } from "../api/students.ts";
 import { getExtraHoursHistory } from "../api/extraHours.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { useLoad } from "../hooks/useLoad.ts";
+import { BACHELOR_SEMESTER } from "../utils/bachelor.ts";
 import { formatDateTime, initials } from "../utils/format.ts";
 import { AdvisingScheduleAction } from "./AdvisingScheduleAction.tsx";
 import { AdvisorHistory } from "./AdvisorHistory.tsx";
@@ -34,9 +35,6 @@ import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { NormalBachelorAssignment } from "./NormalBachelorAssignment.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
 import "./studentDetails.css";
-
-/** Bachelor projects are not shown for students before this semester. */
-const BACHELOR_SEMESTER = 8;
 
 function Fact({ label, children }: { label: string; children: ReactNode }) {
     return (

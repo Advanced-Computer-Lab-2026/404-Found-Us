@@ -1,19 +1,17 @@
 import { useState } from "react";
 import { Alert, Badge, Box, Button, Group, Modal, Stack, Text, TextInput } from "@mantine/core";
 import { IconAlertCircle, IconCheck } from "@tabler/icons-react";
-import { addAdvisor, removeAdvisor } from "../api/advisorManagement.ts";
+import { addAdvisor } from "../api/advisorManagement.ts";
 import { useAdvisorLookup } from "../hooks/useAdvisorLookup.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 
 interface Props {
-    mode: "add" | "remove";
     opened: boolean;
     onClose: () => void;
     onDone: () => void;
 }
 
-export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
-    const adding = mode === "add";
+export function AddAdvisorModal({ opened, onClose, onDone }: Props) {
     const [email, setEmail] = useState("");
     const [submitting, setSubmitting] = useState(false);
     const [success, setSuccess] = useState<string | null>(null);
@@ -22,14 +20,11 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
     const lookup = useAdvisorLookup(email, opened);
     const advisor = lookup.advisor;
 
-    // Add needs an advisor who is out of the system; remove needs one who is in
-    const canSubmit = advisor !== null && !submitting && advisor.inAdvisingSystem !== adding;
+    const canSubmit = advisor !== null && !submitting && !advisor.inAdvisingSystem;
 
     const hint =
-        advisor && advisor.inAdvisingSystem === adding && !success
-            ? adding
-                ? "This advisor is already in the advising system."
-                : "This advisor is not in the advising system, so there is nothing to remove."
+        advisor && advisor.inAdvisingSystem && !success
+            ? "This advisor is already in the advising system."
             : null;
 
     function handleClose() {
@@ -50,21 +45,12 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
         setSuccess(null);
 
         try {
-            if (adding) {
-                await addAdvisor(advisor.email);
-                setSuccess(
-                    `${advisor.fullName} was added to the advising system. The advisor will be notified by email.`,
-                );
-            } else {
-                const result = await removeAdvisor(advisor.email);
-                const students =
-                    result.unassignedStudents > 0
-                        ? ` ${result.unassignedStudents} student(s) now need a new advisor.`
-                        : "";
-                setSuccess(`${advisor.fullName} was removed from the advising system.${students}`);
-            }
+            await addAdvisor(advisor.email);
+            setSuccess(
+                `${advisor.fullName} was added to the advising system. The advisor will be notified by email.`,
+            );
 
-            lookup.markStatus(adding);
+            lookup.markStatus(true);
             onDone();
         } catch (err) {
             setActionError(err instanceof Error ? err.message : "Something went wrong.");
@@ -74,16 +60,10 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
     }
 
     return (
-        <Modal
-            opened={opened}
-            onClose={handleClose}
-            title={adding ? "Add advisor" : "Remove advisor"}
-        >
+        <Modal opened={opened} onClose={handleClose} title="Add advisor">
             <Stack gap="md">
                 <Text fz="sm" c="dimmed">
-                    {adding
-                        ? "Enter the advisor's GUC email to add them to the advising system."
-                        : "Enter the advisor's GUC email to remove them from the advising system. Their previous actions are kept."}
+                    Enter the advisor&apos;s GUC email to add them to the advising system.
                 </Text>
 
                 <TextInput
@@ -165,12 +145,11 @@ export function ManageAdvisorModal({ mode, opened, onClose, onDone }: Props) {
                         Close
                     </Button>
                     <Button
-                        color={adding ? "brand" : "red"}
                         loading={submitting}
                         disabled={!canSubmit}
                         onClick={() => void submit()}
                     >
-                        {adding ? "Add advisor" : "Remove advisor"}
+                        Add advisor
                     </Button>
                 </Group>
             </Stack>

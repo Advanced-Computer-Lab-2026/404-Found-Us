@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from "react";
-import { CourseListViewport } from "./CourseListViewport.tsx";
 import {
     Alert,
     Badge,
@@ -74,6 +73,11 @@ interface MandatoryCoursesCardProps {
     onRequestExtraHours?: (courseId: string) => void;
     canRequestRemoval?: boolean;
 }
+const MANDATORY_GROUPS = [
+    { status: "failed", label: "Failed courses", empty: "No failed courses." },
+    { status: "unattended", label: "Unattended courses", empty: "No unattended courses." },
+] as const;
+
 export function MandatoryCoursesCard({
     studentId,
     selectedCourseIds = [],
@@ -317,10 +321,9 @@ export function MandatoryCoursesCard({
             course.courseName.toLowerCase().includes(query),
     );
 
-    // Failed courses first, then in the order they are recommended.
+    // In the order they are recommended.
     const sortedCourses = [...filteredCourses].sort(
         (a, b) =>
-            Number(b.status === "failed") - Number(a.status === "failed") ||
             (a.recommendedSemester ?? Infinity) - (b.recommendedSemester ?? Infinity) ||
             a.courseCode.localeCompare(b.courseCode),
     );
@@ -377,7 +380,7 @@ export function MandatoryCoursesCard({
                 color="brand"
                 size={layout === "table" ? "compact-xs" : "xs"}
                 radius="sm"
-                h={layout === "table" ? 28 : undefined}
+                h={layout === "table" ? (requestExtra ? "auto" : 28) : undefined}
                 px={layout === "table" ? 12 : undefined}
                 fz="xs"
                 fw={500}
@@ -399,8 +402,11 @@ export function MandatoryCoursesCard({
                 }
                 styles={{
                     root: {
-                        minWidth: 88,
+                        minWidth: 76,
                         justifyContent: "center",
+                        ...(layout === "table" && requestExtra
+                            ? { paddingBlock: 4 }
+                            : {}),
                         ...(selected
                             ? {
                                   backgroundColor: "#eaf2ff",
@@ -409,6 +415,7 @@ export function MandatoryCoursesCard({
                               }
                             : {}),
                     },
+                    label: { whiteSpace: "normal", lineHeight: 1.25, textAlign: "center" },
                 }}
                 onClick={() => requestExtra ? onRequestExtraHours?.(course.courseId) : onAdd(course.courseId)}
                 aria-label={
@@ -739,60 +746,79 @@ export function MandatoryCoursesCard({
                     )}
                 </Flex>
 
-                <CourseListViewport
+                <div
                     className="mandatory-courses-list course-list"
-                    rowSelector="tbody > tr"
                     role="region"
                     aria-label="Failed and unattended courses"
                     tabIndex={0}
-                    style={{ minWidth: 0, width: "100%", overflowX: "auto" }}
                 >
-                    <Table verticalSpacing={8} horizontalSpacing="xs" miw={onAdd ? 460 : 340}>
-                        <Table.Thead>
-                            <Table.Tr>
-                                <Table.Th>Course</Table.Th>
-                                <Table.Th>Status</Table.Th>
-                                <Table.Th>Credit hours</Table.Th>
-                                {onAdd && <Table.Th>Action</Table.Th>}
-                            </Table.Tr>
-                        </Table.Thead>
-                        <Table.Tbody>
-                            {sortedCourses.map((course) => (
-                                <Table.Tr key={course.courseId}>
-                                    <Table.Td>
-                                        <Group gap={8} wrap="nowrap">
-                                            <Text size="sm" fw={700} style={{ whiteSpace: "nowrap" }}>
-                                                {course.courseCode}
-                                            </Text>
-                                            {removalAction(course)}
-                                        </Group>
-                                        <Text fz="xs" lh={1.4} c="dimmed">
-                                            {course.courseName}
-                                            {course.recommendedSemester != null &&
-                                                ` · Semester ${course.recommendedSemester}`}
-                                        </Text>
-                                    </Table.Td>
-                                    <Table.Td>{statusBadge(course)}</Table.Td>
-                                    <Table.Td>
-                                        <Text size="sm" fw={600}>
-                                            {course.creditHours}
-                                        </Text>
-                                    </Table.Td>
-                                    {onAdd && <Table.Td>{courseAction(course)}</Table.Td>}
-                                </Table.Tr>
-                            ))}
-                            {sortedCourses.length === 0 && (
-                                <Table.Tr>
-                                    <Table.Td colSpan={onAdd ? 4 : 3}>
-                                        <Text size="sm" c="dimmed" py="sm">
-                                            No courses match your search.
-                                        </Text>
-                                    </Table.Td>
-                                </Table.Tr>
-                            )}
-                        </Table.Tbody>
-                    </Table>
-                </CourseListViewport>
+                    {MANDATORY_GROUPS.map(({ status, label, empty }) => {
+                        const group = sortedCourses.filter((course) => course.status === status);
+                        const all = courses.filter((course) => course.status === status).length;
+                        return (
+                            <section key={status} aria-label={label}>
+                                <Group gap={8} mb={6}>
+                                    <Text size="sm" fw={600}>
+                                        {label}
+                                    </Text>
+                                    <Badge
+                                        size="sm"
+                                        variant="light"
+                                        color={status === "failed" ? "red" : "orange"}
+                                    >
+                                        {all}
+                                    </Badge>
+                                </Group>
+                                {group.length === 0 ? (
+                                    <Text size="sm" c="dimmed">
+                                        {all > 0 ? "No courses match your search." : empty}
+                                    </Text>
+                                ) : (
+                                    <Table verticalSpacing={8} horizontalSpacing="xs">
+                                        <Table.Thead>
+                                            <Table.Tr>
+                                                <Table.Th>Course</Table.Th>
+                                                <Table.Th>Hours</Table.Th>
+                                                {onAdd && <Table.Th>Action</Table.Th>}
+                                            </Table.Tr>
+                                        </Table.Thead>
+                                        <Table.Tbody>
+                                            {group.map((course) => (
+                                                <Table.Tr key={course.courseId}>
+                                                    <Table.Td>
+                                                        <Group gap={8}>
+                                                            <Text
+                                                                size="sm"
+                                                                fw={700}
+                                                                style={{ whiteSpace: "nowrap" }}
+                                                            >
+                                                                {course.courseCode}
+                                                            </Text>
+                                                            {removalAction(course)}
+                                                        </Group>
+                                                        <Text fz="xs" lh={1.4} c="dimmed">
+                                                            {course.courseName}
+                                                            {course.recommendedSemester != null &&
+                                                                ` · Semester ${course.recommendedSemester}`}
+                                                        </Text>
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Text size="sm" fw={600}>
+                                                            {course.creditHours}
+                                                        </Text>
+                                                    </Table.Td>
+                                                    {onAdd && (
+                                                        <Table.Td>{courseAction(course)}</Table.Td>
+                                                    )}
+                                                </Table.Tr>
+                                            ))}
+                                        </Table.Tbody>
+                                    </Table>
+                                )}
+                            </section>
+                        );
+                    })}
+                </div>
             </Stack>
         );
     }

@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Select, Stack, Table, Text, TextInput, Modal } from "@mantine/core";
+import { Alert, Button, Select, Stack, Text, TextInput, Modal } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -37,7 +37,6 @@ const SETTLEMENT_OPTIONS = ["Pay Now", "Next Installment"];
 
 // Req 101: one financial record opened from the results.
 function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () => void }) {
-    const { user } = useAuth();
     const [record, setRecord] = useState<FinancialRecordDetails | null>(null);
     const [error, setError] = useState<string | null>(null);
 
@@ -118,41 +117,6 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
                                 `, ${money(record.reversal.amountCents)}`}
                             {record.reversal.reason ? `. Reason: ${record.reversal.reason}` : ""}
                         </Alert>
-                    )}
-                    {user?.role !== "Administrator" && record.courses.length > 0 && (
-                        <Table.ScrollContainer minWidth={400}>
-                            <Table>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Course</Table.Th>
-                                        <Table.Th>Extra hours</Table.Th>
-                                        <Table.Th>Rate / hour</Table.Th>
-                                        <Table.Th>Subtotal</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {record.courses.map((course, index) => (
-                                        <Table.Tr key={`${course.code}-${index}`}>
-                                            <Table.Td>
-                                                <Text size="sm" fw={600}>
-                                                    {course.code}
-                                                </Text>
-                                                <Text size="xs" c="dimmed">
-                                                    {course.name}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>{course.extraHours}</Table.Td>
-                                            <Table.Td>
-                                                {money(course.rate * 100)}
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {money(course.subtotal * 100)}
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
-                        </Table.ScrollContainer>
                     )}
                 </Stack>
             )}

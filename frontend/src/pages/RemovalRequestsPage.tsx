@@ -87,8 +87,13 @@ function RemovalRequestDetails({
                 <Stack gap={12}>
                     <StatusBadge status={request.status} w="fit-content" />
                     <Text>
-                        <b>Student:</b> {request.student?.fullName ?? "Student"} (
-                        {request.student?.studentId ?? request.student?.email})
+                        <b>Student:</b> {request.student?.fullName ?? "Student"}
+                    </Text>
+                    <Text>
+                        <b>Student ID:</b> {request.student?.studentId ?? "—"}
+                    </Text>
+                    <Text>
+                        <b>Student email:</b> {request.student?.email ?? "—"}
                     </Text>
                     <Text>
                         <b>Advisor:</b> {request.advisor?.fullName ?? "-"}
@@ -195,7 +200,7 @@ export default function RemovalRequestsPage() {
             <FilterBar
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
-                searchPlaceholder="Student ID, course code, advisor name or email"
+                searchPlaceholder="Student name, email or ID, course code, or advisor"
                 filterCount={filterCount}
                 active={active}
                 onClear={clear}
@@ -235,7 +240,7 @@ export default function RemovalRequestsPage() {
                 resetKey={appliedKey}
                 onRowClick={(request) => setOpenId(request.id)}
                 rowLabel={(request) =>
-                    `Open the request for ${request.courseCode ?? "a course"} of student ${request.studentId ?? ""}`
+                    `Open the request for ${request.courseCode ?? "a course"} of ${request.studentName ?? request.studentId ?? "a student"}`
                 }
                 empty={
                     active
@@ -251,7 +256,18 @@ export default function RemovalRequestsPage() {
                 columns={[
                     {
                         key: "student",
-                        header: "Student ID",
+                        header: "Student",
+                        render: (request) => (
+                            <PersonCell
+                                name={request.studentName ?? "Student"}
+                                detail={request.studentEmail}
+                            />
+                        ),
+                    },
+                    {
+                        key: "id",
+                        header: "ID",
+                        nowrap: true,
                         render: (request) => request.studentId ?? "—",
                     },
                     {

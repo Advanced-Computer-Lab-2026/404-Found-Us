@@ -65,17 +65,33 @@
     margin-bottom: 10px;
 }
 
-/* The mandatory table is shared with other pages, which cap it at four rows. */
+/* Failed and unattended courses, side by side where both fit. */
 .course-selection .mandatory-courses {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
 }
-.course-selection .mandatory-courses-list {
-    min-height: 0;
-    max-height: none !important;
-    scrollbar-gutter: auto !important;
+.mandatory-courses-list {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 255px), 1fr));
+    gap: 14px 20px;
+    align-items: start;
+}
+.mandatory-courses-list > section {
+    min-width: 0;
+}
+.app-shell
+    .mandatory-courses-list
+    .mantine-Table-table:has(> thead)
+    :is(.mantine-Table-th, .mantine-Table-td) {
+    padding-inline: 8px;
+}
+.app-shell
+    .mandatory-courses-list
+    .mantine-Table-table:has(> thead)
+    :is(.mantine-Table-th, .mantine-Table-td):first-child {
+    padding-inline-start: 12px;
 }
 
 /* What is selected, and the buttons under it. */

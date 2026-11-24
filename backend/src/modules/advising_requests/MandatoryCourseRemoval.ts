@@ -54,6 +54,11 @@ otherReason: {
       enum: ["Pending", "Approved", "Rejected"],
       default: "Pending",
     },
+
+    // Req 69: the Coordinator's decision. The note is optional.
+    responseNote: { type: String, trim: true, maxlength: 1000 },
+    respondedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
+    respondedAt: { type: Date },
   },
   {
     timestamps: true,

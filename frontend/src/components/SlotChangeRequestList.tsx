@@ -1,34 +1,42 @@
 import { useState } from "react";
-import { Alert, Box, Button, Group, Paper, Stack, Text } from "@mantine/core";
-import {
-    formatSlot,
-    withdrawSlotChangeRequest,
-    type SlotChangeRequest,
-} from "../api/slotChanges.ts";
+import { Alert, Button, Modal, Stack } from "@mantine/core";
+import { withdrawSlotChangeRequest, type SlotChangeRequest } from "../api/slotChanges.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime } from "../utils/format.ts";
+import { formatDate } from "../utils/format.ts";
 import { showSuccess } from "../utils/feedback.ts";
+import { SlotChangeFields } from "./SlotChangeFields.tsx";
+import { DataTable } from "./ui/DataTable.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
-import { EmptyState } from "./ui/PageStates.tsx";
-import { IconArrowsLeftRight } from "@tabler/icons-react";
-import { statusColor } from "../utils/status.ts";
-import { Paged } from "./ui/Paged.tsx";
 
-// Req 41 and 42: the advising student's slot-change requests, with withdraw on pending ones.
+// Req 41 and 42: the advising student's slot-change requests, in the table their
+// advisor has. Opening one shows it in full, with withdraw while it is pending.
 export function SlotChangeRequestList({
     requests,
     onUpdated,
     emptyText = "You have not requested any slot changes.",
+    filtered = false,
+    resetKey,
 }: {
-    requests: SlotChangeRequest[];
+    requests: SlotChangeRequest[] | null;
     onUpdated: (request: SlotChangeRequest) => void;
     emptyText?: string;
+    /** Whether a search or filter narrowed the requests. */
+    filtered?: boolean;
+    /** The filters, so that changing them returns to page 1. */
+    resetKey?: string;
 }) {
+    const [openId, setOpenId] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
-    const [withdrawing, setWithdrawing] = useState<string | null>(null);
+    const [withdrawing, setWithdrawing] = useState(false);
+    const opened = requests?.find((request) => request.id === openId) ?? null;
+
+    function open(id: string | null) {
+        setError(null);
+        setOpenId(id);
+    }
 
     async function handleWithdraw(id: string) {
-        setWithdrawing(id);
+        setWithdrawing(true);
         setError(null);
         try {
             const { request } = await withdrawSlotChangeRequest(id);
@@ -37,85 +45,82 @@ export function SlotChangeRequestList({
         } catch (err) {
             setError(errorMessage(err));
         } finally {
-            setWithdrawing(null);
+            setWithdrawing(false);
         }
     }
 
-    if (requests.length === 0) {
-        return (
-            <EmptyState
-                framed
-                icon={<IconArrowsLeftRight size={24} />}
-                title="No slot-change requests"
-                text={emptyText}
-            />
-        );
-    }
-
     return (
-        <Stack gap={16}>
-            {error && <Alert color="red">{error}</Alert>}
-            <Paged items={requests} noun="request">
-                {(shown) => (
-                    <Stack gap={16}>
-                        {shown.map((request) => {
-                            return (
-                                <Paper key={request.id} p={24}>
-                                    <Stack gap={10}>
-                                        <Group justify="space-between" wrap="nowrap">
-                                            <Box>
-                                                <Text fw={600}>
-                                                    {request.courseCode} {request.sessionType}
-                                                </Text>
-                                                <Text fz="xs" c="dimmed">
-                                                    {request.courseName} · sent{" "}
-                                                    {formatDateTime(request.createdAt)}
-                                                </Text>
-                                            </Box>
-                                            <StatusBadge status={request.status} />
-                                        </Group>
-
-                                        <Text fz="sm">Current slot: {formatSlot(request.currentSlot)}</Text>
-                                        {request.note && <Text fz="sm">Your note: {request.note}</Text>}
-
-                                        {request.response && (
-                                            <Alert
-                                                color={statusColor(request.status)}
-                                                variant="light"
-                                                title="Advisor response"
-                                            >
-                                                <Stack gap={4}>
-                                                    {request.response.message && (
-                                                        <Text fz="sm">{request.response.message}</Text>
-                                                    )}
-                                                    {request.response.replacementSlot && (
-                                                        <Text fz="sm">
-                                                            Replacement slot:{" "}
-                                                            {formatSlot(request.response.replacementSlot)}
-                                                        </Text>
-                                                    )}
-                                                </Stack>
-                                            </Alert>
-                                        )}
-
-                                        {request.status === "pending" && (
-                                            <Button
-                                                variant="light"
-                                                color="red"
-                                                w="fit-content"
-                                                loading={withdrawing === request.id}
-                                                onClick={() => void handleWithdraw(request.id)}
-                                            >
-                                                Withdraw request
-                                            </Button>
-                                        )}
-                                    </Stack>
-                                </Paper>
-                            );
-                        })}
+        <>
+            <DataTable<SlotChangeRequest>
+                rows={requests}
+                rowKey={(request) => request.id}
+                noun="request"
+                pageSize={10}
+                resetKey={resetKey}
+                minWidth={560}
+                onRowClick={(request) => open(request.id)}
+                rowLabel={(request) =>
+                    `Open your request for ${request.courseCode} ${request.sessionType}`
+                }
+                empty={
+                    filtered
+                        ? {
+                              title: "No slot-change requests match these filters",
+                              text: "Clear a filter to see more.",
+                          }
+                        : { title: "No slot-change requests", text: emptyText }
+                }
+                columns={[
+                    {
+                        key: "course",
+                        header: "Course",
+                        render: (request) => `${request.courseCode} ${request.sessionType}`,
+                    },
+                    {
+                        key: "slot",
+                        header: "Current slot",
+                        render: (request) =>
+                            `${request.currentSlot.day} ${request.currentSlot.startTime}`,
+                    },
+                    {
+                        key: "submitted",
+                        header: "Submitted",
+                        nowrap: true,
+                        render: (request) => formatDate(request.createdAt),
+                    },
+                    {
+                        key: "status",
+                        header: "Status",
+                        render: (request) => <StatusBadge status={request.status} />,
+                    },
+                ]}
+            />
+            <Modal
+                opened={opened !== null}
+                onClose={() => {
+                    if (!withdrawing) open(null);
+                }}
+                title="Slot-change request"
+                size="lg"
+            >
+                {opened && (
+                    <Stack gap={12}>
+                        <SlotChangeFields request={opened} />
+                        {error && <Alert color="red">{error}</Alert>}
+                        {opened.status === "pending" && (
+                            <Button
+                                variant="light"
+                                color="red"
+                                w="fit-content"
+                                loading={withdrawing}
+                                onClick={() => void handleWithdraw(opened.id)}
+                            >
+                                Withdraw request
+                            </Button>
+                        )}
                     </Stack>
                 )}
-            </Paged>
-        </Stack>
+            </Modal>
+        </>
     );
 }

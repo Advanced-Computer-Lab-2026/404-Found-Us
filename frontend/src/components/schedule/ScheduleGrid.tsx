@@ -58,7 +58,7 @@ export function ScheduleGrid({
                     ref={ref}
                     className="schedule-grid"
                     style={{
-                        gridTemplateColumns: `var(--schedule-gutter) repeat(${week.length}, minmax(0, 1fr))`,
+                        gridTemplateColumns: `max-content repeat(${week.length}, minmax(0, 1fr))`,
                         gridTemplateRows: `auto repeat(${rows}, minmax(${rowHeight}px, auto))`,
                     }}
                 >
@@ -109,9 +109,13 @@ export function ScheduleGrid({
                                 <Text fz="var(--schedule-text)" fw={700}>
                                     {ORDINALS[slotIndex]}
                                 </Text>
-                                <Text fz="var(--schedule-text)" c="dimmed" ta="right" lh={1.25}>
-                                    {slot.startTime}–<br />
-                                    {slot.endTime}
+                                <Text
+                                    fz="var(--schedule-text)"
+                                    c="dimmed"
+                                    lh={1.25}
+                                    style={{ whiteSpace: "nowrap" }}
+                                >
+                                    {slot.startTime}–{slot.endTime}
                                 </Text>
                             </Stack>
                             {week.map((day, dayIndex) => (

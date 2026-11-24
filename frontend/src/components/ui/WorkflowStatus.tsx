@@ -19,8 +19,8 @@ export function WorkflowStatus({
             <StatusBadge status={status || "Not Started"} />
             {blockingStep && (
                 <span className="workflow-blocking-step">
-                    <IconAlertCircle size={16} aria-hidden />
-                    <Text span fz="sm" fw={600} lh={1.4}>
+                    <IconAlertCircle size={14} aria-hidden />
+                    <Text span fz="xs" lh={1.4}>
                         {blockingStep}
                     </Text>
                 </span>

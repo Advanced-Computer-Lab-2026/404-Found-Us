@@ -60,6 +60,7 @@ import {
 } from "../../api/extraHours.ts";
 import { continueCourseDraftToSlots } from "../../api/schedules.ts";
 import { LoadingState } from "../../components/ui/PageStates.tsx";
+import { BACHELOR_SEMESTER } from "../../utils/bachelor.ts";
 
 interface PageData {
     student: StudentDetails;
@@ -395,9 +396,14 @@ export function AdvisingCourseSelectionPage({
         (data?.schedule.mandatoryCourses.length ?? 0) +
         (data?.schedule.additionalCourses.length ?? 0);
     const choiceKey = `${data?.student.studentId}-${data?.term._id}`;
+    // Before the bachelor semester there is only coursework, so nothing to choose. A
+    // project chosen earlier keeps its plan, so that it can still be changed.
+    const hasPlanChoice =
+        bachelorMode || (data !== null && data.student.currentSemester >= BACHELOR_SEMESTER);
     const scheduleMode = bachelorMode
         ? "project"
-        : accompanyingCount > 0 || normalChoice === choiceKey || data?.schedule.status !== "draft"
+        : !hasPlanChoice ||
+            accompanyingCount > 0 || normalChoice === choiceKey || data?.schedule.status !== "draft"
           ? "normal"
           : null;
     const isReadOnly = data !== null && (data.schedule.status !== "draft" || !data.term.isActive);
@@ -1421,7 +1427,9 @@ export function AdvisingCourseSelectionPage({
                 semester={data?.student.currentSemester}
                 termName={data?.term.name}
                 step={1}
-                aside={scheduleMode && !loading && !error ? semesterPlan : undefined}
+                aside={
+                    scheduleMode && hasPlanChoice && !loading && !error ? semesterPlan : undefined
+                }
             />
 
             {loading ? (

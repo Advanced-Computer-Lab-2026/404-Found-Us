@@ -36,7 +36,6 @@ export function HistoryTimetable({ meetings }: { meetings: ScheduleHistoryMeetin
                                     {index + 1}
                                 </Text>
                                 <Text
-                                    className="history-timetable-wide"
                                     fz={11}
                                     c="dimmed"
                                     style={{ whiteSpace: "nowrap" }}

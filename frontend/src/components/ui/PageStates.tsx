@@ -50,11 +50,11 @@ export function ErrorState({
 }) {
     return (
         <Alert color="red" title={title} icon={<IconAlertCircle size={18} />} role="alert">
-            <Stack gap={12} align="flex-start">
+            <Stack gap={6} align="flex-start">
                 <Text fz="sm">{message}</Text>
                 {onRetry && (
                     <Button
-                        size="xs"
+                        size="compact-sm"
                         variant="light"
                         color="red"
                         leftSection={<IconRefresh size={14} />}

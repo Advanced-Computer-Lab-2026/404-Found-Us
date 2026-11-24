@@ -20,7 +20,7 @@ const MARGIN = 26;
 const HEADING = 44;
 const PROJECT_LINE = 14;
 const DAY_NAMES = 18;
-const GUTTER = 44;
+const GUTTER = 56;
 const LINE_HEIGHT = 1.2;
 const CARD_PADDING = 5;
 const CARD_BAR = 3;
@@ -296,8 +296,9 @@ export function buildTimetablePage(schedule: WeeklySchedule): PdfPage {
         const rowHeight = rowHeights[slotIndex];
         const slot = ADVISING_SCHEDULE_SLOTS[slotIndex];
         operations.push(text(slot.label, MARGIN, rowTop - 14, 9.5, true));
-        operations.push(text(`${slot.startTime}-`, MARGIN, rowTop - 27, 9, false, GRAY));
-        operations.push(text(slot.endTime, MARGIN, rowTop - 38, 9, false, GRAY));
+        operations.push(
+            text(`${slot.startTime}-${slot.endTime}`, MARGIN, rowTop - 27, 9, false, GRAY),
+        );
         operations.push(line(MARGIN, rowTop - rowHeight, WIDTH - MARGIN, rowTop - rowHeight));
 
         row.forEach((cards, dayIndex) => {

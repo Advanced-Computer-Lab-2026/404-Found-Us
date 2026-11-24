@@ -1,10 +1,10 @@
 import { useEffect, useState } from "react";
-import { Alert, Modal, Select, Stack, Text, TextInput } from "@mantine/core";
+import { Modal, Select, Stack, TextInput } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeDecisionPanel } from "../components/SlotChangeDecisionPanel.tsx";
+import { SlotChangeFields } from "../components/SlotChangeFields.tsx";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import {
-    formatSlot,
     getSlotChangeRequest,
     getSlotChangeRequests,
     type SlotChangeFilters,
@@ -18,8 +18,7 @@ import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
-import { formatDate, formatDateTime } from "../utils/format.ts";
-import { statusColor } from "../utils/status.ts";
+import { formatDate } from "../utils/format.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { showSuccess } from "../utils/feedback.ts";
 
@@ -63,49 +62,7 @@ function SlotChangeDetails({
             {!request && !error && <LoadingState variant="list" rows={3} />}
             {request && (
                 <Stack gap={12}>
-                    <StatusBadge status={request.status} w="fit-content" />
-                    <Text>
-                        <b>Student:</b> {request.student?.fullName ?? "Student"} (
-                        {request.student?.studentId ?? request.student?.email})
-                    </Text>
-                    <Text>
-                        <b>Advisor:</b> {request.advisor?.fullName ?? "Not assigned"}
-                    </Text>
-                    <Text>
-                        <b>Course:</b> {request.courseCode} {request.courseName}
-                    </Text>
-                    <Text>
-                        <b>Component:</b> {request.sessionType}
-                    </Text>
-                    <Text>
-                        <b>Current slot:</b> {formatSlot(request.currentSlot)}
-                    </Text>
-                    <Text>
-                        <b>Student note:</b> {request.note ?? "None"}
-                    </Text>
-                    <Text>
-                        <b>Submitted:</b> {formatDateTime(request.createdAt)}
-                    </Text>
-                    {request.withdrawnAt && (
-                        <Text>
-                            <b>Withdrawn:</b> {formatDateTime(request.withdrawnAt)}
-                        </Text>
-                    )}
-                    {request.response && (
-                        <Alert color={statusColor(request.status)} title="Response">
-                            <Stack gap={4}>
-                                {request.response.message && (
-                                    <Text fz="sm">{request.response.message}</Text>
-                                )}
-                                {request.response.replacementSlot && (
-                                    <Text fz="sm">
-                                        Replacement slot:{" "}
-                                        {formatSlot(request.response.replacementSlot)}
-                                    </Text>
-                                )}
-                            </Stack>
-                        </Alert>
-                    )}
+                    <SlotChangeFields request={request} staff />
                     {request.status === "pending" && (
                         <SlotChangeDecisionPanel
                             request={request}

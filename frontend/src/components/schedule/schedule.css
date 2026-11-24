@@ -5,7 +5,6 @@
     background: var(--app-surface);
 }
 .schedule-grid {
-    --schedule-gutter: 56px;
     --schedule-title: var(--mantine-font-size-xs);
     --schedule-text: var(--mantine-font-size-xxs);
     display: grid;

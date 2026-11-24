@@ -2,14 +2,14 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 6px;
+    gap: 4px;
     text-align: start;
 }
-/* What holds the student up, as the student's details show it. */
+/* What holds the student up; a second line starts under the first, not under the icon. */
 .workflow-blocking-step {
     display: flex;
     align-items: flex-start;
-    gap: 6px;
+    gap: 4px;
     max-width: 280px;
     color: var(--mantine-color-red-8);
 }
