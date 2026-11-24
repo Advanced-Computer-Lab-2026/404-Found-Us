@@ -668,9 +668,6 @@ export function AdvisingCourseSelectionPage({
 
             const options = await getEligibleAdditionalCourses(targetStudentId, targetTermId);
             setAdditionalOptions(options);
-            if (options.unselectedMandatoryCourseIds.length > 0) {
-                throw new Error("Address all mandatory courses before continuing to slots.");
-            }
             if (
                 details.schedule.mandatoryCourses.length +
                     details.schedule.additionalCourses.length ===
@@ -1271,9 +1268,9 @@ export function AdvisingCourseSelectionPage({
                                 ? "Checking mandatory courses…"
                                 : additionalError || !additionalOptions
                                   ? "Mandatory-course checks are unavailable."
-                                  : mandatoryOutstanding
-                                    ? "Address the remaining mandatory courses before continuing."
-                                    : "Settle or cancel the extra-hours request before continuing."}
+                                  : settlementBlocked
+                                    ? "Settle or cancel the extra-hours request before continuing."
+                                    : "Some mandatory courses are still unselected."}
                         </Text>
                     </Group>
                 )}
@@ -1309,11 +1306,10 @@ export function AdvisingCourseSelectionPage({
                             label={
                                 settlementBlocked
                                     ? "Resolve the extra-hours request and payment or confirmed deferral before continuing."
-                                    : "Address mandatory courses and stay within the credit allowance first."
+                                    : "Stay within the credit allowance first."
                             }
                             disabled={
                                 !settlementBlocked &&
-                                !mandatoryOutstanding &&
                                 !exceedsBase &&
                                 baseAllowedHours !== null
                             }
@@ -1327,7 +1323,6 @@ export function AdvisingCourseSelectionPage({
                                     disabled={
                                         settlementBlocked ||
                                         selectedCourses.length === 0 ||
-                                        mandatoryOutstanding ||
                                         additionalLoading ||
                                         Boolean(additionalError) ||
                                         !additionalOptions ||

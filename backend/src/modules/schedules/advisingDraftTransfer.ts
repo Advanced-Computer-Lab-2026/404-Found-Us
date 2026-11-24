@@ -28,7 +28,8 @@ export async function validateSelectedDraft(
     student: UserDocument,
     term: { _id: mongoose.Types.ObjectId; season?: string | null },
     weekly?: StudentScheduleDocument,
-) {
+    { allowIncompleteMandatorySelection = false } = {},
+){
     const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId: term._id });
     if (!draft) throw new DraftTransferError("Create a course-selection draft first");
     const unresolved = await ExtraHoursRequest.exists({
@@ -59,6 +60,7 @@ export async function validateSelectedDraft(
     );
     if (selected.reduce((sum, c) => sum + c.creditHours, 0) > allowance.allowedHours)
         throw new DraftTransferError("Selected courses exceed the active credit allowance");
+   if (!allowIncompleteMandatorySelection) {
     const options = await getAdditionalCourseOptions(
         student._id,
         profile,
@@ -66,8 +68,11 @@ export async function validateSelectedDraft(
         term.season!,
         selected,
     );
-    if (options.unselectedMandatoryCourseIds.length)
+
+    if (options.unselectedMandatoryCourseIds.length) {
         throw new DraftTransferError("Handle all mandatory courses before continuing");
+    }
+}
     const offerings = await CourseOffering.find({
         term: term._id,
         course: { $in: selected.map((c) => c.course) },
@@ -117,18 +122,20 @@ export async function validateSelectedDraft(
             !course.prerequisites.every((code) => completedCodes.has(code))
         )
             throw new DraftTransferError(`${entry.courseCode}: prerequisites are not complete`);
-        const offering = offerings.find(
-            (o) =>
-                String(o.course) === String(entry.course) &&
-                o.eligibleGroups.some(
-                    ([major, semester]) =>
-                        major === profile.major && semester === profile.currentSemester,
-                ),
-        );
-        if (!course || !offering || course.offeringSeason !== term.season)
-            throw new DraftTransferError(
-                `${entry.courseCode}: no eligible published offering for this student and term`,
-            );
+      const offering = offerings.find(
+    (o) => String(o.course) === String(entry.course),
+);
+
+      if (!course)
+    throw new DraftTransferError(`${entry.courseCode}: course record not found`);
+
+if (!offering)
+    throw new DraftTransferError(`${entry.courseCode}: no published offering in the active term`);
+
+if (course.offeringSeason !== term.season)
+    throw new DraftTransferError(
+        `${entry.courseCode}: course season is ${course.offeringSeason}, active term is ${term.season}`,
+    );
     }
     if (weekly) {
         const codes = new Set(selected.map((c) => c.courseCode));
@@ -170,7 +177,12 @@ export async function transferCourseDraft(
     student: UserDocument,
     term: InstanceType<typeof AcademicTerm>,
 ) {
-    const { draft, selected, courses, offerings } = await validateSelectedDraft(student, term);
+   const { draft, selected, courses, offerings } = await validateSelectedDraft(
+    student,
+    term,
+    undefined,
+    { allowIncompleteMandatorySelection: true },
+);
     if (draft.status !== "draft")
         throw new DraftTransferError("Only an editable course draft can continue to slots");
     let weekly = await StudentSchedule.findOne({ studentId: student._id, termId: term._id });
