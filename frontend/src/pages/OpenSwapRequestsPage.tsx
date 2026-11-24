@@ -28,6 +28,7 @@ import { errorMessage } from "../utils/errors.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { Paged } from "../components/ui/Paged.tsx";
 
 const SESSION_TYPE_BY_LABEL = {
     Lecture: "lecture",
@@ -275,20 +276,24 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                             Manage your swap request
                         </Button>
                     </Group>
-                    <Stack gap={16}>
-                        {requests.map((request) => (
-                            <OpenSwapRequestCard
-                                key={request.id}
-                                request={request}
-                                offeringsById={offeringsById}
-                                completing={completingId === request.id}
-                                onComplete={() => {
-                                    setCompletionError(null);
-                                    setSelectedRequest(request);
-                                }}
-                            />
-                        ))}
-                    </Stack>
+                    <Paged items={requests} noun="request">
+                        {(shown) => (
+                            <Stack gap={16}>
+                                {shown.map((request) => (
+                                    <OpenSwapRequestCard
+                                        key={request.id}
+                                        request={request}
+                                        offeringsById={offeringsById}
+                                        completing={completingId === request.id}
+                                        onComplete={() => {
+                                            setCompletionError(null);
+                                            setSelectedRequest(request);
+                                        }}
+                                    />
+                                ))}
+                            </Stack>
+                        )}
+                    </Paged>
                 </>
             )}
 

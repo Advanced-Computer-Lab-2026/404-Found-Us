@@ -12,6 +12,7 @@ import { StatusBadge } from "./ui/StatusBadge.tsx";
 import { EmptyState } from "./ui/PageStates.tsx";
 import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { statusColor } from "../utils/status.ts";
+import { Paged } from "./ui/Paged.tsx";
 
 // Req 41 and 42: the advising student's slot-change requests, with withdraw on pending ones.
 export function SlotChangeRequestList({
@@ -54,61 +55,67 @@ export function SlotChangeRequestList({
     return (
         <Stack gap={16}>
             {error && <Alert color="red">{error}</Alert>}
-            {requests.map((request) => {
-                return (
-                    <Paper key={request.id} p={24}>
-                        <Stack gap={10}>
-                            <Group justify="space-between" wrap="nowrap">
-                                <Box>
-                                    <Text fw={600}>
-                                        {request.courseCode} {request.sessionType}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        {request.courseName} · sent{" "}
-                                        {formatDateTime(request.createdAt)}
-                                    </Text>
-                                </Box>
-                                <StatusBadge status={request.status} />
-                            </Group>
+            <Paged items={requests} noun="request">
+                {(shown) => (
+                    <Stack gap={16}>
+                        {shown.map((request) => {
+                            return (
+                                <Paper key={request.id} p={24}>
+                                    <Stack gap={10}>
+                                        <Group justify="space-between" wrap="nowrap">
+                                            <Box>
+                                                <Text fw={600}>
+                                                    {request.courseCode} {request.sessionType}
+                                                </Text>
+                                                <Text fz="xs" c="dimmed">
+                                                    {request.courseName} · sent{" "}
+                                                    {formatDateTime(request.createdAt)}
+                                                </Text>
+                                            </Box>
+                                            <StatusBadge status={request.status} />
+                                        </Group>
 
-                            <Text fz="sm">Current slot: {formatSlot(request.currentSlot)}</Text>
-                            {request.note && <Text fz="sm">Your note: {request.note}</Text>}
+                                        <Text fz="sm">Current slot: {formatSlot(request.currentSlot)}</Text>
+                                        {request.note && <Text fz="sm">Your note: {request.note}</Text>}
 
-                            {request.response && (
-                                <Alert
-                                    color={statusColor(request.status)}
-                                    variant="light"
-                                    title="Advisor response"
-                                >
-                                    <Stack gap={4}>
-                                        {request.response.message && (
-                                            <Text fz="sm">{request.response.message}</Text>
+                                        {request.response && (
+                                            <Alert
+                                                color={statusColor(request.status)}
+                                                variant="light"
+                                                title="Advisor response"
+                                            >
+                                                <Stack gap={4}>
+                                                    {request.response.message && (
+                                                        <Text fz="sm">{request.response.message}</Text>
+                                                    )}
+                                                    {request.response.replacementSlot && (
+                                                        <Text fz="sm">
+                                                            Replacement slot:{" "}
+                                                            {formatSlot(request.response.replacementSlot)}
+                                                        </Text>
+                                                    )}
+                                                </Stack>
+                                            </Alert>
                                         )}
-                                        {request.response.replacementSlot && (
-                                            <Text fz="sm">
-                                                Replacement slot:{" "}
-                                                {formatSlot(request.response.replacementSlot)}
-                                            </Text>
+
+                                        {request.status === "pending" && (
+                                            <Button
+                                                variant="light"
+                                                color="red"
+                                                w="fit-content"
+                                                loading={withdrawing === request.id}
+                                                onClick={() => void handleWithdraw(request.id)}
+                                            >
+                                                Withdraw request
+                                            </Button>
                                         )}
                                     </Stack>
-                                </Alert>
-                            )}
-
-                            {request.status === "pending" && (
-                                <Button
-                                    variant="light"
-                                    color="red"
-                                    w="fit-content"
-                                    loading={withdrawing === request.id}
-                                    onClick={() => void handleWithdraw(request.id)}
-                                >
-                                    Withdraw request
-                                </Button>
-                            )}
-                        </Stack>
-                    </Paper>
-                );
-            })}
+                                </Paper>
+                            );
+                        })}
+                    </Stack>
+                )}
+            </Paged>
         </Stack>
     );
 }

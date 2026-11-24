@@ -179,7 +179,7 @@ export function AdvisorHome() {
                             rows={shown}
                             rowKey={(row) => row.studentId}
                             noun="student"
-                            pageSize={8}
+                            pageSize={10}
                             resetKey={step ?? ""}
                             minWidth={680}
                             empty={

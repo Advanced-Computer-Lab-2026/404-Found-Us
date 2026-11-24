@@ -473,7 +473,6 @@ export function ScheduleTemplatesPage() {
                     )}
 
                     <FilterBar
-                        framed={false}
                         active={active}
                         onClear={clear}
                         actions={

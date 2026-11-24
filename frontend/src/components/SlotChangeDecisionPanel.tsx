@@ -21,6 +21,7 @@ import {
 } from "../api/slotChanges.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
+import { Paged } from "./ui/Paged.tsx";
 
 /**
  * Req 47: compare the student's current slot with the other slots of the same
@@ -109,73 +110,77 @@ export function SlotChangeDecisionPanel({
                         </Text>
                     ) : (
                         <Radio.Group value={selected} onChange={setSelected}>
-                            <Table>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th />
-                                        <Table.Th>Slot</Table.Th>
-                                        <Table.Th>Seats left</Table.Th>
-                                        <Table.Th>Timetable</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {comparison.alternatives.map((slot) => (
-                                        <Table.Tr key={slot.slotId}>
-                                            <Table.Td>
-                                                <Radio
-                                                    value={slot.slotId}
-                                                    disabled={!slot.available}
-                                                    aria-label={
-                                                        slot.tutorialNumber
-                                                            ? `Tutorial ${slot.tutorialNumber}`
-                                                            : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`
-                                                    }
-                                                />
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Text fz="sm" fw={600}>
-                                                    {slot.day} {slot.startTime}-{slot.endTime}
-                                                </Text>
-                                                <Text fz="xs" c="dimmed">
-                                                    {slot.tutorialNumber
-                                                        ? `Tutorial ${slot.tutorialNumber} · Lecture Group ${slot.lectureGroupNumber}`
-                                                        : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`}{" "}
-                                                    · {slot.location}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge
-                                                    variant="light"
-                                                    color={
-                                                        slot.seatsRemaining > 0 ? "green" : "red"
-                                                    }
-                                                >
-                                                    {slot.seatsRemaining} / {slot.maxCapacity}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                {slot.clashes.length === 0 ? (
-                                                    <Text fz="xs" c="green">
-                                                        No clash
-                                                    </Text>
-                                                ) : (
-                                                    slot.clashes.map((clash) => (
-                                                        <Text
-                                                            key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
-                                                            fz="xs"
-                                                            c="red"
-                                                        >
-                                                            Clashes with {clash.courseCode}{" "}
-                                                            {clash.sessionType} ({clash.day}{" "}
-                                                            {clash.startTime})
+                            <Paged items={comparison.alternatives} noun="slot">
+                                {(shown) => (
+                                    <Table>
+                                        <Table.Thead>
+                                            <Table.Tr>
+                                                <Table.Th />
+                                                <Table.Th>Slot</Table.Th>
+                                                <Table.Th>Seats left</Table.Th>
+                                                <Table.Th>Timetable</Table.Th>
+                                            </Table.Tr>
+                                        </Table.Thead>
+                                        <Table.Tbody>
+                                            {shown.map((slot) => (
+                                                <Table.Tr key={slot.slotId}>
+                                                    <Table.Td>
+                                                        <Radio
+                                                            value={slot.slotId}
+                                                            disabled={!slot.available}
+                                                            aria-label={
+                                                                slot.tutorialNumber
+                                                                    ? `Tutorial ${slot.tutorialNumber}`
+                                                                    : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`
+                                                            }
+                                                        />
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Text fz="sm" fw={600}>
+                                                            {slot.day} {slot.startTime}-{slot.endTime}
                                                         </Text>
-                                                    ))
-                                                )}
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                            </Table>
+                                                        <Text fz="xs" c="dimmed">
+                                                            {slot.tutorialNumber
+                                                                ? `Tutorial ${slot.tutorialNumber} · Lecture Group ${slot.lectureGroupNumber}`
+                                                                : `Lecture Group ${slot.lectureGroupNumber ?? slot.groupNumber}`}{" "}
+                                                            · {slot.location}
+                                                        </Text>
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        <Badge
+                                                            variant="light"
+                                                            color={
+                                                                slot.seatsRemaining > 0 ? "green" : "red"
+                                                            }
+                                                        >
+                                                            {slot.seatsRemaining} / {slot.maxCapacity}
+                                                        </Badge>
+                                                    </Table.Td>
+                                                    <Table.Td>
+                                                        {slot.clashes.length === 0 ? (
+                                                            <Text fz="xs" c="green">
+                                                                No clash
+                                                            </Text>
+                                                        ) : (
+                                                            slot.clashes.map((clash) => (
+                                                                <Text
+                                                                    key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
+                                                                    fz="xs"
+                                                                    c="red"
+                                                                >
+                                                                    Clashes with {clash.courseCode}{" "}
+                                                                    {clash.sessionType} ({clash.day}{" "}
+                                                                    {clash.startTime})
+                                                                </Text>
+                                                            ))
+                                                        )}
+                                                    </Table.Td>
+                                                </Table.Tr>
+                                            ))}
+                                        </Table.Tbody>
+                                    </Table>
+                                )}
+                            </Paged>
                         </Radio.Group>
                     )}
                 </>

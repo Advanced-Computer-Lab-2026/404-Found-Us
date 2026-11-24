@@ -45,8 +45,8 @@ export function CoordinatorExtraHoursRequestsPage() {
     const { user } = useAuth();
 
     const allowed = ["Coordinator", "Administrator"].includes(user?.role ?? "");
-    const { filters, applied, appliedKey, setFilters, clear, active } =
-        useFilterParams(DEFAULT_FILTERS);
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
+        useFilterParams(DEFAULT_FILTERS, ["studentId"]);
     // Unfiltered, for the choices in the filter lists.
     const { data: all, reload: reloadAll } = useLoad(() => getExtraHoursRequests(), "", {
         enabled: allowed,
@@ -133,6 +133,7 @@ export function CoordinatorExtraHoursRequestsPage() {
                 search={filters.studentId}
                 onSearch={(studentId) => setFilters({ studentId })}
                 searchPlaceholder="Student ID"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
             >

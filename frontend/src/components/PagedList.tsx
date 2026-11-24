@@ -3,7 +3,7 @@ import { Group, Pagination, ScrollArea, Stack, Text } from "@mantine/core";
 import { LoadingState } from "./ui/PageStates.tsx";
 
 /** Rows per page in the Wallet & payments tabs. */
-export const WALLET_PAGE_SIZE = 7;
+export const WALLET_PAGE_SIZE = 10;
 
 /**
  * Smallest height of a list area that fills the space left on the page. It is

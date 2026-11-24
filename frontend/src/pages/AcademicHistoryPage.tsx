@@ -12,6 +12,7 @@ import {
 } from "../api/advisors.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 export function AcademicHistoryPage() {
     const navigate = useNavigate();
@@ -314,44 +315,48 @@ function CourseTable({
     }
 
     return (
-        <Table.ScrollContainer minWidth={640}>
-            <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        {columns.map((column) => (
-                            <Table.Th
-                                key={column}
-                                ta={column === "Name" ? "left" : undefined}
-                                fz="xxs"
-                                c="dimmed"
-                            >
-                                {column}
-                            </Table.Th>
-                        ))}
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {rows.map((cells, rowIndex) => (
-                        <Table.Tr key={`${String(cells[0])}-${rowIndex}`}>
-                            {cells.map((cell, cellIndex) => (
-                                <Table.Td
-                                    key={cellIndex}
-                                    ta={columns[cellIndex] === "Name" ? "left" : undefined}
-                                    fz="sm"
-                                    fw={cellIndex === 0 ? 700 : undefined}
-                                    c={
-                                        cellIndex >= 2 && typeof cell !== "object"
-                                            ? "dimmed"
-                                            : undefined
-                                    }
-                                >
-                                    {cell}
-                                </Table.Td>
+        <Paged items={rows} noun="course">
+            {(shown) => (
+                <Table.ScrollContainer minWidth={640}>
+                    <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                {columns.map((column) => (
+                                    <Table.Th
+                                        key={column}
+                                        ta={column === "Name" ? "left" : undefined}
+                                        fz="xxs"
+                                        c="dimmed"
+                                    >
+                                        {column}
+                                    </Table.Th>
+                                ))}
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {shown.map((cells, rowIndex) => (
+                                <Table.Tr key={`${String(cells[0])}-${rowIndex}`}>
+                                    {cells.map((cell, cellIndex) => (
+                                        <Table.Td
+                                            key={cellIndex}
+                                            ta={columns[cellIndex] === "Name" ? "left" : undefined}
+                                            fz="sm"
+                                            fw={cellIndex === 0 ? 700 : undefined}
+                                            c={
+                                                cellIndex >= 2 && typeof cell !== "object"
+                                                    ? "dimmed"
+                                                    : undefined
+                                            }
+                                        >
+                                            {cell}
+                                        </Table.Td>
+                                    ))}
+                                </Table.Tr>
                             ))}
-                        </Table.Tr>
-                    ))}
-                </Table.Tbody>
-            </Table>
-        </Table.ScrollContainer>
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </Paged>
     );
 }

@@ -164,7 +164,7 @@ const DEFAULT_FILTERS = { search: "", advisorId: "", status: "", from: "" };
 export default function RemovalRequestsPage() {
     const { user } = useAuth();
     const isCoordinator = user?.role === "Coordinator";
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const { data, error, reload } = useLoad(
         () => fetchRemovalRequests(applied as RemovalFilters),
@@ -196,6 +196,7 @@ export default function RemovalRequestsPage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student ID, course code, advisor name or email"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
             >

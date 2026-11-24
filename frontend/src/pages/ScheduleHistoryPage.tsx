@@ -52,7 +52,7 @@ import { useLoad } from "../hooks/useLoad.ts";
  */
 
 const STUDENTS_PER_PAGE = 10;
-const VERSIONS_PER_PAGE = 6;
+const VERSIONS_PER_PAGE = 10;
 
 // A result is stored with the query it answers, so "loading" is simply "the
 // stored result is for a different query".
@@ -246,7 +246,7 @@ export function ScheduleHistoryPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const allowed = canViewHistory(user?.role);
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const query = { ...applied, action: applied.action as Filters["action"] };
     // The page counts only while the filters are the ones it was chosen for.
@@ -280,6 +280,7 @@ export function ScheduleHistoryPage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search: search.slice(0, 100) })}
                 searchPlaceholder="Student name, ID or email, or staff name or email"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
                 actions={

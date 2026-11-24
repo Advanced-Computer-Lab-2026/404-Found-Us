@@ -31,7 +31,7 @@ const TYPE_FILTERS: { value: NotificationType; label: string }[] = [
     { value: "PAYMENT", label: "Payments" },
 ];
 
-const PAGE_SIZE = 6;
+const PAGE_SIZE = 10;
 
 function groupLabel(iso: string): "Today" | "Earlier" {
     return new Date(iso).toDateString() === new Date().toDateString() ? "Today" : "Earlier";

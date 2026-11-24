@@ -1,72 +1,103 @@
-import type { ReactNode } from "react";
-import { Button, Group, Paper, Text, TextInput } from "@mantine/core";
-import { IconFilterOff, IconSearch } from "@tabler/icons-react";
+import { useId, useState, type ReactNode } from "react";
+import { Badge, Button, Text, TextInput } from "@mantine/core";
+import { IconAdjustmentsHorizontal, IconSearch, IconX } from "@tabler/icons-react";
 import "./filterBar.css";
 
 /**
- * The search box and filters above a list. The search comes first and is the
- * widest; the rest share the remaining space. "Clear filters" is always in the
- * same place and works only when something is set.
+ * The search box and filters above a list, on one line. One or two filters sit
+ * next to the search. More than that wait behind a "Filters" button, which says
+ * how many are set, so the list starts near the top of the page.
  */
 export function FilterBar({
     search,
     onSearch,
     searchPlaceholder,
     children,
+    filterCount,
     active,
     onClear,
     summary,
     actions,
-    framed = true,
 }: {
     search?: string;
     onSearch?: (value: string) => void;
     searchPlaceholder?: string;
     /** The other filters: Selects and date inputs, each with a label. */
     children?: ReactNode;
+    /** How many of the filters are set. Given, the filters open from a button. */
+    filterCount?: number;
     active: boolean;
     onClear: () => void;
-    /** Such as "12 students". */
+    /** Such as "12 students". Text goes under the bar, a control on it. */
     summary?: ReactNode;
     actions?: ReactNode;
-    /** False when the bar already sits inside a card. */
-    framed?: boolean;
 }) {
-    const content = (
-        <>
-            <div className="filter-bar-fields">
+    const [opened, setOpened] = useState(false);
+    const panelId = useId();
+    const collapses = filterCount !== undefined;
+    const summaryIsText = typeof summary === "string";
+
+    return (
+        <div className="filter-bar">
+            <div className="filter-bar-row">
                 {onSearch && (
                     <TextInput
                         className="filter-bar-search"
-                        label="Search"
+                        aria-label="Search"
                         placeholder={searchPlaceholder}
                         leftSection={<IconSearch size={16} />}
                         value={search ?? ""}
                         onChange={(event) => onSearch(event.currentTarget.value)}
                     />
                 )}
-                {children}
-            </div>
-            <Group justify="space-between" mt={12} gap={12}>
-                <Text component="div" fz="xs" c="dimmed" aria-live="polite">
-                    {summary}
-                </Text>
-                <Group gap={8}>
+                {!collapses && children && <div className="filter-bar-inline">{children}</div>}
+                {collapses && (
+                    <Button
+                        variant={opened || filterCount > 0 ? "light" : "default"}
+                        className="filter-bar-toggle"
+                        leftSection={<IconAdjustmentsHorizontal size={16} />}
+                        rightSection={
+                            filterCount > 0 ? (
+                                <Badge size="sm" variant="filled" circle>
+                                    {filterCount}
+                                </Badge>
+                            ) : undefined
+                        }
+                        aria-expanded={opened}
+                        aria-controls={panelId}
+                        onClick={() => setOpened(!opened)}
+                    >
+                        Filters
+                    </Button>
+                )}
+                {active && (
                     <Button
                         variant="subtle"
                         color="gray"
                         size="xs"
-                        leftSection={<IconFilterOff size={14} />}
-                        disabled={!active}
+                        leftSection={<IconX size={14} />}
                         onClick={onClear}
                     >
-                        Clear filters
+                        Clear
                     </Button>
-                    {actions}
-                </Group>
-            </Group>
-        </>
+                )}
+                {((summary && !summaryIsText) || actions) && (
+                    <div className="filter-bar-end">
+                        {!summaryIsText && summary}
+                        {actions}
+                    </div>
+                )}
+            </div>
+            {collapses && opened && (
+                <div id={panelId} className="filter-bar-panel">
+                    {children}
+                </div>
+            )}
+            {summaryIsText && (
+                <Text fz="xs" c="dimmed" aria-live="polite">
+                    {summary}
+                </Text>
+            )}
+        </div>
     );
-
-    return framed ? <Paper p={20}>{content}</Paper> : <div>{content}</div>;
 }

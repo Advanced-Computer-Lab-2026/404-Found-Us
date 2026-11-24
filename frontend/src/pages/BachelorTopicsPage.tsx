@@ -34,6 +34,7 @@ import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { showSuccess } from "../utils/feedback.ts";
 import { NoAccess, ErrorState } from "../components/ui/PageStates.tsx";
 import { IconPlus } from "@tabler/icons-react";
+import { Paged } from "../components/ui/Paged.tsx";
 
 const empty = (): TopicInput => ({
     courseId: "",
@@ -407,14 +408,22 @@ function CoordinatorTopicsPage() {
                     {roster?.length === 0 ? (
                         <Text c="dimmed">No students assigned yet.</Text>
                     ) : (
-                        roster?.map((r) => (
-                            <Paper withBorder p="sm" key={r._id}>
-                                <Text fw={600}>{r.student?.fullName ?? "Unavailable student"}</Text>
-                                <Text size="sm">
-                                    {r.student?.student.studentId} · {r.student?.email}
-                                </Text>
-                            </Paper>
-                        ))
+                        <Paged items={roster ?? []} noun="student">
+                            {(shown) => (
+                                <Stack>
+                                    {shown.map((r) => (
+                                        <Paper withBorder p="sm" key={r._id}>
+                                            <Text fw={600}>
+                                                {r.student?.fullName ?? "Unavailable student"}
+                                            </Text>
+                                            <Text size="sm">
+                                                {r.student?.student.studentId} · {r.student?.email}
+                                            </Text>
+                                        </Paper>
+                                    ))}
+                                </Stack>
+                            )}
+                        </Paged>
                     )}
                 </Stack>
             </Modal>

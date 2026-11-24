@@ -165,7 +165,7 @@ const DEFAULT_FILTERS = { search: "", settlementOption: "", status: "", date: ""
 export function FinancialRecordsPage() {
     const { user } = useAuth();
     const allowed = ["Coordinator", "Administrator"].includes(user?.role ?? "");
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     // The page counts only while the filters are the ones it was chosen for.
     const [pageState, setPageState] = useState({ key: "", page: 1 });
@@ -217,6 +217,7 @@ export function FinancialRecordsPage() {
                 search={filters.search}
                 onSearch={(value) => setFilters({ search: value })}
                 searchPlaceholder="Student ID, request ID, transaction or deferred-charge reference"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
                 actions={

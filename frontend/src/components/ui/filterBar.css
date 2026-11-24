@@ -1,12 +1,67 @@
-.filter-bar-fields {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-    gap: 12px;
-    align-items: end;
+.filter-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
 }
-.filter-bar-fields > * {
-    min-width: 0;
+.filter-bar-row,
+.filter-bar-inline,
+.filter-bar-end {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 10px;
 }
 .filter-bar-search {
-    grid-column: span 2;
+    flex: 1 1 240px;
+    max-width: 420px;
+}
+.filter-bar-inline > * {
+    width: 200px;
+}
+/* Next to the search the placeholder says what a filter is; its label is for screen readers. */
+.filter-bar-inline .mantine-InputWrapper-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+.filter-bar-inline .mantine-InputWrapper-root {
+    position: relative;
+}
+.app-shell .filter-bar-toggle {
+    height: 40px;
+}
+.filter-bar-end {
+    margin-inline-start: auto;
+}
+.filter-bar-panel {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+    gap: 12px;
+    align-items: end;
+    padding: 14px 16px 16px;
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: 12px;
+    background: var(--app-surface);
+}
+.filter-bar-panel > * {
+    min-width: 0;
+}
+.app-shell .filter-bar-panel .mantine-InputWrapper-label {
+    margin-bottom: 4px;
+}
+@media (max-width: 600px) {
+    .filter-bar-search {
+        flex-basis: 100%;
+        max-width: none;
+    }
+    .filter-bar-inline {
+        flex: 1 1 100%;
+    }
+    .filter-bar-inline > * {
+        flex: 1 1 140px;
+        width: auto;
+    }
 }

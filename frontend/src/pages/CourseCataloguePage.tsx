@@ -37,6 +37,7 @@ import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { showSuccess } from "../utils/feedback.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "core", label: "Core" },
@@ -74,7 +75,7 @@ export function CourseCataloguePage() {
     const isAdmin = user?.role === "Administrator";
 
     const [error, setError] = useState<string | null>(null);
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const {
         data: courses,
@@ -293,6 +294,7 @@ export function CourseCataloguePage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Course code or name"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
                 actions={
@@ -441,25 +443,29 @@ export function CourseCataloguePage() {
                             <Text size="xs">
                                 The following errors were found. Please fix the file and try again:
                             </Text>
-                            <Box mt={8} style={{ maxHeight: 300, overflowY: "auto" }}>
-                                <Table striped withTableBorder>
-                                    <Table.Thead>
-                                        <Table.Tr>
-                                            <Table.Th>Row</Table.Th>
-                                            <Table.Th>Field</Table.Th>
-                                            <Table.Th>Error</Table.Th>
-                                        </Table.Tr>
-                                    </Table.Thead>
-                                    <Table.Tbody>
-                                        {importErrors.map((err, idx) => (
-                                            <Table.Tr key={idx}>
-                                                <Table.Td>{err.row}</Table.Td>
-                                                <Table.Td>{err.field}</Table.Td>
-                                                <Table.Td>{err.message}</Table.Td>
-                                            </Table.Tr>
-                                        ))}
-                                    </Table.Tbody>
-                                </Table>
+                            <Box mt={8}>
+                                <Paged items={importErrors} noun="error">
+                                    {(shown) => (
+                                        <Table striped withTableBorder>
+                                            <Table.Thead>
+                                                <Table.Tr>
+                                                    <Table.Th>Row</Table.Th>
+                                                    <Table.Th>Field</Table.Th>
+                                                    <Table.Th>Error</Table.Th>
+                                                </Table.Tr>
+                                            </Table.Thead>
+                                            <Table.Tbody>
+                                                {shown.map((err, idx) => (
+                                                    <Table.Tr key={idx}>
+                                                        <Table.Td>{err.row}</Table.Td>
+                                                        <Table.Td>{err.field}</Table.Td>
+                                                        <Table.Td>{err.message}</Table.Td>
+                                                    </Table.Tr>
+                                                ))}
+                                            </Table.Tbody>
+                                        </Table>
+                                    )}
+                                </Paged>
                             </Box>
                         </Alert>
                     )}

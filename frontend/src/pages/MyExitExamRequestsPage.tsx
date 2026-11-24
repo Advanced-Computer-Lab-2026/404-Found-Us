@@ -8,6 +8,7 @@ import { useAuth } from "../context/AuthContext.tsx";
 import { useLoad } from "../hooks/useLoad.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { statusColor } from "../utils/status.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 function RequestCard({ request }: { request: MyExitExamRequest }) {
     const { course, advisor, response, status } = request;
@@ -86,9 +87,15 @@ export function MyExitExamRequestsPage() {
                     text="No exit-exam request has been submitted for you. If your advisor submits one, you can follow it here."
                 />
             )}
-            {data?.items.map((request) => (
-                <RequestCard key={request.id} request={request} />
-            ))}
+            <Paged items={data?.items ?? []} noun="request">
+                {(shown) => (
+                    <Stack gap={24}>
+                        {shown.map((request) => (
+                            <RequestCard key={request.id} request={request} />
+                        ))}
+                    </Stack>
+                )}
+            </Paged>
         </Stack>
     );
 }

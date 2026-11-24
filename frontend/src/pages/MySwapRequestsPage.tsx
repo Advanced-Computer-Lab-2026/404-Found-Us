@@ -13,6 +13,7 @@ import { errorMessage } from "../utils/errors.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { Paged } from "../components/ui/Paged.tsx";
 
 function SwapRequestCard({
     request,
@@ -214,17 +215,23 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                     <Text fz="sm" c="dimmed">
                         {requests.length} {requests.length === 1 ? "request" : "requests"}
                     </Text>
-                    {requests.map((request) => (
-                        <SwapRequestCard
-                            key={request.id}
-                            request={request}
-                            withdrawing={withdrawingId === request.id}
-                            onWithdraw={() => {
-                                setWithdrawError(null);
-                                setSelectedRequest(request);
-                            }}
-                        />
-                    ))}
+                    <Paged items={requests} noun="request">
+                        {(shown) => (
+                            <Stack gap={16}>
+                                {shown.map((request) => (
+                                    <SwapRequestCard
+                                        key={request.id}
+                                        request={request}
+                                        withdrawing={withdrawingId === request.id}
+                                        onWithdraw={() => {
+                                            setWithdrawError(null);
+                                            setSelectedRequest(request);
+                                        }}
+                                    />
+                                ))}
+                            </Stack>
+                        )}
+                    </Paged>
                 </Stack>
             )}
 

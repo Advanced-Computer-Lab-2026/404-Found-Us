@@ -1,4 +1,4 @@
-import { Fragment, useState, type ComponentType } from "react";
+import { Fragment, useRef, useState, type ComponentType } from "react";
 import { useLocation, useNavigate } from "react-router";
 import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from "@mantine/core";
 import {
@@ -206,6 +206,9 @@ export function Sidebar() {
 
     const [pinned, setPinned] = useState<boolean>(readPinned);
     const [hovered, setHovered] = useState(false);
+    // Unpinning happens with the mouse over the menu: it closes anyway, and
+    // hovering opens it again only once the mouse has left.
+    const ignoreHover = useRef(false);
     const [openSections, setOpenSections] = useState<Record<string, boolean>>({});
 
     const expanded = pinned || hovered;
@@ -238,11 +241,22 @@ export function Sidebar() {
     }
 
     function togglePinned() {
-        setPinned((current) => {
-            const next = !current;
-            savePinned(next);
-            return next;
-        });
+        const next = !pinned;
+        setPinned(next);
+        savePinned(next);
+        if (!next) {
+            ignoreHover.current = hovered;
+            setHovered(false);
+        }
+    }
+
+    function handleMouseEnter() {
+        if (!ignoreHover.current) setHovered(true);
+    }
+
+    function handleMouseLeave() {
+        ignoreHover.current = false;
+        setHovered(false);
     }
 
     const labelStyles = { label: { whiteSpace: "nowrap" as const } };
@@ -295,8 +309,8 @@ export function Sidebar() {
     return (
         <Box
             className="print-hidden"
-            onMouseEnter={() => setHovered(true)}
-            onMouseLeave={() => setHovered(false)}
+            onMouseEnter={handleMouseEnter}
+            onMouseLeave={handleMouseLeave}
             style={{
                 position: "sticky",
                 top: 24,

@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from "react";
-import { Box, Group, Pagination, Table, Text, type StyleProp } from "@mantine/core";
+import { Box, Table, type StyleProp } from "@mantine/core";
+import { PageFooter, pageSummary } from "./Paged.tsx";
 import { EmptyState, ErrorState, LoadingState } from "./PageStates.tsx";
 import "./dataTable.css";
 
@@ -89,7 +90,7 @@ export function DataTable<Row>({
         : { page, pages, onChange: (next: number) => setPageState({ key: resetKey, page: next }) };
     const summary = pagination
         ? `${pagination.total} ${noun ?? "record"}${pagination.total === 1 ? "" : "s"}`
-        : `Showing ${first + 1}–${first + shown.length} of ${rows.length} ${noun ?? "record"}${rows.length === 1 ? "" : "s"}`;
+        : pageSummary(first, shown.length, rows.length, noun ?? "record");
 
     return (
         <Box>
@@ -144,19 +145,9 @@ export function DataTable<Row>({
                 </Table.ScrollContainer>
             </Box>
             {(noun || footer.pages > 1) && (
-                <Group justify="space-between" gap={12} mt={12}>
-                    <Text fz="xs" c="dimmed">
-                        {summary}
-                    </Text>
-                    {footer.pages > 1 && (
-                        <Pagination
-                            size="sm"
-                            total={footer.pages}
-                            value={footer.page}
-                            onChange={footer.onChange}
-                        />
-                    )}
-                </Group>
+                <Box mt={12}>
+                    <PageFooter summary={summary} {...footer} />
+                </Box>
             )}
         </Box>
     );

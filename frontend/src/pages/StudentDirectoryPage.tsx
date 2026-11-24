@@ -66,7 +66,7 @@ const BLOCKING_STEPS = [
 
 export function StudentDirectoryPage() {
     const navigate = useNavigate();
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const { data, error, reload } = useLoad(
         () => {
@@ -121,6 +121,7 @@ export function StudentDirectoryPage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student ID, name or GUC email"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
             >

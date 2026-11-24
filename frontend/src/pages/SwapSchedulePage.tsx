@@ -17,6 +17,7 @@ import { showError, showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDate } from "../utils/format.ts";
 import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
+import { Paged } from "../components/ui/Paged.tsx";
 
 function CurrentRegistration({ data }: { data: EligibleGroupsResponse }) {
     const deadline = data.swapDeadline ?? data.term?.swapDeadline ?? null;
@@ -247,17 +248,23 @@ export function SwapSchedulePage({ embedded = false }: { embedded?: boolean } = 
                                 Select one or more destination groups. Every option is checked
                                 against the existing swap eligibility rules.
                             </Text>
-                            {data.groups.map((group) => (
-                                <SwapGroupCard
-                                    key={`${group.major}-${group.semester}-${group.studyGroup}`}
-                                    group={group}
-                                    currentSchedule={schedule}
-                                    currentStudyGroup={data.currentStudyGroup}
-                                    selected={selectedGroups.includes(group.studyGroup)}
-                                    deadlinePassed={data.swapDeadlinePassed}
-                                    onToggle={() => toggleGroup(group.studyGroup)}
-                                />
-                            ))}
+                            <Paged items={data.groups} noun="group">
+                                {(shown) => (
+                                    <Stack gap={20}>
+                                        {shown.map((group) => (
+                                            <SwapGroupCard
+                                                key={`${group.major}-${group.semester}-${group.studyGroup}`}
+                                                group={group}
+                                                currentSchedule={schedule}
+                                                currentStudyGroup={data.currentStudyGroup}
+                                                selected={selectedGroups.includes(group.studyGroup)}
+                                                deadlinePassed={data.swapDeadlinePassed}
+                                                onToggle={() => toggleGroup(group.studyGroup)}
+                                            />
+                                        ))}
+                                    </Stack>
+                                )}
+                            </Paged>
                             <Box
                                 className="print-hidden"
                                 style={{

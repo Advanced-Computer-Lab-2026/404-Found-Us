@@ -49,6 +49,7 @@ import { formatDate } from "../utils/format.ts";
 import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { statusColor } from "../utils/status.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 /*
  * Req 122: the Coordinator's pending-work dashboard. It reads the existing
@@ -161,46 +162,50 @@ function SwapDetailsModal({
                 </Text>
             )}
             {requests && requests.length > 0 && (
-                <Stack gap={10}>
-                    {requests.map((request) => (
-                        <Box
-                            key={request.id}
-                            p={12}
-                            style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}
-                        >
-                            <Group justify="space-between" mb={6}>
-                                <Group gap={8}>
-                                    <StatusBadge status={request.status} />
-                                    <Text fz="xs" c="dimmed">
-                                        {request.term ?? "Unknown term"}
+                <Paged items={requests} noun="request">
+                    {(shown) => (
+                        <Stack gap={10}>
+                            {shown.map((request) => (
+                                <Box
+                                    key={request.id}
+                                    p={12}
+                                    style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}
+                                >
+                                    <Group justify="space-between" mb={6}>
+                                        <Group gap={8}>
+                                            <StatusBadge status={request.status} />
+                                            <Text fz="xs" c="dimmed">
+                                                {request.term ?? "Unknown term"}
+                                            </Text>
+                                        </Group>
+                                        <Text fz="xs" c="dimmed">
+                                            {request.role}
+                                        </Text>
+                                    </Group>
+                                    <Text fz="sm">
+                                        Group <b>{request.fromGroup || "-"}</b> →{" "}
+                                        {request.desiredGroups.length ? request.desiredGroups.join(", ") : "-"}
                                     </Text>
-                                </Group>
-                                <Text fz="xs" c="dimmed">
-                                    {request.role}
-                                </Text>
-                            </Group>
-                            <Text fz="sm">
-                                Group <b>{request.fromGroup || "-"}</b> →{" "}
-                                {request.desiredGroups.length ? request.desiredGroups.join(", ") : "-"}
-                            </Text>
-                            <Text fz="xs" c="dimmed">
-                                {plural(request.courseCodes.length, "course")}: {request.courseCodes.join(", ")}
-                            </Text>
-                            {request.otherStudent && (
-                                <Text fz="xs">
-                                    {request.role === "Requested the swap" ? "Completed by" : "Requested by"}{" "}
-                                    {request.otherStudent.fullName}
-                                    {request.otherStudent.studentId ? ` (${request.otherStudent.studentId})` : ""}
-                                </Text>
-                            )}
-                            <Text fz="xs" c="dimmed" mt={4}>
-                                Submitted {formatDate(request.createdAt)}
-                                {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ""}
-                                {request.withdrawnAt ? ` · Withdrawn ${formatDate(request.withdrawnAt)}` : ""}
-                            </Text>
-                        </Box>
-                    ))}
-                </Stack>
+                                    <Text fz="xs" c="dimmed">
+                                        {plural(request.courseCodes.length, "course")}: {request.courseCodes.join(", ")}
+                                    </Text>
+                                    {request.otherStudent && (
+                                        <Text fz="xs">
+                                            {request.role === "Requested the swap" ? "Completed by" : "Requested by"}{" "}
+                                            {request.otherStudent.fullName}
+                                            {request.otherStudent.studentId ? ` (${request.otherStudent.studentId})` : ""}
+                                        </Text>
+                                    )}
+                                    <Text fz="xs" c="dimmed" mt={4}>
+                                        Submitted {formatDate(request.createdAt)}
+                                        {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ""}
+                                        {request.withdrawnAt ? ` · Withdrawn ${formatDate(request.withdrawnAt)}` : ""}
+                                    </Text>
+                                </Box>
+                            ))}
+                        </Stack>
+                    )}
+                </Paged>
             )}
         </Modal>
     );
@@ -414,67 +419,71 @@ function StudentsTable({
     onSwaps: (student: StudentDirectoryEntry) => void;
 }) {
     return (
-        <Table.ScrollContainer minWidth={720}>
-            <Table verticalSpacing={6} fz="xs" highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th>Student</Table.Th>
-                        <Table.Th>Type</Table.Th>
-                        <Table.Th>Advisor</Table.Th>
-                        <Table.Th>Workflow status</Table.Th>
-                        <Table.Th>Blocking step</Table.Th>
-                        <Table.Th>Awaiting action</Table.Th>
-                        <Table.Th>Last update</Table.Th>
-                        <Table.Th>Quick action</Table.Th>
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {students.map((student) => {
-                        const awaiting = awaitingActionOf(student);
-                        const action = studentAction(student);
-                        return (
-                            <Table.Tr
-                                key={student.id}
-                                style={{ cursor: "pointer" }}
-                                onClick={() => onOpen(student.studentId)}
-                            >
-                                <Table.Td>
-                                    <Text fz="xs" fw={500}>
-                                        {student.fullName}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        {student.studentId}
-                                    </Text>
-                                </Table.Td>
-                                <Table.Td>{student.studentType}</Table.Td>
-                                <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
-                                <Table.Td>
-                                    <StatusBadge status={student.workflowStatus} />
-                                </Table.Td>
-                                <Table.Td c={student.blockingStep ? undefined : "dimmed"}>
-                                    {student.blockingStep ?? "-"}
-                                </Table.Td>
-                                <Table.Td c={awaiting.length ? undefined : "dimmed"}>
-                                    {awaiting.length ? awaiting.join(", ") : "-"}
-                                </Table.Td>
-                                <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                                    {formatDate(student.lastUpdated)}
-                                </Table.Td>
-                                <Table.Td>
-                                    <ActionButton
-                                        label={action.label}
-                                        onClick={() => {
-                                            if (action.swapsOf) onSwaps(action.swapsOf);
-                                            else if (action.to) onGo(action.to);
-                                        }}
-                                    />
-                                </Table.Td>
+        <Paged items={students} noun="student" resetKey={students[0]?.id}>
+            {(shown) => (
+                <Table.ScrollContainer minWidth={720}>
+                    <Table verticalSpacing={6} fz="xs" highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Student</Table.Th>
+                                <Table.Th>Type</Table.Th>
+                                <Table.Th>Advisor</Table.Th>
+                                <Table.Th>Workflow status</Table.Th>
+                                <Table.Th>Blocking step</Table.Th>
+                                <Table.Th>Awaiting action</Table.Th>
+                                <Table.Th>Last update</Table.Th>
+                                <Table.Th>Quick action</Table.Th>
                             </Table.Tr>
-                        );
-                    })}
-                </Table.Tbody>
-            </Table>
-        </Table.ScrollContainer>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {shown.map((student) => {
+                                const awaiting = awaitingActionOf(student);
+                                const action = studentAction(student);
+                                return (
+                                    <Table.Tr
+                                        key={student.id}
+                                        style={{ cursor: "pointer" }}
+                                        onClick={() => onOpen(student.studentId)}
+                                    >
+                                        <Table.Td>
+                                            <Text fz="xs" fw={500}>
+                                                {student.fullName}
+                                            </Text>
+                                            <Text fz="xs" c="dimmed">
+                                                {student.studentId}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>{student.studentType}</Table.Td>
+                                        <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
+                                        <Table.Td>
+                                            <StatusBadge status={student.workflowStatus} />
+                                        </Table.Td>
+                                        <Table.Td c={student.blockingStep ? undefined : "dimmed"}>
+                                            {student.blockingStep ?? "-"}
+                                        </Table.Td>
+                                        <Table.Td c={awaiting.length ? undefined : "dimmed"}>
+                                            {awaiting.length ? awaiting.join(", ") : "-"}
+                                        </Table.Td>
+                                        <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                            {formatDate(student.lastUpdated)}
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <ActionButton
+                                                label={action.label}
+                                                onClick={() => {
+                                                    if (action.swapsOf) onSwaps(action.swapsOf);
+                                                    else if (action.to) onGo(action.to);
+                                                }}
+                                            />
+                                        </Table.Td>
+                                    </Table.Tr>
+                                );
+                            })}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </Paged>
     );
 }
 
@@ -488,69 +497,73 @@ function SlotChangesTable({
     onGo: (to: string) => void;
 }) {
     return (
-        <Table.ScrollContainer minWidth={720}>
-            <Table verticalSpacing={6} fz="xs" highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th>Student</Table.Th>
-                        <Table.Th>Advisor</Table.Th>
-                        <Table.Th>Course</Table.Th>
-                        <Table.Th>Current slot</Table.Th>
-                        <Table.Th>Status</Table.Th>
-                        <Table.Th>Submitted</Table.Th>
-                        <Table.Th>Quick action</Table.Th>
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {requests.map((request) => {
-                        return (
-                            <Table.Tr
-                                key={request.id}
-                                style={{ cursor: "pointer" }}
-                                onClick={() => onOpen(request.student?.studentId)}
-                            >
-                                <Table.Td>
-                                    <Text fz="xs" fw={500}>
-                                        {request.student?.fullName ?? "Unknown student"}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        {request.student?.studentId ?? "-"}
-                                    </Text>
-                                </Table.Td>
-                                <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
-                                <Table.Td>
-                                    <Text fz="xs" fw={500}>
-                                        {request.courseCode} {request.sessionType}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        {request.courseName}
-                                    </Text>
-                                </Table.Td>
-                                <Table.Td>{formatSlot(request.currentSlot)}</Table.Td>
-                                <Table.Td>
-                                    <StatusBadge status={request.status} />
-                                </Table.Td>
-                                <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                                    {formatDate(request.createdAt)}
-                                </Table.Td>
-                                <Table.Td>
-                                    {request.status === "pending" ? (
-                                        <ActionButton
-                                            label="Review slot change"
-                                            onClick={() => onGo("/slot-change-review")}
-                                        />
-                                    ) : (
-                                        <Text fz="xs" c="dimmed">
-                                            -
-                                        </Text>
-                                    )}
-                                </Table.Td>
+        <Paged items={requests} noun="request" resetKey={requests[0]?.id}>
+            {(shown) => (
+                <Table.ScrollContainer minWidth={720}>
+                    <Table verticalSpacing={6} fz="xs" highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Student</Table.Th>
+                                <Table.Th>Advisor</Table.Th>
+                                <Table.Th>Course</Table.Th>
+                                <Table.Th>Current slot</Table.Th>
+                                <Table.Th>Status</Table.Th>
+                                <Table.Th>Submitted</Table.Th>
+                                <Table.Th>Quick action</Table.Th>
                             </Table.Tr>
-                        );
-                    })}
-                </Table.Tbody>
-            </Table>
-        </Table.ScrollContainer>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {shown.map((request) => {
+                                return (
+                                    <Table.Tr
+                                        key={request.id}
+                                        style={{ cursor: "pointer" }}
+                                        onClick={() => onOpen(request.student?.studentId)}
+                                    >
+                                        <Table.Td>
+                                            <Text fz="xs" fw={500}>
+                                                {request.student?.fullName ?? "Unknown student"}
+                                            </Text>
+                                            <Text fz="xs" c="dimmed">
+                                                {request.student?.studentId ?? "-"}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>{request.advisor?.fullName ?? "-"}</Table.Td>
+                                        <Table.Td>
+                                            <Text fz="xs" fw={500}>
+                                                {request.courseCode} {request.sessionType}
+                                            </Text>
+                                            <Text fz="xs" c="dimmed">
+                                                {request.courseName}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>{formatSlot(request.currentSlot)}</Table.Td>
+                                        <Table.Td>
+                                            <StatusBadge status={request.status} />
+                                        </Table.Td>
+                                        <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                            {formatDate(request.createdAt)}
+                                        </Table.Td>
+                                        <Table.Td>
+                                            {request.status === "pending" ? (
+                                                <ActionButton
+                                                    label="Review slot change"
+                                                    onClick={() => onGo("/slot-change-review")}
+                                                />
+                                            ) : (
+                                                <Text fz="xs" c="dimmed">
+                                                    -
+                                                </Text>
+                                            )}
+                                        </Table.Td>
+                                    </Table.Tr>
+                                );
+                            })}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </Paged>
     );
 }
 
@@ -564,47 +577,51 @@ function SwapsTable({
     onGo: (to: string) => void;
 }) {
     return (
-        <Table.ScrollContainer minWidth={560}>
-            <Table verticalSpacing={6} fz="xs" highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        <Table.Th>Student</Table.Th>
-                        <Table.Th>From group</Table.Th>
-                        <Table.Th>To group</Table.Th>
-                        <Table.Th>Courses</Table.Th>
-                        <Table.Th>Submitted</Table.Th>
-                        <Table.Th>Quick action</Table.Th>
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {requests.map((request) => (
-                        <Table.Tr
-                            key={request.id}
-                            style={{ cursor: "pointer" }}
-                            onClick={() => onOpen(request.student?.studentId)}
-                        >
-                            <Table.Td>
-                                <Text fz="xs" fw={500}>
-                                    {request.student?.fullName ?? "Unknown student"}
-                                </Text>
-                                <Text fz="xs" c="dimmed">
-                                    {request.student?.studentId ?? "-"}
-                                </Text>
-                            </Table.Td>
-                            <Table.Td>{request.fromGroup || "-"}</Table.Td>
-                            <Table.Td fw={500}>{request.toGroup}</Table.Td>
-                            <Table.Td c="dimmed">{plural(request.courseCodes.length, "course")}</Table.Td>
-                            <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                                {formatDate(request.createdAt)}
-                            </Table.Td>
-                            <Table.Td>
-                                <ActionButton label="Review swap" onClick={() => onGo("/swap-requests")} />
-                            </Table.Td>
-                        </Table.Tr>
-                    ))}
-                </Table.Tbody>
-            </Table>
-        </Table.ScrollContainer>
+        <Paged items={requests} noun="request" resetKey={requests[0]?.id}>
+            {(shown) => (
+                <Table.ScrollContainer minWidth={560}>
+                    <Table verticalSpacing={6} fz="xs" highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Student</Table.Th>
+                                <Table.Th>From group</Table.Th>
+                                <Table.Th>To group</Table.Th>
+                                <Table.Th>Courses</Table.Th>
+                                <Table.Th>Submitted</Table.Th>
+                                <Table.Th>Quick action</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {shown.map((request) => (
+                                <Table.Tr
+                                    key={request.id}
+                                    style={{ cursor: "pointer" }}
+                                    onClick={() => onOpen(request.student?.studentId)}
+                                >
+                                    <Table.Td>
+                                        <Text fz="xs" fw={500}>
+                                            {request.student?.fullName ?? "Unknown student"}
+                                        </Text>
+                                        <Text fz="xs" c="dimmed">
+                                            {request.student?.studentId ?? "-"}
+                                        </Text>
+                                    </Table.Td>
+                                    <Table.Td>{request.fromGroup || "-"}</Table.Td>
+                                    <Table.Td fw={500}>{request.toGroup}</Table.Td>
+                                    <Table.Td c="dimmed">{plural(request.courseCodes.length, "course")}</Table.Td>
+                                    <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                                        {formatDate(request.createdAt)}
+                                    </Table.Td>
+                                    <Table.Td>
+                                        <ActionButton label="Review swap" onClick={() => onGo("/swap-requests")} />
+                                    </Table.Td>
+                                </Table.Tr>
+                            ))}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </Paged>
     );
 }
 
@@ -854,7 +871,7 @@ export function PendingWorkDashboardPage() {
                     : true;
         return matchesSearch && matchesFilter;
     });
-    const pageSize = 8;
+    const pageSize = 10;
     const pages = Math.max(1, Math.ceil(filteredStudents.length / pageSize));
     const currentPage = Math.min(page, pages);
     const pageStudents = filteredStudents.slice((currentPage - 1) * pageSize, currentPage * pageSize);

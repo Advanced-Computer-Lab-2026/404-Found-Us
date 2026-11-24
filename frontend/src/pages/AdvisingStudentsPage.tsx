@@ -59,8 +59,8 @@ export function AdvisingStudentsPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const myId = user?.id;
-    const { filters, applied, appliedKey, setFilters, clear, active } =
-        useFilterParams(DEFAULT_FILTERS);
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
+        useFilterParams(DEFAULT_FILTERS, ["search", "scope"]);
 
     // My students / all students is applied here, so it does not ask the server again.
     const serverFilters = { ...applied, scope: "" };
@@ -110,6 +110,7 @@ export function AdvisingStudentsPage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student ID, name or GUC email"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
                 summary={

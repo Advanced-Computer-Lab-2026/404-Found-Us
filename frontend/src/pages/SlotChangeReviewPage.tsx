@@ -141,7 +141,7 @@ export function SlotChangeReviewPage() {
     const { user } = useAuth();
     const isCoordinator = user?.role === "Coordinator";
     const allowed = isCoordinator || user?.role === "Advisor";
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const { data, error, reload } = useLoad(
         () => getSlotChangeRequests(applied as SlotChangeFilters),
@@ -177,6 +177,7 @@ export function SlotChangeReviewPage() {
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student ID, student name or course code"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
             >

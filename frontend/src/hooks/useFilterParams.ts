@@ -16,8 +16,14 @@ const OWN_CHANGE = { filterChange: true };
  *
  * `applied` follows `filters` after a short pause in typing, for lists that ask
  * the server. `defaults` must be a constant declared outside the component.
+ *
+ * `filterCount` is how many filters are set, without those named in `uncounted`:
+ * the search box and whatever else the page always shows.
  */
-export function useFilterParams<Filters extends Record<string, string>>(defaults: Filters) {
+export function useFilterParams<Filters extends Record<string, string>>(
+    defaults: Filters,
+    uncounted: readonly (keyof Filters)[] = ["search"],
+) {
     const [params, setParams] = useSearchParams();
     const location = useLocation();
 
@@ -65,7 +71,9 @@ export function useFilterParams<Filters extends Record<string, string>>(defaults
     const key = JSON.stringify(filters);
     const [appliedKey] = useDebouncedValue(key, 300);
     const applied = useMemo(() => JSON.parse(appliedKey) as Filters, [appliedKey]);
-    const active = Object.keys(defaults).some((name) => filters[name] !== defaults[name]);
+    const set = Object.keys(defaults).filter((name) => filters[name] !== defaults[name]);
+    const active = set.length > 0;
+    const filterCount = set.filter((name) => !uncounted.includes(name)).length;
 
-    return { filters, applied, appliedKey, setFilters, clear, active };
+    return { filters, applied, appliedKey, setFilters, clear, active, filterCount };
 }

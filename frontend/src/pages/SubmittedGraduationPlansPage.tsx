@@ -47,7 +47,7 @@ export function SubmittedGraduationPlansPage() {
     const isCoordinator = user?.role === "Coordinator";
     const allowed = isCoordinator || user?.role === "Advisor";
     // Req 111-112: the Coordinator's filters and search, applied on the server.
-    const { filters, applied, appliedKey, setFilters, clear, active } =
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS);
     const { data, error, reload } = useLoad(
         () =>
@@ -106,6 +106,7 @@ export function SubmittedGraduationPlansPage() {
                     search={filters.search}
                     onSearch={(search) => setFilters({ search })}
                     searchPlaceholder="Student ID, advisor name or GUC email"
+                    filterCount={filterCount}
                     active={active}
                     onClear={clear}
                 >

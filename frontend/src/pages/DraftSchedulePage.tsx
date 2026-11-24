@@ -24,6 +24,7 @@ import { getAdvisingScheduleDetails } from "../api/advisingSchedules.ts";
 import { WeeklyScheduleGrid } from "../components/WeeklySchedule.tsx";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { showError } from "../utils/feedback.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 interface EligibleCourseResponse {
     courses: any[];
@@ -167,32 +168,36 @@ export default function DraftSchedulePage() {
                         <Stack gap="md">
                             <Title order={4}>Eligible courses</Title>
                             <ScrollArea h={600}>
-                                <Stack gap="xs">
-                                    {eligibleCourses.map((course) => (
-                                        <Card
-                                            key={course.courseCode}
-                                            withBorder
-                                            style={{
-                                                cursor: "pointer",
-                                                borderColor:
-                                                    selectedCourse?.courseCode === course.courseCode
-                                                        ? "var(--mantine-color-brand-filled)"
-                                                        : undefined,
-                                            }}
-                                            onClick={() => handleSelectCourse(course)}
-                                        >
-                                            <Group justify="space-between">
-                                                <Text fw={500}>{course.courseCode}</Text>
-                                                <Badge variant="light">
-                                                    {course.creditHours} Cr
-                                                </Badge>
-                                            </Group>
-                                            <Text size="xs" c="dimmed">
-                                                {course.courseName}
-                                            </Text>
-                                        </Card>
-                                    ))}
-                                </Stack>
+                                <Paged items={eligibleCourses} noun="course">
+                                    {(shown) => (
+                                        <Stack gap="xs">
+                                            {shown.map((course) => (
+                                                <Card
+                                                    key={course.courseCode}
+                                                    withBorder
+                                                    style={{
+                                                        cursor: "pointer",
+                                                        borderColor:
+                                                            selectedCourse?.courseCode === course.courseCode
+                                                                ? "var(--mantine-color-brand-filled)"
+                                                                : undefined,
+                                                    }}
+                                                    onClick={() => handleSelectCourse(course)}
+                                                >
+                                                    <Group justify="space-between">
+                                                        <Text fw={500}>{course.courseCode}</Text>
+                                                        <Badge variant="light">
+                                                            {course.creditHours} Cr
+                                                        </Badge>
+                                                    </Group>
+                                                    <Text size="xs" c="dimmed">
+                                                        {course.courseName}
+                                                    </Text>
+                                                </Card>
+                                            ))}
+                                        </Stack>
+                                    )}
+                                </Paged>
                             </ScrollArea>
                         </Stack>
                     </Grid.Col>
@@ -205,38 +210,42 @@ export default function DraftSchedulePage() {
                                     <Title order={4}>
                                         Available Slots for {selectedCourse.courseCode}
                                     </Title>
-                                    <Stack gap="xs">
-                                        {availableSlots.map((slot) => (
-                                            <Card key={slot.id} withBorder>
-                                                <Group justify="space-between">
-                                                    <Stack gap={0}>
-                                                        <Text size="sm" fw={500}>
-                                                            Tutorial{" "}
-                                                            {slot.tutorialNumber ??
-                                                                slot.groupNumber}
-                                                            {slot.lectureGroupNumber
-                                                                ? ` · Lecture Group ${slot.lectureGroupNumber}`
-                                                                : ""}
-                                                        </Text>
-                                                        <Text size="xs">
-                                                            {slot.day} {slot.startTime}-
-                                                            {slot.endTime} | {slot.room}
-                                                        </Text>
-                                                        <Text size="xs" c="dimmed">
-                                                            Remaining: {slot.remainingCapacity}
-                                                        </Text>
-                                                    </Stack>
-                                                    <Button
-                                                        size="xs"
-                                                        disabled={slot.remainingCapacity === 0}
-                                                        onClick={() => handleAssignSlot(slot)}
-                                                    >
-                                                        Assign
-                                                    </Button>
-                                                </Group>
-                                            </Card>
-                                        ))}
-                                    </Stack>
+                                    <Paged items={availableSlots} noun="slot" resetKey={selectedCourse.courseCode}>
+                                        {(shown) => (
+                                            <Stack gap="xs">
+                                                {shown.map((slot) => (
+                                                    <Card key={slot.id} withBorder>
+                                                        <Group justify="space-between">
+                                                            <Stack gap={0}>
+                                                                <Text size="sm" fw={500}>
+                                                                    Tutorial{" "}
+                                                                    {slot.tutorialNumber ??
+                                                                        slot.groupNumber}
+                                                                    {slot.lectureGroupNumber
+                                                                        ? ` · Lecture Group ${slot.lectureGroupNumber}`
+                                                                        : ""}
+                                                                </Text>
+                                                                <Text size="xs">
+                                                                    {slot.day} {slot.startTime}-
+                                                                    {slot.endTime} | {slot.room}
+                                                                </Text>
+                                                                <Text size="xs" c="dimmed">
+                                                                    Remaining: {slot.remainingCapacity}
+                                                                </Text>
+                                                            </Stack>
+                                                            <Button
+                                                                size="xs"
+                                                                disabled={slot.remainingCapacity === 0}
+                                                                onClick={() => handleAssignSlot(slot)}
+                                                            >
+                                                                Assign
+                                                            </Button>
+                                                        </Group>
+                                                    </Card>
+                                                ))}
+                                            </Stack>
+                                        )}
+                                    </Paged>
                                 </>
                             ) : (
                                 <Alert variant="light" color="gray">
