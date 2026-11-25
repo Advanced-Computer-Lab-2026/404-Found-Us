@@ -21,6 +21,7 @@ export interface IScheduleSwapRequest {
     status: SwapRequestStatus;
     completedBy?: mongoose.Types.ObjectId;
     completedAt?: Date;
+    withdrawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -56,6 +57,7 @@ const scheduleSwapRequestSchema = new mongoose.Schema<IScheduleSwapRequest>(
             ref: "User",
         },
         completedAt: { type: Date },
+        withdrawnAt: { type: Date },
     },
     { timestamps: true },
 );

@@ -61,6 +61,7 @@ export function parentPage(
         { path: "/graduation-plans/submitted", name: "Submitted plans" },
         { path: "/exit-exam-requests", name: "Exit-exam requests" },
         { path: "/schedule-history", name: "Schedule history" },
+        { path: "/slot-change-review", name: "Slot changes" },
     ];
     return sections.find(({ path }) => pathname.startsWith(`${path}/`)) ?? null;
 }

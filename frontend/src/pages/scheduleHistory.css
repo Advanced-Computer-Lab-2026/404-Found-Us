@@ -121,6 +121,21 @@
     border-left: 4px solid var(--history-class-line);
     background: var(--history-class-bg);
 }
+/* A class someone asks to move away from. */
+.history-timetable-class.is-highlight {
+    outline: 2px solid var(--mantine-color-orange-6);
+    outline-offset: -2px;
+}
+/* A proposed slot, not on the schedule yet: hatched, with a dashed edge. */
+.history-timetable-class.is-preview {
+    border: 1px dashed var(--mantine-color-brand-6);
+    border-left: 4px solid var(--mantine-color-brand-6);
+    background: repeating-linear-gradient(
+        135deg,
+        var(--mantine-color-brand-1) 0 6px,
+        transparent 6px 12px
+    );
+}
 .history-timetable-wide {
     display: none;
 }
