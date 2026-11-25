@@ -258,10 +258,6 @@ function CourseLine({
                     {course.prerequisiteFor?.length
                         ? ` · needed before ${course.prerequisiteFor.join(", ")}`
                         : ""}
-                    {/* A regular course freed so it can follow a failed one (no dead end). */}
-                    {course.regularSemester
-                        ? ` · semester ${course.regularSemester} course, after ${course.waitsFor?.join(", ")}`
-                        : ""}
                 </Text>
                 {reason && (
                     <Text fz="xs" c="orange.8" mt={2}>
@@ -1427,7 +1423,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             aria-label="Plan the terms in order"
                         >
                             {plan.terms.map((term, index) => {
-                                const placed = term.courses.filter((course) => !course.fixed).length;
                                 return (
                                     <Stepper.Step
                                         key={term.key}
@@ -1441,11 +1436,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                                   : termTitle(term)
                                         }
                                         aria-label={termTitle(term)}
-                                        description={
-                                            phone
-                                                ? undefined
-                                                : `${placed} placed · ${term.totalCredits}/${term.creditLimit} credit hrs`
-                                        }
                                         color={term.totalCredits > term.creditLimit ? "red" : undefined}
                                     />
                                 );
