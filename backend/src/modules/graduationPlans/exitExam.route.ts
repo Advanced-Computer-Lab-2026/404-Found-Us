@@ -86,8 +86,45 @@ function present(request: Awaited<ReturnType<typeof populatedRequest>>) {
             : null,
         createdAt: request.createdAt,
         decidedAt: request.decidedAt ?? null,
+        withdrawnAt: request.withdrawnAt ?? null,
         updatedAt: request.updatedAt,
     };
+}
+
+/**
+ * Whether a pending request is still needed: the reason it was made was true
+ * when it was made, but offerings change. Worked out again from today's data;
+ * null when it cannot be (the student moved on, or the request is decided).
+ */
+async function currentCheck(request: NonNullable<Awaited<ReturnType<typeof populatedRequest>>>) {
+    if (request.status !== "pending") return null;
+    const student = await User.findById(request.studentId._id).select(
+        "student.studentId student.assignedAdvisorId",
+    );
+    const studentId = student?.student?.studentId;
+    const advisorId = student?.student?.assignedAdvisorId;
+    if (!studentId || !advisorId) return null;
+    try {
+        const eligibility = evaluateExitExamEligibility(
+            await loadPlanningContext(studentId, advisorId),
+        );
+        const sameCourse = eligibility.course?.courseCode === request.courseCode;
+        return {
+            stillNeeded: eligibility.eligible && sameCourse,
+            reason: eligibility.reason,
+        };
+    } catch {
+        return null;
+    }
+}
+
+/** The plan the request belongs to (one per student and advisor), for a link to it. */
+async function planOf(request: NonNullable<Awaited<ReturnType<typeof populatedRequest>>>) {
+    const plan = await GraduationPlan.findOne({
+        studentId: request.studentId._id,
+        advisorId: request.advisorId._id,
+    }).select("status");
+    return plan ? { id: plan._id.toString(), status: plan.status } : null;
 }
 
 function populatedRequest(id: mongoose.Types.ObjectId | string) {
@@ -367,7 +404,61 @@ exitExamRouter.get("/:requestId", requireAuth, async (req, res, next) => {
             res.status(403).json({ error: "You can only view your own exit-exam requests." });
             return;
         }
-        res.json(present(request));
+        res.json({
+            ...present(request),
+            currentCheck: await currentCheck(request),
+            plan: await planOf(request),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
+ * The Advisor who made a pending request takes it back, for example when the
+ * course can be placed in a term after all. The Coordinator no longer has to
+ * decide it, and a new request can be made later.
+ */
+exitExamRouter.post("/:requestId/withdraw", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor") {
+            res.status(403).json({ error: "Only the advisor who made a request can withdraw it." });
+            return;
+        }
+        if (!mongoose.isValidObjectId(req.params.requestId)) {
+            res.status(404).json({ error: "Exit-exam request not found." });
+            return;
+        }
+        const updated = await ExitExamRequest.findOneAndUpdate(
+            { _id: req.params.requestId, advisorId: req.user._id, status: "pending" },
+            { $set: { status: "withdrawn", withdrawnAt: new Date() } },
+            { returnDocument: "after" },
+        );
+        if (!updated) {
+            const existing = await ExitExamRequest.findById(req.params.requestId).select("advisorId");
+            if (!existing) {
+                res.status(404).json({ error: "Exit-exam request not found." });
+            } else if (!existing.advisorId.equals(req.user._id)) {
+                res.status(403).json({ error: "You can only withdraw your own exit-exam requests." });
+            } else {
+                res.status(409).json({ error: "Only a request awaiting a decision can be withdrawn." });
+            }
+            return;
+        }
+
+        await User.updateOne(
+            { _id: updated.studentId },
+            { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
+        );
+        await notifyCoordinators({
+            type: "REQUEST",
+            title: "Exit-exam request withdrawn",
+            body: `The exit-exam request in ${updated.courseCode} for ${await studentLabel(updated.studentId)} was withdrawn by its advisor; no decision is needed.`,
+            link: { kind: "exit-exam-request", id: updated._id.toString() },
+            event: `exit-exam-withdrawn:${updated._id.toString()}`,
+        });
+
+        res.json(present(await populatedRequest(updated._id)));
     } catch (error) {
         next(error);
     }

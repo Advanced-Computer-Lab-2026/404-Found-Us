@@ -19,6 +19,7 @@ import {
     Stack,
     Stepper,
     Text,
+    TextInput,
     Textarea,
     ThemeIcon,
     Tooltip,
@@ -46,7 +47,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { statusColor } from "../utils/status.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
-import { requestExitExam } from "../api/exitExams.ts";
+import { requestExitExam, withdrawExitExamRequest } from "../api/exitExams.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -116,6 +117,21 @@ function loadColor(term: PlanTerm): string {
     if (term.totalCredits > term.creditLimit) return "red";
     if (term.totalCredits >= term.creditLimit * 0.9) return "orange";
     return "brand";
+}
+
+/** A term's load, spelled out: "16 / 24 credit hours", red when over the limit. */
+function CreditLoad({ term }: { term: PlanTerm }) {
+    const over = loadColor(term) === "red";
+    return (
+        <Text fz="sm" ta="right" c={over ? "red" : undefined}>
+            <Text span inherit fw={700}>
+                {term.totalCredits} / {term.creditLimit}
+            </Text>{" "}
+            <Text span inherit c={over ? "red" : "dimmed"}>
+                credit hours
+            </Text>
+        </Text>
+    );
 }
 
 /** "Move to" menu: every plan term (greyed out where it is not offered) plus Unassign. */
@@ -295,7 +311,6 @@ function TermColumn({
     // they fold into one line ("5 regular courses · 20 h") that opens on demand.
     const failed = term.courses.filter((course) => !course.fixed);
     const regular = term.courses.filter((course) => course.fixed);
-    const regularHours = regular.reduce((sum, course) => sum + course.creditHours, 0);
     const [showRegular, setShowRegular] = useState(false);
     type Row = { kind: "course"; course: PlannedCourse } | { kind: "regular-summary" };
     const rows: Row[] = [
@@ -316,9 +331,7 @@ function TermColumn({
                         <Text fz="lg" fw={600}>
                             {termTitle(term)}
                         </Text>
-                        <Text fz="sm" fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
-                            {term.totalCredits} / {term.creditLimit} h
-                        </Text>
+                        <CreditLoad term={term} />
                     </Group>
                     <Text fz="xs" c="dimmed">
                         {term.academicYear}
@@ -351,9 +364,6 @@ function TermColumn({
                                     <Box style={{ minWidth: 0 }}>
                                         <Text fz="md" fw={600}>
                                             {regular.length} regular course{regular.length === 1 ? "" : "s"}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed" truncate>
-                                            {regularHours} h · set by the curriculum
                                         </Text>
                                     </Box>
                                     <Button
@@ -499,7 +509,10 @@ function canAddTo(
         return { offered: true, reason: `Needs ${waitingFor.join(", ")} in an earlier term first` };
     }
     if (term.totalCredits + course.creditHours > term.creditLimit) {
-        return { offered: true, reason: `Would go over the ${term.creditLimit} h limit` };
+        return {
+            offered: true,
+            reason: `Would go over the ${term.creditLimit} credit-hour limit`,
+        };
     }
     return { offered: true, reason: null };
 }
@@ -522,7 +535,6 @@ function TermStep({
     const [showRegular, setShowRegular] = useState(false);
     const placed = term.courses.filter((course) => !course.fixed);
     const regular = term.courses.filter((course) => course.fixed);
-    const regularHours = regular.reduce((sum, course) => sum + course.creditHours, 0);
     const percent = Math.min(100, (term.totalCredits / term.creditLimit) * 100);
     const problems = plan.violations.filter((violation) => violation.termKey === term.key);
 
@@ -539,9 +551,7 @@ function TermStep({
                             <Text fz="lg" fw={600}>
                                 {termTitle(term)}
                             </Text>
-                            <Text fz="sm" fw={600} c={loadColor(term) === "red" ? "red" : undefined}>
-                                {term.totalCredits} / {term.creditLimit} h
-                            </Text>
+                            <CreditLoad term={term} />
                         </Group>
                         <Text fz="xs" c="dimmed">
                             {term.academicYear}
@@ -588,9 +598,6 @@ function TermStep({
                                 <Box style={{ minWidth: 0 }}>
                                     <Text fz="sm" fw={600}>
                                         {regular.length} regular course{regular.length === 1 ? "" : "s"}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        {regularHours} h · set by the curriculum
                                     </Text>
                                 </Box>
                                 <Button
@@ -1020,6 +1027,21 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
         });
     }
 
+    // Takes back a pending exit-exam request that is no longer needed. The
+    // plan is checked again with the placements on screen, so unsaved edits stay.
+    function handleWithdrawExitExam(requestId: string) {
+        if (!data) return;
+        const placements = placementsOf(data.plan);
+        void run(async () => {
+            await withdrawExitExamRequest(requestId);
+            apply(await previewGraduationPlan(studentId, placements));
+            setNotice({
+                color: "green",
+                message: "Exit-exam request withdrawn. Place the course in a term instead.",
+            });
+        });
+    }
+
     // Req 113: accepting keeps the plan here as accepted; rejecting sends it
     // back to its Advisor as a private draft, so the Coordinator returns to
     // the list, where it no longer appears.
@@ -1139,7 +1161,24 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     // Req 108-109: an exit-exam request, or the chance to make one, shows on
     // the course it is about rather than in the header, on every step.
     const courseNotes = new Map<string, CourseNote>();
-    if (current && !current.exitExam && exitExamRequest) {
+    // A pending request made when the course could not be placed, though now it can.
+    const requestNoLongerNeeded =
+        !!exitExamRequest &&
+        exitExamRequest.status === "pending" &&
+        !readOnly &&
+        exitExam?.eligibility.course?.courseCode === exitExamRequest.courseCode &&
+        !exitExam.eligibility.eligible;
+    if (current && !current.exitExam && exitExamRequest && requestNoLongerNeeded) {
+        courseNotes.set(exitExamRequest.courseCode, {
+            label: "Exit exam requested",
+            status: "pending",
+            detail: `${exitExamRequest.courseCode} can now be placed in a term, so the exit exam may not be needed.`,
+            action: {
+                label: "Withdraw request",
+                onClick: () => handleWithdrawExitExam(exitExamRequest.id),
+            },
+        });
+    } else if (current && !current.exitExam && exitExamRequest) {
         const { status, courseCode } = exitExamRequest;
         courseNotes.set(courseCode, {
             label:
@@ -1405,7 +1444,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                         description={
                                             phone
                                                 ? undefined
-                                                : `${placed} placed · ${term.totalCredits}/${term.creditLimit} h`
+                                                : `${placed} placed · ${term.totalCredits}/${term.creditLimit} credit hrs`
                                         }
                                         color={term.totalCredits > term.creditLimit ? "red" : undefined}
                                     />
@@ -1674,15 +1713,19 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz="sm">
-                        {exitExam?.eligibility.course?.courseCode} is the student's only remaining
-                        failed course and cannot be repeated before graduation:{" "}
-                        {exitExam?.eligibility.reason}
-                    </Text>
+                    {exitExam?.eligibility.course && (
+                        <TextInput
+                            label="Course"
+                            description={exitExam.eligibility.reason}
+                            value={`${exitExam.eligibility.course.courseCode} · ${exitExam.eligibility.course.courseName} · ${exitExam.eligibility.course.creditHours} credit hours`}
+                            readOnly
+                            variant="filled"
+                        />
+                    )}
                     <Textarea
-                        label="Why can this course not be placed?"
-                        description="Explain the offering, prerequisite or credit-limit problem. At least 10 characters."
-                        placeholder="Write your justification"
+                        label="Justification"
+                        description="Why the course can't be placed. At least 10 characters."
+                        placeholder="e.g. Not offered in any remaining term"
                         value={justification}
                         onChange={(event) => setJustification(event.currentTarget.value)}
                         autosize

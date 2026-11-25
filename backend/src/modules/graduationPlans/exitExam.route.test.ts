@@ -421,4 +421,62 @@ describe("Exit exams and graduation plans (Req 107-109)", () => {
             expect((await request(app).get(`${base}/mine`)).status).toBe(401);
         });
     });
+
+    // Runs last: it uses SECOND_ID's request, set back to pending above.
+    describe("a pending request that may no longer be needed", () => {
+        async function pendingId() {
+            const student = await studentUser(SECOND_ID);
+            return (await ExitExamRequest.findOne({ studentId: student._id, status: "pending" }))!._id.toString();
+        }
+
+        it("checks again whether the course can now be placed", async () => {
+            const id = await pendingId();
+            const coordinator = await login("exam.coordinator@guc.edu.eg");
+            const before = await coordinator.get(`${base}/${id}`);
+            expect(before.status).toBe(200);
+            expect(before.body.currentCheck).toMatchObject({ stillNeeded: true });
+            expect(before.body).toHaveProperty("plan");
+
+            // STUCK 701 is published in a plan term after the request was made.
+            const winter = await AcademicTerm.findOne({ name: "Winter 2027" });
+            const stuck = await Course.findOne({ courseCode: "STUCK 701" });
+            const offering = await CourseOffering.create({
+                course: stuck!._id,
+                term: winter!._id,
+                assignedInstructors: [],
+                eligibleGroups: [],
+                isPublished: true,
+                slots: [],
+                groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
+            });
+            const after = await coordinator.get(`${base}/${id}`);
+            expect(after.body.currentCheck).toMatchObject({ stillNeeded: false });
+            expect(after.body.currentCheck.reason).toMatch(/can be repeated/);
+            await CourseOffering.deleteOne({ _id: offering._id });
+        });
+
+        it("lets only its own advisor withdraw it, once, and tells the coordinators", async () => {
+            const id = await pendingId();
+            expect((await (await login("exam.advisor2@guc.edu.eg")).post(`${base}/${id}/withdraw`)).status).toBe(403);
+            expect((await (await login("exam.coordinator@guc.edu.eg")).post(`${base}/${id}/withdraw`)).status).toBe(403);
+
+            const advisor = await login("exam.advisor@guc.edu.eg");
+            const withdrawn = await advisor.post(`${base}/${id}/withdraw`);
+            expect(withdrawn.status).toBe(200);
+            expect(withdrawn.body).toMatchObject({ status: "withdrawn" });
+            expect(withdrawn.body.withdrawnAt).toBeTruthy();
+            expect((await advisor.post(`${base}/${id}/withdraw`)).status).toBe(409);
+
+            const student = await studentUser(SECOND_ID);
+            expect(student.student!.workflow.pendingRequestTypes).not.toContain("Exit Exam");
+            const coordinator = await User.findOne({ email: "exam.coordinator@guc.edu.eg" });
+            expect(
+                await Notification.countDocuments({ userId: coordinator!._id, title: "Exit-exam request withdrawn" }),
+            ).toBe(1);
+
+            // It no longer counts as the student's request.
+            const plan = await advisor.get(planOf(SECOND_ID));
+            expect(plan.body.exitExam.request?.id).not.toBe(id);
+        });
+    });
 });

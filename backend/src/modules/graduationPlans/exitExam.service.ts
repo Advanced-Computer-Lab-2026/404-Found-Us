@@ -52,10 +52,13 @@ export function evaluateExitExamEligibility(context: PlanningContext): ExitExamE
 /**
  * A plan is one per student per advisor, so requests are matched on that
  * pair rather than on one plan document: deleting a draft and starting again
- * (Req 105) keeps an exit exam that was already approved.
+ * (Req 105) keeps an exit exam that was already approved. A withdrawn request
+ * no longer counts, as if it had never been made.
  */
 export async function latestExitExamRequest(studentId: Types.ObjectId, advisorId: Types.ObjectId) {
-    return ExitExamRequest.findOne({ studentId, advisorId }).sort({ createdAt: -1 });
+    return ExitExamRequest.findOne({ studentId, advisorId, status: { $ne: "withdrawn" } }).sort({
+        createdAt: -1,
+    });
 }
 
 export function presentExitExamRequestState(request: ExitExamRequestDocument | null) {

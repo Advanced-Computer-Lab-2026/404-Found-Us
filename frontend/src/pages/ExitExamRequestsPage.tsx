@@ -20,6 +20,7 @@ const STATUS_OPTIONS = [
     { value: "pending", label: "Pending" },
     { value: "approved", label: "Approved" },
     { value: "rejected", label: "Rejected" },
+    { value: "withdrawn", label: "Withdrawn" },
 ] as const;
 
 export function ExitExamRequestsPage() {

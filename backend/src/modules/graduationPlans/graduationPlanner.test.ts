@@ -35,7 +35,13 @@ const SPRING: PlanTermSlot = {
     creditLimit: 12,
     fixedCourses: [],
 };
-const SUMMER: PlanTermSlot = { ...SPRING, key: "Summer 2026/2027", season: "Summer" };
+// A Summer term that exists but has no published offerings yet.
+const SUMMER: PlanTermSlot = {
+    ...SPRING,
+    key: "Summer 2026/2027",
+    season: "Summer",
+    termId: "summer-term",
+};
 const WINTER: PlanTermSlot = {
     ...SPRING,
     key: "Winter 2027/2028",
@@ -133,6 +139,16 @@ describe("proposed placements", () => {
         ).toEqual([
             ["Spring 2026/2027", "Summer 2026/2027"],
             ["Winter 2027/2028"],
+        ]);
+    });
+
+    it("offers nothing in a Summer the university has not created yet", () => {
+        const winter = course("W 1");
+        const noSummerYet = input([winter], {
+            terms: [SPRING, { ...SUMMER, termId: null }, WINTER],
+        });
+        expect(evaluatePlan(noSummerYet, new Map()).unassigned[0]!.offeredIn).toEqual([
+            "Winter 2027/2028",
         ]);
     });
 

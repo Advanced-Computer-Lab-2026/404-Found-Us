@@ -1,5 +1,15 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
+import {
+    Alert,
+    Button,
+    Group,
+    Modal,
+    Select,
+    Stack,
+    Text,
+    TextInput,
+    Textarea,
+} from "@mantine/core";
 import {
     getExitExamEligibility,
     requestExitExam,
@@ -8,10 +18,21 @@ import {
 import { errorMessage } from "../utils/errors.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 
+/** A few words on why a student cannot get an exit exam now, for the dropdown. */
+function shortReason(item: ExitExamEligibility): string {
+    if (item.request?.status === "pending") return "request pending";
+    if (item.request?.status === "approved") return "already approved";
+    const several = /has (\d+) remaining failed courses/.exec(item.reason);
+    if (several) return `${several[1]} failed courses`;
+    if (/no remaining failed course/.test(item.reason)) return "no failed course";
+    if (/can be repeated/.test(item.reason)) return "can be placed in a term";
+    return "not eligible";
+}
+
 /**
  * Req 108: the Advisor picks one of their 8th-semester students and explains
  * why the student's only failed course cannot be placed. Students who do not
- * qualify are listed but disabled, with the reason, so it is clear why.
+ * qualify are listed but disabled, with a short reason beside their name.
  */
 export function RequestExitExamModal({
     opened,
@@ -79,9 +100,8 @@ export function RequestExitExamModal({
         >
             <Stack gap={16}>
                 <Text fz="sm" c="dimmed">
-                    For an 8th-semester student whose only remaining failed course cannot be
-                    repeated before graduation: it is not offered, or has no valid place, in the
-                    next Winter, Spring or Summer term.
+                    For a student whose only failed course can&apos;t be placed in Winter, Spring
+                    or Summer.
                 </Text>
 
                 {error && <Alert color="red">{error}</Alert>}
@@ -98,14 +118,12 @@ export function RequestExitExamModal({
                     <>
                         <Select
                             label="Student"
-                            placeholder={
-                                eligibleCount === 0
-                                    ? "None of your students qualifies right now"
-                                    : "Choose a student"
-                            }
+                            placeholder={eligibleCount === 0 ? "No eligible students" : "Choose a student"}
                             data={students.map((item) => ({
                                 value: item.studentId,
-                                label: `${item.fullName} · ${item.studentId}${item.canRequest ? "" : " (not eligible)"}`,
+                                label: item.canRequest
+                                    ? `${item.fullName} · ${item.studentId}`
+                                    : `${item.fullName} · ${shortReason(item)}`,
                                 disabled: !item.canRequest,
                             }))}
                             value={studentId}
@@ -114,26 +132,21 @@ export function RequestExitExamModal({
                             allowDeselect={false}
                         />
 
-                        {/* Why the others cannot get one, so nothing looks broken. */}
-                        {students.some((item) => !item.canRequest) && (
-                            <Stack gap={4}>
-                                {students
-                                    .filter((item) => !item.canRequest)
-                                    .map((item) => (
-                                        <Text key={item.studentId} fz="xs" c="dimmed">
-                                            <Text span fw={600} c="dark.6">
-                                                {item.fullName}:
-                                            </Text>{" "}
-                                            {item.reason}
-                                        </Text>
-                                    ))}
-                            </Stack>
+                        {/* The course is the student's only failed one; the server chooses it. */}
+                        {selected?.course && (
+                            <TextInput
+                                label="Course"
+                                description={selected.reason}
+                                value={`${selected.course.courseCode} · ${selected.course.courseName} · ${selected.course.creditHours} credit hours`}
+                                readOnly
+                                variant="filled"
+                            />
                         )}
 
                         <Textarea
-                            label="Why can this course not be placed?"
-                            description="Explain the offering, prerequisite or credit-limit problem. At least 10 characters."
-                            placeholder="Write your justification"
+                            label="Justification"
+                            description="Why the course can't be placed. At least 10 characters."
+                            placeholder="e.g. Not offered in any remaining term"
                             value={justification}
                             onChange={(event) => setJustification(event.currentTarget.value)}
                             autosize

@@ -1,18 +1,7 @@
 import { apiRequest } from "./client.ts";
 
-export type ExitExamStatus = "pending" | "approved" | "rejected";
-
-/** Badge text and color for a request's status, the same on every page. */
-export function exitExamStatusBadge(status: ExitExamStatus): { label: string; color: string } {
-    switch (status) {
-        case "pending":
-            return { label: "Awaiting decision", color: "brand" };
-        case "approved":
-            return { label: "Approved", color: "green" };
-        case "rejected":
-            return { label: "Rejected", color: "red" };
-    }
-}
+/** "withdrawn": the Advisor took a pending request back before a decision. */
+export type ExitExamStatus = "pending" | "approved" | "rejected" | "withdrawn";
 
 export interface ExitExamRequest {
     id: string;
@@ -34,7 +23,19 @@ export interface ExitExamRequest {
     decidedBy: { id: string; fullName: string; email: string } | null;
     createdAt: string;
     decidedAt: string | null;
+    withdrawnAt: string | null;
     updatedAt: string;
+}
+
+/** One request opened on its own page, with what the list does not need. */
+export interface ExitExamRequestDetail extends ExitExamRequest {
+    /**
+     * For a pending request: whether it is still needed with today's
+     * offerings, since the reason it was made may no longer hold.
+     */
+    currentCheck: { stillNeeded: boolean; reason: string } | null;
+    /** The student's graduation plan with this advisor, for a link to it. */
+    plan: { id: string; status: "draft" | "submitted" | "accepted" } | null;
 }
 
 /** Req 108: one of the Advisor's 8th-semester students and whether an exit exam can be requested. */
@@ -66,7 +67,15 @@ export function listExitExamRequests(status?: ExitExamStatus) {
 }
 
 export function getExitExamRequest(requestId: string) {
-    return apiRequest<ExitExamRequest>(`/exit-exam-requests/${encodeURIComponent(requestId)}`);
+    return apiRequest<ExitExamRequestDetail>(`/exit-exam-requests/${encodeURIComponent(requestId)}`);
+}
+
+/** The Advisor who made a pending request takes it back. */
+export function withdrawExitExamRequest(requestId: string) {
+    return apiRequest<ExitExamRequest>(
+        `/exit-exam-requests/${encodeURIComponent(requestId)}/withdraw`,
+        { method: "POST" },
+    );
 }
 
 export function decideExitExamRequest(
