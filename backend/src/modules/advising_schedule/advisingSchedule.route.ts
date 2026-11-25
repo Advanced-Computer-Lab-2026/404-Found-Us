@@ -40,6 +40,7 @@ import {
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 import { bachelorRouter } from "./bachelor.route.js";
 import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
+import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 export const advisingScheduleRouter = Router();
 
 // Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
@@ -124,8 +125,10 @@ export function isEligibleAdditionalCourse(
         return false;
     }
 
-    const groupEligible = offering.eligibleGroups.some(
-        ([major, semester]) => major === student.major && semester === student.currentSemester,
+    const groupEligible = isOfferingEligible(
+        offering.eligibleGroups,
+        student.major,
+        student.currentSemester,
     );
 
     return groupEligible && course.prerequisites.every((code) => completedCourseCodes.has(code));

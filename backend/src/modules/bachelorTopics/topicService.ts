@@ -7,6 +7,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { calculate } from "../advisors/Calculations.js";
+import { eligibleGroupsCondition } from "../offerings/offeringEligibility.js";
 
 export class TopicError extends Error {
     constructor(
@@ -135,9 +136,10 @@ export async function assignTopic(viewer: UserDocument, studentId: string, topic
                 course: topic.course,
                 term: topic.term,
                 isPublished: true,
-                eligibleGroups: {
-                    $elemMatch: { $eq: [student.student.major, student.student.currentSemester] },
-                },
+                eligibleGroups: eligibleGroupsCondition(
+                    student.student.major,
+                    student.student.currentSemester,
+                ),
             }).session(session))
         )
             throw new TopicError(

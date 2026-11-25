@@ -12,6 +12,7 @@ import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { calculate } from "../advisors/Calculations.js";
 import { PaymentError } from "../payments/payment.service.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { eligibleGroupsCondition, isOfferingEligible } from "../offerings/offeringEligibility.js";
 export const bachelorRouter = Router({ mergeParams: true });
 bachelorRouter.all("/", requireAuth, async (req, res, next) => {
     try {
@@ -48,10 +49,10 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 _id: {
                     $in: offerings
                         .filter((o) =>
-                            o.eligibleGroups.some(
-                                ([major, semester]) =>
-                                    major === student.student!.major &&
-                                    semester === student.student!.currentSemester,
+                            isOfferingEligible(
+                                o.eligibleGroups,
+                                student.student!.major,
+                                student.student!.currentSemester,
                             ),
                         )
                         .map((o) => o.course),
@@ -109,9 +110,10 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 course: courseId,
                 term: term._id,
                 isPublished: true,
-                eligibleGroups: {
-                    $elemMatch: { $eq: [student.student.major, student.student.currentSemester] },
-                },
+                eligibleGroups: eligibleGroupsCondition(
+                    student.student.major,
+                    student.student.currentSemester,
+                ),
             });
             if (!course || !offering)
                 throw new PaymentError(

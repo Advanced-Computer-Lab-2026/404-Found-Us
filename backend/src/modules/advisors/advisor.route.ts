@@ -24,6 +24,7 @@ import {
     type TranscriptData,
 } from "./transcriptPdf.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -970,7 +971,7 @@ advisorRouter.get<{ studentId: string }>(
 
             // Catalogue courses for this major
             const catalogueCourses = await Course.find({
-                faculty: student.student.major,
+                faculty: { $in: majorFaculties(student.student.major) },
             }).sort({ courseCode: 1 });
 
             const remainingCourses = catalogueCourses

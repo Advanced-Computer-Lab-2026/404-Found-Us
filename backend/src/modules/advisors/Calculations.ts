@@ -2,6 +2,7 @@
 import mongoose from "mongoose";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 
 const ENGLISH_COURSE_CODES = [
     "AS 102",
@@ -164,10 +165,6 @@ export async function calculate(
     profile: Req59StudentProfile,
 ): Promise<Req59Calculations> {
 
-    // Determine the faculty corresponding to the student's major.
-    const majorFaculty =
-        profile.major === "CS" ? "CSEN" : "DMET";
-
     // These do not depend on each other, so they are read together.
     const [recordDocuments, requiredCourses, englishCourses] = await Promise.all([
         // Get the student's academic records.
@@ -179,7 +176,7 @@ export async function calculate(
         // Get the required courses from semesters 1–6.
         Course.find({
             recommendedSemester: { $gte: 1, $lte: 6 },
-            faculty: { $in: ["Common", majorFaculty] },
+            faculty: { $in: ["Common", ...majorFaculties(profile.major)] },
             courseType: { $ne: "elective" },
         }),
         // Find the four required English courses.

@@ -14,17 +14,18 @@ import {
     type PlanTermSlot,
     type PlanningInput,
 } from "./graduationPlanner.js";
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 
 // Graduation plans are made in the student's 8th semester.
 export const GRADUATION_PLAN_SEMESTER = 8;
 
 /**
  * Course.faculty says which curriculum a course belongs to. "Common" courses
- * are shared by both majors; "CSEN" courses are Computer Science only.
+ * are shared by both majors; "CSEN" and "MET" courses are Computer Science only.
  */
 const FACULTIES_BY_MAJOR: Record<"CS" | "DMET", string[]> = {
-    CS: ["Common", "CS", "CSEN", "CSEN/DMET"],
-    DMET: ["Common", "DMET", "CSEN/DMET"],
+    CS: ["Common", "CSEN/DMET", ...majorFaculties("CS")],
+    DMET: ["Common", "CSEN/DMET", ...majorFaculties("DMET")],
 };
 
 type CatalogueCourse = Awaited<ReturnType<typeof Course.find>>[number];

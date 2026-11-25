@@ -45,6 +45,9 @@ export interface CourseOfferingCourse {
     _id: string;
     courseCode: string;
     courseName: string;
+    creditHours?: number;
+    courseType?: string;
+    offeringSeason?: string;
 }
 
 export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
