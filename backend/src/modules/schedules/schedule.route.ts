@@ -795,7 +795,8 @@ scheduleRouter.get("/students", requireAuth, async (req, res, next) => {
         const search = req.query.search?.toString().trim();
         const filter: Record<string, unknown> = { isActive: true };
 
-        if (viewer.role === "Administrator") {
+        // Coordinators and Administrators see normal and advising students; Advisors only advising.
+        if (viewer.role === "Administrator" || viewer.role === "Coordinator") {
             filter.role = { $in: ["Normal Student", "Advising Student"] };
         } else {
             filter.role = "Advising Student";

@@ -29,11 +29,6 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
             "student.studentId": params.studentId,
         });
         if (!student?.student) throw new PaymentError(404, "Student not found");
-        if (
-            req.user!.role === "Advisor" &&
-            String(student.student.assignedAdvisorId) !== String(req.user!._id)
-        )
-            throw new PaymentError(403, "Only the assigned advisor may edit this project");
         const term = await AcademicTerm.findById(termId);
         const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId });
         if (!draft || !term?.isActive || draft.status !== "draft")
