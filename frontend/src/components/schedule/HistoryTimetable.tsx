@@ -6,8 +6,18 @@ import { SCHEDULE_SESSION_STYLES } from "../scheduleSessionStyles.ts";
 import { formatGroup, weekOf } from "./scheduleWeek.ts";
 
 /** A past week, to look at only: every class fills its cell of a plain grid. */
-export function HistoryTimetable({ meetings }: { meetings: ScheduleHistoryMeeting[] }) {
-    const days = weekOf(meetings).map((day) => day.day);
+export function HistoryTimetable({
+    meetings,
+    highlight,
+    preview,
+}: {
+    meetings: ScheduleHistoryMeeting[];
+    /** A class to outline, such as the slot a student asks to leave. */
+    highlight?: Pick<ScheduleHistoryMeeting, "courseCode" | "sessionType" | "day" | "startTime">;
+    /** A slot that is proposed but not on the schedule yet. It is drawn hatched. */
+    preview?: ScheduleHistoryMeeting;
+}) {
+    const days = weekOf(preview ? [...meetings, preview] : meetings).map((day) => day.day);
     const inGrid = meetings.filter(
         (meeting) =>
             days.includes(meeting.day) &&
@@ -55,8 +65,22 @@ export function HistoryTimetable({ meetings }: { meetings: ScheduleHistoryMeetin
                                             <HistoryClass
                                                 key={`${meeting.courseCode}-${meeting.sessionType}-${meeting.groupNumber}`}
                                                 meeting={meeting}
+                                                mark={
+                                                    highlight &&
+                                                    meeting.courseCode === highlight.courseCode &&
+                                                    meeting.sessionType === highlight.sessionType &&
+                                                    meeting.day === highlight.day &&
+                                                    meeting.startTime === highlight.startTime
+                                                        ? "highlight"
+                                                        : undefined
+                                                }
                                             />
                                         ))}
+                                    {preview &&
+                                        preview.day === day &&
+                                        preview.startTime === slot.startTime && (
+                                            <HistoryClass meeting={preview} mark="preview" />
+                                        )}
                                 </div>
                             ))}
                         </Fragment>
@@ -78,15 +102,22 @@ export function HistoryTimetable({ meetings }: { meetings: ScheduleHistoryMeetin
     );
 }
 
-function HistoryClass({ meeting }: { meeting: ScheduleHistoryMeeting }) {
+function HistoryClass({
+    meeting,
+    mark,
+}: {
+    meeting: ScheduleHistoryMeeting;
+    mark?: "highlight" | "preview";
+}) {
     const style = SCHEDULE_SESSION_STYLES[meeting.sessionType];
+    const prefix = mark === "preview" ? "Proposed: " : mark === "highlight" ? "Moving from: " : "";
     return (
         <Tooltip
-            label={`${meeting.courseName} · ${style.label} ${formatGroup(meeting.groupNumber)} · ${meeting.location}`}
+            label={`${prefix}${meeting.courseName} · ${style.label} ${formatGroup(meeting.groupNumber)} · ${meeting.location}`}
             withArrow
         >
             <Box
-                className="history-timetable-class"
+                className={`history-timetable-class${mark ? ` is-${mark}` : ""}`}
                 style={
                     {
                         "--history-class-line": style.border,

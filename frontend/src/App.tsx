@@ -152,6 +152,11 @@ const SlotChangeReviewPage = lazy(() =>
         default: module.SlotChangeReviewPage,
     })),
 );
+const SlotChangeRequestPage = lazy(() =>
+    import("./pages/SlotChangeReviewPage.tsx").then((module) => ({
+        default: module.SlotChangeRequestPage,
+    })),
+);
 const AdvisingCourseSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingCourseSelectionPage.tsx").then((module) => ({
         default: module.AdvisingCourseSelectionPage,
@@ -307,6 +312,7 @@ export function App() {
                         <Route path="/swap-requests" element={<SwapRequestsPage />} />
                         <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                         <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />
+                        <Route path="/slot-change-review/:id" element={<SlotChangeRequestPage />} />
 
                         <Route path="/wallet" element={<WalletPage />} />
                         <Route path="/calendar-integration" element={<CalendarIntegrationPage />} />
