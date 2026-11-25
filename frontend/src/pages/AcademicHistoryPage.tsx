@@ -1,20 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
 import { useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Table,
-    Tabs,
-    Stack,
-    Text,
-} from "@mantine/core";
-import { IconAlertCircle, IconChevronLeft, IconFileText } from "@tabler/icons-react";
+import { Alert, Badge, Box, Button, Flex, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
+import { IconAlertCircle, IconFileText } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -22,22 +10,9 @@ import {
     getAdvisingStudentAcademicHistory,
     type AdvisingStudentAcademicHistory,
 } from "../api/advisors.ts";
-
-function formatOptionalNumber(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return String(value);
-}
-
-function formatGpa(value: number | null): string {
-    if (value == null || Number.isNaN(value)) {
-        return "—";
-    }
-
-    return value.toFixed(2);
-}
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
+import { Paged } from "../components/ui/Paged.tsx";
 
 export function AcademicHistoryPage() {
     const navigate = useNavigate();
@@ -102,20 +77,6 @@ export function AcademicHistoryPage() {
         };
     }, [resolvedStudentId]);
 
-    function handleBack() {
-        if (user?.role === "Advisor" && resolvedStudentId) {
-            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}`);
-            return;
-        }
-
-        if (user?.role === "Coordinator") {
-            navigate("/advising-history");
-            return;
-        }
-
-        navigate("/profile");
-    }
-
     // Req 55: open this student's transcript
     function handleViewTranscript() {
         if (isStaffView && resolvedStudentId) {
@@ -126,45 +87,15 @@ export function AcademicHistoryPage() {
         navigate("/transcript");
     }
 
-    function backLabel() {
-        if (user?.role === "Advisor") {
-            return "Student details";
-        }
-
-        if (user?.role === "Coordinator") {
-            return "Advising history";
-        }
-
-        return "My profile";
-    }
-
     return (
         <Stack gap={20}>
-            <Stack gap={8} align="flex-start">
-                {/* Students open this page from the sidebar; staff come from a student's details. */}
-                {isStaffView && (
-                    <Button
-                        variant="subtle"
-                        color="brand"
-                        size="compact-md"
-                        leftSection={<IconChevronLeft size={18} />}
-                        onClick={handleBack}
-                        styles={{ root: { paddingLeft: 0 } }}
-                    >
-                        {backLabel()}
-                    </Button>
-                )}
-
-                <AppHeader
-                    title="Academic History"
-                    subtitle="Completed, current, and remaining curriculum courses"
-                />
-            </Stack>
+            <AppHeader
+                title="Academic history"
+                subtitle="Completed, current, and remaining curriculum courses"
+            />
 
             {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
+                <LoadingState variant="list" />
             )}
 
             {error && !loading && (
@@ -199,13 +130,13 @@ function SummaryCard({
     onViewTranscript?: () => void;
 }) {
     return (
-        <Paper radius={24} p="16px 22px">
+        <Paper p="16px 22px">
             <Flex align="center" gap={24} wrap="wrap">
                 <Box miw={200}>
-                    <Text fw={600} fz={18}>
+                    <Text fw={600} fz="lg">
                         {history.fullName}
                     </Text>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         {history.studentId} · {history.major}
                     </Text>
                 </Box>
@@ -240,10 +171,10 @@ function SummaryCard({
 function SummaryField({ label, children }: { label: string; children: ReactNode }) {
     return (
         <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz={11} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 {label}
             </Text>
-            <Text fz={15} fw={700}>
+            <Text fz="sm" fw={700}>
                 {children}
             </Text>
         </Box>
@@ -255,7 +186,7 @@ type CourseTab = "completed" | "current" | "remaining" | "failed";
 function gradeColor(grade: string): string {
     if (grade.startsWith("F")) return "red";
     if (grade.startsWith("D")) return "orange";
-    return "blue";
+    return "brand";
 }
 
 /** 5c: one tab per course group, each a single full-width table. */
@@ -289,79 +220,77 @@ function CourseTabs({ history }: { history: AdvisingStudentAcademicHistory }) {
                 ))}
             </Tabs.List>
 
-            <Paper radius={24} p="6px 24px 12px">
-                <Tabs.Panel value="completed">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
-                        empty="No completed courses yet."
-                        rows={history.completedCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.termName ?? "—",
-                            course.grade ? (
-                                <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
-                                    {course.grade}
-                                </Badge>
-                            ) : (
-                                "—"
-                            ),
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="completed">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
+                    empty="No completed courses yet."
+                    rows={history.completedCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.termName ?? "—",
+                        course.grade ? (
+                            <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
+                                {course.grade}
+                            </Badge>
+                        ) : (
+                            "—"
+                        ),
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="current">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs"]}
-                        empty="No current courses this term."
-                        rows={history.currentCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="current">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs"]}
+                    empty="No current courses this term."
+                    rows={history.currentCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="remaining">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
-                        empty="No remaining courses in the catalogue for this major."
-                        rows={history.remainingCourses.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.prerequisites.length > 0
-                                ? course.prerequisites.join(", ")
-                                : "None",
-                            <Badge
-                                variant="light"
-                                radius="xl"
-                                color={course.offeringSeason === "Winter" ? "cyan" : "green"}
-                            >
-                                {course.offeringSeason}
-                            </Badge>,
-                        ])}
-                    />
-                </Tabs.Panel>
+            <Tabs.Panel value="remaining">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
+                    empty="No remaining courses in the catalogue for this major."
+                    rows={history.remainingCourses.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.prerequisites.length > 0
+                            ? course.prerequisites.join(", ")
+                            : "None",
+                        <Badge
+                            variant="light"
+                            radius="xl"
+                            color={course.offeringSeason === "Winter" ? "brand" : "green"}
+                        >
+                            {course.offeringSeason}
+                        </Badge>,
+                    ])}
+                />
+            </Tabs.Panel>
 
-                <Tabs.Panel value="failed">
-                    <CourseTable
-                        columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
-                        empty="No failed or unattended courses."
-                        rows={failed.map((course) => [
-                            course.courseCode,
-                            course.courseName,
-                            course.creditHours,
-                            course.termName ?? "—",
-                            <Badge variant="light" radius="sm" color="red">
-                                {course.status === "unattended"
-                                    ? "Not attended"
-                                    : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
-                            </Badge>,
-                        ])}
-                    />
-                </Tabs.Panel>
-            </Paper>
+            <Tabs.Panel value="failed">
+                <CourseTable
+                    columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
+                    empty="No failed or unattended courses."
+                    rows={failed.map((course) => [
+                        course.courseCode,
+                        course.courseName,
+                        course.creditHours,
+                        course.termName ?? "—",
+                        <Badge variant="light" radius="sm" color="red">
+                            {course.status === "unattended"
+                                ? "Not attended"
+                                : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
+                        </Badge>,
+                    ])}
+                />
+            </Tabs.Panel>
         </Tabs>
     );
 }
@@ -377,51 +306,53 @@ function CourseTable({
 }) {
     if (rows.length === 0) {
         return (
-            <Text fz={14} c="dimmed" py={20}>
+            <Text fz="sm" c="dimmed" py={20}>
                 {empty}
             </Text>
         );
     }
 
     return (
-        <Table.ScrollContainer minWidth={640}>
-            <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover>
-                <Table.Thead>
-                    <Table.Tr>
-                        {columns.map((column) => (
-                            <Table.Th
-                                key={column}
-                                fz={12}
-                                c="dimmed"
-                                tt="uppercase"
-                                style={{ letterSpacing: 0.3 }}
-                            >
-                                {column}
-                            </Table.Th>
-                        ))}
-                    </Table.Tr>
-                </Table.Thead>
-                <Table.Tbody>
-                    {rows.map((cells, rowIndex) => (
-                        <Table.Tr key={`${String(cells[0])}-${rowIndex}`}>
-                            {cells.map((cell, cellIndex) => (
-                                <Table.Td
-                                    key={cellIndex}
-                                    fz={14}
-                                    fw={cellIndex === 0 ? 700 : undefined}
-                                    c={
-                                        cellIndex >= 2 && typeof cell !== "object"
-                                            ? "dimmed"
-                                            : undefined
-                                    }
-                                >
-                                    {cell}
-                                </Table.Td>
+        <Paged items={rows} noun="course">
+            {(shown) => (
+                <Table.ScrollContainer minWidth={640}>
+                    <Table verticalSpacing={9} horizontalSpacing={0} highlightOnHover>
+                        <Table.Thead>
+                            <Table.Tr>
+                                {columns.map((column) => (
+                                    <Table.Th
+                                        key={column}
+                                        ta={column === "Name" ? "left" : undefined}
+                                    >
+                                        {column}
+                                    </Table.Th>
+                                ))}
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {shown.map((cells, rowIndex) => (
+                                <Table.Tr key={`${String(cells[0])}-${rowIndex}`}>
+                                    {cells.map((cell, cellIndex) => (
+                                        <Table.Td
+                                            key={cellIndex}
+                                            ta={columns[cellIndex] === "Name" ? "left" : undefined}
+                                            fz="sm"
+                                            fw={cellIndex === 0 ? 700 : undefined}
+                                            c={
+                                                cellIndex >= 2 && typeof cell !== "object"
+                                                    ? "dimmed"
+                                                    : undefined
+                                            }
+                                        >
+                                            {cell}
+                                        </Table.Td>
+                                    ))}
+                                </Table.Tr>
                             ))}
-                        </Table.Tr>
-                    ))}
-                </Table.Tbody>
-            </Table>
-        </Table.ScrollContainer>
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
+            )}
+        </Paged>
     );
 }

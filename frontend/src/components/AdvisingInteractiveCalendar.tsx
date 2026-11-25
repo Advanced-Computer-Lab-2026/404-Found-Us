@@ -1,30 +1,23 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import {
-    ActionIcon,
-    Alert,
-    Box,
-    Group,
-    Loader,
-    Popover,
-    Stack,
-    Text,
-    Tooltip,
-} from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
+import { ActionIcon, Alert, Box, Group, Loader, Popover, Stack, Text } from "@mantine/core";
 import { IconCheck, IconX } from "@tabler/icons-react";
 import type {
     AdvisingCourseSlots,
     AdvisingOfferingSlot,
     AdvisingSchedule,
 } from "../api/advisingSchedules.ts";
-import { advisingScheduleColor } from "./advisingScheduleColors.ts";
 import { ADVISING_SCHEDULE_SLOTS, findAdvisingScheduleSlot } from "./advisingScheduleSlots.ts";
+import { ScheduleCard, type ScheduleCardMeeting } from "./schedule/ScheduleCard.tsx";
+import { ScheduleGrid } from "./schedule/ScheduleGrid.tsx";
+import { TEACHING_DAYS } from "./schedule/scheduleWeek.ts";
 
 type Course = { course: string; courseCode: string; courseName: string; creditHours: number };
 type GroupChoice = { slot: AdvisingOfferingSlot; selected: boolean };
 type CourseCell = { key: string; course: Course; day: string; time: string; groups: GroupChoice[] };
 type BadSession = { course: Course; slot: AdvisingOfferingSlot };
-const DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
+// While a schedule is being built a day is not "off" yet, only empty.
+const BUILDER_WEEK = TEACHING_DAYS.map((day) => ({ day, isDayOff: false }));
+const SESSION_TYPE = { Lecture: "lecture", Tutorial: "tutorial", Lab: "lab" } as const;
 const id = (value: unknown) => String(value ?? "");
 const sessionLabel = (type: AdvisingOfferingSlot["type"]) =>
     type === "Lecture" ? "Lecture" : type === "Tutorial" ? "Tutorial" : "Lab";
@@ -46,7 +39,6 @@ export function AdvisingInteractiveCalendar({
     loading = false,
     message,
     validationMessages = [],
-    successMessage,
 }: {
     schedule: AdvisingSchedule;
     catalogue: Record<string, AdvisingCourseSlots>;
@@ -59,13 +51,10 @@ export function AdvisingInteractiveCalendar({
     loading?: boolean;
     message?: string | null;
     validationMessages?: string[];
-    successMessage?: string | null;
 }) {
-    const desktopTimetable = useMediaQuery("(min-width: 80em)");
     const [openOptionsKey, setOpenOptionsKey] = useState<string | null>(null);
-    const optionTargetRefs = useRef(new Map<string, HTMLButtonElement>());
+    const optionTargetRefs = useRef(new Map<string, HTMLDivElement>());
     const optionDropdownRefs = useRef(new Map<string, HTMLDivElement>());
-    const courseColorOrder = courses.map((course) => course.courseCode || id(course.course));
 
     useEffect(() => {
         if (!openOptionsKey) return;
@@ -142,114 +131,47 @@ export function AdvisingInteractiveCalendar({
             unmatched: bad,
         };
     }, [activeCourse, catalogue, courses, schedule.selectedSlots]);
-    function groupCard(cell: CourseCell, choice: GroupChoice) {
-        const color = advisingScheduleColor(
-            cell.course.courseCode || id(cell.course.course),
-            courseColorOrder,
-        );
-        const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
-        const seats = Math.max(0, choice.slot.remainingCapacity);
-        const full = seats === 0;
-        const low = !full && seats <= 5;
-        const state = selected
-            ? "Selected"
-            : full
-              ? "Full"
-              : low
-                ? "Low availability"
-                : "Available";
-        const status = full ? "Full" : `${seats} ${seats === 1 ? "seat" : "seats"} left`;
-        const label = `${cell.course.courseCode}, ${choice.slot.type}, group ${choice.slot.groupNumber}, room ${choice.slot.room}, ${state}, ${status}`;
-        return (
-            <Tooltip key={id(choice.slot.id)} label={`Room: ${choice.slot.room}`} withArrow>
-                <button
-                    type="button"
-                    aria-label={label}
-                    disabled={busy || (!selected && full)}
-                    onClick={() =>
-                        selected ? onAssignedClick(id(choice.slot.id)) : onSlotClick(choice.slot)
-                    }
-                    style={{
-                        minWidth: 0,
-                        width: "100%",
-                        height: 50,
-                        padding: "2px 4px",
-                        borderRadius: 5,
-                        border: `${selected ? 2 : 1}px solid ${selected ? color.border : "var(--mantine-color-gray-3)"}`,
-                        background: selected
-                            ? color.selectedBg
-                            : full
-                              ? "var(--mantine-color-gray-1)"
-                              : "rgba(255,255,255,.72)",
-                        color: full
-                            ? "var(--mantine-color-gray-6)"
-                            : selected
-                              ? color.text
-                              : "inherit",
-                        cursor: busy || (!selected && full) ? "not-allowed" : "pointer",
-                        opacity: full ? 0.7 : 1,
-                        outlineOffset: 2,
-                        textAlign: "center",
-                        boxShadow: selected
-                            ? `0 0 0 2px ${color.border}, var(--mantine-shadow-xs)`
-                            : undefined,
-                        display: "flex",
-                        flexDirection: "column",
-                        alignItems: "center",
-                        justifyContent: "center",
-                    }}
-                >
-                    <Text
-                        component="span"
-                        size="xs"
-                        fw={700}
-                        style={{ display: "block", lineHeight: 1.15 }}
-                    >
-                        {sessionLabel(choice.slot.type)} · G{choice.slot.groupNumber}
-                    </Text>
-                    <Text
-                        component="span"
-                        size="xs"
-                        c="dimmed"
-                        style={{ display: "block", lineHeight: 1.15 }}
-                    >
-                        {status}
-                    </Text>
-                </button>
-            </Tooltip>
-        );
+    function isSelected(choice: GroupChoice) {
+        return choice.selected || id(choice.slot.id) === id(changingSlotId);
+    }
+    function cardMeeting(cell: CourseCell, slot: AdvisingOfferingSlot): ScheduleCardMeeting {
+        return {
+            courseCode: cell.course.courseCode,
+            courseName: cell.course.courseName,
+            sessionType: SESSION_TYPE[slot.type],
+            groupNumber: slot.groupNumber,
+            startTime: slot.startTime,
+            endTime: slot.endTime,
+            location: slot.room,
+        };
+    }
+    function seatsNote(slot: AdvisingOfferingSlot) {
+        const seats = Math.max(0, slot.remainingCapacity);
+        if (seats === 0) return { text: "Full", color: "red.8" };
+        return {
+            text: `${seats} ${seats === 1 ? "seat" : "seats"} left`,
+            color: seats <= 5 ? "orange.8" : "gray.7",
+        };
     }
     function courseCard(cell: CourseCell, choice: GroupChoice) {
-        const color = advisingScheduleColor(
-            cell.course.courseCode || id(cell.course.course),
-            courseColorOrder,
-        );
-        const selected = choice.selected || id(choice.slot.id) === id(changingSlotId);
+        const selected = isSelected(choice);
+        const full = choice.slot.remainingCapacity <= 0;
+        const note = seatsNote(choice.slot);
         return (
-            <Box
+            <ScheduleCard
                 key={`${cell.key}|${id(choice.slot.id)}`}
-                style={{
-                    padding: 4,
-                    boxSizing: "border-box",
-                    border: "1px solid var(--mantine-color-gray-3)",
-                    borderLeft: `5px solid ${color.border}`,
-                    borderRadius: 10,
-                    background: color.bg,
-                    minWidth: 0,
-                }}
-            >
-                <Group justify="space-between" gap={3} wrap="nowrap">
-                    <Group gap={3} wrap="nowrap" style={{ minWidth: 0, flex: 1 }}>
-                        <Text size="xs" fw={750} truncate style={{ color: color.text }}>
-                            {cell.course.courseCode}
-                        </Text>
-                        {selected && (
-                            <IconCheck size={13} stroke={3} color={color.text} aria-hidden />
-                        )}
-                    </Group>
-                </Group>
-                <Box mt={3}>{groupCard(cell, choice)}</Box>
-            </Box>
+                meeting={cardMeeting(cell, choice.slot)}
+                selected={selected}
+                option={!selected}
+                dimmed={full && !selected}
+                disabled={busy || (!selected && full)}
+                note={note}
+                onClick={() =>
+                    selected ? onAssignedClick(id(choice.slot.id)) : onSlotClick(choice.slot)
+                }
+                ariaPressed={selected}
+                ariaLabel={`${cell.course.courseCode}, ${choice.slot.type}, group ${choice.slot.groupNumber}, room ${choice.slot.room}, ${selected ? "selected" : note.text}`}
+            />
         );
     }
     function optionListItem(cell: CourseCell, choice: GroupChoice) {
@@ -323,11 +245,114 @@ export function AdvisingInteractiveCalendar({
             </button>
         );
     }
+    // One group in a cell is shown as a card; several are listed in a pop-up.
+    function renderCell(day: string, slotIndex: number) {
+        const slot = ADVISING_SCHEDULE_SLOTS[slotIndex];
+        const time = `${slot.startTime} to ${slot.endTime}`;
+        const key = gridKey(day, time);
+        const visibleCards = cells.filter((cell) => cell.day === day && cell.time === time);
+        const candidates = [...visibleCards, ...(conflicts.get(key) ?? [])]
+            .flatMap((cell) => cell.groups.map((choice) => ({ cell, choice })))
+            .filter(
+                ({ cell, choice }) =>
+                    id(cell.course.course) === id(activeCourse?.course) || choice.selected,
+            )
+            .filter(
+                (candidate, index, entries) =>
+                    entries.findIndex(
+                        ({ choice }) => id(choice.slot.id) === id(candidate.choice.slot.id),
+                    ) === index,
+            )
+            .sort(
+                (first, second) => Number(second.choice.selected) - Number(first.choice.selected),
+            );
+
+        if (candidates.length <= 1) {
+            return visibleCards.flatMap((cell) =>
+                cell.groups.map((choice) => courseCard(cell, choice)),
+            );
+        }
+
+        const chosen = candidates.find(({ choice }) => isSelected(choice));
+        const shown = chosen ?? candidates[0];
+        const opened = openOptionsKey === key;
+
+        return (
+            <Popover
+                opened={opened}
+                position="bottom"
+                width={280}
+                shadow="md"
+                withArrow
+                withRoles={false}
+                closeOnClickOutside={false}
+                closeOnEscape={false}
+            >
+                <Popover.Target>
+                    <div
+                        className="schedule-card-target"
+                        ref={(node) => {
+                            if (node) optionTargetRefs.current.set(key, node);
+                            else optionTargetRefs.current.delete(key);
+                        }}
+                    >
+                        <ScheduleCard
+                            meeting={
+                                chosen
+                                    ? cardMeeting(chosen.cell, chosen.choice.slot)
+                                    : {
+                                          ...cardMeeting(shown.cell, shown.choice.slot),
+                                          groupNumber: "Groups",
+                                          location: "Press to choose",
+                                      }
+                            }
+                            selected={Boolean(chosen)}
+                            option={!chosen}
+                            note={{ text: `${candidates.length} options`, color: "brand.8" }}
+                            onClick={() => setOpenOptionsKey(opened ? null : key)}
+                            ariaExpanded={opened}
+                            ariaLabel={`${candidates.length} options for ${activeCourse?.courseCode ?? `${day}, ${slot.label}`}. Press to view them.`}
+                        />
+                    </div>
+                </Popover.Target>
+                <Popover.Dropdown
+                    ref={(node) => {
+                        if (node) optionDropdownRefs.current.set(key, node);
+                        else optionDropdownRefs.current.delete(key);
+                    }}
+                    p="xs"
+                >
+                    <Group justify="space-between" gap="xs" wrap="nowrap">
+                        <Text size="xs" fw={700}>
+                            {day} · {slot.label}
+                        </Text>
+                        <ActionIcon
+                            size="sm"
+                            variant="subtle"
+                            color="gray"
+                            aria-label="Close slot options"
+                            onClick={() => setOpenOptionsKey(null)}
+                        >
+                            <IconX size={14} />
+                        </ActionIcon>
+                    </Group>
+                    <Text size="xs" c="dimmed" mb={4}>
+                        {chosen
+                            ? "Select another option or press the selected one to remove it."
+                            : "Nothing selected. Choose an option."}
+                    </Text>
+                    <Stack gap={0} style={{ maxHeight: 240, overflowY: "auto" }}>
+                        {candidates.map(({ cell, choice }) => optionListItem(cell, choice))}
+                    </Stack>
+                </Popover.Dropdown>
+            </Popover>
+        );
+    }
     return (
         <Box>
             {unmatched.length > 0 && (
                 <Alert
-                    color="yellow"
+                    color="orange"
                     p="xs"
                     mb={6}
                     title="Sessions that do not match a timetable slot"
@@ -357,329 +382,7 @@ export function AdvisingInteractiveCalendar({
                     </Stack>
                 </Alert>
             )}
-            {!loading && successMessage && (
-                <Alert color="teal" p="xs" mb={6} icon={<IconCheck size={14} />}>
-                    {successMessage}
-                </Alert>
-            )}
-            <Box
-                style={{
-                    overflowX: "auto",
-                    border: "1px solid var(--mantine-color-gray-3)",
-                    borderRadius: 10,
-                }}
-            >
-                <Box
-                    style={{
-                        width: "100%",
-                        minWidth: desktopTimetable ? 0 : 980,
-                        display: "grid",
-                        gridTemplateColumns: "92px repeat(6, minmax(0, 1fr))",
-                    }}
-                >
-                    <Box
-                        style={{
-                            padding: 6,
-                            textAlign: "center",
-                            background: "var(--mantine-color-gray-0)",
-                            borderBottom: "1px solid var(--mantine-color-gray-3)",
-                        }}
-                    >
-                        <Text size="sm" fw={700}>
-                            Slot
-                        </Text>
-                    </Box>
-                    {DAYS.map((day) => (
-                        <Box
-                            key={day}
-                            style={{
-                                padding: "6px 2px",
-                                textAlign: "center",
-                                background: "var(--mantine-color-gray-0)",
-                                borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                borderLeft: "1px solid var(--mantine-color-gray-3)",
-                            }}
-                        >
-                            <Text size="sm" fw={700}>
-                                {day}
-                            </Text>
-                        </Box>
-                    ))}
-                    {ADVISING_SCHEDULE_SLOTS.flatMap((slot) => [
-                        <Box
-                            key={slot.label}
-                            style={{
-                                padding: "6px 4px",
-                                background: "var(--mantine-color-gray-0)",
-                                borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                display: "flex",
-                                flexDirection: "column",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                textAlign: "center",
-                                position: "relative",
-                            }}
-                        >
-                            <Text size="xl" fw={800} style={{ lineHeight: 1.1 }}>
-                                {slot.label.replace("Slot ", "")}
-                            </Text>
-                            <Text
-                                size="xs"
-                                fw={600}
-                                c="gray.7"
-                                style={{
-                                    position: "absolute",
-                                    bottom: 3,
-                                    whiteSpace: "nowrap",
-                                    lineHeight: 1.2,
-                                }}
-                            >
-                                {slot.startTime} – {slot.endTime}
-                            </Text>
-                        </Box>,
-                        ...DAYS.map((day) => (
-                            <Box
-                                key={`${slot.label}-${day}`}
-                                style={{
-                                    minHeight: 70,
-                                    padding: 3,
-                                    borderBottom: "1px solid var(--mantine-color-gray-3)",
-                                    borderLeft: "1px solid var(--mantine-color-gray-3)",
-                                }}
-                            >
-                                <Box style={{ display: "grid", gap: 3 }}>
-                                    {(() => {
-                                        const time = `${slot.startTime} to ${slot.endTime}`;
-                                        const key = gridKey(day, time);
-                                        const conflictCards = conflicts.get(key) ?? [];
-                                        const visibleCards = cells.filter(
-                                            (cell) => cell.day === day && cell.time === time,
-                                        );
-                                        const localCandidates = [
-                                            ...visibleCards.flatMap((cell) =>
-                                                cell.groups.map((choice) => ({ cell, choice })),
-                                            ),
-                                            ...conflictCards.flatMap((cell) =>
-                                                cell.groups.map((choice) => ({ cell, choice })),
-                                            ),
-                                        ]
-                                            .filter(
-                                                ({ cell, choice }) =>
-                                                    id(cell.course.course) ===
-                                                        id(activeCourse?.course) || choice.selected,
-                                            )
-                                            .sort(
-                                                (first, second) =>
-                                                    Number(second.choice.selected) -
-                                                    Number(first.choice.selected),
-                                            );
-                                        const popupCandidates = localCandidates
-                                            .filter(
-                                                (candidate, index, entries) =>
-                                                    entries.findIndex(
-                                                        ({ choice }) =>
-                                                            id(choice.slot.id) ===
-                                                            id(candidate.choice.slot.id),
-                                                    ) === index,
-                                            )
-                                            .sort(
-                                                (first, second) =>
-                                                    Number(second.choice.selected) -
-                                                    Number(first.choice.selected),
-                                            );
-                                        const hasMultipleOptions = popupCandidates.length > 1;
-                                        const selectedCandidate = popupCandidates.find(
-                                            ({ choice }) =>
-                                                choice.selected ||
-                                                id(choice.slot.id) === id(changingSlotId),
-                                        );
-                                        const triggerCourse =
-                                            selectedCandidate?.cell.course ?? activeCourse;
-                                        const triggerColor = triggerCourse
-                                            ? advisingScheduleColor(
-                                                  triggerCourse.courseCode ||
-                                                      id(triggerCourse.course),
-                                                  courseColorOrder,
-                                              )
-                                            : null;
-                                        return (
-                                            <>
-                                                {hasMultipleOptions ? (
-                                                    <Popover
-                                                        opened={openOptionsKey === key}
-                                                        position="bottom"
-                                                        width={280}
-                                                        shadow="md"
-                                                        withArrow
-                                                        closeOnClickOutside={false}
-                                                        closeOnEscape={false}
-                                                    >
-                                                        <Popover.Target>
-                                                            <button
-                                                                ref={(node) => {
-                                                                    if (node) {
-                                                                        optionTargetRefs.current.set(
-                                                                            key,
-                                                                            node,
-                                                                        );
-                                                                    } else {
-                                                                        optionTargetRefs.current.delete(
-                                                                            key,
-                                                                        );
-                                                                    }
-                                                                }}
-                                                                type="button"
-                                                                onClick={() =>
-                                                                    setOpenOptionsKey(key)
-                                                                }
-                                                                aria-label={`${popupCandidates.length} options for ${activeCourse?.courseCode ?? `${day}, ${slot.label}`}. Press to view them.`}
-                                                                aria-expanded={
-                                                                    openOptionsKey === key
-                                                                }
-                                                                style={{
-                                                                    width: "100%",
-                                                                    minHeight: 76,
-                                                                    padding: "8px",
-                                                                    borderRadius: 8,
-                                                                    border: `1px solid ${triggerColor?.border ?? "var(--mantine-color-gray-4)"}`,
-                                                                    borderLeft: `5px solid ${triggerColor?.border ?? "var(--mantine-color-gray-4)"}`,
-                                                                    background:
-                                                                        triggerColor?.bg ??
-                                                                        "var(--mantine-color-white)",
-                                                                    color:
-                                                                        triggerColor?.text ??
-                                                                        "inherit",
-                                                                    cursor: "pointer",
-                                                                    display: "flex",
-                                                                    flexDirection: "column",
-                                                                    alignItems: "center",
-                                                                    justifyContent: "center",
-                                                                    textAlign: "center",
-                                                                    overflow: "hidden",
-                                                                }}
-                                                            >
-                                                                <Stack gap={1} align="center">
-                                                                    <Text
-                                                                        component="span"
-                                                                        size="xs"
-                                                                        fw={750}
-                                                                        style={{
-                                                                            color:
-                                                                                triggerColor?.text ??
-                                                                                "inherit",
-                                                                            whiteSpace: "nowrap",
-                                                                            lineHeight: 1.15,
-                                                                        }}
-                                                                    >
-                                                                        {selectedCandidate
-                                                                            ? selectedCandidate.cell
-                                                                                  .course.courseCode
-                                                                            : "Nothing selected"}
-                                                                    </Text>
-                                                                    <Text
-                                                                        component="span"
-                                                                        size="xs"
-                                                                        fw={700}
-                                                                        style={{
-                                                                            color:
-                                                                                triggerColor?.text ??
-                                                                                "inherit",
-                                                                            whiteSpace: "nowrap",
-                                                                            lineHeight: 1.15,
-                                                                        }}
-                                                                    >
-                                                                        {popupCandidates.length}{" "}
-                                                                        options
-                                                                    </Text>
-                                                                    <Text
-                                                                        component="span"
-                                                                        size="xs"
-                                                                        style={{
-                                                                            color:
-                                                                                triggerColor?.text ??
-                                                                                "inherit",
-                                                                            whiteSpace: "nowrap",
-                                                                            lineHeight: 1.15,
-                                                                        }}
-                                                                    >
-                                                                        Press to view them
-                                                                    </Text>
-                                                                </Stack>
-                                                            </button>
-                                                        </Popover.Target>
-                                                        <Popover.Dropdown
-                                                            ref={(node) => {
-                                                                if (node) {
-                                                                    optionDropdownRefs.current.set(
-                                                                        key,
-                                                                        node,
-                                                                    );
-                                                                } else {
-                                                                    optionDropdownRefs.current.delete(
-                                                                        key,
-                                                                    );
-                                                                }
-                                                            }}
-                                                            p="xs"
-                                                        >
-                                                            <Group
-                                                                justify="space-between"
-                                                                gap="xs"
-                                                                wrap="nowrap"
-                                                            >
-                                                                <Text size="xs" fw={700}>
-                                                                    {day} · {slot.label}
-                                                                </Text>
-                                                                <ActionIcon
-                                                                    size="sm"
-                                                                    variant="subtle"
-                                                                    color="gray"
-                                                                    aria-label="Close slot options"
-                                                                    onClick={() =>
-                                                                        setOpenOptionsKey(null)
-                                                                    }
-                                                                >
-                                                                    <IconX size={14} />
-                                                                </ActionIcon>
-                                                            </Group>
-                                                            <Text size="xs" c="dimmed" mb={4}>
-                                                                {selectedCandidate
-                                                                    ? "Select another option or press the selected one to remove it."
-                                                                    : "Nothing selected. Choose an option."}
-                                                            </Text>
-                                                            <Stack
-                                                                gap={0}
-                                                                style={{
-                                                                    maxHeight: 240,
-                                                                    overflowY: "auto",
-                                                                }}
-                                                            >
-                                                                {popupCandidates.map(
-                                                                    ({ cell, choice }) =>
-                                                                        optionListItem(
-                                                                            cell,
-                                                                            choice,
-                                                                        ),
-                                                                )}
-                                                            </Stack>
-                                                        </Popover.Dropdown>
-                                                    </Popover>
-                                                ) : (
-                                                    visibleCards.flatMap((cell) =>
-                                                        cell.groups.map((choice) =>
-                                                            courseCard(cell, choice),
-                                                        ),
-                                                    )
-                                                )}
-                                            </>
-                                        );
-                                    })()}
-                                </Box>
-                            </Box>
-                        )),
-                    ])}
-                </Box>
-            </Box>
+            <ScheduleGrid week={BUILDER_WEEK} renderCell={renderCell} />
         </Box>
     );
 }

@@ -15,7 +15,7 @@ import {
     Text,
     Textarea,
 } from "@mantine/core";
-import { IconCheck, IconChevronLeft, IconX } from "@tabler/icons-react";
+import { IconCheck, IconX } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     decideExitExamRequest,
@@ -85,18 +85,7 @@ export function ExitExamRequestReviewPage() {
 
     return (
         <Stack gap={20}>
-            <Box>
-                <Button
-                    variant="subtle"
-                    color="brand"
-                    size="compact-md"
-                    leftSection={<IconChevronLeft size={18} />}
-                    onClick={() => navigate(returnTo)}
-                    styles={{ root: { paddingLeft: 0 } }}
-                >
-                    Exit-exam requests
-                </Button>
-            </Box>
+            {/* The layout's own back link above the title leads back to the list. */}
             <AppHeader
                 title="Exit-exam request"
                 subtitle={`${data.student.fullName} · ${data.student.studentId} · ${data.course.courseCode} · Advisor: ${data.advisor.fullName}`}

@@ -884,17 +884,10 @@ advisingScheduleRouter.post<{ studentId: string }>(
                 for (const slot of removedSlots) {
                     const key = `${slot.offering}:${slot.slotId}`;
                     if (releasedSlots.has(key)) continue;
-                    const release = await CourseOffering.updateOne(
-                        {
-                            _id: slot.offering,
-                            term: term._id,
-                            course: slot.course,
-                            slots: { $elemMatch: { id: slot.slotId, assignedCount: { $gte: 1 } } },
-                        },
-                        { $inc: { "slots.$.assignedCount": -1 } },
-                        { session },
-                    );
-                    if (release.modifiedCount !== 1) {
+                    try {
+                        await releaseSlot(slot.offering, slot.slotId, session);
+                    } catch (error) {
+                        if (!(error instanceof AdvisingSlotError)) throw error;
                         throw new DraftSaveError(
                             409,
                             "A removed course's seat reservation could not be released. Refresh and try again.",
@@ -2349,11 +2342,14 @@ async function mutateSlot(
                 String(termId),
                 session,
             );
-            try { await validateSelectedDraft(student, term); }
-            catch (error) {
-                if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
-                throw error;
-            }
+           try {
+    await validateSelectedDraft(student, term, undefined, {
+        allowIncompleteMandatorySelection: true,
+    });
+} catch (error) {
+    if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
+    throw error;
+}
             if (
                 ![...schedule.mandatoryCourses, ...schedule.additionalCourses].some((entry) =>
                     entry.course.equals(courseId),

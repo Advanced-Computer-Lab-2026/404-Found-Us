@@ -42,18 +42,15 @@ export interface Req59Calculations {
     bachelorProjectEligibility: BachelorEligibility;
 }
 
-export async function calculate(
-    studentObjectId: mongoose.Types.ObjectId,
-    profile: Req59StudentProfile,
-): Promise<Req59Calculations> {
+type AdvisingReasonProfile = Pick<
+    Req59StudentProfile,
+    "gpa" | "majorDeclared" | "isTransferStudent"
+>;
 
-    // Get the student's academic records.
-    const records = (await AcademicRecord.find({
-        student: studentObjectId,
-    })
-        .populate("term")
-        .lean()) as unknown as RecordEntry[];
-
+function advisingReasonsFrom(
+    records: RecordEntry[],
+    profile: AdvisingReasonProfile,
+): string[] {
     // Courses completed or currently being taken resolve an
     // earlier unattended record for advising-reason purposes.
     const resolvedCourseIds = new Set(
@@ -133,16 +130,66 @@ export async function calculate(
         advisingReasons.push("Transfer student");
     }
 
+    return advisingReasons;
+}
+
+/** Advising reasons of many students, reading all their academic records at once. */
+export async function advisingReasonsFor(
+    students: { id: mongoose.Types.ObjectId; profile: AdvisingReasonProfile }[],
+): Promise<Map<string, string[]>> {
+    const records = (await AcademicRecord.find({
+        student: { $in: students.map((student) => student.id) },
+    })
+        .populate("term")
+        .lean()) as unknown as (RecordEntry & { student: mongoose.Types.ObjectId })[];
+
+    const recordsByStudent = new Map<string, RecordEntry[]>();
+    for (const record of records) {
+        const key = record.student.toString();
+        const own = recordsByStudent.get(key);
+        if (own) own.push(record);
+        else recordsByStudent.set(key, [record]);
+    }
+
+    return new Map(
+        students.map(({ id, profile }) => [
+            id.toString(),
+            advisingReasonsFrom(recordsByStudent.get(id.toString()) ?? [], profile),
+        ]),
+    );
+}
+
+export async function calculate(
+    studentObjectId: mongoose.Types.ObjectId,
+    profile: Req59StudentProfile,
+): Promise<Req59Calculations> {
+
     // Determine the faculty corresponding to the student's major.
     const majorFaculty =
         profile.major === "CS" ? "CSEN" : "DMET";
 
-    // Get the required courses from semesters 1–6.
-    const requiredCourses = await Course.find({
-        recommendedSemester: { $gte: 1, $lte: 6 },
-        faculty: { $in: ["Common", majorFaculty] },
-        courseType: { $ne: "elective" },
-    });
+    // These do not depend on each other, so they are read together.
+    const [recordDocuments, requiredCourses, englishCourses] = await Promise.all([
+        // Get the student's academic records.
+        AcademicRecord.find({
+            student: studentObjectId,
+        })
+            .populate("term")
+            .lean(),
+        // Get the required courses from semesters 1–6.
+        Course.find({
+            recommendedSemester: { $gte: 1, $lte: 6 },
+            faculty: { $in: ["Common", majorFaculty] },
+            courseType: { $ne: "elective" },
+        }),
+        // Find the four required English courses.
+        Course.find({
+            courseCode: { $in: ENGLISH_COURSE_CODES },
+        }),
+    ]);
+    const records = recordDocuments as unknown as RecordEntry[];
+
+    const advisingReasons = advisingReasonsFrom(records, profile);
 
     // If the major is undeclared, eligibility cannot be calculated
     // using the correct curriculum.
@@ -236,11 +283,6 @@ export async function calculate(
             )
             .map((record) => record.course.toString()),
     ).size;
-
-    // Find the four required English courses.
-    const englishCourses = await Course.find({
-        courseCode: { $in: ENGLISH_COURSE_CODES },
-    });
 
     // A student must have completed every English course,
     // including Research Paper Writing (RPW 401).

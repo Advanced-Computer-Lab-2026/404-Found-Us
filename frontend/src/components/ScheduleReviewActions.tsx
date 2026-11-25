@@ -1,12 +1,8 @@
 import { useState } from "react";
 import { Alert, Button, Group, Modal, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { IconMessage } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import { requestScheduleChange } from "../api/schedules.ts";
-
-function errorMessage(err: unknown): string {
-    return err instanceof ApiError ? err.message : "Something went wrong";
-}
+import { errorMessage } from "../utils/errors.ts";
 
 /**
  * Request a whole-schedule change while an advising schedule is ready for review.
@@ -43,7 +39,7 @@ export function ScheduleReviewActions({
     }
 
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Stack gap={12}>
                 <BoxHeading />
                 {error && <Alert color="red">{error}</Alert>}
@@ -69,7 +65,7 @@ export function ScheduleReviewActions({
                 centered
             >
                 <Stack gap={14}>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         Tell your advisor what to change. The schedule goes back to them and stays
                         hidden until they mark it ready again.
                     </Text>
@@ -101,7 +97,7 @@ function BoxHeading() {
     return (
         <Stack gap={4}>
             <Text fw={600}>Review your schedule</Text>
-            <Text fz={13} c="dimmed">
+            <Text fz="xs" c="dimmed">
                 If something needs to change, describe what you need and send a request to your
                 advisor.
             </Text>

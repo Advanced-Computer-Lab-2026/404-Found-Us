@@ -1,17 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Box,
-    Button,
-    Center,
-    Chip,
-    Flex,
-    Group,
-    Loader,
-    Pagination,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Box, Button, Chip, Flex, Group, Pagination, Stack, Text } from "@mantine/core";
 import {
     IconCalendar,
     IconArrowsLeftRight,
@@ -26,7 +14,9 @@ import {
     type Notification,
     type NotificationType,
 } from "../api/notifications.ts";
-import { ApiError } from "../api/client.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { formatRelative } from "../utils/format.ts";
+import { LoadingState } from "../components/ui/PageStates.tsx";
 
 const TYPE_ICON: Record<NotificationType, typeof IconCalendar> = {
     SCHEDULE: IconCalendar,
@@ -41,24 +31,7 @@ const TYPE_FILTERS: { value: NotificationType; label: string }[] = [
     { value: "PAYMENT", label: "Payments" },
 ];
 
-const PAGE_SIZE = 6;
-
-function formatTimestamp(iso: string): string {
-    const date = new Date(iso);
-    const now = new Date();
-    const isToday = date.toDateString() === now.toDateString();
-    const yesterday = new Date(now);
-    yesterday.setDate(now.getDate() - 1);
-    const isYesterday = date.toDateString() === yesterday.toDateString();
-
-    if (isToday) {
-        const hours = Math.floor((now.getTime() - date.getTime()) / (1000 * 60 * 60));
-        if (hours < 1) return "Just now";
-        return `${hours}h ago`;
-    }
-    if (isYesterday) return "Yesterday";
-    return date.toLocaleDateString(undefined, { day: "numeric", month: "short" });
-}
+const PAGE_SIZE = 10;
 
 function groupLabel(iso: string): "Today" | "Earlier" {
     return new Date(iso).toDateString() === new Date().toDateString() ? "Today" : "Earlier";
@@ -82,7 +55,7 @@ export function NotificationsPage() {
         return listNotifications()
             .then((res) => setNotifications(res.notifications))
             .catch((err) =>
-                setError(err instanceof ApiError ? err.message : "Something went wrong"),
+                setError(errorMessage(err)),
             );
     }
 
@@ -117,11 +90,9 @@ export function NotificationsPage() {
                     className="coordinator-surface"
                     bg="white"
                     p={24}
-                    style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                    style={{ borderRadius: 16, flex: 1, display: "flex", flexDirection: "column" }}
                 >
-                    <Center style={{ flex: 1 }}>
-                        <Loader color="brand" />
-                    </Center>
+                    <LoadingState variant="list" />
                 </Box>
             </Stack>
         );
@@ -194,7 +165,7 @@ export function NotificationsPage() {
                 className="coordinator-surface"
                 bg="white"
                 p={24}
-                style={{ borderRadius: 24, flex: 1, display: "flex", flexDirection: "column" }}
+                style={{ borderRadius: 16, flex: 1, display: "flex", flexDirection: "column" }}
             >
                 <Stack gap={12} style={{ flex: 1 }}>
                     {actionError && (
@@ -244,7 +215,7 @@ export function NotificationsPage() {
                     {(["Today", "Earlier"] as const).map((section) =>
                         groups[section].length > 0 ? (
                             <Box key={section}>
-                                <Text fz={11} fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={8}>
+                                <Text fz="xxs" fw={600} c="dimmed" tt="uppercase" lts={0.5} mb={8}>
                                     {section}
                                 </Text>
                                 <Stack gap={8}>
@@ -292,14 +263,14 @@ export function NotificationsPage() {
                                                     <Icon size={18} />
                                                 </Flex>
                                                 <Box style={{ flex: 1 }}>
-                                                    <Text fz={14} fw={500} lh={1.3}>
+                                                    <Text fz="sm" fw={500} lh={1.3}>
                                                         {n.title}
                                                     </Text>
-                                                    <Text fz={13} c="gray.6" lh={1.45}>
+                                                    <Text fz="xs" c="gray.7" lh={1.45}>
                                                         {n.body}
                                                     </Text>
-                                                    <Text fz={12} c="dimmed" lh={1.35}>
-                                                        {formatTimestamp(n.createdAt)}
+                                                    <Text fz="xs" c="dimmed" lh={1.35}>
+                                                        {formatRelative(n.createdAt)}
                                                     </Text>
                                                 </Box>
                                                 {!n.isRead && (
@@ -323,13 +294,13 @@ export function NotificationsPage() {
                     )}
 
                     {filtered.length === 0 && (
-                        <Text c="dimmed" fz={14} ta="center" py={24}>
+                        <Text c="dimmed" fz="sm" ta="center" py={24}>
                             No notifications here.
                         </Text>
                     )}
 
                     <Group justify="space-between" pt={8} mt="auto">
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {filtered.length > 0
                                 ? `Showing ${pageStart + 1}-${pageStart + visible.length} of ${filtered.length} notifications`
                                 : "No notifications here."}

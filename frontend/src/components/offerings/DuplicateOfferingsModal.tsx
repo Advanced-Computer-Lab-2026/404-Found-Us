@@ -15,6 +15,7 @@ import { IconCopy, IconAlertCircle, IconCheck, IconX } from "@tabler/icons-react
 import { duplicateOfferings, type DuplicateOfferingsResponse } from "../../api/offerings";
 import { listTerms, type Term } from "../../api/terms";
 import { TERM_SEASONS, type TermSeason } from "@404-found-us/shared";
+import { Paged } from "../ui/Paged.tsx";
 
 interface DuplicateOfferingsModalProps {
     onCompleted?: () => void;
@@ -216,15 +217,19 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                                     <IconAlertCircle color="var(--mantine-color-red-6)" size={16} />
                                     <Text fw={600}>Conflicts ({result.conflicts.length})</Text>
                                 </Group>
-                                <ScrollArea h={150}>
-                                    <Stack gap="xs">
-                                        {result.conflicts.map((s, i) => (
-                                            <Text key={i} size="xs" c="dimmed">
-                                                • {s.course}: {s.reason}
-                                            </Text>
-                                        ))}
-                                    </Stack>
-                                </ScrollArea>
+                                <Paged items={result.conflicts} noun="conflict">
+                                    {(shown) => (
+                                        <ScrollArea h={150}>
+                                            <Stack gap="xs">
+                                                {shown.map((s, i) => (
+                                                    <Text key={i} size="xs" c="dimmed">
+                                                        • {s.course}: {s.reason}
+                                                    </Text>
+                                                ))}
+                                            </Stack>
+                                        </ScrollArea>
+                                    )}
+                                </Paged>
                             </Box>
                         )}
 

@@ -525,6 +525,21 @@ describe("Graduation plans (Req 103)", () => {
             [READY_ID, "submitted"],
         ]);
 
+        // What is left on the draft matches what its plan page shows; a
+        // submitted plan has nothing left for the Advisor to do, so it is left out.
+        const page = await advisor.get(`/api/graduation-plans/students/${STUDENT_ID}`);
+        const progress = await advisor.get("/api/graduation-plans/progress");
+        expect(progress.status).toBe(200);
+        expect(progress.body).toEqual([
+            {
+                studentId: STUDENT_ID,
+                toPlace: page.body.plan.unassigned.length,
+                problems: page.body.plan.violations.length,
+                complete: page.body.plan.complete,
+            },
+        ]);
+        expect((await (await login("plan.coordinator@guc.edu.eg")).get("/api/graduation-plans/progress")).status).toBe(403);
+
         // Another advisor sees none of them.
         const other = await login("plan.advisor2@guc.edu.eg");
         expect((await other.get("/api/graduation-plans/students")).body).toEqual([]);

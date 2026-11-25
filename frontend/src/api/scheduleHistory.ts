@@ -1,4 +1,5 @@
 import { API_BASE_URL, ApiError, apiRequest } from "./client.ts";
+import type { SessionType } from "./schedules.ts";
 
 // Req 123-126: history of schedule processing and reopening actions
 // (Coordinator and Administrator only).
@@ -19,7 +20,7 @@ export interface ScheduleHistoryEntry {
 export interface ScheduleHistoryMeeting {
     courseCode: string;
     courseName: string;
-    sessionType: string;
+    sessionType: SessionType;
     groupNumber: number;
     day: string;
     startTime: string;

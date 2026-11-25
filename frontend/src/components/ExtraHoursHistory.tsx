@@ -4,8 +4,6 @@ import {
     Badge,
     Box,
     Group,
-    Center,
-    Loader,
     Pagination,
     Paper,
     Popover,
@@ -14,42 +12,39 @@ import {
     Timeline,
     Title,
 } from "@mantine/core";
-import {
-    EXTRA_HOURS_STATUS_BADGES,
-    getExtraHoursHistory,
-    type ExtraHoursHistoryRequest,
-} from "../api/extraHours.ts";
+import { getExtraHoursHistory, type ExtraHoursHistoryRequest } from "../api/extraHours.ts";
 import { CenteredLoader, PagedList, WALLET_PAGE_SIZE } from "./PagedList.tsx";
 import { EmptyList } from "./ListFrame.tsx";
 import "./ListFrame.css";
 import { IconChevronDown, IconClockHour4 } from "@tabler/icons-react";
+import { formatDate, formatDateTime } from "../utils/format.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
+import { StatusBadge } from "./ui/StatusBadge.tsx";
 
 /** Requests shown per page in a list. */
 const PAGE_SIZE = WALLET_PAGE_SIZE;
 
 /** The tallest an opened row's details get; longer content scrolls inside them. */
-const DETAILS_MAX_HEIGHT = 190;
+const DETAILS_MAX_HEIGHT = 380;
 
 // Colour of each history step and of the payment badge.
 const EVENT_COLORS: Record<string, string> = {
     Approved: "green",
     Rejected: "red",
     "Awaiting Payment Choice": "orange",
-    Pending: "blue",
+    Pending: "orange",
     Paid: "green",
     "Deferred to Next Installment": "brand",
     Failed: "red",
     Cancelled: "gray",
-    Refunded: "teal",
-    "Refunded to Wallet": "teal",
+    Refunded: "gray",
+    "Refunded to Wallet": "gray",
     "Deferred Charge Cancelled": "gray",
 };
 
-const dateTime = (value: string) =>
-    new Date(value).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
+const dateTime = formatDateTime;
 
-const day = (value: string) =>
-    new Date(value).toLocaleDateString(undefined, { dateStyle: "medium" });
+const day = formatDate;
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -70,15 +65,10 @@ const PAYMENT_STATE_LABELS: Record<string, string> = {
  */
 function StatusBadges({ request }: { request: ExtraHoursHistoryRequest }) {
     const payment = request.settlementStatus;
-    const decision = EXTRA_HOURS_STATUS_BADGES[request.status];
     return (
-        <Badge
-            variant="light"
-            color={payment ? (EVENT_COLORS[payment] ?? "gray") : decision.color}
-            tt="none"
-        >
-            {payment ? (PAYMENT_STATE_LABELS[payment] ?? payment) : decision.label}
-        </Badge>
+        <StatusBadge
+            status={payment ? (PAYMENT_STATE_LABELS[payment] ?? payment) : request.status}
+        />
     );
 }
 
@@ -111,7 +101,7 @@ function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
     return (
         <Stack gap={14}>
             {request.history.length === 0 ? (
-                <Text fz={13} c="dimmed">
+                <Text fz="xs" c="dimmed">
                     No Coordinator decision or payment state yet.
                 </Text>
             ) : (
@@ -121,18 +111,18 @@ function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
                             key={`${entry.at}-${index}`}
                             color={EVENT_COLORS[entry.event] ?? "gray"}
                             title={
-                                <Text fz={14} fw={600}>
+                                <Text fz="sm" fw={600}>
                                     {entry.event}
                                 </Text>
                             }
                         >
-                            <Text fz={12} c="dimmed">
+                            <Text fz="xs" c="dimmed">
                                 {dateTime(entry.at)} ·{" "}
                                 {entry.by ? `${entry.by.fullName} (${entry.by.role})` : "System"}
                             </Text>
                             {entry.note && (
                                 <Text
-                                    fz={13}
+                                    fz="xs"
                                     mt={2}
                                     style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
                                 >
@@ -292,13 +282,13 @@ export function ExtraHoursHistory({
                             />
                             <Box style={{ minWidth: 0 }}>
                                 <Group gap={10} wrap="nowrap">
-                                    <Text fw={600} fz={15}>
+                                    <Text fw={600} fz="sm">
                                         {request.totalHours} extra hours ·{" "}
                                         {money(request.totalCost)}
                                     </Text>
                                     {awaiting && <AwaitingPaymentPill />}
                                 </Group>
-                                <Text fz={12} c="dimmed" truncate>
+                                <Text fz="xs" c="dimmed" truncate>
                                     {[
                                         request.term,
                                         request.courses
@@ -356,9 +346,7 @@ export function ExtraHoursHistory({
         height === "fill" ? (
             <CenteredLoader />
         ) : (
-            <Center py={32}>
-                <Loader color="brand" />
-            </Center>
+            <LoadingState variant="list" />
         )
     ) : single ? (
         requests.length === 0 ? (
@@ -401,7 +389,7 @@ export function ExtraHoursHistory({
     if (single || bare) return content;
 
     return (
-        <Paper radius={24} p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
+        <Paper p="xl" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
             <Title order={4} mb="lg">
                 Extra-hours request history
             </Title>

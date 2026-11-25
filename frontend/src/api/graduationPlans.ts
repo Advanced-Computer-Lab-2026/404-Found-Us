@@ -138,21 +138,16 @@ export interface Placement {
  * Badge text and color for a stored plan, everywhere it is shown. A draft the
  * Coordinator rejected reads "Returned" so the Advisor knows to fix it.
  */
-export function planStatusBadge(saved: Pick<SavedPlan, "status" | "lastReview">): {
-    label: string;
-    color: string;
-} {
+export function planStatusLabel(saved: Pick<SavedPlan, "status" | "lastReview">): string {
     switch (saved.status) {
         case "draft":
-            return saved.lastReview?.outcome === "rejected"
-                ? { label: "Returned", color: "red" }
-                : { label: "Draft", color: "orange" };
+            return saved.lastReview?.outcome === "rejected" ? "Returned" : "Draft";
         case "submitted":
-            return { label: "Awaiting decision", color: "brand" };
+            return "Awaiting decision";
         case "accepted":
-            return { label: "Accepted", color: "green" };
+            return "Accepted";
         default:
-            return { label: String(saved.status), color: "gray" };
+            return String(saved.status);
     }
 }
 
@@ -249,8 +244,21 @@ export interface PlanListStudent {
     saved: SavedPlan | null;
 }
 
+/** What is left on a plan the Advisor still edits (no plan yet, or a draft). */
+export interface PlanProgress {
+    studentId: string;
+    toPlace: number;
+    problems: number;
+    complete: boolean;
+}
+
 export function getGraduationPlanStudents(): Promise<PlanListStudent[]> {
     return apiRequest("/graduation-plans/students");
+}
+
+/** Slower than the list (each plan is worked out in full), so it loads after it. */
+export function getGraduationPlanProgress(): Promise<PlanProgress[]> {
+    return apiRequest("/graduation-plans/progress");
 }
 
 function path(studentId: string): string {

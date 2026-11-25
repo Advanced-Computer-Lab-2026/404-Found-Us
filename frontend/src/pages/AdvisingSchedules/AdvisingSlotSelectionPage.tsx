@@ -6,7 +6,6 @@ import {
     Button,
     Center,
     Group,
-    Loader,
     Modal,
     Paper,
     Stack,
@@ -22,7 +21,6 @@ import { AdvisingScheduleWorkflowHeader } from "../../components/AdvisingSchedul
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { AdvisingSlotSelectionGuide } from "../../components/AdvisingSlotSelectionGuide.tsx";
 import { StudentPreferencesPanel } from "../../components/StudentPreferencesPanel.tsx";
-import { advisingScheduleColor } from "../../components/advisingScheduleColors.ts";
 import {
     assignAdvisingSlot,
     changeAdvisingSlot,
@@ -39,6 +37,9 @@ import {
 import { ApiError } from "../../api/client.ts";
 import { getActiveTerm, getTerm } from "../../api/terms.ts";
 import { getStudentById, type StudentDetails } from "../../api/students.ts";
+import { showSuccess } from "../../utils/feedback.ts";
+import { LoadingState } from "../../components/ui/PageStates.tsx";
+import { finishForm } from "../../utils/pageHistory.ts";
 
 type Data = AdvisingScheduleDetails & { student: StudentDetails; termName: string };
 const id = (value: unknown) => String(value ?? "");
@@ -55,7 +56,6 @@ export function AdvisingSlotSelectionPage() {
     const [error, setError] = useState<string | null>(null);
     const [busy, setBusy] = useState(false);
     const [message, setMessage] = useState<string | null>(null);
-    const [success, setSuccess] = useState<string | null>(null);
     const [validationIssues, setValidationIssues] = useState<AdvisingValidationIssue[]>([]);
     const [sending, setSending] = useState(false);
     const [focused, setFocused] = useState<string | null>(null);
@@ -65,9 +65,7 @@ export function AdvisingSlotSelectionPage() {
     const [refresh, setRefresh] = useState(0);
     const [query, setQuery] = useState("");
     const requestedTermId = params.get("termId");
-    const termId = data?.schedule.termId ?? requestedTermId ?? "";
     const workflowBase = `/advising-students/${encodeURIComponent(studentId ?? "")}/advising-schedule`;
-    const workflowQuery = termId ? `?termId=${encodeURIComponent(termId)}` : "";
     useEffect(() => {
         let cancelled = false;
         async function load() {
@@ -188,7 +186,6 @@ export function AdvisingSlotSelectionPage() {
         setFocused((current) => (current === courseId ? null : courseId));
         setChanging(null);
         setMessage(null);
-        setSuccess(null);
     }
     async function deselectSlot(slotId: string) {
         if (!data || busy) return;
@@ -196,7 +193,6 @@ export function AdvisingSlotSelectionPage() {
         if (!entry) return;
         setBusy(true);
         setMessage(null);
-        setSuccess(null);
         setValidationIssues([]);
         try {
             const schedule = await removeAdvisingSlot(
@@ -207,7 +203,7 @@ export function AdvisingSlotSelectionPage() {
             );
             setData((current) => (current ? { ...current, schedule } : current));
             setChanging(null);
-            setSuccess("Session deselected successfully.");
+            showSuccess("Session removed");
             reload();
         } catch (reason) {
             setMessage(
@@ -221,7 +217,6 @@ export function AdvisingSlotSelectionPage() {
         if (!data || !selected || busy) return;
         setBusy(true);
         setMessage(null);
-        setSuccess(null);
         setValidationIssues([]);
         try {
             const source = catalogue[id(selected.course)];
@@ -236,9 +231,7 @@ export function AdvisingSlotSelectionPage() {
                 : await assignAdvisingSlot(data.student.studentId, payload);
             setData((current) => (current ? { ...current, schedule } : current));
             setChanging(null);
-            setSuccess(
-                changing ? "Session changed successfully." : "Session assigned successfully.",
-            );
+            showSuccess(changing ? "Session changed" : "Session assigned");
             reload();
         } catch (reason) {
             setMessage(reason instanceof Error ? reason.message : "Could not save the session.");
@@ -250,7 +243,6 @@ export function AdvisingSlotSelectionPage() {
         if (!data || !changing || busy) return;
         setBusy(true);
         setMessage(null);
-        setSuccess(null);
         setValidationIssues([]);
         try {
             const courseId = data.schedule.selectedSlots.find(
@@ -266,7 +258,7 @@ export function AdvisingSlotSelectionPage() {
             setData((current) => (current ? { ...current, schedule } : current));
             setChanging(null);
             setRemoveSlotOpen(false);
-            setSuccess("Session removed successfully.");
+            showSuccess("Session removed");
             reload();
         } catch (reason) {
             setMessage(reason instanceof Error ? reason.message : "Could not remove the session.");
@@ -278,7 +270,6 @@ export function AdvisingSlotSelectionPage() {
         if (!data || sending || busy) return;
         setSending(true);
         setMessage(null);
-        setSuccess(null);
         setValidationIssues([]);
         try {
             const validation = await validateAdvisingSchedule(
@@ -292,6 +283,12 @@ export function AdvisingSlotSelectionPage() {
             }
 
             await markAdvisingScheduleReadyForReview(data.student.studentId, data.schedule.termId);
+            showSuccess(
+                "Sent for review",
+                `${data.student.fullName} can now review the schedule.`,
+            );
+            // Back from the student's page does not reopen the finished steps.
+            finishForm(workflowBase);
             navigate(`/advising-students/${encodeURIComponent(data.student.studentId)}`);
         } catch (reason) {
             setMessage(
@@ -306,17 +303,15 @@ export function AdvisingSlotSelectionPage() {
     return (
         <Stack gap="md" style={{ maxWidth: "100%" }}>
             <AppHeader
-                title="Advising Schedule"
+                title="Advising schedule"
+                pageName="Slot selection"
                 subtitle="Select courses and timetable sessions for the advising student"
             />
             {loading && !data ? (
-                <Group justify="center" py={80}>
-                    <Loader />
-                    <Text>Loading schedule draft…</Text>
-                </Group>
+                <LoadingState label="Loading schedule draft" />
             ) : error && !data ? (
                 <Center py={80}>
-                    <Paper withBorder p="xl" radius="lg" style={{ width: "min(100%, 540px)" }}>
+                    <Paper withBorder p="xl" style={{ width: "min(100%, 540px)" }}>
                         <Stack gap="md">
                             <Group gap="sm" wrap="nowrap">
                                 <ThemeIcon size={42} radius="xl" color="red" variant="light">
@@ -339,12 +334,6 @@ export function AdvisingSlotSelectionPage() {
                                 >
                                     Try again
                                 </Button>
-                                <Button
-                                    variant="default"
-                                    onClick={() => navigate("/advising-students")}
-                                >
-                                    Back to students
-                                </Button>
                             </Group>
                         </Stack>
                     </Paper>
@@ -359,12 +348,11 @@ export function AdvisingSlotSelectionPage() {
                             semester={data.student.currentSemester}
                             termName={data.termName}
                             step={2}
-                            backTo={`${workflowBase}/courses${workflowQuery}`}
                         />
-                        <Paper withBorder radius="lg" style={{ overflow: "hidden" }}>
-                            <Box p="lg" style={{ borderBottom: "1px solid #E5E7EB" }}>
+                        <Paper withBorder style={{ overflow: "hidden" }}>
+                            <Box p="lg" style={{ borderBottom: "1px solid var(--mantine-color-gray-2)" }}>
                                 <Group justify="space-between" align="center">
-                                    <Text fw={700}>Advising Students Timetable Creation</Text>
+                                    <Text fw={700}>Timetable</Text>
                                     <Group gap="sm">
                                         <AdvisingSlotSelectionGuide />
                                         <Button
@@ -400,15 +388,14 @@ export function AdvisingSlotSelectionPage() {
                                         validationMessages={validationDisplay.global.map(
                                             (issue) => issue.message,
                                         )}
-                                        successMessage={success}
                                     />
                                 </Box>
                                 <Box
                                     p="lg"
                                     style={{
-                                        background: "#FCFCFB",
-                                        borderLeft: narrow ? undefined : "1px solid #E5E7EB",
-                                        borderTop: narrow ? "1px solid #E5E7EB" : undefined,
+                                        background: "var(--mantine-color-gray-0)",
+                                        borderLeft: narrow ? undefined : "1px solid var(--mantine-color-gray-2)",
+                                        borderTop: narrow ? "1px solid var(--mantine-color-gray-2)" : undefined,
                                     }}
                                 >
                                     <Stack gap="md">
@@ -417,14 +404,13 @@ export function AdvisingSlotSelectionPage() {
                                                 Courses
                                             </Title>
                                             <Badge variant="light" color="gray">
-                                                {courses.length} Chosen
+                                                {courses.length} chosen
                                             </Badge>
                                         </Group>
                                         <Text
-                                            size="12px"
+                                            size="xs"
                                             c="dimmed"
                                             mt={2}
-                                            style={{ whiteSpace: "nowrap" }}
                                         >
                                             Select a course to reveal its available slots.
                                         </Text>
@@ -463,24 +449,17 @@ export function AdvisingSlotSelectionPage() {
                                                     const courseIssues =
                                                         validationDisplay.byCourse.get(courseId) ??
                                                         [];
-                                                    const color = advisingScheduleColor(
-                                                        course.courseCode || courseId,
-                                                        courses.map(
-                                                            (item) =>
-                                                                item.courseCode || id(item.course),
-                                                        ),
-                                                    );
                                                     return (
                                                         <Box
                                                             key={courseId}
                                                             style={{
                                                                 padding: 10,
-                                                                border: `${courseIssues.length > 0 || focused === courseId ? 2 : 1}px solid ${courseIssues.length > 0 ? "var(--mantine-color-red-5)" : focused === courseId ? color.border : "var(--mantine-color-gray-3)"}`,
-                                                                borderRadius: 10,
+                                                                border: `${courseIssues.length > 0 || focused === courseId ? 2 : 1}px solid ${courseIssues.length > 0 ? "var(--mantine-color-red-5)" : focused === courseId ? "var(--mantine-color-brand-6)" : "var(--mantine-color-gray-3)"}`,
+                                                                borderRadius: 8,
                                                                 background:
                                                                     focused === courseId
-                                                                        ? `color-mix(in srgb, ${color.bg} 88%, var(--mantine-color-white))`
-                                                                        : `color-mix(in srgb, ${color.bg} 42%, var(--mantine-color-white))`,
+                                                                        ? "var(--mantine-color-brand-0)"
+                                                                        : "var(--mantine-color-white)",
                                                                 boxShadow:
                                                                     focused === courseId
                                                                         ? "var(--mantine-shadow-xs)"
@@ -524,9 +503,6 @@ export function AdvisingSlotSelectionPage() {
                                                                         <Text
                                                                             fw={750}
                                                                             size="sm"
-                                                                            style={{
-                                                                                color: color.text,
-                                                                            }}
                                                                         >
                                                                             {course.courseCode}
                                                                         </Text>
@@ -540,7 +516,7 @@ export function AdvisingSlotSelectionPage() {
                                                                                 color={
                                                                                     mandatory
                                                                                         ? "orange"
-                                                                                        : "blue"
+                                                                                        : "brand"
                                                                                 }
                                                                             >
                                                                                 {mandatory
@@ -564,7 +540,7 @@ export function AdvisingSlotSelectionPage() {
                                                                         {course.courseName}
                                                                     </Text>
                                                                     <Text
-                                                                        size="10px"
+                                                                        size="xs"
                                                                         c="dimmed"
                                                                         mt={4}
                                                                     >
@@ -592,7 +568,7 @@ export function AdvisingSlotSelectionPage() {
                                                 })}
                                         </Box>
                                         {selected && changing && (
-                                            <Box pt="sm" style={{ borderTop: "1px solid #E5E7EB" }}>
+                                            <Box pt="sm" style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
                                                 <Text size="sm" fw={700}>
                                                     Change session
                                                 </Text>
@@ -627,7 +603,7 @@ export function AdvisingSlotSelectionPage() {
                             <Group
                                 justify="flex-end"
                                 p="lg"
-                                style={{ borderTop: "1px solid #E5E7EB" }}
+                                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
                             >
                                 <Button
                                     color="brand"
@@ -636,7 +612,7 @@ export function AdvisingSlotSelectionPage() {
                                     disabled={busy}
                                     onClick={() => void sendToStudentForReview()}
                                 >
-                                    Send to Student for Review
+                                    Send to student for review
                                 </Button>
                             </Group>
                         </Paper>

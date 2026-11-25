@@ -28,7 +28,8 @@ removalRouter.get("/", requireAuth, requireCoordinator, async (req, res, next) =
         }
 
         let requests: any[] = await MandatoryCourseRemovalRequest.find(query)
-            .populate("student", "studentId")
+            // The university ID is inside the user's student profile.
+            .populate("student", "fullName email student.studentId")
             .populate("course", "courseCode")
             .populate("advisor", "fullName email")
             .sort({ createdAt: -1 });
@@ -36,16 +37,23 @@ removalRouter.get("/", requireAuth, requireCoordinator, async (req, res, next) =
         const term = search?.trim().toLowerCase();
         if (term) {
             requests = requests.filter((r) =>
-                [r.student?.studentId, r.course?.courseCode, r.advisor?.fullName, r.advisor?.email].some(
-                    (v) => typeof v === "string" && v.toLowerCase().includes(term),
-                ),
+                [
+                    r.student?.student?.studentId,
+                    r.student?.fullName,
+                    r.student?.email,
+                    r.course?.courseCode,
+                    r.advisor?.fullName,
+                    r.advisor?.email,
+                ].some((v) => typeof v === "string" && v.toLowerCase().includes(term)),
             );
         }
 
         res.json(
             requests.map((r) => ({
                 id: r._id,
-                studentId: r.student?.studentId,
+                studentId: r.student?.student?.studentId,
+                studentName: r.student?.fullName,
+                studentEmail: r.student?.email,
                 courseCode: r.course?.courseCode,
                 advisorId: r.advisor?._id,
                 advisor: r.advisor?.fullName,
@@ -69,7 +77,7 @@ removalRouter.get("/:id", requireAuth, requireCoordinator, async (req, res, next
         }
 
         const r: any = await MandatoryCourseRemovalRequest.findById(id)
-            .populate("student", "fullName email studentId")
+            .populate("student", "fullName email student.studentId")
             .populate("course")
             .populate("advisor", "fullName email");
 
@@ -89,7 +97,11 @@ removalRouter.get("/:id", requireAuth, requireCoordinator, async (req, res, next
                 responseNote: r.responseNote ?? null,
                 respondedAt: r.respondedAt ?? null,
                 student: r.student
-                    ? { fullName: r.student.fullName, email: r.student.email, studentId: r.student.studentId ?? null }
+                    ? {
+                          fullName: r.student.fullName,
+                          email: r.student.email,
+                          studentId: r.student.student?.studentId ?? null,
+                      }
                     : null,
                 advisor: r.advisor
                     ? { id: r.advisor._id, fullName: r.advisor.fullName, email: r.advisor.email }

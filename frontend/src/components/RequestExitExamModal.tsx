@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Group, Loader, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
-import { ApiError } from "../api/client.ts";
+import { Alert, Button, Group, Modal, Select, Stack, Text, Textarea } from "@mantine/core";
 import {
     getExitExamEligibility,
     requestExitExam,
     type ExitExamEligibility,
 } from "../api/exitExams.ts";
+import { errorMessage } from "../utils/errors.ts";
+import { LoadingState } from "./ui/PageStates.tsx";
 
 /**
  * Req 108: the Advisor picks one of their 8th-semester students and explains
@@ -41,7 +42,7 @@ export function RequestExitExamModal({
                 setStudentId(eligible.length === 1 ? eligible[0]!.studentId : null);
             })
             .catch((err: unknown) => {
-                if (!cancelled) setError(err instanceof ApiError ? err.message : "Could not load your students.");
+                if (!cancelled) setError(errorMessage(err, "Could not load your students."));
             });
         return () => {
             cancelled = true;
@@ -62,7 +63,7 @@ export function RequestExitExamModal({
             onRequested();
             onClose();
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Could not send the request.");
+            setError(errorMessage(err, "Could not send the request."));
         } finally {
             setSending(false);
         }
@@ -73,13 +74,11 @@ export function RequestExitExamModal({
             opened={opened}
             onClose={onClose}
             title="Request an exit exam"
-            centered
-            radius="lg"
             size="lg"
             styles={{ title: { fontWeight: 600 } }}
         >
             <Stack gap={16}>
-                <Text fz={14} c="dimmed">
+                <Text fz="sm" c="dimmed">
                     For an 8th-semester student whose only remaining failed course cannot be
                     repeated before graduation: it is not offered, or has no valid place, in the
                     next Winter, Spring or Summer term.
@@ -88,9 +87,7 @@ export function RequestExitExamModal({
                 {error && <Alert color="red">{error}</Alert>}
 
                 {!students && !error && (
-                    <Group justify="center" py={20}>
-                        <Loader color="brand" size="sm" />
-                    </Group>
+                    <LoadingState variant="list" rows={3} />
                 )}
 
                 {students && students.length === 0 && (
@@ -123,7 +120,7 @@ export function RequestExitExamModal({
                                 {students
                                     .filter((item) => !item.canRequest)
                                     .map((item) => (
-                                        <Text key={item.studentId} fz={13} c="dimmed">
+                                        <Text key={item.studentId} fz="xs" c="dimmed">
                                             <Text span fw={600} c="dark.6">
                                                 {item.fullName}:
                                             </Text>{" "}

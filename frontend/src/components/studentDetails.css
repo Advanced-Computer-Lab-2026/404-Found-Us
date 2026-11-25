@@ -1,0 +1,104 @@
+/* Roomier where the window is tall; on a small laptop it still fits without scrolling. */
+.student-workspace {
+    --student-gap: 10px;
+    --student-header-pad: 8px;
+    --student-pad: 12px;
+    --student-row-gap: 8px;
+    --student-divider: 10px;
+}
+@media (min-height: 740px) {
+    .student-workspace {
+        --student-gap: 16px;
+        --student-header-pad: 14px;
+        --student-pad: 18px;
+        --student-row-gap: 12px;
+        --student-divider: 14px;
+    }
+}
+@media (min-height: 860px) {
+    .student-workspace {
+        --student-gap: 20px;
+        --student-header-pad: 20px;
+        --student-pad: 26px;
+        --student-row-gap: 16px;
+        --student-divider: 24px;
+    }
+}
+
+/* The student's other pages. */
+.student-workspace .student-record {
+    border: 1px solid var(--mantine-color-brand-4);
+    background: var(--mantine-color-brand-1);
+    color: var(--mantine-color-brand-9);
+}
+.student-workspace .student-record:hover {
+    background: var(--mantine-color-brand-2);
+}
+
+/* Who the student is, the key facts and the main action, on one line. */
+.student-header {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 12px 20px;
+}
+.student-header-name {
+    flex: 1 1 290px;
+}
+.student-facts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 18px;
+    margin: 0;
+}
+.student-facts dd,
+.student-rows dd {
+    margin: 0;
+    min-width: 0;
+}
+
+@media (min-width: 1500px) {
+    .student-facts {
+        column-gap: 40px;
+    }
+}
+
+.student-sections {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
+    gap: 14px 24px;
+}
+
+/* Label and value pairs. */
+.student-rows {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    gap: var(--student-row-gap) 16px;
+    align-items: baseline;
+    margin: 0;
+}
+/* A long request name wraps rather than being cut off. */
+.student-rows .mantine-Badge-root {
+    height: auto;
+    min-height: 22px;
+}
+.student-rows .mantine-Badge-label {
+    white-space: normal;
+}
+
+.student-bachelor {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
+    gap: 16px;
+    align-items: start;
+}
+
+@media (max-width: 600px) {
+    .student-rows {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 2px;
+    }
+    .student-rows dd {
+        margin-bottom: 6px;
+    }
+}

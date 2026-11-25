@@ -3,17 +3,7 @@ import type { ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 import { MandatoryCoursesCard } from "../components/MandatoryCoursesCard.tsx";
 
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Loader,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { Alert, Badge, Box, Button, Flex, Paper, Stack, Text } from "@mantine/core";
 
 import {
     IconAlertCircle,
@@ -26,6 +16,9 @@ import {
 import { AppHeader } from "../components/AppHeader.tsx";
 
 import { getAdvisingStudent, type AdvisingStudentDetails } from "../api/advisors.ts";
+import { initials, formatRelative } from "../utils/format.ts";
+import { LoadingState } from "../components/ui/PageStates.tsx";
+import { statusColor } from "../utils/status.ts";
 
 export function AdvisingStudentDetailsPage() {
     const navigate = useNavigate();
@@ -103,7 +96,7 @@ export function AdvisingStudentDetailsPage() {
                                 )
                             }
                         >
-                            Academic History
+                            Academic history
                         </Button>
 
                         <Button
@@ -124,16 +117,14 @@ export function AdvisingStudentDetailsPage() {
                 )}
 
                 <AppHeader
-                    title="Student Details"
+                    title="Student details"
                     subtitle="Academic and advising information for this student"
                 />
             </Stack>
 
             {/* Loading */}
             {loading && (
-                <Flex justify="center" py={60}>
-                    <Loader color="brand" />
-                </Flex>
+                <LoadingState />
             )}
 
             {/* Error */}
@@ -204,19 +195,13 @@ function ProfileCard({
     student: AdvisingStudentDetails;
     onCreateSchedule: () => void;
 }) {
-    const initials = student.fullName
-        .trim()
-        .split(/\s+/)
-        .slice(0, 2)
-        .map((part) => part[0]?.toUpperCase() ?? "")
-        .join("");
+    const nameInitials = initials(student.fullName);
 
     const workflowStatus = student.workflowStatus ?? "Not Started";
 
     return (
         <Paper
             bg="white"
-            radius={24}
             p="lg"
             withBorder
             style={{
@@ -236,17 +221,17 @@ function ProfileCard({
                             flexShrink: 0,
                         }}
                     >
-                        <Text fw={600} fz={22} c="brand">
-                            {initials}
+                        <Text fw={600} fz="lg" c="brand">
+                            {nameInitials}
                         </Text>
                     </Flex>
 
                     <div>
-                        <Text fw={600} fz={22}>
+                        <Text fw={600} fz="lg">
                             {student.fullName}
                         </Text>
 
-                        <Text fz={13} c="dimmed" mt={2}>
+                        <Text fz="xs" c="dimmed" mt={2}>
                             {student.email}
                         </Text>
                     </div>
@@ -262,8 +247,8 @@ function ProfileCard({
                             View schedule
                         </Button>
 
-                        <Text fz={12} c="dimmed">
-                            Last updated {formatRelativeTime(student.lastUpdated)}
+                        <Text fz="xs" c="dimmed">
+                            Last updated {formatRelative(student.lastUpdated)}
                         </Text>
                     </Stack>
                 </Flex>
@@ -278,13 +263,13 @@ function ProfileCard({
                     }}
                 >
                     <Field label="Student ID">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.studentId}
                         </Text>
                     </Field>
 
                     <Field label="Major · Semester">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.major} · Sem {student.currentSemester}
                         </Text>
                     </Field>
@@ -297,7 +282,7 @@ function ProfileCard({
                     </Field>
 
                     <Field label="Assigned advisor">
-                        <Text fz={14} fw={600}>
+                        <Text fz="sm" fw={600}>
                             {student.assignedAdvisor?.fullName ?? "Unassigned"}
                         </Text>
                     </Field>
@@ -305,11 +290,11 @@ function ProfileCard({
                     <Field label="Workflow status">
                         <StatusPill
                             label={workflowStatus}
-                            color={getWorkflowColor(workflowStatus)}
+                            color={statusColor(workflowStatus)}
                         />
 
                         <Text
-                            fz={12}
+                            fz="xs"
                             mt={4}
                             c={student.blockingStep ? "red.7" : "dimmed"}
                             style={{
@@ -335,7 +320,7 @@ function ProfileCard({
 
                     <Field label="Advising reason">
                         {(student.advisingReasons ?? []).length === 0 ? (
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 None recorded
                             </Text>
                         ) : (
@@ -349,13 +334,13 @@ function ProfileCard({
 
                     <Field label="Pending requests">
                         {(student.pendingRequestTypes ?? []).length === 0 ? (
-                            <Text fz={14} c="dimmed">
+                            <Text fz="sm" c="dimmed">
                                 No pending requests
                             </Text>
                         ) : (
                             <Flex gap={6} wrap="wrap">
                                 {student.pendingRequestTypes.map((request) => (
-                                    <StatusPill key={request} label={request} color="yellow" />
+                                    <StatusPill key={request} label={request} color="orange" />
                                 ))}
                             </Flex>
                         )}
@@ -369,7 +354,7 @@ function ProfileCard({
 function Field({ label, children }: { label: string; children: ReactNode }) {
     return (
         <div>
-            <Text fz={12} c="dimmed" mb={6}>
+            <Text fz="xs" c="dimmed" mb={6}>
                 {label}
             </Text>
 
@@ -404,82 +389,3 @@ function StatusPill({ label, color }: { label: string; color: string }) {
     );
 }
 
-function getWorkflowColor(status: string): string {
-    switch (status) {
-        case "Not Started":
-            return "gray";
-
-        case "Draft":
-        case "Ready for Student Review":
-            return "blue";
-
-        case "Change Request Pending":
-        case "Pending Approval":
-            return "orange";
-
-        case "Awaiting Payment Choice":
-            return "yellow";
-
-        case "Deferred to Next Installment":
-            return "grape";
-
-        case "Ready to Process":
-            return "teal";
-
-        case "Processed":
-            return "green";
-
-        case "Reopened":
-            return "red";
-
-        default:
-            return "blue";
-    }
-}
-
-function formatRelativeTime(dateString: string): string {
-    if (!dateString) {
-        return "—";
-    }
-
-    const date = new Date(dateString);
-
-    if (Number.isNaN(date.getTime())) {
-        return "—";
-    }
-
-    const diffMs = Date.now() - date.getTime();
-    const diffMinutes = Math.floor(diffMs / 60000);
-
-    if (diffMinutes < 1) {
-        return "just now";
-    }
-
-    if (diffMinutes < 60) {
-        return `${diffMinutes}m ago`;
-    }
-
-    const diffHours = Math.floor(diffMinutes / 60);
-
-    if (diffHours < 24) {
-        return `${diffHours}h ago`;
-    }
-
-    const diffDays = Math.floor(diffHours / 24);
-
-    if (diffDays === 1) {
-        return "1 day ago";
-    }
-
-    if (diffDays < 7) {
-        return `${diffDays} days ago`;
-    }
-
-    if (diffDays < 30) {
-        const weeks = Math.floor(diffDays / 7);
-
-        return `${weeks} week${weeks === 1 ? "" : "s"} ago`;
-    }
-
-    return date.toLocaleDateString();
-}

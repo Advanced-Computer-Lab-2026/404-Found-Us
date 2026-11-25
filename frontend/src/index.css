@@ -9,6 +9,13 @@ body {
     background: var(--app-canvas);
 }
 
+/* The app's font draws hidden-password dots very small, so they use one that does not. */
+.mantine-PasswordInput-innerInput[type="password"]:not(:placeholder-shown) {
+    font-family: Verdana, Arial, sans-serif;
+    font-size: 15px;
+    letter-spacing: 2px;
+}
+
 .profile-hero {
     background: linear-gradient(
         118deg,
@@ -16,69 +23,6 @@ body {
         var(--profile-hero-end)
     ) !important;
     box-shadow: var(--profile-shadow);
-}
-
-.profile-dashboard {
-    --profile-gap: 24px;
-    --profile-card-padding: 24px;
-    --card-radius: 16px;
-    --stat-card-h: 164px;
-    --row-1: 260px;
-    --row-2: 190px;
-    --row-3: 200px;
-}
-
-.profile-dashboard > * {
-    margin: 0;
-}
-.profile-dashboard .mantine-Button-root {
-    min-height: 40px;
-}
-.profile-stats-grid > [class*="col"] {
-    display: flex;
-}
-.profile-lower-grid > .profile-grid-column {
-    display: flex;
-}
-.profile-lower-grid .profile-column {
-    width: 100%;
-    height: 100%;
-}
-.profile-lower-grid .profile-activity {
-    display: flex;
-    flex: 1;
-    flex-direction: column;
-}
-.profile-lower-grid .profile-activity-list {
-    min-height: 0;
-    max-height: none;
-    flex: 1;
-}
-.profile-summary-security-grid > [class*="col"] {
-    display: flex;
-}
-.profile-summary-security-grid .profile-section {
-    width: 100%;
-    height: 100%;
-}
-.schedule-week-preview {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 10px;
-}
-.schedule-today-slots {
-    display: flex;
-    gap: 10px;
-    overflow-x: auto;
-    padding-bottom: 2px;
-}
-.schedule-today-slot {
-    flex: 1 0 140px;
-    min-width: 140px;
-    padding: 10px 12px;
-    border: 1px solid var(--mantine-color-gray-2);
-    border-radius: var(--mantine-radius-md);
-    background: var(--mantine-color-gray-0);
 }
 
 .app-header {
@@ -105,121 +49,11 @@ body {
     box-shadow: 0 4px 16px rgba(38, 64, 110, 0.04);
 }
 
-.profile-avatar {
-    box-shadow:
-        0 0 0 5px rgba(79, 142, 240, 0.14),
-        0 10px 22px rgba(79, 142, 240, 0.2);
-}
-
-.profile-section,
-.profile-stat {
-    box-shadow: 0 2px 8px rgba(38, 64, 110, 0.035);
-}
-.profile-boost {
-    height: var(--row-2);
-    min-height: var(--row-2);
-    overflow: hidden;
-}
 .daily-boost-text {
     display: -webkit-box;
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 3;
-}
-.profile-stat {
-    min-height: var(--stat-card-h);
-    display: flex;
-    flex-direction: column;
-}
-.profile-stat-bottom {
-    margin-top: auto;
-    min-height: 30px;
-}
-.profile-stat-bottom .mantine-Text-root {
-    line-height: 1.2;
-}
-.profile-stat {
-    border: 1px solid var(--mantine-color-gray-3);
-    transition:
-        transform 180ms ease,
-        box-shadow 180ms ease,
-        border-color 180ms ease;
-}
-.profile-stat:hover {
-    transform: translateY(-3px);
-    box-shadow: var(--profile-shadow);
-    border-color: var(--mantine-color-brand-3);
-}
-.profile-stat:focus-visible {
-    outline: 3px solid var(--mantine-color-brand-4);
-    outline-offset: 3px;
-}
-.semester-progress {
-    margin-top: 16px;
-}
-.activity-item {
-    position: relative;
-}
-.activity-line {
-    color: var(--mantine-color-brand-7);
-    background: var(--mantine-color-brand-0);
-    width: 32px;
-    height: 32px;
-    min-width: 32px;
-    display: grid;
-    place-items: center;
-    border-radius: 10px;
-}
-.activity-line.success {
-    color: var(--mantine-color-green-7);
-    background: var(--mantine-color-green-0);
-}
-.activity-line.accent {
-    color: var(--accent-soft-foreground, var(--mantine-color-brand-7));
-    background: var(--accent-soft, var(--mantine-color-brand-0));
-}
-.activity-line.neutral {
-    color: var(--mantine-color-gray-7);
-    background: var(--mantine-color-gray-1);
-}
-.timeline-stem {
-    position: absolute;
-    width: 1px;
-    height: calc(100% - 22px);
-    left: 15px;
-    top: 38px;
-    background: var(--mantine-color-gray-3);
-}
-.profile-activity-list {
-    overflow-y: auto;
-    max-height: 280px;
-    padding-right: 2px;
-}
-.profile-avatar-wrap {
-    position: relative;
-    flex: 0 0 auto;
-}
-.profile-status-dot {
-    position: absolute;
-    right: 0;
-    bottom: 2px;
-    width: 14px;
-    height: 14px;
-    border: 3px solid var(--profile-hero-end);
-    border-radius: 999px;
-}
-.profile-status-dot.is-active {
-    background: var(--mantine-color-green-6);
-}
-.profile-status-dot.is-inactive {
-    background: var(--mantine-color-red-6);
-}
-.profile-hero-actions .mantine-Button-root {
-    min-height: 40px;
-}
-.profile-quick-actions .mantine-Button-root {
-    min-height: 40px;
-    padding-inline: 10px;
 }
 .palette-grid {
     display: grid;
@@ -260,66 +94,73 @@ body {
     border-radius: 10px;
     background: var(--accent-soft);
 }
-.unread-dot {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--mantine-color-brand-6);
-    flex: 0 0 auto;
+/*
+ * Every table lines its column titles up with the cells below them. The first
+ * column (who or what the row is about) starts at the left, so names and avatars
+ * share one edge; the short values after it are centered. This is not under
+ * .app-shell because dialogs, which hold tables too, render outside it. A table
+ * with no column titles keeps its own alignment.
+ */
+.mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td) {
+    text-align: center;
+    vertical-align: middle;
+}
+/* Flex rows inside a cell do not follow text-align. */
+.mantine-Table-table:has(> thead) .mantine-Table-td :is(.mantine-Group-root, .mantine-Radio-body) {
+    justify-content: center;
+}
+.mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td):first-child {
+    text-align: start;
+}
+.mantine-Table-table:has(> thead) .mantine-Table-td:first-child :is(.mantine-Group-root, .mantine-Radio-body),
+.mantine-Table-table:has(> thead) .mantine-Table-td .person-cell.mantine-Group-root {
+    justify-content: flex-start;
+}
+/* Every table is white with a tinted header; its corners are its own, with no card around it. */
+.mantine-Table-table {
+    background: var(--app-surface);
+    clip-path: inset(0 round 10px);
+}
+.mantine-Table-thead .mantine-Table-th {
+    background: var(--mantine-color-brand-1);
+    color: var(--mantine-color-brand-9);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 700;
+}
+/* Messages take as little room as their text needs, in pages and dialogs alike. */
+.mantine-Alert-root {
+    padding: 8px 14px;
+}
+.mantine-Alert-body {
+    gap: 2px;
+}
+.mantine-Alert-icon {
+    margin-inline-end: 10px;
+}
+/* A button in a message is small, and a pale one would vanish on its color. */
+.mantine-Alert-root .mantine-Alert-body .mantine-Button-root.mantine-Button-root {
+    height: 28px;
+    min-height: 28px;
+    padding-inline: 10px;
+}
+.mantine-Alert-root .mantine-Button-root[data-variant="light"]:not(:disabled, [data-disabled]) {
+    background: var(--app-surface);
+}
+.mantine-Alert-root .mantine-Button-root[data-variant="light"]:not(:disabled, [data-disabled]):hover {
+    background: color-mix(in srgb, var(--app-surface) 70%, transparent);
 }
 html {
     scroll-padding-top: 88px;
 }
-.profile-activity .profile-section-header {
-    gap: 8px;
-}
-.profile-activity .profile-section-header .mantine-Button-root {
-    min-height: 28px;
-    padding-inline: 5px;
-}
-@media (prefers-reduced-motion: reduce) {
-    .profile-stat {
-        transition: none;
-    }
-    .profile-stat:hover {
-        transform: none;
-    }
-}
-@media (max-width: 48em) {
-    .profile-dashboard {
-        --profile-gap: 16px;
-        --profile-card-padding: 16px;
-        padding-bottom: 8px;
-    }
-    .profile-hero .mantine-Group-root > .mantine-Button-root {
-        width: 100%;
-    }
-    .profile-hero {
-        align-items: stretch;
-    }
-    .profile-hero-actions {
-        width: 100%;
-    }
-    .profile-hero-actions .mantine-Button-root {
-        flex: 1;
-    }
-    .profile-quick-actions {
-        flex-direction: column;
-    }
-    .profile-stat {
-        min-height: 178px;
-    }
-}
-
 /*
- * Print Schedule isolates the processed schedule container: everything else is
- * hidden, and the container is pulled to the top-left of the sheet so the
- * sidebar and page chrome don't reserve space.
+ * Print Schedule leaves only the schedule container: everything that is not it,
+ * in it or around it is taken out of the page, and what is around it loses its
+ * layout so that it reserves no space. The timetable then fills the sheet.
  */
 @media print {
     @page {
         size: A4 landscape;
-        margin: 10mm;
+        margin: 8mm;
     }
 
     body {
@@ -330,20 +171,61 @@ html {
         display: none !important;
     }
 
-    body.printing-schedule * {
-        visibility: hidden;
+    body.printing-schedule
+        :not(.printing-schedule-target, .printing-schedule-target *):not(
+            :has(.printing-schedule-target)
+        ) {
+        display: none !important;
+    }
+
+    body.printing-schedule :has(.printing-schedule-target) {
+        display: block !important;
+        width: auto !important;
+        min-height: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        border: 0 !important;
+        background: none !important;
         box-shadow: none !important;
     }
+}
 
-    body.printing-schedule #printable-schedule,
-    body.printing-schedule #printable-schedule * {
-        visibility: visible;
-    }
+/*
+ * The schedule as it goes on the sheet. Not only for print media, because it is
+ * measured first to find the text size at which the week fits on one page. The
+ * height is a little less than the 194mm between the margins.
+ */
+.printing-schedule-target {
+    display: flex !important;
+    flex: none !important;
+    flex-direction: column;
+    width: 281mm !important;
+    min-height: 193mm;
+    print-color-adjust: exact;
+}
 
-    body.printing-schedule #printable-schedule {
-        position: absolute;
-        top: 0;
-        left: 0;
-        width: 100%;
-    }
+.printing-schedule-target .print-hidden {
+    display: none !important;
+}
+
+.printing-schedule-target * {
+    box-shadow: none !important;
+}
+
+.printing-schedule-target :has(.schedule-grid) {
+    display: flex !important;
+    flex: 1 0 auto;
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0 !important;
+    border: 0 !important;
+}
+
+.printing-schedule-target .schedule-grid {
+    --schedule-title: calc(16px * var(--print-scale, 1));
+    --schedule-text: calc(14px * var(--print-scale, 1));
+    flex: 1 0 auto;
+    /* What is left of the sheet is shared between the rows. */
+    grid-template-rows: auto repeat(5, minmax(calc(122px * var(--print-scale, 1)), auto)) !important;
+    align-content: stretch;
 }

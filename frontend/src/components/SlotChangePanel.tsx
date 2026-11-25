@@ -1,9 +1,9 @@
 import { useState } from "react";
 import { Alert, Box, Button, Paper, Stack, Text, Textarea } from "@mantine/core";
 import { IconSend } from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
 import type { ScheduleMeeting } from "../api/schedules.ts";
 import { requestSlotChange } from "../api/slotChanges.ts";
+import { errorMessage } from "../utils/errors.ts";
 
 const NOTE_LIMIT = 500;
 
@@ -48,16 +48,16 @@ export function SlotChangePanel({
             });
             onSent(meeting);
         } catch (err) {
-            setError(err instanceof ApiError ? err.message : "Something went wrong");
+            setError(errorMessage(err));
         } finally {
             setSending(false);
         }
     }
 
     return (
-        <Paper radius="xl" p={20} className="print-hidden">
+        <Paper p={20} className="print-hidden">
             <Stack gap={14}>
-                <Text fz={12} fw={700} c="dimmed" tt="uppercase" lts={0.4}>
+                <Text fz="xxs" fw={700} c="dimmed" tt="uppercase" lts={0.4}>
                     You're changing
                 </Text>
 
@@ -70,17 +70,17 @@ export function SlotChangePanel({
                             background: "var(--mantine-color-brand-0)",
                         }}
                     >
-                        <Text fz={15} fw={700}>
+                        <Text fz="sm" fw={700}>
                             {meeting.courseCode} · {SESSION_LABEL[meeting.sessionType]}
                         </Text>
-                        <Text fz={13} c="dimmed" lineClamp={1}>
+                        <Text fz="xs" c="dimmed" lineClamp={1}>
                             {meeting.courseName}
                         </Text>
-                        <Text fz={13} mt={4}>
+                        <Text fz="xs" mt={4}>
                             Group {meeting.groupNumber} · {meeting.day} {meeting.startTime}–
                             {meeting.endTime}
                         </Text>
-                        <Text fz={12} c="dimmed">
+                        <Text fz="xs" c="dimmed">
                             {meeting.location}
                             {meeting.instructor ? ` · ${meeting.instructor}` : ""}
                         </Text>
@@ -93,7 +93,7 @@ export function SlotChangePanel({
                             borderRadius: 16,
                         }}
                     >
-                        <Text fz={14} c="dimmed" ta="center">
+                        <Text fz="sm" c="dimmed" ta="center">
                             Click a lecture, tutorial or lab on your timetable.
                         </Text>
                     </Box>
@@ -110,7 +110,7 @@ export function SlotChangePanel({
                     minRows={3}
                 />
 
-                <Text fz={12} c="dimmed" bg="gray.0" p="10px 12px" style={{ borderRadius: 12 }}>
+                <Text fz="xs" c="dimmed" bg="gray.0" p="10px 12px" style={{ borderRadius: 12 }}>
                     Your class stays where it is until your advisor approves a new slot. They pick
                     the replacement, and you'll get a notification.
                 </Text>
@@ -131,7 +131,7 @@ export function SlotChangePanel({
                     Send request
                 </Button>
                 {deadlineLabel && (
-                    <Text fz={12} c="dimmed" ta="center">
+                    <Text fz="xs" c="dimmed" ta="center">
                         Open until {deadlineLabel}
                     </Text>
                 )}

@@ -204,10 +204,10 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
         const history = s?.advisorHistory || [];
         const advisorIds = history.map(h => h.advisorId);
 
-        const advisors = await User.find(
-            { _id: { $in: advisorIds } },
-            "fullName email"
-        );
+        const [advisors, overview] = await Promise.all([
+            User.find({ _id: { $in: advisorIds } }, "fullName email"),
+            user.role === "Advising Student" ? studentOverview(user) : {},
+        ]);
 
         const advisorMap = new Map(
             advisors.map(a => [a._id.toString(), { fullName: a.fullName, email: a.email }])
@@ -249,7 +249,7 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
                 s?.workflow?.pendingRequestTypes ?? [],
             ),
             advisorHistory,
-            ...(user.role === "Advising Student" ? await studentOverview(user) : {}),
+            ...overview,
         });
     } catch (error) {
         next(error);

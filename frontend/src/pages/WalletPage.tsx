@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Group, Paper, Stack, Table, Text } from "@mantine/core";
+import { Badge, Box, Group, Paper, Stack, Table, Text } from "@mantine/core";
 import { IconReceiptOff, IconWallet } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -7,31 +7,26 @@ import { ApiError } from "../api/client.ts";
 import { getWallet, type WalletPage } from "../api/wallet.ts";
 import { ExtraHoursPaymentsPanel } from "../components/ExtraHoursPaymentsPanel.tsx";
 import { CenteredLoader, PagedList, WALLET_PAGE_SIZE } from "../components/PagedList.tsx";
-import { EmptyList, ListFrame, LIST_TABLE_PROPS } from "../components/ListFrame.tsx";
+import { EmptyList, LIST_TABLE_PROPS } from "../components/ListFrame.tsx";
+import { errorMessage } from "../utils/errors.ts";
+import { formatDate } from "../utils/format.ts";
+import { ErrorState } from "../components/ui/PageStates.tsx";
 
 function formatMoney(amount: number, currency = "EGP"): string {
     return `${currency} ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
-function formatDate(iso: string): string {
-    return new Date(iso).toLocaleDateString(undefined, {
-        day: "numeric",
-        month: "short",
-        year: "numeric",
-    });
-}
-
 /** The wallet balance, the first thing on the page. */
 function BalanceCard({ balance, currency }: { balance: number; currency: string }) {
     return (
-        <Paper radius="xl" p={24}>
+        <Paper p={24}>
             <Group gap={16} align="center" wrap="nowrap">
                 <Box
                     w={48}
                     h={48}
                     bg="brand.0"
                     style={{
-                        borderRadius: 14,
+                        borderRadius: 12,
                         display: "flex",
                         alignItems: "center",
                         justifyContent: "center",
@@ -41,13 +36,13 @@ function BalanceCard({ balance, currency }: { balance: number; currency: string 
                     <IconWallet size={22} color="var(--mantine-color-brand-6)" />
                 </Box>
                 <Box>
-                    <Text fz={13} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Wallet balance
                     </Text>
-                    <Text fz={32} fw={700} lh={1.2}>
+                    <Text fz="xxl" fw={700} lh={1.2}>
                         {formatMoney(balance, currency)}
                     </Text>
-                    <Text fz={12} c="dimmed">
+                    <Text fz="xs" c="dimmed">
                         Refunds are credited here and can pay for extra hours.
                     </Text>
                 </Box>
@@ -86,65 +81,63 @@ function WalletTransactions({
                     text="Refund credits and payment debits will appear here."
                 />
             ) : (
-                <ListFrame>
-                    <Table.ScrollContainer minWidth={760}>
-                        <Table {...LIST_TABLE_PROPS}>
-                            <Table.Thead>
-                                <Table.Tr>
-                                    <Table.Th>Date / reference</Table.Th>
-                                    <Table.Th>Transaction type</Table.Th>
-                                    <Table.Th ta="right">Amount</Table.Th>
-                                    <Table.Th ta="right">Resulting balance</Table.Th>
-                                </Table.Tr>
-                            </Table.Thead>
-                            <Table.Tbody>
-                                {wallet.transactions.map((entry) => {
-                                    const credit = entry.type === "credit";
-                                    return (
-                                        <Table.Tr key={entry.id}>
-                                            <Table.Td>
-                                                <Text size="sm">{formatDate(entry.date)}</Text>
-                                                <Text size="xs" c="dimmed" mt={3}>
-                                                    {entry.reference} ·{" "}
-                                                    {entry.referenceKind === "request"
-                                                        ? "related request"
-                                                        : "related payment"}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>
-                                                <Badge
-                                                    color={credit ? "green" : "orange"}
-                                                    variant="light"
-                                                    tt="none"
-                                                >
-                                                    {credit ? "Refund credit" : "Payment debit"}
-                                                </Badge>
-                                            </Table.Td>
-                                            <Table.Td ta="right">
-                                                <Text
-                                                    fw={600}
-                                                    size="sm"
-                                                    c={credit ? "green.8" : "orange.8"}
-                                                >
-                                                    {credit ? "+" : "−"}
-                                                    {formatMoney(entry.amount, wallet.currency)}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td ta="right">
-                                                <Text size="sm">
-                                                    {formatMoney(
-                                                        entry.balanceAfter,
-                                                        wallet.currency,
-                                                    )}
-                                                </Text>
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    );
-                                })}
-                            </Table.Tbody>
-                        </Table>
-                    </Table.ScrollContainer>
-                </ListFrame>
+                <Table.ScrollContainer minWidth={760}>
+                    <Table {...LIST_TABLE_PROPS}>
+                        <Table.Thead>
+                            <Table.Tr>
+                                <Table.Th>Date / reference</Table.Th>
+                                <Table.Th>Transaction type</Table.Th>
+                                <Table.Th>Amount</Table.Th>
+                                <Table.Th>Resulting balance</Table.Th>
+                            </Table.Tr>
+                        </Table.Thead>
+                        <Table.Tbody>
+                            {wallet.transactions.map((entry) => {
+                                const credit = entry.type === "credit";
+                                return (
+                                    <Table.Tr key={entry.id}>
+                                        <Table.Td>
+                                            <Text size="sm">{formatDate(entry.date)}</Text>
+                                            <Text size="xs" c="dimmed" mt={3}>
+                                                {entry.reference} ·{" "}
+                                                {entry.referenceKind === "request"
+                                                    ? "related request"
+                                                    : "related payment"}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Badge
+                                                color={credit ? "green" : "orange"}
+                                                variant="light"
+                                                tt="none"
+                                            >
+                                                {credit ? "Refund credit" : "Payment debit"}
+                                            </Badge>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text
+                                                fw={600}
+                                                size="sm"
+                                                c={credit ? "green.8" : "orange.8"}
+                                            >
+                                                {credit ? "+" : "−"}
+                                                {formatMoney(entry.amount, wallet.currency)}
+                                            </Text>
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <Text size="sm">
+                                                {formatMoney(
+                                                    entry.balanceAfter,
+                                                    wallet.currency,
+                                                )}
+                                            </Text>
+                                        </Table.Td>
+                                    </Table.Tr>
+                                );
+                            })}
+                        </Table.Tbody>
+                    </Table>
+                </Table.ScrollContainer>
             )}
         </PagedList>
     );
@@ -188,7 +181,7 @@ export function WalletPage() {
                     setNothingToPay(true);
                     return;
                 }
-                setError(err instanceof ApiError ? err.message : "Something went wrong");
+                setError(errorMessage(err));
             });
 
         return () => {
@@ -203,12 +196,12 @@ export function WalletPage() {
                 subtitle="Your balance, extra-hours requests and every payment"
             />
 
-            {error && <Alert color="red">{error}</Alert>}
+            {error && <ErrorState message={error} />}
 
             {!allowed && (
-                <Paper radius="xl" p={32}>
+                <Paper p={32}>
                     <Text fw={600}>Student wallet access required</Text>
-                    <Text fz={14} c="dimmed">
+                    <Text fz="sm" c="dimmed">
                         Extra-hours payments are available for advising students and normal students
                         with bachelor-course charges.
                     </Text>
@@ -216,13 +209,13 @@ export function WalletPage() {
             )}
 
             {allowed && nothingToPay && (
-                <Paper radius="xl" p={48}>
+                <Paper p={48}>
                     <Stack align="center" gap={8}>
                         <IconWallet size={32} color="var(--mantine-color-gray-5)" />
-                        <Text fw={600} fz={17}>
+                        <Text fw={600} fz="md">
                             Nothing to pay
                         </Text>
-                        <Text fz={14} c="dimmed" ta="center" maw={460}>
+                        <Text fz="sm" c="dimmed" ta="center" maw={460}>
                             You have no charges. If bachelor accompanying courses are requested for
                             you, their cost, your payment options and your wallet appear here.
                         </Text>

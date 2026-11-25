@@ -11,6 +11,9 @@ export interface AdvisingStudent {
     studentId: string;
     fullName: string;
     email: string;
+    major: "CS" | "DMET";
+    currentSemester: number;
+    advisingReasons: string[];
     assignedAdvisor: AssignedAdvisor | null;
     workflowStatus: string;
     blockingStep: string;
@@ -34,10 +37,7 @@ export interface BachelorProjectEligibility {
 }
 
 export interface AdvisingStudentDetails extends AdvisingStudent {
-    major: "CS" | "DMET";
-    currentSemester: number;
     academicStanding: "Good Academic Standing" | "Probation";
-    advisingReasons: string[];
     pendingRequestTypes: string[];
 
     // Req 59: Credit-hour allowance

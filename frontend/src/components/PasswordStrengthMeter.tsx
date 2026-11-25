@@ -15,7 +15,7 @@ function getStrength(password: string): Strength {
         Number(/[^A-Za-z0-9]/.test(password));
     return points >= 2
         ? { level: 3, label: "Strong", color: "green" }
-        : { level: 2, label: "Okay", color: "yellow" };
+        : { level: 2, label: "Okay", color: "orange" };
 }
 
 export function PasswordStrengthMeter({ password }: { password: string }) {
@@ -35,7 +35,7 @@ export function PasswordStrengthMeter({ password }: { password: string }) {
                     />
                 ))}
             </Group>
-            <Text fz={12} mt={4} c={color}>
+            <Text fz="xs" mt={4} c={color}>
                 {label}
                 {level === 2 && " – make it longer or add a symbol"}
             </Text>

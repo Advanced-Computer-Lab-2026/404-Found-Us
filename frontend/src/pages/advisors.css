@@ -1,0 +1,7 @@
+/* Short rows, so a page of advisors needs little or no scrolling. */
+.app-shell .advisors-list .mantine-Table-table :is(.mantine-Table-th, .mantine-Table-td) {
+    padding-block: 6px;
+}
+.app-shell .advisors-list .mantine-Table-td {
+    overflow-wrap: anywhere;
+}

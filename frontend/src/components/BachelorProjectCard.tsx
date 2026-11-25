@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import {
+    ActionIcon,
     Alert,
     Badge,
     Button,
@@ -9,16 +10,19 @@ import {
     Loader,
     Modal,
     Paper,
+    Popover,
     Select,
     Stack,
     Text,
     Title,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconBook,
     IconSchool,
     IconArrowRight,
     IconAdjustmentsHorizontal,
+    IconInfoCircle,
 } from "@tabler/icons-react";
 import { apiRequest } from "../api/client.ts";
 import {
@@ -108,146 +112,171 @@ export function BachelorProjectCard({
             setSaving(false);
         }
     }
+    const changeDisabled =
+        Boolean(changeBlockedReason) ||
+        (mode !== "project" && (!options?.eligibility.eligible || !options.courses.length));
+    const planSummary =
+        mode === "project"
+            ? `${schedule.bachelorProject?.courseName} · ${season} · ${schedule.bachelorProject?.creditHours} project hours.${changeBlockedReason ? "" : " Next: request accompanying courses, obtain approval and settle their charges."}`
+            : "Add required courses first, then use the remaining allowance for other eligible courses.";
+    const planNotes = [
+        changeBlockedReason,
+        options &&
+            !options.eligibility.eligible &&
+            !schedule.bachelorProject &&
+            `Bachelor project unavailable: ${options.eligibility.reason}`,
+        options?.eligibility.eligible &&
+            !options.courses.length &&
+            `No published bachelor-project offering is available for this student in ${season}.`,
+    ].filter((note): note is string => Boolean(note));
+
     return (
         <>
-            <Paper radius="xl" p={24} withBorder>
-                <Stack gap="md">
-                    <Group justify="space-between" align="flex-start" gap="sm">
-                        <div style={{ flex: 1, minWidth: 220 }}>
-                            <Text size="xs" c="dimmed" fw={700} tt="uppercase">
-                                Semester plan
+            {mode ? (
+                <div className="semester-plan">
+                    <div style={{ minWidth: 0 }}>
+                        <Text fz="xs" c="dimmed" lh={1.3}>
+                            Semester plan
+                        </Text>
+                        <Text fz="sm" fw={600} lh={1.3}>
+                            {mode === "project" ? "Bachelor project" : "Coursework"}
+                            {mode === "project" && schedule.bachelorProject && (
+                                <Text span inherit fw={400} c="dimmed">
+                                    {" "}
+                                    · {season} · {schedule.bachelorProject.creditHours} hours
+                                </Text>
+                            )}
+                        </Text>
+                        {error && !dialog && (
+                            <Text fz="xs" c="red.8" role="alert">
+                                {error}
                             </Text>
-                            <Title order={3} mt={5}>
-                                {mode
-                                    ? mode === "project"
-                                        ? "Bachelor-project semester"
-                                        : "Coursework semester"
-                                    : "What are you planning this term?"}
-                            </Title>
-                        </div>
-                        {mode && editable && (
-                            <Button
+                        )}
+                    </div>
+                    <Popover width={320} position="bottom-end" withArrow shadow="md">
+                        <Popover.Target>
+                            <ActionIcon
                                 variant="subtle"
                                 color="gray"
-                                size="compact-sm"
-                                radius="md"
-                                leftSection={<IconAdjustmentsHorizontal size={15} />}
-                                onClick={() => open(mode === "project" ? "normal" : "project")}
-                                disabled={
-                                    Boolean(changeBlockedReason) ||
-                                    (mode !== "project" &&
-                                        (!options?.eligibility.eligible || !options.courses.length))
-                                }
+                                aria-label="About the semester plan"
                             >
-                                Change semester plan
-                            </Button>
-                        )}
-                    </Group>
-                    {!mode ? (
-                        <>
-                            <Text c="dimmed" size="sm">
+                                <IconInfoCircle size={18} />
+                            </ActionIcon>
+                        </Popover.Target>
+                        <Popover.Dropdown>
+                            <Stack gap={8}>
+                                {[planSummary, ...planNotes].map((note) => (
+                                    <Text key={note} fz="sm">
+                                        {note}
+                                    </Text>
+                                ))}
+                            </Stack>
+                        </Popover.Dropdown>
+                    </Popover>
+                    {editable && (
+                        <Tooltip
+                            label={planNotes.join(" ")}
+                            disabled={!changeDisabled || planNotes.length === 0}
+                            multiline
+                            w={300}
+                            withArrow
+                        >
+                            <span>
+                                <Button
+                                    variant="default"
+                                    size="xs"
+                                    leftSection={<IconAdjustmentsHorizontal size={15} />}
+                                    loading={!options && !error}
+                                    onClick={() => open(mode === "project" ? "normal" : "project")}
+                                    disabled={changeDisabled}
+                                >
+                                    Change plan
+                                </Button>
+                            </span>
+                        </Tooltip>
+                    )}
+                </div>
+            ) : (
+                <Paper p="lg">
+                    <Stack gap="sm">
+                        <div>
+                            <Title order={3}>What are you planning this term?</Title>
+                            <Text c="dimmed" size="sm" mt={4}>
                                 Choose the semester plan first. Course selection will follow its
                                 rules.
                             </Text>
-                            <Grid>
-                                <Grid.Col span={{ base: 12, sm: 6 }}>
-                                    <Paper withBorder radius="lg" p="lg" h="100%">
-                                        <Stack h="100%">
-                                            <IconBook size={26} />
-                                            <Text fw={600}>Coursework semester</Text>
-                                            <Text size="sm" c="dimmed">
-                                                Choose mandatory and additional courses within the
-                                                student's credit allowance.
-                                            </Text>
-                                            <Button
-                                                mt="auto"
-                                                variant="light"
-                                                disabled={!editable}
-                                                onClick={onChooseNormal}
-                                            >
-                                                Choose coursework semester
-                                            </Button>
-                                        </Stack>
-                                    </Paper>
-                                </Grid.Col>
-                                <Grid.Col span={{ base: 12, sm: 6 }}>
-                                    <Paper withBorder radius="lg" p="lg" h="100%">
-                                        <Stack h="100%">
-                                            <Group justify="space-between">
-                                                <IconSchool size={26} />
-                                                {options && (
-                                                    <Badge
-                                                        color={
-                                                            options.eligibility.eligible
-                                                                ? "green"
-                                                                : "gray"
-                                                        }
-                                                    >
-                                                        {options.eligibility.eligible
-                                                            ? "Eligible"
-                                                            : "Not eligible"}
-                                                    </Badge>
-                                                )}
-                                            </Group>
-                                            <Text fw={600}>Bachelor-project semester</Text>
-                                            <Text size="sm" c="dimmed">
-                                                Project plus up to 2 core courses and 2 humanities.
-                                                Accompanying courses require approval and
-                                                settlement.
-                                            </Text>
-                                            <Button
-                                                mt="auto"
-                                                disabled={
-                                                    !editable || Boolean(changeBlockedReason) ||
-                                                    !options?.eligibility.eligible ||
-                                                    !options.courses.length
-                                                }
-                                                onClick={() => open("project")}
-                                            >
-                                                Choose bachelor-project semester
-                                            </Button>
-                                        </Stack>
-                                    </Paper>
-                                </Grid.Col>
-                            </Grid>
-                        </>
-                    ) : (
-                        <Group justify="space-between" align="flex-start">
-                            <Stack gap={5}>
-                                <Text size="sm">
-                                    {mode === "project"
-                                        ? `${schedule.bachelorProject?.courseName} · ${season} · ${schedule.bachelorProject?.creditHours} project hours`
-                                        : "Add required courses first, then use the remaining allowance for other eligible courses."}
-                                </Text>
-                                {mode === "project" && !changeBlockedReason && (
-                                    <Text size="sm" c="dimmed">
-                                        Next: request accompanying courses, obtain approval and
-                                        settle their charges.
-                                    </Text>
-                                )}
-                            </Stack>
-                        </Group>
-                    )}
-                    {changeBlockedReason && (
-                        <Text size="sm" c="dimmed">
-                            {changeBlockedReason}
-                        </Text>
-                    )}
-                    {editable && !options && !error && <Loader size="xs" />}
-                    {options && !options.eligibility.eligible && !schedule.bachelorProject && (
-                        <Text size="sm" c="dimmed">
-                            Bachelor project unavailable: {options.eligibility.reason}
-                        </Text>
-                    )}
-                    {options?.eligibility.eligible && !options.courses.length && (
-                        <Text size="sm" c="dimmed">
-                            No published bachelor-project offering is available for this student in{" "}
-                            {season}.
-                        </Text>
-                    )}
-                    {error && !dialog && <Alert color="red">{error}</Alert>}
-                </Stack>
-            </Paper>
+                        </div>
+                    <Grid>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
+                                <Paper withBorder p="md" h="100%">
+                                    <Stack h="100%">
+                                        <IconBook size={26} />
+                                        <Text fw={600}>Coursework semester</Text>
+                                        <Text size="sm" c="dimmed">
+                                            Choose mandatory and additional courses within the
+                                            student's credit allowance.
+                                        </Text>
+                                        <Button
+                                            mt="auto"
+                                            variant="light"
+                                            disabled={!editable}
+                                            onClick={onChooseNormal}
+                                        >
+                                            Choose coursework semester
+                                        </Button>
+                                    </Stack>
+                                </Paper>
+                            </Grid.Col>
+                            <Grid.Col span={{ base: 12, sm: 6 }}>
+                                <Paper withBorder p="md" h="100%">
+                                    <Stack h="100%">
+                                        <Group justify="space-between">
+                                            <IconSchool size={26} />
+                                            {options && (
+                                                <Badge
+                                                    color={
+                                                        options.eligibility.eligible
+                                                            ? "green"
+                                                            : "gray"
+                                                    }
+                                                >
+                                                    {options.eligibility.eligible
+                                                        ? "Eligible"
+                                                        : "Not eligible"}
+                                                </Badge>
+                                            )}
+                                        </Group>
+                                        <Text fw={600}>Bachelor-project semester</Text>
+                                        <Text size="sm" c="dimmed">
+                                            Project plus up to 2 core courses and 2 humanities.
+                                            Accompanying courses require approval and
+                                            settlement.
+                                        </Text>
+                                        <Button
+                                            mt="auto"
+                                            disabled={
+                                                !editable || Boolean(changeBlockedReason) ||
+                                                !options?.eligibility.eligible ||
+                                                !options.courses.length
+                                            }
+                                            onClick={() => open("project")}
+                                        >
+                                            Choose bachelor-project semester
+                                        </Button>
+                                    </Stack>
+                                </Paper>
+                            </Grid.Col>
+                        </Grid>
+                        {planNotes.map((note) => (
+                            <Text key={note} size="sm" c="dimmed">
+                                {note}
+                            </Text>
+                        ))}
+                        {editable && !options && !error && <Loader size="xs" />}
+                        {error && !dialog && <Alert color="red">{error}</Alert>}
+                    </Stack>
+                </Paper>
+            )}
             <Modal
                 opened={Boolean(dialog)}
                 onClose={() => {

@@ -23,11 +23,23 @@ advisorAssignmentRouter.get("/in-system", requireAuth, async (req, res, next) =>
             "advisor.inAdvisingSystem": true,
         }).sort({ fullName: 1 });
 
+        const advisingStudents = await User.find(
+            { role: "Advising Student", "student.assignedAdvisorId": { $ne: null } },
+            "student.assignedAdvisorId",
+        );
+        const caseloadByAdvisor = new Map<string, number>();
+        for (const student of advisingStudents) {
+            const advisorId = student.student?.assignedAdvisorId?.toString();
+            if (!advisorId) continue;
+            caseloadByAdvisor.set(advisorId, (caseloadByAdvisor.get(advisorId) ?? 0) + 1);
+        }
+
         res.json(
             advisors.map((a) => ({
                 id: a._id,
                 fullName: a.fullName,
                 email: a.email,
+                caseload: caseloadByAdvisor.get(a._id.toString()) ?? 0,
             })),
         );
     } catch (error) {

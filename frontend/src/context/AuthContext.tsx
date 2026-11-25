@@ -7,6 +7,10 @@ import { ApiError } from "../api/client.ts";
 interface AuthContextValue {
     user: Profile | null;
     isLoading: boolean;
+    /** True after the user chose to log out, until they sign in again. */
+    loggedOut: boolean;
+    /** The last signed-in user, also after their session ended. */
+    lastUserId: string | undefined;
     login: (input: LoginInput) => Promise<void>;
     logout: () => Promise<void>;
 }
@@ -25,6 +29,8 @@ function notifyOtherTabs() {
 export function AuthProvider({ children }: { children: ReactNode }) {
     const [user, setUser] = useState<Profile | null>(null);
     const [isLoading, setIsLoading] = useState(true);
+    const [loggedOut, setLoggedOut] = useState(false);
+    const [lastUserId, setLastUserId] = useState<string>();
 
     // No caching layer (TanStack Query etc. deliberately not used) — the current
     // user is plain component state, refetched explicitly after login/logout.
@@ -32,6 +38,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         try {
             const profile = await getProfile();
             setUser(profile);
+            setLastUserId(profile.id);
+            setLoggedOut(false);
         } catch (err) {
             if (err instanceof ApiError && err.status === 401) {
                 setUser(null);
@@ -80,12 +88,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
     const logout = useCallback(async () => {
         await authApi.logout().catch(() => undefined);
+        setLoggedOut(true);
         setUser(null);
         notifyOtherTabs();
     }, []);
 
     return (
-        <AuthContext.Provider value={{ user, isLoading, login, logout }}>
+        <AuthContext.Provider value={{ user, isLoading, loggedOut, lastUserId, login, logout }}>
             {children}
         </AuthContext.Provider>
     );
