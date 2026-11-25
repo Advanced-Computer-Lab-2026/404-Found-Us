@@ -22,7 +22,6 @@ import {
     TextInput,
     ThemeIcon,
     Tooltip,
-    VisuallyHidden,
     ActionIcon,
 } from "@mantine/core";
 import { IconAlertCircle, IconCalendar, IconPlus, IconTrash } from "@tabler/icons-react";
@@ -1252,9 +1251,7 @@ export default function OfferingForm({
                                                 {[type === "Lecture" ? "Lecture" : "Tutorial", "Day", "Slot", "Time", "Room", "Capacity", "Assigned"].map((label) => (
                                                     <Table.Th key={label} scope="col">{label}</Table.Th>
                                                 ))}
-                                                <Table.Th scope="col" w={48}>
-                                                    <VisuallyHidden>Delete</VisuallyHidden>
-                                                </Table.Th>
+                                                <Table.Th scope="col" w={80}>Actions</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
