@@ -3,10 +3,13 @@ import { Button, Stack, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { GraduationPlanTabs } from "../components/GraduationPlanTabs.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { useEffect, useState } from "react";
 import {
+    getGraduationPlanProgress,
     getGraduationPlanStudents,
     planStatusLabel,
     type PlanListStudent,
+    type PlanProgress,
 } from "../api/graduationPlans.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
@@ -24,6 +27,22 @@ function actionLabel(student: PlanListStudent): string {
     return student.saved.lastReview?.outcome === "rejected" ? "Fix and resubmit" : "Continue plan";
 }
 
+/** What is left before the plan can be submitted, so the list says where work is waiting. */
+function nextStep(progress: PlanProgress | undefined): { text: string; color: string } | null {
+    if (!progress) return null;
+    if (progress.problems > 0) {
+        return {
+            text: `${progress.problems} problem${progress.problems === 1 ? "" : "s"} to fix`,
+            color: "red.8",
+        };
+    }
+    if (progress.complete) return { text: "Ready to submit", color: "green.8" };
+    return {
+        text: `${progress.toPlace} course${progress.toPlace === 1 ? "" : "s"} to place`,
+        color: "orange.8",
+    };
+}
+
 const DEFAULT_FILTERS = { search: "" };
 
 /** The advisor's 8th-semester students, each with a shortcut to their graduation plan. */
@@ -36,6 +55,20 @@ export function GraduationPlansPage() {
         enabled: allowed,
         fallback: "Failed to load students.",
     });
+    // The hints arrive after the list; without them the list still works.
+    const [progress, setProgress] = useState<Map<string, PlanProgress>>(new Map());
+    useEffect(() => {
+        if (!allowed) return;
+        let cancelled = false;
+        getGraduationPlanProgress()
+            .then((items) => {
+                if (!cancelled) setProgress(new Map(items.map((item) => [item.studentId, item])));
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [allowed]);
 
     if (!allowed) return <NoAccess text="Only advisors can create graduation plans." />;
 
@@ -73,6 +106,7 @@ export function GraduationPlansPage() {
                 minWidth={800}
                 onRowClick={openPlan}
                 rowLabel={(student) => `Open ${student.fullName}'s graduation plan`}
+                defaultSort={{ key: "student", direction: "asc" }}
                 empty={
                     active
                         ? { title: "No students match your search" }
@@ -85,6 +119,7 @@ export function GraduationPlansPage() {
                     {
                         key: "student",
                         header: "Student",
+                        sort: (student) => student.fullName,
                         render: (student) => (
                             <PersonCell name={student.fullName} detail={student.email} />
                         ),
@@ -93,20 +128,25 @@ export function GraduationPlansPage() {
                         key: "id",
                         header: "ID",
                         nowrap: true,
+                        sort: (student) => student.studentId,
                         render: (student) => student.studentId,
                     },
                     {
                         key: "major",
                         header: "Major · Semester",
                         nowrap: true,
+                        sort: (student) => `${student.major} ${student.currentSemester}`,
                         render: (student) => `${student.major} · Sem ${student.currentSemester}`,
                     },
                     {
                         key: "plan",
                         header: "Graduation plan",
+                        sort: (student) =>
+                            student.saved ? planStatusLabel(student.saved) : "Not started",
                         render: (student) => {
                             const when = student.saved?.submittedAt ?? student.saved?.savedAt;
                             const submitted = student.saved && student.saved.status !== "draft";
+                            const next = nextStep(progress.get(student.studentId));
                             return (
                                 <>
                                     <StatusBadge
@@ -116,9 +156,23 @@ export function GraduationPlansPage() {
                                                 : "Not started"
                                         }
                                     />
-                                    {when && (
-                                        <Text fz="xs" c="dimmed" mt={4}>
-                                            {submitted ? "Submitted" : "Saved"} {formatDate(when)}
+                                    {(next || when) && (
+                                        <Text fz="xs" mt={4}>
+                                            {next && (
+                                                <Text span inherit fw={600} c={next.color}>
+                                                    {next.text}
+                                                </Text>
+                                            )}
+                                            {next && when && (
+                                                <Text span inherit c="dimmed">
+                                                    {" · "}
+                                                </Text>
+                                            )}
+                                            {when && (
+                                                <Text span inherit c="dimmed">
+                                                    {submitted ? "Submitted" : "Saved"} {formatDate(when)}
+                                                </Text>
+                                            )}
                                         </Text>
                                     )}
                                 </>
