@@ -13,6 +13,7 @@ export interface RegisteredCourse {
     courseName: string;
     creditHours: number | null;
     sessionCounts: Record<SessionType, number>;
+    sessions: Record<SessionType, CourseSession[]>;
 }
 
 export interface RegisteredCourses {
@@ -35,21 +36,6 @@ export interface CourseSession {
     instructor: string | null;
 }
 
-export interface CourseSessions {
-    term: ScheduleTerm;
-    course: {
-        courseCode: string;
-        courseName: string;
-        creditHours: number | null;
-    };
-    sessions: Record<SessionType, CourseSession[]>;
-    totalSessions: number;
-}
-
 export function getRegisteredCourses(): Promise<RegisteredCourses> {
     return apiRequest("/schedulecourses/registered");
-}
-
-export function getCourseSessions(courseId: string): Promise<CourseSessions> {
-    return apiRequest(`/schedulecourses/registered/${encodeURIComponent(courseId)}/sessions`);
 }

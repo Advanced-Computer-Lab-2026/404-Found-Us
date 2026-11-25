@@ -1,22 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
-import {
-    Accordion,
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Group,
-    Modal,
-    Paper,
-    Stack,
-    Text,
-} from "@mantine/core";
+import { useEffect, useState } from "react";
+import { Alert, Badge, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
+import { IconArrowRight, IconArrowsLeftRight } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { WeeklyScheduleGrid, type ScheduleCalendarMeeting } from "../components/WeeklySchedule.tsx";
-import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
 import {
     completeScheduleSwap,
+    getEligibleSwapGroups,
     getOpenSwapRequests,
     type CompleteSwapResponse,
     type OpenSwapRequest,
@@ -25,122 +14,68 @@ import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { weekOf } from "../components/schedule/scheduleWeek.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime } from "../utils/format.ts";
 import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
-import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { Paged } from "../components/ui/Paged.tsx";
-
-const SESSION_TYPE_BY_LABEL = {
-    Lecture: "lecture",
-    Tutorial: "tutorial",
-    Lab: "lab",
-} as const;
-
-type ResolvedSlot = {
-    course: CourseOfferingWithCourse["course"];
-    slot: CourseOfferingWithCourse["slots"][number];
-};
 
 function OpenSwapRequestCard({
     request,
-    offeringsById,
     completing,
     onComplete,
 }: {
     request: OpenSwapRequest;
-    offeringsById: Map<string, CourseOfferingWithCourse>;
     completing: boolean;
     onComplete: () => void;
 }) {
-    const resolvedSlots: ResolvedSlot[] = request.schedule.allocatedSlots.flatMap(
-        ({ offeringId, slotId }) => {
-            const offering = offeringsById.get(offeringId);
-            const slot = offering?.slots.find((candidate) => candidate.id === slotId);
-            return offering && slot ? [{ course: offering.course, slot }] : [];
-        },
-    );
-    const unavailableSlotCount = request.schedule.allocatedSlots.length - resolvedSlots.length;
-    const meetings: ScheduleCalendarMeeting[] = resolvedSlots.map(({ course, slot }) => ({
-        courseCode: course.courseCode,
-        courseName: course.courseName,
-        sessionType: SESSION_TYPE_BY_LABEL[slot.type],
-        groupNumber: slot.groupNumber,
-        day: slot.day,
-        startTime: slot.startTime,
-        endTime: slot.endTime,
-        location: slot.room,
-    }));
-    const week = weekOf(meetings);
-    const daysOff = week.filter((day) => day.isDayOff).map((day) => day.day);
+    const { meetings } = request.schedule;
+    const daysOff = weekOf(meetings)
+        .filter((day) => day.isDayOff)
+        .map((day) => day.day);
 
     return (
-        <Paper p={24} withBorder>
-            <Stack gap={18}>
-                <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
-                    <Box>
-                        <Group gap={10}>
-                            <Text fz="lg" fw={700}>
-                                Currently in Group {request.currentGroup}
-                            </Text>
-                            <StatusBadge status="Open" />
+        <Paper px={24} py={16} withBorder>
+            <Group justify="space-between" gap={16}>
+                <Stack gap={4}>
+                    {/* Req 36: the requester's current group and the groups they want. */}
+                    <Group gap={12}>
+                        <Text fw={700}>Group {request.currentGroup}</Text>
+                        <IconArrowRight
+                            size={18}
+                            color="var(--mantine-color-gray-5)"
+                            aria-label="to"
+                        />
+                        <Group gap={8}>
+                            {request.desiredGroups.map((group) => (
+                                <Badge
+                                    key={group}
+                                    color="brand"
+                                    variant="light"
+                                    size="lg"
+                                    tt="none"
+                                >
+                                    Group {group}
+                                </Badge>
+                            ))}
                         </Group>
-                        <Text fz="xs" c="dimmed" mt={4}>
-                            Wants to move to one of the groups below
-                        </Text>
-                    </Box>
-                    <Text fz="xs" c="dimmed">
-                        Posted {formatDateTime(request.createdAt)}
-                    </Text>
-                </Group>
-
-                <Box>
-                    <Text fz="sm" fw={600} mb={8}>
-                        Requested groups
-                    </Text>
-                    <Group gap={8}>
-                        {request.desiredGroups.map((group) => (
-                            <Badge key={group} color="brand" variant="light" size="lg">
-                                Group {group}
-                            </Badge>
-                        ))}
                     </Group>
-                </Box>
+                    <Text fz="xs" c="dimmed">
+                        {daysOff.length > 0 ? `Days off: ${daysOff.join(", ")}` : "No days off"}
+                    </Text>
+                </Stack>
 
-                <Group gap={8}>
-                    <Badge variant="light" color="gray">
-                        {resolvedSlots.length} timetable slots
-                    </Badge>
-                    <Badge variant="light" color="green">
-                        {daysOff.length > 0 ? `Days off: ${daysOff.join(", ")}` : "No weekdays off"}
-                    </Badge>
-                    {unavailableSlotCount > 0 && (
-                        <Badge variant="light" color="orange">
-                            {unavailableSlotCount} slot details unavailable
-                        </Badge>
-                    )}
-                </Group>
-
-                <Accordion variant="contained" radius="md">
-                    <Accordion.Item value={request.id}>
-                        <Accordion.Control>Preview peer timetable</Accordion.Control>
-                        <Accordion.Panel>
-                            {resolvedSlots.length === 0 ? (
-                                <Text fz="xs" c="dimmed">
-                                    No timetable slots are available for this schedule.
-                                </Text>
-                            ) : (
-                                <WeeklyScheduleGrid week={week} meetings={meetings} />
-                            )}
-                        </Accordion.Panel>
-                    </Accordion.Item>
-                </Accordion>
-
-                <Group justify="flex-end">
+                <Group gap={10}>
+                    <Button
+                        component={Link}
+                        to={`/available-swaps/compare/${encodeURIComponent(request.id)}`}
+                        variant="default"
+                        leftSection={<IconArrowsLeftRight size={16} />}
+                    >
+                        Compare
+                    </Button>
                     <Button color="brand" loading={completing} onClick={onComplete}>
                         Complete swap
                     </Button>
                 </Group>
-            </Stack>
+            </Group>
         </Paper>
     );
 }
@@ -148,7 +83,7 @@ function OpenSwapRequestCard({
 export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean } = {}) {
     const { user } = useAuth();
     const [requests, setRequests] = useState<OpenSwapRequest[] | null>(null);
-    const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
+    const [myGroup, setMyGroup] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [selectedRequest, setSelectedRequest] = useState<OpenSwapRequest | null>(null);
     const [completingId, setCompletingId] = useState<string | null>(null);
@@ -159,12 +94,12 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
         if (user?.role !== "Normal Student") return;
         let cancelled = false;
 
-        Promise.all([getOpenSwapRequests(), getOfferings({ populateCourse: true })])
-            .then(([result, availableOfferings]) => {
-                if (!cancelled) {
-                    setRequests(result.requests);
-                    setOfferings(availableOfferings);
-                }
+        // The group is only shown, so the requests do not wait for it.
+        Promise.all([getOpenSwapRequests(), getEligibleSwapGroups().catch(() => null)])
+            .then(([result, swaps]) => {
+                if (cancelled) return;
+                setRequests(result.requests);
+                setMyGroup(swaps?.currentStudyGroup ?? null);
             })
             .catch((err: unknown) => {
                 if (!cancelled) setError(errorMessage(err));
@@ -174,11 +109,6 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
             cancelled = true;
         };
     }, [user?.role]);
-
-    const offeringsById = useMemo(
-        () => new Map(offerings.map((offering) => [offering._id, offering])),
-        [offerings],
-    );
 
     async function handleCompleteSwap() {
         if (!selectedRequest || completingId) return;
@@ -203,6 +133,7 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
             try {
                 const refreshed = await getOpenSwapRequests();
                 setRequests(refreshed.requests);
+                setMyGroup(result.toGroup);
             } catch (refreshError) {
                 setError(
                     `The swap completed, but available requests could not be refreshed: ${errorMessage(refreshError)}`,
@@ -228,16 +159,10 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                 />
             )}
 
-            <Alert color="brand" variant="light">
-                Requests are shown anonymously. Only requests compatible with your processed
-                schedule and current group appear here.
-            </Alert>
-
             {completionResult && (
                 <Alert color="green" title="Schedule swap completed">
                     {completionResult.message}. You moved from Group {completionResult.fromGroup} to
-                    Group {completionResult.toGroup}, and the other student moved into your former
-                    group.
+                    Group {completionResult.toGroup}.
                     <Group mt={12}>
                         <Button component={Link} to="/schedule" color="green" variant="filled">
                             View my updated schedule
@@ -254,13 +179,6 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                 <Paper p={32} withBorder>
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>No available swap requests</Text>
-                        <Text fz="sm" c="dimmed">
-                            There are no open requests that match your current group and registered
-                            courses.
-                        </Text>
-                        <Button component={Link} to="/swap-schedule" color="brand" variant="light">
-                            Manage your swap request
-                        </Button>
                     </Stack>
                 </Paper>
             )}
@@ -268,13 +186,16 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
             {requests && requests.length > 0 && (
                 <>
                     <Group justify="space-between" wrap="wrap">
+                        <Text>
+                            My group:{" "}
+                            <Text span inherit fw={700}>
+                                {myGroup ? `Group ${myGroup}` : "—"}
+                            </Text>
+                        </Text>
                         <Text fz="sm" c="dimmed">
                             {requests.length} compatible open{" "}
                             {requests.length === 1 ? "request" : "requests"}
                         </Text>
-                        <Button component={Link} to="/swap-schedule" color="brand" variant="light">
-                            Manage your swap request
-                        </Button>
                     </Group>
                     <Paged items={requests} noun="request">
                         {(shown) => (
@@ -283,7 +204,6 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                                     <OpenSwapRequestCard
                                         key={request.id}
                                         request={request}
-                                        offeringsById={offeringsById}
                                         completing={completingId === request.id}
                                         onComplete={() => {
                                             setCompletionError(null);
@@ -318,8 +238,7 @@ export function OpenSwapRequestsPage({ embedded = false }: { embedded?: boolean 
                         {completionError && <Alert color="red">{completionError}</Alert>}
                         <Text fz="sm">
                             You and the student currently in Group {selectedRequest.currentGroup}{" "}
-                            will exchange study groups and all timetable sessions. Your registered
-                            courses will stay the same. This change takes effect immediately.
+                            will exchange study groups and all timetable sessions.
                         </Text>
                         <Group justify="flex-end" gap={10}>
                             <Button

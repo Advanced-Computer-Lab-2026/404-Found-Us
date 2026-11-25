@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useState, type ReactNode } from "react
 import {
     ActionIcon,
     Alert,
-    Badge,
     Box,
     Button,
     Group,
@@ -14,6 +13,7 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { IconCalendarEvent, IconEdit, IconPlus, IconUsers } from "@tabler/icons-react";
+import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     getCreditRequirements,
@@ -24,8 +24,9 @@ import {
     type CreditRequirements,
     type ScheduleTemplate,
 } from "../api/scheduleTemplates.ts";
-import { getOfferings, type CourseOfferingWithCourse } from "../api/offerings.ts";
+import type { CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
+import { loadTemplateOfferings } from "../components/scheduleTemplates/loadTemplateOfferings.ts";
 import { TemplateEditorModal } from "../components/scheduleTemplates/TemplateEditorModal.tsx";
 import { TemplatePreviewModal } from "../components/scheduleTemplates/TemplatePreviewModal.tsx";
 import { TemplateStudentsModal } from "../components/scheduleTemplates/TemplateStudentsModal.tsx";
@@ -54,9 +55,7 @@ const DEFAULT_FILTERS = {
     status: "",
 };
 
-const COURSES_SHOWN = 3;
-
-type Dialog = { kind: "create" } | { kind: "preview" | "edit" | "students"; templateId: string };
+type Dialog = { kind: "preview" | "edit" | "students"; templateId: string };
 
 /** Controls inside a row that opens something: using them does not open the row. */
 function RowControls({ children }: { children: ReactNode }) {
@@ -69,6 +68,7 @@ function RowControls({ children }: { children: ReactNode }) {
 
 /** Req 28-30: the Coordinator's standard schedule templates for normal students. */
 export function ScheduleTemplatesPage() {
+    const navigate = useNavigate();
     const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
     const [terms, setTerms] = useState<Term[]>([]);
     const [offerings, setOfferings] = useState<CourseOfferingWithCourse[]>([]);
@@ -88,7 +88,7 @@ export function ScheduleTemplatesPage() {
             Promise.all([
                 getScheduleTemplates(),
                 listTerms(),
-                getOfferings({ populateCourse: true }),
+                loadTemplateOfferings(),
                 getCreditRequirements(),
             ])
                 .then(([nextTemplates, nextTerms, nextOfferings, nextRequirements]) => {
@@ -199,17 +199,10 @@ export function ScheduleTemplatesPage() {
         .sort((a, b) => a - b)
         .map((semester) => ({ value: String(semester), label: `Semester ${semester}` }));
 
-    const publishedCount = visible.filter((template) => template.isPublished).length;
-    const studentCount = visible.reduce(
-        (total, template) => total + (template.assignedStudentCount ?? 0),
-        0,
-    );
-
     // Looked up by id, so an open dialog shows the template as last loaded.
-    const openTemplate =
-        dialog && dialog.kind !== "create"
-            ? (templates.find((template) => template._id === dialog.templateId) ?? null)
-            : null;
+    const openTemplate = dialog
+        ? templates.find((template) => template._id === dialog.templateId)
+        : undefined;
     const openDetails = openTemplate ? detailsById.get(openTemplate._id) : undefined;
     const closeDialog = () => setDialog(null);
     /** Whether the template's students have another group they could be reassigned to. */
@@ -241,12 +234,11 @@ export function ScheduleTemplatesPage() {
                     filterCount={filterCount}
                     active={active}
                     onClear={clear}
-                    summary={`${plural(visible.length, "template")} · ${publishedCount} published · ${plural(studentCount, "student")} assigned`}
                     actions={
                         <Button
                             size="xs"
                             leftSection={<IconPlus size={16} />}
-                            onClick={() => setDialog({ kind: "create" })}
+                            onClick={() => void navigate("/schedule-templates/new")}
                         >
                             Add template
                         </Button>
@@ -303,7 +295,7 @@ export function ScheduleTemplatesPage() {
                     noun="template"
                     pageSize={10}
                     resetKey={appliedKey}
-                    minWidth={980}
+                    minWidth={640}
                     onRowClick={(template) =>
                         setDialog({ kind: "preview", templateId: template._id })
                     }
@@ -325,96 +317,20 @@ export function ScheduleTemplatesPage() {
                             key: "template",
                             header: "Template",
                             align: "left",
-                            render: (template) => (
-                                <>
-                                    <Text fz="sm" fw={600}>
-                                        {templateName(template)}
-                                    </Text>
-                                    <Text fz="xs" c="dimmed">
-                                        Semester {template.semester} · {termNameOf(template.term)}
-                                    </Text>
-                                </>
-                            ),
-                        },
-                        {
-                            key: "courses",
-                            header: "Courses",
-                            align: "left",
                             render: (template) => {
-                                const courses = detailsById.get(template._id)?.courses ?? [];
-                                const hidden = courses.slice(COURSES_SHOWN);
-                                const code = (course: (typeof courses)[number]) =>
-                                    course.offering?.course?.courseCode ?? "Removed";
-                                return (
-                                    <Group gap={4} style={{ justifyContent: "flex-start" }}>
-                                        {courses.slice(0, COURSES_SHOWN).map((course) => (
-                                            <Badge
-                                                key={course.offeringId}
-                                                variant="light"
-                                                color={course.problem ? "red" : "brand"}
-                                                radius="sm"
-                                                tt="none"
-                                                title={course.problem ?? undefined}
-                                            >
-                                                {code(course)}
-                                            </Badge>
-                                        ))}
-                                        {hidden.length > 0 && (
-                                            <Tooltip label={hidden.map(code).join(", ")}>
-                                                <Badge
-                                                    variant="light"
-                                                    color={
-                                                        hidden.some((course) => course.problem)
-                                                            ? "red"
-                                                            : "gray"
-                                                    }
-                                                    radius="sm"
-                                                >
-                                                    +{hidden.length}
-                                                </Badge>
-                                            </Tooltip>
-                                        )}
-                                    </Group>
-                                );
-                            },
-                        },
-                        {
-                            key: "credit",
-                            header: "Credit hours",
-                            render: (template) => {
-                                const details = detailsById.get(template._id);
-                                if (!details) return "—";
-                                const required = requiredCreditHours(
-                                    details,
-                                    template.semester,
-                                    requirements,
-                                );
-                                const short = required !== null && details.creditHours < required;
+                                const problems = detailsById.get(template._id)?.problemCount ?? 0;
                                 return (
                                     <>
-                                        <Text fz="sm">{details.creditHours}</Text>
-                                        {short && (
-                                            <Text fz="xs" c="orange.9">
-                                                {required} needed
-                                            </Text>
-                                        )}
-                                    </>
-                                );
-                            },
-                        },
-                        {
-                            key: "students",
-                            header: "Students",
-                            render: (template) => {
-                                const seatsLeft = detailsById.get(template._id)?.seatsLeft;
-                                return (
-                                    <>
-                                        <Text fz="sm">{template.assignedStudentCount ?? 0}</Text>
-                                        {seatsLeft !== null && seatsLeft !== undefined && (
-                                            <Text fz="xs" c={seatsLeft > 0 ? "dimmed" : "orange.9"}>
-                                                {seatsLeft > 0
-                                                    ? `${plural(seatsLeft, "seat")} left`
-                                                    : "Full"}
+                                        <Text fz="sm" fw={600}>
+                                            {templateName(template)}
+                                        </Text>
+                                        <Text fz="xs" c="dimmed">
+                                            Semester {template.semester} ·{" "}
+                                            {termNameOf(template.term)}
+                                        </Text>
+                                        {problems > 0 && (
+                                            <Text fz="xs" c="red">
+                                                {plural(problems, "course")} can&apos;t be scheduled
                                             </Text>
                                         )}
                                     </>
@@ -511,14 +427,13 @@ export function ScheduleTemplatesPage() {
                 />
             )}
 
-            {(dialog?.kind === "create" || (dialog?.kind === "edit" && openTemplate)) && (
+            {dialog?.kind === "edit" && openTemplate && (
                 <TemplateEditorModal
-                    key={openTemplate?._id ?? "new"}
+                    key={openTemplate._id}
                     template={openTemplate}
                     terms={terms}
                     offerings={offerings}
                     offeringById={offeringById}
-                    requirements={requirements}
                     onClose={closeDialog}
                     onSaved={reload}
                 />

@@ -51,10 +51,9 @@ export function courseLabel(offering: CourseOfferingWithCourse): string {
     return `${offering.course?.courseCode ?? "Unknown course"} – ${offering.course?.courseName ?? ""}`;
 }
 
+/** A session as "Lecture Sat 08:15". */
 export function slotText(slot: CourseOfferingSlot): string {
-    return [slot.type, `${slot.day} ${slot.startTime}–${slot.endTime}`, slot.room]
-        .filter(Boolean)
-        .join(" · ");
+    return `${slot.type} ${slot.day.slice(0, 3)} ${slot.startTime}`;
 }
 
 function minutes(time: string): number {
@@ -62,15 +61,19 @@ function minutes(time: string): number {
     return hours * 60 + mins;
 }
 
+export function overlaps(a: CourseOfferingSlot, b: CourseOfferingSlot): boolean {
+    return (
+        a.day === b.day &&
+        minutes(a.startTime) < minutes(b.endTime) &&
+        minutes(a.endTime) > minutes(b.startTime)
+    );
+}
+
 function findConflicts(slots: readonly CourseOfferingSlot[]): Set<string> {
     const found = new Set<string>();
     slots.forEach((a, index) =>
         slots.slice(index + 1).forEach((b) => {
-            if (
-                a.day === b.day &&
-                minutes(a.startTime) < minutes(b.endTime) &&
-                minutes(a.endTime) > minutes(b.startTime)
-            ) {
+            if (overlaps(a, b)) {
                 found.add(a.id);
                 found.add(b.id);
             }
@@ -93,6 +96,7 @@ function toMeeting(offering: CourseOfferingWithCourse, slot: CourseOfferingSlot)
         startTime: slot.startTime,
         endTime: slot.endTime,
         location: slot.room,
+        instructor: offering.instructorName,
     };
 }
 

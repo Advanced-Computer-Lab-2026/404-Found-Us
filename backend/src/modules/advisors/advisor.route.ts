@@ -1,3 +1,4 @@
+import { refreshCompletedHours, refreshedCompletedHours } from "../records/completedHours.js";
 
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -653,7 +654,7 @@ if (!reasonText || reasonText.length > 1000) {
                 return;
             }
             if (reason === "CREDIT_HOUR_DEFERRAL") {
-             const completedHours = student.student?.completedHours ?? 0;
+            const completedHours = await refreshedCompletedHours(student._id);
 
             if (completedHours <= 157) {
                 res.status(400).json({
@@ -843,6 +844,7 @@ advisorRouter.get(
                     "student.studentId": 1,
                 });
 
+            const hours = await refreshCompletedHours(students.map((student) => student._id));
             const result = students
                 .filter((student) => student.student)
                 .map((student) => ({
@@ -851,7 +853,7 @@ advisorRouter.get(
                     major: student.student!.major,
                     currentSemester: student.student!.currentSemester,
                     gpa: student.student!.gpa ?? null,
-                    completedHours: student.student!.completedHours ?? null,
+                    completedHours: hours.get(student._id.toString()) ?? 0,
                 }));
 
             res.json(result);
@@ -992,7 +994,7 @@ advisorRouter.get<{ studentId: string }>(
                 major: student.student.major,
                 currentSemester: student.student.currentSemester,
                 gpa: student.student.gpa ?? null,
-                completedHours: student.student.completedHours ?? null,
+                completedHours: await refreshedCompletedHours(student._id),
                 assignedAdvisor: student.student.assignedAdvisorId,
                 completedCourses,
                 currentCourses,
@@ -1078,7 +1080,7 @@ async function loadTranscript(
         major: student.student.major,
         currentSemester: student.student.currentSemester,
         gpa: student.student.gpa ?? null,
-        completedHours: student.student.completedHours ?? null,
+        completedHours: await refreshedCompletedHours(student._id),
         assignedAdvisor: (student.student.assignedAdvisorId ??
             null) as unknown as TranscriptData["assignedAdvisor"],
         academicYears,

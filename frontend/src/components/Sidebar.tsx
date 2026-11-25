@@ -4,7 +4,6 @@ import { ActionIcon, Box, Flex, NavLink, Stack, Text, ThemeIcon, Tooltip } from 
 import {
     IconSchool,
     IconCalendar,
-    IconCalendarShare,
     IconChevronDown,
     IconFolder,
     IconInbox,
@@ -43,7 +42,6 @@ type NavEntry = NavItem | NavGroup;
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
     { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
@@ -51,8 +49,6 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
-    { label: "My courses", to: "/my-courses", icon: IconBook },
-    { label: "Google Calendar", to: "/calendar-integration", icon: IconCalendarShare },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
@@ -64,8 +60,6 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Transcript", to: "/transcript", icon: IconCertificate },
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
-    // Req 41-42: the advising student's slot-change requests
-    { label: "Slot-change requests", to: "/slot-change-requests", icon: IconArrowsLeftRight },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];

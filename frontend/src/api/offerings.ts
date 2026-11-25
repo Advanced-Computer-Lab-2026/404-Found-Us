@@ -52,6 +52,8 @@ export interface CourseOfferingCourse {
 
 export type CourseOfferingWithCourse = Omit<CourseOffering, "course"> & {
     course: CourseOfferingCourse;
+    /** Filled in by the schedule template pages; null when nobody is assigned. */
+    instructorName?: string | null;
 };
 
 interface GetOfferingsParams {

@@ -26,6 +26,8 @@ export interface ScheduleHistoryMeeting {
     startTime: string;
     endTime: string;
     location: string;
+    /** Not kept in past versions; the live schedule has it. */
+    instructor?: string | null;
 }
 
 export interface ScheduleHistoryVersion extends ScheduleHistoryEntry {

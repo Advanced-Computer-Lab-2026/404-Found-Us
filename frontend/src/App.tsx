@@ -98,6 +98,11 @@ const CourseCataloguePage = lazy(() =>
 const SwapRequestsPage = lazy(() =>
     import("./pages/SwapRequestsPage.tsx").then((module) => ({ default: module.SwapRequestsPage })),
 );
+const SwapComparisonPage = lazy(() =>
+    import("./pages/SwapComparisonPage.tsx").then((module) => ({
+        default: module.SwapComparisonPage,
+    })),
+);
 const ScheduleSwapHubPage = lazy(() =>
     import("./pages/ScheduleSwapHubPage.tsx").then((module) => ({
         default: module.ScheduleSwapHubPage,
@@ -125,6 +130,11 @@ const StudentDirectoryPage = lazy(() =>
 const StudentDetailsPage = lazy(() =>
     import("./pages/StudentDetailsPage.tsx").then((module) => ({
         default: module.StudentDetailsPage,
+    })),
+);
+const CreateScheduleTemplatePage = lazy(() =>
+    import("./pages/CreateScheduleTemplatePage.tsx").then((module) => ({
+        default: module.CreateScheduleTemplatePage,
     })),
 );
 const ScheduleTemplatesPage = lazy(() =>
@@ -237,6 +247,10 @@ export function App() {
                         <Route path="/academicterm" element={<TermManagementPage />} />
                         <Route path="/user-management" element={<UserManagement />} />
                         <Route path="/schedule-templates" element={<ScheduleTemplatesPage />} />
+                        <Route
+                            path="/schedule-templates/new"
+                            element={<CreateScheduleTemplatePage />}
+                        />
                         <Route path="/courses" element={<CourseCataloguePage />} />
                         <Route
                             path="/advising-students/:studentId"
@@ -309,6 +323,14 @@ export function App() {
                         <Route path="/swap-schedule" element={<ScheduleSwapHubPage />} />
                         <Route path="/available-swaps" element={<ScheduleSwapHubPage />} />
                         <Route path="/my-swap-requests" element={<ScheduleSwapHubPage />} />
+                        <Route
+                            path="/swap-schedule/compare/:id"
+                            element={<SwapComparisonPage of="group" />}
+                        />
+                        <Route
+                            path="/available-swaps/compare/:id"
+                            element={<SwapComparisonPage of="request" />}
+                        />
                         <Route path="/swap-requests" element={<SwapRequestsPage />} />
                         <Route path="/slot-change-requests" element={<SlotChangeRequestsPage />} />
                         <Route path="/slot-change-review" element={<SlotChangeReviewPage />} />

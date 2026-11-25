@@ -2299,6 +2299,9 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 return void res
                     .status(404)
                     .json({ error: "No published offering exists for this course and term" });
+            const instructor = await User.findById(offering.assignedInstructors?.[0])
+                .select("fullName")
+                .lean();
             res.json({
                 course: {
                     _id: course._id,
@@ -2309,6 +2312,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 },
                 offering: {
                     _id: offering._id,
+                    instructor: instructor?.fullName ?? null,
                     slots: getAllOfferingSessions(offering).map((slot) => ({
                         ...slot,
                         remainingCapacity: slot.maxCapacity - slot.assignedCount,

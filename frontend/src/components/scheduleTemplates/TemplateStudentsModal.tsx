@@ -2,15 +2,19 @@ import { useCallback, useEffect, useState } from "react";
 import {
     Alert,
     Badge,
+    Box,
     Button,
+    Checkbox,
     Group,
     Modal,
-    MultiSelect,
+    Paper,
     ScrollArea,
     SimpleGrid,
     Stack,
     Text,
+    TextInput,
 } from "@mantine/core";
+import { IconSearch } from "@tabler/icons-react";
 import {
     assignStudentToTemplate,
     getTemplateStudents,
@@ -25,8 +29,15 @@ import { ErrorState, LoadingState } from "../ui/PageStates.tsx";
 import { PersonCell } from "../ui/PersonCell.tsx";
 import { groupLabel, plural, templateName } from "./templateDetails.ts";
 
+/** How many students the quick selection adds at once. */
+const BATCH_SIZE = 20;
+
 function currentGroupText(group: NonNullable<TemplateStudent["currentGroup"]>): string {
     return [groupLabel(group.studyGroup), group.termName].filter(Boolean).join(", ");
+}
+
+function groupText(student: TemplateStudent): string {
+    return student.currentGroup ? currentGroupText(student.currentGroup) : "Not assigned";
 }
 
 /** Req 30: the students of a template, and assigning or reassigning more to it. */
@@ -45,7 +56,9 @@ export function TemplateStudentsModal({
     const [students, setStudents] = useState<TemplateStudent[] | null>(null);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [selectedIds, setSelectedIds] = useState<string[]>([]);
+    const [search, setSearch] = useState("");
     const [saving, setSaving] = useState(false);
+    const [progress, setProgress] = useState<{ done: number; total: number } | null>(null);
     const [assignError, setAssignError] = useState<string | null>(null);
 
     const load = useCallback(
@@ -73,6 +86,23 @@ export function TemplateStudentsModal({
     const moving = selected.filter((student) => student.currentGroup);
     const overfull = seatsLeft !== null && selected.length > seatsLeft;
 
+    const text = search.trim().toLowerCase();
+    const matching = candidates.filter((student) =>
+        [student.fullName, student.studentId, groupText(student)]
+            .join(" ")
+            .toLowerCase()
+            .includes(text),
+    );
+    /** Only students without a group: moving someone is always chosen by hand. */
+    const nextBatch = matching
+        .filter((student) => !student.currentGroup && !selectedIds.includes(student.studentId))
+        .slice(
+            0,
+            seatsLeft === null
+                ? BATCH_SIZE
+                : Math.min(BATCH_SIZE, Math.max(0, seatsLeft - selected.length)),
+        );
+
     function close() {
         if (!saving) onClose();
     }
@@ -83,7 +113,8 @@ export function TemplateStudentsModal({
         setAssignError(null);
         const messages: string[] = [];
         const failures: { studentId: string; text: string }[] = [];
-        for (const student of selected) {
+        for (const [index, student] of selected.entries()) {
+            setProgress({ done: index + 1, total: selected.length });
             try {
                 const result = await assignStudentToTemplate({
                     studentId: student.studentId,
@@ -111,6 +142,7 @@ export function TemplateStudentsModal({
         }
         setSelectedIds(failures.map((failure) => failure.studentId));
         await Promise.all([load(), onChanged()]);
+        setProgress(null);
         setSaving(false);
     }
 
@@ -156,30 +188,102 @@ export function TemplateStudentsModal({
                             )}
                         </Stack>
 
-                        <MultiSelect
-                            label="Assign or reassign students"
-                            description={`Normal Students in ${majorLabel(template.major)}, semester ${template.semester}`}
-                            placeholder={
-                                selectedIds.length > 0 ? undefined : "Search by name, ID or group"
-                            }
-                            data={candidates.map((student) => ({
-                                value: student.studentId,
-                                label: `${student.fullName} · ${student.studentId} · ${
-                                    student.currentGroup
-                                        ? currentGroupText(student.currentGroup)
-                                        : "not assigned"
-                                }`,
-                            }))}
-                            value={selectedIds}
-                            onChange={setSelectedIds}
-                            searchable
-                            clearable
-                            hidePickedOptions
-                            limit={50}
-                            nothingFoundMessage="No matching students"
-                            disabled={saving || candidates.length === 0}
-                            data-autofocus
-                        />
+                        <Stack gap={8}>
+                            <Group justify="space-between" gap={8}>
+                                <Box>
+                                    <Text fw={600} fz="sm">
+                                        Assign or reassign students
+                                        {selected.length > 0 && ` (${selected.length} selected)`}
+                                    </Text>
+                                    <Text fz="xs" c="dimmed">
+                                        Normal Students in {majorLabel(template.major)}, semester{" "}
+                                        {template.semester}
+                                    </Text>
+                                </Box>
+                                <Group gap={8}>
+                                    {selected.length > 0 && (
+                                        <Button
+                                            size="xs"
+                                            variant="subtle"
+                                            disabled={saving}
+                                            onClick={() => setSelectedIds([])}
+                                        >
+                                            Clear
+                                        </Button>
+                                    )}
+                                    {nextBatch.length > 0 && (
+                                        <Button
+                                            size="xs"
+                                            variant="light"
+                                            disabled={saving}
+                                            onClick={() =>
+                                                setSelectedIds((current) => [
+                                                    ...current,
+                                                    ...nextBatch.map(({ studentId }) => studentId),
+                                                ])
+                                            }
+                                        >
+                                            Select {nextBatch.length}
+                                            {selected.length > 0 ? " more" : ""} not assigned
+                                        </Button>
+                                    )}
+                                </Group>
+                            </Group>
+                            {candidates.length === 0 ? (
+                                <Text fz="sm" c="dimmed">
+                                    No other students can be assigned to this template.
+                                </Text>
+                            ) : (
+                                <>
+                                    <TextInput
+                                        aria-label="Search students"
+                                        placeholder="Search by name, ID or group"
+                                        leftSection={<IconSearch size={16} />}
+                                        value={search}
+                                        onChange={(event) => setSearch(event.currentTarget.value)}
+                                        data-autofocus
+                                    />
+                                    <Paper withBorder radius="md">
+                                        <ScrollArea.Autosize mah={260} type="auto">
+                                            <Stack gap={10} p={12}>
+                                                {matching.map((student) => (
+                                                    <Checkbox
+                                                        key={student.studentId}
+                                                        size="sm"
+                                                        label={student.fullName}
+                                                        description={`${student.studentId} · ${groupText(student)}`}
+                                                        disabled={saving}
+                                                        checked={selectedIds.includes(
+                                                            student.studentId,
+                                                        )}
+                                                        onChange={(event) => {
+                                                            const { checked } = event.currentTarget;
+                                                            setSelectedIds((current) =>
+                                                                checked
+                                                                    ? [
+                                                                          ...current,
+                                                                          student.studentId,
+                                                                      ]
+                                                                    : current.filter(
+                                                                          (id) =>
+                                                                              id !==
+                                                                              student.studentId,
+                                                                      ),
+                                                            );
+                                                        }}
+                                                    />
+                                                ))}
+                                                {matching.length === 0 && (
+                                                    <Text fz="sm" c="dimmed">
+                                                        No matching students
+                                                    </Text>
+                                                )}
+                                            </Stack>
+                                        </ScrollArea.Autosize>
+                                    </Paper>
+                                </>
+                            )}
+                        </Stack>
 
                         {moving.length > 0 && (
                             <Alert
@@ -218,13 +322,14 @@ export function TemplateStudentsModal({
                         Close
                     </Button>
                     <Button
-                        loading={saving}
-                        disabled={selected.length === 0}
+                        disabled={saving || selected.length === 0}
                         onClick={() => void assign()}
                     >
-                        {selected.length > 1
-                            ? `Assign ${selected.length} students`
-                            : "Assign student"}
+                        {progress
+                            ? `Assigning ${progress.done} of ${progress.total}…`
+                            : selected.length > 1
+                              ? `Assign ${selected.length} students`
+                              : "Assign student"}
                     </Button>
                 </Group>
             </Stack>
