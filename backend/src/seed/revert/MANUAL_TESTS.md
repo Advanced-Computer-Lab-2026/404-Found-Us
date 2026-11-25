@@ -70,6 +70,23 @@ any term. Deletes that student's exit-exam requests, graduation plans and notifi
    shows Approved and the note.
 6. Run the revert again to repeat.
 
+## Req 118: probation warning email
+
+- [x] Tested (warning email received; no second email on restart)
+
+Revert: `npm run revert -- 118` (clears the "already warned" mark on every Advising Student;
+the seed puts `advising3@student.guc.edu.eg` on probation for two consecutive semesters, so
+that student is warned again). Then **restart the backend**: the warning is only looked for
+at start-up.
+
+1. After the restart, that student's GUC address receives "Academic warning": two
+   consecutive probation semesters, possible termination if still on probation the
+   following semester, contact your advisor. (With `MAIL_TEST_TO` or `MAIL_TEST_DOMAIN`
+   set, the email is redirected to that test inbox.)
+2. Restart the backend again: no second email (it is sent once).
+3. A student with one probation semester (advising4, 7, 9), or two that are not back to
+   back, gets none.
+
 ## Req 119: Advisor notified of assignments and slot-change requests
 
 - [x] Tested (assignment, slot-change submit and withdraw notifications received)

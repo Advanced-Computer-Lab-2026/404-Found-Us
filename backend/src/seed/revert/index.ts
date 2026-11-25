@@ -2,6 +2,7 @@ import { connectDB, disconnectDB } from "../../config/db.js";
 import { revertReq95 } from "./req95.js";
 import { revertReq114 } from "./req114.js";
 import { revertReq115 } from "./req115.js";
+import { revertReq118 } from "./req118.js";
 import { revertReq119 } from "./req119.js";
 
 // Usage: npm run revert -- 95        one requirement
@@ -12,6 +13,7 @@ const REVERTS: Record<string, () => Promise<string[]>> = {
     "95": revertReq95,
     "114": revertReq114,
     "115": revertReq115,
+    "118": revertReq118,
     "119": revertReq119,
 };
 
