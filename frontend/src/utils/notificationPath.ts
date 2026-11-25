@@ -1,0 +1,53 @@
+export interface NotificationLink {
+    kind: string;
+    id: string;
+}
+
+const isStudent = (role: string) => role === "Normal Student" || role === "Advising Student";
+const isStaff = (role: string) => role === "Advisor" || role === "Coordinator";
+const isCoordinatorLike = (role: string) => role === "Coordinator" || role === "Administrator";
+
+/**
+ * The page a notification opens, or null when there is nowhere useful to go.
+ * The same event goes to different pages by role (a student's slot-change
+ * request is in their own list, an Advisor's is in the review queue). Only a
+ * few kinds have a page for one record; the rest open their list.
+ */
+export function notificationPath(
+    link: NotificationLink | undefined,
+    role: string | undefined,
+): string | null {
+    if (!link || !role) return null;
+    const id = encodeURIComponent(link.id);
+
+    switch (link.kind) {
+        case "advising-student":
+            return role === "Advisor" ? `/advising-students/${id}` : null;
+        case "slot-change-request":
+            if (role === "Advising Student") return "/slot-change-requests";
+            return isStaff(role) ? "/slot-change-review" : null;
+        case "schedule":
+        case "advising-deadline":
+            return isStudent(role) ? "/schedule" : null;
+        case "swap-request":
+            if (role === "Normal Student") return "/my-swap-requests";
+            return isStaff(role) ? "/swap-requests" : null;
+        case "extra-hours-request":
+            if (isStudent(role)) return "/wallet";
+            return isCoordinatorLike(role) ? "/extra-hours-requests" : null;
+        case "payment":
+            if (isStudent(role)) return "/wallet";
+            return isCoordinatorLike(role) ? "/financial-records" : null;
+        case "graduation-plan":
+            if (role === "Advising Student") return "/my-graduation-plan";
+            if (role === "Advisor") return "/graduation-plans";
+            return role === "Coordinator" ? `/graduation-plans/submitted/${id}` : null;
+        case "exit-exam-request":
+            if (role === "Advising Student") return "/my-exit-exam-requests";
+            return isStaff(role) ? `/exit-exam-requests/${id}` : null;
+        case "removal-request":
+            return role === "Coordinator" ? "/removal-requests" : null;
+        default:
+            return null;
+    }
+}
