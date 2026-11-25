@@ -11,7 +11,7 @@
     "start": "tsx --env-file-if-exists=.env src/index.ts",
     "seed": "tsx --env-file-if-exists=.env src/seed/seed.ts",
     "reset:payments": "tsx --env-file-if-exists=.env src/seed/resetExtraHoursPayments.ts",
-    "seed:requests": "tsx --env-file-if-exists=.env src/seed/seedManyRequests.ts",
+    "revert": "tsx --env-file-if-exists=.env src/seed/revert/index.ts",
     "seed:standings": "tsx --env-file-if-exists=.env src/seed/seedProbationStandings.ts",
     "test": "vitest run",
     "lint": "eslint .",
