@@ -169,14 +169,13 @@ export async function seedStandardSchedules(termId: Types.ObjectId): Promise<voi
     const offeringIdByCourse = new Map<string, Types.ObjectId>();
     for (const [courseCode, slots] of slotsByCourse) {
         const course = await upsertCourse(courseCode);
-        const entry = catalogue[courseCode];
-
         const offering = await CourseOffering.findOneAndUpdate(
             { course: course._id, term: termId },
             {
                 course: course._id,
                 term: termId,
-                assignedInstructors: entry ? [entry.lecturer, entry.assistant] : [],
+                // assignedInstructors holds User ids now; the catalogue only has names.
+                assignedInstructors: [],
                 eligibleGroups: groups.map((group) => group.studyGroup),
                 isPublished: true,
                 slots,
