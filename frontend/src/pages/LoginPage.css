@@ -104,7 +104,8 @@
 
 .login-shell {
     display: grid;
-    grid-template-columns: minmax(0, 1.5fr) minmax(370px, 0.75fr);
+    /* The board gives up a little width so the sign-in side has slightly more room. */
+    grid-template-columns: minmax(0, 1.4fr) minmax(390px, 0.85fr);
     /* As tall as its content; a short window scrolls the page rather than clipping the form. */
     overflow: hidden;
     border-radius: var(--radius);
@@ -404,7 +405,7 @@
 }
 .login-form {
     width: 100%;
-    max-width: 380px;
+    max-width: 400px;
     margin-inline: auto;
     margin-top: auto;
 }
@@ -428,6 +429,21 @@
     color: #666b74;
     font-size: 12.5px;
     text-align: center;
+}
+
+/* ---------- Forgot password: the same card as one narrow column ---------- */
+
+.login-frame--narrow {
+    width: min(520px, 100%);
+}
+.login-shell--single {
+    grid-template-columns: minmax(0, 1fr);
+}
+.login-shell--single .login-panel {
+    border-left: 0;
+}
+.login-shell--single .login-form {
+    margin-top: 0;
 }
 
 /* ---------- Narrow screens: board above the form ---------- */

@@ -14,7 +14,7 @@ import {
 import { IconCopy, IconAlertCircle, IconCheck, IconX } from "@tabler/icons-react";
 import { duplicateOfferings, type DuplicateOfferingsResponse } from "../../api/offerings";
 import { listTerms, type Term } from "../../api/terms";
-import { TERM_SEASONS, type TermSeason } from "@404-found-us/shared";
+import { type TermSeason } from "@404-found-us/shared";
 import { Paged } from "../ui/Paged.tsx";
 
 interface DuplicateOfferingsModalProps {
@@ -28,6 +28,8 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
     const [result, setResult] = useState<DuplicateOfferingsResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
 
+    // One "Source Term" pick; its year and season are what the API takes.
+    const [sourceTermId, setSourceTermId] = useState("");
     const [formData, setFormData] = useState({
         sourceAcademicYear: "",
         sourceSeason: "" as TermSeason,
@@ -66,12 +68,9 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
     const reset = () => {
         setResult(null);
         setError(null);
+        setSourceTermId("");
         setFormData({ sourceAcademicYear: "", sourceSeason: "" as TermSeason, targetTermId: "" });
     };
-
-    const years = Array.from(new Set(terms.map((term) => term.academicYear)))
-        .sort()
-        .reverse();
 
     const getZeroCopyReason = (duplicateResult: DuplicateOfferingsResponse) => {
         if (duplicateResult.sourceCount === 0) {
@@ -117,32 +116,33 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                         )}
 
                         <Select
-                            label="Source Academic Year"
-                            placeholder="Pick year"
-                            data={years}
-                            value={formData.sourceAcademicYear}
-                            onChange={(value) =>
-                                setFormData({ ...formData, sourceAcademicYear: value || "" })
-                            }
-                        />
-
-                        <Select
-                            label="Source Season"
-                            placeholder="Pick season"
-                            data={TERM_SEASONS.map((season) => ({ value: season, label: season }))}
-                            value={formData.sourceSeason}
-                            onChange={(value) =>
-                                setFormData({ ...formData, sourceSeason: value as TermSeason })
-                            }
+                            label="Source Term"
+                            placeholder="Pick source term"
+                            data={terms.map((t) => ({ value: t._id, label: t.name }))}
+                            value={sourceTermId || null}
+                            onChange={(value) => {
+                                const term = terms.find((t) => t._id === value);
+                                setSourceTermId(value || "");
+                                setFormData({
+                                    ...formData,
+                                    sourceAcademicYear: term?.academicYear ?? "",
+                                    sourceSeason: (term?.season ?? "") as TermSeason,
+                                    // A term cannot be copied into itself.
+                                    targetTermId:
+                                        formData.targetTermId === value ? "" : formData.targetTermId,
+                                });
+                            }}
                         />
 
                         <Select
                             label="Target Term"
                             placeholder="Pick target term"
-                            data={terms.map((t) => ({
-                                value: t._id,
-                                label: t.name,
-                            }))}
+                            data={terms
+                                .filter((t) => t._id !== sourceTermId)
+                                .map((t) => ({
+                                    value: t._id,
+                                    label: t.name,
+                                }))}
                             value={formData.targetTermId}
                             onChange={(val) =>
                                 setFormData({ ...formData, targetTermId: val || "" })

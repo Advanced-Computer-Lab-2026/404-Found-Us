@@ -52,13 +52,24 @@ function readPlacements(body: unknown): Placements | null {
     return placements;
 }
 
-/** Remaining courses missing from the placements count as unassigned. */
+/**
+ * Remaining courses missing from the placements count as unassigned, except
+ * regular courses (Req 103): they go back to their own semester's term, so a
+ * draft saved before they could move, or a request that leaves one out or
+ * unassigns it, keeps every regular course in the plan.
+ */
 function withEveryRemainingCourse(context: PlanningContext, placements: Placements): Placements {
     const complete: Placements = new Map(
-        context.input.remaining.map((course) => [course.courseCode, null]),
+        context.input.remaining.map((course) => [course.courseCode, course.defaultTermKey ?? null]),
     );
-    for (const [code, key] of placements) complete.set(code, key);
+    for (const [code, key] of placements) {
+        complete.set(code, key ?? defaultTermOf(context, code));
+    }
     return complete;
+}
+
+function defaultTermOf(context: PlanningContext, code: string): string | null {
+    return context.input.remaining.find((course) => course.courseCode === code)?.defaultTermKey ?? null;
 }
 
 function savedPlacements(plan: GraduationPlanDocument): Placements {
@@ -84,7 +95,9 @@ function draftPlacements(
             "This draft was made for earlier terms. Courses in terms that have passed are now unassigned.",
         );
         for (const [code, key] of placements) {
-            if (key !== null && !currentKeys.includes(key)) placements.set(code, null);
+            if (key !== null && !currentKeys.includes(key)) {
+                placements.set(code, defaultTermOf(context, code));
+            }
         }
     }
     return { placements, notes };

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
     evaluatePlan,
+    fitsAfterMovingRegular,
     graduationPlanningSlots,
     proposePlacements,
     type PlanCourse,
@@ -418,5 +419,115 @@ describe("regular semester courses", () => {
         expect(evaluatePlan(shell, new Map()).violations.map((v) => v.message)).toEqual([
             "REG 901 needs GAP 1, which the student has not passed.",
         ]);
+    });
+});
+
+describe("regular courses move between terms (Req 103)", () => {
+    const terms = [WINTER, SPRING, SUMMER];
+    // A regular semester-9 course: it starts in Winter, its own semester.
+    const regular = (courseCode: string, overrides: Partial<PlanCourse> = {}) =>
+        course(courseCode, { defaultTermKey: WINTER.key, regularSemester: 9, ...overrides });
+    const messages = (result: ReturnType<typeof evaluatePlan>) =>
+        result.violations.map((violation) => violation.message);
+
+    it("starts a regular course in its own term and lets the advisor move it", () => {
+        const r1 = regular("R1", { offeringSeason: "Spring" });
+        const planning = input([r1], { terms });
+
+        expect(proposePlacements(planning).get("R1")).toBe(WINTER.key);
+
+        const moved = evaluatePlan(planning, new Map([["R1", SPRING.key]]));
+        expect(moved.violations).toEqual([]);
+        const spring = moved.terms.find((term) => term.key === SPRING.key)!;
+        // Still marked as a regular course after the move.
+        expect(spring.courses.map((c) => [c.courseCode, c.fixed])).toEqual([["R1", true]]);
+        expect(spring.courses[0]!.placeableIn).toContain(SPRING.key);
+        // The summary keeps counting only the courses to place.
+        expect(moved.summary.remainingCourses).toBe(0);
+    });
+
+    it("keeps a regular course valid in its own term even where it is not offered", () => {
+        const r1 = regular("R1", { offeringSeason: "Spring" });
+        const result = evaluatePlan(input([r1], { terms }), new Map([["R1", WINTER.key]]));
+        expect(result.violations).toEqual([]);
+    });
+
+    it("rejects moving a regular course into a term that does not offer it", () => {
+        const noOfferings = { ...SUMMER, offeredCodes: new Set(["OTHER"]) };
+        const r1 = regular("R1", { offeringSeason: "Spring" });
+        const result = evaluatePlan(
+            input([r1], { terms: [WINTER, SPRING, noOfferings] }),
+            new Map([["R1", noOfferings.key]]),
+        );
+        expect(messages(result)).toEqual([`R1 is not offered in ${noOfferings.key}.`]);
+    });
+
+    it("rejects a move that breaks prerequisite order", () => {
+        // B (Spring) needs A; moving A to Summer puts it after B.
+        const a = regular("A", { offeringSeason: "Winter" });
+        const b = regular("B", {
+            offeringSeason: "Spring",
+            defaultTermKey: SPRING.key,
+            regularSemester: 10,
+            prerequisites: ["A"],
+        });
+        const result = evaluatePlan(
+            input([a, b], { terms }),
+            new Map([
+                ["A", SUMMER.key],
+                ["B", SPRING.key],
+            ]),
+        );
+        expect(messages(result)).toEqual(["B needs A in an earlier term."]);
+        // Spring is no longer a valid drop target for B while A is in Summer.
+        const placedB = result.terms.flatMap((term) => term.courses).find((c) => c.courseCode === "B")!;
+        expect(placedB.placeableIn).not.toContain(SPRING.key);
+    });
+
+    it("rejects a move that goes over the credit-hour limit", () => {
+        const winterLoad = ["R1", "R2", "R3"].map((code) => regular(code));
+        const r4 = regular("R4", { defaultTermKey: SPRING.key, regularSemester: 10 });
+        const result = evaluatePlan(
+            input([...winterLoad, r4], { terms }),
+            new Map([
+                ["R1", WINTER.key],
+                ["R2", WINTER.key],
+                ["R3", WINTER.key],
+                ["R4", WINTER.key],
+            ]),
+        );
+        expect(messages(result)).toEqual([
+            `${WINTER.key} has 16 credit hours, over its 12-hour limit.`,
+        ]);
+    });
+
+    it("never leaves a regular course out of the plan", () => {
+        const r1 = regular("R1");
+        const result = evaluatePlan(input([r1], { terms }), new Map([["R1", null]]));
+        expect(messages(result)).toEqual([
+            "R1 is a regular course and must stay in one of the terms.",
+        ]);
+        expect(result.complete).toBe(false);
+    });
+});
+
+describe("exit-exam room check with movable regular courses (Req 108)", () => {
+    // Summer offers nothing, so the failed Winter course can only go in Winter.
+    const closedSummer = { ...SUMMER, offeredCodes: new Set(["OTHER"]) };
+    const terms = [WINTER, SPRING, closedSummer];
+    const failed = course("F", { failed: true, offeringSeason: "Winter" });
+
+    it("finds room when the full term's regular courses can move to another term", () => {
+        const winterLoad = ["R1", "R2", "R3"].map((code) =>
+            course(code, { defaultTermKey: WINTER.key, regularSemester: 9, offeringSeason: "Spring" }),
+        );
+        expect(fitsAfterMovingRegular(input([failed, ...winterLoad], { terms }), failed)).toBe(true);
+    });
+
+    it("finds no room when those regular courses have nowhere else to go", () => {
+        const winterLoad = ["R1", "R2", "R3"].map((code) =>
+            course(code, { defaultTermKey: WINTER.key, regularSemester: 9, offeringSeason: "Winter" }),
+        );
+        expect(fitsAfterMovingRegular(input([failed, ...winterLoad], { terms }), failed)).toBe(false);
     });
 });

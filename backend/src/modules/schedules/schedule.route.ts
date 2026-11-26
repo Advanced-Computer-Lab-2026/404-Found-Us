@@ -56,6 +56,7 @@ import {
     type StudentScheduleDocument,
 } from "./StudentSchedule.js";
 import { releaseAdvisingScheduleForReview } from "../advising_schedule/advisingSchedule.route.js";
+import { DUMMY_BACHELOR_PROJECT } from "../advising_schedule/bachelorRules.js";
 
 export const scheduleRouter = Router();
 
@@ -84,7 +85,14 @@ async function presentSchedule(
     },
     viewerRole: UserRole,
 ) {
-    const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
+    // const projects = await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours");
+    const projects = [
+        ...(await Course.find({courseCode:{$in:schedule.registeredCourses.map(c=>c.courseCode)},courseType:"project",courseName:/bachelor/i}).select("courseCode courseName creditHours")),
+        // The dummy bachelor project (Req 60) has no Course document.
+        ...schedule.registeredCourses
+            .filter((c) => c.courseCode === DUMMY_BACHELOR_PROJECT.courseCode)
+            .map((c) => ({ _id: DUMMY_BACHELOR_PROJECT.course, courseCode: c.courseCode, courseName: c.courseName, creditHours: c.creditHours })),
+    ];
     const projectCodes=new Set(projects.map(c=>c.courseCode));
     const projectOfferings=projects.length?await CourseOffering.find({term:String(term._id),course:{$in:projects.map(c=>c._id)}}).populate<{assignedInstructors:{fullName:string;email:string}[]}>("assignedInstructors","fullName email"):[];
     const taughtMeetings=schedule.toObject().meetings.map((meeting,sourceIndex)=>({...meeting,sourceIndex})).filter(meeting=>!projectCodes.has(meeting.courseCode));

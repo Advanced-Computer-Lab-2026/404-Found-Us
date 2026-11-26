@@ -12,8 +12,14 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconChevronLeft } from "@tabler/icons-react";
-import { AuthLayout } from "../components/AuthLayout.tsx";
+import {
+    IconAlertCircle,
+    IconArrowRight,
+    IconChevronLeft,
+    IconLock,
+    IconMail,
+} from "@tabler/icons-react";
+import "./LoginPage.css";
 import { PASSWORD_REQUIREMENTS, passwordSchema } from "@404-found-us/shared";
 import { PasswordStrengthMeter } from "../components/PasswordStrengthMeter.tsx";
 import { requestPasswordReset, verifyPasswordReset } from "../api/auth.ts";
@@ -103,142 +109,173 @@ export function ForgotPasswordPage() {
     const verifyDisabled =
         otp.length !== 6 || !passwordSchema.safeParse(newPassword).success || passwordsMismatch;
 
+    // The sign-in page's card, background and type, as one narrow column.
     return (
-        <AuthLayout>
-            <Box component="form" onSubmit={step === "request" ? handleRequest : handleVerify}>
-                <Stack gap={20}>
-                    <Anchor component={Link} to="/login" fz="sm" fw={500} c="brand.7">
-                        <Group gap={6} wrap="nowrap">
-                            <IconChevronLeft size={16} />
-                            Back to sign in
-                        </Group>
-                    </Anchor>
+        <Box component="main" className="login-page">
+            <div className="login-frame login-frame--narrow">
+                <div className="login-shell login-shell--single">
+                    <section className="login-panel" aria-labelledby="forgot-heading">
+                        <Box
+                            component="form"
+                            className="login-form"
+                            onSubmit={step === "request" ? handleRequest : handleVerify}
+                        >
+                            <Stack gap={24}>
+                                <Anchor component={Link} to="/login" className="login-forgot">
+                                    <Group gap={4} wrap="nowrap">
+                                        <IconChevronLeft size={16} />
+                                        Back to sign in
+                                    </Group>
+                                </Anchor>
 
-                    <Stack gap={6}>
-                        <Text fz="xxs" fw={600} c="brand.7" tt="uppercase" lts={0.66}>
-                            {step === "request" ? "Step 1 of 2" : "Step 2 of 2"}
-                        </Text>
-                        <Text component="h1" fz="xxl" fw={700} lh={1.2} m={0}>
-                            {step === "request" ? "Forgot your password?" : "Reset your password"}
-                        </Text>
-                        <Text fz="sm" c="gray.7" lh={1.45}>
-                            {step === "request"
-                                ? "Enter your GUC email and we'll send you a 6-digit code."
-                                : `We sent a 6-digit code to ${email}. It expires in 10 minutes.`}
-                        </Text>
-                    </Stack>
-
-                    {error && (
-                        <Alert color="red" role="alert">
-                            {error}
-                        </Alert>
-                    )}
-
-                    {step === "request" ? (
-                        <>
-                            <TextInput
-                                label="GUC email"
-                                type="email"
-                                placeholder="you@student.guc.edu.eg"
-                                value={email}
-                                onChange={(e) => setEmail(e.currentTarget.value)}
-                                size="md"
-                                required
-                                withAsterisk={false}
-                            />
-                            <Button
-                                type="submit"
-                                size="md"
-                                fullWidth
-                                color="brand.6"
-                                loading={isSubmitting}
-                            >
-                                Send code
-                            </Button>
-                        </>
-                    ) : (
-                        <>
-                            <Stack gap={8}>
-                                <Text fz="xs" fw={500}>
-                                    One-time code
-                                </Text>
-                                <PinInput
-                                    length={6}
-                                    type="number"
-                                    oneTimeCode
-                                    autoFocus
-                                    value={otp}
-                                    onChange={setOtp}
-                                    gap={8}
-                                    styles={{
-                                        root: { width: "100%" },
-                                        pinInput: { flex: 1, minWidth: 0, height: 52 },
-                                        input: {
-                                            width: "100%",
-                                            height: 52,
-                                            fontSize: 20,
-                                            fontWeight: 600,
-                                            borderRadius: "var(--mantine-radius-md)",
-                                        },
-                                    }}
-                                />
-                                <Text fz="xs" lh={1.35}>
-                                    <Text component="span" c="dimmed" inherit>
-                                        Didn&rsquo;t get it?{" "}
+                                <Stack gap={10}>
+                                    <h1 id="forgot-heading" className="login-title">
+                                        {step === "request"
+                                            ? "Forgot your password?"
+                                            : "Reset your password"}
+                                    </h1>
+                                    <Text fz="sm" c="gray.7" lh={1.45} ta="center">
+                                        {step === "request"
+                                            ? "Enter your GUC email and we'll send you a 6-digit code."
+                                            : `We sent a 6-digit code to ${email}. It expires in 10 minutes.`}
                                     </Text>
-                                    {resendIn > 0 ? (
-                                        <Text component="span" c="brand.7" inherit>
-                                            Resend in {formatCountdown(resendIn)}
-                                        </Text>
-                                    ) : (
-                                        <Anchor
-                                            component="button"
-                                            type="button"
-                                            fz="xs"
-                                            onClick={handleResend}
+                                </Stack>
+
+                                {error && (
+                                    <Alert
+                                        color="red"
+                                        icon={<IconAlertCircle size={18} />}
+                                        role="alert"
+                                    >
+                                        {error}
+                                    </Alert>
+                                )}
+
+                                {step === "request" ? (
+                                    <>
+                                        <TextInput
+                                            label="GUC email"
+                                            type="email"
+                                            placeholder="you@student.guc.edu.eg"
+                                            value={email}
+                                            onChange={(e) => setEmail(e.currentTarget.value)}
+                                            leftSection={<IconMail size={18} />}
+                                            autoComplete="username"
+                                            size="md"
+                                            required
+                                            withAsterisk={false}
+                                        />
+                                        <Button
+                                            type="submit"
+                                            fullWidth
+                                            h={46}
+                                            color="brand.8"
+                                            loading={isSubmitting}
+                                            rightSection={<IconArrowRight size={18} />}
                                         >
-                                            Resend code
-                                        </Anchor>
-                                    )}
-                                </Text>
+                                            Send code
+                                        </Button>
+                                    </>
+                                ) : (
+                                    <>
+                                        <Stack gap={8}>
+                                            <Text fz="xs" fw={500}>
+                                                One-time code
+                                            </Text>
+                                            <PinInput
+                                                length={6}
+                                                type="number"
+                                                oneTimeCode
+                                                autoFocus
+                                                value={otp}
+                                                onChange={setOtp}
+                                                gap={8}
+                                                styles={{
+                                                    root: { width: "100%" },
+                                                    pinInput: { flex: 1, minWidth: 0, height: 52 },
+                                                    input: {
+                                                        width: "100%",
+                                                        height: 52,
+                                                        fontSize: 20,
+                                                        fontWeight: 600,
+                                                        borderRadius: "var(--mantine-radius-md)",
+                                                    },
+                                                }}
+                                            />
+                                            <Text fz="xs" lh={1.35}>
+                                                <Text component="span" c="dimmed" inherit>
+                                                    Didn&rsquo;t get it?{" "}
+                                                </Text>
+                                                {resendIn > 0 ? (
+                                                    <Text component="span" c="brand.7" inherit>
+                                                        Resend in {formatCountdown(resendIn)}
+                                                    </Text>
+                                                ) : (
+                                                    <Anchor
+                                                        component="button"
+                                                        type="button"
+                                                        fz="xs"
+                                                        onClick={handleResend}
+                                                    >
+                                                        Resend code
+                                                    </Anchor>
+                                                )}
+                                            </Text>
+                                        </Stack>
+
+                                        <PasswordInput
+                                            label="New password"
+                                            placeholder="New password"
+                                            description={PASSWORD_REQUIREMENTS}
+                                            value={newPassword}
+                                            onChange={(e) => setNewPassword(e.currentTarget.value)}
+                                            leftSection={<IconLock size={18} />}
+                                            autoComplete="new-password"
+                                            size="md"
+                                            required
+                                            withAsterisk={false}
+                                        />
+                                        <PasswordStrengthMeter password={newPassword} />
+                                        <PasswordInput
+                                            label="Confirm new password"
+                                            placeholder="Confirm new password"
+                                            value={confirmPassword}
+                                            onChange={(e) =>
+                                                setConfirmPassword(e.currentTarget.value)
+                                            }
+                                            error={
+                                                passwordsMismatch
+                                                    ? "Passwords do not match"
+                                                    : undefined
+                                            }
+                                            leftSection={<IconLock size={18} />}
+                                            autoComplete="new-password"
+                                            size="md"
+                                            required
+                                            withAsterisk={false}
+                                        />
+
+                                        <Button
+                                            type="submit"
+                                            fullWidth
+                                            h={46}
+                                            color="brand.8"
+                                            loading={isSubmitting}
+                                            disabled={verifyDisabled}
+                                            rightSection={<IconArrowRight size={18} />}
+                                        >
+                                            Reset password
+                                        </Button>
+                                    </>
+                                )}
                             </Stack>
-
-                            <PasswordInput
-                                label="New password"
-                                placeholder="New password"
-                                description={PASSWORD_REQUIREMENTS}
-                                value={newPassword}
-                                onChange={(e) => setNewPassword(e.currentTarget.value)}
-                                size="md"
-                                required
-                                withAsterisk={false}
-                            />
-                            <PasswordStrengthMeter password={newPassword} />
-                            <PasswordInput
-                                label="Confirm new password"
-                                placeholder="Confirm new password"
-                                value={confirmPassword}
-                                onChange={(e) => setConfirmPassword(e.currentTarget.value)}
-                                error={passwordsMismatch ? "Passwords do not match" : undefined}
-                                size="md"
-                                required
-                                withAsterisk={false}
-                            />
-
-                            <Button
-                                type="submit"
-                                fullWidth
-                                size="md"
-                                color="brand.6"
-                                loading={isSubmitting}
-                                disabled={verifyDisabled}
-                            >
-                                Reset password
-                            </Button>
-                        </>
-                    )}
-                </Stack>
-            </Box>
-        </AuthLayout>
+                        </Box>
+                        <Text className="login-copyright">
+                            © {new Date().getFullYear()} German University in Cairo
+                        </Text>
+                    </section>
+                </div>
+            </div>
+        </Box>
     );
 }
