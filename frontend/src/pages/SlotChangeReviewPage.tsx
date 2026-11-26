@@ -1,13 +1,17 @@
-import { useEffect, useState } from "react";
-import { Modal, Select, Stack, TextInput } from "@mantine/core";
+import { useEffect, useState, type ReactNode } from "react";
+import { useNavigate, useParams } from "react-router";
+import { Alert, Box, Group, Paper, Select, Stack, Text, TextInput } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeDecisionPanel } from "../components/SlotChangeDecisionPanel.tsx";
-import { SlotChangeFields } from "../components/SlotChangeFields.tsx";
+import { HistoryTimetable } from "../components/schedule/HistoryTimetable.tsx";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
+import { getStudentSchedule, type ScheduleMeeting } from "../api/schedules.ts";
 import {
+    formatSlot,
     getSlotChangeRequest,
     getSlotChangeRequests,
     type SlotChangeFilters,
+    type SlotOption,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -18,9 +22,12 @@ import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
-import { formatDate } from "../utils/format.ts";
+import { formatDate, formatDateTime } from "../utils/format.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { showSuccess } from "../utils/feedback.ts";
+// The timetable's own styles, and this page's request window.
+import "./scheduleHistory.css";
+import "./slotChangeReview.css";
 
 const STATUS_OPTIONS = [
     { value: "pending", label: "Pending" },
@@ -29,20 +36,51 @@ const STATUS_OPTIONS = [
     { value: "withdrawn", label: "Withdrawn" },
 ];
 
-// Req 46: one request opened from the results.
-function SlotChangeDetails({
-    id,
-    onClose,
-    onDecided,
-}: {
-    id: string;
-    onClose: () => void;
-    onDecided: () => void;
-}) {
+// Labelled detail, styled like Schedule history's left column.
+function Field({ label, children }: { label: string; children: ReactNode }) {
+    return (
+        <Box miw={0}>
+            <Text fz="xxs" fw={600} c="gray.7" tt="uppercase" lts={0.5} mb={3}>
+                {label}
+            </Text>
+            {children}
+        </Box>
+    );
+}
+
+/** The picked alternative as a meeting, so the timetable can draw it hatched. */
+function toPreviewMeeting(request: StaffSlotChangeRequest, slot: SlotOption): ScheduleMeeting {
+    return {
+        courseCode: request.courseCode,
+        courseName: request.courseName,
+        sessionType: request.sessionType,
+        // Offerings name groups like "T4"; the timetable wants the number.
+        groupNumber:
+            slot.tutorialNumber ??
+            slot.lectureGroupNumber ??
+            (Number(/\d+$/.exec(slot.groupNumber)?.[0]) || 1),
+        day: slot.day,
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        location: slot.location,
+    };
+}
+
+// Req 46-48: one request on its own page (/slot-change-review/:id), with the student's
+// week beside its details and the decision. The class the student wants to leave is
+// outlined; the alternative picked is hatched.
+export function SlotChangeRequestPage() {
+    const { id = "" } = useParams<{ id: string }>();
+    const { user } = useAuth();
+    const allowed = user?.role === "Coordinator" || user?.role === "Advisor";
     const [request, setRequest] = useState<StaffSlotChangeRequest | null>(null);
     const [error, setError] = useState<string | null>(null);
+    const [meetings, setMeetings] = useState<ScheduleMeeting[] | null>(null);
+    const [scheduleError, setScheduleError] = useState<string | null>(null);
+    const [picked, setPicked] = useState<SlotOption | null>(null);
 
     useEffect(() => {
+        if (!allowed) return;
         let cancelled = false;
         getSlotChangeRequest(id)
             .then((result) => {
@@ -54,33 +92,170 @@ function SlotChangeDetails({
         return () => {
             cancelled = true;
         };
-    }, [id]);
+    }, [allowed, id]);
+
+    // The student's schedule this term. It is reloaded after a decision, which moves the class.
+    const studentId = request?.student?.studentId ?? null;
+    const status = request?.status;
+    useEffect(() => {
+        if (!studentId) return;
+        let cancelled = false;
+        getStudentSchedule(studentId)
+            .then((schedule) => {
+                if (!cancelled) setMeetings(schedule.meetings);
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setScheduleError(errorMessage(err));
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [studentId, status]);
+
+    const scheduleMessage =
+        request && !studentId
+            ? "This request has no student ID, so the schedule cannot be shown."
+            : scheduleError;
+
+    if (!allowed) {
+        return <NoAccess text="Only advisors and coordinators can view slot-change requests." />;
+    }
 
     return (
-        <Modal opened onClose={onClose} title="Slot-change request" size="lg">
+        <Stack gap={24} style={{ flex: 1 }}>
+            <AppHeader
+                title="Slot-change request"
+                subtitle=""
+                pageName={
+                    request?.student
+                        ? `${request.student.fullName}'s slot change`
+                        : "Slot-change request"
+                }
+            />
             {error && <ErrorState message={error} />}
             {!request && !error && <LoadingState variant="list" rows={3} />}
             {request && (
-                <Stack gap={12}>
-                    <SlotChangeFields request={request} staff />
-                    {request.status === "pending" && (
-                        <SlotChangeDecisionPanel
-                            request={request}
-                            onDecided={(decided) => {
-                                setRequest(decided);
-                                onDecided();
-                                showSuccess(
-                                    decided.status === "approved"
-                                        ? "Slot change approved"
-                                        : "Slot change rejected",
-                                    "The student can see your decision.",
-                                );
-                            }}
-                        />
-                    )}
-                </Stack>
+                <Paper withBorder p="lg" className="slot-change-review">
+                    <div className="slot-change-review-layout">
+                        <Stack gap={12} className="slot-change-review-info">
+                            <Field label="Student">
+                                <Text fz="sm" fw={600}>
+                                    {request.student?.fullName ?? "Student"}
+                                </Text>
+                                <Text fz="xs" c="gray.7">
+                                    {request.student?.studentId ?? request.student?.email}
+                                </Text>
+                            </Field>
+                            <Field label="Status">
+                                <StatusBadge status={request.status} w="fit-content" />
+                            </Field>
+                            <Field label="Course">
+                                <Text fz="sm">
+                                    {request.courseCode} {request.courseName}
+                                </Text>
+                                <Text fz="xs" c="gray.7">
+                                    {request.sessionType}
+                                </Text>
+                            </Field>
+                            <Field label="Current slot">
+                                <Text fz="sm">{formatSlot(request.currentSlot)}</Text>
+                            </Field>
+                            <Field label="Advisor">
+                                <Text fz="sm">{request.advisor?.fullName ?? "Not assigned"}</Text>
+                            </Field>
+                            <Field label="Student note">
+                                <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
+                                    {request.note ?? "None"}
+                                </Text>
+                            </Field>
+                            <Field label="Submitted">
+                                <Text fz="sm">{formatDateTime(request.createdAt)}</Text>
+                            </Field>
+                            {request.withdrawnAt && (
+                                <Field label="Withdrawn">
+                                    <Text fz="sm">{formatDateTime(request.withdrawnAt)}</Text>
+                                </Field>
+                            )}
+                            {request.response && (
+                                <Field label="Response">
+                                    {request.response.message && (
+                                        <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
+                                            {request.response.message}
+                                        </Text>
+                                    )}
+                                    {request.response.replacementSlot && (
+                                        <Text fz="xs" c="gray.7">
+                                            Replacement:{" "}
+                                            {formatSlot(request.response.replacementSlot)}
+                                        </Text>
+                                    )}
+                                </Field>
+                            )}
+                        </Stack>
+
+                        <Box miw={0}>
+                            <Text fz="sm" fw={600} mb={10}>
+                                Schedule this term
+                            </Text>
+                            {scheduleMessage ? (
+                                <Alert color="orange">{scheduleMessage}</Alert>
+                            ) : !meetings ? (
+                                <LoadingState variant="schedule" />
+                            ) : (
+                                <>
+                                    <HistoryTimetable
+                                        meetings={meetings}
+                                        highlight={{
+                                            courseCode: request.courseCode,
+                                            sessionType: request.sessionType,
+                                            day: request.currentSlot.day,
+                                            startTime: request.currentSlot.startTime,
+                                        }}
+                                        preview={
+                                            picked ? toPreviewMeeting(request, picked) : undefined
+                                        }
+                                    />
+                                    <Group gap={16} mt={8}>
+                                        <Group gap={6}>
+                                            <Box className="slot-change-legend is-highlight" />
+                                            <Text fz="xs">Moving from</Text>
+                                        </Group>
+                                        <Group gap={6}>
+                                            <Box className="slot-change-legend is-preview" />
+                                            <Text fz="xs">Moving to (the picked slot)</Text>
+                                        </Group>
+                                    </Group>
+                                </>
+                            )}
+                        </Box>
+
+                        <Box className="slot-change-review-decide">
+                            {request.status === "pending" ? (
+                                <SlotChangeDecisionPanel
+                                    request={request}
+                                    onSelect={setPicked}
+                                    onDecided={(decided) => {
+                                        setRequest(decided);
+                                        setPicked(null);
+                                        showSuccess(
+                                            decided.status === "approved"
+                                                ? "Slot change approved"
+                                                : "Slot change rejected",
+                                            "The student can see your decision.",
+                                        );
+                                    }}
+                                />
+                            ) : (
+                                <Text fz="sm" c="gray.7">
+                                    This request is {request.status}, so there is nothing to
+                                    decide.
+                                </Text>
+                            )}
+                        </Box>
+                    </div>
+                </Paper>
             )}
-        </Modal>
+        </Stack>
     );
 }
 
@@ -106,7 +281,7 @@ export function SlotChangeReviewPage() {
         { enabled: allowed },
     );
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
-    const [openId, setOpenId] = useState<string | null>(null);
+    const navigate = useNavigate();
 
     useEffect(() => {
         if (!isCoordinator) return;
@@ -190,7 +365,7 @@ export function SlotChangeReviewPage() {
                 noun="request"
                 pageSize={10}
                 resetKey={appliedKey}
-                onRowClick={(request) => setOpenId(request.id)}
+                onRowClick={(request) => void navigate(`/slot-change-review/${request.id}`)}
                 rowLabel={(request) =>
                     `Open ${request.student?.fullName ?? "student"}'s request for ${request.courseCode}`
                 }
@@ -245,10 +420,6 @@ export function SlotChangeReviewPage() {
                     },
                 ]}
             />
-
-            {openId && (
-                <SlotChangeDetails id={openId} onClose={() => setOpenId(null)} onDecided={reload} />
-            )}
         </Stack>
     );
 }

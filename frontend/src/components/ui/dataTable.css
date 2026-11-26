@@ -5,3 +5,28 @@
     outline: 2px solid var(--mantine-color-brand-6);
     outline-offset: -2px;
 }
+
+/* A sortable column title: same text as the others, with a sort arrow. */
+.data-table-sort {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font: inherit;
+    color: inherit;
+    text-transform: inherit;
+    letter-spacing: inherit;
+    white-space: nowrap;
+}
+.data-table-sort svg {
+    color: var(--mantine-color-gray-5);
+    flex-shrink: 0;
+}
+.data-table-sort[data-active] svg,
+.data-table-sort:hover svg {
+    color: currentColor;
+}
+.data-table-sort:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+    border-radius: 4px;
+}

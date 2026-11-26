@@ -27,7 +27,6 @@ import {
     IconLock,
     IconX,
     IconArrowRight,
-    IconCheck,
     IconAlertTriangle,
 } from "@tabler/icons-react";
 
@@ -46,6 +45,7 @@ import {
     saveDraftCourses,
 } from "../../api/advisingSchedules.ts";
 import { MandatoryCoursesCard } from "../../components/MandatoryCoursesCard.tsx";
+import { CourseAddAction } from "../../components/CourseAddAction.tsx";
 import { BachelorProjectCard } from "../../components/BachelorProjectCard.tsx";
 import { BachelorAccompanyingCourses } from "../../components/BachelorAccompanyingCourses.tsx";
 import { WithdrawExtraHoursButton } from "../../components/WithdrawExtraHoursButton.tsx";
@@ -780,7 +780,7 @@ export function AdvisingCourseSelectionPage({
                         onChange={(event) => setAdditionalSearch(event.currentTarget.value)}
                     />
                     <div
-                        className="course-list"
+                        className="course-list additional-courses-list"
                         role="region"
                         aria-label="Available additional courses"
                         tabIndex={0}
@@ -790,7 +790,7 @@ export function AdvisingCourseSelectionPage({
                                 <Table.Tr>
                                     <Table.Th>Course</Table.Th>
                                     <Table.Th>Credit hours</Table.Th>
-                                    <Table.Th>Action</Table.Th>
+                                    <Table.Th ta="center">Action</Table.Th>
                                 </Table.Tr>
                             </Table.Thead>
                             <Table.Tbody>
@@ -830,8 +830,8 @@ export function AdvisingCourseSelectionPage({
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
-                                                <Text size="sm" fw={600}>
-                                                    {course.creditHours}
+                                                <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
+                                                    {course.creditHours} hrs
                                                 </Text>
                                             </Table.Td>
                                             <Table.Td>
@@ -852,56 +852,31 @@ export function AdvisingCourseSelectionPage({
                                                         disabled={!reason}
                                                         withArrow
                                                     >
-                                                        <span style={{ display: "inline-block" }}>
-                                                            <Button
-                                                                variant="light"
-                                                                size="compact-sm"
-                                                                miw={88}
-                                                                leftSection={
-                                                                    course.isAdded ? (
-                                                                        <IconCheck size={13} />
-                                                                    ) : undefined
-                                                                }
-                                                                loading={
-                                                                    !course.isAdded &&
-                                                                    addingCourseId === course._id
-                                                                }
-                                                                disabled={
-                                                                    course.isAdded ||
-                                                                    reason !== null ||
-                                                                    busy
-                                                                }
-                                                                styles={{
-                                                                    root: course.isAdded
-                                                                        ? {
-                                                                              backgroundColor:
-                                                                                  "#eaf2ff",
-                                                                              color: "#416ba5",
-                                                                              opacity: 1,
-                                                                          }
-                                                                        : undefined,
-                                                                }}
-                                                                onClick={() => {
-                                                                    if (requestExtra)
-                                                                        navigate(
-                                                                            extraHoursPath(
-                                                                                course._id,
-                                                                            ),
-                                                                        );
-                                                                    else
-                                                                        void handleAddCourse(
-                                                                            course._id,
-                                                                            "additional",
-                                                                        );
-                                                                }}
-                                                            >
-                                                                {course.isAdded
-                                                                    ? "Added"
-                                                                    : requestExtra
-                                                                      ? "Request extra hours"
-                                                                      : "Add"}
-                                                            </Button>
-                                                        </span>
+                                                        <div style={{ textAlign: "center" }}>
+                                                            {!course.isAdded && requestExtra ? (
+                                                                <Button
+                                                                    variant="light"
+                                                                    size="compact-sm"
+                                                                    loading={addingCourseId === course._id}
+                                                                    disabled={reason !== null || busy}
+                                                                    onClick={() =>
+                                                                        navigate(extraHoursPath(course._id))
+                                                                    }
+                                                                >
+                                                                    Request extra hours
+                                                                </Button>
+                                                            ) : (
+                                                                <CourseAddAction
+                                                                    courseCode={course.courseCode}
+                                                                    selected={course.isAdded}
+                                                                    loading={!course.isAdded && addingCourseId === course._id}
+                                                                    disabled={reason !== null || busy}
+                                                                    onAdd={() =>
+                                                                        void handleAddCourse(course._id, "additional")
+                                                                    }
+                                                                />
+                                                            )}
+                                                        </div>
                                                     </Tooltip>
                                                 )}
                                             </Table.Td>
@@ -1041,13 +1016,11 @@ export function AdvisingCourseSelectionPage({
                     </Text>{" "}
                     / {limit ?? "—"} {bachelorMode ? "active credit hours" : "credit hours"}
                 </Text>
-                {!bachelorMode && baseAllowedHours !== null && (
+                {!bachelorMode && baseAllowedHours !== null && selectedHours >= baseAllowedHours && (
                     <Text fz="xs" fw={500} c={overLimit ? "orange.9" : "brand.8"}>
                         {overLimit
                             ? `${selectedHours - baseAllowedHours} hrs over allowance`
-                            : selectedHours === baseAllowedHours
-                              ? "Active allowance reached"
-                              : `${baseAllowedHours - selectedHours} hrs remaining`}
+                            : "Active allowance reached"}
                     </Text>
                 )}
                 {bachelorMode && (
@@ -1160,10 +1133,7 @@ export function AdvisingCourseSelectionPage({
         <Paper className="course-panel">
             <Group justify="space-between" gap="sm">
                 <Title order={2} fz="md" fw={600}>
-                    {bachelorMode ? "Bachelor-project semester" : "Selected courses"}{" "}
-                    <Text span fz="xs" fw={400} c="dimmed">
-                        {selectedCourses.length} selected
-                    </Text>
+                    {bachelorMode ? "Bachelor-project semester" : "Selected courses"}
                 </Title>
                 <Badge
                     variant="light"

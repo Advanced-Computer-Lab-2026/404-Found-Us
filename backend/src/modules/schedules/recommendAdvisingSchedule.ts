@@ -1,3 +1,4 @@
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 import {
     TIME_PATTERN,
     WEEK_DAYS,
@@ -73,13 +74,11 @@ const SESSION_TYPE: Record<RecommendationSlot["type"], SessionType> = {
 /**
  * A CS student takes Common, shared, and CSEN courses. A DMET student takes
  * Common, shared, and DMET courses. Faculty stored as the major itself
- * ("CS" or "DMET") matches that student too.
+ * ("CS", also named "MET", or "DMET") matches that student too.
  */
 export function courseMatchesStudentFaculty(courseFaculty: string, major: "CS" | "DMET"): boolean {
-    const majorFaculty = major === "CS" ? "CSEN" : "DMET";
     return (
-        courseFaculty === major ||
-        courseFaculty === majorFaculty ||
+        majorFaculties(major).includes(courseFaculty) ||
         courseFaculty === "Common" ||
         courseFaculty === "CSEN/DMET"
     );

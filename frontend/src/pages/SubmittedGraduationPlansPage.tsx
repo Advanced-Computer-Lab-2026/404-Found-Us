@@ -80,6 +80,7 @@ export function SubmittedGraduationPlansPage() {
     const advisorColumn: DataColumn<SubmittedPlanSummary> = {
         key: "advisor",
         header: "Advisor",
+        sort: (plan) => plan.advisor?.fullName,
         render: (plan) => (
             <>
                 <Text fz="sm">{plan.advisor?.fullName ?? "—"}</Text>
@@ -159,6 +160,7 @@ export function SubmittedGraduationPlansPage() {
                     navigate(`/graduation-plans/submitted/${encodeURIComponent(plan.id)}`)
                 }
                 rowLabel={(plan) => `Open ${plan.student?.fullName ?? "this student"}'s plan`}
+                defaultSort={{ key: "submitted", direction: "desc" }}
                 empty={
                     active
                         ? {
@@ -176,6 +178,7 @@ export function SubmittedGraduationPlansPage() {
                     {
                         key: "student",
                         header: "Student",
+                        sort: (plan) => plan.student?.fullName,
                         render: (plan) => (
                             <PersonCell
                                 name={plan.student?.fullName ?? "Unknown student"}
@@ -191,6 +194,7 @@ export function SubmittedGraduationPlansPage() {
                         key: "id",
                         header: "ID",
                         nowrap: true,
+                        sort: (plan) => plan.student?.studentId,
                         render: (plan) => plan.student?.studentId ?? "—",
                     },
                     ...(isCoordinator ? [advisorColumn] : []),
@@ -198,6 +202,7 @@ export function SubmittedGraduationPlansPage() {
                         key: "failed",
                         header: "Failed courses",
                         nowrap: true,
+                        sort: (plan) => plan.failedCourses,
                         render: (plan) =>
                             plan.failedCourses === null
                                 ? "—"
@@ -207,11 +212,13 @@ export function SubmittedGraduationPlansPage() {
                         key: "submitted",
                         header: "Submitted",
                         nowrap: true,
+                        sort: (plan) => (plan.submittedAt ? Date.parse(plan.submittedAt) : null),
                         render: (plan) => formatDate(plan.submittedAt),
                     },
                     {
                         key: "status",
                         header: "Status",
+                        sort: (plan) => planStatusLabel(plan),
                         render: (plan) => <StatusBadge status={planStatusLabel(plan)} />,
                     },
                 ]}

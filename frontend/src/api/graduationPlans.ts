@@ -11,6 +11,17 @@ export interface PlannedCourse {
     recommendedSemester: number;
     offeringSeason: string;
     failed: boolean;
+    /**
+     * Set on a prerequisite the student never completed that a failed course
+     * needs first (TA's rule): the failed courses it unlocks.
+     */
+    prerequisiteFor?: string[];
+    /**
+     * Set on a regular course freed from its semester because it needs a course
+     * still to be placed: its usual semester, and what it has to follow.
+     */
+    regularSemester?: number;
+    waitsFor?: string[];
     /** Term keys this course can be moved to. */
     offeredIn: string[];
     /** A regular course of that semester; only failed courses can be moved. */
@@ -233,8 +244,21 @@ export interface PlanListStudent {
     saved: SavedPlan | null;
 }
 
+/** What is left on a plan the Advisor still edits (no plan yet, or a draft). */
+export interface PlanProgress {
+    studentId: string;
+    toPlace: number;
+    problems: number;
+    complete: boolean;
+}
+
 export function getGraduationPlanStudents(): Promise<PlanListStudent[]> {
     return apiRequest("/graduation-plans/students");
+}
+
+/** Slower than the list (each plan is worked out in full), so it loads after it. */
+export function getGraduationPlanProgress(): Promise<PlanProgress[]> {
+    return apiRequest("/graduation-plans/progress");
 }
 
 function path(studentId: string): string {

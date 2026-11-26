@@ -1,6 +1,7 @@
 import mongoose, { type HydratedDocument } from "mongoose";
 
-export const EXIT_EXAM_REQUEST_STATUSES = ["pending", "approved", "rejected"] as const;
+/** "withdrawn": the Advisor took a pending request back before a decision. */
+export const EXIT_EXAM_REQUEST_STATUSES = ["pending", "approved", "rejected", "withdrawn"] as const;
 export type ExitExamRequestStatus = (typeof EXIT_EXAM_REQUEST_STATUSES)[number];
 
 export interface IExitExamRequest {
@@ -15,6 +16,7 @@ export interface IExitExamRequest {
     responseNote?: string;
     decidedBy?: mongoose.Types.ObjectId;
     decidedAt?: Date;
+    withdrawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -43,6 +45,7 @@ const exitExamRequestSchema = new mongoose.Schema<IExitExamRequest>(
         responseNote: { type: String, trim: true },
         decidedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User" },
         decidedAt: { type: Date },
+        withdrawnAt: { type: Date },
     },
     { timestamps: true },
 );

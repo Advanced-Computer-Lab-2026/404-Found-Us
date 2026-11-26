@@ -21,18 +21,21 @@ export interface ExitExamEligibility {
  * chooses the course or asserts that it cannot be repeated.
  */
 export function evaluateExitExamEligibility(context: PlanningContext): ExitExamEligibility {
-    if (context.input.remaining.length !== 1) {
+    // Only failed courses count: the plan can also hold prerequisites of
+    // theirs the student never completed, which are not failed courses.
+    const failed = context.input.remaining.filter((item) => item.failed);
+    if (failed.length !== 1) {
         return {
             eligible: false,
             course: null,
             reason:
-                context.input.remaining.length === 0
+                failed.length === 0
                     ? "The student has no remaining failed course."
-                    : `The student has ${context.input.remaining.length} remaining failed courses; exactly one is required.`,
+                    : `The student has ${failed.length} remaining failed courses; exactly one is required.`,
         };
     }
 
-    const course = context.input.remaining[0]!;
+    const course = failed[0]!;
     const proposal = evaluatePlan(context.input, proposePlacements(context.input));
     const unassigned = proposal.unassigned.find((item) => item.courseCode === course.courseCode);
     if (!unassigned) {
@@ -49,10 +52,13 @@ export function evaluateExitExamEligibility(context: PlanningContext): ExitExamE
 /**
  * A plan is one per student per advisor, so requests are matched on that
  * pair rather than on one plan document: deleting a draft and starting again
- * (Req 105) keeps an exit exam that was already approved.
+ * (Req 105) keeps an exit exam that was already approved. A withdrawn request
+ * no longer counts, as if it had never been made.
  */
 export async function latestExitExamRequest(studentId: Types.ObjectId, advisorId: Types.ObjectId) {
-    return ExitExamRequest.findOne({ studentId, advisorId }).sort({ createdAt: -1 });
+    return ExitExamRequest.findOne({ studentId, advisorId, status: { $ne: "withdrawn" } }).sort({
+        createdAt: -1,
+    });
 }
 
 export function presentExitExamRequestState(request: ExitExamRequestDocument | null) {

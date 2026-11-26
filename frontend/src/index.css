@@ -226,6 +226,9 @@ html {
     --schedule-text: calc(14px * var(--print-scale, 1));
     flex: 1 0 auto;
     /* What is left of the sheet is shared between the rows. */
-    grid-template-rows: auto repeat(5, minmax(calc(122px * var(--print-scale, 1)), auto)) !important;
+    grid-template-rows: auto repeat(
+            var(--schedule-rows),
+            minmax(calc(610px / var(--schedule-rows) * var(--print-scale, 1)), auto)
+        ) !important;
     align-content: stretch;
 }

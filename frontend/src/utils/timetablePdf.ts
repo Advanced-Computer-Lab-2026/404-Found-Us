@@ -19,8 +19,8 @@ const HEIGHT = 595;
 const MARGIN = 26;
 const HEADING = 44;
 const PROJECT_LINE = 14;
-const DAY_NAMES = 18;
-const GUTTER = 56;
+const SLOT_NAMES = 32;
+const GUTTER = 68;
 const LINE_HEIGHT = 1.2;
 const CARD_PADDING = 5;
 const CARD_BAR = 3;
@@ -123,17 +123,13 @@ function buildCard(meeting: ScheduleMeeting, width: number, size: number): Card 
                       ],
                   },
               ]
-            : [
-                  ...wrapped(session, { gray: true }),
-                  ...wrapped(meeting.location, { bold: true }),
-              ]),
-        // The row already says when, unless this class keeps other hours.
+            : [...wrapped(session, { gray: true }), ...wrapped(meeting.location, { bold: true })]),
+        // The column already says when, unless this class keeps other hours.
         ...(findAdvisingScheduleSlot(meeting.startTime, meeting.endTime)
             ? []
             : wrapped(`${meeting.startTime}-${meeting.endTime}`, {})),
     ];
-    const height =
-        lines.reduce((sum, item) => sum + item.size * LINE_HEIGHT, 0) + CARD_PADDING * 2;
+    const height = lines.reduce((sum, item) => sum + item.size * LINE_HEIGHT, 0) + CARD_PADDING * 2;
     return { meeting, lines, height };
 }
 
@@ -229,17 +225,16 @@ export function buildTimetablePage(schedule: WeeklySchedule): PdfPage {
         legendX -= 14;
     }
 
-    const rows = ADVISING_SCHEDULE_SLOTS.length;
     const left = MARGIN + GUTTER;
-    const dayWidth = (WIDTH - MARGIN - left) / week.length;
-    const gridTop = HEIGHT - MARGIN - heading - DAY_NAMES;
+    const slotWidth = (WIDTH - MARGIN - left) / ADVISING_SCHEDULE_SLOTS.length;
+    const gridTop = HEIGHT - MARGIN - heading - SLOT_NAMES;
     const gridHeight = gridTop - MARGIN;
 
     // The largest text with which the whole week fits on the page.
-    const cardWidth = dayWidth - CARD_GAP * 2;
+    const cardWidth = slotWidth - CARD_GAP * 2;
     const layOut = (size: number) =>
-        Array.from({ length: rows }, (_, slotIndex) =>
-            week.map(({ day }) =>
+        week.map(({ day }) =>
+            ADVISING_SCHEDULE_SLOTS.map((_, slotIndex) =>
                 meetings
                     .filter(
                         (meeting) =>
@@ -262,47 +257,51 @@ export function buildTimetablePage(schedule: WeeklySchedule): PdfPage {
     }
     const rowHeights = shareHeight(heightsOf(cells), gridHeight);
 
-    week.forEach(({ day, isDayOff }, dayIndex) => {
-        const x = left + dayIndex * dayWidth;
+    ADVISING_SCHEDULE_SLOTS.forEach((slot, slotIndex) => {
+        const center = left + (slotIndex + 0.5) * slotWidth;
+        const time = `${slot.startTime}-${slot.endTime}`;
         operations.push(
             text(
-                day,
-                x + (dayWidth - pdfTextWidth(day, 10.5, true)) / 2,
-                gridTop + 6,
+                slot.label,
+                center - pdfTextWidth(slot.label, 10.5, true) / 2,
+                gridTop + 18,
                 10.5,
                 true,
             ),
+            text(time, center - pdfTextWidth(time, 9) / 2, gridTop + 6, 9, false, GRAY),
         );
+    });
+    operations.push(line(left, gridTop, WIDTH - MARGIN, gridTop));
+
+    let rowTop = gridTop;
+    cells.forEach((row, dayIndex) => {
+        const rowHeight = rowHeights[dayIndex];
+        const { day, isDayOff } = week[dayIndex];
+        const middle = rowTop - rowHeight / 2;
+        operations.push(text(day, MARGIN, middle - 3.5, 10.5, true));
         if (isDayOff) {
-            operations.push(box(x, MARGIN, dayWidth, gridHeight, OFF));
+            const label = "Day off";
             operations.push(
+                box(left, rowTop - rowHeight, WIDTH - MARGIN - left, rowHeight, OFF),
                 text(
-                    "Day off",
-                    x + (dayWidth - pdfTextWidth("Day off", 10)) / 2,
-                    MARGIN + gridHeight / 2,
+                    label,
+                    (left + WIDTH - MARGIN - pdfTextWidth(label, 10)) / 2,
+                    middle - 3.5,
                     10,
                     false,
                     GRAY,
                 ),
             );
+        } else {
+            for (let slot = 1; slot < row.length; slot += 1) {
+                const x = left + slot * slotWidth;
+                operations.push(line(x, rowTop - rowHeight, x, rowTop));
+            }
         }
-        operations.push(line(x, MARGIN, x, gridTop));
-    });
-    operations.push(line(WIDTH - MARGIN, MARGIN, WIDTH - MARGIN, gridTop));
-    operations.push(line(left, gridTop, WIDTH - MARGIN, gridTop));
-
-    let rowTop = gridTop;
-    cells.forEach((row, slotIndex) => {
-        const rowHeight = rowHeights[slotIndex];
-        const slot = ADVISING_SCHEDULE_SLOTS[slotIndex];
-        operations.push(text(slot.label, MARGIN, rowTop - 14, 9.5, true));
-        operations.push(
-            text(`${slot.startTime}-${slot.endTime}`, MARGIN, rowTop - 27, 9, false, GRAY),
-        );
         operations.push(line(MARGIN, rowTop - rowHeight, WIDTH - MARGIN, rowTop - rowHeight));
 
-        row.forEach((cards, dayIndex) => {
-            const x = left + dayIndex * dayWidth + CARD_GAP;
+        row.forEach((cards, slotIndex) => {
+            const x = left + slotIndex * slotWidth + CARD_GAP;
             // The cards share what their row has beyond what they need.
             const spare = (rowHeight - cellHeight(cards)) / Math.max(1, cards.length);
             let cardTop = rowTop - CARD_GAP;
@@ -338,6 +337,8 @@ export function buildTimetablePage(schedule: WeeklySchedule): PdfPage {
         });
         rowTop -= rowHeight;
     });
+    operations.push(line(left, MARGIN, left, gridTop));
+    operations.push(line(WIDTH - MARGIN, MARGIN, WIDTH - MARGIN, gridTop));
 
     return { width: WIDTH, height: HEIGHT, operations };
 }

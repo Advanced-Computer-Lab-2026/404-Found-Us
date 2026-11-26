@@ -1,3 +1,4 @@
+import { refreshCompletedHours, refreshedCompletedHours } from "../records/completedHours.js";
 
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -24,6 +25,7 @@ import {
     type TranscriptData,
 } from "./transcriptPdf.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 export const advisorRouter = Router();
 
 // Escape user input before using it inside a $regex
@@ -400,22 +402,26 @@ advisorRouter.get(
             const records = await AcademicRecord.find({
                 student: student._id,
             });
-           const removalRequests = await MandatoryCourseRemovalRequest.find({
-    student: student._id,
-    status: { $in: ["Approved", "Pending"] },
-}).select("course status");
+            const removalRequests = await MandatoryCourseRemovalRequest.find({
+                student: student._id,
+                status: { $in: ["Approved", "Pending", "Rejected"] },
+            })
+                .sort({ createdAt: -1, _id: -1 })
+                .select("course status")
+                .lean();
 
-const removedCourseIds = new Set(
-    removalRequests
-        .filter((request) => request.status === "Approved")
-        .map((request) => request.course.toString()),
-);
+            const removedCourseIds = new Set<string>();
+            const pendingCourseIds = new Set<string>();
+            const latestRequestStatus = new Map<string, "Pending" | "Approved" | "Rejected">();
 
-const pendingCourseIds = new Set(
-    removalRequests
-        .filter((request) => request.status === "Pending")
-        .map((request) => request.course.toString()),
-);
+            for (const request of removalRequests) {
+                const courseId = request.course.toString();
+                if (request.status === "Approved") removedCourseIds.add(courseId);
+                if (request.status === "Pending") pendingCourseIds.add(courseId);
+                if (!latestRequestStatus.has(courseId)) {
+                    latestRequestStatus.set(courseId, request.status);
+                }
+            }
             // A course the student later passed (or is taking now) is no
             // longer a candidate.
             const resolvedCourseIds = new Set(
@@ -493,6 +499,7 @@ res.json(
             recommendedSemester: course.recommendedSemester ?? null,
             status: candidates.get(courseId),
             hasPendingRemovalRequest: pendingCourseIds.has(courseId),
+            removalRequestStatus: latestRequestStatus.get(courseId) ?? null,
         };
     }),
 );
@@ -629,6 +636,23 @@ if (!reasonText || reasonText.length > 1000) {
                 candidates.add(id);
             }
 
+            const existingRequest = await MandatoryCourseRemovalRequest.findOne({
+                student: student._id,
+                course: course._id,
+                status: { $in: ["Pending", "Rejected"] },
+            })
+                // A rejection takes precedence over a pending request in older data.
+                .sort({ status: -1 })
+                .select("status");
+
+            if (existingRequest?.status === "Rejected") {
+                res.status(409).json({
+                    code: "REMOVAL_ALREADY_REJECTED",
+                    error: "A removal request for this course was already rejected. The decision is final.",
+                });
+                return;
+            }
+
             // Selected course must be a mandatory candidate
             if (!candidates.has(course._id.toString())) {
                 res.status(400).json({
@@ -638,21 +662,15 @@ if (!reasonText || reasonText.length > 1000) {
             }
 
             // Prevent duplicate pending requests
-            const existingRequest =
-                await MandatoryCourseRemovalRequest.findOne({
-                    student: student._id,
-                    course: course._id,
-                    status: "Pending",
-                });
-
             if (existingRequest) {
                 res.status(409).json({
+                    code: "REMOVAL_ALREADY_PENDING",
                     error: "A pending removal request already exists for this course",
                 });
                 return;
             }
             if (reason === "CREDIT_HOUR_DEFERRAL") {
-             const completedHours = student.student?.completedHours ?? 0;
+            const completedHours = await refreshedCompletedHours(student._id);
 
             if (completedHours <= 157) {
                 res.status(400).json({
@@ -772,7 +790,7 @@ advisorRouter.get<{
                 })
                     .sort({ createdAt: -1, _id: -1 })
                     .select(
-                        "course reason explanation otherReason status createdAt",
+                        "course reason explanation otherReason status responseNote createdAt",
                     )
                     .lean();
 
@@ -805,6 +823,7 @@ advisorRouter.get<{
                         ? request.otherReason ?? ""
                         : request.explanation ?? "",
                 status: request.status,
+                responseNote: request.responseNote ?? null,
                 createdAt: request.createdAt.toISOString(),
             });
         } catch (error) {
@@ -842,6 +861,7 @@ advisorRouter.get(
                     "student.studentId": 1,
                 });
 
+            const hours = await refreshCompletedHours(students.map((student) => student._id));
             const result = students
                 .filter((student) => student.student)
                 .map((student) => ({
@@ -850,7 +870,7 @@ advisorRouter.get(
                     major: student.student!.major,
                     currentSemester: student.student!.currentSemester,
                     gpa: student.student!.gpa ?? null,
-                    completedHours: student.student!.completedHours ?? null,
+                    completedHours: hours.get(student._id.toString()) ?? 0,
                 }));
 
             res.json(result);
@@ -970,7 +990,7 @@ advisorRouter.get<{ studentId: string }>(
 
             // Catalogue courses for this major
             const catalogueCourses = await Course.find({
-                faculty: student.student.major,
+                faculty: { $in: majorFaculties(student.student.major) },
             }).sort({ courseCode: 1 });
 
             const remainingCourses = catalogueCourses
@@ -991,7 +1011,7 @@ advisorRouter.get<{ studentId: string }>(
                 major: student.student.major,
                 currentSemester: student.student.currentSemester,
                 gpa: student.student.gpa ?? null,
-                completedHours: student.student.completedHours ?? null,
+                completedHours: await refreshedCompletedHours(student._id),
                 assignedAdvisor: student.student.assignedAdvisorId,
                 completedCourses,
                 currentCourses,
@@ -1077,7 +1097,7 @@ async function loadTranscript(
         major: student.student.major,
         currentSemester: student.student.currentSemester,
         gpa: student.student.gpa ?? null,
-        completedHours: student.student.completedHours ?? null,
+        completedHours: await refreshedCompletedHours(student._id),
         assignedAdvisor: (student.student.assignedAdvisorId ??
             null) as unknown as TranscriptData["assignedAdvisor"],
         academicYears,

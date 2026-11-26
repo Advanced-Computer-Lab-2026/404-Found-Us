@@ -235,7 +235,7 @@ export interface AdvisingCourseSlots {
         requiredSessionTypes: string[];
         requiredSessionCounts?: Record<"Lecture" | "Tutorial" | "Lab", number>;
     };
-    offering: { _id: string; slots: AdvisingOfferingSlot[] };
+    offering: { _id: string; instructor: string | null; slots: AdvisingOfferingSlot[] };
 }
 
 export async function getAdvisingCourseSlots(

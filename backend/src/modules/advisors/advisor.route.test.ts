@@ -1468,7 +1468,8 @@ it("allows an advisor to request removal of a mandatory course", async () => {
         expect(res.body.major).toBe("CS");
         expect(res.body.currentSemester).toBe(5);
         expect(res.body.gpa).toBe(3.2);
-        expect(res.body.completedHours).toBe(84);
+        // Refreshed from the records: only CSEN 503 (6 hours) is completed.
+        expect(res.body.completedHours).toBe(6);
         expect(res.body.assignedAdvisor.fullName).toBe("Advisor One");
 
         expect(res.body.completedCourses).toEqual([

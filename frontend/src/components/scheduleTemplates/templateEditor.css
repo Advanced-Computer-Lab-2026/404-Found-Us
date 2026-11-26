@@ -1,0 +1,29 @@
+.template-editor-card,
+.template-editor {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+}
+.template-editor {
+    gap: 12px;
+}
+.template-editor-courses {
+    position: relative;
+    flex: 1;
+}
+@media (min-width: 62em) {
+    .template-editor-courses {
+        min-height: 180px;
+    }
+    /* Over the list's page: there is no height to fill, so it has its own. */
+    .mantine-Modal-body .template-editor-courses {
+        min-height: 48dvh;
+    }
+    /* Out of the flow: the list fills what is left of the screen, and scrolls inside. */
+    .template-editor-scroll {
+        position: absolute;
+        inset: 0;
+        overflow-y: auto;
+        scrollbar-gutter: stable;
+    }
+}

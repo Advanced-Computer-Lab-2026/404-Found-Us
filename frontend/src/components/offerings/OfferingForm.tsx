@@ -539,7 +539,7 @@ export default function OfferingForm({
 
     const termOptions = terms.map((item) => ({
         value: item._id,
-        label: `${item.name} (${item.academicYear})`,
+        label: item.name,
     }));
 
     const updateSlot = (index: number, changes: Partial<FormSlot>) => {

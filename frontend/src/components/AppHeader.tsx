@@ -34,11 +34,11 @@ import { recordVisit } from "../utils/pageHistory.ts";
 
 export function AppHeader({
     title,
-    subtitle,
     pageName = title,
 }: {
     title: string;
-    subtitle: string;
+    /** No longer shown: the page title alone names each page. Kept so existing pages still compile. */
+    subtitle?: string;
     /** What Back calls this page on the next one, when the title is not enough. */
     pageName?: string;
 }) {
@@ -87,11 +87,6 @@ export function AppHeader({
                 >
                     {title}
                 </Text>
-                {subtitle && (
-                    <Text fz="xs" c="dimmed" lh={1.45} truncate>
-                        {subtitle}
-                    </Text>
-                )}
             </Box>
 
             <Indicator disabled={!hasUnread} size={8} offset={4} color="brand">

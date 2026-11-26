@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import { Alert, Box, Button, Chip, Flex, Group, Pagination, Stack, Text } from "@mantine/core";
 import {
     IconCalendar,
@@ -17,6 +18,8 @@ import {
 import { errorMessage } from "../utils/errors.ts";
 import { formatRelative } from "../utils/format.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
+import { useAuth } from "../context/AuthContext.tsx";
+import { notificationPath } from "../utils/notificationPath.ts";
 
 const TYPE_ICON: Record<NotificationType, typeof IconCalendar> = {
     SCHEDULE: IconCalendar,
@@ -38,6 +41,8 @@ function groupLabel(iso: string): "Today" | "Earlier" {
 }
 
 export function NotificationsPage() {
+    const navigate = useNavigate();
+    const { user } = useAuth();
     const [notifications, setNotifications] = useState<Notification[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [filter, setFilter] = useState<"ALL" | "UNREAD" | NotificationType>("ALL");
@@ -136,6 +141,13 @@ export function NotificationsPage() {
         }
     }
 
+    // Opens what the notification is about, marking it read on the way.
+    async function handleOpen(n: Notification) {
+        const path = notificationPath(n.link, user?.role);
+        if (!n.isRead) await handleMarkRead(n.id);
+        if (path) navigate(path);
+    }
+
     async function handleMarkAllRead() {
         setSaving(true);
         setActionError(null);
@@ -221,21 +233,27 @@ export function NotificationsPage() {
                                 <Stack gap={8}>
                                     {groups[section].map((n) => {
                                         const Icon = TYPE_ICON[n.type];
+                                        const hasPath = notificationPath(n.link, user?.role) !== null;
+                                        const actionable = !n.isRead || hasPath;
                                         return (
                                             <Flex
-                                                role={n.isRead ? undefined : "button"}
-                                                tabIndex={n.isRead ? undefined : 0}
+                                                role={actionable ? "button" : undefined}
+                                                tabIndex={actionable ? 0 : undefined}
                                                 aria-label={
-                                                    n.isRead ? undefined : `Mark ${n.title} as read`
+                                                    !actionable
+                                                        ? undefined
+                                                        : hasPath
+                                                          ? `Open ${n.title}`
+                                                          : `Mark ${n.title} as read`
                                                 }
                                                 aria-disabled={saving}
                                                 onKeyDown={(event) => {
                                                     if (
-                                                        !n.isRead &&
+                                                        actionable &&
                                                         (event.key === "Enter" || event.key === " ")
                                                     ) {
                                                         event.preventDefault();
-                                                        void handleMarkRead(n.id);
+                                                        void handleOpen(n);
                                                     }
                                                 }}
                                                 key={n.id}
@@ -246,11 +264,9 @@ export function NotificationsPage() {
                                                 bg={n.isRead ? "white" : "gray.0"}
                                                 style={{
                                                     borderRadius: 12,
-                                                    cursor: n.isRead ? "default" : "pointer",
+                                                    cursor: actionable ? "pointer" : "default",
                                                 }}
-                                                onClick={() =>
-                                                    !n.isRead && void handleMarkRead(n.id)
-                                                }
+                                                onClick={() => actionable && void handleOpen(n)}
                                             >
                                                 <Flex
                                                     align="center"

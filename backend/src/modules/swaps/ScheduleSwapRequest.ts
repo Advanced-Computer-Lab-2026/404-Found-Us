@@ -20,7 +20,10 @@ export interface IScheduleSwapRequest {
     courseCodes: string[];
     status: SwapRequestStatus;
     completedBy?: mongoose.Types.ObjectId;
+    /** The group the student who completed it gave up. Missing on older swaps. */
+    completedFromGroup?: string;
     completedAt?: Date;
+    withdrawnAt?: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -55,7 +58,9 @@ const scheduleSwapRequestSchema = new mongoose.Schema<IScheduleSwapRequest>(
             type: mongoose.Schema.Types.ObjectId,
             ref: "User",
         },
+        completedFromGroup: { type: String, trim: true },
         completedAt: { type: Date },
+        withdrawnAt: { type: Date },
     },
     { timestamps: true },
 );

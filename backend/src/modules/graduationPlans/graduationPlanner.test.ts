@@ -35,7 +35,13 @@ const SPRING: PlanTermSlot = {
     creditLimit: 12,
     fixedCourses: [],
 };
-const SUMMER: PlanTermSlot = { ...SPRING, key: "Summer 2026/2027", season: "Summer" };
+// A Summer term that exists but has no published offerings yet.
+const SUMMER: PlanTermSlot = {
+    ...SPRING,
+    key: "Summer 2026/2027",
+    season: "Summer",
+    termId: "summer-term",
+};
 const WINTER: PlanTermSlot = {
     ...SPRING,
     key: "Winter 2027/2028",
@@ -54,11 +60,47 @@ function input(remaining: PlanCourse[], overrides: Partial<PlanningInput> = {}):
 }
 
 describe("planning terms", () => {
-    it("skips the thesis semester: the Summer after semester 8, then semesters 9 and 10", () => {
+    it("follows the TA's sequence: Winter (9), Spring (10), then the Summer before graduation", () => {
         expect(graduationPlanningSlots("2026/2027")).toEqual([
-            { season: "Summer", academicYear: "2026/2027", semester: 8 },
             { season: "Winter", academicYear: "2027/2028", semester: 9 },
             { season: "Spring", academicYear: "2027/2028", semester: 10 },
+            { season: "Summer", academicYear: "2027/2028", semester: 10 },
+        ]);
+    });
+});
+
+describe("prerequisites before the failed course (TA's rule)", () => {
+    it("puts missing prerequisites in Winter and Spring and the failed course in Summer", () => {
+        // C was failed and needs B, which needs A; the student completed neither.
+        const a = course("A", { prerequisiteFor: ["C"] });
+        const b = course("B", { offeringSeason: "Spring", prerequisites: ["A"], prerequisiteFor: ["C"] });
+        const c = course("C", { prerequisites: ["B"], failed: true });
+        const terms = [WINTER, SPRING, SUMMER];
+        const planning = input([a, b, c], { terms });
+
+        const placed = proposePlacements(planning);
+        expect([placed.get("A"), placed.get("B"), placed.get("C")]).toEqual([
+            WINTER.key,
+            SPRING.key,
+            SUMMER.key,
+        ]);
+        expect(evaluatePlan(planning, placed).violations).toEqual([]);
+    });
+
+    it("never places a course in the same term as, or before, its prerequisite", () => {
+        const a = course("A", { prerequisiteFor: ["C"] });
+        const c = course("C", { prerequisites: ["A"], failed: true });
+        const planning = input([a, c], { terms: [WINTER, SPRING, SUMMER] });
+
+        const sameTerm = evaluatePlan(
+            planning,
+            new Map([
+                ["A", WINTER.key],
+                ["C", WINTER.key],
+            ]),
+        );
+        expect(sameTerm.violations.map((v) => v.message)).toEqual([
+            `C needs A in an earlier term.`,
         ]);
     });
 });
@@ -97,6 +139,16 @@ describe("proposed placements", () => {
         ).toEqual([
             ["Spring 2026/2027", "Summer 2026/2027"],
             ["Winter 2027/2028"],
+        ]);
+    });
+
+    it("offers nothing in a Summer the university has not created yet", () => {
+        const winter = course("W 1");
+        const noSummerYet = input([winter], {
+            terms: [SPRING, { ...SUMMER, termId: null }, WINTER],
+        });
+        expect(evaluatePlan(noSummerYet, new Map()).unassigned[0]!.offeredIn).toEqual([
+            "Winter 2027/2028",
         ]);
     });
 

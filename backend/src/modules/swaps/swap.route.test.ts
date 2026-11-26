@@ -1,4 +1,4 @@
-import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import { beforeAll, beforeEach, afterAll, describe, it, expect } from "vitest";
 import request from "supertest";
 import mongoose, { type Types } from "mongoose";
 import type { Express } from "express";
@@ -49,11 +49,7 @@ describe("Whole-schedule swap eligibility", () => {
     const courseIds = new Map<string, Types.ObjectId>();
 
     /** Creates an offering holding these slots and returns their allocations. */
-    async function offerSlots(
-        term: Types.ObjectId,
-        plans: SlotPlan[],
-        options: { isPublished?: boolean } = {},
-    ) {
+    async function offerSlots(term: Types.ObjectId, plans: SlotPlan[]) {
         const allocations: { offeringId: Types.ObjectId; slotId: Types.ObjectId }[] = [];
 
         for (const plan of plans) {
@@ -72,9 +68,14 @@ describe("Whole-schedule swap eligibility", () => {
                 assignedCount: plan.assignedCount ?? 10,
             };
 
+            // Slots live in an offering's groups.
             if (offering) {
-                offering.slots.push(slot);
-                offering.isPublished = options.isPublished ?? true;
+                offering.groups.push({
+                    id: new mongoose.Types.ObjectId(),
+                    groupNumber: offering.groups.length + 1,
+                    lectureSlots: [slot],
+                    tutorials: [],
+                });
                 await offering.save();
             } else {
                 offering = await CourseOffering.create({
@@ -82,8 +83,8 @@ describe("Whole-schedule swap eligibility", () => {
                     term,
                     assignedInstructors: [instructorId],
                     eligibleGroups: [],
-                    isPublished: options.isPublished ?? true,
-                    slots: [slot],
+                    isPublished: true,
+                    groups: [{ groupNumber: 1, lectureSlots: [slot], tutorials: [] }],
                 });
             }
 
@@ -96,6 +97,7 @@ describe("Whole-schedule swap eligibility", () => {
     async function createGroup(input: {
         term?: Types.ObjectId;
         studyGroup: string;
+        isPublished?: boolean;
         allocatedSlots: { offeringId: Types.ObjectId; slotId: Types.ObjectId }[];
     }) {
         return StandardSchedule.create({
@@ -104,6 +106,7 @@ describe("Whole-schedule swap eligibility", () => {
             semester: 3,
             studyGroup: input.studyGroup,
             allocatedSlots: input.allocatedSlots,
+            isPublished: input.isPublished ?? true,
         });
     }
 
@@ -279,12 +282,11 @@ describe("Whole-schedule swap eligibility", () => {
             allocatedSlots: await offerSlots(termId, plansFor(["CSEN 301", "MATH 301"], "08:15")),
         });
 
-        // G6: exact match but the offerings are unpublished, so it is partial.
+        // G6: exact match but not published.
         await createGroup({
             studyGroup: "G6",
-            allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "08:15"), {
-                isPublished: false,
-            }),
+            isPublished: false,
+            allocatedSlots: await offerSlots(termId, plansFor(studentCourses, "08:15")),
         });
 
         // G7: exact match but one allocated slot no longer exists.
@@ -353,13 +355,14 @@ describe("Whole-schedule swap eligibility", () => {
         expect(g2.courseCodes).toEqual(["CSEN 301", "ELCT 301", "MATH 301"]);
         expect(g2.sessionCounts).toEqual({ lecture: 3, tutorial: 0, lab: 0 });
         expect(g2.week.map((day: { day: string }) => day.day)).toEqual([
+            "Saturday",
             "Sunday",
             "Monday",
             "Tuesday",
             "Wednesday",
             "Thursday",
         ]);
-        expect(g2.daysOff).toEqual(["Wednesday", "Thursday"]);
+        expect(g2.daysOff).toEqual(["Saturday", "Wednesday", "Thursday"]);
 
         const sunday = g2.week.find((day: { day: string }) => day.day === "Sunday");
         expect(sunday.sessions).toEqual([
@@ -887,6 +890,7 @@ describe("Whole-schedule swap eligibility", () => {
                 major: "CS",
                 semester: 3,
                 studyGroup: "G1-R37",
+                isPublished: true,
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "08:15")),
             });
             req37TemplateG2 = await StandardSchedule.create({
@@ -894,6 +898,7 @@ describe("Whole-schedule swap eligibility", () => {
                 major: "CS",
                 semester: 3,
                 studyGroup: "G2-R37",
+                isPublished: true,
                 allocatedSlots: await offerSlots(termId, plansFor(sharedCourses, "11:45")),
             });
 
@@ -1109,6 +1114,244 @@ describe("Whole-schedule swap eligibility", () => {
         });
     });
 
+    // Req 30: an assigned student's schedule is their template; nothing is saved with them.
+    describe("Requirements 36 and 37 for students assigned to a template", () => {
+        const courses = ["CSEN 301", "MATH 301", "ELCT 301"];
+        type Template = InstanceType<typeof StandardSchedule>;
+        let sequence = 0;
+        let viewer: InstanceType<typeof User>;
+        let peer: InstanceType<typeof User>;
+        let viewerTemplate: Template;
+        let peerTemplate: Template;
+        let swapRequest: InstanceType<typeof ScheduleSwapRequest>;
+        let agent: Awaited<ReturnType<typeof login>>;
+
+        async function assignedStudent(template: Template) {
+            const n = ++sequence;
+            const student = await User.create({
+                email: `swap.template${n}@student.guc.edu.eg`,
+                password: await hashSecret(PASSWORD),
+                fullName: `Template Student ${n}`,
+                role: "Normal Student",
+                student: {
+                    studentId: `64-9${String(n).padStart(4, "0")}`,
+                    studentType: "Normal",
+                    major: "CS",
+                    currentSemester: 3,
+                    academicStanding: "Good Academic Standing",
+                    assignedScheduleId: template._id,
+                    workflow: { status: "Schedule Assigned" },
+                },
+            });
+            await StudentSchedule.create({
+                studentId: student._id,
+                termId,
+                kind: "standard",
+                status: "processed",
+                studyGroup: template.studyGroup,
+            });
+            return student;
+        }
+
+        async function template(courseCodes: string[], startTime: string) {
+            return createGroup({
+                studyGroup: `T${++sequence}`,
+                allocatedSlots: await offerSlots(termId, plansFor(courseCodes, startTime)),
+            });
+        }
+
+        async function openRequest(student: InstanceType<typeof User>, desiredGroup: string) {
+            return ScheduleSwapRequest.create({
+                studentId: student._id,
+                termId,
+                fromGroup: "stale",
+                desiredGroups: [desiredGroup],
+                courseCodes: courses,
+                status: "open",
+            });
+        }
+
+        const visible = async () => {
+            const res = await agent.get("/api/swaps/whole-schedule/open-requests").expect(200);
+            return res.body.requests as {
+                id: string;
+                currentGroup: string;
+                schedule: { meetings: { courseCode: string; startTime: string }[] };
+            }[];
+        };
+        const complete = () =>
+            agent.post(`/api/swaps/whole-schedule/requests/${String(swapRequest._id)}/complete`);
+        const templateOf = async (student: InstanceType<typeof User>) =>
+            String((await User.findById(student._id))!.student!.assignedScheduleId);
+
+        beforeEach(async () => {
+            viewerTemplate = await template(courses, "08:15");
+            peerTemplate = await template(courses, "11:45");
+            viewer = await assignedStudent(viewerTemplate);
+            peer = await assignedStudent(peerTemplate);
+            swapRequest = await openRequest(peer, viewerTemplate.studyGroup);
+            agent = await login(viewer.email);
+        });
+
+        /** Nothing about either student may have changed. */
+        async function expectUntouched() {
+            expect((await ScheduleSwapRequest.findById(swapRequest._id))!.status).toBe("open");
+            expect(await templateOf(viewer)).toBe(String(viewerTemplate._id));
+            expect(await templateOf(peer)).toBe(String(peerTemplate._id));
+        }
+
+        it("shows the request with the requester's current group and complete schedule", async () => {
+            const found = await visible();
+            expect(found).toHaveLength(1);
+            expect(found[0]!.id).toBe(String(swapRequest._id));
+            expect(found[0]!.currentGroup).toBe(peerTemplate.studyGroup);
+            expect(found[0]!.schedule.meetings.map((m) => m.courseCode).sort()).toEqual(
+                [...courses].sort(),
+            );
+            expect(found[0]!.schedule.meetings.every((m) => m.startTime === "11:45")).toBe(true);
+            expect(JSON.stringify(found)).not.toContain(peer.fullName);
+            expect(JSON.stringify(found)).not.toContain(peer.student!.studentId);
+        });
+
+        it("exchanges the two templates, and each student then has the other's week", async () => {
+            const res = await complete().expect(200);
+            expect(res.body).toMatchObject({
+                fromGroup: viewerTemplate.studyGroup,
+                toGroup: peerTemplate.studyGroup,
+            });
+            expect(await templateOf(viewer)).toBe(String(peerTemplate._id));
+            expect(await templateOf(peer)).toBe(String(viewerTemplate._id));
+            const groups = await StudentSchedule.find({
+                studentId: { $in: [viewer._id, peer._id] },
+            });
+            expect(
+                Object.fromEntries(groups.map((g) => [String(g.studentId), g.studyGroup])),
+            ).toEqual({
+                [String(viewer._id)]: peerTemplate.studyGroup,
+                [String(peer._id)]: viewerTemplate.studyGroup,
+            });
+            await complete().expect(409);
+
+            // Req 38: both see the swap, with the groups that changed hands.
+            const saved = await ScheduleSwapRequest.findById(swapRequest._id);
+            expect(saved!.completedFromGroup).toBe(viewerTemplate.studyGroup);
+            const mine = await agent.get("/api/swaps/whole-schedule/my-requests").expect(200);
+            expect(mine.body.requests).toHaveLength(1);
+            expect(mine.body.requests[0]).toMatchObject({
+                status: "Completed",
+                completedByMe: true,
+                originalGroup: viewerTemplate.studyGroup,
+                movedTo: peerTemplate.studyGroup,
+            });
+            const peerAgent = await login(peer.email);
+            const theirs = await peerAgent.get("/api/swaps/whole-schedule/my-requests").expect(200);
+            expect(theirs.body.requests[0]).toMatchObject({
+                completedByMe: false,
+                originalGroup: peerTemplate.studyGroup,
+                movedTo: viewerTemplate.studyGroup,
+            });
+        });
+
+        it("hides and refuses a requester whose template teaches other courses", async () => {
+            peerTemplate = await template(["CSEN 301", "CSEN 401"], "11:45");
+            await User.updateOne(
+                { _id: peer._id },
+                { $set: { "student.assignedScheduleId": peerTemplate._id } },
+            );
+            expect(await visible()).toEqual([]);
+            const res = await complete().expect(400);
+            expect(res.body.error).toContain("do not match exactly");
+            await expectUntouched();
+        });
+
+        it("ignores saved courses that differ from the template", async () => {
+            peerTemplate = await template(["CSEN 301", "CSEN 401"], "11:45");
+            await User.updateOne(
+                { _id: peer._id },
+                { $set: { "student.assignedScheduleId": peerTemplate._id } },
+            );
+            const registeredCourses = courses.map((courseCode) => ({
+                courseCode,
+                courseName: courseCode,
+                creditHours: 3,
+            }));
+            await StudentSchedule.updateMany(
+                { studentId: { $in: [viewer._id, peer._id] } },
+                { $set: { registeredCourses } },
+            );
+            expect(await visible()).toEqual([]);
+            await complete().expect(400);
+            await expectUntouched();
+        });
+
+        it("hides and refuses a requester whose template is no longer published", async () => {
+            await StandardSchedule.updateOne({ _id: peerTemplate._id }, { isPublished: false });
+            expect(await visible()).toEqual([]);
+            await complete().expect(409);
+            await expectUntouched();
+        });
+
+        it("refuses two students whose courses cannot be found", async () => {
+            await User.updateMany(
+                { _id: { $in: [viewer._id, peer._id] } },
+                { $set: { "student.assignedScheduleId": null } },
+            );
+            await complete().expect(409);
+            expect((await ScheduleSwapRequest.findById(swapRequest._id))!.status).toBe("open");
+        });
+
+        it("refuses to exchange a template for a saved schedule", async () => {
+            await User.updateOne({ _id: peer._id }, { $set: { "student.assignedScheduleId": null } });
+            await StudentSchedule.updateOne(
+                { studentId: peer._id },
+                {
+                    $set: {
+                        registeredCourses: courses.map((courseCode) => ({
+                            courseCode,
+                            courseName: courseCode,
+                            creditHours: 3,
+                        })),
+                    },
+                },
+            );
+            await complete().expect(409);
+            expect(await templateOf(viewer)).toBe(String(viewerTemplate._id));
+        });
+
+        it("hides and refuses a requester who was moved into the viewer's group", async () => {
+            await User.updateOne(
+                { _id: peer._id },
+                { $set: { "student.assignedScheduleId": viewerTemplate._id } },
+            );
+            expect(await visible()).toEqual([]);
+            await complete().expect(409);
+        });
+
+        it("refuses after the swap deadline", async () => {
+            await AcademicTerm.updateOne(
+                { _id: termId },
+                { $set: { swapDeadline: new Date(Date.now() - 2 * 864e5) } },
+            );
+            await complete().expect(403);
+            await AcademicTerm.updateOne({ _id: termId }, { $unset: { swapDeadline: 1 } });
+            await expectUntouched();
+        });
+
+        it("lets only the first of two students complete it", async () => {
+            const rival = await assignedStudent(viewerTemplate);
+            const rivalAgent = await login(rival.email);
+            const results = await Promise.all([
+                complete(),
+                rivalAgent.post(
+                    `/api/swaps/whole-schedule/requests/${String(swapRequest._id)}/complete`,
+                ),
+            ]);
+            expect(results.map((res) => res.status).sort()).toEqual([200, 409]);
+            const moved = [await templateOf(viewer), await templateOf(rival)];
+            expect(moved.filter((id) => id === String(peerTemplate._id))).toHaveLength(1);
+        });
+    });
+
     describe("Requirement 38: view submitted or completed swap requests (my-requests)", () => {
         let studentUser: InstanceType<typeof User>;
 
@@ -1207,6 +1450,62 @@ describe("Whole-schedule swap eligibility", () => {
 
             expect(res.status).toBe(200);
             expect(res.body.requests).toEqual([]);
+        });
+
+        it("lists another student's request this student completed, but not open ones", async () => {
+            const other = await User.findOne({ email: "swap.r38.other@student.guc.edu.eg" });
+            await ScheduleSwapRequest.create({
+                studentId: other!._id,
+                termId,
+                fromGroup: "G2",
+                desiredGroups: ["G1", "G3"],
+                courseCodes: ["CSEN 301"],
+                status: "completed",
+                completedBy: studentUser._id,
+                completedFromGroup: "G1",
+                completedAt: new Date(),
+            });
+            await ScheduleSwapRequest.create({
+                studentId: other!._id,
+                termId,
+                fromGroup: "G2",
+                desiredGroups: ["G1"],
+                courseCodes: ["CSEN 301"],
+                status: "open",
+            });
+
+            const agent = await login("swap.r38.me@student.guc.edu.eg");
+            const res = await agent.get("/api/swaps/whole-schedule/my-requests").expect(200);
+            const completed = res.body.requests.filter(
+                (item: { completedByMe: boolean }) => item.completedByMe,
+            );
+            expect(completed).toHaveLength(1);
+            expect(completed[0]).toMatchObject({
+                status: "Completed",
+                originalGroup: "G1",
+                movedTo: "G2",
+                desiredGroups: ["G2"],
+            });
+            expect(JSON.stringify(res.body)).not.toContain("R38 Other Student");
+            await ScheduleSwapRequest.deleteMany({ studentId: other!._id });
+        });
+
+        it("says which group an older completed request moved the student to", async () => {
+            await ScheduleSwapRequest.deleteMany({ studentId: studentUser._id });
+            // This student swapped from G6 into G1, before the group was recorded.
+            await ScheduleSwapRequest.create({
+                studentId: studentUser._id,
+                termId,
+                fromGroup: "G6",
+                desiredGroups: ["G4", "G1"],
+                courseCodes: ["CSEN 301"],
+                status: "completed",
+                completedAt: new Date(),
+            });
+            const agent = await login("swap.r38.me@student.guc.edu.eg");
+            const res = await agent.get("/api/swaps/whole-schedule/my-requests").expect(200);
+            expect(res.body.requests[0]).toMatchObject({ originalGroup: "G6", movedTo: "G1" });
+            await ScheduleSwapRequest.deleteMany({ studentId: studentUser._id });
         });
 
         it("correctly surfaces all required statuses: Open, Completed, Withdrawn, Expired", async () => {
