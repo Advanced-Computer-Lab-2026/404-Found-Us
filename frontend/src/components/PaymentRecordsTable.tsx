@@ -137,11 +137,16 @@ export function PaymentRecordsTable({
                         render: (record) => formatDate(record.createdAt),
                     },
                     {
-                        // Req 97: the settlement option is part of the list.
-                        key: "option",
-                        header: "Option",
+                        // Show the actual method, rather than the generic pay-now choice.
+                        key: "method",
+                        header: "Payment method",
                         width: "20%",
-                        render: (record) => (record.method === "Deferred" ? "Deferred" : "Pay now"),
+                        render: (record) =>
+                            record.method === "Deferred"
+                                ? "Next university installment"
+                                : record.method === "Paymob"
+                                  ? "Online payment (Paymob)"
+                                  : "Wallet balance",
                     },
                     {
                         key: "amount",
@@ -203,17 +208,12 @@ export function PaymentRecordsTable({
                     <Stack gap={16}>
                         <Stack gap={8}>
                             <Fact label="Date">{formatDate(opened.createdAt)}</Fact>
-                            <Fact label="Option">
-                                {opened.method === "Deferred"
-                                    ? "Next university installment"
-                                    : "Pay now"}
-                            </Fact>
                             <Fact label="Method">
                                 {opened.method === "Deferred"
-                                    ? "Deferred charge"
+                                    ? "Next university installment (unpaid)"
                                     : opened.method === "Paymob"
                                       ? "Online payment (Paymob)"
-                                      : "Wallet"}
+                                      : "Wallet balance"}
                             </Fact>
                             <Fact label="Reference">{opened.reference}</Fact>
                             {opened.gatewayTransactionId && (

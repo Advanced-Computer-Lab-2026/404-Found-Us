@@ -146,6 +146,7 @@ export function ExtraHoursRequestDetails({
             onClose={onClose}
             title="Extra-hours request"
             size={1040}
+            centered
             classNames={{
                 content: "extra-hours-details",
                 header: "extra-hours-details-header",
@@ -261,17 +262,14 @@ export function ExtraHoursRequestDetails({
                                 <Text fw={600} mb={5}>
                                     Courses & cost breakdown
                                 </Text>
-                                <Text size="xs" c="dimmed" mb={18}>
-                                    Only hours above the standard allowance are charged.
-                                </Text>
                                 <Table.ScrollContainer minWidth={520}>
                                     <Table verticalSpacing={14} horizontalSpacing={10}>
                                         <Table.Thead>
                                             <Table.Tr>
                                                 <Table.Th>Course</Table.Th>
-                                                <Table.Th>Course h</Table.Th>
-                                                <Table.Th>Extra h</Table.Th>
-                                                <Table.Th>Cost</Table.Th>
+                                                <Table.Th>Credit hours</Table.Th>
+                                                <Table.Th>Extra hours</Table.Th>
+                                                <Table.Th>Subtotal</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
                                         <Table.Tbody>
@@ -368,12 +366,12 @@ export function ExtraHoursRequestDetails({
                                 </Text>
                             </Paper>
                         </Stack>
-                        <Stack gap={18}>
-                            <Paper withBorder p={20}>
-                                <Text fw={600} mb={8}>
-                                    Coordinator decision
-                                </Text>
-                                {request.status === "Pending" && user?.role === "Coordinator" ? (
+                        <div className="extra-hours-details-summary">
+                            {request.status === "Pending" && user?.role === "Coordinator" && (
+                                <Paper withBorder p={20}>
+                                    <Text fw={600} mb={8}>
+                                        Coordinator decision
+                                    </Text>
                                     <Stack gap={16}>
                                         <Text size="sm" c="dimmed">
                                             Review the requested hours and costs, then record your
@@ -427,111 +425,89 @@ export function ExtraHoursRequestDetails({
                                             deferral is required before activation.
                                         </Text>
                                     </Stack>
+                                </Paper>
+                            )}
+                        </div>
+                        <Paper withBorder p={16}>
+                            <Text fw={600} size="sm" mb={12}>
+                                Decision & payment history
+                            </Text>
+                            <ExtraHoursHistory
+                                requestId={request._id}
+                                refreshKey={request.updatedAt}
+                            />
+                        </Paper>
+                        {(request.reversal?.reversedAt ||
+                            (request.status === "Approved" &&
+                                ["Paid", "Deferred to Next Installment"].includes(
+                                    request.settlementStatus ?? "",
+                                ))) && (
+                            <Paper withBorder p={20}>
+                                <Text fw={600} mb={12}>
+                                    {request.reversal?.reversedAt
+                                        ? "Cancellation details"
+                                        : "Cancel approved request"}
+                                </Text>
+                                {request.reversal?.reversedAt ? (
+                                    <Alert color="brand" title={request.reversal.kind}>
+                                        {money(request.reversal.amountCents / 100)} ·{" "}
+                                        {date(request.reversal.reversedAt)}
+                                        <Text size="sm">{request.reversal.reason}</Text>
+                                    </Alert>
                                 ) : (
-                                    <Stack gap={16}>
-                                        <Field
-                                            label="Decision date"
-                                            value={date(request.decidedAt)}
-                                        />
-                                        <Box>
-                                            <Text size="xs" c="dimmed" mb={5}>
-                                                Response note
+                                    request.status === "Approved" &&
+                                    ["Paid", "Deferred to Next Installment"].includes(
+                                        request.settlementStatus ?? "",
+                                    ) && (
+                                        <Stack>
+                                            <Text size="sm">
+                                                Cancel this request and revoke its extra hours and
+                                                unprocessed course additions. Processed schedules
+                                                are ineligible.
                                             </Text>
-                                            <Text
+                                            <Textarea
+                                                label="Cancellation reason"
+                                                value={reason}
+                                                onChange={(event) =>
+                                                    setReason(event.currentTarget.value)
+                                                }
+                                                maxLength={1000}
+                                                required
+                                                disabled={reversing}
+                                            />
+                                            <Checkbox
+                                                label={
+                                                    request.settlementStatus === "Paid"
+                                                        ? `Confirm cancellation and refund ${money(request.totalCost)} to the student's wallet.`
+                                                        : `Confirm cancellation and remove ${money(request.totalCost)} from the unpaid installment. No wallet credit.`
+                                                }
+                                                checked={confirmed}
+                                                onChange={(event) =>
+                                                    setConfirmed(event.currentTarget.checked)
+                                                }
+                                                disabled={reversing}
+                                            />
+                                            {decisionError && (
+                                                <Alert color="red">{decisionError}</Alert>
+                                            )}
+                                            <Button
+                                                color="red"
+                                                variant="light"
+                                                loading={reversing}
+                                                disabled={!reason.trim() || !confirmed}
                                                 size="sm"
-                                                style={{
-                                                    whiteSpace: "pre-wrap",
-                                                    overflowWrap: "anywhere",
-                                                }}
+                                                style={{ alignSelf: "flex-start" }}
+                                                onClick={() => void reverse()}
                                             >
-                                                {request.responseNote ||
-                                                    "No response note recorded."}
-                                            </Text>
-                                        </Box>
-                                    </Stack>
+                                                {request.settlementStatus === "Paid"
+                                                    ? "Cancel request & refund to wallet"
+                                                    : "Cancel request & deferred charge"}
+                                            </Button>
+                                        </Stack>
+                                    )
                                 )}
                             </Paper>
-                            <Paper p={20} bg="gray.0">
-                                <Text fw={600} size="sm" mb={16}>
-                                    Settlement
-                                </Text>
-                                <Stack gap={14}>
-                                    <Field
-                                        label="Option"
-                                        value={request.settlementOption?.trim() || "Not selected"}
-                                    />
-                                    <Field
-                                        label="Status"
-                                        value={request.settlementStatus?.trim() || "Not started"}
-                                    />
-                                    {request.reversal?.reversedAt ? (
-                                        <Alert color="brand" title={request.reversal.kind}>
-                                            {money(request.reversal.amountCents / 100)} ·{" "}
-                                            {date(request.reversal.reversedAt)}
-                                            <Text size="sm">{request.reversal.reason}</Text>
-                                        </Alert>
-                                    ) : (
-                                        request.status === "Approved" &&
-                                        ["Paid", "Deferred to Next Installment"].includes(
-                                            request.settlementStatus ?? "",
-                                        ) && (
-                                            <Stack>
-                                                <Text size="sm">
-                                                    Cancel this request and revoke its extra hours
-                                                    and unprocessed course additions. Processed
-                                                    schedules are ineligible.
-                                                </Text>
-                                                <Textarea
-                                                    label="Cancellation reason"
-                                                    value={reason}
-                                                    onChange={(event) =>
-                                                        setReason(event.currentTarget.value)
-                                                    }
-                                                    maxLength={1000}
-                                                    required
-                                                    disabled={reversing}
-                                                />
-                                                <Checkbox
-                                                    label={
-                                                        request.settlementStatus === "Paid"
-                                                            ? `Confirm cancellation and refund ${money(request.totalCost)} to the student's wallet.`
-                                                            : `Confirm cancellation and remove ${money(request.totalCost)} from the unpaid installment. No wallet credit.`
-                                                    }
-                                                    checked={confirmed}
-                                                    onChange={(event) =>
-                                                        setConfirmed(event.currentTarget.checked)
-                                                    }
-                                                    disabled={reversing}
-                                                />
-                                                {decisionError && (
-                                                    <Alert color="red">{decisionError}</Alert>
-                                                )}
-                                                <Button
-                                                    color="red"
-                                                    variant="light"
-                                                    loading={reversing}
-                                                    disabled={!reason.trim() || !confirmed}
-                                                    onClick={() => void reverse()}
-                                                >
-                                                    {request.settlementStatus === "Paid"
-                                                        ? "Cancel request & refund to wallet"
-                                                        : "Cancel request & deferred charge"}
-                                                </Button>
-                                            </Stack>
-                                        )
-                                    )}
-                                </Stack>
-                            </Paper>
-                            <Paper p={20} bg="gray.0">
-                                <Text fw={600} size="sm" mb={16}>
-                                    Status and decision history
-                                </Text>
-                                <ExtraHoursHistory
-                                    requestId={request._id}
-                                    refreshKey={request.updatedAt}
-                                />
-                            </Paper>
-                        </Stack>
+                        )}
                     </div>
                     <Group justify="flex-end">
                         <Button variant="default" radius="md" onClick={onClose}>

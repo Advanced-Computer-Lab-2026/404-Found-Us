@@ -369,7 +369,7 @@ export function ExtraHoursPaymentsPanel({
                             </Alert>
                         )}
                         <Radio.Group
-                            label="Settlement method"
+                            label="How would you like to cover this amount?"
                             value={method}
                             onChange={(value) => {
                                 setMethod(value);
@@ -377,6 +377,9 @@ export function ExtraHoursPaymentsPanel({
                             }}
                         >
                             <Stack gap={14} mt={12}>
+                                <Text size="sm" fw={600}>
+                                    Pay now
+                                </Text>
                                 <Radio
                                     value="Wallet"
                                     label={`Wallet · ${money(data?.walletBalance ?? 0)} available`}
@@ -388,9 +391,13 @@ export function ExtraHoursPaymentsPanel({
                                 />
                                 <Radio
                                     value="Paymob"
-                                    label="Paymob sandbox checkout"
+                                    label="Pay online with Paymob"
+                                    description="Continue to secure sandbox checkout. Your wallet balance is unchanged."
                                     disabled={saving || !data?.paymobAvailable}
                                 />
+                                <Text size="sm" fw={600} mt="sm">
+                                    Pay with your university installment
+                                </Text>
                                 <Radio
                                     value="Deferred"
                                     label={
@@ -450,7 +457,7 @@ export function ExtraHoursPaymentsPanel({
                             onClick={() => void submit()}
                         >
                             {method === "Deferred"
-                                ? "Confirm deferred charge"
+                                ? "Confirm addition to next installment"
                                 : method === "Paymob"
                                   ? "Continue to Paymob"
                                   : `Pay ${money(selected.totalCost)} from wallet`}
