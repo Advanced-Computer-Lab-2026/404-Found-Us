@@ -61,6 +61,13 @@ export function requestExitExam(studentId: string, justification: string) {
     );
 }
 
+/** The requesting Advisor withdraws a still-pending request. */
+export function withdrawExitExamRequest(requestId: string) {
+    return apiRequest<null>(`/exit-exam-requests/${encodeURIComponent(requestId)}`, {
+        method: "DELETE",
+    });
+}
+
 export function listExitExamRequests(status?: ExitExamStatus) {
     const query = status ? `?status=${encodeURIComponent(status)}` : "";
     return apiRequest<{ items: ExitExamRequest[] }>(`/exit-exam-requests${query}`);

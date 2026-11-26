@@ -464,6 +464,48 @@ exitExamRouter.post("/:requestId/withdraw", requireAuth, async (req, res, next) 
     }
 });
 
+/**
+ * The requesting Advisor withdraws a pending request, for example after the
+ * course became placeable after all. Decided requests stay as they are.
+ */
+exitExamRouter.delete("/:requestId", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Advisor") {
+            res.status(403).json({ error: "Only advisors can withdraw an exit-exam request." });
+            return;
+        }
+        if (!mongoose.isValidObjectId(req.params.requestId)) {
+            res.status(404).json({ error: "Exit-exam request not found." });
+            return;
+        }
+        const request = await ExitExamRequest.findById(req.params.requestId);
+        if (!request) {
+            res.status(404).json({ error: "Exit-exam request not found." });
+            return;
+        }
+        if (!request.advisorId.equals(req.user._id)) {
+            res.status(403).json({ error: "You can only withdraw your own exit-exam requests." });
+            return;
+        }
+        // Conditional, so a decision made meanwhile is never undone.
+        const withdrawn = await ExitExamRequest.findOneAndDelete({
+            _id: request._id,
+            status: "pending",
+        });
+        if (!withdrawn) {
+            res.status(409).json({ error: "This exit-exam request has already been decided." });
+            return;
+        }
+        await User.updateOne(
+            { _id: withdrawn.studentId },
+            { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
+        );
+        res.status(204).end();
+    } catch (error) {
+        next(error);
+    }
+});
+
 /** Req 109: a single, conditional decision prevents races and repeat decisions. */
 exitExamRouter.post("/:requestId/decision", requireAuth, async (req, res, next) => {
     try {
