@@ -232,3 +232,23 @@ html {
         ) !important;
     align-content: stretch;
 }
+
+/* A figure on a home page that filters or opens something: a quiet hover tint
+   and a visible focus ring, so it reads as clickable without becoming a card. */
+.home-stat-button {
+    display: block;
+    margin: -6px -10px;
+    padding: 6px 10px;
+    border-radius: 10px;
+    transition: background-color 150ms ease;
+}
+.home-stat-button:hover {
+    background-color: var(--mantine-color-brand-0);
+}
+.home-stat-button:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-6);
+    outline-offset: 2px;
+}
+.home-stat-button[aria-pressed="true"] {
+    background-color: var(--mantine-color-brand-0);
+}

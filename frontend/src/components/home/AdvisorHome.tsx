@@ -1,13 +1,6 @@
-import { useState, type ReactNode } from "react";
-import { Button, Group, SimpleGrid, Stack, Text } from "@mantine/core";
-import {
-    IconArrowsLeftRight,
-    IconCalendarCheck,
-    IconCalendarPlus,
-    IconCertificate,
-    IconPencil,
-    IconCalendarOff,
-} from "@tabler/icons-react";
+import { useState } from "react";
+import { Button, Group, Stack, Text } from "@mantine/core";
+import { IconCalendarOff } from "@tabler/icons-react";
 import { Link, useNavigate } from "react-router";
 import { getAdvisingStudents } from "../../api/advisors.ts";
 import { listAdvisingScheduleStudents } from "../../api/advisingSchedules.ts";
@@ -18,39 +11,19 @@ import { useAuth } from "../../context/AuthContext.tsx";
 import { useLoad } from "../../hooks/useLoad.ts";
 import { formatRelative } from "../../utils/format.ts";
 import { AppHeader } from "../AppHeader.tsx";
-import { ActionCard } from "../ui/ActionCard.tsx";
 import { DataTable } from "../ui/DataTable.tsx";
 import { ErrorState, EmptyState } from "../ui/PageStates.tsx";
 import { PersonCell } from "../ui/PersonCell.tsx";
 import { WorkflowStatus } from "../ui/WorkflowStatus.tsx";
 import { studentSteps, type Step, type StudentStep } from "./advisorSteps.ts";
-import { TermDeadlines } from "./TermDeadlines.tsx";
+import { HomeGreeting, HomeStatStrip, type HomeStat } from "./HomeParts.tsx";
 
-const STEP_CARDS: { step: Step; title: string; detail: string; icon: ReactNode }[] = [
-    {
-        step: "slot-change",
-        title: "Slot changes",
-        detail: "Waiting for your decision",
-        icon: <IconArrowsLeftRight size={20} />,
-    },
-    {
-        step: "draft",
-        title: "Drafts to finish",
-        detail: "Not sent to the student yet",
-        icon: <IconPencil size={20} />,
-    },
-    {
-        step: "start",
-        title: "Schedules to start",
-        detail: "No draft this term",
-        icon: <IconCalendarPlus size={20} />,
-    },
-    {
-        step: "process",
-        title: "To process",
-        detail: "With the student for review",
-        icon: <IconCalendarCheck size={20} />,
-    },
+/** The steps an advisor's students can be waiting on, most pressing first. */
+const STEP_STATS: { step: Step; label: string }[] = [
+    { step: "slot-change", label: "Slot changes to decide" },
+    { step: "draft", label: "Drafts to finish" },
+    { step: "start", label: "Schedules to start" },
+    { step: "process", label: "Schedules to process" },
 ];
 
 /** Without an active term there are no schedules to list, so nothing else is asked for. */
@@ -86,24 +59,33 @@ export function AdvisorHome() {
         planStudents?.filter((student) => !student.saved || student.saved.status === "draft")
             .length ?? null;
 
-    const plansCard = (
-        <ActionCard
-            icon={<IconCertificate size={20} />}
-            title="Graduation plans"
-            detail="To make or finish"
-            count={plansToFinish}
-            onClick={() => navigate("/graduation-plans")}
-        />
-    );
+    // Graduation plans open their own page; the step figures filter the table below.
+    const plansStat: HomeStat = {
+        key: "plans",
+        label: "Graduation plans to finish",
+        value: plansToFinish,
+        onClick: () => navigate("/graduation-plans"),
+    };
+    const stepStats: HomeStat[] = STEP_STATS.map((stat) => ({
+        key: stat.step,
+        label: stat.label,
+        value: steps ? steps.filter((row) => row.step === stat.step).length : null,
+        selected: step === stat.step,
+        onClick: () => setStep(step === stat.step ? null : stat.step),
+    }));
 
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Home"
-                subtitle="What your students need from you this term, most pressing first"
-            />
+        <Stack gap={28}>
+            <AppHeader title="Home" />
 
-            {data?.term && <TermDeadlines term={data.term} />}
+            <HomeGreeting
+                name={user?.fullName}
+                deadline={
+                    data?.term
+                        ? { label: "Advising deadline", date: data.term.advisingDeadline }
+                        : null
+                }
+            />
 
             {error ? (
                 <ErrorState message={error} onRetry={reload} />
@@ -121,37 +103,23 @@ export function AdvisorHome() {
                         }
                     />
                     {!plansError && (
-                        <SimpleGrid cols={{ base: 1, sm: 2, lg: 4 }} spacing={12}>
-                            {plansCard}
-                        </SimpleGrid>
+                        <HomeStatStrip stats={[plansStat]} loading={planStudents === null} />
                     )}
                 </>
             ) : (
                 <>
-                    <SimpleGrid cols={{ base: 1, sm: 2, lg: plansError ? 4 : 5 }} spacing={12}>
-                        {STEP_CARDS.map((card) => (
-                            <ActionCard
-                                key={card.step}
-                                icon={card.icon}
-                                title={card.title}
-                                detail={card.detail}
-                                count={
-                                    steps
-                                        ? steps.filter((row) => row.step === card.step).length
-                                        : null
-                                }
-                                selected={step === card.step}
-                                onClick={() => setStep(step === card.step ? null : card.step)}
-                            />
-                        ))}
-                        {!plansError && plansCard}
-                    </SimpleGrid>
+                    {/* One strip of figures instead of five cards; a step figure filters
+                        the table below, and clicking it again shows everyone. */}
+                    <HomeStatStrip
+                        stats={plansError ? stepStats : [...stepStats, plansStat]}
+                        loading={!data}
+                    />
 
                     <Stack gap={12}>
                         <Group justify="space-between">
-                            <Text component="h2" fz="md" fw={600}>
+                            <Text component="h3" fz="lg" fw={700}>
                                 {step
-                                    ? STEP_CARDS.find((card) => card.step === step)?.title
+                                    ? STEP_STATS.find((stat) => stat.step === step)?.label
                                     : "Your students' next steps"}
                             </Text>
                             <Group gap={8}>
