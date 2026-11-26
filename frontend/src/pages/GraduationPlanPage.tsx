@@ -946,7 +946,32 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
                             {/* The plan's status sits above the actions it governs. */}
                             <Stack gap={8} align="flex-end">
-                                <StatusBadge status={status} size="md" />
+                                {saved?.status === "accepted" && review ? (
+                                    // Req 113: who accepted it, when, and their note, on hover.
+                                    <Tooltip
+                                        multiline
+                                        w={300}
+                                        withArrow
+                                        position="bottom-end"
+                                        label={
+                                            <>
+                                                <Text fz="sm" fw={600}>
+                                                    Accepted by {review.reviewerName} ·{" "}
+                                                    {formatDateTime(review.reviewedAt)}
+                                                </Text>
+                                                <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
+                                                    {review.note}
+                                                </Text>
+                                            </>
+                                        }
+                                    >
+                                        <span>
+                                            <StatusBadge status={status} size="md" />
+                                        </span>
+                                    </Tooltip>
+                                ) : (
+                                    <StatusBadge status={status} size="md" />
+                                )}
                                 {readOnly ? (
                                     <Group gap={10}>
                                         <IconLock size={18} color="var(--mantine-color-gray-6)" />
@@ -1043,35 +1068,22 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         </Alert>
                     )}
 
-                    {/* Req 113: the Coordinator's response note. */}
-                    {review && (
+                    {/* Req 113: the Coordinator's response note. An accepted plan's note
+                        is on the "Accepted" badge's hover instead. */}
+                    {review && saved?.status !== "accepted" && (
                         <Alert
                             radius="lg"
                             icon={<IconMessage size={20} />}
-                            color={
-                                saved?.status === "accepted"
-                                    ? "green"
-                                    : saved?.status === "draft"
-                                      ? "red"
-                                      : "gray"
-                            }
+                            color={saved?.status === "draft" ? "red" : "gray"}
                             title={
-                                saved?.status === "accepted"
-                                    ? `Accepted by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
-                                    : saved?.status === "draft"
-                                      ? `Returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
-                                      : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                saved?.status === "draft"
+                                    ? `Returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
+                                    : `Previously returned by ${review.reviewerName} · ${formatDateTime(review.reviewedAt)}`
                             }
                         >
                             <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
                                 {review.note}
                             </Text>
-                            {saved?.status === "accepted" && (
-                                <Text fz="sm" c="dimmed" mt={4}>
-                                    The student can complete the remaining graduation requirements
-                                    within one year.
-                                </Text>
-                            )}
                             {saved?.status === "draft" && (
                                 <Text fz="sm" c="dimmed" mt={4}>
                                     Correct the plan and submit it again.
