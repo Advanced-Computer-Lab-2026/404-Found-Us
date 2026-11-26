@@ -81,6 +81,15 @@
 .mandatory-courses-list > section {
     min-width: 0;
 }
+.mandatory-courses-list thead,
+.additional-courses-list thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
 .app-shell
     .mandatory-courses-list
     .mantine-Table-table:has(> thead)

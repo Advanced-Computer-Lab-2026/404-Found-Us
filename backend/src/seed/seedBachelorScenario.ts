@@ -8,6 +8,7 @@ import { AcademicRecord } from "../modules/records/AcademicRecord.js";
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 import { AdvisingSchedule } from "../modules/advising_schedule/AdvisingSchedule.js";
 import { calculate } from "../modules/advisors/Calculations.js";
+import { majorFaculties } from "../modules/offerings/offeringEligibility.js";
 if (env.NODE_ENV === "production")
     throw new Error("Bachelor scenario fixtures are development-only");
 await mongoose.connect(env.MONGODB_URI);
@@ -49,7 +50,7 @@ try {
         });
     const required = await Course.find({
         recommendedSemester: { $gte: 1, $lte: 6 },
-        faculty: { $in: ["Common", "CSEN"] },
+        faculty: { $in: ["Common", ...majorFaculties(student.student!.major)] },
         courseType: { $ne: "elective" },
     });
     const english = await Course.find({
@@ -60,7 +61,7 @@ try {
     for (const course of [...required, ...english])
         await AcademicRecord.updateOne(
             { student: student._id, course: course._id, term: term._id },
-            { $setOnInsert: { status: "completed", grade: "B" } },
+            { $set: { status: "completed", grade: "B" } },
             { upsert: true },
         );
     const definitions = [

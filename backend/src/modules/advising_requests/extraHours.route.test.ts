@@ -101,7 +101,7 @@ describe("Extra hours request API", () => {
             term: termId,
             eligibleGroups: [["CS", 5]],
             isPublished: true,
-            slots: [],
+            groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
         });
         await AdvisingSchedule.create({
             studentId,
@@ -351,7 +351,7 @@ describe("Extra hours request API", () => {
                 .expect(200);
             await agent
                 .post(`/api/extra-hours/${r._id}/withdraw`)
-                .expect(role === "Advisor" ? 404 : 403);
+                .expect(403);
         }
         await advisorAgent.post("/api/extra-hours/invalid/withdraw").expect(400);
     });

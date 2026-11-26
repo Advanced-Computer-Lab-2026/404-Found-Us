@@ -4,6 +4,9 @@ export default defineConfig({
     test: {
         environment: "node",
         globals: false,
+        // Each integration worker starts its own MongoDB replica set.
+        // Limit concurrency to keep local test runs within the memory budget.
+        maxWorkers: 2,
         testTimeout: 20000,
         // mongodb-memory-server downloads a ~120MB binary on first run (cached after
         // that), which can blow past a short hook timeout.

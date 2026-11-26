@@ -18,6 +18,7 @@ export function FilterBar({
     onClear,
     summary,
     actions,
+    large = false,
 }: {
     search?: string;
     onSearch?: (value: string) => void;
@@ -31,6 +32,8 @@ export function FilterBar({
     /** Such as "12 students". Text goes under the bar, a control on it. */
     summary?: ReactNode;
     actions?: ReactNode;
+    /** A larger search box that takes the row's free width, where search is the main way in. */
+    large?: boolean;
 }) {
     const [opened, setOpened] = useState(false);
     const panelId = useId();
@@ -45,7 +48,9 @@ export function FilterBar({
                         className="filter-bar-search"
                         aria-label="Search"
                         placeholder={searchPlaceholder}
-                        leftSection={<IconSearch size={16} />}
+                        leftSection={<IconSearch size={large ? 18 : 16} />}
+                        size={large ? "md" : undefined}
+                        style={large ? { maxWidth: "none" } : undefined}
                         value={search ?? ""}
                         onChange={(event) => onSearch(event.currentTarget.value)}
                     />

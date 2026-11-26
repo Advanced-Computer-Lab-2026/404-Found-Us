@@ -128,6 +128,8 @@ export function getAdvisingStudentPreferences(
     return apiRequest(`/advisors/advising-students/${encodeURIComponent(studentId)}/preferences`);
 }
 
+export type MandatoryCourseRemovalStatus = "Pending" | "Approved" | "Rejected";
+
 export interface MandatoryCourseCandidate {
     courseId: string;
     courseCode: string;
@@ -135,6 +137,7 @@ export interface MandatoryCourseCandidate {
     creditHours: number;
     status: "failed" | "unattended";
     hasPendingRemovalRequest?: boolean;
+    removalRequestStatus: MandatoryCourseRemovalStatus | null;
 }
 
 // Req 61: failed and unattended courses as mandatory-course candidates
@@ -325,7 +328,8 @@ export interface MandatoryCourseRemovalRequestDetails {
         | "RESTRICTED_COURSE_PAIR"
         | "OTHER";
     explanation: string;
-    status: "Pending" | "Approved" | "Rejected";
+    status: MandatoryCourseRemovalStatus;
+    responseNote: string | null;
     createdAt: string;
 }
 
