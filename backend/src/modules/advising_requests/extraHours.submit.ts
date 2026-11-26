@@ -51,8 +51,8 @@ export const extraHoursDraftStatus: RequestHandler = async (req, res, next) => {
                 activated: Boolean(request.activatedAt),
                 canWithdraw:
                     req.user!.role === "Advisor" &&
-                    String(request.advisor) === String(req.user!._id) &&
-                    String(student.student?.assignedAdvisorId) === String(req.user!._id) &&
+                    (String(request.advisor) === String(req.user!._id) ||
+                        String(student.student?.assignedAdvisorId) === String(req.user!._id)) &&
                     request.status === "Pending" &&
                     !request.paymentId &&
                     !request.activatedAt &&

@@ -35,8 +35,9 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
         throw new ExtraHoursError(404, "Advising student not found");
     const profile = student.student;
     const actor = await User.findById(advisorId).select("role");
-    if (actor?.role !== "Coordinator" && String(profile.assignedAdvisorId) !== advisorId)
-        throw new ExtraHoursError(403, "Only the assigned advisor can request extra hours");
+    // Any advisor may request extra hours for any advising student (as with schedule editing).
+    if (actor?.role !== "Advisor" && actor?.role !== "Coordinator")
+        throw new ExtraHoursError(403, "Only advisors and coordinators can request extra hours");
     if (profile.academicStanding === "Probation" || isProbationStudent(profile.gpa))
         throw new ExtraHoursError(409, "Probation students cannot receive extra hours");
     if (
