@@ -11,6 +11,9 @@ export const TEACHING_DAYS = [
     "Thursday",
 ] as const;
 
+/** What people call the teaching slots. */
+export const SLOT_ORDINALS = ["1st", "2nd", "3rd", "4th", "5th"] as const;
+
 /**
  * The week a timetable shows for these meetings: Saturday to Thursday, plus
  * Friday only when something is scheduled on it. A day without meetings is off.
@@ -42,4 +45,10 @@ export function formatGroup(groupNumber: string | number): string {
     const group = String(groupNumber);
     if (group.toLowerCase() === "shared") return "Shared";
     return /^\d/.test(group) ? `G${group}` : group;
+}
+
+/** A group as a sentence names it: "Group 12", "Group T3". */
+export function groupText(groupNumber: string | number): string {
+    const group = formatGroup(groupNumber);
+    return group === "Shared" ? "All groups" : `Group ${group.replace(/^G(?=\d)/, "")}`;
 }

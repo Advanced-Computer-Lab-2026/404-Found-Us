@@ -1,5 +1,5 @@
-import { useRef, useState } from "react";
-import { Alert, Button, Group } from "@mantine/core";
+import { useState } from "react";
+import { ActionIcon, Alert, Group, Tooltip } from "@mantine/core";
 import { IconDownload, IconPrinter } from "@tabler/icons-react";
 import type { WeeklySchedule } from "../api/schedules.ts";
 import { buildSchedulePdf, scheduleFileName } from "../utils/schedulePdf.ts";
@@ -20,12 +20,11 @@ function fitToSheet(target: HTMLElement) {
 
 export function ScheduleExportActions({ schedule }: { schedule: WeeklySchedule }) {
     const [error, setError] = useState<string | null>(null);
-    const actions = useRef<HTMLDivElement>(null);
 
     function handlePrint() {
         setError(null);
         const { body } = document;
-        const target = actions.current?.closest<HTMLElement>("#printable-schedule");
+        const target = document.getElementById("printable-schedule");
         body.classList.add(PRINT_MODE_CLASS);
         target?.classList.add(PRINT_TARGET_CLASS);
         if (target) fitToSheet(target);
@@ -63,23 +62,33 @@ export function ScheduleExportActions({ schedule }: { schedule: WeeklySchedule }
     }
 
     return (
-        <Group ref={actions} gap={8} className="print-hidden" wrap="nowrap">
+        <Group gap={8} className="print-hidden" wrap="nowrap">
             {error && (
                 <Alert color="red" py={6}>
                     {error}
                 </Alert>
             )}
-            <Button
-                size="sm"
-                variant="default"
-                leftSection={<IconPrinter size={15} />}
-                onClick={handlePrint}
-            >
-                Print
-            </Button>
-            <Button size="sm" leftSection={<IconDownload size={15} />} onClick={handleDownload}>
-                Download
-            </Button>
+            <Tooltip label="Print">
+                <ActionIcon
+                    size={32}
+                    radius="md"
+                    variant="default"
+                    aria-label="Print schedule"
+                    onClick={handlePrint}
+                >
+                    <IconPrinter size={18} />
+                </ActionIcon>
+            </Tooltip>
+            <Tooltip label="Download">
+                <ActionIcon
+                    size={32}
+                    radius="md"
+                    aria-label="Download schedule"
+                    onClick={handleDownload}
+                >
+                    <IconDownload size={18} />
+                </ActionIcon>
+            </Tooltip>
         </Group>
     );
 }

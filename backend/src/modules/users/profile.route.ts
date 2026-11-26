@@ -3,6 +3,7 @@ import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { isStudentRole, type UserRole, User } from "./User.js";
 import { Notification } from "../notifications/Notification.js";
+import { refreshedCompletedHours } from "../records/completedHours.js";
 
 export const profileRouter = Router();
 
@@ -49,7 +50,7 @@ profileRouter.get("/summary", requireAuth, async (req, res) => {
     if (isStudentRole(user.role) && user.student) {
         summary.student = {
             gpa: user.student.gpa,
-            completedHours: user.student.completedHours,
+            completedHours: await refreshedCompletedHours(user._id as Types.ObjectId),
             walletBalance: user.student.walletBalance,
         };
     } else if (user.role === "Advisor") {

@@ -143,6 +143,7 @@ export function AdvisingInteractiveCalendar({
             startTime: slot.startTime,
             endTime: slot.endTime,
             location: slot.room,
+            instructor: catalogue[id(cell.course.course)]?.offering.instructor,
         };
     }
     function seatsNote(slot: AdvisingOfferingSlot) {
@@ -302,7 +303,7 @@ export function AdvisingInteractiveCalendar({
                                     ? cardMeeting(chosen.cell, chosen.choice.slot)
                                     : {
                                           ...cardMeeting(shown.cell, shown.choice.slot),
-                                          groupNumber: "Groups",
+                                          groupNumber: "",
                                           location: "Press to choose",
                                       }
                             }

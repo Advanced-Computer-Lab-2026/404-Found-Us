@@ -14,6 +14,7 @@ import {
     priceLine,
     projectsGraduationWithinYear,
 } from "./extraHours.helpers.js";
+import { isOfferingEligible, majorFaculties } from "../offerings/offeringEligibility.js";
 
 export class ExtraHoursError extends Error {
     constructor(
@@ -76,7 +77,7 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
     );
     const curriculum = await Course.find({
         faculty: {
-            $in: ["Common", "CSEN/DMET", profile.major === "CS" ? "CSEN" : "DMET", profile.major],
+            $in: ["Common", "CSEN/DMET", ...majorFaculties(profile.major)],
         },
     });
     // A conservative one-year projection: all outstanding curriculum courses must
@@ -107,10 +108,7 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
     const offered = new Set(
         offerings
             .filter((o) =>
-                o.eligibleGroups.some(
-                    ([major, semester]) =>
-                        major === profile.major && semester === profile.currentSemester,
-                ),
+                isOfferingEligible(o.eligibleGroups, profile.major, profile.currentSemester),
             )
             .map((o) => String(o.course)),
     );

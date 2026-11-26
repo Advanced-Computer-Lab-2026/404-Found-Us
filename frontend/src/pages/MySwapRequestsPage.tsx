@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Box, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
+import { Alert, Badge, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
+import { IconArrowRight, IconCheck } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -10,11 +11,11 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime } from "../utils/format.ts";
 import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { Paged } from "../components/ui/Paged.tsx";
 
+/** Req 38 and 39: a request's groups and status, and withdrawing it while it is open. */
 function SwapRequestCard({
     request,
     withdrawing,
@@ -24,78 +25,73 @@ function SwapRequestCard({
     withdrawing: boolean;
     onWithdraw: () => void;
 }) {
+    const groups =
+        request.movedTo && !request.desiredGroups.includes(request.movedTo)
+            ? [...request.desiredGroups, request.movedTo]
+            : request.desiredGroups;
+
     return (
-        <Paper p={24} withBorder>
-            <Stack gap={16}>
-                <Group justify="space-between" align="flex-start" wrap="wrap" gap={12}>
-                    <Box>
-                        <Text fz="lg" fw={700}>
-                            {request.term?.name ?? "Schedule swap"}
-                        </Text>
-                        <Text fz="xs" c="dimmed" mt={4}>
-                            Submitted {formatDateTime(request.createdAt)}
-                        </Text>
-                        {request.updatedAt !== request.createdAt && (
-                            <Text fz="xs" c="dimmed" mt={2}>
-                                Last updated {formatDateTime(request.updatedAt)}
-                            </Text>
+        <Paper px={24} py={16} withBorder>
+            <Group justify="space-between" gap={16}>
+                <Stack gap={4}>
+                    <Group gap={12}>
+                        {request.originalGroup && (
+                            <Text fw={700}>Group {request.originalGroup}</Text>
                         )}
-                    </Box>
-                    <StatusBadge status={request.status} size="lg" />
-                </Group>
-
-                <Group gap={8} wrap="wrap">
-                    <Badge variant="light" color="gray">
-                        Original group {request.originalGroup}
-                    </Badge>
-                    <Badge variant="light" color="brand">
-                        Current group {request.currentGroup}
-                    </Badge>
-                    {request.term?.season && (
-                        <Badge variant="light" color="gray">
-                            {request.term.season}
-                        </Badge>
-                    )}
-                </Group>
-
-                <Box>
-                    <Text fz="sm" fw={600} mb={8}>
-                        Requested destination groups
-                    </Text>
-                    {request.desiredGroups.length > 0 ? (
+                        <IconArrowRight
+                            size={18}
+                            color="var(--mantine-color-gray-5)"
+                            aria-label="to"
+                        />
+                        {/* Req 38: every group asked for, and the one the student moved into. */}
                         <Group gap={8}>
-                            {request.desiredGroups.map((group) => (
-                                <Badge key={group} color="brand" variant="outline">
-                                    Group {group}
-                                </Badge>
-                            ))}
+                            {groups.map((group) => {
+                                const movedHere = group === request.movedTo;
+                                return (
+                                    <Badge
+                                        key={group}
+                                        color="brand"
+                                        variant={movedHere ? "filled" : "light"}
+                                        size="lg"
+                                        tt="none"
+                                        leftSection={
+                                            movedHere ? (
+                                                <IconCheck size={14} stroke={3} />
+                                            ) : undefined
+                                        }
+                                        aria-label={
+                                            movedHere
+                                                ? `Group ${group}, where you moved`
+                                                : undefined
+                                        }
+                                    >
+                                        Group {group}
+                                    </Badge>
+                                );
+                            })}
                         </Group>
-                    ) : (
+                    </Group>
+                    {request.completedByMe && (
                         <Text fz="xs" c="dimmed">
-                            No destination groups recorded.
+                            Another student&apos;s request, accepted by you
                         </Text>
                     )}
-                </Box>
+                </Stack>
 
-                {request.completedAt && (
-                    <Text fz="xs" c="dimmed">
-                        Completed {formatDateTime(request.completedAt)}
-                    </Text>
-                )}
-
-                {request.status === "Open" && (
-                    <Group justify="flex-end">
+                <Group gap={12}>
+                    <StatusBadge status={request.status} size="lg" />
+                    {request.status === "Open" && (
                         <Button
                             color="red"
                             variant="light"
                             loading={withdrawing}
                             onClick={onWithdraw}
                         >
-                            Withdraw request
+                            Withdraw
                         </Button>
-                    </Group>
-                )}
-            </Stack>
+                    )}
+                </Group>
+            </Group>
         </Paper>
     );
 }
@@ -181,9 +177,7 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
 
             {error && <ErrorState message={error} />}
 
-            {!requests && !error && (
-                <LoadingState variant="list" />
-            )}
+            {!requests && !error && <LoadingState variant="list" />}
 
             {requests && requests.length === 0 && (
                 <Paper p={32} withBorder>
@@ -210,28 +204,23 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
             )}
 
             {requests && requests.length > 0 && (
-                <Stack gap={16}>
-                    <Text fz="sm" c="dimmed">
-                        {requests.length} {requests.length === 1 ? "request" : "requests"}
-                    </Text>
-                    <Paged items={requests} noun="request">
-                        {(shown) => (
-                            <Stack gap={16}>
-                                {shown.map((request) => (
-                                    <SwapRequestCard
-                                        key={request.id}
-                                        request={request}
-                                        withdrawing={withdrawingId === request.id}
-                                        onWithdraw={() => {
-                                            setWithdrawError(null);
-                                            setSelectedRequest(request);
-                                        }}
-                                    />
-                                ))}
-                            </Stack>
-                        )}
-                    </Paged>
-                </Stack>
+                <Paged items={requests} noun="request">
+                    {(shown) => (
+                        <Stack gap={12}>
+                            {shown.map((request) => (
+                                <SwapRequestCard
+                                    key={request.id}
+                                    request={request}
+                                    withdrawing={withdrawingId === request.id}
+                                    onWithdraw={() => {
+                                        setWithdrawError(null);
+                                        setSelectedRequest(request);
+                                    }}
+                                />
+                            ))}
+                        </Stack>
+                    )}
+                </Paged>
             )}
 
             <Modal
@@ -255,8 +244,8 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                         {withdrawError && <Alert color="red">{withdrawError}</Alert>}
                         <Text fz="sm">
                             This will close your request to move from Group{" "}
-                            {selectedRequest.originalGroup} to one of the selected destination
-                            groups. You cannot undo this action.
+                            {selectedRequest.originalGroup ?? "—"} to one of the selected
+                            destination groups. You cannot undo this action.
                         </Text>
                         <Group justify="flex-end" gap={10}>
                             <Button

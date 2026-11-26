@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ComponentProps } from "react";
 
 import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
@@ -13,11 +13,12 @@ import {
     Group,
     Paper,
     Stack,
+    Tabs,
     Text,
     Textarea,
 } from "@mantine/core";
 
-import { IconArrowsLeftRight, IconCalendarOff } from "@tabler/icons-react";
+import { IconCalendarOff } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -27,6 +28,7 @@ import { AdvisingStudentSchedule } from "../components/AdvisingStudentSchedule.t
 import { PreferenceConflictsAlert } from "../components/CreatePreference.tsx";
 import { RegisteredCourses } from "../components/RegisteredCourses.tsx";
 
+import { GoogleCalendarButton } from "../components/GoogleCalendarButton.tsx";
 import { ScheduleExportActions } from "../components/ScheduleExportActions.tsx";
 
 import { WeeklyScheduleCalendar } from "../components/WeeklySchedule.tsx";
@@ -58,7 +60,6 @@ import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.t
 
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
 import { showSuccess } from "../utils/feedback.ts";
-import { getEligibleSwapGroups } from "../api/swaps.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
@@ -66,9 +67,9 @@ import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime, daysUntil, formatDate } from "../utils/format.ts";
+import { formatDateTime } from "../utils/format.ts";
 import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
-import { NextClassCard } from "../components/schedule/NextClassCard.tsx";
+import { NextClassLine } from "../components/schedule/NextClassLine.tsx";
 
 function isStaffRole(role: string | undefined): boolean {
     return role === "Advisor" || role === "Coordinator" || role === "Administrator";
@@ -306,11 +307,8 @@ function ScheduleResult({
     studentId,
     showPreferences = false,
     canCreate = false,
-    aside,
 }: {
     studentId?: string;
-    /** Beside the next class, on the student's own schedule. */
-    aside?: ReactNode;
     showPreferences?: boolean;
     canCreate?: boolean;
 }) {
@@ -331,6 +329,12 @@ function ScheduleResult({
     const [createError, setCreateError] = useState<string | null>(null);
 
     const [editor, setEditor] = useState<DraftMeetingDraft | null>(null);
+
+    const [params, setParams] = useSearchParams();
+    const tab = params.get("tab") === "courses" ? "courses" : "schedule";
+    function selectTab(value: string | null) {
+        setParams(value === "courses" ? { tab: value } : {}, { replace: true });
+    }
 
     const [courses, setCourses] = useState<RegisteredCoursesPayload | null>(null);
 
@@ -454,6 +458,11 @@ function ScheduleResult({
     if (unavailable) {
         return (
             <Stack gap={24}>
+                {!studentId && (
+                    <Group justify="flex-end" mb={-12}>
+                        <GoogleCalendarButton />
+                    </Group>
+                )}
                 <Paper p={32}>
                     <Stack align="center" gap={8}>
                         <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
@@ -559,11 +568,6 @@ function ScheduleResult({
             <Paper px={20} py={14}>
                 <WeeklyScheduleCalendar
                     schedule={schedule}
-                    headerActions={
-                        !studentId && user?.role === "Normal Student" ? (
-                            <ScheduleExportActions schedule={schedule} />
-                        ) : undefined
-                    }
                     onEditMeeting={
                         schedule.canEdit
                             ? (index, meeting) =>
@@ -664,56 +668,68 @@ function ScheduleResult({
         user?.role === "Coordinator" ||
         (user?.role === "Advisor" && currentAdvisorAssignment?.advisorId === user.id);
 
-    const coursesBlock = (
-        <>
-            {!studentId && user?.role === "Normal Student" ? null : (
-                <>
-                    {coursesError && <Alert color="red">{coursesError}</Alert>}
-                    {courses && (
-                        <RegisteredCourses
-                            courses={courses.courses}
-                            totalCreditHours={courses.totalRegisteredCreditHours}
-                            creditHoursComplete={courses.creditHoursComplete}
-                        />
-                    )}
-                </>
-            )}
-        </>
-    );
+    const timetable =
+        showPreferencesPanel && studentId ? (
+            <Grid align="start">
+                <Grid.Col span={{ base: 12, lg: 9 }}>
+                    <Box id="printable-schedule">
+                        <Stack gap={24}>
+                            {calendarCard}
+
+                            {reviewBlock}
+                        </Stack>
+                    </Box>
+                </Grid.Col>
+
+                <Grid.Col span={{ base: 12, lg: 3 }}>
+                    <StudentPreferencesPanel studentId={studentId} />
+                </Grid.Col>
+            </Grid>
+        ) : (
+            <Box id="printable-schedule">
+                <Stack gap={24}>
+                    {calendarCard}
+
+                    {reviewBlock}
+                </Stack>
+            </Box>
+        );
 
     return (
         <Stack gap={16}>
             {!studentId && schedule.status === "processed" && !schedule.projectOnly && (
-                <NextClassCard schedule={schedule} aside={aside} />
+                <NextClassLine schedule={schedule} />
             )}
-            {showPreferencesPanel && studentId ? (
-                <Grid align="start">
-                    <Grid.Col span={{ base: 12, lg: 9 }}>
-                        <Box id="printable-schedule">
-                            <Stack gap={24}>
-                                {calendarCard}
-
-                                {reviewBlock}
-
-                                {coursesBlock}
-                            </Stack>
-                        </Box>
-                    </Grid.Col>
-
-                    <Grid.Col span={{ base: 12, lg: 3 }}>
-                        <StudentPreferencesPanel studentId={studentId} />
-                    </Grid.Col>
-                </Grid>
+            {studentId ? (
+                timetable
             ) : (
-                <Box id="printable-schedule">
-                    <Stack gap={24}>
-                        {calendarCard}
+                <Tabs value={tab} onChange={selectTab} color="brand" keepMounted={false}>
+                    <Tabs.List className="print-hidden" mb={12}>
+                        <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
+                        <Tabs.Tab value="courses">Courses</Tabs.Tab>
+                        {tab === "schedule" && (
+                            <Group gap={8} ml="auto" my={2} wrap="nowrap">
+                                <GoogleCalendarButton />
+                                <ScheduleExportActions schedule={schedule} />
+                            </Group>
+                        )}
+                    </Tabs.List>
 
-                        {reviewBlock}
+                    <Tabs.Panel value="schedule">{timetable}</Tabs.Panel>
 
-                        {coursesBlock}
-                    </Stack>
-                </Box>
+                    <Tabs.Panel value="courses">
+                        {coursesError && <Alert color="red">{coursesError}</Alert>}
+                        {courses ? (
+                            <RegisteredCourses
+                                courses={courses.courses}
+                                totalCreditHours={courses.totalRegisteredCreditHours}
+                                creditHoursComplete={courses.creditHoursComplete}
+                            />
+                        ) : (
+                            !coursesError && <LoadingState variant="list" />
+                        )}
+                    </Tabs.Panel>
+                </Tabs>
             )}
 
             {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
@@ -922,11 +938,6 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
 export function SchedulePage({ slotSelection = false }: { slotSelection?: boolean }) {
     const { user } = useAuth();
 
-    const navigate = useNavigate();
-    const [swapDeadline, setSwapDeadline] = useState<string | null>(null);
-    const [swapDeadlineOpen, setSwapDeadlineOpen] = useState(false);
-    const [swapAvailabilityError, setSwapAvailabilityError] = useState<string | null>(null);
-
     const { studentId: routeStudentId } = useParams();
 
     const [params, setParams] = useSearchParams();
@@ -934,52 +945,6 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     const selectedId = routeStudentId ?? params.get("student");
 
     const staff = isStaffRole(user?.role);
-
-    useEffect(() => {
-        if (user?.role !== "Normal Student") return;
-        let cancelled = false;
-        getEligibleSwapGroups()
-            .then((result) => {
-                if (cancelled) return;
-                setSwapDeadlineOpen(!result.swapDeadlinePassed);
-                setSwapDeadline(result.swapDeadline);
-            })
-            .catch((err: unknown) => {
-                if (cancelled) return;
-                if (!(err instanceof ApiError && err.status === 404)) {
-                    setSwapAvailabilityError(errorMessage(err));
-                }
-                setSwapDeadlineOpen(false);
-            });
-        return () => {
-            cancelled = true;
-        };
-    }, [user?.role]);
-
-    const swapDays = daysUntil(swapDeadline);
-    const swapAside = swapDeadlineOpen ? (
-        <Group gap={16}>
-            {swapDeadline && (
-                <Box>
-                    <Text fz="xs" c="dimmed">
-                        Swaps close
-                    </Text>
-                    <Text fz="sm" fw={600}>
-                        {formatDate(swapDeadline)}
-                        {swapDays !== null &&
-                            swapDays >= 0 &&
-                            ` · ${swapDays === 0 ? "today" : `${swapDays} day${swapDays === 1 ? "" : "s"} left`}`}
-                    </Text>
-                </Box>
-            )}
-            <Button
-                leftSection={<IconArrowsLeftRight size={16} />}
-                onClick={() => navigate("/swap-schedule")}
-            >
-                Request schedule swap
-            </Button>
-        </Group>
-    ) : undefined;
 
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
@@ -1014,16 +979,10 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         <Stack gap={selectedId || !staff ? 16 : 24} style={{ flex: 1 }}>
             <AppHeader title={title} subtitle={subtitle} />
 
-            {swapAvailabilityError && !staff && user?.role === "Normal Student" && (
-                <Alert color="red" className="print-hidden">
-                    Could not check the schedule swap deadline: {swapAvailabilityError}
-                </Alert>
-            )}
-
             {isAdvisingStudent ? (
                 <AdvisingStudentSchedule />
             ) : (
-                !staff && <ScheduleResult aside={swapAside} />
+                !staff && <ScheduleResult />
             )}
 
             {staff && selectedId && (

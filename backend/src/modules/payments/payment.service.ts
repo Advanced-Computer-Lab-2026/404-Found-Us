@@ -24,6 +24,7 @@ import {
     validateNormalBachelorRequest,
     applyNormalBachelor,
 } from "../scheduleTemplates/normalBachelor.js";
+import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 
 export class PaymentError extends Error {
     constructor(
@@ -199,10 +200,10 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
             !offerings.some(
                 (o) =>
                     String(o.course) === String(course._id) &&
-                    o.eligibleGroups.some(
-                        ([major, semester]) =>
-                            major === student.student!.major &&
-                            semester === student.student!.currentSemester,
+                    isOfferingEligible(
+                        o.eligibleGroups,
+                        student.student!.major,
+                        student.student!.currentSemester,
                     ),
             )
         )
