@@ -5,6 +5,7 @@ import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { User, type UserDocument } from "../users/User.js";
+import { settledExtraHours } from "../payments/settledAllowance.js";
 import {
     PLAN_SEASONS,
     graduationPlanningSlots,
@@ -156,6 +157,16 @@ export async function loadPlanningContext(
     const notes: string[] = [];
     let gpaMissing = false;
 
+    // Separately approved (and settled) extra hours raise a term's limit, as in advising.
+    const extraHoursByTerm = new Map(
+        await Promise.all(
+            configuredTerms.map(
+                async (term) =>
+                    [term._id.toString(), await settledExtraHours(student._id, term._id)] as const,
+            ),
+        ),
+    );
+
     const terms: PlanTermSlot[] = slots.map((slot) => {
         // The shell: the student's regular courses for this semester. The
         // Summer after semester 8 has none.
@@ -190,7 +201,8 @@ export async function loadPlanningContext(
         // "28 / 28 h" already shows it, so there is no separate notice).
         const { limit: allowance, gpaMissing: missing } = creditLimit(student, slot.semester);
         gpaMissing ||= missing;
-        const limit = Math.max(allowance, fixedCredits);
+        const extraHours = term ? (extraHoursByTerm.get(term._id.toString()) ?? 0) : 0;
+        const limit = Math.max(Math.min(34, allowance + extraHours), fixedCredits);
 
         return {
             key: termKey(slot.season, slot.academicYear),

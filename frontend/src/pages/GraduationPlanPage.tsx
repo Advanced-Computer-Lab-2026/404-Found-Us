@@ -1,20 +1,25 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import {
+    ActionIcon,
     Alert,
+    Anchor,
+    Avatar,
     Badge,
     Box,
     Button,
+    Divider,
     Group,
+    Loader,
     Menu,
     Modal,
     Pagination,
     Paper,
     Progress,
-    SimpleGrid,
     Stack,
     Text,
     Textarea,
+    Tabs,
     Tooltip,
 } from "@mantine/core";
 import {
@@ -23,14 +28,14 @@ import {
     IconArrowsExchange,
     IconCertificate,
     IconCheck,
+    IconGripVertical,
     IconLock,
     IconMessage,
-    IconRefresh,
     IconSend,
     IconTrash,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { requestExitExam } from "../api/exitExams.ts";
+import { requestExitExam, withdrawExitExamRequest } from "../api/exitExams.ts";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -56,7 +61,7 @@ import {
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatDateTime } from "../utils/format.ts";
+import { formatDateTime, initials } from "../utils/format.ts";
 import { UnsavedChangesGuard } from "../components/ui/UnsavedChangesGuard.tsx";
 import { LoadingState, ErrorState, NoAccess, EmptyState } from "../components/ui/PageStates.tsx";
 
@@ -65,13 +70,11 @@ import { LoadingState, ErrorState, NoAccess, EmptyState } from "../components/ui
  * the students list. Course rows have a fixed height, so the number that fit
  * is known before they render.
  */
-const COURSE_ROW = 64;
+const COURSE_ROW = 48;
 // A column's padding, title, year, credit bar and pager around its course rows.
-const COLUMN_CHROME = 178;
+const COLUMN_CHROME = 156;
 // Space kept under the plan for the page margin.
-const PAGE_BOTTOM = 24;
-// Gap between the term columns and the "Not assigned" panel (the Stack's gap).
-const SECTION_GAP = 24;
+const PAGE_BOTTOM = 16;
 const MIN_ROWS = 3;
 
 // The card style used across the app (Student details, Academic History, ...).
@@ -83,12 +86,16 @@ const CARD = {
     style: { borderColor: "var(--mantine-color-gray-1)" },
 } as const;
 
-/** "Semester 9 · Winter", "Summer · after semester 8", or just the season if unknown. */
+/** Plan terms are identified by season; the academic year is shown beneath the heading. */
 function termTitle(term: PlanTerm): string {
-    if (typeof term.semester !== "number") return term.season;
-    return term.season === "Summer"
-        ? `Summer · after semester ${term.semester}`
-        : `Semester ${term.semester} · ${term.season}`;
+    return term.season;
+}
+
+const SEASON_ORDER: Record<PlanTerm["season"], number> = { Winter: 0, Spring: 1, Summer: 2 };
+
+/** Terms in display order: Winter, Spring, then Summer. Returns a copy; plan state is not mutated. */
+function bySeason(terms: PlanTerm[]): PlanTerm[] {
+    return [...terms].sort((a, b) => SEASON_ORDER[a.season] - SEASON_ORDER[b.season]);
 }
 
 function loadColor(term: PlanTerm): string {
@@ -97,46 +104,144 @@ function loadColor(term: PlanTerm): string {
     return "brand";
 }
 
-/** "Move to" menu: every plan term (greyed out where it is not offered) plus Unassign. */
-function MoveMenu({
+/** The failed course being dragged, and the term it came from (null: the "To place" panel). */
+interface DragState {
+    course: PlannedCourse;
+    from: string | null;
+}
+
+/**
+ * Whether a course fits a term: the term offers it and has the credit hours
+ * left for it. Prerequisites are checked by the server when the plan is previewed.
+ */
+function fitsTerm(course: PlannedCourse, term: PlanTerm): boolean {
+    return (
+        course.offeredIn.includes(term.key) &&
+        term.totalCredits + course.creditHours <= term.creditLimit
+    );
+}
+
+// While a course is dragged: the places it can go are highlighted, the rest greyed out.
+const DROP_OK = {
+    background: "var(--mantine-color-brand-0)",
+    boxShadow: "0 0 0 8px var(--mantine-color-brand-0)",
+    borderRadius: 8,
+} as const;
+const DROP_BLOCKED = { opacity: 0.35 } as const;
+
+function CourseLine({
     course,
-    currentTerm,
+    note,
+    fixedHeight,
+    onDragStart,
+    onDragEnd,
+    children,
+}: {
+    course: PlannedCourse;
+    /** Term columns use one row height so their pages can be worked out. */
+    fixedHeight?: number;
+    /** Given only for courses that can be dragged (failed courses in an editable plan). */
+    onDragStart?: (event: React.DragEvent) => void;
+    onDragEnd?: () => void;
+    children?: React.ReactNode;
+    /** A line about this course's state, such as its exit-exam request. */
+    note?: React.ReactNode;
+}) {
+    const draggable = onDragStart !== undefined;
+    // Hovering a draggable row tints it and shows a grip, so it reads as something to pick up.
+    const [hovered, setHovered] = useState(false);
+    const active = draggable && hovered;
+    return (
+        <Group
+            justify="space-between"
+            wrap="nowrap"
+            gap={10}
+            py={fixedHeight ? 0 : 10}
+            // The tint gets breathing room without moving the text or changing the row height.
+            px={10}
+            mx={-10}
+            h={fixedHeight}
+            draggable={draggable}
+            onDragStart={onDragStart}
+            onDragEnd={() => {
+                setHovered(false);
+                onDragEnd?.();
+            }}
+            onMouseEnter={() => setHovered(true)}
+            onMouseLeave={() => setHovered(false)}
+            style={{
+                borderRadius: 10,
+                cursor: draggable ? "grab" : undefined,
+                background: active ? "var(--mantine-color-brand-0)" : "transparent",
+                transition: "background-color 160ms cubic-bezier(0.22, 1, 0.36, 1)",
+            }}
+        >
+            <Box style={{ minWidth: 0 }}>
+                <Group gap={6} wrap="nowrap">
+                    <Text fz="md" fw={600} style={{ whiteSpace: "nowrap" }}>
+                        {course.courseCode}
+                    </Text>
+                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                        ({course.creditHours} h)
+                    </Text>
+                </Group>
+                <Text fz="sm" c="dimmed" truncate>
+                    {course.courseName}
+                </Text>
+                {note}
+            </Box>
+            {children}
+            {draggable && (
+                <IconGripVertical
+                    size={18}
+                    aria-hidden
+                    color="var(--mantine-color-brand-6)"
+                    style={{
+                        flexShrink: 0,
+                        opacity: active ? 1 : 0,
+                        transition: "opacity 160ms cubic-bezier(0.22, 1, 0.36, 1)",
+                    }}
+                />
+            )}
+        </Group>
+    );
+}
+
+function PlaceCourseMenu({
+    course,
     terms,
-    disabled,
-    label,
+    busy,
     onMove,
 }: {
     course: PlannedCourse;
-    currentTerm: string | null;
     terms: PlanTerm[];
-    disabled: boolean;
-    label: string;
-    onMove: (termKey: string | null) => void;
+    busy: boolean;
+    onMove: (termKey: string) => void;
 }) {
     return (
         <Menu position="bottom-end" withinPortal shadow="md">
             <Menu.Target>
                 <Button
-                    variant="subtle"
-                    color="gray"
-                    size="compact-md"
-                    leftSection={<IconArrowsExchange size={16} />}
-                    disabled={disabled}
-                    aria-label={`${label} ${course.courseCode}`}
+                    variant="light"
+                    color="brand"
+                    size="compact-sm"
+                    leftSection={<IconArrowsExchange size={15} />}
+                    disabled={busy}
                 >
-                    {label}
+                    Place course
                 </Button>
             </Menu.Target>
             <Menu.Dropdown>
+                <Menu.Label>Choose a term</Menu.Label>
                 {terms.map((term) => {
                     const offered = course.offeredIn.includes(term.key);
                     return (
                         <Menu.Item
                             key={term.key}
-                            disabled={term.key === currentTerm || !offered}
+                            disabled={!offered}
                             onClick={() => onMove(term.key)}
                         >
-                            {term.key}
+                            {term.season} {term.academicYear}
                             {!offered && (
                                 <Text span fz="xs" c="dimmed">
                                     {" "}
@@ -146,88 +251,32 @@ function MoveMenu({
                         </Menu.Item>
                     );
                 })}
-                {currentTerm !== null && (
-                    <>
-                        <Menu.Divider />
-                        <Menu.Item color="red" onClick={() => onMove(null)}>
-                            Unassign
-                        </Menu.Item>
-                    </>
-                )}
             </Menu.Dropdown>
         </Menu>
     );
 }
 
-function CourseLine({
-    course,
-    children,
-    reason,
-    fixedHeight,
-}: {
-    course: PlannedCourse;
-    children?: React.ReactNode;
-    reason?: string;
-    /** Term columns use one row height so their pages can be worked out. */
-    fixedHeight?: number;
-}) {
-    return (
-        <Group
-            justify="space-between"
-            wrap="nowrap"
-            gap={10}
-            py={fixedHeight ? 0 : 10}
-            h={fixedHeight}
-        >
-            <Box style={{ minWidth: 0 }}>
-                <Group gap={8} wrap="nowrap">
-                    <Text fz="md" fw={600}>
-                        {course.courseCode}
-                    </Text>
-                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
-                        {course.creditHours} h
-                    </Text>
-                    {course.fixed ? (
-                        <Badge color="gray" variant="light" size="md">
-                            Regular
-                        </Badge>
-                    ) : (
-                        <Badge color="red" variant="light" size="md">
-                            Failed
-                        </Badge>
-                    )}
-                </Group>
-                <Text fz="sm" c="dimmed" truncate>
-                    {course.courseName}
-                </Text>
-                {reason && (
-                    <Text fz="sm" c="orange.8" mt={2}>
-                        {reason}
-                    </Text>
-                )}
-            </Box>
-            {children}
-        </Group>
-    );
-}
-
 function TermColumn({
     term,
-    terms,
     busy,
     readOnly,
     rowsPerPage,
     listRows,
+    dragging,
+    onCourseDragStart,
+    onDragEnd,
     onMove,
 }: {
     term: PlanTerm;
-    terms: PlanTerm[];
     busy: boolean;
     readOnly: boolean;
     /** How many course rows fit on screen. */
     rowsPerPage: number;
     /** Rows of space every column keeps, so the columns and their pagers line up. */
     listRows: number;
+    dragging: DragState | null;
+    onCourseDragStart: (course: PlannedCourse, from: string | null, event: React.DragEvent) => void;
+    onDragEnd: () => void;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
     const percent = Math.min(100, (term.totalCredits / term.creditLimit) * 100);
@@ -243,9 +292,26 @@ function TermColumn({
     const currentPage = Math.min(page, totalPages);
     const pageCourses = ordered.slice((currentPage - 1) * rowsPerPage, currentPage * rowsPerPage);
 
+    // A drop is accepted only where the dragged course fits and is not already placed.
+    const canDrop =
+        dragging !== null && dragging.from !== term.key && fitsTerm(dragging.course, term);
+    const dropStyle = dragging === null ? undefined : canDrop ? DROP_OK : DROP_BLOCKED;
+
+    // No card of its own: all terms share one card on the page.
     return (
-        <Paper {...CARD}>
-            <Stack gap={12}>
+        <Box
+            style={dropStyle}
+            onDragOver={(event) => {
+                // Allowing the drop only here leaves greyed-out terms ignoring it.
+                if (canDrop) event.preventDefault();
+            }}
+            onDrop={(event) => {
+                event.preventDefault();
+                if (canDrop) onMove(dragging.course.courseCode, term.key);
+                onDragEnd();
+            }}
+        >
+            <Stack gap={8}>
                 <Box>
                     <Group justify="space-between" align="baseline">
                         <Text fz="lg" fw={600}>
@@ -257,19 +323,18 @@ function TermColumn({
                     </Group>
                     <Text fz="sm" c="dimmed">
                         {term.academicYear}
-                        {term.offeringsSource === "catalogue" && " · catalogue season"}
                     </Text>
                 </Box>
                 <Progress
                     value={percent}
                     color={loadColor(term)}
-                    size="md"
+                    size="sm"
                     radius="xl"
                     aria-label={`${term.key} credit load`}
                 />
 
                 {term.courses.length === 0 ? (
-                    <Text fz="sm" c="dimmed" ta="center" py={16} mih={listRows * COURSE_ROW}>
+                    <Text fz="sm" c="dimmed" ta="center" py={10} mih={listRows * COURSE_ROW}>
                         No courses
                     </Text>
                 ) : (
@@ -279,19 +344,14 @@ function TermColumn({
                                 key={course.courseCode}
                                 course={course}
                                 fixedHeight={COURSE_ROW}
-                            >
-                                {/* Regular semester courses stay where they are. */}
-                                {!course.fixed && !readOnly && (
-                                    <MoveMenu
-                                        course={course}
-                                        currentTerm={term.key}
-                                        terms={terms}
-                                        disabled={busy}
-                                        label="Move"
-                                        onMove={(key) => onMove(course.courseCode, key)}
-                                    />
-                                )}
-                            </CourseLine>
+                                // Regular semester courses stay where they are.
+                                onDragStart={
+                                    !course.fixed && !readOnly && !busy
+                                        ? (event) => onCourseDragStart(course, term.key, event)
+                                        : undefined
+                                }
+                                onDragEnd={onDragEnd}
+                            />
                         ))}
                     </Stack>
                 )}
@@ -312,7 +372,56 @@ function TermColumn({
                     </Group>
                 )}
             </Stack>
-        </Paper>
+        </Box>
+    );
+}
+
+/** Req 107-108: what the panel needs to show a course's exit-exam state. */
+interface ExitExamRow {
+    /** The course an exit exam can be requested for now, or null. */
+    offerFor: string | null;
+    request: { courseCode: string; status: "pending" | "approved" | "rejected"; responseNote: string | null } | null;
+}
+
+function exitExamNote(course: UnassignedCourse, exitExam: ExitExamRow, onRequest: () => void) {
+    const request = exitExam.request?.courseCode === course.courseCode ? exitExam.request : null;
+    if (request?.status === "pending") {
+        return (
+            <Text fz="sm" c="orange.8" mt={2}>
+                Exit exam requested · awaiting coordinator
+            </Text>
+        );
+    }
+    const offer = exitExam.offerFor === course.courseCode;
+    return (
+        <>
+            {request?.status === "rejected" && (
+                <Text fz="sm" c="red.7" mt={2}>
+                    Exit exam rejected{request.responseNote ? `: ${request.responseNote}` : ""}
+                </Text>
+            )}
+            {offer && (
+                <Group gap={6} mt={2} wrap="wrap">
+                    <Text fz="sm" c="orange.8">
+                        Fits no term ·
+                    </Text>
+                    <Anchor
+                        component="button"
+                        type="button"
+                        fz="sm"
+                        fw={600}
+                        c="orange.8"
+                        underline="always"
+                        // A click here must not start a drag of the row.
+                        draggable={false}
+                        onMouseDown={(event) => event.stopPropagation()}
+                        onClick={onRequest}
+                    >
+                        Request exit exam
+                    </Anchor>
+                </Group>
+            )}
+        </>
     );
 }
 
@@ -321,35 +430,96 @@ function UnassignedPanel({
     terms,
     busy,
     readOnly,
+    dragging,
+    exitExam,
+    onRequestExitExam,
+    onCourseDragStart,
+    onDragEnd,
     onMove,
 }: {
+    exitExam: ExitExamRow;
+    onRequestExitExam: () => void;
     courses: UnassignedCourse[];
     terms: PlanTerm[];
     busy: boolean;
     readOnly: boolean;
+    dragging: DragState | null;
+    onCourseDragStart: (course: PlannedCourse, from: string | null, event: React.DragEvent) => void;
+    onDragEnd: () => void;
     onMove: (courseCode: string, termKey: string | null) => void;
 }) {
+    const allPlaced = courses.length === 0;
+    // Dropping a course from a term back here unassigns it.
+    const canDrop = dragging !== null && dragging.from !== null;
+
     return (
-        <Paper {...CARD}>
-            <Text fz="lg" fw={600} mb={4}>
-                Not assigned ({courses.length})
+        <Paper
+            {...CARD}
+            h="100%"
+            p={allPlaced ? "sm" : "lg"}
+            bg={allPlaced ? "green.0" : undefined}
+            style={{
+                ...(allPlaced ? { borderColor: "var(--mantine-color-green-2)" } : CARD.style),
+                ...(canDrop ? { outline: "2px dashed var(--mantine-color-brand-4)" } : {}),
+            }}
+            onDragOver={(event) => {
+                if (canDrop) event.preventDefault();
+            }}
+            onDrop={(event) => {
+                event.preventDefault();
+                if (canDrop) onMove(dragging.course.courseCode, null);
+                onDragEnd();
+            }}
+        >
+            <Text fz="lg" fw={600}>
+                Place Courses
             </Text>
-            <SimpleGrid cols={{ base: 1, md: 2 }} spacing={24} verticalSpacing={0}>
-                {courses.map((course) => (
-                    <CourseLine key={course.courseCode} course={course} reason={course.reason}>
-                        {!readOnly && (
-                            <MoveMenu
-                                course={course}
-                                currentTerm={null}
-                                terms={terms}
-                                disabled={busy}
-                                label="Assign"
-                                onMove={(key) => onMove(course.courseCode, key)}
-                            />
-                        )}
-                    </CourseLine>
-                ))}
-            </SimpleGrid>
+            <Text fz="sm" c="dimmed" mb={8}>
+                Drag and drop a course in a term
+            </Text>
+            <Tabs defaultValue="failed" color="brand" keepMounted={false}>
+                <Tabs.List mb={14}>
+                    <Tabs.Tab value="failed">Failed</Tabs.Tab>
+                    <Tabs.Tab value="unattended">Unattended</Tabs.Tab>
+                </Tabs.List>
+
+                <Tabs.Panel value="failed">
+                    {allPlaced ? (
+                        <Group gap={8}>
+                            <IconCheck size={18} color="var(--mantine-color-green-7)" />
+                            <Text fz="sm" fw={600} c="green.8">
+                                All courses placed ✓
+                            </Text>
+                        </Group>
+                    ) : (
+                        <Stack gap={0}>
+                            {courses.map((course) => (
+                                <CourseLine
+                                    key={course.courseCode}
+                                    course={course}
+                                    note={
+                                        readOnly
+                                            ? undefined
+                                            : exitExamNote(course, exitExam, onRequestExitExam)
+                                    }
+                                    onDragStart={
+                                        !readOnly && !busy
+                                            ? (event) => onCourseDragStart(course, null, event)
+                                            : undefined
+                                    }
+                                    onDragEnd={onDragEnd}
+                                />
+                            ))}
+                        </Stack>
+                    )}
+                </Tabs.Panel>
+
+                <Tabs.Panel value="unattended">
+                    <Text fz="md" fw={500} c="dimmed" ta="center" py={24}>
+                        This student has no unattended courses to place.
+                    </Text>
+                </Tabs.Panel>
+            </Tabs>
         </Paper>
     );
 }
@@ -391,33 +561,41 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     // Req 113: the Coordinator's decision being written, and its response note.
     const [deciding, setDeciding] = useState<"accept" | "reject" | null>(null);
     const [note, setNote] = useState("");
-    // Req 108: the Advisor's exit-exam request being written.
+    // The course being dragged, and a picked-up course that fits no term (shown in a pop-up).
+    const [dragging, setDragging] = useState<DragState | null>(null);
+    // Req 108: the request form, and a placed course whose pending request may be withdrawn.
     const [exitExamOpened, setExitExamOpened] = useState(false);
     const [justification, setJustification] = useState("");
+    const [withdrawAsk, setWithdrawAsk] = useState<string | null>(null);
+    // The first click in the reason box after opening selects the whole pre-filled text.
+    const selectReasonOnClick = useRef(false);
+    const reasonRef = useRef<HTMLTextAreaElement>(null);
+    const [unplaceable, setUnplaceable] = useState<PlannedCourse | null>(null);
 
-    // How many course rows fit between the top of the term columns and the
-    // bottom of the window, leaving room for the "Not assigned" panel.
+    // The term card uses the available viewport height; its course list pages
+    // instead of becoming an internally scrollable region.
     const pageRef = useRef<HTMLDivElement>(null);
     const termsRef = useRef<HTMLDivElement>(null);
-    const unassignedRef = useRef<HTMLDivElement>(null);
     const [rowsPerPage, setRowsPerPage] = useState(5);
+    const [termCardHeight, setTermCardHeight] = useState<number | undefined>();
     const hasPlan = data !== null;
 
     useLayoutEffect(() => {
         function measure() {
             const grid = termsRef.current;
             if (!grid) return;
-            const top = grid.getBoundingClientRect().top + window.scrollY;
-            const below = unassignedRef.current
-                ? unassignedRef.current.offsetHeight + SECTION_GAP
-                : 0;
-            const available = window.innerHeight - top - COLUMN_CHROME - below - PAGE_BOTTOM;
-            setRowsPerPage(Math.max(MIN_ROWS, Math.floor(available / COURSE_ROW)));
+            const availableHeight = Math.max(
+                0,
+                Math.floor(window.innerHeight - grid.getBoundingClientRect().top - PAGE_BOTTOM),
+            );
+            setTermCardHeight(availableHeight);
+            setRowsPerPage(
+                Math.max(MIN_ROWS, Math.floor((availableHeight - COLUMN_CHROME) / COURSE_ROW)),
+            );
         }
 
         measure();
-        // Alerts, the toolbar wrapping and the "Not assigned" panel coming and
-        // going all change the page's own height (the body keeps the window's).
+        // Alerts and the toolbar wrapping can change where the terms begin.
         const observer = new ResizeObserver(measure);
         if (pageRef.current) observer.observe(pageRef.current);
         window.addEventListener("resize", measure);
@@ -441,17 +619,15 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             : viewingSubmitted
               ? getSubmittedGraduationPlan(planId)
               : getGraduationPlan(studentId);
-        load
-            .then((response) => {
-                if (cancelled) return;
-                setSaved(response.saved ?? null);
-                apply(response);
-            })
-            .catch((err: unknown) => {
-                if (cancelled) return;
-                if (own && err instanceof ApiError && err.status === 404) setNoPlanYet(true);
-                else setError(errorMessage(err));
-            });
+        load.then((response) => {
+            if (cancelled) return;
+            setSaved(response.saved ?? null);
+            apply(response);
+        }).catch((err: unknown) => {
+            if (cancelled) return;
+            if (own && err instanceof ApiError && err.status === 404) setNoPlanYet(true);
+            else setError(errorMessage(err));
+        });
         return () => {
             cancelled = true;
         };
@@ -471,46 +647,110 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
         }
     }
 
+    async function previewAndSave(placements: ReturnType<typeof placementsOf>) {
+        const preview = await previewGraduationPlan(studentId, placements);
+        apply(preview);
+        setDirty(true);
+        try {
+            const response = await saveGraduationPlan(studentId, placements);
+            apply(response);
+            setSaved(response.saved ?? null);
+            setDirty(false);
+        } catch (err) {
+            // The preview keeps the invalid placement visible while the advisor fixes it.
+            if (err instanceof ApiError && err.status === 422) {
+                setNotice({ color: "red", message: err.message });
+                return;
+            }
+            throw err;
+        }
+    }
+
+    // Req 108: opens the request with a precise, editable reason already written,
+    // taken from the server's own finding for this course (offering,
+    // prerequisite or credit-hour limit), unless the advisor already wrote one.
+    function openExitExamRequest() {
+        const eligibility = data?.exitExam?.eligibility;
+        const course = eligibility?.course;
+        if (course && justification.trim() === "") {
+            const reason = eligibility.reason.trim().replace(/\.$/, "");
+            setJustification(
+                `${course.courseCode} (${course.courseName}, ${course.creditHours} h) is the student's only remaining failed course and cannot be placed in any of the next three terms: ${reason.charAt(0).toLowerCase()}${reason.slice(1)}. An exit exam is the only way for the student to complete it before graduation.`,
+            );
+        }
+        selectReasonOnClick.current = true;
+        setExitExamOpened(true);
+    }
+
+    // Req 108: sends the exit-exam request, then reloads so the row shows it as pending.
+    function handleExitExamRequest() {
+        const text = justification.trim();
+        setExitExamOpened(false);
+        void run(async () => {
+            await requestExitExam(studentId, text);
+            setJustification("");
+            showSuccess("Exit exam requested", "The coordinator will review it.");
+            setAttempt((value) => value + 1);
+        });
+    }
+
+    // Placing a course whose exit exam is still pending: it is placed (and
+    // saved) first, then the advisor chooses to withdraw the request or undo.
+    function handlePlace(courseCode: string, termKey: string | null) {
+        const pending =
+            termKey !== null &&
+            exitExamRequest?.status === "pending" &&
+            exitExamRequest.courseCode === courseCode;
+        handleMove(courseCode, termKey);
+        if (pending) setWithdrawAsk(courseCode);
+    }
+
+    function handleWithdrawDecision(withdraw: boolean) {
+        const courseCode = withdrawAsk;
+        setWithdrawAsk(null);
+        if (!courseCode || !exitExamRequest) return;
+        if (!withdraw) {
+            // Keeping the request: the course goes back out of the term.
+            handleMove(courseCode, null);
+            return;
+        }
+        void run(async () => {
+            await withdrawExitExamRequest(exitExamRequest.id);
+            showSuccess("Exit-exam request withdrawn", `${courseCode} stays in its term.`);
+            setAttempt((value) => value + 1);
+        });
+    }
+
     function handleMove(courseCode: string, termKey: string | null) {
         if (!data) return;
         const placements = placementsOf(data.plan).map((p) =>
             p.courseCode === courseCode ? { ...p, termKey } : p,
         );
         void run(async () => {
-            apply(await previewGraduationPlan(studentId, placements));
-            setDirty(true);
+            await previewAndSave(placements);
         });
     }
 
-    // Takes every failed course back out of the terms, for the advisor to assign again.
-    function handleClearAll() {
-        if (!data) return;
-        const placements = placementsOf(data.plan).map((p) => ({ ...p, termKey: null }));
-        void run(async () => {
-            apply(await previewGraduationPlan(studentId, placements));
-            setDirty(true);
-        });
+    // Picking up a course: if no term fits it, the drag is cancelled and the
+    // pop-up explains why.
+    function handleCourseDragStart(
+        course: PlannedCourse,
+        from: string | null,
+        event: React.DragEvent,
+    ) {
+        const fitsSomewhere = (data?.plan.terms ?? []).some(
+            (term) => term.key !== from && fitsTerm(course, term),
+        );
+        if (!fitsSomewhere && from === null) {
+            event.preventDefault();
+            setUnplaceable(course);
+            return;
+        }
+        event.dataTransfer.effectAllowed = "move";
+        event.dataTransfer.setData("text/plain", course.courseCode);
+        setDragging({ course, from });
     }
 
-    function handleSave() {
-        if (!data) return;
-        void run(async () => {
-            try {
-                const response = await saveGraduationPlan(studentId, placementsOf(data.plan));
-                apply(response);
-                setSaved(response.saved ?? null);
-                setDirty(false);
-                showSuccess("Draft saved");
-            } catch (err) {
-                // 422 carries the plan with its problems highlighted.
-                if (err instanceof ApiError && err.status === 422) {
-                    setNotice({ color: "red", message: err.message });
-                    return;
-                }
-                throw err;
-            }
-        });
-    }
 
     // Req 105: deletes the saved draft and starts again from a fresh plan.
     function handleDelete() {
@@ -545,21 +785,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
         });
     }
 
-    // Req 108: asks the Coordinator for an exit exam for the one failed course
-    // that cannot be placed. The server checks eligibility itself.
-    function handleExitExamRequest() {
-        setExitExamOpened(false);
-        void run(async () => {
-            await requestExitExam(studentId, justification.trim());
-            const response = await getGraduationPlan(studentId);
-            apply(response);
-            setSaved(response.saved ?? null);
-            setDirty(false);
-            setJustification("");
-            showSuccess("Exit-exam request sent", "The coordinator will review it.");
-        });
-    }
-
     // Req 113: accepting keeps the plan here as accepted; rejecting sends it
     // back to its Advisor as a private draft, so the Coordinator returns to
     // the list, where it no longer appears.
@@ -585,17 +810,24 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
     const canDecide =
         viewingSubmitted && user?.role === "Coordinator" && saved?.status === "submitted";
-    const exitExam = data?.exitExam;
-    const exitExamRequest = exitExam?.request ?? null;
-    // Req 108: the button shows whenever the student has exactly one failed
-    // course (the only case an exit exam is for) and no request is waiting or
-    // approved. It works only when that course cannot be placed; otherwise it
-    // is disabled and says why.
-    const showExitExamButton =
-        !!exitExam?.eligibility.course &&
+    const exitExamRequest = data?.exitExam?.request ?? null;
+    // Req 108: a request can be made when the server finds the student eligible
+    // and no request for it is pending or approved (a rejected one can be retried).
+    // Req 107-108: when one course blocks submitting, the Submit hint says how to clear it.
+    const stuckOnly =
+        data?.plan.unassigned.length === 1 ? data.plan.unassigned[0]?.courseCode : undefined;
+    const submitHint =
+        stuckOnly && exitExamRequest?.status === "pending" && exitExamRequest.courseCode === stuckOnly
+            ? `Waiting for the coordinator to decide the exit exam for ${stuckOnly}`
+            : stuckOnly && data?.exitExam?.eligibility.eligible &&
+                data.exitExam.eligibility.course?.courseCode === stuckOnly &&
+                exitExamRequest?.status !== "approved"
+              ? `Request an exit exam for ${stuckOnly} to submit`
+              : "Submit plan: assign every failed course to a valid term first";
+    const canRequestExitExam =
+        !!data?.exitExam?.eligibility.eligible &&
         exitExamRequest?.status !== "pending" &&
         exitExamRequest?.status !== "approved";
-    const canRequestExitExam = showExitExamButton && !!exitExam?.eligibility.eligible;
     const review = saved?.lastReview ?? null;
 
     // Anything past a draft (submitted, and later decided) is read-only.
@@ -617,18 +849,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             <AppHeader
                 title="Graduation plan"
                 subtitle={
+                    // The student's details are shown in the plan card below.
                     student
-                        ? [
-                              student.fullName,
-                              student.studentId,
-                              `${student.major} semester ${student.currentSemester}`,
-                              data?.advisor ? `Advisor: ${data.advisor.fullName}` : null,
-                          ]
-                              .filter(Boolean)
-                              .join(" · ")
+                        ? undefined
                         : own
                           ? "Your accepted plan for completing your remaining courses"
-                          : "Failed courses in the Summer after semester 8 and semesters 9 and 10"
+                          : "Failed courses in the upcoming terms"
                 }
             />
 
@@ -678,131 +904,123 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                     <Paper {...CARD}>
                         <Group justify="space-between" gap={16} wrap="wrap">
                             <Group gap={28} wrap="wrap">
-                                <Box>
-                                    <Text fz="sm" c="dimmed">
-                                        Failed courses placed
-                                    </Text>
-                                    <Text fz="lg" fw={700}>
-                                        {plan.summary.assignedCourses} / {plan.summary.remainingCourses}
-                                    </Text>
-                                </Box>
-                                <Box>
-                                    <Text fz="sm" c="dimmed">
-                                        Credit hours
-                                    </Text>
-                                    <Text fz="lg" fw={700}>
-                                        {plan.summary.assignedCredits} / {plan.summary.remainingCredits}
-                                    </Text>
-                                </Box>
-                                <Box>
-                                    <Text fz="sm" c="dimmed">
-                                        Status
-                                    </Text>
-                                    <StatusBadge status={status} size="xl" mt={4} />
-                                </Box>
+                                {/* Same student strip as the advising schedule header. */}
+                                {student && (
+                                    <Group gap={12} wrap="nowrap" miw={0}>
+                                        <Avatar color="brand" radius="xl" size={48} aria-hidden>
+                                            {initials(student.fullName)}
+                                        </Avatar>
+                                        <Box miw={0}>
+                                            <Text fz="lg" fw={700} lh={1.3}>
+                                                {student.fullName}
+                                            </Text>
+                                            <Text fz="sm" c="dimmed">
+                                                {[
+                                                    student.studentId,
+                                                    student.major,
+                                                    `Semester ${student.currentSemester}`,
+                                                    data?.advisor ? `Advisor: ${data.advisor.fullName}` : null,
+                                                ]
+                                                    .filter(Boolean)
+                                                    .join(" · ")}
+                                            </Text>
+                                        </Box>
+                                    </Group>
+                                )}
                             </Group>
 
-                            {readOnly ? (
-                                <Group gap={10}>
-                                    <IconLock size={18} color="var(--mantine-color-gray-6)" />
-                                    <Text fz="sm" c="dimmed">
-                                        Submitted {saved?.submittedAt ? formatDateTime(saved.submittedAt) : ""}
-                                    </Text>
-                                    {canDecide && (
-                                        <>
-                                            <Button
-                                                variant="light"
-                                                color="red"
-                                                leftSection={<IconArrowBackUp size={18} />}
-                                                disabled={busy}
-                                                onClick={() => setDeciding("reject")}
-                                            >
-                                                Reject
-                                            </Button>
-                                            <Button
-                                                color="green"
-                                                leftSection={<IconCheck size={18} />}
-                                                disabled={busy}
-                                                onClick={() => setDeciding("accept")}
-                                            >
-                                                Accept
-                                            </Button>
-                                        </>
-                                    )}
-                                </Group>
-                            ) : (
-                                <Group gap={10}>
-                                    <Text fz="sm" c="dimmed">
-                                        {dirty
-                                            ? "Unsaved changes"
-                                            : saved
-                                              ? `Draft saved ${formatDateTime(saved.savedAt)}`
-                                              : "Not saved"}
-                                    </Text>
-                                    <Button
-                                        variant="light"
-                                        leftSection={<IconRefresh size={18} />}
-                                        disabled={busy || plan.summary.assignedCourses === 0}
-                                        onClick={handleClearAll}
-                                    >
-                                        Clear all
-                                    </Button>
-                                    {saved && (
-                                        <Button
-                                            variant="light"
-                                            color="red"
-                                            leftSection={<IconTrash size={18} />}
-                                            disabled={busy}
-                                            onClick={() => setConfirming("delete")}
-                                        >
-                                            Delete draft
-                                        </Button>
-                                    )}
-                                    <Button
-                                        variant="light"
-                                        loading={busy}
-                                        disabled={plan.violations.length > 0}
-                                        onClick={handleSave}
-                                    >
-                                        Save draft
-                                    </Button>
-                                    <Button
-                                        color="brand"
-                                        leftSection={<IconSend size={18} />}
-                                        disabled={busy || !plan.complete}
-                                        title={
-                                            plan.complete
-                                                ? undefined
-                                                : "Assign every failed course to a valid term (or get an approved exit exam) first"
-                                        }
-                                        onClick={() => setConfirming("submit")}
-                                    >
-                                        Submit plan
-                                    </Button>
-                                    {showExitExamButton && (
-                                        <Tooltip
-                                            label={`Not available: ${exitExam?.eligibility.reason ?? ""}`}
-                                            disabled={canRequestExitExam}
-                                            multiline
-                                            w={320}
-                                            withArrow
-                                        >
-                                            {/* A span, so the tooltip still shows on a disabled button. */}
-                                            <span>
+                            {/* The plan's status sits above the actions it governs. */}
+                            <Stack gap={8} align="flex-end">
+                                <StatusBadge status={status} size="md" />
+                                {readOnly ? (
+                                    <Group gap={10}>
+                                        <IconLock size={18} color="var(--mantine-color-gray-6)" />
+                                        <Text fz="sm" c="dimmed">
+                                            Submitted{" "}
+                                            {saved?.submittedAt
+                                                ? formatDateTime(saved.submittedAt)
+                                                : ""}
+                                        </Text>
+                                        {canDecide && (
+                                            <>
                                                 <Button
                                                     variant="light"
-                                                    color="orange"
-                                                    leftSection={<IconCertificate size={18} />}
-                                                    disabled={busy || !canRequestExitExam}
-                                                    onClick={() => setExitExamOpened(true)}
+                                                    color="red"
+                                                    leftSection={<IconArrowBackUp size={18} />}
+                                                    disabled={busy}
+                                                    onClick={() => setDeciding("reject")}
                                                 >
-                                                    Request exit exam
+                                                    Reject
                                                 </Button>
+                                                <Button
+                                                    color="green"
+                                                    leftSection={<IconCheck size={18} />}
+                                                    disabled={busy}
+                                                    onClick={() => setDeciding("accept")}
+                                                >
+                                                    Accept
+                                                </Button>
+                                            </>
+                                        )}
+                                    </Group>
+                                ) : (
+                                    <Group gap={10}>
+                                        {busy ? (
+                                            <Group gap={8}>
+                                                <Loader size="sm" color="brand" />
+                                                <Text fz="sm" c="dimmed">
+                                                    Saving changes…
+                                                </Text>
+                                            </Group>
+                                        ) : (
+                                            // Only a failed autosave is shown; a successful one needs no text.
+                                            dirty && (
+                                                <Text fz="sm" c="red">
+                                                    Could not save automatically
+                                                </Text>
+                                            )
+                                        )}
+                                        {saved && (
+                                            <Tooltip label="Delete draft" withArrow>
+                                                <ActionIcon
+                                                    variant="light"
+                                                    color="red"
+                                                    size={36}
+                                                    radius="md"
+                                                    disabled={busy}
+                                                    onClick={() => setConfirming("delete")}
+                                                    aria-label="Delete draft"
+                                                >
+                                                    <IconTrash size={18} />
+                                                </ActionIcon>
+                                            </Tooltip>
+                                        )}
+                                        <Tooltip
+                                            label={
+                                                plan.complete
+                                                    ? "Submit plan"
+                                                    : submitHint
+                                            }
+                                            withArrow
+                                        >
+                                            {/* A disabled button gets no hover events, so the span carries the tooltip. */}
+                                            <span>
+                                                <ActionIcon
+                                                    variant="filled"
+                                                    color="brand"
+                                                    size={36}
+                                                    radius="md"
+                                                    disabled={busy || !plan.complete}
+                                                    onClick={() => setConfirming("submit")}
+                                                    aria-label="Submit plan"
+                                                >
+                                                    <IconSend size={18} />
+                                                </ActionIcon>
                                             </span>
                                         </Tooltip>
-                                    )}
-                                </Group>
-                            )}
+                                    </Group>
+                                )}
+                            </Stack>
                         </Group>
                     </Paper>
 
@@ -851,21 +1069,11 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         </Alert>
                     )}
 
-                    {/* Req 108: only shown when the student qualifies, to keep the page quiet. */}
-                    {!readOnly && canRequestExitExam && !exitExamRequest && exitExam && (
-                        <Alert
-                            color="orange"
-                            radius="lg"
-                            icon={<IconCertificate size={20} />}
-                            title={`${exitExam.eligibility.course?.courseCode ?? "This course"} can be covered by an exit exam`}
-                        >
-                            {exitExam.eligibility.reason} It is the student's only failed course, so
-                            you can request an exit exam for it.
-                        </Alert>
-                    )}
-
                     {/* Req 109: the request and the Coordinator's response. */}
-                    {exitExamRequest && !plan.exitExam && (
+                    {exitExamRequest &&
+                        !plan.exitExam &&
+                        // In the panel the course row shows the request itself.
+                        !plan.unassigned.some((c) => c.courseCode === exitExamRequest.courseCode) && (
                         <Alert
                             radius="lg"
                             icon={<IconCertificate size={20} />}
@@ -926,7 +1134,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                     )}
 
                     {!readOnly && plan.violations.length > 0 && (
-                        <Alert color="red" radius="lg" icon={<IconAlertTriangle size={20} />} title="Fix before saving">
+                        <Alert
+                            color="red"
+                            radius="lg"
+                            icon={<IconAlertTriangle size={20} />}
+                            title="Resolve before submitting"
+                        >
                             <Stack gap={4}>
                                 {plan.violations.map((violation) => (
                                     <Text key={violation.message} fz="sm">
@@ -937,35 +1150,87 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                         </Alert>
                     )}
 
-                    <SimpleGrid ref={termsRef} cols={{ base: 1, md: 3 }} spacing={16}>
-                        {plan.terms.map((term) => (
-                            <TermColumn
-                                key={term.key}
-                                term={term}
-                                terms={plan.terms}
-                                busy={busy}
-                                readOnly={readOnly}
-                                rowsPerPage={rowsPerPage}
-                                listRows={Math.min(
-                                    rowsPerPage,
-                                    Math.max(1, ...plan.terms.map((t) => t.courses.length)),
-                                )}
-                                onMove={handleMove}
-                            />
-                        ))}
-                    </SimpleGrid>
+                    {/* The term plan is first on mobile and sits beside the course tabs on md+. */}
+                    <Box
+                        display={{ base: "block", md: "flex" }}
+                        style={{ gap: 16, alignItems: "stretch" }}
+                    >
+                        {/* All terms in one card, Winter → Spring → Summer, separated by lines
+                            (vertical on md+, horizontal when stacked on mobile). */}
+                        <Paper
+                            {...CARD}
+                            ref={termsRef}
+                            style={{
+                                ...CARD.style,
+                                display: "flex",
+                                flex: 1,
+                                minWidth: 0,
+                                minHeight: termCardHeight,
+                            }}
+                        >
+                            <Box display={{ base: "block", md: "flex" }} style={{ flex: 1 }}>
+                                {bySeason(plan.terms).map((term, index) => (
+                                    <Fragment key={term.key}>
+                                        {index > 0 && (
+                                            <>
+                                                <Divider
+                                                    orientation="vertical"
+                                                    color="gray.2"
+                                                    mx="lg"
+                                                    visibleFrom="md"
+                                                    style={{ alignSelf: "stretch" }}
+                                                />
+                                                <Divider color="gray.2" my="lg" hiddenFrom="md" />
+                                            </>
+                                        )}
+                                        <Box style={{ flex: 1, minWidth: 0 }}>
+                                            <TermColumn
+                                                term={term}
+                                                busy={busy}
+                                                readOnly={readOnly}
+                                                rowsPerPage={rowsPerPage}
+                                                listRows={Math.min(
+                                                    rowsPerPage,
+                                                    Math.max(
+                                                        1,
+                                                        ...plan.terms.map((t) => t.courses.length),
+                                                    ),
+                                                )}
+                                                dragging={dragging}
+                                                onCourseDragStart={handleCourseDragStart}
+                                                onDragEnd={() => setDragging(null)}
+                                                onMove={handlePlace}
+                                            />
+                                        </Box>
+                                    </Fragment>
+                                ))}
+                            </Box>
+                        </Paper>
 
-                    {plan.unassigned.length > 0 && (
-                        <Box ref={unassignedRef}>
+                        <Box
+                            w={{ base: "100%", md: 280 }}
+                            mt={{ base: 16, md: 0 }}
+                            style={{ flexShrink: 0 }}
+                        >
                             <UnassignedPanel
                                 courses={plan.unassigned}
                                 terms={plan.terms}
                                 busy={busy}
                                 readOnly={readOnly}
+                                dragging={dragging}
+                                exitExam={{
+                                    offerFor: canRequestExitExam
+                                        ? (data.exitExam?.eligibility.course?.courseCode ?? null)
+                                        : null,
+                                    request: exitExamRequest,
+                                }}
+                                onRequestExitExam={openExitExamRequest}
+                                onCourseDragStart={handleCourseDragStart}
+                                onDragEnd={() => setDragging(null)}
                                 onMove={handleMove}
                             />
                         </Box>
-                    )}
+                    </Box>
                 </>
             )}
 
@@ -1022,7 +1287,11 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             <Modal
                 opened={deciding !== null}
                 onClose={() => setDeciding(null)}
-                title={deciding === "accept" ? "Accept this graduation plan?" : "Reject this graduation plan?"}
+                title={
+                    deciding === "accept"
+                        ? "Accept this graduation plan?"
+                        : "Reject this graduation plan?"
+                }
                 centered
                 radius="lg"
                 styles={{ title: { fontWeight: 600 } }}
@@ -1067,30 +1336,95 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             </Modal>
 
             <Modal
-                opened={exitExamOpened}
-                onClose={() => setExitExamOpened(false)}
-                title="Request an exit exam"
+                opened={unplaceable !== null}
+                onClose={() => setUnplaceable(null)}
+                title={`${unplaceable?.courseCode ?? "This course"} can't be placed`}
                 centered
                 radius="lg"
                 styles={{ title: { fontWeight: 600 } }}
             >
                 <Stack gap={16}>
-                    <Text fz="sm">
-                        {exitExam?.eligibility.course?.courseCode} is the student's only remaining
-                        failed course and cannot be repeated before graduation:{" "}
-                        {exitExam?.eligibility.reason}
-                    </Text>
+                    {unplaceable &&
+                        (() => {
+                            // Offered terms that still block it can only be full.
+                            const full = bySeason(plan?.terms ?? []).filter((term) =>
+                                unplaceable.offeredIn.includes(term.key),
+                            );
+                            if (full.length === 0) {
+                                return (
+                                    <Text fz="md">
+                                        {unplaceable.courseName} is not offered in any of the next
+                                        three terms.
+                                    </Text>
+                                );
+                            }
+                            return (
+                                <Text fz="md">
+                                    {unplaceable.courseName} ({unplaceable.creditHours} h) would go
+                                    over the credit-hour limit in{" "}
+                                    {full
+                                        .map(
+                                            (term) =>
+                                                `${term.season} (${Math.max(0, term.creditLimit - term.totalCredits)} of ${term.creditLimit} h left)`,
+                                        )
+                                        .join(" and ")}
+                                    {full.length < 3 && ", and it is not offered in the other terms"}.
+                                </Text>
+                            );
+                        })()}
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setUnplaceable(null)}>
+                            Close
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+            <Modal
+                opened={exitExamOpened}
+                onClose={() => setExitExamOpened(false)}
+                // Once open, the caret waits after the pre-filled reason.
+                transitionProps={{
+                    onEntered: () => {
+                        const box = reasonRef.current;
+                        if (!box) return;
+                        box.focus();
+                        box.setSelectionRange(box.value.length, box.value.length);
+                    },
+                }}
+                title={`Request an exit exam for ${data?.exitExam?.eligibility.course?.courseCode ?? "this course"}`}
+                centered
+                radius="lg"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={16}>
                     <Textarea
-                        label="Why can this course not be placed?"
-                        description="Explain the offering, prerequisite or credit-limit problem. At least 10 characters."
-                        placeholder="Write your justification"
+                        label="Reason for request"
+                        // The minimum sits under the box, counting as the advisor types.
+                        description={
+                            justification.trim().length < 10
+                                ? `${justification.trim().length} / 10 characters minimum`
+                                : `${justification.trim().length} characters`
+                        }
+                        inputWrapperOrder={["label", "input", "description", "error"]}
+                        size="md"
+                        // The theme keeps form labels extra-small; this one is the form's only question.
+                        styles={{
+                            label: { fontSize: "var(--mantine-font-size-lg)", marginBottom: 8 },
+                            description: { fontSize: "var(--mantine-font-size-sm)", marginTop: 6 },
+                        }}
                         value={justification}
                         onChange={(event) => setJustification(event.currentTarget.value)}
+                        ref={reasonRef}
+                        // One click then selects all of it, ready to replace; later clicks place the caret.
+                        onClick={(event) => {
+                            if (!selectReasonOnClick.current) return;
+                            selectReasonOnClick.current = false;
+                            event.currentTarget.select();
+                        }}
                         autosize
                         minRows={3}
                         maxRows={8}
                         maxLength={2000}
-                        required
                         data-autofocus
                     />
                     <Group justify="flex-end" gap={10}>
@@ -1104,6 +1438,30 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             onClick={handleExitExamRequest}
                         >
                             Send request
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
+                opened={withdrawAsk !== null}
+                onClose={() => handleWithdrawDecision(false)}
+                title="Withdraw the exit-exam request?"
+                centered
+                radius="lg"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={16}>
+                    <Text fz="md">
+                        {withdrawAsk} has a pending exit-exam request. Placing it in a term means
+                        the student repeats the course instead.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => handleWithdrawDecision(false)}>
+                            Keep request
+                        </Button>
+                        <Button color="orange" onClick={() => handleWithdrawDecision(true)}>
+                            Withdraw and keep placement
                         </Button>
                     </Group>
                 </Stack>
