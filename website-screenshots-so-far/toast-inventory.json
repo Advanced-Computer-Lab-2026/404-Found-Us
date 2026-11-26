@@ -1,0 +1,466 @@
+[
+  {
+    "type": "showSuccess",
+    "title": "Topic assigned",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/components/BachelorTopicAssignment.tsx:66",
+    "id": 1
+  },
+  {
+    "type": "showSuccess",
+    "title": "Preferences saved",
+    "message": "Your advisor can see them.",
+    "dynamic": false,
+    "location": "frontend/src/components/CreatePreference.tsx:441",
+    "id": 2
+  },
+  {
+    "type": "showSuccess",
+    "title": "Settlement confirmed",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/ExtraHoursPaymentsPanel.tsx:161",
+    "id": 3
+  },
+  {
+    "type": "showSuccess",
+    "title": "Extra hours activated",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/ExtraHoursPaymentsPanel.tsx:180",
+    "id": 4
+  },
+  {
+    "type": "showSuccess",
+    "title": "Bachelor schedule assigned",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/NormalBachelorAssignment.tsx:55",
+    "id": 5
+  },
+  {
+    "type": "showSuccess",
+    "title": "Advisor removed",
+    "message": "… was removed from the advising system.…",
+    "dynamic": false,
+    "location": "frontend/src/components/RemoveAdvisorModal.tsx:33",
+    "id": 6
+  },
+  {
+    "type": "showSuccess",
+    "title": "Request withdrawn",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/components/SlotChangeRequestList.tsx:44",
+    "id": 7
+  },
+  {
+    "type": "showSuccess",
+    "title": "Account deactivated",
+    "message": "…'s account has been ….",
+    "dynamic": false,
+    "location": "frontend/src/components/UserManagement.tsx:49",
+    "id": 8
+  },
+  {
+    "type": "showError",
+    "title": "Status update failed",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/UserManagement.tsx:55",
+    "id": 9
+  },
+  {
+    "type": "showSuccess",
+    "title": "Request withdrawn",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/components/WithdrawExtraHoursButton.tsx:23",
+    "id": 10
+  },
+  {
+    "type": "showSuccess",
+    "title": "Template updated",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/components/scheduleTemplates/TemplateEditor.tsx:234",
+    "id": 11
+  },
+  {
+    "type": "showSuccess",
+    "title": "Template created",
+    "message": "Publish it to assign students.",
+    "dynamic": false,
+    "location": "frontend/src/components/scheduleTemplates/TemplateEditor.tsx:237",
+    "id": 12
+  },
+  {
+    "type": "showSuccess",
+    "title": "Done",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/scheduleTemplates/TemplateStudentsModal.tsx:133",
+    "id": 13
+  },
+  {
+    "type": "showSuccess",
+    "title": "Done for … students",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/components/scheduleTemplates/TemplateStudentsModal.tsx:135",
+    "id": 14
+  },
+  {
+    "type": "showSuccess",
+    "title": "Session removed",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx:206",
+    "id": 15
+  },
+  {
+    "type": "showSuccess",
+    "title": "Session assigned",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx:234",
+    "id": 16
+  },
+  {
+    "type": "showSuccess",
+    "title": "Session removed",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx:261",
+    "id": 17
+  },
+  {
+    "type": "showSuccess",
+    "title": "Sent for review",
+    "message": "… can now review the schedule.",
+    "dynamic": false,
+    "location": "frontend/src/pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx:286",
+    "id": 18
+  },
+  {
+    "type": "showSuccess",
+    "title": "Advisor assigned",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/AdvisorAssignmentPage.tsx:311",
+    "id": 19
+  },
+  {
+    "type": "showError",
+    "title": "… student… not assigned",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/AdvisorAssignmentPage.tsx:313",
+    "id": 20
+  },
+  {
+    "type": "showSuccess",
+    "title": "Topic created",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/BachelorTopicsPage.tsx:126",
+    "id": 21
+  },
+  {
+    "type": "showSuccess",
+    "title": "Course updated",
+    "message": "… was saved.",
+    "dynamic": false,
+    "location": "frontend/src/pages/CourseCataloguePage.tsx:197",
+    "id": 22
+  },
+  {
+    "type": "showSuccess",
+    "title": "Course created",
+    "message": "… is in the catalogue.",
+    "dynamic": false,
+    "location": "frontend/src/pages/CourseCataloguePage.tsx:200",
+    "id": 23
+  },
+  {
+    "type": "showSuccess",
+    "title": "Course deleted",
+    "message": "… was removed.",
+    "dynamic": false,
+    "location": "frontend/src/pages/CourseCataloguePage.tsx:216",
+    "id": 24
+  },
+  {
+    "type": "showSuccess",
+    "title": "Import complete",
+    "message": "… created, … updated.",
+    "dynamic": false,
+    "location": "frontend/src/pages/CourseCataloguePage.tsx:235",
+    "id": 25
+  },
+  {
+    "type": "showSuccess",
+    "title": "… unpublished",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/CourseOfferingsPage.tsx:49",
+    "id": 26
+  },
+  {
+    "type": "showError",
+    "title": "Could not … …",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/CourseOfferingsPage.tsx:54",
+    "id": 27
+  },
+  {
+    "type": "showSuccess",
+    "title": "Offering created",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/CreateOfferingPage.tsx:76",
+    "id": 28
+  },
+  {
+    "type": "showError",
+    "title": "Could not assign the slot",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/DraftSchedulePage.tsx:104",
+    "id": 29
+  },
+  {
+    "type": "showError",
+    "title": "Could not remove the slot",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/DraftSchedulePage.tsx:123",
+    "id": 30
+  },
+  {
+    "type": "showError",
+    "title": "Could not check the schedule",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/DraftSchedulePage.tsx:137",
+    "id": 31
+  },
+  {
+    "type": "showSuccess",
+    "title": "Exit exam rejected",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/ExitExamRequestReviewPage.tsx:97",
+    "id": 32
+  },
+  {
+    "type": "showSuccess",
+    "title": "Request withdrawn",
+    "message": "The coordinator no longer has to decide it.",
+    "dynamic": false,
+    "location": "frontend/src/pages/ExitExamRequestReviewPage.tsx:111",
+    "id": 33
+  },
+  {
+    "type": "showSuccess",
+    "title": "Exit-exam request sent",
+    "message": "The coordinator will review it.",
+    "dynamic": false,
+    "location": "frontend/src/pages/ExitExamRequestsPage.tsx:120",
+    "id": 34
+  },
+  {
+    "type": "showSuccess",
+    "title": "Password changed",
+    "message": "Sign in with your new password.",
+    "dynamic": false,
+    "location": "frontend/src/pages/ForgotPasswordPage.tsx:93",
+    "id": 35
+  },
+  {
+    "type": "showSuccess",
+    "title": "Exit exam requested",
+    "message": "The coordinator will review it.",
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:703",
+    "id": 36
+  },
+  {
+    "type": "showSuccess",
+    "title": "Exit-exam request withdrawn",
+    "message": "… stays in its term.",
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:730",
+    "id": 37
+  },
+  {
+    "type": "showSuccess",
+    "title": "Draft deleted",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:773",
+    "id": 38
+  },
+  {
+    "type": "showSuccess",
+    "title": "Plan submitted",
+    "message": "It now awaits the coordinator's decision.",
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:787",
+    "id": 39
+  },
+  {
+    "type": "showSuccess",
+    "title": "Plan accepted",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:811",
+    "id": 40
+  },
+  {
+    "type": "showSuccess",
+    "title": "Plan rejected",
+    "message": "It was returned to its advisor as a draft.",
+    "dynamic": false,
+    "location": "frontend/src/pages/GraduationPlanPage.tsx:814",
+    "id": 41
+  },
+  {
+    "type": "showSuccess",
+    "title": "Swap request withdrawn",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/MySwapRequestsPage.tsx:147",
+    "id": 42
+  },
+  {
+    "type": "showSuccess",
+    "title": "Offering unpublished",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/OfferingDetailsPage.tsx:124",
+    "id": 43
+  },
+  {
+    "type": "showSuccess",
+    "title": "Offering deleted",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/OfferingDetailsPage.tsx:140",
+    "id": 44
+  },
+  {
+    "type": "showSuccess",
+    "title": "Schedule swap completed!",
+    "message": "You moved to Group …. Your schedule has been updated.",
+    "dynamic": false,
+    "location": "frontend/src/pages/OpenSwapRequestsPage.tsx:125",
+    "id": 45
+  },
+  {
+    "type": "showSuccess",
+    "title": "Removal rejected",
+    "message": "The course stays mandatory.",
+    "dynamic": false,
+    "location": "frontend/src/pages/RemovalRequestsPage.tsx:310",
+    "id": 46
+  },
+  {
+    "type": "showSuccess",
+    "title": "Schedule finalized",
+    "message": "The schedule has been processed and published to the student.",
+    "dynamic": false,
+    "location": "frontend/src/pages/SchedulePage.tsx:106",
+    "id": 47
+  },
+  {
+    "type": "showSuccess",
+    "title": "Schedule reopened",
+    "message": "The schedule has returned to draft status for editing.",
+    "dynamic": false,
+    "location": "frontend/src/pages/SchedulePage.tsx:223",
+    "id": 48
+  },
+  {
+    "type": "showSuccess",
+    "title": "Template unpublished",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/ScheduleTemplatesPage.tsx:129",
+    "id": 49
+  },
+  {
+    "type": "showSuccess",
+    "title": "Slot change rejected",
+    "message": "The student can see your decision.",
+    "dynamic": false,
+    "location": "frontend/src/pages/SlotChangeReviewPage.tsx:240",
+    "id": 50
+  },
+  {
+    "type": "showSuccess",
+    "title": "Account deactivated",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/StudentDetailsPage.tsx:56",
+    "id": 51
+  },
+  {
+    "type": "showError",
+    "title": "Account not updated",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/StudentDetailsPage.tsx:58",
+    "id": 52
+  },
+  {
+    "type": "showSuccess",
+    "title": "Swap request submitted",
+    "message": "Your whole-schedule swap request is active for groups: ….",
+    "dynamic": false,
+    "location": "frontend/src/pages/SwapSchedulePage.tsx:130",
+    "id": 53
+  },
+  {
+    "type": "showError",
+    "title": "Swap submission failed",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/SwapSchedulePage.tsx:137",
+    "id": 54
+  },
+  {
+    "type": "showSuccess",
+    "title": "Term updated",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/TermManagementPage.tsx:279",
+    "id": 55
+  },
+  {
+    "type": "showSuccess",
+    "title": "Term created",
+    "message": null,
+    "dynamic": false,
+    "location": "frontend/src/pages/TermManagementPage.tsx:282",
+    "id": 56
+  },
+  {
+    "type": "showSuccess",
+    "title": "Active term changed",
+    "message": "… is now the active term.",
+    "dynamic": false,
+    "location": "frontend/src/pages/TermManagementPage.tsx:299",
+    "id": 57
+  },
+  {
+    "type": "showError",
+    "title": "Could not activate this term",
+    "message": null,
+    "dynamic": true,
+    "location": "frontend/src/pages/TermManagementPage.tsx:303",
+    "id": 58
+  }
+]
