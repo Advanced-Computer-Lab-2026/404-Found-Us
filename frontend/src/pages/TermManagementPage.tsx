@@ -419,14 +419,9 @@ export function TermManagementPage() {
                                 key: "term",
                                 header: "Term",
                                 render: (term) => (
-                                    <>
-                                        <Text fz="sm" fw={600}>
-                                            {term.name}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            {term.season} {term.academicYear}
-                                        </Text>
-                                    </>
+                                    <Text fz="sm" fw={600}>
+                                        {term.name}
+                                    </Text>
                                 ),
                             },
                             {

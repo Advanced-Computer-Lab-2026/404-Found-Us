@@ -26,7 +26,7 @@ import "../pages/extraHoursRequests.css";
 import { useAuth } from "../context/AuthContext.tsx";
 import { ExtraHoursHistory } from "./ExtraHoursHistory.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
-import { formatDate } from "../utils/format.ts";
+import { formatDate, termLabel } from "../utils/format.ts";
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -207,7 +207,9 @@ export function ExtraHoursRequestDetails({
                                 label="Academic term"
                                 value={
                                     term?.name ||
-                                    [term?.season, term?.academicYear].filter(Boolean).join(" ") ||
+                                    (term?.season && term?.academicYear
+                                        ? termLabel(term.season, term.academicYear)
+                                        : "") ||
                                     "Unavailable"
                                 }
                             />

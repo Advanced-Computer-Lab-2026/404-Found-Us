@@ -141,7 +141,7 @@ export function DuplicateOfferingsModal({ onCompleted }: DuplicateOfferingsModal
                             placeholder="Pick target term"
                             data={terms.map((t) => ({
                                 value: t._id,
-                                label: `${t.academicYear} ${t.season}`,
+                                label: t.name,
                             }))}
                             value={formData.targetTermId}
                             onChange={(val) =>
