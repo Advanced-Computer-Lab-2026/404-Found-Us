@@ -31,7 +31,6 @@ function SwapRequestCard({
                     <Box>
                         <Text fz="lg" fw={700}>
                             {request.term?.name ?? "Schedule swap"}
-                            {request.term?.academicYear ? ` · ${request.term.academicYear}` : ""}
                         </Text>
                         <Text fz="xs" c="dimmed" mt={4}>
                             Submitted {formatDateTime(request.createdAt)}

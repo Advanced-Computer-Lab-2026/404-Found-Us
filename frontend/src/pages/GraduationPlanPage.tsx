@@ -46,6 +46,7 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { statusColor } from "../utils/status.ts";
+import { termLabel } from "../utils/format.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { requestExitExam, withdrawExitExamRequest } from "../api/exitExams.ts";
 import { ApiError } from "../api/client.ts";
@@ -173,7 +174,7 @@ function MoveMenu({
                             disabled={term.key === currentTerm || !offered}
                             onClick={() => onMove(term.key)}
                         >
-                            {term.key}
+                            {termLabel(term.season, term.academicYear)}
                             {!offered && (
                                 <Text span fz="xs" c="dimmed">
                                     {" "}
@@ -330,7 +331,7 @@ function TermColumn({
                         <CreditLoad term={term} />
                     </Group>
                     <Text fz="xs" c="dimmed">
-                        {term.academicYear}
+                        {termLabel(term.season, term.academicYear)}
                         {term.offeringsSource === "catalogue" && " · catalogue season"}
                     </Text>
                 </Box>
@@ -550,7 +551,7 @@ function TermStep({
                             <CreditLoad term={term} />
                         </Group>
                         <Text fz="xs" c="dimmed">
-                            {term.academicYear}
+                            {termLabel(term.season, term.academicYear)}
                             {term.offeringsSource === "catalogue" && " · catalogue season"}
                         </Text>
                     </Box>

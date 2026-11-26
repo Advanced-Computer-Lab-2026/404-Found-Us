@@ -293,7 +293,7 @@ export default function OfferingDetailsPage() {
                                 Term
                             </Text>
                             <Text size="sm" fw={500}>
-                                {term ? `${term.name} (${term.academicYear})` : "Unavailable"}
+                                {term ? term.name : "Unavailable"}
                             </Text>
                         </Group>
 
