@@ -130,6 +130,7 @@ const DROP_BLOCKED = { opacity: 0.35 } as const;
 function CourseLine({
     course,
     note,
+    placed = false,
     fixedHeight,
     onDragStart,
     onDragEnd,
@@ -144,6 +145,8 @@ function CourseLine({
     children?: React.ReactNode;
     /** A line about this course's state, such as its exit-exam request. */
     note?: React.ReactNode;
+    /** A failed course the advisor placed in a term: tinted so it stands out from the regular load. */
+    placed?: boolean;
 }) {
     const draggable = onDragStart !== undefined;
     // Hovering a draggable row tints it and shows a grip, so it reads as something to pick up.
@@ -170,7 +173,15 @@ function CourseLine({
             style={{
                 borderRadius: 10,
                 cursor: draggable ? "grab" : undefined,
-                background: active ? "var(--mantine-color-brand-0)" : "transparent",
+                background: placed
+                    ? active
+                        ? "var(--mantine-color-orange-1)"
+                        : "var(--mantine-color-orange-0)"
+                    : active
+                      ? "var(--mantine-color-brand-0)"
+                      : "transparent",
+                // A full ring, drawn inside, so the fixed row height stays the same.
+                boxShadow: placed ? "inset 0 0 0 1px var(--mantine-color-orange-2)" : undefined,
                 transition: "background-color 160ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
         >
@@ -182,6 +193,12 @@ function CourseLine({
                     <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
                         ({course.creditHours} h)
                     </Text>
+                    {/* Why the course is being repeated; regular semester courses need no tag. */}
+                    {!course.fixed && (
+                        <Text fz="sm" c="orange.8" style={{ whiteSpace: "nowrap" }}>
+                            ({course.failed ? "Failed" : "Unattended"})
+                        </Text>
+                    )}
                 </Group>
                 <Text fz="sm" c="dimmed" truncate>
                     {course.courseName}
@@ -193,7 +210,7 @@ function CourseLine({
                 <IconGripVertical
                     size={18}
                     aria-hidden
-                    color="var(--mantine-color-brand-6)"
+                    color={placed ? "var(--mantine-color-orange-7)" : "var(--mantine-color-brand-6)"}
                     style={{
                         flexShrink: 0,
                         opacity: active ? 1 : 0,
@@ -293,6 +310,7 @@ function TermColumn({
                                 key={course.courseCode}
                                 course={course}
                                 fixedHeight={COURSE_ROW}
+                                placed={!course.fixed}
                                 // Regular semester courses stay where they are.
                                 onDragStart={
                                     !course.fixed && !readOnly && !busy
