@@ -11,7 +11,6 @@ import {
     Divider,
     Group,
     Loader,
-    Menu,
     Modal,
     Pagination,
     Paper,
@@ -25,7 +24,6 @@ import {
 import {
     IconAlertTriangle,
     IconArrowBackUp,
-    IconArrowsExchange,
     IconCertificate,
     IconCheck,
     IconGripVertical,
@@ -207,55 +205,6 @@ function CourseLine({
     );
 }
 
-function PlaceCourseMenu({
-    course,
-    terms,
-    busy,
-    onMove,
-}: {
-    course: PlannedCourse;
-    terms: PlanTerm[];
-    busy: boolean;
-    onMove: (termKey: string) => void;
-}) {
-    return (
-        <Menu position="bottom-end" withinPortal shadow="md">
-            <Menu.Target>
-                <Button
-                    variant="light"
-                    color="brand"
-                    size="compact-sm"
-                    leftSection={<IconArrowsExchange size={15} />}
-                    disabled={busy}
-                >
-                    Place course
-                </Button>
-            </Menu.Target>
-            <Menu.Dropdown>
-                <Menu.Label>Choose a term</Menu.Label>
-                {terms.map((term) => {
-                    const offered = course.offeredIn.includes(term.key);
-                    return (
-                        <Menu.Item
-                            key={term.key}
-                            disabled={!offered}
-                            onClick={() => onMove(term.key)}
-                        >
-                            {term.season} {term.academicYear}
-                            {!offered && (
-                                <Text span fz="xs" c="dimmed">
-                                    {" "}
-                                    (not offered)
-                                </Text>
-                            )}
-                        </Menu.Item>
-                    );
-                })}
-            </Menu.Dropdown>
-        </Menu>
-    );
-}
-
 function TermColumn({
     term,
     busy,
@@ -427,7 +376,6 @@ function exitExamNote(course: UnassignedCourse, exitExam: ExitExamRow, onRequest
 
 function UnassignedPanel({
     courses,
-    terms,
     busy,
     readOnly,
     dragging,

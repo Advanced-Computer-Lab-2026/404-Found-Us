@@ -94,6 +94,7 @@ describe("CS and MET are the same major", () => {
                 } as never,
             );
         expect(eligible(["MET", 5])).toBe(true);
+        expect(eligible(["CS", 5])).toBe(true);
         expect(eligible(["DMET", 5])).toBe(false);
     });
 });

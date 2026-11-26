@@ -112,7 +112,7 @@ describe("extra-hours settlement", () => {
                 term: term._id,
                 eligibleGroups: [["CS", 7]],
                 isPublished: true,
-                slots: [],
+                groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
             });
     });
     beforeEach(() => {
@@ -293,7 +293,7 @@ describe("extra-hours settlement", () => {
                 term: term._id,
                 eligibleGroups: [["CS", 7]],
                 isPublished: true,
-                slots: [],
+                groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
             });
         const path = `/api/advising-schedules/${f.student.student!.studentId}/bachelor-project`;
         await f.agent
@@ -407,7 +407,7 @@ describe("extra-hours settlement", () => {
             .expect(200);
         await advisorAgent.delete(`${path}?termId=${term._id}`).expect(409);
         const offering = await CourseOffering.findOne({ course: extra._id, term: term._id });
-        offering!.slots.push({
+        offering!.groups[0]!.lectureSlots.push({
             id: new mongoose.Types.ObjectId(),
             type: "Lecture",
             groupNumber: "1",
@@ -449,7 +449,10 @@ describe("extra-hours settlement", () => {
         expect(visible!.meetings).toHaveLength(1);
         // This student's own reservation occupies the last seat and remains valid.
         await f.agent.post("/api/schedules/me/accept").expect(200);
-        await CourseOffering.updateOne({ _id: offering!._id }, { $set: { slots: [] } });
+        await CourseOffering.updateOne(
+            { _id: offering!._id },
+            { $set: { "groups.0.lectureSlots": [] } },
+        );
     });
     it("enforces bachelor course category limits and the 34-hour cap", () => {
         const core = { courseCode: "C", courseName: "Core", courseType: "core", creditHours: 3 };

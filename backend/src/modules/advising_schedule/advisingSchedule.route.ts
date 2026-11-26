@@ -125,9 +125,10 @@ export function isEligibleAdditionalCourse(
         return false;
     }
 
-    const offeringMajor = student.major === "CS" ? "MET" : student.major;
-    const groupEligible = offering.eligibleGroups.some(
-        ([major, semester]) => major === offeringMajor && semester === student.currentSemester,
+    const groupEligible = isOfferingEligible(
+        offering.eligibleGroups,
+        student.major,
+        student.currentSemester,
     );
 
     return groupEligible && course.prerequisites.every((code) => completedCourseCodes.has(code));

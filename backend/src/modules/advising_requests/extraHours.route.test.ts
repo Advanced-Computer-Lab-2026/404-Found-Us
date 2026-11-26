@@ -101,7 +101,7 @@ describe("Extra hours request API", () => {
             term: termId,
             eligibleGroups: [["CS", 5]],
             isPublished: true,
-            slots: [],
+            groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
         });
         await AdvisingSchedule.create({
             studentId,

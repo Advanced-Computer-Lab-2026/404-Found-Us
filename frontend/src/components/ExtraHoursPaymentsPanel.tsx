@@ -281,7 +281,7 @@ export function ExtraHoursPaymentsPanel({
                                         ? "Resume checkout"
                                         : status === "Failed" || status === "Cancelled"
                                           ? "Retry payment"
-                                          : "Pay now"}
+                                          : "Choose payment"}
                                 </Button>
                             );
                         }}
