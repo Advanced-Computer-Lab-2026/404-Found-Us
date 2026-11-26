@@ -29,7 +29,7 @@ function presentTerm(term: { _id: unknown; name: string; academicYear: string; s
 /**
  * GET /api/courses/registered
  * The signed-in student's registered courses for the current term, with the
- * credit hours per course and the total registered credit hours.
+ * credit hours and assigned sessions per course and the total registered credit hours.
  */
 courseScheduleRouter.get("/registered", requireAuth, async (req, res, next) => {
     try {
@@ -46,7 +46,10 @@ courseScheduleRouter.get("/registered", requireAuth, async (req, res, next) => {
             term: presentTerm(lookup.term),
             kind: lookup.schedule.kind,
             status: lookup.schedule.status,
-            courses,
+            courses: courses.map((course) => ({
+                ...course,
+                sessions: courseSessionsByType(lookup.schedule, course.courseCode),
+            })),
             totalCourses: courses.length,
             totalRegisteredCreditHours: totalRegisteredCreditHours(courses),
             // False when a course predates the creditHours field, so the UI can

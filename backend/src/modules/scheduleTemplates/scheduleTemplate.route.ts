@@ -1,6 +1,6 @@
 import { releaseStudentTopic } from "../bachelorTopics/topicService.js";
 import { Router, type Response } from "express";
-import mongoose from "mongoose";
+import mongoose, { type ClientSession } from "mongoose";
 import { StandardSchedule } from "./ScheduleTemplate.js";
 import { validate } from "../../middleware/validate.js";
 import { requireAuth } from "../../middleware/requireAuth.js";
@@ -25,6 +25,7 @@ import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
 import { adjustAssignedSeatCounts } from "./templateSeats.js";
 import type { IAllocatedSlot } from "./ScheduleTemplate.js";
+import { isOfferingEligible, majorLabel } from "../offerings/offeringEligibility.js";
 
 const router = Router();
 
@@ -119,14 +120,40 @@ class DomainError extends Error {
     }
 }
 
-async function validateTemplateConflicts(
-    slotsData: { offeringId: string; slotId: string }[],
-    termId?: string,
+type SlotReference = {
+    offeringId: string | mongoose.Types.ObjectId;
+    slotId: string | mongoose.Types.ObjectId;
+};
+
+/** The offerings behind some slots, with their courses, keyed by offering id. */
+async function loadOfferings(slotsData: readonly SlotReference[], session?: ClientSession) {
+    const offerings = await CourseOffering.find({
+        _id: { $in: [...new Set(slotsData.map((item) => String(item.offeringId)))] },
+    })
+        .populate<{ course: { courseCode: string } | null }>("course", "courseCode")
+        .session(session ?? null);
+    return new Map(offerings.map((offering) => [String(offering._id), offering]));
+}
+
+/** Req 22 and 27: a course without a published offering cannot be scheduled. */
+function requirePublished(offering: {
+    isPublished: boolean;
+    course: { courseCode: string } | null;
+}): void {
+    if (!offering.isPublished) {
+        throw new DomainError(
+            `${offering.course?.courseCode ?? "A course"} is not published, so it cannot be scheduled`,
+        );
+    }
+}
+
+async function validateTemplateSlots(
+    template: { term: unknown; major: string; semester: number },
+    slotsData: readonly SlotReference[],
 ) {
+    const offerings = await loadOfferings(slotsData);
     const seen = new Set<string>();
     const slotDetails: {
-        offeringId: string;
-        type: string;
         day: string;
         start: number;
         end: number;
@@ -140,48 +167,48 @@ async function validateTemplateConflicts(
     const offeringLabels = new Map<string, string>(); // for error messages
 
     for (const item of slotsData) {
-        const offering = await CourseOffering.findById(item.offeringId);
+        const offeringKey = String(item.offeringId);
+        const slotKey = String(item.slotId);
+        const offering = offerings.get(offeringKey);
         if (!offering) {
-            throw new DomainError(`Offering ${item.offeringId} not found`, 404);
+            throw new DomainError(`Offering ${offeringKey} not found`, 404);
         }
+        const courseCode = offering.course?.courseCode ?? `Offering ${offeringKey}`;
 
-        if (termId && offering.term.toString() !== termId) {
+        if (String(offering.term) !== String(template.term)) {
             throw new DomainError(
-                `Offering ${offering._id} does not belong to the selected academic term`,
+                `${courseCode} does not belong to the selected academic term`,
                 400,
             );
         }
+        requirePublished(offering);
+        if (!isOfferingEligible(offering.eligibleGroups, template.major, template.semester)) {
+            throw new DomainError(
+                `${courseCode} is not offered to ${majorLabel(template.major)} semester ${template.semester}`,
+            );
+        }
 
-        const slot = offering.slots.find((s) => s.id.toString() === item.slotId);
+        const slot = offering.slots.find((s) => s.id.toString() === slotKey);
         if (!slot) {
-            throw new DomainError(
-                `Slot ${item.slotId} not found in offering ${item.offeringId}`,
-                400,
-            );
+            throw new DomainError(`A selected ${courseCode} slot no longer exists`, 400);
         }
 
         // Guard against the same slot appearing twice.
-        const key = `${item.offeringId}:${item.slotId}`;
+        const key = `${offeringKey}:${slotKey}`;
         if (seen.has(key)) {
-            throw new DomainError(
-                `Slot ${item.slotId} of offering ${item.offeringId} is allocated more than once`,
-                400,
-            );
+            throw new DomainError(`A ${courseCode} slot is allocated more than once`, 400);
         }
         seen.add(key);
 
         // Record which component types the offering offers, and which we picked.
-        const offeringKey = item.offeringId;
         if (!offeredTypes.has(offeringKey)) {
             offeredTypes.set(offeringKey, new Set(offering.slots.map((s) => s.type)));
             selectedTypes.set(offeringKey, new Set());
-            offeringLabels.set(offeringKey, offering.course?.toString() ?? offeringKey);
+            offeringLabels.set(offeringKey, courseCode);
         }
         selectedTypes.get(offeringKey)!.add(slot.type);
 
         slotDetails.push({
-            offeringId: item.offeringId,
-            type: slot.type,
             day: slot.day,
             start: timeToMinutes(slot.startTime),
             end: timeToMinutes(slot.endTime),
@@ -195,7 +222,7 @@ async function validateTemplateConflicts(
         const missing = [...offered].filter((t) => !selected.has(t));
         if (missing.length > 0) {
             throw new DomainError(
-                `Offering ${offeringLabels.get(offeringId)} is missing required component(s): ${missing.join(", ")}`,
+                `${offeringLabels.get(offeringId)} is missing required component(s): ${missing.join(", ")}`,
                 400,
             );
         }
@@ -218,10 +245,7 @@ async function validateTemplateConflicts(
 
 async function validateTemplateCreditHours(
     semester: number,
-    slotsData: {
-        offeringId: string | mongoose.Types.ObjectId;
-        slotId: string | mongoose.Types.ObjectId;
-    }[],
+    slotsData: readonly SlotReference[],
 ) {
     const offeringIds = [...new Set(slotsData.map((slot) => String(slot.offeringId)))];
     const offerings = await CourseOffering.find({ _id: { $in: offeringIds } })
@@ -287,6 +311,11 @@ function handleError(error: unknown, res: Response) {
     throw error;
 }
 
+// The fewest credit hours a template needs before it can be published, by semester.
+router.get("/credit-requirements", (_req, res) => {
+    res.json(REQUIRED_CREDIT_HOURS_BY_SEMESTER);
+});
+
 // List templates
 router.get("/", async (req, res, next) => {
     try {
@@ -297,19 +326,88 @@ router.get("/", async (req, res, next) => {
         if (semester) filter.semester = Number(semester);
         if (studyGroup) filter.studyGroup = studyGroup;
 
-        const templates = await StandardSchedule.find(filter)
-            .populate("term")
-            .sort({ major: 1, semester: 1, studyGroup: 1 });
-        res.json(templates);
+        const [templates, counts] = await Promise.all([
+            StandardSchedule.find(filter)
+                .populate("term")
+                .sort({ major: 1, semester: 1, studyGroup: 1 }),
+            User.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+                {
+                    $match: {
+                        role: "Normal Student",
+                        "student.assignedScheduleId": { $ne: null },
+                    },
+                },
+                { $group: { _id: "$student.assignedScheduleId", count: { $sum: 1 } } },
+            ]),
+        ]);
+        const countById = new Map(counts.map(({ _id, count }) => [String(_id), count]));
+        res.json(
+            templates.map((template) => ({
+                ...template.toJSON(),
+                assignedStudentCount: countById.get(String(template._id)) ?? 0,
+            })),
+        );
     } catch (error) {
         next(error);
     }
 });
 
+// Req 30: the students who can be assigned to a template, with the group each is in now.
+router.get(
+    "/:id/students",
+    validate({ params: ScheduleIdParamSchema }),
+    async (req, res, next) => {
+        try {
+            const template = await StandardSchedule.findById(req.params.id);
+            if (!template) {
+                res.status(404).json({ error: "Schedule template not found" });
+                return;
+            }
+
+            const students = await User.find({
+                role: "Normal Student",
+                $or: [
+                    { "student.assignedScheduleId": template._id },
+                    {
+                        "student.major": template.major,
+                        "student.currentSemester": template.semester,
+                        // A deactivated student in a group can still be moved out of it.
+                        $or: [{ isActive: true }, { "student.assignedScheduleId": { $ne: null } }],
+                    },
+                ],
+            }).sort({ searchName: 1 });
+
+            const currentTemplates = await StandardSchedule.find({
+                _id: { $in: students.map((user) => user.student?.assignedScheduleId ?? null) },
+            }).populate<{ term: { name: string } | null }>("term", "name");
+            const currentById = new Map(currentTemplates.map((item) => [String(item._id), item]));
+
+            res.json(
+                students.map((user) => {
+                    const current = currentById.get(String(user.student?.assignedScheduleId));
+                    return {
+                        studentId: user.student!.studentId,
+                        fullName: user.fullName,
+                        currentGroup: current
+                            ? {
+                                  templateId: String(current._id),
+                                  studyGroup: current.studyGroup,
+                                  termName: current.term?.name ?? "",
+                              }
+                            : null,
+                    };
+                }),
+            );
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
 // Req 28: Create standard schedule template
 router.post("/", validate({ body: StandardScheduleSchema }), async (req, res, next) => {
     try {
-        await validateTemplateConflicts(req.body.allocatedSlots, req.body.term);
+        await validateTemplateSlots(req.body, req.body.allocatedSlots);
 
         const template = await StandardSchedule.create(req.body);
         res.status(201).json(await template.populate("term"));
@@ -335,10 +433,7 @@ router.put(
                     throw new DomainError("Schedule template not found", 404);
                 }
 
-                await validateTemplateConflicts(
-                    req.body.allocatedSlots,
-                    template.term.toString(),
-                );
+                await validateTemplateSlots(template, req.body.allocatedSlots);
                 if (template.isPublished) {
                     await validateTemplateCreditHours(template.semester, req.body.allocatedSlots);
                 }
@@ -417,6 +512,7 @@ router.patch(
                     return res.status(404).json({ error: "Schedule template not found" });
                 }
 
+                await validateTemplateSlots(template, template.allocatedSlots);
                 await validateTemplateCreditHours(template.semester, template.allocatedSlots);
                 template.isPublished = true;
                 await template.save();
@@ -436,19 +532,31 @@ router.patch(
                         return;
                     }
 
-                    const assignedStudentCount = await User.countDocuments({
+                    const assignedStudents = await User.find({
                         "student.assignedScheduleId": template._id,
-                    }).session(session);
+                    })
+                        .select("_id role")
+                        .session(session);
+                    // Req 30: a student's processed schedule comes from this template.
+                    const normalCount = assignedStudents.filter(
+                        (student) => student.role === "Normal Student",
+                    ).length;
+                    if (normalCount > 0) {
+                        throw new DomainError(
+                            `${normalCount} student${normalCount === 1 ? " is" : "s are"} assigned to this template. Reassign them to another group first, then unpublish it.`,
+                            409,
+                        );
+                    }
+
+                    // Only students since moved to advising are left. They cannot be
+                    // reassigned, so their old link and seat are released instead.
                     await adjustAssignedSeatCounts(
                         template.allocatedSlots,
-                        -assignedStudentCount,
+                        -assignedStudents.length,
                         session,
                     );
-
                     template.isPublished = false;
                     await template.save({ session });
-                    const assignedStudents = await User.find({"student.assignedScheduleId":template._id}).select("_id").session(session);
-                    for (const student of assignedStudents) await releaseStudentTopic(student._id,template.term,session);
                     await User.updateMany(
                         { "student.assignedScheduleId": template._id },
                         { $set: { "student.assignedScheduleId": null } },
@@ -525,6 +633,20 @@ router.patch(
                     );
                 }
 
+                // Conflicts with unpublishing the template at the same moment.
+                await StandardSchedule.updateOne(
+                    { _id: template._id },
+                    { $inc: { __v: 1 } },
+                    { session, timestamps: false },
+                );
+
+                // An offering can be unpublished after the template was published.
+                for (const offering of (
+                    await loadOfferings(template.allocatedSlots, session)
+                ).values()) {
+                    requirePublished(offering);
+                }
+
                 const user = await User.findOne({ "student.studentId": studentId }).session(session);
                 if (!user) {
                     throw new DomainError(`No student found with ID ${studentId}`, 404);
@@ -539,7 +661,7 @@ router.patch(
                     user.student.currentSemester !== template.semester
                 ) {
                     throw new DomainError(
-                        `Student is ${user.student.major} semester ${user.student.currentSemester}, but this template is ${template.major} semester ${template.semester}`,
+                        `Student is ${majorLabel(user.student.major)} semester ${user.student.currentSemester}, but this template is ${majorLabel(template.major)} semester ${template.semester}`,
                     );
                 }
 
@@ -605,7 +727,7 @@ router.patch(
             });
 
             res.json({
-                message: `${assignedStudentName} assigned to ${studyGroup}`,
+                message: `${assignedStudentName} assigned to group ${studyGroup}`,
             });
         } catch (error) {
             try {

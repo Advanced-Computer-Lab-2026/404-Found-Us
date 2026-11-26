@@ -1,5 +1,4 @@
 import { apiRequest } from "./client.ts";
-import type { AllocatedSlot } from "./scheduleTemplates.ts";
 import type { ScheduleTerm } from "./scheduleCourses.ts";
 import type { ScheduleMeeting, SessionType } from "./schedules.ts";
 
@@ -61,8 +60,7 @@ export interface OpenSwapRequest {
     currentGroup: string;
     desiredGroups: string[];
     schedule: {
-        registeredCourses: string[];
-        allocatedSlots: AllocatedSlot[];
+        meetings: (Omit<ScheduleMeeting, "groupNumber"> & { groupNumber: string | number })[];
     };
     createdAt: string;
 }
@@ -78,7 +76,12 @@ export interface MySwapRequest {
     id: string;
     status: "Open" | "Completed" | "Withdrawn" | "Expired";
     internalStatus: "open" | "approved" | "rejected" | "completed" | "withdrawn" | "expired";
-    originalGroup: string;
+    /** Another student's request that this student completed. */
+    completedByMe: boolean;
+    /** null on an older swap that did not record it. */
+    originalGroup: string | null;
+    /** The group the student ended up in, once completed. */
+    movedTo: string | null;
     currentGroup: string;
     desiredGroups: string[];
     courseCodes: string[];
@@ -123,7 +126,7 @@ export interface EligibleGroupsResponse {
     registeredCourseCodes: string[];
     groups: EligibleGroup[];
     emptyReason: string | null;
-    openRequest: SwapRequest | null;
+    pendingRequest: SwapRequest | null;
 }
 
 export function getEligibleSwapGroups(): Promise<EligibleGroupsResponse> {

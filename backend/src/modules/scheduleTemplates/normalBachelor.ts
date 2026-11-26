@@ -7,6 +7,7 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
+import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 import { StudentSchedule, type IScheduleMeeting } from "../schedules/StudentSchedule.js";
 import { computeBlockingIssues } from "../schedules/scheduleAccess.js";
 import { calculate } from "../advisors/Calculations.js";
@@ -115,10 +116,7 @@ export async function normalBachelorQuote(
             !slot ||
             String(offering.term) !== String(term._id) ||
             course.offeringSeason !== term.season ||
-            !offering.eligibleGroups.some(
-                ([major, semester]) =>
-                    major === profile.major && semester === profile.currentSemester,
-            )
+            !isOfferingEligible(offering.eligibleGroups, profile.major, profile.currentSemester)
         )
             throw new PaymentError(
                 409,

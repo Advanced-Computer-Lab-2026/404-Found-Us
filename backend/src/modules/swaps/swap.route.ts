@@ -15,7 +15,7 @@ import {
     presentEligibleGroup,
     type EligibleGroup,
 } from "./swapEligibility.js";
-import { loadStandardGroups } from "./swapQueries.js";
+import { loadStandardGroups, resolveSwapSchedule } from "./swapQueries.js";
 
 export const swapRouter = Router();
 
@@ -498,20 +498,33 @@ swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, ne
             schedulesByStudentId.set(s.studentId.toString(), s);
         }
 
+        const [requesters, standardGroups] = await Promise.all([
+            User.find({ _id: { $in: requesterStudentIds }, role: "Normal Student" }),
+            loadStandardGroups(termId),
+        ]);
+        const requestersById = new Map(requesters.map((user) => [user._id.toString(), user]));
+
         const eligibleRequests = [];
 
         for (const request of candidateRequests) {
-            const requesterSchedule = schedulesByStudentId.get(request.studentId.toString());
+            const requester = requestersById.get(request.studentId.toString());
+            const savedSchedule = schedulesByStudentId.get(request.studentId.toString());
             // Condition 4: requester must have a processed schedule
+            const requesterSchedule =
+                requester && savedSchedule
+                    ? resolveSwapSchedule(requester, savedSchedule, standardGroups)
+                    : null;
             if (!requesterSchedule) {
                 continue;
             }
 
+            // They were moved into the viewer's group since: there is nothing to exchange.
+            if (requesterSchedule.studyGroup === currentStudyGroup) {
+                continue;
+            }
+
             // Condition 2: requester's schedule courses must exactly match viewer's course codes
-            const requesterCourses = normaliseCourseCodes(
-                registeredCourses(requesterSchedule).map((c) => c.courseCode),
-            );
-            if (!isExactCourseSetMatch(studentCourseCodes, requesterCourses)) {
+            if (!isExactCourseSetMatch(studentCourseCodes, requesterSchedule.courseCodes)) {
                 continue;
             }
 
@@ -521,31 +534,12 @@ swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, ne
                 continue;
             }
 
-            // Format requester's complete schedule without exposing private user fields
-            const meetings = (requesterSchedule.meetings ?? []).map((m) => ({
-                courseCode: m.courseCode,
-                courseName: m.courseName,
-                sessionType: m.sessionType,
-                groupNumber: m.groupNumber,
-                day: m.day,
-                startTime: m.startTime,
-                endTime: m.endTime,
-                location: m.location,
-                instructor: m.instructor ?? null,
-            }));
-
+            // The requester's complete schedule, without any private user field.
             eligibleRequests.push({
                 id: request._id,
-                currentGroup: request.fromGroup,
+                currentGroup: requesterSchedule.studyGroup,
                 desiredGroups,
-                schedule: {
-                    registeredCourses: requesterSchedule.registeredCourses.map((c) => ({
-                        courseCode: c.courseCode,
-                        courseName: c.courseName,
-                        creditHours: c.creditHours,
-                    })),
-                    meetings,
-                },
+                schedule: { meetings: requesterSchedule.meetings },
                 createdAt: request.createdAt,
             });
         }
@@ -665,11 +659,33 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
                 throw { status: 400, message: "Requester does not have a processed schedule for this term" };
             }
 
-            const viewerGroup = viewerSchedule.studyGroup;
-            const requesterGroup = requesterSchedule.studyGroup;
+            // Req 30: what each student would exchange is their assigned template. One that
+            // is not published in this term any more is not a processed schedule.
+            const standardGroups = await loadStandardGroups(termId, session);
+            const viewerCurrent = resolveSwapSchedule(freshViewer, viewerSchedule, standardGroups);
+            const requesterCurrent = resolveSwapSchedule(
+                requester,
+                requesterSchedule,
+                standardGroups,
+            );
+            if (!viewerCurrent) {
+                throw { status: 409, message: "Your schedule is not complete, so it cannot be swapped" };
+            }
+            if (!requesterCurrent) {
+                throw { status: 409, message: "The requester's schedule is no longer complete" };
+            }
+            // Exchanging a template for none would leave a student without a schedule.
+            if (!viewerCurrent.templateId !== !requesterCurrent.templateId) {
+                throw {
+                    status: 409,
+                    message: "Both students must be assigned to a standard schedule group",
+                };
+            }
 
-            if (!viewerGroup || !requesterGroup) {
-                throw { status: 400, message: "Both students must have an assigned study group" };
+            const viewerGroup = viewerCurrent.studyGroup;
+            const requesterGroup = requesterCurrent.studyGroup;
+            if (viewerGroup === requesterGroup) {
+                throw { status: 409, message: "You are already in the requester's group" };
             }
 
             // Condition 3: Viewer's current group must be in desiredGroups
@@ -682,13 +698,7 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
             }
 
             // Condition 4: Exact registered subject/course match
-            const viewerCourses = normaliseCourseCodes(
-                registeredCourses(viewerSchedule).map((c) => c.courseCode),
-            );
-            const requesterCourses = normaliseCourseCodes(
-                registeredCourses(requesterSchedule).map((c) => c.courseCode),
-            );
-            if (!isExactCourseSetMatch(viewerCourses, requesterCourses)) {
+            if (!isExactCourseSetMatch(viewerCurrent.courseCodes, requesterCurrent.courseCodes)) {
                 throw {
                     status: 400,
                     message: "Cannot swap schedules: registered courses do not match exactly",
@@ -703,6 +713,9 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
                         status: "completed",
                         completedBy: freshViewer._id,
                         completedAt: new Date(),
+                        // What actually changed hands, for both students' history (Req 38).
+                        fromGroup: requesterGroup,
+                        completedFromGroup: viewerGroup,
                     },
                 },
                 { session, returnDocument: "after" },
@@ -849,8 +862,9 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
         }
 
         // Query only requests belonging to the authenticated student
+        // Req 38: submitted ones, and other students' requests this student completed.
         const requests = (await ScheduleSwapRequest.find({
-            studentId: viewer._id,
+            $or: [{ studentId: viewer._id }, { completedBy: viewer._id, status: "completed" }],
         })
             .sort({ createdAt: -1 })
             .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")) as unknown as Array<
@@ -901,14 +915,34 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
             }
 
             const scheduleDoc = term ? schedulesByTermId.get(term._id.toString()) : null;
+            const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
+            const completedByMe = !request.studentId.equals(viewer._id);
+            // Older swaps did not record the completer's group; one desired group says it.
+            const currentGroup = scheduleDoc?.studyGroup ?? null;
+            const completerGroup =
+                request.completedFromGroup ??
+                (desiredGroups.length === 1
+                    ? desiredGroups[0]!
+                    : // The requester is still in the group they swapped into.
+                      !completedByMe && currentGroup && desiredGroups.includes(currentGroup)
+                      ? currentGroup
+                      : null);
 
             return {
                 id: request._id,
                 status: displayStatus,
                 internalStatus: request.status,
-                originalGroup: request.fromGroup,
+                completedByMe,
+                originalGroup: completedByMe ? completerGroup : request.fromGroup,
+                /** The group the student ended up in, once completed. */
+                movedTo:
+                    request.status !== "completed"
+                        ? null
+                        : completedByMe
+                          ? request.fromGroup
+                          : completerGroup,
                 currentGroup: scheduleDoc?.studyGroup ?? request.fromGroup,
-                desiredGroups: Array.isArray(request.desiredGroups) ? request.desiredGroups : [],
+                desiredGroups: completedByMe ? [request.fromGroup] : desiredGroups,
                 courseCodes: request.courseCodes,
                 schedule: scheduleDoc
                     ? {

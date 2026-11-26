@@ -50,6 +50,7 @@ export function parentPage(
     if (pathname === "/schedule" && params.has("student")) {
         return { path: "/schedule", name: "Schedules" };
     }
+    if (pathname === "/calendar-integration") return { path: "/schedule", name: "My schedule" };
     if (pathname === "/notifications") return { path: homePath(role), name: "Home" };
 
     const edit = /^(\/course-offerings\/[^/]+)\/edit$/.exec(pathname);
@@ -61,7 +62,10 @@ export function parentPage(
         { path: "/graduation-plans/submitted", name: "Submitted plans" },
         { path: "/exit-exam-requests", name: "Exit-exam requests" },
         { path: "/schedule-history", name: "Schedule history" },
+        { path: "/schedule-templates", name: "Schedule templates" },
         { path: "/slot-change-review", name: "Slot changes" },
+        { path: "/swap-schedule", name: "Schedule swaps" },
+        { path: "/available-swaps", name: "Available peer swaps" },
     ];
     return sections.find(({ path }) => pathname.startsWith(`${path}/`)) ?? null;
 }

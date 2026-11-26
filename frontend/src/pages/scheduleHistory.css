@@ -84,26 +84,39 @@
 }
 .history-timetable-grid {
     display: grid;
-    grid-template-columns: 66px repeat(var(--history-days), minmax(0, 1fr));
+    grid-template-columns: 44px repeat(5, minmax(0, 1fr));
     /* The week ends at the bottom of the screen, within reason. */
-    grid-template-rows: auto repeat(5, minmax(clamp(60px, calc((100vh - var(--history-above, 340px)) / 5), 88px), auto));
+    grid-template-rows: auto repeat(
+            var(--history-days),
+            minmax(
+                clamp(
+                    60px,
+                    calc((100vh - var(--history-above, 340px)) / var(--history-days)),
+                    88px
+                ),
+                auto
+            )
+        );
 }
 .history-timetable-head,
-.history-timetable-slot {
+.history-timetable-day {
     background: var(--mantine-color-gray-0);
     text-align: center;
 }
 .history-timetable-head {
+    align-content: center;
     padding: 6px 2px;
     font-size: var(--mantine-font-size-xs);
     font-weight: 600;
 }
-.history-timetable-slot {
+.history-timetable-day {
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
     border-top: var(--history-line);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
 }
 .history-timetable-cell {
     display: grid;
@@ -140,6 +153,9 @@
     display: none;
 }
 @container (min-width: 540px) {
+    .history-timetable-grid {
+        grid-template-columns: 84px repeat(5, minmax(0, 1fr));
+    }
     .history-timetable-wide {
         display: revert;
     }

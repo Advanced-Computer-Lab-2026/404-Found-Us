@@ -40,6 +40,7 @@ import {
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 import { bachelorRouter } from "./bachelor.route.js";
 import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
+import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 export const advisingScheduleRouter = Router();
 
 // Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
@@ -2267,6 +2268,9 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 return void res
                     .status(404)
                     .json({ error: "No published offering exists for this course and term" });
+            const instructor = await User.findById(offering.assignedInstructors?.[0])
+                .select("fullName")
+                .lean();
             res.json({
                 course: {
                     _id: course._id,
@@ -2277,6 +2281,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 },
                 offering: {
                     _id: offering._id,
+                    instructor: instructor?.fullName ?? null,
                     slots: getAllOfferingSessions(offering).map((slot) => ({
                         ...slot,
                         remainingCapacity: slot.maxCapacity - slot.assignedCount,

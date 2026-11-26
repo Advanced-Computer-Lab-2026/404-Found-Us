@@ -1,6 +1,5 @@
 import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
-import type { ReactNode } from "react";
-import { ActionIcon, Badge, Box, Button, Flex, Group, Paper, Stack, Text } from "@mantine/core";
+import { ActionIcon, Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
     MissingSession,
@@ -13,7 +12,7 @@ import {
     type ScheduleCardMeeting,
     type ScheduleCardState,
 } from "./schedule/ScheduleCard.tsx";
-import { ScheduleGrid, ScheduleLegend } from "./schedule/ScheduleGrid.tsx";
+import { ScheduleGrid } from "./schedule/ScheduleGrid.tsx";
 import { slotIndexOf } from "./schedule/scheduleWeek.ts";
 
 const HEADER_STYLE = {
@@ -34,18 +33,15 @@ export function WeeklyScheduleGrid<Meeting extends ScheduleCalendarMeeting>({
     canEdit = false,
     onEditMeeting,
     cardState,
-    legend,
 }: {
     week: ScheduleWeekDay[];
     meetings: Meeting[];
     canEdit?: boolean;
     onEditMeeting?: (index: number) => void;
     cardState?: (meeting: Meeting) => ScheduleCardState;
-    legend?: boolean;
 }) {
     return (
         <ScheduleGrid
-            legend={legend}
             week={week}
             renderCell={(day, slotIndex) =>
                 meetings.map((meeting, index) =>
@@ -79,28 +75,18 @@ export function WeeklyScheduleCalendar({
     schedule,
     onEditMeeting,
     onAssignSession,
-    showScheduleMetadata = true,
-    headerActions,
     cardState,
 }: {
     schedule: WeeklySchedule;
     onEditMeeting?: (index: number, meeting: ScheduleMeeting) => void;
     onAssignSession?: (session: MissingSession) => void;
-    showScheduleMetadata?: boolean;
-    headerActions?: ReactNode;
     cardState?: (meeting: ScheduleMeeting) => ScheduleCardState;
 }) {
     return (
         <Stack gap={12}>
-            {showScheduleMetadata && (
-                <Flex justify="space-between" align="center" gap={16} wrap="wrap">
-                    <Group gap={20}>
-                        <Text style={HEADER_STYLE}>{schedule.term.name}</Text>
-                        {!schedule.projectOnly && <ScheduleLegend />}
-                    </Group>
-                    {headerActions && <Box>{headerActions}</Box>}
-                </Flex>
-            )}
+            <Text className="schedule-print-only" style={HEADER_STYLE}>
+                {schedule.term.name}
+            </Text>
 
             {schedule.canEdit && (
                 <Text fz="xs" c="dimmed">
@@ -210,7 +196,6 @@ export function WeeklyScheduleCalendar({
                         <Text style={HEADER_STYLE}>Accompanying-course timetable</Text>
                     )}
                     <WeeklyScheduleGrid
-                        legend={!showScheduleMetadata}
                         week={schedule.week}
                         meetings={schedule.meetings}
                         canEdit={schedule.canEdit}

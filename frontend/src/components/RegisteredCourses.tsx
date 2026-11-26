@@ -1,124 +1,86 @@
 import { useState } from "react";
-import { Accordion, Alert, Badge, Box, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
-import { IconBook2, IconClock, IconMapPin, IconUser } from "@tabler/icons-react";
-import {
-    getCourseSessions,
-    type CourseSessions,
-    type RegisteredCourse,
-} from "../api/scheduleCourses.ts";
+import { Group, Modal, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
+import { IconClock, IconMapPin, IconUser, IconUsersGroup } from "@tabler/icons-react";
+import type { CourseSession, RegisteredCourse } from "../api/scheduleCourses.ts";
 import type { SessionType } from "../api/schedules.ts";
-import { errorMessage } from "../utils/errors.ts";
-import { LoadingState } from "./ui/PageStates.tsx";
-
-const SESSION_LABELS: Record<SessionType, { label: string; color: string }> = {
-    lecture: { label: "Lecture", color: "blue" },
-    tutorial: { label: "Tutorial", color: "orange" },
-    lab: { label: "Lab", color: "green" },
-};
+import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
+import { groupText, TEACHING_DAYS } from "./schedule/scheduleWeek.ts";
+import { DataTable } from "./ui/DataTable.tsx";
 
 const SESSION_ORDER: SessionType[] = ["lecture", "tutorial", "lab"];
+const DAYS: readonly string[] = [...TEACHING_DAYS, "Friday"];
 
 function creditLabel(creditHours: number | null): string {
     if (creditHours === null) return "Credit hours not set";
     return `${creditHours} credit ${creditHours === 1 ? "hour" : "hours"}`;
 }
 
-function SessionGroup({
-    sessionType,
-    sessions,
-}: {
-    sessionType: SessionType;
-    sessions: CourseSessions["sessions"][SessionType];
-}) {
-    const { label, color } = SESSION_LABELS[sessionType];
+/** Lecture, tutorial then lab, each in the order of the week. */
+function sessionsOf(course: RegisteredCourse): CourseSession[] {
+    return SESSION_ORDER.flatMap((type) =>
+        [...course.sessions[type]].sort(
+            (a, b) =>
+                DAYS.indexOf(a.day) - DAYS.indexOf(b.day) || a.startTime.localeCompare(b.startTime),
+        ),
+    );
+}
+
+function instructorsOf(course: RegisteredCourse): string {
+    const names = sessionsOf(course).flatMap(({ instructor }) => instructor ?? []);
+    return [...new Set(names)].join(", ") || "Not assigned";
+}
+
+function sessionKey(session: CourseSession): string {
+    return `${session.sessionType}-${session.day}-${session.startTime}-${session.groupNumber}`;
+}
+
+/** Req 33: the assigned lecture, tutorial and lab of one registered course. */
+function CourseDetails({ course }: { course: RegisteredCourse }) {
+    const sessions = sessionsOf(course);
 
     return (
-        <Paper p={16} bg="gray.0">
-            <Stack gap={10}>
-                <Group gap={8}>
-                    <Badge color={color} variant="light">
-                        {label}
-                    </Badge>
-                    <Text fz="xs" c="dimmed">
-                        {sessions.length === 0
-                            ? "Not assigned"
-                            : `${sessions.length} ${sessions.length === 1 ? "session" : "sessions"}`}
-                    </Text>
-                </Group>
-
-                {sessions.length === 0 && (
-                    <Text fz="xs" c="dimmed">
-                        No {label.toLowerCase()} is assigned for this course.
-                    </Text>
-                )}
-
-                {sessions.map((session) => (
-                    <Stack
-                        key={`${session.day}-${session.startTime}-${session.groupNumber}`}
-                        gap={4}
+        <Stack gap={16}>
+            <Text fz="sm" c="dimmed">
+                {course.courseCode} · {creditLabel(course.creditHours)}
+            </Text>
+            {sessions.map((session) => {
+                const style = SCHEDULE_SESSION_STYLES[session.sessionType];
+                const details = [
+                    [IconClock, `${session.day} ${session.startTime}–${session.endTime}`],
+                    [IconMapPin, session.location],
+                    [IconUser, session.instructor ?? "Instructor not assigned"],
+                    [IconUsersGroup, groupText(session.groupNumber)],
+                ] as const;
+                return (
+                    <Paper
+                        key={sessionKey(session)}
+                        p={16}
+                        radius="md"
+                        bg={style.bg}
+                        style={{ borderLeft: `3px solid ${style.border}` }}
                     >
-                        <Text fz="sm" fw={600}>
-                            {session.day} · Group {session.groupNumber}
+                        <Text fw={600} fz="sm" mb={8}>
+                            {style.label}
                         </Text>
-                        <Group gap={6} wrap="nowrap">
-                            <IconClock size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz="xs">
-                                {session.startTime} – {session.endTime}
-                            </Text>
-                        </Group>
-                        <Group gap={6} wrap="nowrap">
-                            <IconMapPin size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz="xs">{session.location}</Text>
-                        </Group>
-                        <Group gap={6} wrap="nowrap">
-                            <IconUser size={14} color="var(--mantine-color-gray-6)" />
-                            <Text fz="xs">
-                                {session.instructor ?? "Instructor to be announced"}
-                            </Text>
-                        </Group>
-                    </Stack>
-                ))}
-            </Stack>
-        </Paper>
+                        <SimpleGrid cols={{ base: 1, xs: 2 }} spacing={8}>
+                            {details.map(([Icon, text]) => (
+                                <Group key={text} gap={8} wrap="nowrap">
+                                    <Icon size={16} color="var(--mantine-color-gray-6)" />
+                                    <Text fz="sm">{text}</Text>
+                                </Group>
+                            ))}
+                        </SimpleGrid>
+                    </Paper>
+                );
+            })}
+            {sessions.length === 0 && (
+                <Text fz="sm">No lecture, tutorial or lab is assigned for this course.</Text>
+            )}
+        </Stack>
     );
 }
 
-function CourseSessionDetails({
-    sessions,
-    error,
-    loading,
-}: {
-    sessions?: CourseSessions;
-    error?: string;
-    loading: boolean;
-}) {
-    if (loading) {
-        return (
-            <LoadingState variant="list" rows={3} />
-        );
-    }
-
-    if (error) return <Alert color="red">{error}</Alert>;
-    if (!sessions) return null;
-
-    return (
-        <SimpleGrid cols={{ base: 1, md: 3 }} spacing={12}>
-            {SESSION_ORDER.map((sessionType) => (
-                <SessionGroup
-                    key={sessionType}
-                    sessionType={sessionType}
-                    sessions={sessions.sessions[sessionType]}
-                />
-            ))}
-        </SimpleGrid>
-    );
-}
-
-/**
- * Registered courses with their credit hours, the total registered credit hours,
- * and an expandable row per course that loads the assigned lecture, tutorial and
- * lab details on demand.
- */
+/** Req 32: the registered courses with their credit hours, the total, and their sessions. */
 export function RegisteredCourses({
     courses,
     totalCreditHours,
@@ -128,116 +90,74 @@ export function RegisteredCourses({
     totalCreditHours: number;
     creditHoursComplete: boolean;
 }) {
-    const [opened, setOpened] = useState<string | null>(null);
-    const [loaded, setLoaded] = useState<Record<string, CourseSessions>>({});
-    const [errors, setErrors] = useState<Record<string, string>>({});
-    const [loading, setLoading] = useState<string | null>(null);
+    const [opened, setOpened] = useState<RegisteredCourse | null>(null);
 
-    async function loadSessions(courseCode: string) {
-        setLoading(courseCode);
-        try {
-            const result = await getCourseSessions(courseCode);
-            setLoaded((current) => ({ ...current, [courseCode]: result }));
-        } catch (err) {
-            setErrors((current) => ({
-                ...current,
-                [courseCode]: errorMessage(err, "Could not load sessions"),
-            }));
-        } finally {
-            setLoading(null);
-        }
-    }
-
-    function handleChange(value: string | null) {
-        setOpened(value);
-        if (value && !loaded[value] && !errors[value]) {
-            void loadSessions(value);
-        }
+    if (courses.length === 0) {
+        return (
+            <Paper p={32}>
+                <Text c="dimmed">You have no registered courses for this term.</Text>
+            </Paper>
+        );
     }
 
     return (
-        <Paper p={24}>
-            <Stack gap={20}>
-                <Group justify="space-between" align="flex-end" wrap="wrap" gap={16}>
-                    <Box>
-                        <Text fz="lg" fw={600}>
-                            Registered courses
-                        </Text>
-                        <Text fz="xs" c="dimmed">
-                            Select a course to see its lecture, tutorial, and lab details.
-                        </Text>
-                    </Box>
-
-                    <Paper px={20} py={14} bg="brand.0" withBorder={false}>
-                        <Text fz="xxs" fw={600} c="brand.7" tt="uppercase">
-                            Total registered credit hours
-                        </Text>
-                        <Group gap={8} align="baseline">
-                            <Text fz="xxl" fw={700} lh={1.1} c="brand.8">
-                                {totalCreditHours}
-                            </Text>
-                            <Text fz="xs" c="brand.7">
-                                across {courses.length}{" "}
-                                {courses.length === 1 ? "course" : "courses"}
-                            </Text>
-                        </Group>
-                    </Paper>
-                </Group>
-
+        <Stack gap={12}>
+            <Text fz="sm">
+                <Text span inherit fw={700}>
+                    {totalCreditHours} registered credit {totalCreditHours === 1 ? "hour" : "hours"}
+                </Text>
+                {` · ${courses.length} ${courses.length === 1 ? "course" : "courses"}`}
                 {!creditHoursComplete && (
-                    <Alert color="orange">
-                        Some courses have no credit hours recorded yet, so this total may be
-                        incomplete.
-                    </Alert>
-                )}
-
-                {courses.length === 0 && (
-                    <Text fz="sm" c="dimmed">
-                        You have no registered courses for this term.
+                    <Text span inherit c="orange.9">
+                        {" · some courses have no credit hours recorded yet"}
                     </Text>
                 )}
+            </Text>
 
-                {courses.length > 0 && (
-                    <Accordion
-                        value={opened}
-                        onChange={handleChange}
-                        variant="separated"
-                        radius="lg"
-                        chevronPosition="right"
-                    >
-                        {courses.map((course) => (
-                            <Accordion.Item key={course.courseCode} value={course.courseCode}>
-                                <Accordion.Control icon={<IconBook2 size={18} />}>
-                                    <Group justify="space-between" wrap="nowrap" pr={8}>
-                                        <Box>
-                                            <Text fz="sm" fw={600}>
-                                                {course.courseCode}
-                                            </Text>
-                                            <Text fz="xs" c="dimmed">
-                                                {course.courseName}
-                                            </Text>
-                                        </Box>
-                                        <Badge
-                                            variant="light"
-                                            color={course.creditHours === null ? "gray" : "brand"}
-                                            size="lg"
-                                        >
-                                            {creditLabel(course.creditHours)}
-                                        </Badge>
-                                    </Group>
-                                </Accordion.Control>
-                                <Accordion.Panel>
-                                    <CourseSessionDetails
-                                        sessions={loaded[course.courseCode]}
-                                        error={errors[course.courseCode]}
-                                        loading={loading === course.courseCode}
-                                    />
-                                </Accordion.Panel>
-                            </Accordion.Item>
-                        ))}
-                    </Accordion>
-                )}
-            </Stack>
-        </Paper>
+            <DataTable<RegisteredCourse>
+                rows={courses}
+                rowKey={(course) => course.courseCode}
+                minWidth={560}
+                onRowClick={setOpened}
+                rowLabel={(course) => `Open the details of ${course.courseCode}`}
+                empty={{ title: "You have no registered courses for this term." }}
+                columns={[
+                    {
+                        key: "course",
+                        header: "Course",
+                        render: (course) => (
+                            <Text fz="sm" fw={600}>
+                                {course.courseName}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "code",
+                        header: "Code",
+                        nowrap: true,
+                        render: (course) => course.courseCode,
+                    },
+                    {
+                        key: "instructor",
+                        header: "Instructor",
+                        render: instructorsOf,
+                    },
+                    {
+                        key: "credit",
+                        header: "Credit hours",
+                        render: (course) => course.creditHours ?? "Not set",
+                    },
+                ]}
+            />
+
+            <Modal
+                opened={!!opened}
+                onClose={() => setOpened(null)}
+                title={opened?.courseName}
+                size="md"
+            >
+                {opened && <CourseDetails course={opened} />}
+            </Modal>
+        </Stack>
     );
 }
