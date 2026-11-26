@@ -24,23 +24,22 @@ extraHoursRouter.post("/:id/withdraw", requireAuth, async (req, res, next) => {
         if (req.user!.role !== "Advisor")
             throw new PaymentError(
                 403,
-                "Only the requesting advisor can withdraw an extra-hours request",
+                "Only an advisor can withdraw an extra-hours request",
             );
         const id = String(req.params.id);
         if (!mongoose.isValidObjectId(id)) throw new PaymentError(400, "Invalid request ID");
         await mongoose.connection.transaction(async (session) => {
-            const request = await ExtraHoursRequest.findOne({
-                _id: id,
-                advisor: req.user!._id,
-            }).session(session);
+            const request = await ExtraHoursRequest.findById(id).session(session);
             if (!request) throw new PaymentError(404, "Extra-hours request not found");
             const student = await User.findById(request.student)
                 .select("student.assignedAdvisorId")
                 .session(session);
-            if (String(student?.student?.assignedAdvisorId) !== String(req.user!._id))
+            // The advisor who made the request, or the student's assigned advisor.
+            const me = String(req.user!._id);
+            if (String(request.advisor) !== me && String(student?.student?.assignedAdvisorId) !== me)
                 throw new PaymentError(
                     403,
-                    "Only the student's assigned requesting advisor may withdraw this request",
+                    "Only the requesting advisor or the student's assigned advisor may withdraw this request",
                 );
             if (
                 request.status !== "Pending" ||
@@ -57,7 +56,6 @@ extraHoursRouter.post("/:id/withdraw", requireAuth, async (req, res, next) => {
             const updated = await ExtraHoursRequest.findOneAndUpdate(
                 {
                     _id: request._id,
-                    advisor: req.user!._id,
                     status: "Pending",
                     paymentId: null,
                     activatedAt: null,
@@ -200,12 +198,6 @@ extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
                     return;
                 }
                 filter.student = student._id;
-            }
-            if (isAdvisor) {
-                const assigned = await User.find({
-                    "student.assignedAdvisorId": viewer._id,
-                }).distinct("_id");
-                filter.$or = [{ advisor: viewer._id }, { student: { $in: assigned } }];
             }
         }
 
