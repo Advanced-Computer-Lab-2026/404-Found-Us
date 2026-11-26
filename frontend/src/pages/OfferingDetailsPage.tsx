@@ -173,7 +173,7 @@ export default function OfferingDetailsPage() {
     }
 
     // One row per slot, labelled like the edit form: "Lecture 1 / Group 1 · Tutorials 1–8"
-    // and "Tutorial 1 / Group 1 · T2". Built from the nested groups, which know each
+    // and "Tutorial 1 / Group 1 · T2" (the 1st weekly session of tutorial group T2). Built from the nested groups, which know each
     // slot's lecture group and tutorial; the flat slots list is only a fallback.
     const rowsByType: Record<SlotType, DetailRow[]> = { Lecture: [], Tutorial: [], Lab: [] };
     if (offering.groups?.length) {
@@ -184,7 +184,8 @@ export default function OfferingDetailsPage() {
             group.lectureSlots.forEach((slot, index) =>
                 rowsByType.Lecture.push({
                     slot,
-                    title: `Lecture ${index + 1}`,
+                    // A lone lecture needs no number.
+                    title: group.lectureSlots.length > 1 ? `Lecture ${index + 1}` : "Lecture",
                     subtitle: `Group ${group.groupNumber} · ${tutorialRange}`,
                 }),
             );
@@ -192,15 +193,15 @@ export default function OfferingDetailsPage() {
                 tutorial.tutorialSlots.forEach((slot, index) =>
                     rowsByType.Tutorial.push({
                         slot,
-                        title: `Tutorial ${tutorial.tutorialNumber}`,
-                        subtitle: `Group ${group.groupNumber} · T${index + 1}`,
+                        title: tutorial.tutorialSlots.length > 1 ? `Tutorial ${index + 1}` : "Tutorial",
+                        subtitle: `Group ${group.groupNumber} · T${tutorial.tutorialNumber}`,
                     }),
                 );
                 tutorial.labSlots.forEach((slot, index) =>
                     rowsByType.Lab.push({
                         slot,
-                        title: `Tutorial ${tutorial.tutorialNumber}`,
-                        subtitle: `Group ${group.groupNumber} · T${index + 1}`,
+                        title: tutorial.labSlots.length > 1 ? `Lab ${index + 1}` : "Lab",
+                        subtitle: `Group ${group.groupNumber} · T${tutorial.tutorialNumber}`,
                     }),
                 );
             }

@@ -249,6 +249,8 @@ export default function OfferingForm({
     const [instructorsError, setInstructorsError] = useState<string | null>(null);
     const [eligibleGroupsError, setEligibleGroupsError] = useState<string | null>(null);
     const [slotsError, setSlotsError] = useState<string | null>(null);
+    // The slot waiting for the user to confirm its deletion.
+    const [slotToDelete, setSlotToDelete] = useState<{ id: string; label: string } | null>(null);
     const [majorError, setMajorError] = useState<string | null>(null);
     const [semesterError, setSemesterError] = useState<string | null>(null);
     const [slotErrors, setSlotErrors] = useState<SlotErrors>({});
@@ -347,6 +349,17 @@ export default function OfferingForm({
             tutorialsByGroup.set(slot.lectureGroupNumber, tutorials);
         }
     }
+    // A number is only worth showing when there is more than one of that session:
+    // a group with a single lecture says "Lecture", not "Lecture 1".
+    const lectureNumberShown = (slot: FormSlot) =>
+        (lectureCountByGroup.get(slot.lectureGroupNumber) ?? 0) > 1
+            ? lectureNumberById.get(slot.id)
+            : undefined;
+    const sessionNumberShown = (slot: FormSlot) =>
+        (sessionCountByKey.get(`${slot.type}-${slot.tutorialNumber}`) ?? 0) > 1
+            ? sessionNumberById.get(slot.id)
+            : undefined;
+
     // Short session tag: "L2" for a group's 2nd lecture, "T2" for a tutorial's 2nd tutorial
     // (or lab) session.
     const sessionLabel = (slot: FormSlot) => {
@@ -358,14 +371,15 @@ export default function OfferingForm({
         return sessionNumber ? `T${sessionNumber}` : "";
     };
 
-    // Short name of a slot for messages: "Group 1 · L2", "Tutorial 1 · T2" or "Tutorial 3 lab · T1".
+    // Short name of a slot for messages, as its row reads: "Group 1 · L2" for a lecture,
+    // "Tutorial 2 · T1" or "Lab 1 · T3" (that weekly session of tutorial group T1 or T3).
     const describeSlot = (slot: FormSlot) => {
-        const session = sessionLabel(slot);
-        const name =
-            slot.type === "Lecture"
-                ? `Group ${slot.lectureGroupNumber}`
-                : `Tutorial ${slot.tutorialNumber}${slot.type === "Lab" ? " lab" : ""}`;
-        return session ? `${name} · ${session}` : name;
+        if (slot.type === "Lecture") {
+            const lecture = lectureNumberShown(slot);
+            return lecture ? `Group ${slot.lectureGroupNumber} · L${lecture}` : `Group ${slot.lectureGroupNumber} lecture`;
+        }
+        const session = sessionNumberShown(slot);
+        return `${slot.type === "Lab" ? "Lab" : "Tutorial"}${session ? ` ${session}` : ""} · T${slot.tutorialNumber}`;
     };
 
     // Room clashes inside this offering, using the rule the server applies on save:
@@ -612,6 +626,12 @@ export default function OfferingForm({
         setNewGroupNumber("");
         setAddSlotModalOpened(true);
     };
+
+    // The highest tutorial number already in the table.
+    const highestTutorial = slots.reduce(
+        (max, slot) => Math.max(max, slot.tutorialNumber ?? 0),
+        0,
+    );
 
     const handleGenerateSlots = () => {
         if (!selectedCourse) {
@@ -1106,6 +1126,7 @@ export default function OfferingForm({
 
                 {slots.length > 0 && (
                     <FilterBar
+                        large
                         search={slotSearch}
                         onSearch={(value) => {
                             setSlotSearch(value);
@@ -1262,17 +1283,20 @@ export default function OfferingForm({
                                                 )
                                                 .map(({ slot, index }) => {
                                                 const session = sessionLabel(slot);
-                                                // Screen-reader name for the row's inputs, e.g. "Group 1, tutorial 1, T2".
-                                                const groupLabel = `Group ${slot.lectureGroupNumber}${
-                                                    slot.type === "Lecture" ? "" : `, tutorial ${slot.tutorialNumber}`
-                                                }${session ? `, ${session}` : ""}`;
+                                                // Screen-reader name for the row's inputs, e.g. "Group 1, T2, tutorial 1" (T2 = tutorial group, 1 = its first session).
+                                                const groupLabel =
+                                                    slot.type === "Lecture"
+                                                        ? `Group ${slot.lectureGroupNumber}${session ? `, ${session}` : ""}`
+                                                        : `Group ${slot.lectureGroupNumber}, T${slot.tutorialNumber}, ${
+                                                              slot.type === "Lab" ? "lab" : "tutorial"
+                                                          } ${sessionNumberShown(slot) ?? ""}`.trim();
                                                 return (
                                                     <Table.Tr key={slot.id}>
                                                         <Table.Th scope="row">
                                                             {slot.type === "Lecture" ? (
                                                                 <>
                                                                     <Text size="sm" fw={600}>
-                                                                        Lecture {lectureNumberById.get(slot.id) ?? ""}
+                                                                        Lecture {lectureNumberShown(slot) ?? ""}
                                                                     </Text>
                                                                     <Text size="xs" c="dimmed">
                                                                         Group {slot.lectureGroupNumber} ·{" "}
@@ -1283,10 +1307,14 @@ export default function OfferingForm({
                                                                 </>
                                                             ) : (
                                                                 <>
-                                                                    <Text size="sm" fw={600}>Tutorial {slot.tutorialNumber}</Text>
+                                                                    {/* Title: which weekly session this is (1st, 2nd…);
+                                                                        "T2" below is the actual tutorial group, as GUC writes it. */}
+                                                                    <Text size="sm" fw={600}>
+                                                                        {slot.type === "Lab" ? "Lab" : "Tutorial"}{" "}
+                                                                        {sessionNumberShown(slot) ?? ""}
+                                                                    </Text>
                                                                     <Text size="xs" c="dimmed">
-                                                                        Group {slot.lectureGroupNumber}
-                                                                        {session ? ` · ${session}` : ""}
+                                                                        Group {slot.lectureGroupNumber} · T{slot.tutorialNumber}
                                                                     </Text>
                                                                 </>
                                                             )}
@@ -1417,7 +1445,7 @@ size="sm"
                                                                     color="red"
                                                                     aria-label={`Delete slot for ${groupLabel}`}
                                                                     disabled={isLoading || slot.assignedCount > 0}
-                                                                    onClick={() => removeSlot(slot.id)}
+                                                                    onClick={() => setSlotToDelete({ id: slot.id, label: groupLabel })}
                                                                 >
                                                                     <IconTrash size={17} />
                                                                 </ActionIcon>
@@ -1464,6 +1492,36 @@ size="sm"
             </Group>
 
             <Modal
+                opened={slotToDelete !== null}
+                onClose={() => setSlotToDelete(null)}
+                title="Delete this slot?"
+                centered
+                radius="lg"
+                size="sm"
+                styles={{ title: { fontWeight: 600 } }}
+            >
+                <Stack gap={20}>
+                    <Text fz="md">
+                        {slotToDelete?.label} will be removed from this offering when you save it.
+                    </Text>
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setSlotToDelete(null)}>
+                            Cancel
+                        </Button>
+                        <Button
+                            color="red"
+                            onClick={() => {
+                                if (slotToDelete) removeSlot(slotToDelete.id);
+                                setSlotToDelete(null);
+                            }}
+                        >
+                            Delete slot
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            <Modal
                 opened={addSlotModalOpened}
                 onClose={() => setAddSlotModalOpened(false)}
                 title="Generate tutorial structure"
@@ -1476,8 +1534,23 @@ size="sm"
                             : "Select a course first."}
                     </Text>
 
+
                     <NumberInput
-                        label="Number of Tutorials"
+                        label={
+                            <>
+                                Number of Tutorials{" "}
+                                {/* How far the tutorials already go, so the total entered is above it. */}
+                                {selectedCourse && (
+                                    <Text span size="sm" fw={400} c="dimmed">
+                                        ({highestTutorial === 0
+                                            ? "none created yet"
+                                            : highestTutorial === 1
+                                              ? "so far: T1"
+                                              : `so far: T1–T${highestTutorial}`})
+                                    </Text>
+                                )}
+                            </>
+                        }
                         placeholder="e.g. 25"
                         min={1}
                         allowDecimal={false}

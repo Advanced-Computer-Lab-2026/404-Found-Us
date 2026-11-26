@@ -570,6 +570,19 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     // The first click in the reason box after opening selects the whole pre-filled text.
     const selectReasonOnClick = useRef(false);
     const reasonRef = useRef<HTMLTextAreaElement>(null);
+
+    // Once the request form is open (after the modal's own focus handling),
+    // the caret waits after the pre-filled reason.
+    useEffect(() => {
+        if (!exitExamOpened) return;
+        const timer = window.setTimeout(() => {
+            const box = reasonRef.current;
+            if (!box) return;
+            box.focus();
+            box.setSelectionRange(box.value.length, box.value.length);
+        }, 250);
+        return () => window.clearTimeout(timer);
+    }, [exitExamOpened]);
     const [unplaceable, setUnplaceable] = useState<PlannedCourse | null>(null);
 
     // The term card uses the available viewport height; its course list pages
@@ -1382,15 +1395,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
             <Modal
                 opened={exitExamOpened}
                 onClose={() => setExitExamOpened(false)}
-                // Once open, the caret waits after the pre-filled reason.
-                transitionProps={{
-                    onEntered: () => {
-                        const box = reasonRef.current;
-                        if (!box) return;
-                        box.focus();
-                        box.setSelectionRange(box.value.length, box.value.length);
-                    },
-                }}
                 title={`Request an exit exam for ${data?.exitExam?.eligibility.course?.courseCode ?? "this course"}`}
                 centered
                 radius="lg"
