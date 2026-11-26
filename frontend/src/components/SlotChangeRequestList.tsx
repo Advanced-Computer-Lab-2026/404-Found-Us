@@ -67,6 +67,22 @@ export function FilteredSlotChangeRequests({
 }) {
     const { filters, setFilters, clear, active, filterCount } = useFilterParams(DEFAULT_FILTERS);
 
+    // Nothing to search before there is a request (or while loading, so the bar
+    // does not flash and disappear). A filter that hides every request keeps the
+    // bar, so it can be cleared.
+    if (!requests?.length) {
+        return (
+            <Stack gap={16}>
+                {actions && <Group justify="flex-end">{actions}</Group>}
+                <SlotChangeRequestList
+                    requests={requests}
+                    onUpdated={onUpdated}
+                    emptyText={emptyText}
+                />
+            </Stack>
+        );
+    }
+
     return (
         <Stack gap={16}>
             <FilterBar

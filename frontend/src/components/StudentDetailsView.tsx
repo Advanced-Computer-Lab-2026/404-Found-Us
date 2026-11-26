@@ -15,7 +15,6 @@ import {
     IconAlertCircle,
     IconCalendar,
     IconClockHour4,
-    IconFileText,
     IconHistory,
     IconSchool,
     IconUser,
@@ -129,16 +128,11 @@ export function StudentDetailsView({
         pending.length > 0 || reasons.length > 0 || Boolean(showBachelor && eligibility);
 
     const links = [
+        // Req 54-56: courses and transcript, as two tabs of one page
         {
-            label: "Academic history",
+            label: "Academic record",
             icon: IconHistory,
             to: `/advising-students/${id}/academic-history`,
-            shown: advising,
-        },
-        {
-            label: "Transcript",
-            icon: IconFileText,
-            to: `/advising-students/${id}/transcript`,
             shown: advising,
         },
         // Req 103: the student's own advisor plans it, in the 8th semester

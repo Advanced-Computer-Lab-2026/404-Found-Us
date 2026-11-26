@@ -44,7 +44,6 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     //{ label: "Requests", icon: IconArrowsLeftRight },
     //{ label: "Academic record", icon: IconCertificate },
-    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -52,12 +51,12 @@ const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
-// Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
-    // Req 54: only Advising Students view their academic history
-    { label: "Academic history", to: "/academic-history", icon: IconBook },
-    { label: "Transcript", to: "/transcript", icon: IconCertificate },
+    // Req 54-56: only Advising Students have an academic record (courses and transcript)
+    { label: "Academic record", to: "/academic-history", icon: IconBook },
+        { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
