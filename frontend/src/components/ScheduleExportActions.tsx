@@ -70,23 +70,23 @@ export function ScheduleExportActions({ schedule }: { schedule: WeeklySchedule }
             )}
             <Tooltip label="Print">
                 <ActionIcon
-                    size={32}
+                    size={35}
                     radius="md"
                     variant="default"
                     aria-label="Print schedule"
                     onClick={handlePrint}
                 >
-                    <IconPrinter size={18} />
+                    <IconPrinter size={19} />
                 </ActionIcon>
             </Tooltip>
             <Tooltip label="Download">
                 <ActionIcon
-                    size={32}
+                    size={35}
                     radius="md"
                     aria-label="Download schedule"
                     onClick={handleDownload}
                 >
-                    <IconDownload size={18} />
+                    <IconDownload size={19} />
                 </ActionIcon>
             </Tooltip>
         </Group>
