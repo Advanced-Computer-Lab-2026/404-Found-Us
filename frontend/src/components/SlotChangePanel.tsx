@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Box, Button, Paper, Stack, Text, Textarea } from "@mantine/core";
+import { Alert, Box, Button, Modal, Stack, Text, Textarea } from "@mantine/core";
 import { IconSend } from "@tabler/icons-react";
 import type { ScheduleMeeting } from "../api/schedules.ts";
 import { requestSlotChange } from "../api/slotChanges.ts";
@@ -14,18 +14,20 @@ const SESSION_LABEL: Record<ScheduleMeeting["sessionType"], string> = {
 };
 
 /**
- * Req 40, next to the timetable: the class the student clicked, an optional
+ * Req 40, as a pop-up over the timetable: the class the student clicked, an optional
  * preference note (a preferred group or day), and Send. The slot itself is not
  * changed; the Advisor or Coordinator picks the replacement.
  */
 export function SlotChangePanel({
     meeting,
-    deadlineLabel,
     onSent,
+    onClose,
 }: {
+    /** The class to change; the pop-up is open while one is chosen. */
     meeting: ScheduleMeeting | null;
-    deadlineLabel: string | null;
     onSent: (meeting: ScheduleMeeting) => void;
+    /** Closing the pop-up (×, Esc or outside) cancels the request. */
+    onClose: () => void;
 }) {
     const [note, setNote] = useState("");
     const [sending, setSending] = useState(false);
@@ -55,33 +57,43 @@ export function SlotChangePanel({
     }
 
     return (
-        <Paper p={20} className="print-hidden">
+        <Modal
+            opened={meeting !== null}
+            onClose={() => {
+                setNote("");
+                setError(null);
+                onClose();
+            }}
+            title="Request a different slot"
+            centered
+            radius="lg"
+            className="print-hidden"
+            styles={{
+                title: { fontWeight: 600, fontSize: "var(--mantine-font-size-lg)" },
+                // A thin line under the title separates it from the class details.
+                header: {
+                    borderBottom: "1px solid var(--mantine-color-gray-2)",
+                    marginBottom: "var(--mantine-spacing-md)",
+                },
+            }}
+        >
             <Stack gap={14}>
-                <Text fz="xxs" fw={700} c="dimmed" tt="uppercase" lts={0.4}>
-                    You're changing
-                </Text>
 
                 {meeting ? (
-                    <Box
-                        p="12px 14px"
-                        style={{
-                            border: "2px solid var(--mantine-color-brand-5)",
-                            borderRadius: 16,
-                            background: "var(--mantine-color-brand-0)",
-                        }}
-                    >
+                    // The class being changed, as plain text (no card around it).
+                    <Box>
+                        {/* What, then which session, then when and where. */}
                         <Text fz="sm" fw={700}>
-                            {meeting.courseCode} · {SESSION_LABEL[meeting.sessionType]}
+                            {meeting.courseName}{" "}
+                            <Text span fz="sm" fw={500} c="dimmed">
+                                · {meeting.courseCode}
+                            </Text>
                         </Text>
-                        <Text fz="xs" c="dimmed" lineClamp={1}>
-                            {meeting.courseName}
+                        <Text fz="sm" mt={2}>
+                            {SESSION_LABEL[meeting.sessionType]} · Group {meeting.groupNumber}
                         </Text>
-                        <Text fz="xs" mt={4}>
-                            Group {meeting.groupNumber} · {meeting.day} {meeting.startTime}–
-                            {meeting.endTime}
-                        </Text>
-                        <Text fz="xs" c="dimmed">
-                            {meeting.location}
+                        <Text fz="sm" c="dimmed">
+                            {meeting.day} {meeting.startTime}–{meeting.endTime} · {meeting.location}
                             {meeting.instructor ? ` · ${meeting.instructor}` : ""}
                         </Text>
                     </Box>
@@ -101,16 +113,15 @@ export function SlotChangePanel({
 
                 <Textarea
                     label="What would work for you? (optional)"
-                    placeholder="For example: group T12, or any slot on Monday"
+                    placeholder="e.g. A Sunday tutorial, or anything after the 2nd slot"
                     value={note}
                     onChange={(event) => setNote(event.currentTarget.value)}
                     maxLength={NOTE_LIMIT}
-                    description={`${note.length}/${NOTE_LIMIT}`}
                     autosize
                     minRows={3}
                 />
 
-                <Text fz="xs" c="dimmed" bg="gray.0" p="10px 12px" style={{ borderRadius: 12 }}>
+                <Text fz="xs" c="dimmed">
                     Your class stays where it is until your advisor approves a new slot. They pick
                     the replacement, and you'll get a notification.
                 </Text>
@@ -130,12 +141,7 @@ export function SlotChangePanel({
                 >
                     Send request
                 </Button>
-                {deadlineLabel && (
-                    <Text fz="xs" c="dimmed" ta="center">
-                        Open until {deadlineLabel}
-                    </Text>
-                )}
             </Stack>
-        </Paper>
+        </Modal>
     );
 }
