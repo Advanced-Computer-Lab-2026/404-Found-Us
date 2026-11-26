@@ -4,6 +4,7 @@ import {
     Avatar,
     Badge,
     CopyButton,
+    Divider,
     Group,
     Paper,
     SimpleGrid,
@@ -71,15 +72,21 @@ function TextValue({ children }: { children: ReactNode }) {
  * One figure from a student's record inside the shared stats card. Every figure
  * after the first has a thin line on its left, so the four read as one strip.
  */
-function Stat({ label, first = false, children }: { label: string; first?: boolean; children: ReactNode }) {
+function Stat({
+    label,
+    first = false,
+    children,
+}: {
+    label: string;
+    first?: boolean;
+    children: ReactNode;
+}) {
     return (
         <Stack
             gap={4}
             px={20}
             py={4}
-            style={
-                first ? undefined : { borderLeft: "1px solid var(--mantine-color-gray-2)" }
-            }
+            style={first ? undefined : { borderLeft: "1px solid var(--mantine-color-gray-2)" }}
         >
             <Text fz="xs" c="dimmed">
                 {label}
@@ -108,7 +115,7 @@ function StudentDetails({
     const advising = profile.role === "Advising Student";
     return (
         <>
-            {/* The four figures in one card rather than four. */}
+            {/* One card: the figures, and for an advising student their advising details below. */}
             <Paper py={20} px={4}>
                 {/* Req 4: a normal student's schedule status is a fifth figure here; an
                     advising student's is in the advising card below. */}
@@ -137,45 +144,47 @@ function StudentDetails({
                         </Stat>
                     )}
                 </SimpleGrid>
-            </Paper>
 
-            {advising && (
-                // Same four columns and dividers as the figures above, so the two cards line up.
-                <Paper py={20} px={4}>
-                    <SimpleGrid cols={4} spacing={0}>
-                        <Stat label="Assigned advisor" first>
-                            <TextValue>
-                                {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
-                            </TextValue>
-                        </Stat>
-                        <Stat label="Advisor email">
-                            {profile.assignedAdvisor ? (
-                                <CopyableEmail
-                                    email={profile.assignedAdvisor.email}
-                                    label="Copy advisor email"
-                                    strong
+                {/* An advising student's advising details are a second row of the same
+                    card: same four columns and dividers, a thin line between the rows. */}
+                {advising && (
+                    <>
+                        <Divider my={18} mx={20} />
+                        <SimpleGrid cols={4} spacing={0}>
+                            <Stat label="Assigned advisor" first>
+                                <TextValue>
+                                    {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
+                                </TextValue>
+                            </Stat>
+                            <Stat label="Advisor email">
+                                {profile.assignedAdvisor ? (
+                                    <CopyableEmail
+                                        email={profile.assignedAdvisor.email}
+                                        label="Copy advisor email"
+                                        strong
+                                    />
+                                ) : (
+                                    <TextValue>—</TextValue>
+                                )}
+                            </Stat>
+                            <Stat label="Schedule status">
+                                <StatusBadge
+                                    status={profile.scheduleStatus}
+                                    size="lg"
+                                    w="fit-content"
                                 />
-                            ) : (
-                                <TextValue>—</TextValue>
-                            )}
-                        </Stat>
-                        <Stat label="Schedule status">
-                            <StatusBadge
-                                status={profile.scheduleStatus}
-                                size="lg"
-                                w="fit-content"
-                            />
-                        </Stat>
-                        <Stat label="Advising reasons">
-                            <TextValue>
-                                {profile.advisingReasons?.length
-                                    ? profile.advisingReasons.join(", ")
-                                    : "—"}
-                            </TextValue>
-                        </Stat>
-                    </SimpleGrid>
-                </Paper>
-            )}
+                            </Stat>
+                            <Stat label="Advising reasons">
+                                <TextValue>
+                                    {profile.advisingReasons?.length
+                                        ? profile.advisingReasons.join(", ")
+                                        : "—"}
+                                </TextValue>
+                            </Stat>
+                        </SimpleGrid>
+                    </>
+                )}
+            </Paper>
         </>
     );
 }

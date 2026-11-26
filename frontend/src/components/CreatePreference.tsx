@@ -306,35 +306,6 @@ function formValues(
 }
 
 /*
- * Avoided days or times the released schedule still uses (Req 57).
- * Information only: those sessions cannot be avoided or replaced.
- */
-export function UnmetPreferencesAlert({ items }: { items: UnmetPreference[] }) {
-    if (items.length === 0) return null;
-
-    return (
-        <Alert
-            variant="light"
-            color="orange"
-            icon={<IconAlertCircle size={18} />}
-            title="Some of your preferences could not be met"
-        >
-            <Stack gap={4}>
-                {items.map((item) => (
-                    <Text key={`${item.preference}-${item.value}`} fz="xs">
-                        <Text component="span" fz="xs" fw={600}>
-                            {PREFERENCE_LABELS[item.preference]}
-                        </Text>
-                        {" · "}
-                        {item.message}
-                    </Text>
-                ))}
-            </Stack>
-        </Alert>
-    );
-}
-
-/*
  * Draft sessions on days or times the student asked to avoid (Req 58).
  * For the Advisor or Coordinator; warnings only, they never block release.
  */
@@ -367,11 +338,7 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
  * The advising student's own preferences form (Req 57). Shown on
  * "My schedule"; read-only after the advising deadline.
  */
-export function MyPreferencesForm({
-    onUnmetChange,
-}: {
-    onUnmetChange?: (items: UnmetPreference[]) => void;
-}) {
+export function MyPreferencesForm() {
     const [data, setData] = useState<MyPreferences | null>(null);
     const [form, setForm] = useState<SchedulingPreferencesInput>(EMPTY_PREFERENCES);
     const [loading, setLoading] = useState(true);
@@ -388,7 +355,6 @@ export function MyPreferencesForm({
             .then((result) => {
                 if (cancelled) return;
                 setData(result);
-                onUnmetChange?.(result.unmetPreferences);
                 if (result.preferences) {
                     setForm(formValues(result.preferences));
                 }
@@ -405,7 +371,7 @@ export function MyPreferencesForm({
         return () => {
             cancelled = true;
         };
-    }, [onUnmetChange]);
+    }, []);
 
     function update<K extends keyof SchedulingPreferencesInput>(
         key: K,
@@ -442,10 +408,9 @@ export function MyPreferencesForm({
             priorityOrder: rankedCategories(form),
         });
 
-        // Reload so the warnings match the saved preferences
+        // Reload so the form shows exactly what was saved
         const result = await getMyPreferences();
         setData(result);
-        onUnmetChange?.(result.unmetPreferences);
         if (result.preferences) {
             setForm(formValues(result.preferences));
         }

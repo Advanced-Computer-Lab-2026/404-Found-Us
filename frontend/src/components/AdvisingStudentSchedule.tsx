@@ -25,11 +25,10 @@ import {
     getMySchedule,
     type MyPreferences,
     type ScheduleMeeting,
-    type UnmetPreference,
     type WeeklySchedule,
 } from "../api/schedules.ts";
 import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
-import { MyPreferencesForm, UnmetPreferencesAlert } from "./CreatePreference.tsx";
+import { MyPreferencesForm } from "./CreatePreference.tsx";
 import { RegisteredCourses } from "./RegisteredCourses.tsx";
 import { GoogleCalendarButton } from "./GoogleCalendarButton.tsx";
 import { NextClassLine } from "./schedule/NextClassLine.tsx";
@@ -133,7 +132,6 @@ export function AdvisingStudentSchedule() {
     const [coursesError, setCoursesError] = useState<string | null>(null);
 
     const [preferences, setPreferences] = useState<MyPreferences | null>(null);
-    const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
 
     const [requests, setRequests] = useState<SlotChangeRequest[]>([]);
     const [requestsError, setRequestsError] = useState<string | null>(null);
@@ -182,7 +180,6 @@ export function AdvisingStudentSchedule() {
             .then((result) => {
                 if (cancelled) return;
                 setPreferences(result);
-                setUnmetPreferences(result.unmetPreferences);
             })
             .catch(() => undefined);
 
@@ -400,18 +397,7 @@ export function AdvisingStudentSchedule() {
                     >
                         Slot changes
                     </Tabs.Tab>
-                    <Tabs.Tab
-                        value="preferences"
-                        rightSection={
-                            unmetPreferences.length > 0 ? (
-                                <Badge size="sm" color="orange" variant="light" circle>
-                                    !
-                                </Badge>
-                            ) : undefined
-                        }
-                    >
-                        Preferences
-                    </Tabs.Tab>
+                    <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
                     {tab === "schedule" && !picking && (
                         <Group gap={8} ml="auto" my={2} wrap="nowrap">
                             {phase === "processed" && (
@@ -587,8 +573,9 @@ export function AdvisingStudentSchedule() {
         </Paper>
     ) : (
         <Stack gap={20}>
-            <UnmetPreferencesAlert items={unmetPreferences} />
-            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
+            {/* No "could not be met" notice: Req 57 only says preferences are not
+                guaranteed, and nothing asks to show the student which ones lost. */}
+            <MyPreferencesForm />
         </Stack>
     )}
 </Tabs.Panel>
