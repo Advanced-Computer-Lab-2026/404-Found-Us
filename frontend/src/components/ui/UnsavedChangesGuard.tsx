@@ -85,10 +85,12 @@ export function UnsavedChangesGuard({
                         Save them before you go?{saveHint ? ` ${saveHint}` : ""}
                     </Text>
                     {saveError && <Alert color="red">{saveError}</Alert>}
-                    <Group justify="space-between" gap={8}>
+                    {/* Two choices; staying is the dialog's ×, Esc or clicking outside. */}
+                    <Group justify="flex-end" gap={8}>
                         <Button
                             variant="light"
                             color="red"
+                            w={130}
                             disabled={saving}
                             onClick={() => {
                                 setSaveError(null);
@@ -97,14 +99,10 @@ export function UnsavedChangesGuard({
                         >
                             Discard
                         </Button>
-                        <Group gap={8}>
-                            <Button variant="default" disabled={saving} onClick={stay}>
-                                Keep editing
-                            </Button>
-                            <Button loading={saving} onClick={() => void saveAndLeave()}>
-                                Save &amp; leave
-                            </Button>
-                        </Group>
+                        {/* Same width as Discard, so the two choices weigh the same. */}
+                        <Button w={130} loading={saving} onClick={() => void saveAndLeave()}>
+                            Save &amp; leave
+                        </Button>
                     </Group>
                 </Stack>
             </Modal>
