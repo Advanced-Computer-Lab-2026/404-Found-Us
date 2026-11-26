@@ -247,6 +247,9 @@ export function CreatePreference({ studentId }: { studentId: string }) {
 
 const CATEGORIES = Object.keys(PREFERENCE_LABELS) as PreferenceCategory[];
 
+// Kept short in the form, like slot-change notes; the API allows 500, so older notes still save.
+const NOTE_LIMIT = 150;
+
 const EMPTY_PREFERENCES: SchedulingPreferencesInput = {
     preferredDays: [],
     avoidedDays: [],
@@ -269,6 +272,22 @@ function rankedCategories(form: SchedulingPreferencesInput): PreferenceCategory[
             (category) => filled(category) && !form.priorityOrder.includes(category),
         ),
     ];
+}
+
+/**
+ * Whether the form says the same as the saved preferences. Days and groups are
+ * sets, so their order does not count; the priority order does.
+ */
+function sameForm(a: SchedulingPreferencesInput, b: SchedulingPreferencesInput): boolean {
+    const normal = (form: SchedulingPreferencesInput) => ({
+        ...form,
+        preferredDays: [...form.preferredDays].sort(),
+        avoidedDays: [...form.avoidedDays].sort(),
+        desiredDaysOff: [...form.desiredDaysOff].sort(),
+        preferredGroups: [...form.preferredGroups].sort(),
+        notes: form.notes ?? "",
+    });
+    return JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 }
 
 function formValues(
@@ -361,7 +380,6 @@ export function MyPreferencesForm({
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<ApiError | null>(null);
     const [saved, setSaved] = useState(false);
-    const [dirty, setDirty] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -395,7 +413,6 @@ export function MyPreferencesForm({
     ) {
         setForm((current) => ({ ...current, [key]: value }));
         setSaved(false);
-        setDirty(true);
     }
 
     // A day is preferred, avoided or a day off, never two at once.
@@ -404,7 +421,6 @@ export function MyPreferencesForm({
     ) {
         setForm((current) => ({ ...current, ...next }));
         setSaved(false);
-        setDirty(true);
     }
 
     function move(category: PreferenceCategory, offset: -1 | 1) {
@@ -419,27 +435,31 @@ export function MyPreferencesForm({
         update("priorityOrder", order);
     }
 
+    /** Saves and reloads; throws when saving fails (the leave dialog shows why). */
+    async function savePreferences() {
+        await saveMyPreferences({
+            ...form,
+            priorityOrder: rankedCategories(form),
+        });
+
+        // Reload so the warnings match the saved preferences
+        const result = await getMyPreferences();
+        setData(result);
+        onUnmetChange?.(result.unmetPreferences);
+        if (result.preferences) {
+            setForm(formValues(result.preferences));
+        }
+        setSaved(true);
+        showSuccess("Preferences saved", "Your advisor can see them.");
+    }
+
     async function handleSave() {
         setSaving(true);
         setSaveError(null);
         setSaved(false);
 
         try {
-            await saveMyPreferences({
-                ...form,
-                priorityOrder: rankedCategories(form),
-            });
-
-            // Reload so the warnings match the saved preferences
-            const result = await getMyPreferences();
-            setData(result);
-            onUnmetChange?.(result.unmetPreferences);
-            if (result.preferences) {
-                setForm(formValues(result.preferences));
-            }
-            setSaved(true);
-            showSuccess("Preferences saved", "Your advisor can see them.");
-            setDirty(false);
+            await savePreferences();
         } catch (err) {
             setSaveError(
                 err instanceof ApiError ? err : new ApiError(0, "Failed to save preferences."),
@@ -466,6 +486,11 @@ export function MyPreferencesForm({
     }
 
     const closed = !data.isOpen;
+    // Changed only if it differs from what is saved, so undoing an edit clears it.
+    const dirty = !sameForm(
+        form,
+        data.preferences ? formValues(data.preferences) : EMPTY_PREFERENCES,
+    );
     const ranking = rankedCategories(form);
     const firstTime = !data.preferences;
 
@@ -509,7 +534,12 @@ export function MyPreferencesForm({
 
     return (
         <Paper px={22} py={16}>
-            <UnsavedChangesGuard when={dirty} what="preferences" />
+            <UnsavedChangesGuard
+                when={dirty}
+                what="preferences"
+                onSave={savePreferences}
+                saveHint="Your advisor only sees preferences once they are saved."
+            />
 
             <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
                 <div>
@@ -517,10 +547,9 @@ export function MyPreferencesForm({
                         Scheduling preferences
                     </Text>
                     <Text fz="xs" c="dimmed" mt={2}>
-                        {data.term.name}
                         {data.preferences
-                            ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
-                            : " · Not sent yet"}
+                            ? `Last updated ${formatDateTime(data.preferences.updatedAt)}`
+                            : "Not sent yet"}
                     </Text>
                 </div>
                 <Badge variant="light" color="green" size="lg">
@@ -532,7 +561,7 @@ export function MyPreferencesForm({
                 <DayGrid form={form} disabled={false} onChange={setDays} />
             </PrefRow>
 
-            <PrefRow title="Time ranges" hint="Times of day you'd like or want to avoid.">
+            <PrefRow title="Time ranges">
     <Flex gap={28} wrap="wrap" align="flex-start">
         <Box style={{ flex: "1 1 380px" }}>
             <TimeRangeRow
@@ -561,11 +590,8 @@ export function MyPreferencesForm({
     style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
 >
     <Box style={{ flex: 1, minWidth: 0 }}>
-        <Text fz="sm" fw={600}>
+        <Text fz="sm" fw={600} mb={10}>
             Priority
-        </Text>
-        <Text fz="xs" c="dimmed" mt={2} mb={10}>
-            Most important first.
         </Text>
 
         {ranking.length === 0 ? (
@@ -618,11 +644,8 @@ export function MyPreferencesForm({
 
     <Stack gap={16} style={{ flex: 1, minWidth: 0 }}>
         <Box>
-            <Text fz="sm" fw={600}>
+            <Text fz="sm" fw={600} mb={8}>
                 Groups
-            </Text>
-            <Text fz="xs" c="dimmed" mt={2} mb={8}>
-                Groups you'd like to be in.
             </Text>
             <TagsInput
                 aria-label={PREFERENCE_LABELS.preferredGroups}
@@ -639,7 +662,7 @@ export function MyPreferencesForm({
                     Note
                 </Text>
                 <Text fz="xs" c="dimmed">
-                    {form.notes.length}/500
+                    {form.notes.length}/{NOTE_LIMIT}
                 </Text>
             </Flex>
             <Textarea
@@ -647,7 +670,7 @@ export function MyPreferencesForm({
                 placeholder="Anything your advisor should know"
                 value={form.notes}
                 onChange={(event) => update("notes", event.currentTarget.value)}
-                maxLength={500}
+                maxLength={NOTE_LIMIT}
                 autosize
                 minRows={2}
             />

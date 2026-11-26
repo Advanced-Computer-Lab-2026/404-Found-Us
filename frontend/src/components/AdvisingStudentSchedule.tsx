@@ -34,13 +34,14 @@ import { RegisteredCourses } from "./RegisteredCourses.tsx";
 import { GoogleCalendarButton } from "./GoogleCalendarButton.tsx";
 import { NextClassLine } from "./schedule/NextClassLine.tsx";
 import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
-import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
+import { FilteredSlotChangeRequests } from "./SlotChangeRequestList.tsx";
 import { SlotChangePanel } from "./SlotChangePanel.tsx";
 import { meetingKey } from "./meetingKey.ts";
 import type { ScheduleCardState } from "./schedule/ScheduleCard.tsx";
 import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
 import { errorMessage } from "../utils/errors.ts";
+import { showSuccess } from "../utils/feedback.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
@@ -141,7 +142,6 @@ export function AdvisingStudentSchedule() {
     // ?pick=1 (from the Slot-change requests page) opens pick mode straight away.
     const [picking, setPicking] = useState(() => params.get("pick") === "1");
     const [picked, setPicked] = useState<ScheduleMeeting | null>(null);
-    const [sentFor, setSentFor] = useState<string | null>(null);
 
     const loadRequests = useCallback(() => {
         getMySlotChangeRequests()
@@ -244,7 +244,6 @@ export function AdvisingStudentSchedule() {
 
     function openSlotChange(meeting: ScheduleMeeting | null) {
         setPicked(meeting);
-        setSentFor(null);
         setPicking(true);
         selectTab("schedule");
     }
@@ -302,7 +301,8 @@ export function AdvisingStudentSchedule() {
             if (pending) return { note, dimmed: true };
             const selected = picked !== null && meetingKey(picked) === meetingKey(meeting);
             return {
-                onClick: () => setPicked(meeting),
+                // Clicking the selected class again deselects it.
+                onClick: () => setPicked(selected ? null : meeting),
                 ariaLabel: `Change ${meeting.courseCode} ${session}, ${meeting.day} ${meeting.startTime}`,
                 ariaPressed: selected,
                 selected,
@@ -392,7 +392,7 @@ export function AdvisingStudentSchedule() {
                         value="requests"
                         rightSection={
                             pendingRequests.length > 0 ? (
-                                <Badge size="sm" color="orange" variant="filled" circle>
+                                <Badge size="sm" color="orange" variant="light" circle>
                                     {pendingRequests.length}
                                 </Badge>
                             ) : undefined
@@ -428,19 +428,6 @@ export function AdvisingStudentSchedule() {
                 <Tabs.Panel value="schedule">
                     {schedule && phase !== "preparing" ? (
                         <Stack gap={20}>
-                            {sentFor && (
-                                <Alert
-                                    color="green"
-                                    variant="light"
-                                    className="print-hidden"
-                                    withCloseButton
-                                    onClose={() => setSentFor(null)}
-                                >
-                                    Request sent for {sentFor}. It's marked “Change pending” on your
-                                    timetable until your advisor answers. You can follow it, or
-                                    withdraw it, in the Slot changes tab.
-                                </Alert>
-                            )}
 
                             {picking && canRespond && (
                                 <Flex
@@ -449,9 +436,12 @@ export function AdvisingStudentSchedule() {
                                     align="center"
                                     gap={12}
                                     p="12px 18px"
-                                    bg="brand.6"
-                                    c="white"
-                                    style={{ borderRadius: 16 }}
+                                    bg="brand.0"
+                                    c="brand.9"
+                                    style={{
+                                        borderRadius: 16,
+                                        border: "1px solid var(--mantine-color-brand-2)",
+                                    }}
                                 >
                                     <Flex align="center" gap={10}>
                                         <IconArrowsLeftRight size={18} />
@@ -460,8 +450,7 @@ export function AdvisingStudentSchedule() {
                                         </Text>
                                     </Flex>
                                     <Button
-                                        variant="outline"
-                                        color="white"
+                                        variant="default"
                                         size="sm"
                                         onClick={cancelSlotChange}
                                     >
@@ -495,8 +484,8 @@ export function AdvisingStudentSchedule() {
                                                 setPicking(false);
                                                 clearPickParam();
                                                 setPicked(null);
-                                                setSentFor(
-                                                    `${meeting.courseCode} ${meeting.sessionType}`,
+                                                showSuccess(
+                                                    `Request sent for ${meeting.courseCode} ${meeting.sessionType}`,
                                                 );
                                                 loadRequests();
                                             }}
@@ -549,20 +538,9 @@ export function AdvisingStudentSchedule() {
 
                 <Tabs.Panel value="requests">
                     <Stack gap={20}>
-                        {canRespond && (
-                            <Flex justify="flex-end">
-                                <Button
-                                    leftSection={<IconArrowsLeftRight size={16} />}
-                                    onClick={() => openSlotChange(null)}
-                                >
-                                    {requests.length > 0
-                                        ? "Request another slot change"
-                                        : "Request slot change"}
-                                </Button>
-                            </Flex>
-                        )}
                         {requestsError && <Alert color="red">{requestsError}</Alert>}
-                        <SlotChangeRequestList
+                        {/* The header's "Request slot change" starts a new one. */}
+                        <FilteredSlotChangeRequests
                             requests={requests}
                             onUpdated={(request) =>
                                 setRequests((current) =>

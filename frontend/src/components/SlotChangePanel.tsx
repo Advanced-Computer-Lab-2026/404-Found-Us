@@ -5,7 +5,7 @@ import type { ScheduleMeeting } from "../api/schedules.ts";
 import { requestSlotChange } from "../api/slotChanges.ts";
 import { errorMessage } from "../utils/errors.ts";
 
-const NOTE_LIMIT = 500;
+const NOTE_LIMIT = 150;
 
 const SESSION_LABEL: Record<ScheduleMeeting["sessionType"], string> = {
     lecture: "Lecture",

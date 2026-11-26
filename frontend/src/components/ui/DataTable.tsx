@@ -11,8 +11,11 @@ export interface DataColumn<Row> {
     key: string;
     header: ReactNode;
     render: (row: Row) => ReactNode;
-    /** For longer text after the first column, such as names. Title and cells move together. */
-    align?: "left";
+    /**
+     * "left" for longer text after the first column, such as names; "center" for a
+     * first column of short values. Title and cells move together.
+     */
+    align?: "left" | "center";
     width?: StyleProp<number | string>;
     nowrap?: boolean;
     /**
