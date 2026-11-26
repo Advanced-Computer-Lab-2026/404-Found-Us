@@ -299,6 +299,40 @@ describe("Graduation plans (Req 103)", () => {
         expect(bad.status).toBe(400);
     });
 
+    it("lets regular courses move between terms with the same checks, never out of the plan (Req 103)", async () => {
+        const advisor = await login("plan.advisor@guc.edu.eg");
+        const termsOf = (plan: { terms: { key: string; courses: { courseCode: string }[] }[] }) =>
+            Object.fromEntries(plan.terms.map((t) => [t.key, t.courses.map((c) => c.courseCode)]));
+
+        // DMET 1003 is a regular semester-9 course: Spring 2028's offerings do not include it.
+        const moved = await advisor
+            .post(`/api/graduation-plans/students/${STUDENT_ID}/preview`)
+            .send({ placements: [{ courseCode: "DMET 1003", termKey: "Spring 2027/2028" }] });
+        expect(moved.status).toBe(200);
+        expect(moved.body.plan.violations.map((v: { message: string }) => v.message)).toContain(
+            "DMET 1003 is not offered in Spring 2027/2028.",
+        );
+        expect(termsOf(moved.body.plan)["Spring 2027/2028"]).toContain("DMET 1003");
+
+        // Saving that move is refused, and nothing is stored.
+        const refused = await advisor
+            .put(`/api/graduation-plans/students/${STUDENT_ID}`)
+            .send({ placements: [{ courseCode: "DMET 1003", termKey: "Spring 2027/2028" }] });
+        expect(refused.status).toBe(422);
+        expect(await GraduationPlan.countDocuments()).toBe(0);
+
+        // Unassigning a regular course keeps it in its own term instead.
+        const unassigned = await advisor
+            .post(`/api/graduation-plans/students/${STUDENT_ID}/preview`)
+            .send({ placements: [{ courseCode: "DMET 1003", termKey: null }] });
+        expect(unassigned.status).toBe(200);
+        expect(termsOf(unassigned.body.plan)["Winter 2027/2028"]).toContain("DMET 1003");
+        expect(unassigned.body.plan.violations).toEqual([]);
+        expect(
+            unassigned.body.plan.unassigned.map((c: { courseCode: string }) => c.courseCode),
+        ).not.toContain("DMET 1003");
+    });
+
     it("refuses to save a draft that breaks a rule, and saves a valid one", async () => {
         const advisor = await login("plan.advisor@guc.edu.eg");
         const invalid = await advisor

@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import {
+    ActionIcon,
     Alert,
+    Avatar,
     Box,
     Button,
     Center,
@@ -10,7 +12,6 @@ import {
     Loader,
     Modal,
     Paper,
-    SimpleGrid,
     Stack,
     Text,
     Textarea,
@@ -37,13 +38,13 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
-import { formatDateTime, formatGpa } from "../utils/format.ts";
+import { formatDateTime, formatGpa, initials } from "../utils/format.ts";
 
 /** A label over a value, as in the other detail pages. */
 function Field({ label, children }: { label: string; children: React.ReactNode }) {
     return (
-        <Box>
-            <Text fz="xs" c="dimmed">
+        <Box h="100%">
+            <Text fz="xs" fw={700} c="brand" tt="uppercase" lts={0.4}>
                 {label}
             </Text>
             <Box fz="sm" fw={600} mt={4}>
@@ -153,7 +154,8 @@ export function ExitExamRequestReviewPage() {
             {/* The layout's own back link above the title leads back to the list. */}
             <AppHeader
                 title="Exit-exam request"
-                subtitle={`${data.student.fullName} · ${data.student.studentId} · ${data.course.courseCode} · Advisor: ${data.advisor.fullName}`}
+                // Whose request it is shows in the card below, as on the graduation plan.
+                subtitle={`${data.course.courseCode} · ${data.course.courseName}`}
             />
             {error && (
                 <Alert color="red" withCloseButton onClose={() => setError(null)}>
@@ -174,96 +176,144 @@ export function ExitExamRequestReviewPage() {
                 </Alert>
             )}
 
+            {/* The same card as the Advisor's graduation plan: whose request it is on
+                the left, its status above the actions on the right. */}
             <Paper p={24}>
                 <Group justify="space-between" align="center" gap={16} wrap="wrap">
-                    <SimpleGrid cols={{ base: 2, md: 4 }} spacing="xl" verticalSpacing="md">
-                        <Field label="Status">
-                            <StatusBadge status={data.status} label={statusLabel} size="lg" />
-                        </Field>
-                        <Field label="Major · semester">
-                            {data.student.major} · {data.student.currentSemester ?? "—"}
-                        </Field>
-                        <Field label="GPA">{formatGpa(data.student.gpa)}</Field>
-                        <Field label="Requested">{formatDateTime(data.createdAt)}</Field>
-                    </SimpleGrid>
-                    <Group gap={10}>
-                        {planLink ? (
-                            <Button
-                                variant="light"
-                                leftSection={<IconFileText size={17} />}
-                                onClick={() => navigate(planLink)}
-                            >
-                                Open graduation plan
-                            </Button>
-                        ) : (
-                            coordinator && (
-                                <Tooltip label="The advisor has not submitted the plan yet; drafts are private.">
-                                    <Button
-                                        variant="light"
-                                        leftSection={<IconFileText size={17} />}
-                                        disabled
-                                    >
-                                        Open graduation plan
-                                    </Button>
-                                </Tooltip>
-                            )
-                        )}
-                        {advisor && pending && (
-                            <Button
-                                variant="default"
-                                leftSection={<IconArrowBackUp size={17} />}
-                                onClick={() => setWithdrawing(true)}
-                            >
-                                Withdraw request
-                            </Button>
-                        )}
-                        {coordinator && pending && (
-                            <>
-                                <Button
-                                    color="red"
-                                    variant="light"
-                                    leftSection={<IconX size={17} />}
-                                    onClick={() => setDecision("rejected")}
-                                >
-                                    Reject
-                                </Button>
-                                <Button
-                                    color="green"
-                                    leftSection={<IconCheck size={17} />}
-                                    onClick={() => setDecision("approved")}
-                                >
-                                    Approve
-                                </Button>
-                            </>
-                        )}
+                    <Group gap={12} wrap="nowrap" miw={0}>
+                        <Avatar color="brand" radius="xl" size={48} aria-hidden>
+                            {initials(data.student.fullName)}
+                        </Avatar>
+                        <Box miw={0}>
+                            <Text fz="lg" fw={700} lh={1.3}>
+                                {data.student.fullName}
+                            </Text>
+                            <Text fz="sm" c="dimmed">
+                                {[
+                                    data.student.studentId,
+                                    data.student.major,
+                                    data.student.currentSemester !== null
+                                        ? `Semester ${data.student.currentSemester}`
+                                        : null,
+                                    `GPA ${formatGpa(data.student.gpa)}`,
+                                ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                            </Text>
+                        </Box>
                     </Group>
+
+                    <Stack gap={8} align="flex-end">
+                        <StatusBadge status={data.status} label={statusLabel} size="md" />
+                        <Group gap={10}>
+                            {(planLink || coordinator) && (
+                                <Tooltip
+                                    withArrow
+                                    multiline
+                                    w={planLink ? undefined : 260}
+                                    label={
+                                        planLink
+                                            ? "Open graduation plan"
+                                            : "The advisor has not submitted the plan yet; drafts are private."
+                                    }
+                                >
+                                    {/* A disabled button gets no hover events, so the span carries the tooltip. */}
+                                    <span>
+                                        <ActionIcon
+                                            variant="light"
+                                            color="brand"
+                                            size={36}
+                                            radius="md"
+                                            disabled={!planLink}
+                                            onClick={() => planLink && navigate(planLink)}
+                                            aria-label="Open graduation plan"
+                                        >
+                                            <IconFileText size={18} />
+                                        </ActionIcon>
+                                    </span>
+                                </Tooltip>
+                            )}
+                            {advisor && pending && (
+                                <Tooltip label="Withdraw request" withArrow>
+                                    <ActionIcon
+                                        variant="default"
+                                        size={36}
+                                        radius="md"
+                                        onClick={() => setWithdrawing(true)}
+                                        aria-label="Withdraw request"
+                                    >
+                                        <IconArrowBackUp size={18} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            )}
+                            {coordinator && pending && (
+                                <>
+                                    <Tooltip label="Reject" withArrow>
+                                        <ActionIcon
+                                            variant="light"
+                                            color="red"
+                                            size={36}
+                                            radius="md"
+                                            onClick={() => setDecision("rejected")}
+                                            aria-label="Reject"
+                                        >
+                                            <IconX size={18} />
+                                        </ActionIcon>
+                                    </Tooltip>
+                                    <Tooltip label="Approve" withArrow>
+                                        <ActionIcon
+                                            variant="filled"
+                                            color="green"
+                                            size={36}
+                                            radius="md"
+                                            onClick={() => setDecision("approved")}
+                                            aria-label="Approve"
+                                        >
+                                            <IconCheck size={18} />
+                                        </ActionIcon>
+                                    </Tooltip>
+                                </>
+                            )}
+                        </Group>
+                    </Stack>
                 </Group>
             </Paper>
 
             {/* Everything about the request in one card, then what has happened to it. */}
-            <Paper p={24}>
-                <SimpleGrid cols={{ base: 1, md: 3 }} spacing="xl">
-                    <Field label="Failed course">
-                        <Text fz="md" fw={600}>
-                            {data.course.courseCode}
-                        </Text>
-                        <Text fz="sm" fw={400}>
-                            {data.course.courseName} · {data.course.creditHours} credit hours
-                        </Text>
-                    </Field>
-                    <Field label="Why it could not be placed (when requested)">
-                        <Text fz="sm" fw={400}>
-                            {data.eligibilityReason}
-                        </Text>
-                    </Field>
-                    <Field label="Advisor's justification">
-                        <Text fz="sm" fw={400} style={{ whiteSpace: "pre-wrap" }}>
-                            {data.justification}
-                        </Text>
-                    </Field>
-                </SimpleGrid>
+            <Paper p={24} pos="relative" style={{ isolation: "isolate" }}>
+                <Divider
+                    orientation="vertical"
+                    pos="absolute"
+                    top={24}
+                    bottom="10px"
+                    left="50%"
+                    style={{ transform: "translateX(-50%)", zIndex: -1, pointerEvents: "none" }}
+                />
+                <Group align="stretch" gap="xl" wrap="nowrap">
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                        <Field label="Failed course">
+                            <Text fz="md" fw={600}>
+                                {data.course.courseCode}
+                            </Text>
+                            <Text fz="sm" fw={400}>
+                                {data.course.courseName} · {data.course.creditHours} credit hours
+                            </Text>
+                        </Field>
+                    </Box>
+                    <Divider orientation="vertical" style={{ visibility: "hidden" }} aria-hidden />
+                    <Box style={{ flex: 1, minWidth: 0 }}>
+                        <Field label="Advisor's justification">
+                            <Text fz="sm" fw={400} style={{ whiteSpace: "pre-wrap" }}>
+                                {data.justification}
+                            </Text>
+                            <Text fz="xs" c="dimmed" mt="md">
+                                Advisor: {data.advisor.fullName}
+                            </Text>
+                        </Field>
+                    </Box>
+                </Group>
 
-                <Divider my="lg" />
+                <Divider my="lg" w="calc(50% - 1.5rem)" />
 
                 <Text fz="md" fw={600} mb="md">
                     History

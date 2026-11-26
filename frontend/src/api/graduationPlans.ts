@@ -22,9 +22,16 @@ export interface PlannedCourse {
      */
     regularSemester?: number;
     waitsFor?: string[];
-    /** Term keys this course can be moved to. */
+    /** Term keys where this course is offered. */
     offeredIn: string[];
-    /** A regular course of that semester; only failed courses can be moved. */
+    /**
+     * Term keys where it can be dropped: offered there and its prerequisites
+     * done or placed earlier, given the rest of the plan (Req 103).
+     */
+    placeableIn?: string[];
+    /** Set on a regular course: its own semester's term. It moves between terms but never out of the plan. */
+    defaultTermKey?: string;
+    /** A regular course of a plan semester (it can still be moved between terms). */
     fixed: boolean;
 }
 
