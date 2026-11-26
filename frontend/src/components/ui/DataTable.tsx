@@ -1,8 +1,11 @@
-import { useState, type ReactNode } from "react";
-import { Box, Table, type StyleProp } from "@mantine/core";
+import { useMemo, useState, type ReactNode } from "react";
+import { Box, Table, UnstyledButton, type StyleProp } from "@mantine/core";
+import { IconChevronDown, IconChevronUp, IconSelector } from "@tabler/icons-react";
 import { PageFooter, pageSummary } from "./Paged.tsx";
 import { EmptyState, ErrorState, LoadingState } from "./PageStates.tsx";
 import "./dataTable.css";
+
+export type SortDirection = "asc" | "desc";
 
 export interface DataColumn<Row> {
     key: string;
@@ -12,6 +15,22 @@ export interface DataColumn<Row> {
     align?: "left";
     width?: StyleProp<number | string>;
     nowrap?: boolean;
+    /**
+     * Makes the column sortable: clicking its title sorts by this value, again
+     * reverses. Text compares by locale, numbers numerically; empty values go last.
+     */
+    sort?: (row: Row) => string | number | null | undefined;
+}
+
+function compareValues(
+    left: string | number | null | undefined,
+    right: string | number | null | undefined,
+): number {
+    if (typeof left === "number" && typeof right === "number") return left - right;
+    return String(left).localeCompare(String(right), undefined, {
+        numeric: true,
+        sensitivity: "base",
+    });
 }
 
 interface ServerPagination {
@@ -41,6 +60,7 @@ export function DataTable<Row>({
     pageSize,
     resetKey = "",
     pagination,
+    defaultSort,
 }: {
     columns: DataColumn<Row>[];
     rows: Row[] | null | undefined;
@@ -61,21 +81,50 @@ export function DataTable<Row>({
     resetKey?: string;
     /** For lists whose pages come from the server. */
     pagination?: ServerPagination;
+    /** The sort the table opens with; the key of a column that has `sort`. */
+    defaultSort?: { key: string; direction: SortDirection };
 }) {
     const [pageState, setPageState] = useState({ key: resetKey, page: 1 });
+    const [sortState, setSortState] = useState(defaultSort ?? null);
+
+    // Sorted before paging, so page 1 holds the first rows of the whole list.
+    // Server-paged lists arrive one page at a time and are left in server order.
+    const sortColumn = sortState && columns.find((column) => column.key === sortState.key);
+    const sortedRows = useMemo(() => {
+        if (!rows || pagination || !sortColumn?.sort || !sortState) return rows;
+        const read = sortColumn.sort;
+        const sign = sortState.direction === "asc" ? 1 : -1;
+        return [...rows].sort((a, b) => {
+            const left = read(a);
+            const right = read(b);
+            const leftEmpty = left == null || left === "";
+            const rightEmpty = right == null || right === "";
+            if (leftEmpty || rightEmpty) return Number(leftEmpty) - Number(rightEmpty);
+            return sign * compareValues(left, right);
+        });
+    }, [rows, pagination, sortColumn, sortState]);
+
+    function toggleSort(key: string) {
+        setSortState((current) =>
+            current?.key === key
+                ? { key, direction: current.direction === "asc" ? "desc" : "asc" }
+                : { key, direction: "asc" },
+        );
+        setPageState({ key: resetKey, page: 1 });
+    }
 
     if (error) return <ErrorState message={error} onRetry={onRetry} />;
-    if (loading || !rows) {
+    if (loading || !rows || !sortedRows) {
         return <LoadingState variant="list" rows={Math.min(pageSize ?? 6, 8)} />;
     }
     if (rows.length === 0) {
         return <EmptyState {...empty} />;
     }
 
-    const pages = pageSize ? Math.max(1, Math.ceil(rows.length / pageSize)) : 1;
+    const pages = pageSize ? Math.max(1, Math.ceil(sortedRows.length / pageSize)) : 1;
     const page = Math.min(pageState.key === resetKey ? pageState.page : 1, pages);
     const first = pageSize ? (page - 1) * pageSize : 0;
-    const shown = pageSize ? rows.slice(first, first + pageSize) : rows;
+    const shown = pageSize ? sortedRows.slice(first, first + pageSize) : sortedRows;
 
     const footer = pagination
         ? { page: pagination.page, pages: pagination.totalPages, onChange: pagination.onChange }
@@ -90,11 +139,45 @@ export function DataTable<Row>({
                 <Table highlightOnHover={Boolean(onRowClick)}>
                     <Table.Thead>
                         <Table.Tr>
-                            {columns.map((column) => (
-                                <Table.Th key={column.key} ta={column.align} w={column.width}>
-                                    {column.header}
-                                </Table.Th>
-                            ))}
+                            {columns.map((column) => {
+                                if (!column.sort || pagination) {
+                                    return (
+                                        <Table.Th key={column.key} ta={column.align} w={column.width}>
+                                            {column.header}
+                                        </Table.Th>
+                                    );
+                                }
+                                const active = sortState?.key === column.key;
+                                const direction = active ? sortState.direction : undefined;
+                                const Icon = !direction
+                                    ? IconSelector
+                                    : direction === "asc"
+                                      ? IconChevronUp
+                                      : IconChevronDown;
+                                return (
+                                    <Table.Th
+                                        key={column.key}
+                                        ta={column.align}
+                                        w={column.width}
+                                        aria-sort={
+                                            direction === "asc"
+                                                ? "ascending"
+                                                : direction === "desc"
+                                                  ? "descending"
+                                                  : "none"
+                                        }
+                                    >
+                                        <UnstyledButton
+                                            className="data-table-sort"
+                                            data-active={active || undefined}
+                                            onClick={() => toggleSort(column.key)}
+                                        >
+                                            {column.header}
+                                            <Icon size={14} aria-hidden />
+                                        </UnstyledButton>
+                                    </Table.Th>
+                                );
+                            })}
                         </Table.Tr>
                     </Table.Thead>
                     <Table.Tbody>

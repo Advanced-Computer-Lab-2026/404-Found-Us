@@ -5,6 +5,7 @@ import { migrateLegacyPendingSwapRequests } from "./modules/swaps/ScheduleSwapRe
 import { sendAdvisingDeadlineEmails } from "./modules/notifications/notification.route.js";
 import { migrateOfferingTutorialGroups } from "./modules/offerings/offeringMigration.js";
 import { sendProbationWarnings } from "./modules/records/probationWarning.js";
+import { saveCompletedHours } from "./modules/records/completedHours.js";
 
 console.log("1. INDEX MODULE STARTED");
 console.log("STEP 2: Starting backend");
@@ -13,6 +14,14 @@ console.log("STEP 3: MongoDB connected");
 console.log("4. Creating Express app...");
 await migrateLegacyPendingSwapRequests();
 await migrateOfferingTutorialGroups();
+// Req 54: completed hours are saved on each student, so bring them in line with
+// the academic records. A failure here must not stop the server from starting.
+try {
+    const updated = await saveCompletedHours();
+    if (updated > 0) console.log(`Updated completed hours for ${updated} student(s)`);
+} catch (error) {
+    console.error("[records] Could not update completed hours", error);
+}
 
 const app = createApp(mongooseConnection);
 console.log("5.Express app created ...");

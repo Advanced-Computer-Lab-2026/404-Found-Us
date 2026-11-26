@@ -15,17 +15,18 @@ import {
     type PlanTermSlot,
     type PlanningInput,
 } from "./graduationPlanner.js";
+import { majorFaculties } from "../offerings/offeringEligibility.js";
 
 // Graduation plans are made in the student's 8th semester.
 export const GRADUATION_PLAN_SEMESTER = 8;
 
 /**
  * Course.faculty says which curriculum a course belongs to. "Common" courses
- * are shared by both majors; "CSEN" courses are Computer Science only.
+ * are shared by both majors; "CSEN" and "MET" courses are Computer Science only.
  */
 const FACULTIES_BY_MAJOR: Record<"CS" | "DMET", string[]> = {
-    CS: ["Common", "CS", "CSEN", "CSEN/DMET"],
-    DMET: ["Common", "DMET", "CSEN/DMET"],
+    CS: ["Common", "CSEN/DMET", ...majorFaculties("CS")],
+    DMET: ["Common", "CSEN/DMET", ...majorFaculties("DMET")],
 };
 
 type CatalogueCourse = Awaited<ReturnType<typeof Course.find>>[number];
@@ -169,7 +170,7 @@ export async function loadPlanningContext(
 
     const terms: PlanTermSlot[] = slots.map((slot) => {
         // The shell: the student's regular courses for this semester. The
-        // Summer after semester 8 has none.
+        // Summer before graduation has none.
         const fixedCourses =
             slot.season === "Summer"
                 ? []
@@ -220,11 +221,69 @@ export async function loadPlanningContext(
         notes.push("The student's GPA is missing, so the standard credit-hour limit was used.");
     }
 
-    // The courses the advisor places: failed and not passed since.
-    const remaining: PlanCourse[] = catalogue
-        .filter((course) => outstandingFailed(course.courseCode))
-        .map((course) => toPlanCourse(course, true))
-        .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
+    // The courses to place: every failed course not passed since, plus (the
+    // TA's rule) each prerequisite of theirs the student never completed, all
+    // the way down the chain, so it can be scheduled before the course needing
+    // it. Prerequisites already passed, already failed (placed anyway) or
+    // already a regular course in the plan are not added again.
+    const byCode = new Map(catalogue.map((course) => [course.courseCode, course]));
+    const failedCourses = catalogue.filter((course) => outstandingFailed(course.courseCode));
+    const regularInPlan = new Set(terms.flatMap((term) => term.fixedCourses.map((c) => c.courseCode)));
+    const neededFor = new Map<string, Set<string>>();
+    const collect = (code: string, failedCode: string) => {
+        for (const prerequisite of byCode.get(code)?.prerequisites ?? []) {
+            if (
+                satisfied.has(prerequisite) ||
+                outstandingFailed(prerequisite) ||
+                regularInPlan.has(prerequisite) ||
+                !byCode.has(prerequisite)
+            ) {
+                continue;
+            }
+            const unlocks = neededFor.get(prerequisite) ?? new Set<string>();
+            if (unlocks.has(failedCode)) continue;
+            unlocks.add(failedCode);
+            neededFor.set(prerequisite, unlocks);
+            collect(prerequisite, failedCode);
+        }
+    };
+    for (const course of failedCourses) collect(course.courseCode, course.courseCode);
+
+    const toPlace: PlanCourse[] = [
+        ...failedCourses.map((course) => toPlanCourse(course, true)),
+        ...[...neededFor].map(([code, unlocks]) => ({
+            ...toPlanCourse(byCode.get(code)!, false),
+            prerequisiteFor: [...unlocks].sort(),
+        })),
+    ];
+
+    // No dead ends: a regular course that needs a course still to be placed
+    // (say DMET 902 in semester 9 needing the failed DMET 703, with Winter the
+    // first term) cannot stay pinned to its semester, because nothing can come
+    // before it. It moves into the courses to place, so it can follow its
+    // prerequisite (DMET 703 in Winter or Spring, then DMET 902 later). Regular
+    // courses that need a moved one move too.
+    const blocked = new Set(toPlace.map((course) => course.courseCode));
+    let moved = true;
+    while (moved) {
+        moved = false;
+        for (const term of terms) {
+            const keep: PlanCourse[] = [];
+            for (const course of term.fixedCourses) {
+                const waitsFor = course.prerequisites.filter((code) => blocked.has(code));
+                if (waitsFor.length === 0) {
+                    keep.push(course);
+                    continue;
+                }
+                toPlace.push({ ...course, regularSemester: term.semester, waitsFor });
+                blocked.add(course.courseCode);
+                moved = true;
+            }
+            term.fixedCourses = keep;
+        }
+    }
+
+    const remaining = toPlace.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
     return {
         student,

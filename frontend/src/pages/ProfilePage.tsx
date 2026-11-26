@@ -9,9 +9,20 @@ import {
     SimpleGrid,
     Stack,
     Text,
+    ThemeIcon,
     Tooltip,
 } from "@mantine/core";
-import { IconCheck, IconCopy, IconMail } from "@tabler/icons-react";
+import {
+    IconCalendar,
+    IconChartLine,
+    IconCheck,
+    IconCopy,
+    IconHourglass,
+    IconId,
+    IconMail,
+    IconSchool,
+    IconShieldCheck,
+} from "@tabler/icons-react";
 import { DailyBoostCard } from "../components/DailyBoostCard.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
@@ -57,7 +68,40 @@ function Detail({ label, hint, children }: { label: string; hint?: string; child
     );
 }
 
-/** Req 4: the account, and a student's academic details. */
+/** One figure from a student's record, with what it is. */
+function StatTile({
+    icon: Icon,
+    label,
+    children,
+}: {
+    icon: typeof IconSchool;
+    label: string;
+    children: ReactNode;
+}) {
+    return (
+        <Paper p={20}>
+            <Group gap={14} wrap="nowrap">
+                <ThemeIcon size={44} radius="md" variant="light" aria-hidden>
+                    <Icon size={22} />
+                </ThemeIcon>
+                <Stack gap={2} miw={0}>
+                    <Text fz="xs" c="dimmed">
+                        {label}
+                    </Text>
+                    {typeof children === "string" ? (
+                        <Text fz="xl" fw={700} lh={1.2}>
+                            {children}
+                        </Text>
+                    ) : (
+                        children
+                    )}
+                </Stack>
+            </Group>
+        </Paper>
+    );
+}
+
+/** Req 4: a student's academic details, the figures first. */
 function StudentDetails({
     profile,
     gpa,
@@ -69,33 +113,40 @@ function StudentDetails({
 }) {
     const advising = profile.role === "Advising Student";
     return (
-        <Section title="Academic information">
-            <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing={24} verticalSpacing={20}>
-                <Detail label="Student ID">{profile.studentId}</Detail>
-                <Detail label="Student type">{profile.studentType}</Detail>
-                <Detail label="Major">{MAJOR_NAMES[profile.major ?? ""] ?? profile.major}</Detail>
-                <Detail label="Current semester">
-                    {profile.currentSemester ? `Semester ${profile.currentSemester}` : undefined}
-                </Detail>
-                <Detail label="Academic standing">
-                    <StatusBadge status={profile.academicStanding ?? "—"} />
-                </Detail>
-                <Detail label="Schedule status">
-                    <StatusBadge status={profile.scheduleStatus ?? "Not Started"} />
-                </Detail>
-        
-            <Detail label="GPA">{formatGpa(gpa)}</Detail>
-                <Detail label="Completed hours">{formatOptionalNumber(completedHours)}</Detail>
-                {advising && (
-                    <Detail label="Assigned advisor" hint={profile.assignedAdvisor?.email}>
-                        {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
-                    </Detail>
-                )}
-                {advising && Boolean(profile.advisingReasons?.length) && (
-                    <Detail label="Advising reasons">{profile.advisingReasons!.join(", ")}</Detail>
-                )}
+        <>
+            <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing={16}>
+                <StatTile icon={IconChartLine} label="GPA">
+                    {formatGpa(gpa)}
+                </StatTile>
+                <StatTile icon={IconHourglass} label="Completed hours">
+                    {formatOptionalNumber(completedHours)}
+                </StatTile>
+                <StatTile icon={IconCalendar} label="Current semester">
+                    {profile.currentSemester ? `Semester ${profile.currentSemester}` : "—"}
+                </StatTile>
+                <StatTile icon={IconShieldCheck} label="Academic standing">
+                    <StatusBadge status={profile.academicStanding ?? "—"} size="lg" mt={4} />
+                </StatTile>
             </SimpleGrid>
-        </Section>
+
+            {advising && (
+                <Section title="Advising">
+                    <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing={24} verticalSpacing={20}>
+                        <Detail label="Assigned advisor" hint={profile.assignedAdvisor?.email}>
+                            {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
+                        </Detail>
+                        <Detail label="Schedule status">
+                            <StatusBadge status={profile.scheduleStatus} />
+                        </Detail>
+                        {Boolean(profile.advisingReasons?.length) && (
+                            <Detail label="Advising reasons">
+                                {profile.advisingReasons!.join(", ")}
+                            </Detail>
+                        )}
+                    </SimpleGrid>
+                </Section>
+            )}
+        </>
     );
 }
 
@@ -129,7 +180,25 @@ export function ProfilePage() {
                             <Badge size="lg">{profile.role}</Badge>
                             {!profile.isActive && <StatusBadge status="Inactive" size="lg" />}
                         </Group>
-                        <Group gap={6}>
+                        {isStudent && (
+                            <Group gap={16} c="dimmed">
+                                <Group gap={6}>
+                                    <IconId size={16} aria-hidden />
+                                    <Text fz="sm" fw={600} c="var(--mantine-color-text)">
+                                        {profile.studentId}
+                                    </Text>
+                                </Group>
+                                {profile.major && (
+                                    <Group gap={6}>
+                                        <IconSchool size={16} aria-hidden />
+                                        <Text fz="sm">
+                                            {MAJOR_NAMES[profile.major] ?? profile.major}
+                                        </Text>
+                                    </Group>
+                                )}
+                            </Group>
+                        )}
+                        <Group gap={6} c="dimmed">
                             <IconMail size={16} aria-hidden />
                             <Text fz="sm" c="dimmed">
                                 {profile.email}
@@ -167,7 +236,6 @@ export function ProfilePage() {
                     <DailyBoostCard profile={profile} summary={summary} />
                 </>
             )}
-
         </Stack>
     );
 }

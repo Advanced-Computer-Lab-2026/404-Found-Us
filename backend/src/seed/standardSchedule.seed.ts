@@ -177,7 +177,7 @@ export async function seedStandardSchedules(termId: Types.ObjectId): Promise<voi
                 course: course._id,
                 term: termId,
                 assignedInstructors: entry ? [entry.lecturer, entry.assistant] : [],
-                eligibleGroups: groups.map((group) => group.studyGroup),
+                eligibleGroups: [["MET", 3]],
                 isPublished: true,
                 slots,
             },

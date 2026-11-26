@@ -17,6 +17,7 @@ import {
     getSlotAlternatives,
     rejectSlotChangeRequest,
     type SlotComparison,
+    type SlotOption,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
 import { errorMessage } from "../utils/errors.ts";
@@ -31,9 +32,12 @@ import { Paged } from "./ui/Paged.tsx";
 export function SlotChangeDecisionPanel({
     request,
     onDecided,
+    onSelect,
 }: {
     request: StaffSlotChangeRequest;
     onDecided: (request: StaffSlotChangeRequest) => void;
+    /** Told which alternative is picked (or none), so a timetable can preview it. */
+    onSelect?: (slot: SlotOption | null) => void;
 }) {
     const [comparison, setComparison] = useState<SlotComparison | null>(null);
     const [selected, setSelected] = useState<string | null>(null);
@@ -56,6 +60,11 @@ export function SlotChangeDecisionPanel({
         };
     }, [request.id, reloadKey]);
 
+    function choose(slotId: string | null) {
+        setSelected(slotId);
+        onSelect?.(comparison?.alternatives.find((slot) => slot.slotId === slotId) ?? null);
+    }
+
     async function decide(decision: "approve" | "reject") {
         if (decision === "approve" && !selected) {
             setError("Choose the replacement slot first");
@@ -77,7 +86,7 @@ export function SlotChangeDecisionPanel({
         } catch (err) {
             setError(errorMessage(err));
             // Seats or the schedule may have changed; show the latest numbers.
-            setSelected(null);
+            choose(null);
             setReloadKey((key) => key + 1);
         } finally {
             setSending(null);
@@ -109,7 +118,7 @@ export function SlotChangeDecisionPanel({
                             There is no other {request.sessionType} slot for {request.courseCode}.
                         </Text>
                     ) : (
-                        <Radio.Group value={selected} onChange={setSelected}>
+                        <Radio.Group value={selected} onChange={choose}>
                             <Paged items={comparison.alternatives} noun="slot">
                                 {(shown) => (
                                     <Table>

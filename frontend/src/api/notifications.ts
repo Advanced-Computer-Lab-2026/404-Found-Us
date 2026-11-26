@@ -9,6 +9,8 @@ export interface Notification {
     title: string;
     body: string;
     isRead: boolean;
+    /** What the notification is about; see utils/notificationPath.ts. */
+    link?: { kind: string; id: string };
     createdAt: string;
 }
 

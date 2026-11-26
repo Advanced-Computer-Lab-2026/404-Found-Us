@@ -12,6 +12,7 @@ import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { calculate } from "../advisors/Calculations.js";
 import { PaymentError } from "../payments/payment.service.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { eligibleGroupsCondition, isOfferingEligible } from "../offerings/offeringEligibility.js";
 export const bachelorRouter = Router({ mergeParams: true });
 bachelorRouter.all("/", requireAuth, async (req, res, next) => {
     try {
@@ -29,11 +30,6 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
             "student.studentId": params.studentId,
         });
         if (!student?.student) throw new PaymentError(404, "Student not found");
-        if (
-            req.user!.role === "Advisor" &&
-            String(student.student.assignedAdvisorId) !== String(req.user!._id)
-        )
-            throw new PaymentError(403, "Only the assigned advisor may edit this project");
         const term = await AcademicTerm.findById(termId);
         const draft = await AdvisingSchedule.findOne({ studentId: student._id, termId });
         if (!draft || !term?.isActive || draft.status !== "draft")
@@ -48,10 +44,10 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 _id: {
                     $in: offerings
                         .filter((o) =>
-                            o.eligibleGroups.some(
-                                ([major, semester]) =>
-                                    major === student.student!.major &&
-                                    semester === student.student!.currentSemester,
+                            isOfferingEligible(
+                                o.eligibleGroups,
+                                student.student!.major,
+                                student.student!.currentSemester,
                             ),
                         )
                         .map((o) => o.course),
@@ -109,9 +105,10 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 course: courseId,
                 term: term._id,
                 isPublished: true,
-                eligibleGroups: {
-                    $elemMatch: { $eq: [student.student.major, student.student.currentSemester] },
-                },
+                eligibleGroups: eligibleGroupsCondition(
+                    student.student.major,
+                    student.student.currentSemester,
+                ),
             });
             if (!course || !offering)
                 throw new PaymentError(

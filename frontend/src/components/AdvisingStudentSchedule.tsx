@@ -31,6 +31,8 @@ import {
 import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
 import { MyPreferencesForm, UnmetPreferencesAlert } from "./CreatePreference.tsx";
 import { RegisteredCourses } from "./RegisteredCourses.tsx";
+import { GoogleCalendarButton } from "./GoogleCalendarButton.tsx";
+import { NextClassLine } from "./schedule/NextClassLine.tsx";
 import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
 import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
 import { SlotChangePanel } from "./SlotChangePanel.tsx";
@@ -41,7 +43,6 @@ import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
-import { NextClassCard } from "./schedule/NextClassCard.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
 
 const TABS = ["schedule", "courses", "requests", "preferences"] as const;
@@ -330,12 +331,7 @@ export function AdvisingStudentSchedule() {
         <Stack gap={16}>
             {phase === "processed" && schedule && !schedule.projectOnly ? (
                 // Every step is done, so the next class takes the progress card's place.
-                <NextClassCard
-                    schedule={schedule}
-                    aside={
-                        <StatusBadge status="Processed" label="Your schedule is final" size="lg" />
-                    }
-                />
+                <NextClassLine schedule={schedule} />
             ) : (
                 <Paper px={20} py={10} className="print-hidden">
                     <Stack gap={10}>
@@ -388,7 +384,7 @@ export function AdvisingStudentSchedule() {
                 </Paper>
             )}
 
-            <Tabs value={tab} onChange={selectTab} variant="pills" radius="xl" keepMounted={false}>
+            <Tabs value={tab} onChange={selectTab} color="brand" keepMounted={false}>
                 <Tabs.List className="print-hidden" mb={12}>
                     <Tabs.Tab value="schedule">Schedule</Tabs.Tab>
                     <Tabs.Tab value="courses">Courses</Tabs.Tab>
@@ -416,6 +412,17 @@ export function AdvisingStudentSchedule() {
                     >
                         Preferences
                     </Tabs.Tab>
+                    {tab === "schedule" && !picking && (
+                        <Group gap={8} ml="auto" my={2} wrap="nowrap">
+                            {phase === "processed" && (
+                                <StatusBadge status="Processed" label="Final" size="lg" />
+                            )}
+                            <GoogleCalendarButton />
+                            {schedule && phase !== "preparing" && (
+                                <ScheduleExportActions schedule={schedule} />
+                            )}
+                        </Group>
+                    )}
                 </Tabs.List>
 
                 <Tabs.Panel value="schedule">
@@ -472,11 +479,6 @@ export function AdvisingStudentSchedule() {
                                     <Paper px={20} py={14}>
                                         <WeeklyScheduleCalendar
                                             schedule={schedule}
-                                            headerActions={
-                                                picking ? undefined : (
-                                                    <ScheduleExportActions schedule={schedule} />
-                                                )
-                                            }
                                             cardState={slotChangeCardState}
                                         />
                                     </Paper>

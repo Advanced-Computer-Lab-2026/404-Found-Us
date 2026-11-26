@@ -1,0 +1,43 @@
+/*
+ * The slot-change request window: details | the student's week | compare and decide.
+ * The columns follow the window's width and stack when there is no room.
+ */
+.slot-change-review {
+    container-type: inline-size;
+}
+.slot-change-review-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 20px;
+}
+@container (min-width: 1000px) {
+    .slot-change-review-layout {
+        grid-template-columns: 200px minmax(0, 1fr) 320px;
+    }
+    .slot-change-review-info {
+        padding-right: 16px;
+        border-right: 1px solid var(--mantine-color-gray-2);
+    }
+    .slot-change-review-decide {
+        padding-left: 16px;
+        border-left: 1px solid var(--mantine-color-gray-2);
+    }
+}
+/* The legend's two swatches, matching the timetable's marks. */
+.slot-change-legend {
+    width: 14px;
+    height: 14px;
+    border-radius: 3px;
+}
+.slot-change-legend.is-highlight {
+    outline: 2px solid var(--mantine-color-orange-6);
+    outline-offset: -2px;
+}
+.slot-change-legend.is-preview {
+    border: 1px dashed var(--mantine-color-brand-6);
+    background: repeating-linear-gradient(
+        135deg,
+        var(--mantine-color-brand-1) 0 3px,
+        transparent 3px 6px
+    );
+}

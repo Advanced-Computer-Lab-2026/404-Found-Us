@@ -14,6 +14,15 @@ export interface ScheduleTemplate {
     studyGroup: string;
     allocatedSlots: AllocatedSlot[];
     isPublished: boolean;
+    /** Only in the list returned by GET /. */
+    assignedStudentCount?: number;
+}
+
+/** A student who can be assigned to a template, with the group they are in now. */
+export interface TemplateStudent {
+    studentId: string;
+    fullName: string;
+    currentGroup: { templateId: string; studyGroup: string; termName: string } | null;
 }
 
 export interface ScheduleTemplateRequest {
@@ -44,6 +53,7 @@ export function updateScheduleTemplate(id: string, data: ScheduleTemplateUpdate)
     });
 }
 
+/** Unpublishing fails while students are assigned to the template. */
 export function setScheduleTemplatePublished(id: string, isPublished: boolean) {
     return apiRequest<ScheduleTemplate>(`/schedule-templates/${id}/publish`, {
         method: "PATCH",
@@ -57,6 +67,17 @@ export function assignStudentToTemplate(data: { studentId: string; scheduleId: s
         method: "PATCH",
         body: data,
     });
+}
+
+/** The fewest credit hours a template needs to be published, by semester. */
+export type CreditRequirements = Record<number, number>;
+
+export function getCreditRequirements() {
+    return apiRequest<CreditRequirements>("/schedule-templates/credit-requirements");
+}
+
+export function getTemplateStudents(id: string) {
+    return apiRequest<TemplateStudent[]>(`/schedule-templates/${id}/students`);
 }
 
 export function getScheduleTemplates() {

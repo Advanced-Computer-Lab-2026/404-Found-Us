@@ -9,11 +9,22 @@
     --schedule-text: var(--mantine-font-size-xxs);
     display: grid;
 }
-/* Larger where the days are wide enough for it: not beside another panel. */
+/* Larger where the slots are wide enough for it: not beside another panel. */
 @container (min-width: 960px) {
     .schedule-grid {
         --schedule-title: var(--mantine-font-size-sm);
         --schedule-text: var(--mantine-font-size-xs);
+    }
+}
+.schedule-day-narrow {
+    display: none;
+}
+@container (max-width: 539px) {
+    .schedule-day-wide {
+        display: none;
+    }
+    .schedule-day-narrow {
+        display: inline;
     }
 }
 .schedule-grid-cell {
@@ -77,18 +88,20 @@ button.schedule-card:disabled {
     min-height: 24px;
     margin-block: -4px;
 }
-/* The session and its room share a line when both fit on it. */
-.schedule-card-details {
-    display: flex;
-    flex-wrap: wrap;
-    column-gap: 8px;
-}
 .schedule-card-line {
     display: block;
     overflow: hidden;
     line-height: 1.2;
     text-overflow: ellipsis;
     white-space: nowrap;
+}
+/* Paper cannot be hovered, and does not say which page it came from. */
+.schedule-print-only {
+    display: none;
+}
+.printing-schedule-target .schedule-print-only {
+    display: block;
+    white-space: normal;
 }
 /* A long name takes as many lines as it needs; they sit close so the card stays small. */
 .schedule-card-name {

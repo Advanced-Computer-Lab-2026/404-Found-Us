@@ -20,6 +20,7 @@ const STATUS_OPTIONS = [
     { value: "pending", label: "Pending" },
     { value: "approved", label: "Approved" },
     { value: "rejected", label: "Rejected" },
+    { value: "withdrawn", label: "Withdrawn" },
 ] as const;
 
 export function ExitExamRequestsPage() {
@@ -133,6 +134,7 @@ export function ExitExamRequestsPage() {
                 minWidth={850}
                 onRowClick={openRequest}
                 rowLabel={(item) => `Open ${item.student.fullName}'s request`}
+                defaultSort={{ key: "requested", direction: "desc" }}
                 empty={{
                     title: "No matching exit-exam requests",
                     text: coordinator
@@ -143,6 +145,7 @@ export function ExitExamRequestsPage() {
                     {
                         key: "student",
                         header: "Student",
+                        sort: (item) => item.student.fullName,
                         render: (item) => (
                             <PersonCell
                                 name={item.student.fullName}
@@ -153,6 +156,7 @@ export function ExitExamRequestsPage() {
                     {
                         key: "course",
                         header: "Course",
+                        sort: (item) => item.course.courseCode,
                         render: (item) => (
                             <>
                                 <Text fz="sm" fw={600}>
@@ -167,6 +171,7 @@ export function ExitExamRequestsPage() {
                     {
                         key: "advisor",
                         header: "Advisor",
+                        sort: (item) => item.advisor.fullName,
                         render: (item) => (
                             <>
                                 <Text fz="sm">{item.advisor.fullName}</Text>
@@ -180,11 +185,13 @@ export function ExitExamRequestsPage() {
                         key: "requested",
                         header: "Requested",
                         nowrap: true,
+                        sort: (item) => Date.parse(item.createdAt),
                         render: (item) => formatDateTime(item.createdAt),
                     },
                     {
                         key: "status",
                         header: "Status",
+                        sort: (item) => item.status,
                         render: (item) => <StatusBadge status={item.status} />,
                     },
                 ]}

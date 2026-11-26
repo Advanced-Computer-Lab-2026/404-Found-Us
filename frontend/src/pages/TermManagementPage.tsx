@@ -1,20 +1,22 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import {
     ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
+    Divider,
     Group,
     Modal,
-    Paper,
+    ScrollArea,
     Select,
+    SimpleGrid,
     Stack,
     Switch,
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
+import { IconAlarm, IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createTerm,
@@ -36,22 +38,100 @@ import { showError, showSuccess } from "../utils/feedback.ts";
 type DateField =
     "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
 
-const DATE_ROWS: { field: DateField; label: string }[][] = [
-    [
-        { field: "termStart", label: "Term start" },
-        { field: "termEnd", label: "Term end" },
-    ],
-    [
-        { field: "teachingStart", label: "Teaching start" },
-        { field: "teachingEnd", label: "Teaching end" },
-    ],
-    [
+type DateSection = {
+    title: string;
+    highlight?: boolean;
+    fields: { field: DateField; label: string }[];
+};
+
+// Shown side by side on wide screens, so start dates line up across both periods.
+const PERIOD_SECTIONS: DateSection[] = [
+    {
+        title: "Term period",
+        fields: [
+            { field: "termStart", label: "Term start" },
+            { field: "termEnd", label: "Term end" },
+        ],
+    },
+    {
+        title: "Teaching period",
+        fields: [
+            { field: "teachingStart", label: "Teaching start" },
+            { field: "teachingEnd", label: "Teaching end" },
+        ],
+    },
+];
+
+// Full width and highlighted, so it stays the most noticeable section.
+const DEADLINE_SECTION: DateSection = {
+    title: "Deadlines",
+    highlight: true,
+    fields: [
         { field: "advisingDeadline", label: "Advising deadline" },
         { field: "swapDeadline", label: "Swap deadline" },
     ],
-];
+};
 
-const SORTED_SEASONS = [...TERM_SEASONS].sort((a, b) => b.length - a.length);
+const DEADLINE_LABEL_STYLES = {
+    label: { color: "var(--mantine-color-red-7)", fontWeight: 700 },
+};
+
+// A titled group of related fields. Highlighted sections use red plus an alarm
+// icon, so the emphasis does not rely on color alone.
+function FormSection({
+    title,
+    highlight = false,
+    children,
+}: {
+    title: string;
+    highlight?: boolean;
+    children: ReactNode;
+}) {
+    return (
+        <Stack gap="sm">
+            <Divider
+                labelPosition="left"
+                color={highlight ? "red.3" : undefined}
+                label={
+                    <Group gap={6} wrap="nowrap">
+                        {highlight && (
+                            <IconAlarm size={14} color="var(--mantine-color-red-7)" aria-hidden />
+                        )}
+                        <Text size="xs" fw={700} tt="uppercase" c={highlight ? "red.7" : "dimmed"}>
+                            {title}
+                        </Text>
+                    </Group>
+                }
+            />
+            {children}
+        </Stack>
+    );
+}
+
+// A deadline column heading: the red alarm marks the column once, instead of
+// painting every row (past terms included) red.
+function DeadlineHeader({ label }: { label: string }) {
+    return (
+        <Group gap={4} wrap="nowrap" justify="center">
+            <IconAlarm size={14} color="var(--mantine-color-red-7)" aria-hidden />
+            {label}
+        </Group>
+    );
+}
+
+/** "23 Oct – 31 Dec 2026"; the year is written once when both dates share it. */
+function formatRange(start: string, end: string): string {
+    if (new Date(start).getFullYear() !== new Date(end).getFullYear()) {
+        return `${formatDate(start)} – ${formatDate(end)}`;
+    }
+    const startText = new Date(start).toLocaleDateString("en-GB", {
+        day: "numeric",
+        month: "short",
+    });
+    return `${startText} – ${formatDate(end)}`;
+}
+
+const SORTED_SEASONS =[...TERM_SEASONS].sort((a, b) => b.length - a.length);
 
 function extractSeason(termName: string): (typeof TERM_SEASONS)[number] | null {
     const trimmed = termName.trim().toLowerCase();
@@ -257,90 +337,49 @@ export function TermManagementPage() {
         );
     }
 
+    function renderDateSection({ title, highlight, fields }: DateSection) {
+        return (
+            <FormSection key={title} title={title} highlight={highlight}>
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                    {fields.map(({ field, label }) => (
+                        <TextInput
+                            key={field}
+                            type="date"
+                            label={label}
+                            styles={highlight ? DEADLINE_LABEL_STYLES : undefined}
+                            value={toInputValue(formData[field])}
+                            onChange={(e) => {
+                                const val = e.currentTarget.value;
+                                if (!val) return;
+                                setFormData((prev) => ({
+                                    ...prev,
+                                    [field]: fromInputValue(val),
+                                }));
+                            }}
+                        />
+                    ))}
+                </SimpleGrid>
+            </FormSection>
+        );
+    }
+
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             {header}
 
-            <Stack gap={28} style={{ flex: 1 }}>
-                {(() => {
-                    const activeTerm = terms.find((term) => term.isActive);
-                    if (!activeTerm) {
-                        return (
-                            <Paper p="lg" withBorder bg="var(--mantine-color-gray-0)">
-                                <Group gap="md">
-                                    <IconCalendarStats size={28} />
-                                    <Box>
-                                        <Text fw={700}>No active term</Text>
-                                        <Text fz="xs" c="dimmed">
-                                            Activate a term to set the teaching period and
-                                            deadlines globally.
-                                        </Text>
-                                    </Box>
-                                </Group>
-                            </Paper>
-                        );
-                    }
-                    return (
-                        <Paper
-                            p="lg"
-                            withBorder
-                            style={{
-                                borderColor: "var(--mantine-color-green-2)",
-                                background: "var(--mantine-color-green-0)",
-                            }}
-                        >
-                            <Group justify="space-between" gap="lg">
-                                <Group gap="md" align="flex-start">
-                                    <IconCalendarStats
-                                        size={28}
-                                        color="var(--mantine-color-green-7)"
-                                    />
-                                    <Box>
-                                        <Text fz="xxs" fw={700} c="green" tt="uppercase">
-                                            Active term
-                                        </Text>
-                                        <Text fz="lg" fw={700}>
-                                            {activeTerm.name}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            Teaching: {formatDate(activeTerm.teachingStart)} –{" "}
-                                            {formatDate(activeTerm.teachingEnd)}
-                                        </Text>
-                                    </Box>
-                                </Group>
-                                <Group gap={32}>
-                                    <Box>
-                                        <Text fz="xs" c="dimmed">
-                                            Advising deadline
-                                        </Text>
-                                        <Text fw={600}>
-                                            {formatDate(activeTerm.advisingDeadline)}
-                                        </Text>
-                                    </Box>
-                                    <Box>
-                                        <Text fz="xs" c="dimmed">
-                                            Swap deadline
-                                        </Text>
-                                        <Text fw={600}>
-                                            {formatDate(activeTerm.swapDeadline)}
-                                        </Text>
-                                    </Box>
-                                    <Button
-                                        color="green.8"
-                                        leftSection={<IconEdit size={16} />}
-                                        onClick={() => openModal(activeTerm)}
-                                    >
-                                        Edit active term
-                                    </Button>
-                                </Group>
-                            </Group>
-                        </Paper>
-                    );
-                })()}
+            <Stack gap={24} style={{ flex: 1 }}>
+                {/* The active term is pinned as the table's first row, so it only needs a notice when there is none. */}
+                {!terms.some((term) => term.isActive) && (
+                    <Alert
+                        color="orange"
+                        icon={<IconCalendarStats size={18} />}
+                        title="No active term"
+                    >
+                        Activate a term to set the teaching period and deadlines globally.
+                    </Alert>
+                )}
 
                 <Stack gap={12}>
-                   
-
                     <FilterBar
                         search={filters.search}
                         onSearch={(search) => setFilters({ search })}
@@ -358,11 +397,14 @@ export function TermManagementPage() {
                     />
 
                     <DataTable<Term>
-                        rows={terms.filter((term) => matchesSearch(term, filters.search))}
+                        // The active term is always pinned as the first row.
+                        rows={terms
+                            .filter((term) => matchesSearch(term, filters.search))
+                            .sort((a, b) => Number(b.isActive) - Number(a.isActive))}
                         resetKey={filters.search}
                         rowKey={(term) => term._id}
                         pageSize={10}
-                        minWidth={720}
+                        minWidth={1000}
                         noun="term"
                         empty={
                             active
@@ -377,44 +419,43 @@ export function TermManagementPage() {
                                 key: "term",
                                 header: "Term",
                                 render: (term) => (
-                                    <>
-                                        <Text fz="sm" fw={600}>
-                                            {term.name}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            {term.season} {term.academicYear}
-                                        </Text>
-                                    </>
+                                    <Text fz="sm" fw={600}>
+                                        {term.name}
+                                    </Text>
                                 ),
                             },
                             {
-                                key: "dates",
-                                header: "Dates",
+                                key: "termPeriod",
+                                header: "Term period",
+                                nowrap: true,
                                 render: (term) => (
-                                    <>
-                                        <Text fz="sm">
-                                            Term: {formatDate(term.termStart)} –{" "}
-                                            {formatDate(term.termEnd)}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            Teaching: {formatDate(term.teachingStart)} –{" "}
-                                            {formatDate(term.teachingEnd)}
-                                        </Text>
-                                    </>
+                                    <Text fz="sm">{formatRange(term.termStart, term.termEnd)}</Text>
                                 ),
                             },
                             {
-                                key: "deadlines",
-                                header: "Deadlines",
+                                key: "teachingPeriod",
+                                header: "Teaching period",
+                                nowrap: true,
                                 render: (term) => (
-                                    <>
-                                        <Text fz="sm">
-                                            Advising: {formatDate(term.advisingDeadline)}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            Swap: {formatDate(term.swapDeadline)}
-                                        </Text>
-                                    </>
+                                    <Text fz="sm">
+                                        {formatRange(term.teachingStart, term.teachingEnd)}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "advisingDeadline",
+                                header: <DeadlineHeader label="Advising deadline" />,
+                                nowrap: true,
+                                render: (term) => (
+                                    <Text fz="sm">{formatDate(term.advisingDeadline)}</Text>
+                                ),
+                            },
+                            {
+                                key: "swapDeadline",
+                                header: <DeadlineHeader label="Swap deadline" />,
+                                nowrap: true,
+                                render: (term) => (
+                                    <Text fz="sm">{formatDate(term.swapDeadline)}</Text>
                                 ),
                             },
                             {
@@ -434,24 +475,33 @@ export function TermManagementPage() {
                                 key: "actions",
                                 header: "Actions",
                                 render: (term) => (
-                                    <Group gap={6} wrap="nowrap">
-                                        <ActionIcon
-                                            variant="subtle"
-                                            aria-label={`Edit ${term.name}`}
-                                            onClick={() => openModal(term)}
+                                    // A fixed-width block centred under the heading. Inside it the
+                                    // buttons start at the left (index.css centres groups in cells),
+                                    // so the pencil sits in the same place with or without "Set as active".
+                                    <Box w={140} mx="auto">
+                                        <Group
+                                            gap={6}
+                                            wrap="nowrap"
+                                            style={{ justifyContent: "flex-start" }}
                                         >
-                                            <IconEdit size={16} />
-                                        </ActionIcon>
-                                        {!term.isActive && (
-                                            <Button
-                                                size="xs"
-                                                variant="light"
-                                                onClick={() => setActivatingTerm(term)}
+                                            <ActionIcon
+                                                variant="subtle"
+                                                aria-label={`Edit ${term.name}`}
+                                                onClick={() => openModal(term)}
                                             >
-                                                Set as active
-                                            </Button>
-                                        )}
-                                    </Group>
+                                                <IconEdit size={16} />
+                                            </ActionIcon>
+                                            {!term.isActive && (
+                                                <Button
+                                                    size="xs"
+                                                    variant="light"
+                                                    onClick={() => setActivatingTerm(term)}
+                                                >
+                                                    Set as active
+                                                </Button>
+                                            )}
+                                        </Group>
+                                    </Box>
                                 ),
                             },
                         ]}
@@ -493,67 +543,45 @@ export function TermManagementPage() {
                 opened={opened}
                 onClose={() => setOpened(false)}
                 title={editingTerm ? "Edit term" : "Add term"}
+                size="xl"
                 radius="lg"
                 centered
+                yOffset="2dvh"
+                scrollAreaComponent={ScrollArea.Autosize}
             >
-                <Stack gap={12}>
-                    <TextInput
-                        label="Term name"
-                        placeholder="e.g. Spring 2025"
-                        description="Format: Season followed by year (e.g. Spring 2025, Winter 2026)"
-                        value={formData.name}
-                        onChange={(e) => handleNameChange(e.currentTarget.value)}
-                        onBlur={handleNameBlur}
-                    />
-
-                    <Group grow align="flex-end">
+                <Stack gap="md">
+                    <FormSection title="Term details">
                         <TextInput
-                            label="Academic Year"
-                            placeholder="e.g. 2025/2026"
-                            value={formData.academicYear}
-                            onChange={(e) =>
-                                setFormData({ ...formData, academicYear: e.currentTarget.value })
-                            }
+                            label="Term name"
+                            placeholder="e.g. Spring 2025"
+                            description="e.g. Spring 2025 — the season is filled in automatically"
+                            value={formData.name}
+                            onChange={(e) => handleNameChange(e.currentTarget.value)}
+                            onBlur={handleNameBlur}
                         />
-                        <Select
-                            label="Season"
-                            placeholder="Auto-matched from term name"
-                            description="Automatically matched from term name"
-                            data={TERM_SEASONS}
-                            value={formData.season || null}
-                            disabled
-                        />
-                    </Group>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }}>
+                            <TextInput
+                                label="Academic Year"
+                                placeholder="e.g. 2025/2026"
+                                value={formData.academicYear}
+                                onChange={(e) =>
+                                    setFormData({ ...formData, academicYear: e.currentTarget.value })
+                                }
+                            />
+                            <Select
+                                label="Season"
+                                placeholder="Auto-matched from term name"
+                                data={TERM_SEASONS}
+                                value={formData.season || null}
+                                disabled
+                            />
+                        </SimpleGrid>
+                    </FormSection>
 
-                    {DATE_ROWS.map((row, i) => (
-                        <Group key={i} grow>
-                            {row.map(({ field, label }) => (
-                                <TextInput
-                                    key={field}
-                                    type="date"
-                                    label={label}
-                                    value={toInputValue(formData[field])}
-                                    onChange={(e) => {
-                                        const val = e.currentTarget.value;
-                                        if (!val) return;
-                                        setFormData((prev) => ({
-                                            ...prev,
-                                            [field]: fromInputValue(val),
-                                        }));
-                                    }}
-                                />
-                            ))}
-                        </Group>
-                    ))}
-
-                    <Switch
-                        label="Mark as active term"
-                        description="Activating this term will deactivate the current active term."
-                        checked={formData.isActive}
-                        onChange={(e) =>
-                            setFormData({ ...formData, isActive: e.currentTarget.checked })
-                        }
-                    />
+                    <SimpleGrid cols={{ base: 1, md: 2 }} spacing="xl">
+                        {PERIOD_SECTIONS.map(renderDateSection)}
+                    </SimpleGrid>
+                    {renderDateSection(DEADLINE_SECTION)}
 
                     {formError && (
                         <Alert color="red" style={{ whiteSpace: "pre-line" }}>
@@ -561,13 +589,23 @@ export function TermManagementPage() {
                         </Alert>
                     )}
 
-                    <Group justify="flex-end" mt={12}>
-                        <Button variant="subtle" onClick={() => setOpened(false)}>
-                            Cancel
-                        </Button>
-                        <Button loading={saving} onClick={() => void handleSubmit()}>
-                            Save term
-                        </Button>
+                    <Group justify="space-between" align="center" mt={4}>
+                        <Switch
+                            label="Mark as active term"
+                            description="Deactivates the current active term"
+                            checked={formData.isActive}
+                            onChange={(e) =>
+                                setFormData({ ...formData, isActive: e.currentTarget.checked })
+                            }
+                        />
+                        <Group gap="sm">
+                            <Button variant="subtle" onClick={() => setOpened(false)}>
+                                Cancel
+                            </Button>
+                            <Button loading={saving} onClick={() => void handleSubmit()}>
+                                Save term
+                            </Button>
+                        </Group>
                     </Group>
                 </Stack>
             </Modal>

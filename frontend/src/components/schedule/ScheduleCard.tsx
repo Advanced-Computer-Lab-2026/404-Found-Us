@@ -1,9 +1,10 @@
 import type { CSSProperties, ReactNode } from "react";
-import { Group, Text } from "@mantine/core";
+import { Group, Text, VisuallyHidden } from "@mantine/core";
 import { IconCheck } from "@tabler/icons-react";
 import type { SessionType } from "../../api/schedules.ts";
 import { SCHEDULE_SESSION_STYLES } from "../scheduleSessionStyles.ts";
-import { formatGroup } from "./scheduleWeek.ts";
+import { ClassDetails } from "./ClassDetails.tsx";
+import { classDetailLines } from "./classDetailLines.ts";
 import { findAdvisingScheduleSlot } from "../advisingScheduleSlots.ts";
 
 export interface ScheduleCardMeeting {
@@ -33,9 +34,14 @@ export interface ScheduleCardState {
     note?: { text: string; color: string };
     /** A small control in the top corner, such as Edit. Not for a card that is a button. */
     action?: ReactNode;
+    /** Only the course name and its instructor, as when comparing two weeks. */
+    brief?: boolean;
 }
 
-/** One class on a timetable, the same for every role and screen. */
+/**
+ * One class on a timetable, the same for every role and screen (Req 31): the course
+ * name and code, the kind of session and where it is. The rest shows on hover, and on paper.
+ */
 export function ScheduleCard({
     meeting,
     onClick,
@@ -48,15 +54,20 @@ export function ScheduleCard({
     option,
     note,
     action,
+    brief,
 }: { meeting: ScheduleCardMeeting } & ScheduleCardState) {
     const style = SCHEDULE_SESSION_STYLES[meeting.sessionType];
+    const group = classDetailLines({ groupNumber: meeting.groupNumber }).join("");
+    /** What the card leaves out, for its hover and for screen readers. */
+    const hidden = brief
+        ? [`${meeting.courseCode} · ${style.label}`, meeting.location, group].filter(Boolean)
+        : classDetailLines(meeting);
     const shell = {
         className: "schedule-card",
         style: {
             "--schedule-card-bg": style.bg,
             "--schedule-card-border": style.border,
         } as CSSProperties,
-        title: [meeting.location, meeting.instructor].filter(Boolean).join(" · "),
         "data-selected": selected || undefined,
         "data-dimmed": dimmed || undefined,
         "data-option": option || undefined,
@@ -64,45 +75,64 @@ export function ScheduleCard({
 
     const content = (
         <>
-            <Group component="span" justify="space-between" wrap="nowrap" gap={4}>
+            <Group
+                component="span"
+                justify="space-between"
+                align="flex-start"
+                wrap="nowrap"
+                gap={4}
+            >
                 <Text
                     component="span"
-                    className="schedule-card-line"
+                    className="schedule-card-line schedule-card-name"
                     fz="var(--schedule-title)"
                     fw={700}
                 >
-                    {meeting.courseCode}
+                    {meeting.courseName}
                 </Text>
                 {selected && <IconCheck size={14} stroke={3} color={style.text} aria-hidden />}
                 {action}
             </Group>
-            <Text
-                component="span"
-                className="schedule-card-line schedule-card-name"
-                fz="var(--schedule-text)"
-                fw={600}
-            >
-                {meeting.courseName}
-            </Text>
-            <span className="schedule-card-details">
+            {brief ? (
                 <Text
                     component="span"
-                    className="schedule-card-line"
+                    className="schedule-card-line schedule-card-name"
                     fz="var(--schedule-text)"
                     c="dimmed"
                 >
-                    {style.label} · {formatGroup(meeting.groupNumber)}
+                    {meeting.instructor ?? "Instructor not assigned"}
                 </Text>
-                <Text
-                    component="span"
-                    className="schedule-card-line"
-                    fz="var(--schedule-text)"
-                    fw={600}
-                >
-                    {meeting.location}
-                </Text>
-            </span>
-            {/* The row already says when, unless this class keeps other hours. */}
+            ) : (
+                <>
+                    <Text
+                        component="span"
+                        className="schedule-card-line"
+                        fz="var(--schedule-text)"
+                        c="dimmed"
+                    >
+                        {meeting.courseCode} · {style.label}
+                    </Text>
+                    <Text
+                        component="span"
+                        className="schedule-card-line"
+                        fz="var(--schedule-text)"
+                        fw={600}
+                    >
+                        {meeting.location}
+                    </Text>
+                </>
+            )}
+            <Text
+                component="span"
+                className="schedule-card-line schedule-print-only"
+                fz="var(--schedule-text)"
+                c="dimmed"
+                aria-hidden
+            >
+                {hidden.join(" · ")}
+            </Text>
+            <VisuallyHidden>{hidden.join(", ")}</VisuallyHidden>
+            {/* The column already says when, unless this class keeps other hours. */}
             {!findAdvisingScheduleSlot(meeting.startTime, meeting.endTime) && (
                 <Text component="span" className="schedule-card-line" fz="var(--schedule-text)">
                     {meeting.startTime}–{meeting.endTime}
@@ -122,9 +152,7 @@ export function ScheduleCard({
         </>
     );
 
-    if (!onClick) return <div {...shell}>{content}</div>;
-
-    return (
+    const card = onClick ? (
         <button
             {...shell}
             type="button"
@@ -136,5 +164,13 @@ export function ScheduleCard({
         >
             {content}
         </button>
+    ) : (
+        <div {...shell}>{content}</div>
+    );
+
+    return (
+        <ClassDetails meeting={meeting} lines={hidden} disabled={ariaExpanded}>
+            {card}
+        </ClassDetails>
     );
 }

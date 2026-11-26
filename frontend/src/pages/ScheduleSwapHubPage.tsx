@@ -28,13 +28,13 @@ export function ScheduleSwapHubPage() {
     }
 
     return (
-        <Stack gap={24} style={{ flex: 1 }}>
+        <Stack gap={16} style={{ flex: 1 }}>
             <AppHeader
                 title="Schedule swaps"
                 subtitle="Request, browse, and track whole-schedule swaps"
             />
-            <Tabs value={activeTab} onChange={changeTab} keepMounted={false} variant="pills" radius="xl">
-                <Tabs.List mb={18}>
+            <Tabs value={activeTab} onChange={changeTab} color="brand" keepMounted={false}>
+                <Tabs.List mb={12}>
                     <Tabs.Tab value="request">Request swap</Tabs.Tab>
                     <Tabs.Tab value="available">Available peer swaps</Tabs.Tab>
                     <Tabs.Tab value="mine">My swap requests</Tabs.Tab>

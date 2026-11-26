@@ -11,12 +11,14 @@ interface ApiIssue {
 export class ApiError extends Error {
     status: number;
     issues?: ApiIssue[];
+    code?: string;
 
-    constructor(status: number, message: string, issues?: ApiIssue[]) {
+    constructor(status: number, message: string, issues?: ApiIssue[], code?: string) {
         super(message);
         this.name = "ApiError";
         this.status = status;
         this.issues = issues;
+        this.code = code;
     }
 }
 
@@ -67,7 +69,8 @@ export async function apiRequest<T>(path: string, options: RequestOptions = {}):
                 : `Request failed with status ${res.status}`;
         const issues =
             isRecord(data) && Array.isArray(data.issues) ? (data.issues as ApiIssue[]) : undefined;
-        throw new ApiError(res.status, message, issues);
+        const code = isRecord(data) && typeof data.code === "string" ? data.code : undefined;
+        throw new ApiError(res.status, message, issues, code);
     }
 
     return data as T;

@@ -15,7 +15,7 @@ import {
     presentEligibleGroup,
     type EligibleGroup,
 } from "./swapEligibility.js";
-import { loadStandardGroups } from "./swapQueries.js";
+import { loadStandardGroups, resolveSwapSchedule } from "./swapQueries.js";
 
 export const swapRouter = Router();
 
@@ -371,6 +371,69 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
 });
 
 /**
+ * Req 122: a Coordinator sees one normal student's whole-schedule swaps in any
+ * status, whether the student asked for the swap or completed another student's request.
+ */
+swapRouter.get("/whole-schedule/students/:studentId/requests", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user!.role !== "Coordinator") {
+            res.status(403).json({ error: "Only coordinators can view a student's swap details" });
+            return;
+        }
+        const student = await User.findOne({
+            role: "Normal Student",
+            "student.studentId": String(req.params.studentId),
+        });
+        if (!student) {
+            res.status(404).json({ error: "Normal student not found" });
+            return;
+        }
+
+        const requests = await ScheduleSwapRequest.find({
+            $or: [{ studentId: student._id }, { completedBy: student._id }],
+        })
+            .sort({ createdAt: -1 })
+            .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")
+            .populate<{ studentId: UserDocument | null }>("studentId")
+            .populate<{ completedBy: UserDocument | null }>("completedBy");
+
+        res.json({
+            requests: requests.map((request) => {
+                const term = request.termId;
+                const deadlinePassed = Boolean(term?.swapDeadline && !isBeforeDeadline(term.swapDeadline));
+                // Same labels as /whole-schedule/my-requests.
+                let status: "Open" | "Completed" | "Withdrawn" | "Expired" = "Open";
+                if (request.status === "completed") status = "Completed";
+                else if (request.status === "withdrawn" || request.status === "rejected") status = "Withdrawn";
+                else if (request.status === "expired" || (request.status === "open" && deadlinePassed)) {
+                    status = "Expired";
+                }
+
+                const asked = request.studentId?._id.equals(student._id) ?? false;
+                const other = asked ? request.completedBy : request.studentId;
+                return {
+                    id: request._id,
+                    status,
+                    role: asked ? "Requested the swap" : "Completed another student's request",
+                    term: term?.name ?? null,
+                    fromGroup: request.fromGroup,
+                    desiredGroups: Array.isArray(request.desiredGroups) ? request.desiredGroups : [],
+                    courseCodes: request.courseCodes,
+                    otherStudent: other
+                        ? { fullName: other.fullName, studentId: other.student?.studentId ?? null }
+                        : null,
+                    createdAt: request.createdAt,
+                    completedAt: request.completedAt ?? null,
+                    withdrawnAt: request.withdrawnAt ?? null,
+                };
+            }),
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
  * Req 36: View open whole-schedule swap requests that the authenticated Normal Student is eligible to complete.
  *
  * A request is visible to the viewer only when:
@@ -435,20 +498,33 @@ swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, ne
             schedulesByStudentId.set(s.studentId.toString(), s);
         }
 
+        const [requesters, standardGroups] = await Promise.all([
+            User.find({ _id: { $in: requesterStudentIds }, role: "Normal Student" }),
+            loadStandardGroups(termId),
+        ]);
+        const requestersById = new Map(requesters.map((user) => [user._id.toString(), user]));
+
         const eligibleRequests = [];
 
         for (const request of candidateRequests) {
-            const requesterSchedule = schedulesByStudentId.get(request.studentId.toString());
+            const requester = requestersById.get(request.studentId.toString());
+            const savedSchedule = schedulesByStudentId.get(request.studentId.toString());
             // Condition 4: requester must have a processed schedule
+            const requesterSchedule =
+                requester && savedSchedule
+                    ? resolveSwapSchedule(requester, savedSchedule, standardGroups)
+                    : null;
             if (!requesterSchedule) {
                 continue;
             }
 
+            // They were moved into the viewer's group since: there is nothing to exchange.
+            if (requesterSchedule.studyGroup === currentStudyGroup) {
+                continue;
+            }
+
             // Condition 2: requester's schedule courses must exactly match viewer's course codes
-            const requesterCourses = normaliseCourseCodes(
-                registeredCourses(requesterSchedule).map((c) => c.courseCode),
-            );
-            if (!isExactCourseSetMatch(studentCourseCodes, requesterCourses)) {
+            if (!isExactCourseSetMatch(studentCourseCodes, requesterSchedule.courseCodes)) {
                 continue;
             }
 
@@ -458,31 +534,12 @@ swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, ne
                 continue;
             }
 
-            // Format requester's complete schedule without exposing private user fields
-            const meetings = (requesterSchedule.meetings ?? []).map((m) => ({
-                courseCode: m.courseCode,
-                courseName: m.courseName,
-                sessionType: m.sessionType,
-                groupNumber: m.groupNumber,
-                day: m.day,
-                startTime: m.startTime,
-                endTime: m.endTime,
-                location: m.location,
-                instructor: m.instructor ?? null,
-            }));
-
+            // The requester's complete schedule, without any private user field.
             eligibleRequests.push({
                 id: request._id,
-                currentGroup: request.fromGroup,
+                currentGroup: requesterSchedule.studyGroup,
                 desiredGroups,
-                schedule: {
-                    registeredCourses: requesterSchedule.registeredCourses.map((c) => ({
-                        courseCode: c.courseCode,
-                        courseName: c.courseName,
-                        creditHours: c.creditHours,
-                    })),
-                    meetings,
-                },
+                schedule: { meetings: requesterSchedule.meetings },
                 createdAt: request.createdAt,
             });
         }
@@ -602,11 +659,33 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
                 throw { status: 400, message: "Requester does not have a processed schedule for this term" };
             }
 
-            const viewerGroup = viewerSchedule.studyGroup;
-            const requesterGroup = requesterSchedule.studyGroup;
+            // Req 30: what each student would exchange is their assigned template. One that
+            // is not published in this term any more is not a processed schedule.
+            const standardGroups = await loadStandardGroups(termId, session);
+            const viewerCurrent = resolveSwapSchedule(freshViewer, viewerSchedule, standardGroups);
+            const requesterCurrent = resolveSwapSchedule(
+                requester,
+                requesterSchedule,
+                standardGroups,
+            );
+            if (!viewerCurrent) {
+                throw { status: 409, message: "Your schedule is not complete, so it cannot be swapped" };
+            }
+            if (!requesterCurrent) {
+                throw { status: 409, message: "The requester's schedule is no longer complete" };
+            }
+            // Exchanging a template for none would leave a student without a schedule.
+            if (!viewerCurrent.templateId !== !requesterCurrent.templateId) {
+                throw {
+                    status: 409,
+                    message: "Both students must be assigned to a standard schedule group",
+                };
+            }
 
-            if (!viewerGroup || !requesterGroup) {
-                throw { status: 400, message: "Both students must have an assigned study group" };
+            const viewerGroup = viewerCurrent.studyGroup;
+            const requesterGroup = requesterCurrent.studyGroup;
+            if (viewerGroup === requesterGroup) {
+                throw { status: 409, message: "You are already in the requester's group" };
             }
 
             // Condition 3: Viewer's current group must be in desiredGroups
@@ -619,13 +698,7 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
             }
 
             // Condition 4: Exact registered subject/course match
-            const viewerCourses = normaliseCourseCodes(
-                registeredCourses(viewerSchedule).map((c) => c.courseCode),
-            );
-            const requesterCourses = normaliseCourseCodes(
-                registeredCourses(requesterSchedule).map((c) => c.courseCode),
-            );
-            if (!isExactCourseSetMatch(viewerCourses, requesterCourses)) {
+            if (!isExactCourseSetMatch(viewerCurrent.courseCodes, requesterCurrent.courseCodes)) {
                 throw {
                     status: 400,
                     message: "Cannot swap schedules: registered courses do not match exactly",
@@ -640,6 +713,9 @@ swapRouter.post("/whole-schedule/requests/:requestId/complete", requireAuth, asy
                         status: "completed",
                         completedBy: freshViewer._id,
                         completedAt: new Date(),
+                        // What actually changed hands, for both students' history (Req 38).
+                        fromGroup: requesterGroup,
+                        completedFromGroup: viewerGroup,
                     },
                 },
                 { session, returnDocument: "after" },
@@ -786,8 +862,9 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
         }
 
         // Query only requests belonging to the authenticated student
+        // Req 38: submitted ones, and other students' requests this student completed.
         const requests = (await ScheduleSwapRequest.find({
-            studentId: viewer._id,
+            $or: [{ studentId: viewer._id }, { completedBy: viewer._id, status: "completed" }],
         })
             .sort({ createdAt: -1 })
             .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")) as unknown as Array<
@@ -838,14 +915,34 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
             }
 
             const scheduleDoc = term ? schedulesByTermId.get(term._id.toString()) : null;
+            const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
+            const completedByMe = !request.studentId.equals(viewer._id);
+            // Older swaps did not record the completer's group; one desired group says it.
+            const currentGroup = scheduleDoc?.studyGroup ?? null;
+            const completerGroup =
+                request.completedFromGroup ??
+                (desiredGroups.length === 1
+                    ? desiredGroups[0]!
+                    : // The requester is still in the group they swapped into.
+                      !completedByMe && currentGroup && desiredGroups.includes(currentGroup)
+                      ? currentGroup
+                      : null);
 
             return {
                 id: request._id,
                 status: displayStatus,
                 internalStatus: request.status,
-                originalGroup: request.fromGroup,
+                completedByMe,
+                originalGroup: completedByMe ? completerGroup : request.fromGroup,
+                /** The group the student ended up in, once completed. */
+                movedTo:
+                    request.status !== "completed"
+                        ? null
+                        : completedByMe
+                          ? request.fromGroup
+                          : completerGroup,
                 currentGroup: scheduleDoc?.studyGroup ?? request.fromGroup,
-                desiredGroups: Array.isArray(request.desiredGroups) ? request.desiredGroups : [],
+                desiredGroups: completedByMe ? [request.fromGroup] : desiredGroups,
                 courseCodes: request.courseCodes,
                 schedule: scheduleDoc
                     ? {
@@ -886,5 +983,142 @@ swapRouter.get("/whole-schedule/my-requests", requireAuth, async (req, res, next
         res.json({ requests: presented });
     } catch (error) {
         next(error);
+    }
+});
+
+/**
+ * Req 39: Withdraw an open whole-schedule swap request.
+ *
+ * Rules:
+ * 1. A student can only withdraw their own request.
+ * 2. Only requests with Open status can be withdrawn.
+ * 3. Completed requests cannot be withdrawn (409 Conflict).
+ * 4. Withdrawn requests cannot be withdrawn again (409 Conflict).
+ * 5. Expired requests cannot be withdrawn (409 Conflict).
+ * 6. Successfully withdrawn requests have their status updated to "withdrawn".
+ *
+ * Concurrency & Atomicity:
+ * - Uses a transaction and atomic findOneAndUpdate({ _id: requestId, status: "open", studentId: viewer._id })
+ * - Prevents race conditions with concurrent completion.
+ */
+swapRouter.post("/whole-schedule/requests/:requestId/withdraw", requireAuth, async (req, res, next) => {
+    const session = await mongoose.startSession();
+    try {
+        const viewer = req.user!;
+        if (viewer.role !== "Normal Student" || !viewer.student) {
+            res.status(403).json({
+                error: "Only normal students can withdraw a schedule swap request",
+            });
+            return;
+        }
+
+        const requestId = req.params.requestId;
+        if (typeof requestId !== "string" || !mongoose.Types.ObjectId.isValid(requestId)) {
+            res.status(400).json({ error: "Invalid swap request ID" });
+            return;
+        }
+
+        let withdrawnResult: unknown = null;
+
+        await session.withTransaction(async () => {
+            // Check request existence
+            const existing = await ScheduleSwapRequest.findById(requestId).session(session);
+            if (!existing) {
+                throw { status: 404, message: "Swap request not found" };
+            }
+
+            // Rule 1: A student can only withdraw their own request
+            if (existing.studentId.toString() !== viewer._id.toString()) {
+                throw { status: 403, message: "You can only withdraw your own swap request" };
+            }
+
+            // Rule 3: Completed requests cannot be withdrawn
+            if (existing.status === "completed") {
+                throw { status: 409, message: "A completed swap request cannot be withdrawn" };
+            }
+
+            // Rule 4: Withdrawn requests cannot be withdrawn again
+            if (existing.status === "withdrawn") {
+                throw { status: 409, message: "This swap request has already been withdrawn" };
+            }
+
+            // Rule 5: Expired requests cannot be withdrawn
+            const term = await AcademicTerm.findById(existing.termId).session(session);
+            const deadlinePassed = Boolean(term?.swapDeadline && !isBeforeDeadline(term.swapDeadline));
+            if (existing.status === "expired" || (existing.status === "open" && deadlinePassed)) {
+                // If deadline passed while status was open, update status to expired inside transaction
+                if (existing.status === "open") {
+                    existing.status = "expired";
+                    await existing.save({ session });
+                }
+                throw { status: 409, message: "An expired swap request cannot be withdrawn" };
+            }
+
+            // Rule 2: Only requests with open status can be withdrawn
+            if (existing.status !== "open") {
+                throw { status: 409, message: `A ${existing.status} swap request cannot be withdrawn` };
+            }
+
+            // Atomic conditional update to prevent concurrent completion from winning at the same time
+            const withdrawnRequest = await ScheduleSwapRequest.findOneAndUpdate(
+                { _id: existing._id, status: "open", studentId: viewer._id },
+                {
+                    $set: {
+                        status: "withdrawn",
+                        withdrawnAt: new Date(),
+                    },
+                },
+                { session, returnDocument: "after" },
+            );
+
+            if (!withdrawnRequest) {
+                throw {
+                    status: 409,
+                    message: "Swap request could not be withdrawn because its status changed concurrently",
+                };
+            }
+
+            // Update viewer student workflow if no other open swap request exists
+            const remainingSwaps = await ScheduleSwapRequest.countDocuments({
+                _id: { $ne: withdrawnRequest._id },
+                studentId: viewer._id,
+                status: "open",
+            }).session(session);
+
+            if (remainingSwaps === 0) {
+                const studentUser = await User.findById(viewer._id).session(session);
+                if (studentUser?.student) {
+                    studentUser.student.workflow.status = "Swap Withdrawn";
+                    studentUser.student.workflow.updatedAt = new Date();
+                    studentUser.student.workflow.pendingRequestTypes = (
+                        studentUser.student.workflow.pendingRequestTypes ?? []
+                    ).filter((type) => type !== "Whole-schedule Swap");
+                    await studentUser.save({ session });
+                }
+            }
+
+            withdrawnResult = {
+                message: "Swap request successfully withdrawn",
+                request: {
+                    id: withdrawnRequest._id,
+                    status: "Withdrawn",
+                    internalStatus: withdrawnRequest.status,
+                    fromGroup: withdrawnRequest.fromGroup,
+                    desiredGroups: withdrawnRequest.desiredGroups,
+                    withdrawnAt: withdrawnRequest.withdrawnAt,
+                },
+            };
+        });
+
+        res.status(200).json(withdrawnResult);
+    } catch (error: unknown) {
+        if (typeof error === "object" && error !== null && "status" in error && "message" in error) {
+            const err = error as { status: number; message: string };
+            res.status(err.status).json({ error: err.message });
+            return;
+        }
+        next(error);
+    } finally {
+        await session.endSession();
     }
 });

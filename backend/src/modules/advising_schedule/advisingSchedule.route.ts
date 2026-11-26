@@ -40,6 +40,7 @@ import {
 import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllowance.js";
 import { bachelorRouter } from "./bachelor.route.js";
 import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
+import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 export const advisingScheduleRouter = Router();
 
 // Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
@@ -124,8 +125,9 @@ export function isEligibleAdditionalCourse(
         return false;
     }
 
+    const offeringMajor = student.major === "CS" ? "MET" : student.major;
     const groupEligible = offering.eligibleGroups.some(
-        ([major, semester]) => major === student.major && semester === student.currentSemester,
+        ([major, semester]) => major === offeringMajor && semester === student.currentSemester,
     );
 
     return groupEligible && course.prerequisites.every((code) => completedCourseCodes.has(code));
@@ -1852,16 +1854,6 @@ export async function releaseAdvisingScheduleForReview(
                 requestedTermId.toString(),
                 dbSession,
             );
-            if (
-                actor.role === "Advisor" &&
-                !student.student?.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only release schedules for students assigned to you",
-                    403,
-                );
-            }
-
             const issues = await getDraftValidationIssues(student, schedule, term, dbSession);
             if (issues.some((issue) => issue.severity === "blocking")) {
                 throw new AdvisingSlotError(
@@ -1955,16 +1947,6 @@ export async function processAdvisingSchedule(
                 throw new AdvisingSlotError("Advising student not found", 404);
             }
             const studentProfile = student.student;
-
-            if (
-                staffRole === "Advisor" &&
-                !studentProfile.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only process schedules for students assigned to you",
-                    403,
-                );
-            }
 
             const term = await AcademicTerm.findById(termId).session(dbSession);
             if (!term) throw new AdvisingSlotError("Academic term not found", 404);
@@ -2148,16 +2130,6 @@ export async function reopenAdvisingSchedule(
                 throw new AdvisingSlotError("Advising student not found", 404);
             }
 
-            if (
-                staffRole === "Advisor" &&
-                !student.student.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only reopen schedules for students assigned to you",
-                    403,
-                );
-            }
-
             const term = await AcademicTerm.findById(termId).session(dbSession);
             if (!term) throw new AdvisingSlotError("Academic term not found", 404);
             if (!term.isActive) {
@@ -2296,6 +2268,9 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 return void res
                     .status(404)
                     .json({ error: "No published offering exists for this course and term" });
+            const instructor = await User.findById(offering.assignedInstructors?.[0])
+                .select("fullName")
+                .lean();
             res.json({
                 course: {
                     _id: course._id,
@@ -2306,6 +2281,7 @@ advisingScheduleRouter.get<{ studentId: string }>(
                 },
                 offering: {
                     _id: offering._id,
+                    instructor: instructor?.fullName ?? null,
                     slots: getAllOfferingSessions(offering).map((slot) => ({
                         ...slot,
                         remainingCapacity: slot.maxCapacity - slot.assignedCount,

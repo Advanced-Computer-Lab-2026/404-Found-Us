@@ -1,7 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
-import { notify, notifyCoordinators } from "../notifications/notify.js";
+import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 import { User, type UserDocument } from "../users/User.js";
 import {
     GraduationPlan,
@@ -63,6 +63,31 @@ function withEveryRemainingCourse(context: PlanningContext, placements: Placemen
 
 function savedPlacements(plan: GraduationPlanDocument): Placements {
     return new Map(plan.placements.map((item) => [item.courseCode, item.termKey]));
+}
+
+/**
+ * A draft's placements against today's terms (every failed course unassigned
+ * when there is no draft). Courses in a term that has since passed go back to
+ * unassigned, with a note saying so.
+ */
+function draftPlacements(
+    context: PlanningContext,
+    saved: GraduationPlanDocument | null,
+): { placements: Placements; notes: string[] } {
+    const currentKeys = context.input.terms.map((term) => term.key);
+    const notes = [...context.notes];
+    if (!saved) return { placements: withEveryRemainingCourse(context, new Map()), notes };
+
+    const placements = withEveryRemainingCourse(context, savedPlacements(saved));
+    if (saved.termKeys.join("|") !== currentKeys.join("|")) {
+        notes.push(
+            "This draft was made for earlier terms. Courses in terms that have passed are now unassigned.",
+        );
+        for (const [code, key] of placements) {
+            if (key !== null && !currentKeys.includes(key)) placements.set(code, null);
+        }
+    }
+    return { placements, notes };
 }
 
 function presentStudent(context: PlanningContext) {
@@ -441,6 +466,18 @@ function decide(outcome: PlanReviewOutcome) {
                 { _id: decided.studentId },
                 { $pull: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
             );
+            // The Advisor who made the plan hears the decision too, with the note,
+            // since a rejected plan comes back to them as a draft to correct.
+            await notify(decided.advisorId, {
+                type: "REQUEST",
+                title: outcome === "accepted" ? "Graduation plan accepted" : "Graduation plan returned",
+                body:
+                    outcome === "accepted"
+                        ? `The graduation plan of ${await studentLabel(decided.studentId)} was accepted. Note: ${note}`
+                        : `The graduation plan of ${await studentLabel(decided.studentId)} was returned to you as a draft. Note: ${note}`,
+                link: { kind: "graduation-plan", id: decided._id.toString() },
+                event: `graduation-plan-decision-advisor:${decided._id.toString()}:${review.reviewedAt.getTime()}`,
+            });
 
             // Req 117: the student hears the decision. A rejection only says the
             // plan went back to the Advisor: the plan itself stays private until
@@ -557,6 +594,56 @@ graduationPlanRouter.get("/students", requireAuth, async (req, res, next) => {
 });
 
 /**
+ * GET /api/graduation-plans/progress
+ *
+ * What is left on each plan the Advisor still edits (no plan yet, or a
+ * draft), worked out exactly as the plan page does. Separate from the list
+ * because each one takes the full planning data, so the list can show first.
+ * A plan that cannot be worked out is left out.
+ */
+graduationPlanRouter.get("/progress", requireAuth, async (req, res, next) => {
+    try {
+        if (rejectUnlessAdvisor(req, res)) return;
+        const advisorId = req.user!._id;
+
+        const students = await User.find({
+            role: "Advising Student",
+            "student.assignedAdvisorId": advisorId,
+            "student.currentSemester": GRADUATION_PLAN_SEMESTER,
+        });
+        const plans = await GraduationPlan.find({
+            advisorId,
+            studentId: { $in: students.map((student) => student._id) },
+        });
+        const planByStudent = new Map(plans.map((plan) => [plan.studentId.toString(), plan]));
+
+        const results = await Promise.all(
+            students.map(async (student) => {
+                const plan = planByStudent.get(student._id.toString()) ?? null;
+                if (plan && plan.status !== "draft") return null;
+                const studentId = student.student!.studentId;
+                try {
+                    const context = await loadPlanningContext(studentId, advisorId);
+                    const { placements, notes } = draftPlacements(context, plan);
+                    const evaluated = await evaluateWithExitExam(context, placements, notes, req);
+                    return {
+                        studentId,
+                        toPlace: evaluated.unassigned.length,
+                        problems: evaluated.violations.length,
+                        complete: evaluated.complete,
+                    };
+                } catch {
+                    return null;
+                }
+            }),
+        );
+        res.json(results.filter((result) => result !== null));
+    } catch (error) {
+        next(error);
+    }
+});
+
+/**
  * GET /api/graduation-plans/students/:studentId
  *
  * The advisor's own plan for this student. A submitted plan is shown exactly
@@ -581,22 +668,7 @@ graduationPlanRouter.get("/students/:studentId", requireAuth, async (req, res, n
             return;
         }
 
-        const currentKeys = context.input.terms.map((term) => term.key);
-        const notes = [...context.notes];
-        let placements: Placements;
-        if (saved) {
-            placements = withEveryRemainingCourse(context, savedPlacements(saved));
-            if (saved.termKeys.join("|") !== currentKeys.join("|")) {
-                notes.push(
-                    "This draft was made for earlier terms. Courses in terms that have passed are now unassigned.",
-                );
-                for (const [code, key] of placements) {
-                    if (key !== null && !currentKeys.includes(key)) placements.set(code, null);
-                }
-            }
-        } else {
-            placements = withEveryRemainingCourse(context, new Map());
-        }
+        const { placements, notes } = draftPlacements(context, saved);
 
         res.json({
             student: presentStudent(context),
@@ -793,7 +865,6 @@ graduationPlanRouter.post("/students/:studentId/submit", requireAuth, async (req
             { _id: context.student._id },
             { $addToSet: { "student.workflow.pendingRequestTypes": PENDING_REQUEST_TYPE } },
         );
-
         // Req 120: every Coordinator hears that a plan is waiting for a decision.
         await notifyCoordinators({
             type: "REQUEST",
