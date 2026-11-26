@@ -43,7 +43,6 @@ const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "core", label: "Core" },
     { value: "elective", label: "Elective" },
     { value: "huma", label: "Humanities (Huma)" },
-    { value: "project", label: "Project" },
 ];
 
 const OFFERING_SEASONS: { value: OfferingSeason; label: string }[] = [

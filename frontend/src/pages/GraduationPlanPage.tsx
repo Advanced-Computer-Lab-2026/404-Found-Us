@@ -46,6 +46,7 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { statusColor } from "../utils/status.ts";
+import { termLabel } from "../utils/format.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { requestExitExam, withdrawExitExamRequest } from "../api/exitExams.ts";
 import { ApiError } from "../api/client.ts";
@@ -173,7 +174,7 @@ function MoveMenu({
                             disabled={term.key === currentTerm || !offered}
                             onClick={() => onMove(term.key)}
                         >
-                            {term.key}
+                            {termLabel(term.season, term.academicYear)}
                             {!offered && (
                                 <Text span fz="xs" c="dimmed">
                                     {" "}
@@ -258,10 +259,6 @@ function CourseLine({
                     {course.prerequisiteFor?.length
                         ? ` · needed before ${course.prerequisiteFor.join(", ")}`
                         : ""}
-                    {/* A regular course freed so it can follow a failed one (no dead end). */}
-                    {course.regularSemester
-                        ? ` · semester ${course.regularSemester} course, after ${course.waitsFor?.join(", ")}`
-                        : ""}
                 </Text>
                 {reason && (
                     <Text fz="xs" c="orange.8" mt={2}>
@@ -334,7 +331,7 @@ function TermColumn({
                         <CreditLoad term={term} />
                     </Group>
                     <Text fz="xs" c="dimmed">
-                        {term.academicYear}
+                        {termLabel(term.season, term.academicYear)}
                         {term.offeringsSource === "catalogue" && " · catalogue season"}
                     </Text>
                 </Box>
@@ -554,7 +551,7 @@ function TermStep({
                             <CreditLoad term={term} />
                         </Group>
                         <Text fz="xs" c="dimmed">
-                            {term.academicYear}
+                            {termLabel(term.season, term.academicYear)}
                             {term.offeringsSource === "catalogue" && " · catalogue season"}
                         </Text>
                     </Box>
@@ -1427,7 +1424,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             aria-label="Plan the terms in order"
                         >
                             {plan.terms.map((term, index) => {
-                                const placed = term.courses.filter((course) => !course.fixed).length;
                                 return (
                                     <Stepper.Step
                                         key={term.key}
@@ -1441,11 +1437,6 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                                   : termTitle(term)
                                         }
                                         aria-label={termTitle(term)}
-                                        description={
-                                            phone
-                                                ? undefined
-                                                : `${placed} placed · ${term.totalCredits}/${term.creditLimit} credit hrs`
-                                        }
                                         color={term.totalCredits > term.creditLimit ? "red" : undefined}
                                     />
                                 );
