@@ -1,3 +1,18 @@
+import mongoose from "mongoose";
+
+/**
+ * Req 60: the bachelor project is a marker on the schedule, not a course or offering.
+ * Used when no "project" course exists; it has no offering, slots or prerequisites.
+ */
+export const DUMMY_BACHELOR_PROJECT = {
+    course: new mongoose.Types.ObjectId("0000000000000000000000ba"),
+    courseCode: "BACH",
+    courseName: "Bachelor Project",
+    creditHours: 0,
+};
+export const isDummyBachelorProject = (courseId: unknown) =>
+    String(courseId) === String(DUMMY_BACHELOR_PROJECT.course);
+
 export interface BachelorCourse {
     courseCode: string;
     courseName: string;
