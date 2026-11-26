@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 import { useNavigate } from "react-router";
 
-import { Select, Stack, SegmentedControl, Box } from "@mantine/core";
+import { Box, Select, Stack, Tabs, Text } from "@mantine/core";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 
@@ -16,11 +16,10 @@ import {
 } from "../api/advisors.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { CopyableEmail } from "../components/ui/CopyableEmail.tsx";
 import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
-import { WorkflowStatus } from "../components/ui/WorkflowStatus.tsx";
-import { formatRelative } from "../utils/format.ts";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { listAdvisingScheduleStudents } from "../api/advisingSchedules.ts";
 
@@ -45,6 +44,15 @@ const PENDING_REQUEST_TYPES = [
     { value: "Exit Exam", label: "Exit Exam" },
 ];
 
+/** The reasons the backend calculates (Req 59), for the Advising reason filter. */
+const ADVISING_REASONS = [
+    "Probation",
+    "More than two failed courses in a season",
+    "Unattended courses",
+    "Undeclared major",
+    "Transfer student",
+];
+
 const DEFAULT_FILTERS = {
     search: "",
     advisor: "",
@@ -52,18 +60,27 @@ const DEFAULT_FILTERS = {
     reason: "",
     status: "",
     pending: "",
-    scope: "all",
+    // An advisor works mostly with their own students, so the list opens on them.
+    scope: "mine",
 };
 
 export function AdvisingStudentsPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
     const myId = user?.id;
-    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
-        useFilterParams(DEFAULT_FILTERS, ["search", "scope"]);
+    const { filters, applied, appliedKey, setFilters, filterCount } = useFilterParams(
+        DEFAULT_FILTERS,
+        ["search", "scope"],
+    );
+    // The tab is a view, not a filter: it neither shows "Clear" nor is reset by it.
+    const active = filterCount > 0 || filters.search.trim() !== "";
+    const clear = () =>
+        setFilters({ search: "", advisor: "", major: "", reason: "", status: "", pending: "" });
 
-    // My students / all students is applied here, so it does not ask the server again.
-    const serverFilters = { ...applied, scope: "" };
+    // Scope and reason are applied here, on what each row shows: the reasons in
+    // the table are calculated, so matching them in the browser keeps the filter
+    // and the table in agreement.
+    const serverFilters = { ...applied, scope: "", reason: "" };
     const { data, error, reload } = useLoad(
         () =>
             getAdvisingStudents({
@@ -71,7 +88,8 @@ export function AdvisingStudentsPage() {
                 advisor: applied.advisor || undefined,
                 major:
                     applied.major === "CS" || applied.major === "DMET" ? applied.major : undefined,
-                advisingReason: applied.reason || undefined,
+                // Req 52: the schedule's own status (Draft, Ready for Student Review,
+                // Processed), not the workflow status of Req 6.
                 scheduleStatus: applied.status || undefined,
                 pendingRequestType: applied.pending || undefined,
             }),
@@ -95,16 +113,30 @@ export function AdvisingStudentsPage() {
             .catch(() => setAdvisors([]));
     }, []);
 
-    const students = data ?? [];
-    const mine = students.filter((student) => myId && advisorIdOf(student) === myId);
-    const shown = filters.scope === "mine" ? mine : students;
+    const students = (data ?? []).filter(
+        (student) => !applied.reason || student.advisingReasons?.includes(applied.reason),
+    );
+    const isMine = (student: AdvisingStudent) => Boolean(myId) && advisorIdOf(student) === myId;
+    const mine = students.filter(isMine);
+    const showingMine = filters.scope === "mine";
+    const shown = showingMine ? mine : students;
 
     return (
-        <Stack gap={24}>
+        <Stack gap={20}>
             <AppHeader
                 title="Advising students"
                 subtitle="Open a student's details, or go straight to their schedule"
             />
+
+            <Tabs
+                value={filters.scope}
+                onChange={(scope) => setFilters({ scope: scope ?? "mine" })}
+            >
+                <Tabs.List>
+                    <Tabs.Tab value="mine">My students{data ? ` (${mine.length})` : ""}</Tabs.Tab>
+                    <Tabs.Tab value="all">All students{data ? ` (${students.length})` : ""}</Tabs.Tab>
+                </Tabs.List>
+            </Tabs>
 
             <FilterBar
                 search={filters.search}
@@ -113,18 +145,6 @@ export function AdvisingStudentsPage() {
                 filterCount={filterCount}
                 active={active}
                 onClear={clear}
-                summary={
-                    <SegmentedControl
-                        size="xs"
-                        aria-label="Which students"
-                        value={filters.scope}
-                        onChange={(scope) => setFilters({ scope })}
-                        data={[
-                            { value: "mine", label: `My students (${mine.length})` },
-                            { value: "all", label: `All students (${students.length})` },
-                        ]}
-                    />
-                }
             >
                 <Select
                     label="Advisor"
@@ -152,7 +172,7 @@ export function AdvisingStudentsPage() {
                 <Select
                     label="Advising reason"
                     placeholder="All reasons"
-                    data={["Probation", "Unattended courses", "Failed courses", "Transfer"]}
+                    data={ADVISING_REASONS}
                     value={filters.reason || null}
                     onChange={(reason) => setFilters({ reason })}
                     clearable
@@ -183,7 +203,7 @@ export function AdvisingStudentsPage() {
                 noun="student"
                 pageSize={10}
                 resetKey={appliedKey}
-                minWidth={1120}
+                minWidth={showingMine ? 860 : 1000}
                 onRowClick={(student) =>
                     navigate(`/advising-students/${encodeURIComponent(student.studentId)}`)
                 }
@@ -200,50 +220,63 @@ export function AdvisingStudentsPage() {
                     {
                         key: "student",
                         header: "Student",
+                        align: "left",
+                        render: (student) => <PersonCell name={student.fullName} />,
+                    },
+                    {
+                        key: "email",
+                        header: "GUC email",
+                        align: "left",
+                        nowrap: true,
                         render: (student) => (
-                            <PersonCell name={student.fullName} detail={student.email} />
+                            <CopyableEmail
+                                email={student.email}
+                                label={`Copy ${student.fullName}'s email`}
+                            />
                         ),
                     },
                     {
                         key: "id",
                         header: "ID",
+                        align: "left",
                         nowrap: true,
                         render: (student) => student.studentId,
                     },
                     {
                         key: "major",
-                        header: "Major · Semester",
-                        nowrap: true,
-                        render: (student) =>
-                            `${student.major ?? "—"} · Sem ${student.currentSemester ?? "—"}`,
-                    },
-                    {
-                        key: "reason",
-                        header: "Advising reason",
-                        render: (student) => student.advisingReasons?.join(", ") || "—",
-                    },
-                    {
-                        key: "advisor",
-                        header: "Advisor",
-                        render: (student) => student.assignedAdvisor?.fullName ?? "Unassigned",
-                    },
-                    {
-                        key: "status",
-                        header: "Workflow status",
+                        header: "Major",
                         align: "left",
-                        render: (student) => (
-                            <WorkflowStatus
-                                status={student.workflowStatus}
-                                blockingStep={student.blockingStep}
-                            />
-                        ),
+                        render: (student) => student.major ?? "—",
                     },
                     {
-                        key: "updated",
-                        header: "Updated",
-                        nowrap: true,
-                        render: (student) => formatRelative(student.lastUpdated),
+                        key: "semester",
+                        header: "Semester",
+                        align: "left",
+                        render: (student) => student.currentSemester ?? "—",
                     },
+                    // On "My students" every row would say "You", so the column is left out.
+                    ...(showingMine
+                        ? []
+                        : [
+                              {
+                                  key: "advisor",
+                                  header: "Advisor",
+                                  align: "left" as const,
+                                  nowrap: true,
+                                  render: (student: AdvisingStudent) =>
+                                      isMine(student) ? (
+                                          <Text fz="sm" fw={600}>
+                                              You
+                                          </Text>
+                                      ) : (
+                                          (student.assignedAdvisor?.fullName ?? (
+                                              <Text fz="sm" c="dimmed">
+                                                  Unassigned
+                                              </Text>
+                                          ))
+                                      ),
+                              },
+                          ]),
                     {
                         key: "schedule",
                         header: "Schedule",
@@ -253,6 +286,7 @@ export function AdvisingStudentsPage() {
                                 <Box onClick={(event) => event.stopPropagation()}>
                                     <AdvisingScheduleAction
                                         inList
+                                        quiet
                                         studentId={student.studentId}
                                         known={{
                                             termId: schedules.term.id,

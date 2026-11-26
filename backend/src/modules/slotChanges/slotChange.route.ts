@@ -450,9 +450,11 @@ slotChangeRouter.get("/", requireAuth, async (req, res, next) => {
         }
         if (status) requestFilter.status = status;
 
-        const courseCode = readString(req.query.courseCode);
+        // Req 45: one course, whatever its spacing or case: "csen301" finds "CSEN 301".
+        const courseCode = readString(req.query.courseCode).replace(/\s+/g, "");
         if (courseCode) {
-            requestFilter.courseCode = new RegExp(`^${escapeRegex(courseCode)}$`, "i");
+            const spaced = [...courseCode].map(escapeRegex).join("\\s*");
+            requestFilter.courseCode = new RegExp(`^${spaced}$`, "i");
         }
         if (from || to) {
             requestFilter.createdAt = {

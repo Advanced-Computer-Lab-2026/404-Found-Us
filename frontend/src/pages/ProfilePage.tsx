@@ -1,18 +1,16 @@
 import type { ReactNode } from "react";
 import {
-    ActionIcon,
     Avatar,
     Badge,
-    CopyButton,
     Divider,
     Group,
     Paper,
     SimpleGrid,
     Stack,
     Text,
-    Tooltip,
 } from "@mantine/core";
-import { IconCheck, IconCopy, IconId, IconMail, IconSchool } from "@tabler/icons-react";
+import { IconId, IconMail, IconSchool } from "@tabler/icons-react";
+import { CopyableEmail } from "../components/ui/CopyableEmail.tsx";
 import { DailyBoostCard } from "../components/DailyBoostCard.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
@@ -24,40 +22,6 @@ const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
     DMET: "Digital Media Engineering & Technology",
 };
-
-/** An email with a button that copies it; `strong` matches the bold values beside it. */
-function CopyableEmail({
-    email,
-    label,
-    strong = false,
-}: {
-    email: string;
-    label: string;
-    strong?: boolean;
-}) {
-    return (
-        <Group gap={6} wrap="nowrap" miw={0}>
-            <Text
-                fz={strong ? "md" : "sm"}
-                fw={strong ? 700 : undefined}
-                c={strong ? undefined : "dimmed"}
-                lh={strong ? 1.4 : undefined}
-                truncate
-            >
-                {email}
-            </Text>
-            <CopyButton value={email}>
-                {({ copied, copy }) => (
-                    <Tooltip label={copied ? "Copied" : "Copy email"}>
-                        <ActionIcon aria-label={label} variant="subtle" size="sm" onClick={copy}>
-                            {copied ? <IconCheck size={15} /> : <IconCopy size={15} />}
-                        </ActionIcon>
-                    </Tooltip>
-                )}
-            </CopyButton>
-        </Group>
-    );
-}
 
 /** A value in the advising card: smaller than the figures above, since it is text. */
 function TextValue({ children }: { children: ReactNode }) {

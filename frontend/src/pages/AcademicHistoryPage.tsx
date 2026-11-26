@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useParams, useSearchParams } from "react-router";
+import { useLocation, useParams, useSearchParams } from "react-router";
 import { Alert, Avatar, Badge, Box, Group, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
 import { IconAlertCircle, IconBooks, IconCircleCheck } from "@tabler/icons-react";
 
@@ -35,23 +35,34 @@ function isRecordTab(value: string | null): value is RecordTab {
 /**
  * Req 54, 55 and 56 on one page: a short summary of the student, then one row
  * of tabs (the transcript, then completed, current, remaining and failed
- * courses). The tab is kept in the URL (?tab=completed); the transcript, the
- * default, needs none, and the old /transcript links land on it.
+ * courses). The tab is kept in the URL (?tab=completed); the first tab needs
+ * none. Opened from a student's details page, which has its own Transcript tab,
+ * it shows only the courses.
  */
 export function AcademicHistoryPage() {
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
     const [params, setParams] = useSearchParams();
     const { user } = useAuth();
 
+    // Opened from a student's details page, whose own Transcript tab shows it:
+    // here only the courses. A student's own record keeps the transcript.
+    const { pathname } = useLocation();
+    const withTranscript = !pathname.startsWith("/advising-students/");
+    const shownTabs: readonly RecordTab[] = withTranscript
+        ? RECORD_TABS
+        : RECORD_TABS.filter((value) => value !== "transcript");
+    const firstTab: RecordTab = withTranscript ? "transcript" : "completed";
+
     const requested = params.get("tab");
-    const tab: RecordTab = isRecordTab(requested) ? requested : "transcript";
+    const tab: RecordTab =
+        isRecordTab(requested) && shownTabs.includes(requested) ? requested : firstTab;
 
     function selectTab(value: string | null) {
         if (!isRecordTab(value)) return;
         setParams(
             (current) => {
                 const next = new URLSearchParams(current);
-                if (value === "transcript") next.delete("tab");
+                if (value === firstTab) next.delete("tab");
                 else next.set("tab", value);
                 return next;
             },
@@ -139,15 +150,17 @@ export function AcademicHistoryPage() {
 
                     <Tabs value={tab} onChange={selectTab} color="brand" keepMounted={false}>
                         <Tabs.List mb={16}>
-                            {RECORD_TABS.map((value) => (
+                            {shownTabs.map((value) => (
                                 <Tabs.Tab key={value} value={value}>
                                     {TAB_LABELS[value]}
                                 </Tabs.Tab>
                             ))}
                         </Tabs.List>
-                        <Tabs.Panel value="transcript">
-                            <TranscriptContent studentId={resolvedStudentId} />
-                        </Tabs.Panel>
+                        {withTranscript && (
+                            <Tabs.Panel value="transcript">
+                                <TranscriptContent studentId={resolvedStudentId} />
+                            </Tabs.Panel>
+                        )}
                         {RECORD_TABS.filter((value) => value !== "transcript").map((value) => (
                             <Tabs.Panel key={value} value={value}>
                                 <CoursePanel history={history} group={value as CourseGroup} />

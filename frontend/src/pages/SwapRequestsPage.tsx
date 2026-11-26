@@ -15,7 +15,8 @@ const DEFAULT_FILTERS = { search: "" };
 export function SwapRequestsPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    const allowed = user?.role === "Advisor" || user?.role === "Coordinator";
+    // Req 122: the Coordinator's; Advisors have no part in normal-student swaps.
+    const allowed = user?.role === "Coordinator";
     const { filters, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
     const { data, error, reload } = useLoad(getSwapRequests, "", { enabled: allowed });
     const visible = data?.requests.filter((request) =>
@@ -25,7 +26,7 @@ export function SwapRequestsPage() {
     );
 
     if (!allowed) {
-        return <NoAccess text="Only advisors and coordinators can review swap requests." />;
+        return <NoAccess text="Only coordinators can view swap requests." />;
     }
 
     return (

@@ -21,12 +21,15 @@ export function AdvisingScheduleAction({
     studentId,
     known,
     inList = false,
+    quiet = false,
 }: {
     studentId: string;
     /** What a list already loaded; without it the button asks for itself. */
     known?: Pick<ActionState, "termId" | "schedule">;
     /** A smaller, lighter button for a table row. */
     inList?: boolean;
+    /** With inList: an outlined button of fixed width, so a column of them lines up and stays calm. */
+    quiet?: boolean;
 }) {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -129,8 +132,9 @@ export function AdvisingScheduleAction({
     return (
         <Stack gap={8} align={inList ? "center" : "flex-end"} maw="100%">
             <Button
-                variant={inList ? "light" : "filled"}
+                variant={inList ? (quiet ? "default" : "light") : "filled"}
                 size={inList ? "xs" : "sm"}
+                w={inList && quiet ? 124 : undefined}
                 leftSection={inList ? undefined : <IconCalendarEvent size={18} />}
                 loading={loading || creating}
                 disabled={!ready}

@@ -5,6 +5,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { SlotChangeDecisionPanel } from "../components/SlotChangeDecisionPanel.tsx";
 import { HistoryTimetable } from "../components/schedule/HistoryTimetable.tsx";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
+import { listCourses } from "../api/courses.ts";
 import { getStudentSchedule, type ScheduleMeeting } from "../api/schedules.ts";
 import {
     formatSlot,
@@ -281,6 +282,14 @@ export function SlotChangeReviewPage() {
         { enabled: allowed },
     );
     const [advisors, setAdvisors] = useState<Advisor[]>([]);
+    // Req 45: the course filter offers the catalogue's codes, so nobody has to guess the format.
+    const { data: courses } = useLoad(() => listCourses(), "", { enabled: allowed });
+    const courseOptions = (courses ?? [])
+        .map((course) => ({
+            value: course.courseCode,
+            label: `${course.courseCode} · ${course.courseName}`,
+        }))
+        .sort((a, b) => a.value.localeCompare(b.value));
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -335,11 +344,15 @@ export function SlotChangeReviewPage() {
                         clearable
                     />
                 )}
-                <TextInput
+                <Select
                     label="Course"
-                    placeholder="e.g. CSEN 301"
-                    value={filters.courseCode}
-                    onChange={(event) => setFilters({ courseCode: event.currentTarget.value })}
+                    placeholder="All courses"
+                    data={courseOptions}
+                    value={filters.courseCode || null}
+                    onChange={(courseCode) => setFilters({ courseCode })}
+                    searchable
+                    clearable
+                    nothingFoundMessage="No course matches"
                 />
                 <TextInput
                     label="Submitted from"
