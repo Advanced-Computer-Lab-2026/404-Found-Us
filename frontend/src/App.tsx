@@ -52,15 +52,10 @@ const AdvisingHistoryListPage = lazy(() =>
         default: module.AdvisingHistoryListPage,
     })),
 );
-// The transcript is now the Transcript tab of the Academic record page; old links land there.
+// A student's transcript is the Transcript tab of their details page; old links land there.
 function StudentTranscriptRedirect() {
     const { studentId = "" } = useParams<{ studentId: string }>();
-    return (
-        <Navigate
-            to={`/advising-students/${encodeURIComponent(studentId)}/academic-history?tab=transcript`}
-            replace
-        />
-    );
+    return <Navigate to={`/advising-students/${encodeURIComponent(studentId)}?tab=transcript`} replace />;
 }
 const GraduationPlanPage = lazy(() =>
     import("./pages/GraduationPlanPage.tsx").then((module) => ({

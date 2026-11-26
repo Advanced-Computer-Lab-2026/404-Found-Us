@@ -84,7 +84,7 @@ const roleGroups = (role?: string): NavGroup[] => {
         return [
             { label: "Student work", items: [item("Advising students", "/advising-students", IconUsers), item("Schedules", "/schedule", IconCalendar), item("Slot changes", "/slot-change-review", IconArrowsLeftRight)] },
             { label: "Completion", items: [item("Graduation plans", "/graduation-plans", IconCertificate), item("Exit exams", "/exit-exam-requests", IconBook), item("Activity history", "/advising-history", IconList)] },
-            { label: "Updates", items: [item("Swap requests", "/swap-requests", IconArrowsLeftRight), item("Notifications", "/notifications", IconBell)] },
+            { label: "Updates", items: [item("Notifications", "/notifications", IconBell)] },
         ];
     }
     if (role === "Advising Student") {

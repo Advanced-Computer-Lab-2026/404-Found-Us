@@ -110,7 +110,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     // Req 108-109: the advisor's exit-exam requests and their decisions
     { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },

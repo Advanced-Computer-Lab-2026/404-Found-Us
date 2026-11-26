@@ -31,9 +31,7 @@ function layoutHeader(path: string): { title: string; subtitle: string } | undef
     if (/^\/course-offerings\/[^/]+$/.test(path)) {
         return { title: "Course offering", subtitle: "View and manage offering details" };
     }
-    if (/^\/(?:advising-)?students\/[^/]+$/.test(path)) {
-        return { title: "Student details", subtitle: "View student academic information" };
-    }
+    // Student details set their own title: the student's name.
     if (/^\/advising-students\/[^/]+\/draft-schedule$/.test(path)) {
         return { title: "Advising draft builder", subtitle: "Build a student's draft schedule" };
     }
