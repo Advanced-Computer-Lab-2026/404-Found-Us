@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
 import { Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { AppHeader } from "../components/AppHeader.tsx";
 import { StudentDetailsView } from "../components/StudentDetailsView.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
@@ -61,20 +62,30 @@ export function StudentDetailsPage() {
         }
     }
 
+    // The student's name is the title once it is known.
+    const header = <AppHeader title={student?.fullName ?? "Student details"} />;
+
     if (loading) {
         return (
-            <LoadingState />
+            <>
+                {header}
+                <LoadingState />
+            </>
         );
     }
 
     if (error || !student) {
         return (
-            <ErrorState message={error || "Student not found"} />
+            <>
+                {header}
+                <ErrorState message={error || "Student not found"} />
+            </>
         );
     }
 
     return (
         <>
+            {header}
             <StudentDetailsView
                 student={student}
                 onToggleStatus={() => void handleToggleStatus()}
