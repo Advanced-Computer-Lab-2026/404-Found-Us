@@ -11,6 +11,7 @@ import { validateBachelorCourses } from "../advising_schedule/bachelorRules.js";
 import { calculate } from "../advisors/Calculations.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import type { UserDocument } from "../users/User.js";
+import { isDummyBachelorProject } from "../advising_schedule/bachelorRules.js";
 import {
     StudentSchedule,
     type IRequiredSession,
@@ -115,6 +116,8 @@ export async function validateSelectedDraft(
     }).select("courseCode");
     const completedCodes = new Set(passedCourses.map((c) => c.courseCode));
     for (const entry of selected) {
+        // The dummy bachelor project has no course, offering or slots (Req 60).
+        if (isDummyBachelorProject(entry.course)) continue;
         const course = courses.find((c) => String(c._id) === String(entry.course));
         if (
             course &&

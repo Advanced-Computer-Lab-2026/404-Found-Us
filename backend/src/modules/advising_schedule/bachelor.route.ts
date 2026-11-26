@@ -13,6 +13,7 @@ import { calculate } from "../advisors/Calculations.js";
 import { PaymentError } from "../payments/payment.service.js";
 import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import { eligibleGroupsCondition, isOfferingEligible } from "../offerings/offeringEligibility.js";
+import { DUMMY_BACHELOR_PROJECT, isDummyBachelorProject } from "./bachelorRules.js";
 export const bachelorRouter = Router({ mergeParams: true });
 bachelorRouter.all("/", requireAuth, async (req, res, next) => {
     try {
@@ -53,7 +54,14 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                         .map((o) => o.course),
                 },
             });
-            res.json({ eligibility: eligibility.bachelorProjectEligibility, courses });
+            // res.json({ eligibility: eligibility.bachelorProjectEligibility, courses });
+            // No project course in the catalogue: offer the dummy project instead (Req 60).
+            res.json({
+                eligibility: eligibility.bachelorProjectEligibility,
+                courses: courses.length
+                    ? courses
+                    : [{ ...DUMMY_BACHELOR_PROJECT, _id: String(DUMMY_BACHELOR_PROJECT.course) }],
+            });
             return;
         }
         if (!["POST", "DELETE"].includes(req.method)) {
@@ -95,6 +103,15 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                     400,
                     "Choose Winter or Spring matching the draft's academic term",
                 );
+            // The dummy bachelor project (Req 60) has no course or offering to look up.
+            if (isDummyBachelorProject(courseId)) {
+                draft.bachelorProject = {
+                    ...DUMMY_BACHELOR_PROJECT,
+                    season,
+                    addedBy: req.user!._id,
+                    addedAt: new Date(),
+                };
+            } else {
             const course = await Course.findOne({
                 _id: courseId,
                 courseType: "project",
@@ -126,6 +143,7 @@ bachelorRouter.all("/", requireAuth, async (req, res, next) => {
                 addedBy: req.user!._id,
                 addedAt: new Date(),
             };
+            }
         }
         const previousSlots = [...draft.selectedSlots];
         draft.selectedSlots = [];
