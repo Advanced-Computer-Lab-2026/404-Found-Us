@@ -17,14 +17,13 @@ import {
     Tooltip,
 } from "@mantine/core";
 import {
-    IconCheck,
     IconFlag,
 
     IconClock,
     IconChevronRight,
     IconAlertCircle,
-    IconPlus,
     IconSearch,
+    IconX,
 } from "@tabler/icons-react";
 
 import {
@@ -37,6 +36,7 @@ import {
 import { ApiError } from "../api/client.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
+import { CourseAddAction } from "./CourseAddAction.tsx";
 
 type CourseWithSemester = MandatoryCourseCandidate & {
     recommendedSemester?: number | null;
@@ -97,9 +97,9 @@ export function MandatoryCoursesCard({
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [search, setSearch] = useState("");
-    const [pendingRemovals, setPendingRemovals] = useState<Set<string>>(
-        () => new Set(),
-    );
+    const [localRemovalStatuses, setLocalRemovalStatuses] = useState<
+        Record<string, "Pending" | "Rejected">
+    >({});
     const [removalTarget, setRemovalTarget] = useState<{
         studentId: string;
         course: MandatoryCourseCandidate | null;
@@ -127,7 +127,14 @@ export function MandatoryCoursesCard({
         }
         setRequestLoading(true);
         getMandatoryCourseRemovalRequest(viewTarget.studentId, viewTarget.courseId)
-            .then((details) => { if (!cancelled) setRequestDetails(details); })
+            .then((details) => {
+                if (cancelled) return;
+                setRequestDetails(details);
+                if (details.status === "Rejected") {
+                    const key = `${viewTarget.studentId}/${viewTarget.courseId}`;
+                    setLocalRemovalStatuses((current) => ({ ...current, [key]: "Rejected" }));
+                }
+            })
             .catch((err: unknown) => {
                 if (!cancelled) setRequestError(err instanceof Error ? err.message : "Unable to load the request.");
             })
@@ -170,6 +177,14 @@ export function MandatoryCoursesCard({
             cancelled = true;
         };
     }, [studentId, attempt]);
+
+    function removalStatus(course: MandatoryCourseCandidate) {
+        const localStatus = localRemovalStatuses[`${studentId}/${course.courseId}`];
+        if (localStatus === "Rejected") return localStatus;
+
+        return course.removalRequestStatus ?? localStatus ??
+            (course.hasPendingRemovalRequest ? "Pending" : null);
+    }
 
     function openRemovalModal() {
         if (!canRequestRemoval) return;
@@ -221,6 +236,7 @@ export function MandatoryCoursesCard({
         }
 
         const { course } = removalTarget;
+        const key = `${studentId}/${course.courseId}`;
         setSubmittingRemoval(true);
         setRemovalErrors({});
 
@@ -231,7 +247,17 @@ export function MandatoryCoursesCard({
                 ...(isOther ? { otherReason: text } : { explanation: text }),
             });
         } catch (error) {
-            if (!(error instanceof ApiError && error.status === 409)) {
+            if (error instanceof ApiError &&
+                error.status === 409 && error.code === "REMOVAL_ALREADY_REJECTED") {
+                setLocalRemovalStatuses((current) => ({ ...current, [key]: "Rejected" }));
+                setRemovalTarget((current) =>
+                    current?.studentId === studentId ? { ...current, course: null } : current,
+                );
+                setRemovalErrors({ form: error.message });
+                return;
+            }
+            if (!(error instanceof ApiError &&
+                error.status === 409 && error.code === "REMOVAL_ALREADY_PENDING")) {
                 if (error instanceof ApiError && (error.status === 400 || error.status === 422)) {
                     if (/^(explanation|other reason)\b/i.test(error.message)) {
                         setRemovalErrors({ text: error.message });
@@ -259,8 +285,8 @@ export function MandatoryCoursesCard({
             setSubmittingRemoval(false);
         }
 
-        setPendingRemovals((previous) =>
-            new Set(previous).add(`${studentId}/${course.courseId}`),
+        setLocalRemovalStatuses((current) =>
+            current[key] === "Rejected" ? current : { ...current, [key]: "Pending" },
         );
         setRemovalTarget(null);
     }
@@ -307,10 +333,7 @@ export function MandatoryCoursesCard({
         );
     }
 
-    const requestableCourses = courses.filter((course) =>
-        !course.hasPendingRemovalRequest &&
-        !pendingRemovals.has(`${studentId}/${course.courseId}`),
-    );
+    const requestableCourses = courses.filter((course) => removalStatus(course) === null);
     const selectedIds = new Set(selectedCourseIds);
     const selectedCount = courses.filter((course) => selectedIds.has(course.courseId)).length;
 
@@ -354,23 +377,17 @@ export function MandatoryCoursesCard({
             </Badge>;
         }
         const requestExtra = !selected && extraHoursCourseIds.includes(course.courseId) && onRequestExtraHours;
+        const busy = addingCourseId !== null;
 
-        if (selected) {
+        if (!requestExtra) {
             return (
-                <Group
-                    gap={6}
-                    wrap="nowrap"
-                    justify="center"
-                    h={26}
-                    px={10}
-                    w="fit-content"
-                    mx="auto"
-                    aria-label={`${course.courseCode} already added to draft`}
-                    style={{ background: "#edf4ff", color: "#416ba5", borderRadius: 8 }}
-                >
-                    <IconCheck size={13} />
-                    <Text fz="xs" fw={500} lh={1} style={{ whiteSpace: "nowrap" }}>Added</Text>
-                </Group>
+                <CourseAddAction
+                    courseCode={course.courseCode}
+                    selected={selected}
+                    loading={!selected && addingCourseId === course.courseId}
+                    disabled={selectionDisabled || requireExtraHours || busy}
+                    onAdd={() => onAdd(course.courseId)}
+                />
             );
         }
 
@@ -380,59 +397,32 @@ export function MandatoryCoursesCard({
                 color="brand"
                 size={layout === "table" ? "compact-xs" : "xs"}
                 radius="sm"
-                h={layout === "table" ? (requestExtra ? "auto" : 28) : undefined}
                 px={layout === "table" ? 12 : undefined}
                 fz="xs"
                 fw={500}
                 style={layout === "table" ? { flexShrink: 0 } : undefined}
-                leftSection={
-                    layout === "card"
-                        ? selected ? <IconCheck size={14} /> : <IconPlus size={14} />
-                        : undefined
-                }
-                loading={!selected && addingCourseId === course.courseId}
-                disabled={
-                    selected ||
-                    selectionDisabled ||
-                    (requireExtraHours && !selected && !requestExtra) ||
-                    (
-                        addingCourseId !== null &&
-                        addingCourseId !== course.courseId
-                    )
-                }
+                loading={addingCourseId === course.courseId}
+                disabled={selectionDisabled || busy}
                 styles={{
                     root: {
                         minWidth: 76,
                         justifyContent: "center",
-                        ...(layout === "table" && requestExtra
-                            ? { paddingBlock: 4 }
-                            : {}),
-                        ...(selected
-                            ? {
-                                  backgroundColor: "#eaf2ff",
-                                  color: "#527cb5",
-                                  opacity: 1,
-                              }
-                            : {}),
+                        ...(layout === "table" ? { height: "auto", paddingBlock: 4 } : {}),
                     },
                     label: { whiteSpace: "normal", lineHeight: 1.25, textAlign: "center" },
                 }}
-                onClick={() => requestExtra ? onRequestExtraHours?.(course.courseId) : onAdd(course.courseId)}
-                aria-label={
-                    selected
-                        ? `${course.courseCode} already added to draft`
-                        : requestExtra ? `Request extra hours for ${course.courseCode}` : `Add ${course.courseCode} to draft`
-                }
+                onClick={() => requestExtra(course.courseId)}
+                aria-label={`Request extra hours for ${course.courseCode}`}
             >
-                {selected ? "Added" : requestExtra ? "Request extra hours" : "Add"}
+                Request extra hours
             </Button>
         );
     }
 
     function removalAction(course: MandatoryCourseCandidate) {
-        const pending = course.hasPendingRemovalRequest ||
-            pendingRemovals.has(`${studentId}/${course.courseId}`);
-        if (!pending) return null;
+        const status = removalStatus(course);
+        if (status !== "Pending" && status !== "Rejected") return null;
+        const rejected = status === "Rejected";
 
         const opened = viewTarget?.studentId === studentId &&
             viewTarget.courseId === course.courseId;
@@ -464,14 +454,16 @@ export function MandatoryCoursesCard({
                     <Button
                         type="button"
                         variant="light"
-                        color="orange"
+                        color={rejected ? "red" : "orange"}
                         size="compact-xs"
                         radius="sm"
                         h={22}
                         px={6}
                         fz="xs"
                         fw={500}
-                        leftSection={<IconClock size={11} aria-hidden="true" />}
+                        leftSection={rejected
+                            ? <IconX size={11} aria-hidden="true" />
+                            : <IconClock size={11} aria-hidden="true" />}
                         rightSection={<IconChevronRight size={11} aria-hidden="true" />}
                         onClick={() => {
                             if (opened) {
@@ -483,15 +475,16 @@ export function MandatoryCoursesCard({
                                 setViewTarget({ studentId, courseId: course.courseId });
                             }
                         }}
-                        aria-label={`View pending removal request for ${course.courseCode}`}
+                        aria-label={`View ${status.toLowerCase()} removal request for ${course.courseCode}`}
                         aria-expanded={opened}
                         className="mandatory-request-status"
+                        data-status={status}
                         styles={{
                             root: { flexShrink: 0 },
                             section: { marginInline: 2 },
                         }}
                     >
-                        Pending
+                        {status}
                     </Button>
                 </Popover.Target>
                 <Popover.Dropdown
@@ -511,16 +504,17 @@ export function MandatoryCoursesCard({
                             </Alert>
                         ) : requestDetails ? (
                             <>
-                                <Group justify="space-between" align="flex-start" wrap="nowrap">
-                                    <Box style={{ minWidth: 0 }}>
-                                        <Text size="sm" fw={600}>{requestDetails.course.courseCode}</Text>
-                                        <Text size="sm" c="dimmed">{requestDetails.course.courseName}</Text>
-                                    </Box>
-                                    <Badge tt="none" variant="light" color={
-                                        requestDetails.status === "Approved" ? "green" :
-                                        requestDetails.status === "Rejected" ? "red" : "orange"
-                                    }>{requestDetails.status}</Badge>
-                                </Group>
+                                {!rejected && requestDetails.status === "Approved" && (
+                                    <Group justify="space-between" align="flex-start" wrap="nowrap">
+                                        <Box style={{ minWidth: 0 }}>
+                                            <Text size="sm" fw={600}>{requestDetails.course.courseCode}</Text>
+                                            <Text size="sm" c="dimmed">{requestDetails.course.courseName}</Text>
+                                        </Box>
+                                        <Badge tt="none" variant="light" color="green">
+                                            {requestDetails.status}
+                                        </Badge>
+                                    </Group>
+                                )}
                                 <Box>
                                     <Text size="xs" c="dimmed">Reason</Text>
                                     <Text size="sm" fw={500} mt={3}>
@@ -533,6 +527,14 @@ export function MandatoryCoursesCard({
                                         {requestDetails.explanation}
                                     </Text>
                                 </Box>
+                                {requestDetails.status === "Rejected" && (
+                                    <Box>
+                                        <Text size="xs" c="dimmed">Coordinator response</Text>
+                                        <Text size="sm" mt={3} tabIndex={0} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere", maxHeight: 160, overflowY: "auto" }}>
+                                            {requestDetails.responseNote?.trim() || "No response note was provided."}
+                                        </Text>
+                                    </Box>
+                                )}
                                 <Text size="xs" c="dimmed">
                                     Submitted {formatDateTime(requestDetails.createdAt)}
                                 </Text>
@@ -578,16 +580,18 @@ export function MandatoryCoursesCard({
     outline-offset: 2px;
 }
                     .mandatory-request-status:not(:disabled):not([data-disabled]) {
-                        background: #fff3cd;
-                        color: #854d0e;
                         cursor: pointer;
                         transition: background-color 150ms ease;
                     }
-                    .mandatory-request-status:not(:disabled):not([data-disabled]):hover,
-                    .mandatory-request-status[aria-expanded="true"] {
+                    .mandatory-request-status[data-status="Pending"] {
+                        background: #fff3cd;
+                        color: #854d0e;
+                    }
+                    .mandatory-request-status[data-status="Pending"]:hover,
+                    .mandatory-request-status[data-status="Pending"][aria-expanded="true"] {
                         background: #ffe59a;
                     }
-                    .mandatory-request-status:focus-visible {
+                    .mandatory-request-status[data-status="Pending"]:focus-visible {
                         outline: 2px solid #946200;
                         outline-offset: 2px;
                     }
@@ -621,7 +625,7 @@ export function MandatoryCoursesCard({
                             <NativeSelect
                                 ref={removalCourseInput}
                                 label="Mandatory course"
-                                description="Only mandatory courses without a pending request are listed."
+                                description="Only courses eligible for a removal request are listed."
                                 value={activeRemoval?.course?.courseId ?? ""}
                                 onChange={(event) => {
                                     const course = requestableCourses.find((item) => item.courseId === event.currentTarget.value) ?? null;
@@ -717,7 +721,8 @@ export function MandatoryCoursesCard({
                         size="sm"
                         style={{ flex: "1 1 220px", minWidth: 0 }}
                     />
-                    {canRequestRemoval && (
+                    {canRequestRemoval && (requestableCourses.length > 0 ||
+                        courses.every((course) => removalStatus(course) === "Pending")) && (
                         <Tooltip
                             label="All mandatory courses already have pending removal requests."
                             disabled={requestableCourses.length > 0}
@@ -803,8 +808,8 @@ export function MandatoryCoursesCard({
                                                         </Text>
                                                     </Table.Td>
                                                     <Table.Td>
-                                                        <Text size="sm" fw={600}>
-                                                            {course.creditHours}
+                                                        <Text size="sm" fw={600} style={{ whiteSpace: "nowrap" }}>
+                                                            {course.creditHours} hrs
                                                         </Text>
                                                     </Table.Td>
                                                     {onAdd && (
@@ -856,6 +861,7 @@ export function MandatoryCoursesCard({
                                 {course.courseCode}
                             </Text>
                             {statusBadge(course)}
+                            {removalAction(course)}
                         </Group>
 
                         <Text size="sm" c="dimmed" mt={3}>
