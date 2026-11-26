@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import { Center, Loader } from "@mantine/core";
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
@@ -52,9 +52,16 @@ const AdvisingHistoryListPage = lazy(() =>
         default: module.AdvisingHistoryListPage,
     })),
 );
-const TranscriptPage = lazy(() =>
-    import("./pages/TranscriptPage.tsx").then((module) => ({ default: module.TranscriptPage })),
-);
+// The transcript is now the Transcript tab of the Academic record page; old links land there.
+function StudentTranscriptRedirect() {
+    const { studentId = "" } = useParams<{ studentId: string }>();
+    return (
+        <Navigate
+            to={`/advising-students/${encodeURIComponent(studentId)}/academic-history?tab=transcript`}
+            replace
+        />
+    );
+}
 const GraduationPlanPage = lazy(() =>
     import("./pages/GraduationPlanPage.tsx").then((module) => ({
         default: module.GraduationPlanPage,
@@ -265,11 +272,14 @@ export function App() {
                             path="/advising-history/:studentId"
                             element={<AcademicHistoryPage />}
                         />
-                        <Route path="/transcript" element={<TranscriptPage />} />
+                        <Route
+                            path="/transcript"
+                            element={<Navigate to="/academic-history?tab=transcript" replace />}
+                        />
 
                         <Route
                             path="/advising-students/:studentId/transcript"
-                            element={<TranscriptPage />}
+                            element={<StudentTranscriptRedirect />}
                         />
                         <Route path="/graduation-plans" element={<GraduationPlansPage />} />
                         <Route

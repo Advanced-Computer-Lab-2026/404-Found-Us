@@ -63,7 +63,7 @@ const PAYMENT_STATE_LABELS: Record<string, string> = {
  * One badge for a request: its payment state once it has one (which already
  * means it was approved), otherwise the Coordinator's decision.
  */
-function StatusBadges({ request }: { request: ExtraHoursHistoryRequest }) {
+export function StatusBadges({ request }: { request: ExtraHoursHistoryRequest }) {
     const payment = request.settlementStatus;
     return (
         <StatusBadge
@@ -97,7 +97,7 @@ function AwaitingPaymentPill() {
 }
 
 /** The decision and payment history of one request: the events Req 95 lists. */
-function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
+export function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
     return (
         <Stack gap={14}>
             {request.history.length === 0 ? (

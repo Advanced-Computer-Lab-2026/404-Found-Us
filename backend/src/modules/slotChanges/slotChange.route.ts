@@ -145,8 +145,9 @@ slotChangeRouter.post("/", requireAuth, async (req, res, next) => {
             res.status(400).json({ error: "sessionType must be lecture, tutorial or lab" });
             return;
         }
-        if (note.length > 500) {
-            res.status(400).json({ error: "The note must be 500 characters or fewer" });
+        // New notes are kept short; the model still allows 500 so older notes stay valid.
+        if (note.length > 150) {
+            res.status(400).json({ error: "The note must be 150 characters or fewer" });
             return;
         }
 

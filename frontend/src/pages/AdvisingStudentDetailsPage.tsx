@@ -81,7 +81,7 @@ export function AdvisingStudentDetailsPage() {
                     Advising Students
                 </Button>
 
-                {/* Academic History + Transcript */}
+                {/* Req 54-56: courses and transcript, as two tabs of one page */}
                 {student && (
                     <Flex gap="sm" wrap="wrap">
                         <Button
@@ -96,22 +96,7 @@ export function AdvisingStudentDetailsPage() {
                                 )
                             }
                         >
-                            Academic history
-                        </Button>
-
-                        <Button
-                            variant="light"
-                            color="brand"
-                            leftSection={<IconHistory size={18} />}
-                            onClick={() =>
-                                navigate(
-                                    `/advising-students/${encodeURIComponent(
-                                        student.studentId,
-                                    )}/transcript`,
-                                )
-                            }
-                        >
-                            Transcript
+                            Academic record
                         </Button>
                     </Flex>
                 )}

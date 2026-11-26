@@ -61,7 +61,7 @@ const item = (label: string, to: string, icon: NavItem["icon"]): NavItem => ({ l
 
 const studentCore = [
     item("My schedule", "/schedule", IconCalendar),
-    item("Academic history", "/academic-history", IconBook),
+    item("Academic record", "/academic-history", IconBook),
     item("Calendar sync", "/calendar-integration", IconCalendarShare),
 ];
 
@@ -90,7 +90,7 @@ const roleGroups = (role?: string): NavGroup[] => {
     if (role === "Advising Student") {
         return [
             { label: "My studies", items: studentCore },
-            { label: "Advising", items: [item("My advisor", "/my-advisor", IconUserCheck), item("Transcript", "/transcript", IconCertificate), item("Slot-change requests", "/slot-change-requests", IconArrowsLeftRight)] },
+            { label: "Advising", items: [item("My advisor", "/my-advisor", IconUserCheck), item("Slot-change requests", "/slot-change-requests", IconArrowsLeftRight)] },
             { label: "Account", items: [item("Wallet & payments", "/wallet", IconWallet), item("Notifications", "/notifications", IconBell)] },
         ];
     }
