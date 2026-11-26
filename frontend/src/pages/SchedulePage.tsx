@@ -782,11 +782,20 @@ type DirectoryStudent = ScheduleStudent & {
 async function loadScheduleStudents(
     search: string,
     managing: boolean,
+    isCoordinator: boolean,
 ): Promise<DirectoryStudent[]> {
     if (!managing) return (await listScheduleStudents(search)).students;
 
-    const { term, students } = await listAdvisingScheduleStudents(search);
-    return students.map((student) => ({
+    // Coordinators also see normal students; their rows open the read-only schedule view.
+    const [{ term, students }, normalStudents] = await Promise.all([
+        listAdvisingScheduleStudents(search),
+        isCoordinator
+            ? listScheduleStudents(search).then((result) =>
+                  result.students.filter((student) => student.role === "Normal Student"),
+              )
+            : Promise.resolve([]),
+    ]);
+    const advisingStudents: DirectoryStudent[] = students.map((student) => ({
         ...student,
         known: { termId: term.id, schedule: student.schedule },
         role: "Advising Student",
@@ -798,6 +807,7 @@ async function loadScheduleStudents(
             student.schedule?.status === "ready_for_review" ||
             student.schedule?.status === "processed",
     }));
+    return [...advisingStudents, ...normalStudents];
 }
 
 const DIRECTORY_FILTERS = { search: "" };
@@ -805,10 +815,11 @@ const DIRECTORY_FILTERS = { search: "" };
 function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void }) {
     const { user } = useAuth();
     const managing = user?.role === "Advisor" || user?.role === "Coordinator";
+    const isCoordinator = user?.role === "Coordinator";
     const { filters, applied, appliedKey, setFilters, clear, active } =
         useFilterParams(DIRECTORY_FILTERS);
     const { data, error, reload } = useLoad(
-        () => loadScheduleStudents(applied.search, managing),
+        () => loadScheduleStudents(applied.search, managing, isCoordinator),
         appliedKey,
     );
 

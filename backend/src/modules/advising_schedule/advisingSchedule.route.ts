@@ -1853,16 +1853,6 @@ export async function releaseAdvisingScheduleForReview(
                 requestedTermId.toString(),
                 dbSession,
             );
-            if (
-                actor.role === "Advisor" &&
-                !student.student?.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only release schedules for students assigned to you",
-                    403,
-                );
-            }
-
             const issues = await getDraftValidationIssues(student, schedule, term, dbSession);
             if (issues.some((issue) => issue.severity === "blocking")) {
                 throw new AdvisingSlotError(
@@ -1956,16 +1946,6 @@ export async function processAdvisingSchedule(
                 throw new AdvisingSlotError("Advising student not found", 404);
             }
             const studentProfile = student.student;
-
-            if (
-                staffRole === "Advisor" &&
-                !studentProfile.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only process schedules for students assigned to you",
-                    403,
-                );
-            }
 
             const term = await AcademicTerm.findById(termId).session(dbSession);
             if (!term) throw new AdvisingSlotError("Academic term not found", 404);
@@ -2147,16 +2127,6 @@ export async function reopenAdvisingSchedule(
             }).session(dbSession);
             if (!student?.student) {
                 throw new AdvisingSlotError("Advising student not found", 404);
-            }
-
-            if (
-                staffRole === "Advisor" &&
-                !student.student.assignedAdvisorId?.equals(actor._id)
-            ) {
-                throw new AdvisingSlotError(
-                    "You can only reopen schedules for students assigned to you",
-                    403,
-                );
             }
 
             const term = await AcademicTerm.findById(termId).session(dbSession);

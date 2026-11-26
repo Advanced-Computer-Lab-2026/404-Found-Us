@@ -1,0 +1,496 @@
+/*
+ * Sign-in card: a GUC lecture-hall board on the left, the sign-in form on the
+ * right, and the GUC bus lapping the card in the lane around it.
+ *
+ * The board is a slideshow with no frame: each board is a projector screen with
+ * its own projected slide above a slate with its own lecture in chalk. The slate
+ * texture is cropped from the team's GUC lecture-hall board photo.
+ */
+
+@font-face {
+    font-family: "Kalam";
+    font-style: normal;
+    font-weight: 400;
+    font-display: swap;
+    src: url("../assets/fonts/kalam-400-latin.woff2") format("woff2");
+}
+@font-face {
+    font-family: "Kalam";
+    font-style: normal;
+    font-weight: 700;
+    font-display: swap;
+    src: url("../assets/fonts/kalam-700-latin.woff2") format("woff2");
+}
+
+.login-page {
+    /* The board photo's own wall, so the photo's edges disappear into the card. */
+    --wall: #fbfbfb;
+    --chalk: #f2f1e8;
+    --screen: #f7f7f3;
+    --masking: #17181a;
+    --radius: 28px;
+    --bus-width: clamp(78px, 16vmin, 210px);
+    /* Room for the bus to drive round the card. */
+    --lane: calc(var(--bus-width) * 0.5);
+
+    min-height: 100dvh;
+    display: grid;
+    place-items: center;
+    padding: var(--lane);
+    background: #eef1f5;
+    color-scheme: light;
+}
+.login-page ::selection {
+    background: var(--mantine-color-brand-1);
+    color: var(--mantine-color-brand-9);
+}
+.login-page input {
+    caret-color: var(--mantine-color-brand-7);
+}
+.login-page input::placeholder {
+    color: var(--mantine-color-gray-7);
+    opacity: 1;
+}
+
+.chalk-defs {
+    position: absolute;
+    width: 0;
+    height: 0;
+}
+
+.login-frame {
+    position: relative;
+    width: min(1240px, 100%);
+}
+
+/* ---------- The bus, lapping the card ---------- */
+
+.login-bus {
+    position: absolute;
+    top: 0;
+    left: 0;
+    z-index: 3;
+    width: var(--bus-width);
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: pointer;
+    offset-path: inset(calc(var(--lane) * -0.5) round calc(var(--radius) + var(--lane) * 0.5));
+    offset-anchor: center;
+    offset-rotate: auto;
+    animation: login-bus-lap 34s linear infinite;
+}
+.login-bus img {
+    display: block;
+    width: 100%;
+    height: auto;
+    pointer-events: none;
+}
+.login-bus:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-7);
+    outline-offset: 3px;
+    border-radius: 6px;
+}
+@keyframes login-bus-lap {
+    from {
+        offset-distance: 0%;
+    }
+    to {
+        offset-distance: 100%;
+    }
+}
+
+/* ---------- The card ---------- */
+
+.login-shell {
+    display: grid;
+    grid-template-columns: minmax(0, 1.5fr) minmax(370px, 0.75fr);
+    /* As tall as its content; a short window scrolls the page rather than clipping the form. */
+    overflow: hidden;
+    border-radius: var(--radius);
+    background: var(--wall);
+    box-shadow:
+        0 1px 2px rgb(20 30 60 / 6%),
+        0 28px 60px -28px rgb(20 30 60 / 28%);
+}
+
+/* ---------- Board showcase ---------- */
+
+.login-showcase {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    min-width: 0;
+    padding: 26px 26px 18px;
+}
+
+.board {
+    position: relative;
+    /* Full column width, unless the window is too short for the board and its controls. */
+    width: min(100%, calc((100dvh - 2 * var(--lane) - 96px) * 1430 / 930));
+    aspect-ratio: 1430 / 930;
+    container-type: inline-size;
+    touch-action: pan-y;
+    user-select: none;
+}
+
+/* The name plate, in the screen's top corner. */
+.board-badge {
+    position: absolute;
+    top: 1.6cqi;
+    /* Screen inset (1.1cqi) plus its corner gap. */
+    right: 3.5cqi;
+    z-index: 2;
+    display: inline-flex;
+    align-items: center;
+    gap: 0.45cqi;
+    padding: 0.3cqi 0.8cqi;
+    border-radius: 4px;
+    background: #e8e8e5;
+    box-shadow: inset 0 0 0 1px rgb(0 0 0 / 10%);
+    color: #2c3a64;
+    font-size: clamp(9px, 1.15cqi, 12px);
+    font-weight: 700;
+    letter-spacing: 0.02em;
+    text-decoration: none;
+    white-space: nowrap;
+}
+.board-badge:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-7);
+    outline-offset: 2px;
+}
+
+/* No frame: the projector screen above, the slate below. */
+.board-slide {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    grid-template-rows: minmax(0, 0.8fr) auto minmax(0, 1fr);
+}
+
+/* The aluminium ledge between screen and slate, cropped from the team's board photo. */
+.board-rail {
+    height: 1.85cqi;
+    background: url("../assets/login-rail.webp") center / 100% 100% no-repeat;
+}
+
+/* The screen unrolls from its top edge. */
+.board-screen {
+    position: relative;
+    /* A touch narrower than the slate, as the real screen hangs inside the frame. */
+    margin-inline: 1.1cqi;
+    overflow: hidden;
+    border-radius: 0.6cqi 0.6cqi 0 0;
+}
+
+/* Sheet and weighted bar unroll together: the bottom edge comes out first. */
+.screen-roll {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    animation: screen-unroll 1100ms cubic-bezier(0.16, 1, 0.3, 1) 150ms both;
+}
+@keyframes screen-unroll {
+    from {
+        transform: translateY(-100%);
+    }
+    to {
+        transform: none;
+    }
+}
+
+.screen-sheet {
+    position: relative;
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 1cqi;
+    padding: 2.4cqi 6cqi;
+    border-inline: 0.85cqi solid var(--masking);
+    /* A projector throws light brighter in the middle; the housing shades the top. */
+    background: radial-gradient(ellipse at 50% 55%, #fdfdfa 0%, transparent 70%), var(--screen);
+    box-shadow: inset 0 0.8cqi 1cqi -0.6cqi rgb(0 0 0 / 22%);
+}
+.screen-count {
+    position: absolute;
+    bottom: 1.4cqi;
+    right: 2.4cqi;
+    color: #6b7180;
+    font-size: clamp(9px, 1.45cqi, 13px);
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.screen-title {
+    margin: 0;
+    color: var(--mantine-color-brand-9);
+    font-size: clamp(13px, 3.6cqi, 32px);
+    font-weight: 700;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+}
+.screen-text {
+    max-width: 58ch;
+    margin: 0;
+    color: #474d5b;
+    font-size: clamp(10.5px, 2.05cqi, 16px);
+    line-height: 1.45;
+}
+
+.screen-bar {
+    flex: none;
+    height: 1.25cqi;
+    margin-inline: -0.2cqi;
+    border-radius: 3px;
+    background: linear-gradient(#2a2b2e, var(--masking));
+    box-shadow: 0 0.3cqi 0.6cqi rgb(0 0 0 / 22%);
+}
+
+/* The slate, in the real chalkboard texture from the team's photo. */
+.board-chalk {
+    position: relative;
+    display: flex;
+    overflow: hidden;
+    border-radius: 0 0 0.6cqi 0.6cqi;
+    background: #24493a url("../assets/login-chalkboard.webp") center / cover;
+    box-shadow:
+        inset 0 0 2cqi rgb(0 0 0 / 28%),
+        0 0.4cqi 1cqi -0.4cqi rgb(20 30 60 / 30%);
+    flex-direction: column;
+    justify-content: center;
+    padding: 2.6cqi 5cqi;
+    color: var(--chalk);
+    font-family: Kalam, "Segoe Print", cursive;
+}
+/* Grain on the chalk only, not on the slate behind it. */
+.board-chalk > * {
+    filter: url(#chalk-grain);
+}
+
+.chalk-title {
+    margin: 0;
+    font-size: clamp(12px, 3cqi, 30px);
+    font-weight: 700;
+    line-height: 1.2;
+}
+.chalk-underline {
+    display: block;
+    width: 32cqi;
+    height: 1cqi;
+    margin: 0.3cqi 0 1.1cqi;
+    overflow: visible;
+}
+.chalk-underline path {
+    fill: none;
+    stroke: var(--chalk);
+    stroke-width: 2.2;
+    stroke-linecap: round;
+    vector-effect: non-scaling-stroke;
+}
+.chalk-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 4cqi;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: clamp(10.5px, 2.3cqi, 21px);
+    line-height: 1.45;
+}
+/* Hanging dash: a wrapped line lines up with the text, not the dash. */
+.chalk-list li {
+    padding-inline-start: 1em;
+    text-indent: -1em;
+}
+.chalk-list li::before {
+    content: "–";
+    display: inline-block;
+    width: 1em;
+    text-indent: 0;
+}
+.chalk-note {
+    max-width: 52ch;
+    margin: 0;
+    font-size: clamp(11px, 2.4cqi, 22px);
+    line-height: 1.45;
+}
+
+/* Each line is written in turn, left to right, once the screen is down. */
+.chalk-line {
+    animation: chalk-write 600ms cubic-bezier(0.45, 0.05, 0.55, 0.95)
+        calc(1100ms + var(--i, 0) * 160ms) both;
+}
+@keyframes chalk-write {
+    from {
+        clip-path: inset(0 100% 0 0);
+    }
+    to {
+        clip-path: inset(0 0 0 0);
+    }
+}
+
+/* A small board holds fewer chalk lines. */
+@container (max-width: 520px) {
+    /* The dots show the position; the name plate needs the room. */
+    .screen-count {
+        display: none;
+    }
+    .chalk-list {
+        grid-template-columns: 1fr;
+    }
+    /* Small boards keep every line, at a readable size. */
+    .chalk-list,
+    .screen-text {
+        font-size: 12.5px;
+    }
+    .chalk-note {
+        font-size: 13px;
+    }
+    .board-badge {
+        font-size: 11px;
+    }
+}
+
+/* ---------- Slide controls ---------- */
+
+.board-controls {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+.board-dots {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.board-dots button {
+    width: 8px;
+    height: 8px;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: #c3c8d2;
+    cursor: pointer;
+    transition:
+        width 300ms cubic-bezier(0.16, 1, 0.3, 1),
+        background-color 300ms;
+}
+.board-dots button:hover {
+    background: #9aa2b1;
+}
+.board-dots button.is-active {
+    width: 26px;
+    background: var(--mantine-color-brand-7);
+}
+.board-dots button:focus-visible {
+    outline: 2px solid var(--mantine-color-brand-7);
+    outline-offset: 3px;
+}
+
+/* ---------- Sign-in panel ---------- */
+
+.login-panel {
+    display: flex;
+    position: relative;
+    flex-direction: column;
+    justify-content: center;
+    gap: 28px;
+    min-width: 0;
+    padding: 44px 52px 26px;
+    border-left: 1px solid #e6e8ee;
+    background: #fff;
+}
+.login-form {
+    width: 100%;
+    max-width: 380px;
+    margin-inline: auto;
+    margin-top: auto;
+}
+.login-title {
+    margin: 0;
+    text-align: center;
+    color: var(--mantine-color-brand-9);
+    font-size: 34px;
+    font-weight: 700;
+    line-height: 1.1;
+    letter-spacing: -0.025em;
+}
+.login-forgot {
+    color: var(--mantine-color-brand-8);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-underline-offset: 3px;
+}
+.login-copyright {
+    margin-top: auto;
+    color: #666b74;
+    font-size: 12.5px;
+    text-align: center;
+}
+
+/* ---------- Narrow screens: board above the form ---------- */
+
+@media (max-width: 900px) {
+    .login-page {
+        --radius: 22px;
+        place-items: start center;
+    }
+    .login-shell {
+        grid-template-columns: 1fr;
+        height: auto;
+        min-height: 0;
+    }
+    .login-showcase {
+        padding: 16px 14px 10px;
+        gap: 6px;
+    }
+    /* The board grows with its content instead of keeping the wide shape. */
+    .board {
+        width: 100%;
+        aspect-ratio: auto;
+    }
+    .board-slide {
+        position: relative;
+        grid-template-rows: auto auto auto;
+    }
+    .screen-sheet {
+        padding: 16px 20px 18px;
+    }
+    .board-chalk {
+        padding: 16px 20px 18px;
+    }
+    .login-panel {
+        gap: 22px;
+        padding: 26px 22px 20px;
+        border-left: 0;
+        border-top: 1px solid #e6e8ee;
+    }
+    .login-title {
+        font-size: 28px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .screen-roll,
+    .chalk-line {
+        animation: none;
+    }
+    .board-dots button {
+        transition: none;
+    }
+}
+
+/* Dev-only test-account picker: in the panel's corner, invisible until hovered or focused. */
+.login-test-accounts {
+    position: absolute;
+    top: 14px;
+    right: 14px;
+    opacity: 0;
+    transition: opacity 200ms;
+}
+.login-test-accounts:hover,
+.login-test-accounts:focus-visible {
+    opacity: 1;
+}

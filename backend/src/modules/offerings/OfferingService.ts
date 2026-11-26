@@ -1,5 +1,7 @@
-
-import { CourseOffering, CourseOfferingDocument } from "./CourseOffering.js";
+import { CourseOffering, CourseOfferingDocument, getAllOfferingSessions } from "./CourseOffering.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
 import mongoose from "mongoose";
 
 type ProposedSlot = {
@@ -186,7 +188,62 @@ export class OfferingService {
     }
 
     /**
-     * Checks whether an offering can be deleted.
+     * How many students are assigned to an offering, or to some of its slots (Req 26).
+     *
+     * A student counts as assigned when any of these is true:
+     * - the slot's seat counter (assignedCount) includes them;
+     * - their advising schedule selects the slot, in any status, drafts included (Req 76);
+     * - their study group's standard schedule uses the slot (Reqs 28-30).
+     *
+     * The seat counter has no student ids, so the result is the larger of the
+     * counter total and the number of distinct students found in schedules.
+     */
+    async countAssignedStudents(
+        offering: CourseOfferingDocument,
+        slotIds?: string[],
+    ): Promise<number> {
+        const wanted = slotIds ? new Set(slotIds) : null;
+        const inScope = (slotId: unknown) => !wanted || wanted.has(String(slotId));
+
+        const seatTotal = getAllOfferingSessions(offering)
+            .filter((slot) => inScope(slot.id))
+            .reduce((sum, slot) => sum + slot.assignedCount, 0);
+
+        const students = new Set<string>();
+
+        const advisingSchedules = await AdvisingSchedule.find(
+            { "selectedSlots.offering": offering._id },
+            { studentId: 1, selectedSlots: 1 },
+        ).lean();
+        for (const schedule of advisingSchedules) {
+            const usesSlot = schedule.selectedSlots.some(
+                (slot) => String(slot.offering) === String(offering._id) && inScope(slot.slotId),
+            );
+            if (usesSlot) students.add(String(schedule.studentId));
+        }
+
+        const templates = await StandardSchedule.find(
+            { "allocatedSlots.offeringId": offering._id },
+            { term: 1, studyGroup: 1, allocatedSlots: 1 },
+        ).lean();
+        for (const template of templates) {
+            const usesSlot = template.allocatedSlots.some(
+                (slot) => String(slot.offeringId) === String(offering._id) && inScope(slot.slotId),
+            );
+            if (!usesSlot) continue;
+            const members = await StudentSchedule.find(
+                { termId: template.term, studyGroup: template.studyGroup },
+                { studentId: 1 },
+            ).lean();
+            for (const member of members) students.add(String(member.studentId));
+        }
+
+        return Math.max(seatTotal, students.size);
+    }
+
+    /**
+     * Checks whether an offering can be deleted (Req 26): never while students
+     * are assigned to it, published or not.
      */
     async canDelete(
         offeringId: string,
@@ -199,15 +256,12 @@ export class OfferingService {
             throw new Error("Offering not found");
         }
 
-        const totalAssigned = offering.slots.reduce(
-            (sum, slot) => sum + slot.assignedCount,
-            0,
-        );
+        const assigned = await this.countAssignedStudents(offering);
 
-        if (totalAssigned > 0) {
+        if (assigned > 0) {
             return {
                 canDelete: false,
-                reason: `Offering has ${totalAssigned} assigned students.`,
+                reason: `${assigned} ${assigned === 1 ? "student is" : "students are"} assigned to this offering. Move or remove them from its slots first.`,
             };
         }
 

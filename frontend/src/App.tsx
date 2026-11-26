@@ -177,11 +177,10 @@ const FinancialRecordsPage = lazy(() =>
         default: module.FinancialRecordsPage,
     })),
 );
-const BachelorTopicsPage = lazy(() =>
-    import("./pages/BachelorTopicsPage.tsx").then((module) => ({
-        default: module.BachelorTopicsPage,
-    })),
-);
+// Bachelor topics page is switched off: no route, no sidebar link. The page code
+// stays in pages/BachelorTopicsPage.tsx. To bring it back, restore this lazy import and
+// <Route path="/bachelor-topics" element={<BachelorTopicsPage />} /> below, and the
+// "Bachelor topics" item in components/Sidebar.tsx.
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -295,7 +294,6 @@ export function App() {
                             element={<ExtraHoursRequestPage />}
                         />
                         <Route path="/financial-records" element={<FinancialRecordsPage />} />
-                        <Route path="/bachelor-topics" element={<BachelorTopicsPage />} />
                         {/* Req 84, 85 and 86: Coordinator views, searches and filters requests */}
                         <Route
                             path="/extra-hours-requests"

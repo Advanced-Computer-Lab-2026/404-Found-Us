@@ -145,7 +145,6 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         label: "Students & advisors",
         icon: IconUsers,
         items: [
-            { label: "Bachelor topics", to: "/bachelor-topics", icon: IconBook },
             { label: "Advisors", to: "/advisors", icon: IconUsers },
             { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
             { label: "Student directory", to: "/students", icon: IconList },

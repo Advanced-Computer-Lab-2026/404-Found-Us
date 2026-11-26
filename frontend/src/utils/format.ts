@@ -21,6 +21,16 @@ export function initials(fullName: string): string {
         .join("");
 }
 
+/**
+ * Term name from season + academic year, using the same rule as Term Management:
+ * Winter takes the 1st year, every other season the 2nd.
+ * Winter + 2026/2027 → "Winter 2026", Spring + 2026/2027 → "Spring 2027".
+ */
+export function termLabel(season: string, academicYear: string): string {
+    const [first, second] = academicYear.split("/");
+    return `${season} ${season === "Winter" ? first : (second ?? first)}`;
+}
+
 /** "23 Nov 2026" */
 export function formatDate(value: DateValue): string {
     const date = parse(value);

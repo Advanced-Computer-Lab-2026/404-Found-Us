@@ -174,6 +174,39 @@ router.put(
                 return;
             }
 
+            // Req 26: a slot with assigned students cannot be deleted. Deleting a slot in
+            // the edit form means saving groups without it.
+            if (req.body.groups) {
+                const keptIds = new Set(
+                    getAllOfferingSessions(req.body).map((slot) => String(slot.id)),
+                );
+                const removed = getAllOfferingSessions(offering).filter(
+                    (slot) => !keptIds.has(String(slot.id)),
+                );
+                if (removed.length > 0) {
+                    const assigned = await offeringService.countAssignedStudents(
+                        offering,
+                        removed.map((slot) => String(slot.id)),
+                    );
+                    if (assigned > 0) {
+                        res.status(400).json({
+                            error: `${assigned} ${assigned === 1 ? "student is" : "students are"} assigned to the ${removed.length === 1 ? "slot" : "slots"} you deleted. Move or remove them first, or keep the ${removed.length === 1 ? "slot" : "slots"}.`,
+                        });
+                        return;
+                    }
+                }
+            }
+
+            // Same rule as PATCH /:id/publish: the edit form's publish toggle must not
+            // unpublish an offering that still has assigned students.
+            if (req.body.isPublished === false && offering.isPublished) {
+                const result = await offeringService.canUnpublish(String(req.params.id));
+                if (!result.canUnpublish) {
+                    res.status(400).json({ error: result.reason });
+                    return;
+                }
+            }
+
             if (req.body.groups) {
                 const proposedSlots = getAllOfferingSessions(req.body);
                 const courseId = (req.body.course ?? offering.course).toString();
@@ -236,7 +269,7 @@ router.put(
                         } else {
                             res.status(400).json({
                                 error: "Timetable conflict",
-                                details: "Room is already occupied during this time.",
+                                details: `Room ${slot.room} is already occupied on ${slot.day} at ${slot.startTime}-${slot.endTime}`,
                             });
                         }
 
