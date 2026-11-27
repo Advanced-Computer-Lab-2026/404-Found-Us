@@ -43,7 +43,8 @@ import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { showSuccess } from "../utils/feedback.ts";
+// import { showSuccess } from "../utils/feedback.ts";
+import { showSuccess, showWarning } from "../utils/feedback.ts";
 import { MAJOR_OPTIONS } from "../utils/majors.ts";
 
 const DEFAULT_FILTERS = {
@@ -140,7 +141,20 @@ export function ScheduleTemplatesPage() {
 
     function togglePublished(template: ScheduleTemplate, isPublished: boolean) {
         if (!isPublished && template.assignedStudentCount) setBlockedUnpublish(template);
-        else void setPublished(template, isPublished);
+        // else void setPublished(template, isPublished);
+        else {
+            // The backend refuses it too; this says why before the request is sent.
+            const details = detailsById.get(template._id);
+            const required = details ? requiredCreditHours(details, template.semester, requirements) : null;
+            if (isPublished && details && required !== null && details.creditHours < required) {
+                showWarning(
+                    "Credit hours not met yet",
+                    `${templateName(template)} has ${details.creditHours} of the ${required} credit hours semester ${template.semester} needs. Add courses, then publish it.`,
+                );
+                return;
+            }
+            void setPublished(template, isPublished);
+        }
     }
 
     const header = (
