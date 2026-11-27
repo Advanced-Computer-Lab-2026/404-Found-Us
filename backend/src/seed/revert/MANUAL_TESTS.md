@@ -152,19 +152,20 @@ advising deadline on the active term if it is missing or has passed).
 
 - [ ] Tested
 
-Revert: `npm run revert -- 121` (moves the active term's advising deadline to **3 minutes
-from now** and deletes the earlier reminder notifications; nothing else is touched). The
-seed itself sets the deadline 30 days out, so no reminder exists until this is run.
+Revert: `npm run revert -- 121`. It moves the active term's advising deadline 30 days out
+and deletes the earlier reminder notifications, **waits 3 minutes** (keep the command
+running and start recording), then sets the deadline to tomorrow and runs the same check as
+saving a deadline in the term settings. `revert all` skips it because of the wait.
 
-A deadline stays open until 23:59 Cairo time on its day, so this does not close anything:
-it only brings the deadline inside the 48-hour reminder window.
+The reminder window is the 48 hours before the end of the deadline's day (a deadline stays
+open until 23:59 Cairo time on that day), so a deadline cannot open it at an exact minute;
+the script times it instead.
 
-1. Run the revert. As `advisor1@guc.edu.eg`, open the notification bell: "Advising
-   deadline approaching" lists the date and the advisor's own students whose schedule is
-   still open (not processed). As `coordinator@guc.edu.eg`, the same reminder lists every
-   open advising schedule.
-2. Restart the backend: each of them is also emailed once (with `MAIL_TEST_TO` set, to the
-   test inbox). Restart again, or open the bell again: no second reminder or email.
-3. Students with a processed schedule (advising5, advising6) are not listed.
-4. Run the revert again: the deadline moves, so one new reminder is sent.
-
+1. Before the 3 minutes are up: no reminder in anyone's bell.
+2. After: as `advisor1@guc.edu.eg`, the bell shows "Advising deadline approaching" with the
+   date and the advisor's own students whose schedule is still open (not processed). As
+   `coordinator@guc.edu.eg`, the same reminder lists every open advising schedule.
+3. Each of them is also emailed once (with `MAIL_TEST_TO` set, to the test inbox).
+4. Students with a processed schedule are not listed.
+5. Opening the bell again, or restarting the backend: no second reminder or email.
+6. Run the revert again to repeat.
