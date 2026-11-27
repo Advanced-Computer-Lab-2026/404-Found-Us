@@ -1,6 +1,18 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Alert, Box, Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
+import {
+    ActionIcon,
+    Alert,
+    Box,
+    Button,
+    Group,
+    Modal,
+    Select,
+    Stack,
+    Text,
+    Tooltip,
+} from "@mantine/core";
+import { IconEye } from "@tabler/icons-react";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
