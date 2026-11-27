@@ -1,7 +1,9 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "./User.js";
 import { studentOverview } from "../advisors/studentOverview.js";
+import { refreshedCompletedHours } from "../records/completedHours.js";
 
 export const studentDirectoryRouter = Router();
 
@@ -76,7 +78,7 @@ studentDirectoryRouter.get("/",requireAuth, async (req, res, next) => {
         }
 
         const users = await User.find({ role: { $ne: "Instructor" } })
-            .select("fullName email role isActive")
+            .select("fullName email role isActive student.studentId")
             .sort({ role: 1, fullName: 1 });
 
         res.json(
@@ -86,6 +88,8 @@ studentDirectoryRouter.get("/",requireAuth, async (req, res, next) => {
                 email: u.email,
                 role: u.role,
                 isActive: u.isActive,
+                // Students can be found by their ID too (User management search)
+                studentId: u.student?.studentId ?? null,
             }))
         );
     } catch (error) {
@@ -111,6 +115,11 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
             filter["student.studentType"] = req.query.studentType;
         }
         if (req.query.assignedAdvisor) {
+            // An ID that is not an advisor's matches no one, rather than failing the request.
+            if (!mongoose.isValidObjectId(String(req.query.assignedAdvisor))) {
+                res.json([]);
+                return;
+            }
             filter["student.assignedAdvisorId"] = req.query.assignedAdvisor;
         }
         if (req.query.major) {
@@ -132,8 +141,9 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
             filter["isActive"] = req.query.accountStatus === "active";
         }
 
+        // Req 7: what was typed is searched as text, so "(" or "+" cannot break the query.
         if (search) {
-            const searchRegex = new RegExp(search, "i");
+            const searchRegex = new RegExp(search.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "i");
             filter.$or = [
                 { "student.studentId": searchRegex },
                 { fullName: searchRegex },
@@ -176,6 +186,27 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
     }
 });
 
+// Req 8: the blocking steps students actually have, for the directory's filter.
+// Declared before "/students/:studentId" so the path is not read as a student ID.
+studentDirectoryRouter.get("/students/blocking-steps", requireAuth, async (req, res, next) => {
+    try {
+        if (req.user?.role !== "Coordinator" && req.user?.role !== "Administrator") {
+            res.status(403).json({ error: "Forbidden" });
+            return;
+        }
+        const steps = await User.distinct("student.workflow.blockingStep", {
+            role: { $in: ["Normal Student", "Advising Student"] },
+        });
+        res.json(
+            (steps as unknown[])
+                .filter((step): step is string => typeof step === "string" && step.trim() !== "")
+                .sort((a, b) => a.localeCompare(b)),
+        );
+    } catch (error) {
+        next(error);
+    }
+});
+
 studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res, next) => {
     try {
         const role = req.user?.role;
@@ -204,9 +235,11 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
         const history = s?.advisorHistory || [];
         const advisorIds = history.map(h => h.advisorId);
 
-        const [advisors, overview] = await Promise.all([
+        const [advisors, overview, completedHours] = await Promise.all([
             User.find({ _id: { $in: advisorIds } }, "fullName email"),
             user.role === "Advising Student" ? studentOverview(user) : {},
+            // The same up-to-date count the academic history shows (Req 54)
+            refreshedCompletedHours(user._id),
         ]);
 
         const advisorMap = new Map(
@@ -232,6 +265,8 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
             studentType: s?.studentType,
             major: s?.major,
             currentSemester: s?.currentSemester,
+            gpa: s?.gpa ?? null,
+            completedHours,
             academicStanding: s?.academicStanding,
             assignedAdvisor: advisor ? {
                 id: advisor._id,

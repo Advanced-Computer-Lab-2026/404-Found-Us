@@ -50,7 +50,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
         return page(
             "Administration",
             "User management",
-            "Manage system users and roles",
+            "Activate or deactivate user accounts",
             IconSettings,
         );
     if (path === "/academicterm")

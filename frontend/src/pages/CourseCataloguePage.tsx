@@ -60,12 +60,16 @@ const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "huma", label: "Humanities (Huma)" },
 ];
 
-/** Each course type's colour, used by the course dialog's header. */
+/**
+ * Each course type's colour in the course dialog's header: soft tints from a different
+ * part of the wheel than the schedule's lecture (blue), tutorial (orange) and lab (green),
+ * so a course type is never read as a kind of session.
+ */
 const TYPE_COLOR: Record<string, string> = {
-    core: "brand",
-    elective: "violet",
-    huma: "orange",
-    project: "teal",
+    core: "violet",
+    elective: "pink",
+    huma: "grape",
+    project: "cyan",
 };
 
 /** Each season's icon and colour in the course dialog. */
@@ -536,7 +540,8 @@ export function CourseCataloguePage() {
                                     <span
                                         className="course-pop-icon"
                                         style={{
-                                            background: `var(--mantine-color-${typeColor}-6)`,
+                                            background: `var(--mantine-color-${typeColor}-1)`,
+                                            color: `var(--mantine-color-${typeColor}-7)`,
                                         }}
                                         aria-hidden="true"
                                     >
@@ -548,11 +553,11 @@ export function CourseCataloguePage() {
                                                 fz="sm"
                                                 fw={700}
                                                 ff="monospace"
-                                                c={`${typeColor}.8`}
+                                                c={`${typeColor}.7`}
                                             >
                                                 {viewedCourse.courseCode}
                                             </Text>
-                                            <Badge variant="filled" color={typeColor} size="sm">
+                                            <Badge variant="light" color={typeColor} size="sm">
                                                 {COURSE_TYPES.find(
                                                     (type) =>
                                                         type.value === viewedCourse.courseType,

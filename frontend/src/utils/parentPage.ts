@@ -48,7 +48,9 @@ export function parentPage(
 
     if (/^\/students\/[^/]+$/.test(pathname)) return list;
     if (pathname === "/schedule" && params.has("student")) {
-        return { path: "/schedule", name: "Schedules" };
+        return role === "Administrator"
+            ? { path: "/students", name: "Student directory" }
+            : { path: "/schedule", name: "Schedules" };
     }
     if (pathname === "/calendar-integration") return { path: "/schedule", name: "My schedule" };
     if (pathname === "/notifications") return { path: homePath(role), name: "Home" };

@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Select, Stack } from "@mantine/core";
+import { ActionIcon, Select, Stack, Text, Tooltip } from "@mantine/core";
+import { IconEye } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
@@ -8,6 +9,7 @@ import { PersonCell } from "../components/ui/PersonCell.tsx";
 import { WorkflowStatus } from "../components/ui/WorkflowStatus.tsx";
 import {
     getAdvisorOptions,
+    getBlockingSteps,
     getStudents,
     type StudentDirectoryEntry,
     type StudentFilters,
@@ -15,6 +17,7 @@ import {
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { formatDateTime } from "../utils/format.ts";
+import "./studentDirectory.css";
 
 const DEFAULT_FILTERS = {
     search: "",
@@ -50,19 +53,9 @@ const WORKFLOW_STATUSES = [
     "Reopened",
 ];
 
-const BLOCKING_STEPS = [
-    "Awaiting Swap Completion",
-    "Awaiting Draft Creation",
-    "Awaiting Draft Completion",
-    "Major Declaration Required",
-    "Schedule Validation Issue",
-    "Awaiting Student Review",
-    "Awaiting Slot-Change Decision",
-    "Awaiting Coordinator Approval",
-    "Awaiting Payment Choice",
-    "Awaiting Payment Completion",
-    "Awaiting Schedule Processing",
-];
+/** The Advisor filter's "Unassigned" choice: advising students with no Advisor yet. */
+const UNASSIGNED = "unassigned";
+
 
 export function StudentDirectoryPage() {
     const navigate = useNavigate();
@@ -71,6 +64,8 @@ export function StudentDirectoryPage() {
     const { data, error, reload } = useLoad(
         () => {
             const { search, ...rest } = applied;
+            // "Unassigned" is applied in the page, so the server is not asked for an advisor.
+            if (rest.assignedAdvisor === UNASSIGNED) rest.assignedAdvisor = "";
             return getStudents(search, rest as StudentFilters);
         },
         appliedKey,
@@ -90,6 +85,21 @@ export function StudentDirectoryPage() {
             )
             .catch(() => setAdvisorOptions([]));
     }, []);
+
+    // Req 8: the blocking steps students really have, so every option finds someone.
+    const [blockingSteps, setBlockingSteps] = useState<string[]>([]);
+    useEffect(() => {
+        getBlockingSteps()
+            .then(setBlockingSteps)
+            .catch(() => setBlockingSteps([]));
+    }, []);
+
+    const students =
+        data && applied.assignedAdvisor === UNASSIGNED
+            ? data.filter(
+                  (student) => student.studentType === "Advising" && !student.assignedAdvisor,
+              )
+            : data;
 
     function filterSelect(
         name: FilterName,
@@ -135,9 +145,12 @@ export function StudentDirectoryPage() {
                     "blockingStep",
                     "Blocking step",
                     "All blocking steps",
-                    BLOCKING_STEPS,
+                    blockingSteps,
                 )}
-                {filterSelect("assignedAdvisor", "Advisor", "All advisors", advisorOptions)}
+                {filterSelect("assignedAdvisor", "Advisor", "All advisors", [
+                    ...advisorOptions,
+                    { value: UNASSIGNED, label: "Unassigned" },
+                ])}
                 {filterSelect("studentType", "Student type", "All types", ["Normal", "Advising"])}
                 {filterSelect("major", "Major", "All majors", ["CS", "DMET"])}
                 {filterSelect("currentSemester", "Semester", "All semesters", SEMESTERS)}
@@ -152,14 +165,15 @@ export function StudentDirectoryPage() {
             </FilterBar>
 
             <DataTable<StudentDirectoryEntry>
-                rows={data}
+                rows={students}
                 rowKey={(student) => student.id}
                 error={error}
                 onRetry={reload}
                 noun="student"
                 pageSize={10}
                 resetKey={appliedKey}
-                minWidth={980}
+                minWidth={1000}
+                verticalSpacing="xs"
                 onRowClick={(student) => navigate(`/students/${student.studentId}`)}
                 rowLabel={(student) => `Open ${student.fullName}'s student details`}
                 empty={
@@ -170,37 +184,62 @@ export function StudentDirectoryPage() {
                           }
                         : { title: "No students in the directory" }
                 }
+                // Req 6: every field the list must show, in six columns. Each cell holds a
+                // main value and at most one smaller grey line under it. The student takes the
+                // free width; the other columns have fixed widths, so the rows line up.
                 columns={[
                     {
                         key: "student",
                         header: "Student",
                         render: (student) => (
-                            <PersonCell name={student.fullName} detail={student.email} />
+                            <PersonCell
+                                name={student.fullName}
+                                detail={
+                                    <span className="dir-student-detail" title={student.email}>
+                                        <span className="dir-student-id">{student.studentId}</span>
+                                        {" · "}
+                                        {student.email}
+                                    </span>
+                                }
+                            />
                         ),
                     },
                     {
-                        key: "id",
-                        header: "ID",
-                        nowrap: true,
-                        render: (student) => student.studentId,
-                    },
-                    { key: "type", header: "Type", render: (student) => student.studentType },
-                    {
                         key: "major",
-                        header: "Major · Semester",
+                        header: "Major · Type",
+                        width: 130,
                         nowrap: true,
-                        render: (student) =>
-                            `${student.major ?? "—"} · Sem ${student.currentSemester ?? "—"}`,
+                        render: (student) => (
+                            <>
+                                <Text fz="sm">
+                                    {student.major ?? "—"} · Sem {student.currentSemester ?? "—"}
+                                </Text>
+                                <Text fz="xs" c="dimmed">
+                                    {student.studentType}
+                                </Text>
+                            </>
+                        ),
                     },
                     {
                         key: "advisor",
                         header: "Advisor",
-                        render: (student) => student.assignedAdvisor?.fullName ?? "—",
+                        width: 170,
+                        render: (student) =>
+                            student.assignedAdvisor ? (
+                                <Text fz="sm">{student.assignedAdvisor.fullName}</Text>
+                            ) : (
+                                <Text fz="sm" c="dimmed">
+                                    {student.studentType === "Advising"
+                                        ? "Unassigned"
+                                        : "Not applicable"}
+                                </Text>
+                            ),
                     },
                     {
                         key: "status",
                         header: "Workflow status",
                         align: "left",
+                        width: 240,
                         render: (student) => (
                             <WorkflowStatus
                                 status={student.workflowStatus}
@@ -211,8 +250,35 @@ export function StudentDirectoryPage() {
                     {
                         key: "updated",
                         header: "Last update",
-                        nowrap: true,
-                        render: (student) => formatDateTime(student.lastUpdated),
+                        width: 140,
+                        render: (student) => (
+                            <Text fz="xs" c="dimmed">
+                                {formatDateTime(student.lastUpdated)}
+                            </Text>
+                        ),
+                    },
+                    // Req 31: the student's weekly schedule. The row itself opens their
+                    // details (Req 9); this eye opens the schedule.
+                    {
+                        key: "schedule",
+                        header: "Schedule",
+                        width: 90,
+                        render: (student) => (
+                            <Tooltip label="View schedule" withArrow>
+                                <ActionIcon
+                                    variant="subtle"
+                                    aria-label={`View ${student.fullName}'s schedule`}
+                                    onClick={(event) => {
+                                        event.stopPropagation();
+                                        navigate(
+                                            `/schedule?student=${encodeURIComponent(student.studentId)}`,
+                                        );
+                                    }}
+                                >
+                                    <IconEye size={18} />
+                                </ActionIcon>
+                            </Tooltip>
+                        ),
                     },
                 ]}
             />

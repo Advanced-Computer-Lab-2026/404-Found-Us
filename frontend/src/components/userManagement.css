@@ -1,0 +1,4 @@
+/* Req 10: an inactive account's name is faded, so it stands out when scanning. */
+.um-user[data-inactive] {
+    opacity: 0.55;
+}

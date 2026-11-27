@@ -22,6 +22,12 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconHome,
+    IconUserCog,
+    IconCalendarTime,
+    IconAddressBook,
+    IconBooks,
+    IconClockPlus,
+    IconReceipt,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -63,39 +69,18 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
+// Every item has its own icon, so each page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavItem[] = [
     { label: "Home", to: "/home", icon: IconHome },
-    { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
-    {
-        label: "Term management",
-        to: "/academicterm",
-        icon: IconCalendar,
-    },
-
-    {
-        label: "Course catalogue",
-        to: "/courses",
-        icon: IconBook,
-    },
-    { label: "Student directory", to: "/students", icon: IconList },
-    {
-        label: "User management",
-        to: "/user-management",
-        icon: IconUsers,
-    },
-    {
-        label: "Course offerings",
-        to: "/course-offerings",
-        icon: IconBook,
-    },
-    {
-        label: "Schedules",
-        to: "/schedule",
-        icon: IconCalendar,
-    },
-
-    { label: "Financial records", to: "/financial-records", icon: IconWallet },
+    { label: "User management", to: "/user-management", icon: IconUserCog },
+    { label: "Term management", to: "/academicterm", icon: IconCalendarTime },
+    // Schedules open from the student directory and each student's details (Req 31).
+    { label: "Student directory", to: "/students", icon: IconAddressBook },
     { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+    { label: "Course catalogue", to: "/courses", icon: IconBook },
+    { label: "Course offerings", to: "/course-offerings", icon: IconBooks },
+    { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconClockPlus },
+    { label: "Financial records", to: "/financial-records", icon: IconReceipt },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
