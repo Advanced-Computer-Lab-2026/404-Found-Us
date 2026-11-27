@@ -29,8 +29,8 @@ function WalletTransactions({
     loading: boolean;
     onPageChange: (page: number) => void;
 }) {
-    // Req 89: amount, date, related request or payment, and the resulting balance,
-    // all in the list itself; so there is no card here.
+    // Req 89: amount first, then what it was for, its type, the date and the
+    // resulting balance, all in the list itself; so there is no card here.
     return (
         <DataTable<WalletTransaction>
             rows={wallet.transactions}
@@ -50,45 +50,9 @@ function WalletTransactions({
             }}
             columns={[
                 {
-                    key: "date",
-                    header: "Date",
-                    width: "18%",
-                    nowrap: true,
-                    render: (entry) => formatDate(entry.date),
-                },
-                {
-                    key: "type",
-                    header: "Type",
-                    width: "20%",
-                    render: (entry) => (
-                        <Badge
-                            color={entry.type === "credit" ? "green" : "orange"}
-                            variant="light"
-                            tt="none"
-                        >
-                            {entry.type === "credit" ? "Refund credit" : "Payment debit"}
-                        </Badge>
-                    ),
-                },
-                {
-                    // Req 89: the related request or payment, in its own column.
-                    key: "related",
-                    header: "Related to",
-                    width: "24%",
-                    nowrap: true,
-                    render: (entry) => (
-                        <Text fz="sm">
-                            <Text span inherit c="dimmed">
-                                {entry.referenceKind === "request" ? "Request" : "Payment"}
-                            </Text>{" "}
-                            {entry.reference}
-                        </Text>
-                    ),
-                },
-                {
                     key: "amount",
                     header: "Amount",
-                    width: "19%",
+                    width: "17%",
                     nowrap: true,
                     render: (entry) => (
                         <Text fz="sm" fw={600} c={entry.type === "credit" ? "green.8" : "orange.8"}>
@@ -98,9 +62,52 @@ function WalletTransactions({
                     ),
                 },
                 {
+                    // Req 89: what the money was for, in words, and its term.
+                    key: "related",
+                    header: "Related to",
+                    width: "33%",
+                    render: (entry) => (
+                        <div>
+                            <Text fz="sm" fw={500}>
+                                {entry.description}
+                            </Text>
+                            {entry.termName && (
+                                <Text fz="xs" c="dimmed">
+                                    {entry.termName}
+                                </Text>
+                            )}
+                        </div>
+                    ),
+                },
+                {
+                    key: "type",
+                    header: "Type",
+                    width: "13%",
+                    nowrap: true,
+                    render: (entry) => (
+                        // Short labels, so the badge never cuts off.
+                        <Badge
+                            color={entry.type === "credit" ? "green" : "orange"}
+                            variant="light"
+                            tt="none"
+                            // The label itself must not truncate ("Pay…").
+                            styles={{ label: { overflow: "visible", textOverflow: "clip" } }}
+                        >
+                            {entry.type === "credit" ? "Refund" : "Payment"}
+                        </Badge>
+                    ),
+                },
+                {
+                    key: "date",
+                    header: "Date",
+                    width: "17%",
+                    nowrap: true,
+                    render: (entry) => formatDate(entry.date),
+                },
+                {
                     key: "balance",
                     header: "Balance after",
-                    width: "19%",
+                    width: "20%",
                     nowrap: true,
                     render: (entry) => formatMoney(entry.balanceAfter, wallet.currency),
                 },
