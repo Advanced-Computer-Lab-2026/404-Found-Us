@@ -34,7 +34,28 @@ function endOfDay(value: string): string | undefined {
     return new Date(year!, month! - 1, day!, 23, 59, 59, 999).toISOString();
 }
 
-const DEFAULT_FILTERS = { search: "", status: "", advisor: "", from: "", to: "" };
+const SUBMISSION_DATE_OPTIONS = [
+    { value: "any", label: "Any time" },
+    { value: "today", label: "Today", days: 1 },
+    { value: "last-7-days", label: "Last 7 days", days: 7 },
+    { value: "last-30-days", label: "Last 30 days", days: 30 },
+    { value: "custom", label: "Custom range" },
+];
+
+const DEFAULT_FILTERS = { search: "", status: "", advisor: "", dateRange: "", from: "", to: "" };
+const UNCOUNTED_FILTERS = ["search", "dateRange", "from", "to"] as const;
+
+function submissionDateBounds({ dateRange, from, to }: typeof DEFAULT_FILTERS) {
+    const days = SUBMISSION_DATE_OPTIONS.find((option) => option.value === dateRange)?.days;
+    if (!days) return { from: startOfDay(from), to: endOfDay(to) };
+
+    const end = new Date();
+    const start = new Date(end);
+    start.setDate(start.getDate() - (days - 1));
+    start.setHours(0, 0, 0, 0);
+    end.setHours(23, 59, 59, 999);
+    return { from: start.toISOString(), to: end.toISOString() };
+}
 
 /**
  * Req 110: submitted graduation plans and their statuses. An Advisor sees the
@@ -48,15 +69,18 @@ export function SubmittedGraduationPlansPage() {
     const allowed = isCoordinator || user?.role === "Advisor";
     // Req 111-112: the Coordinator's filters and search, applied on the server.
     const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
-        useFilterParams(DEFAULT_FILTERS);
+        useFilterParams(DEFAULT_FILTERS, UNCOUNTED_FILTERS);
+    const dateOption = SUBMISSION_DATE_OPTIONS.find((option) => option.value === filters.dateRange);
+    const dateRange = dateOption?.value ?? (filters.from || filters.to ? "custom" : "any");
+    const activeFilterCount =
+        filterCount + Number(!!(dateOption?.days || filters.from || filters.to));
     const { data, error, reload } = useLoad(
         () =>
             getSubmittedGraduationPlans({
                 search: applied.search.trim() || undefined,
                 status: applied.status || undefined,
                 advisor: applied.advisor || undefined,
-                from: startOfDay(applied.from),
-                to: endOfDay(applied.to),
+                ...submissionDateBounds(applied),
             }),
         appliedKey,
         { enabled: allowed, fallback: "Failed to load graduation plans." },
@@ -107,7 +131,7 @@ export function SubmittedGraduationPlansPage() {
                     search={filters.search}
                     onSearch={(search) => setFilters({ search })}
                     searchPlaceholder="Student ID, advisor name or GUC email"
-                    filterCount={filterCount}
+                    filterCount={activeFilterCount}
                     active={active}
                     onClear={clear}
                 >
@@ -128,20 +152,39 @@ export function SubmittedGraduationPlansPage() {
                         searchable
                         clearable
                     />
-                    <TextInput
-                        label="Submitted from"
-                        type="date"
-                        value={filters.from}
-                        max={filters.to || undefined}
-                        onChange={(event) => setFilters({ from: event.currentTarget.value })}
+                    <Select
+                        label="Submission date"
+                        data={SUBMISSION_DATE_OPTIONS}
+                        value={dateRange}
+                        allowDeselect={false}
+                        onChange={(dateRange) =>
+                            setFilters({
+                                dateRange: dateRange === "any" ? "" : dateRange,
+                                from: "",
+                                to: "",
+                            })
+                        }
                     />
-                    <TextInput
-                        label="Submitted to"
-                        type="date"
-                        value={filters.to}
-                        min={filters.from || undefined}
-                        onChange={(event) => setFilters({ to: event.currentTarget.value })}
-                    />
+                    {dateRange === "custom" && (
+                        <>
+                            <TextInput
+                                label="From"
+                                type="date"
+                                value={filters.from}
+                                max={filters.to || undefined}
+                                onChange={(event) =>
+                                    setFilters({ from: event.currentTarget.value })
+                                }
+                            />
+                            <TextInput
+                                label="To"
+                                type="date"
+                                value={filters.to}
+                                min={filters.from || undefined}
+                                onChange={(event) => setFilters({ to: event.currentTarget.value })}
+                            />
+                        </>
+                    )}
                 </FilterBar>
             ) : (
                 <GraduationPlanTabs active="/graduation-plans/submitted" />
@@ -162,7 +205,7 @@ export function SubmittedGraduationPlansPage() {
                 rowLabel={(plan) => `Open ${plan.student?.fullName ?? "this student"}'s plan`}
                 defaultSort={{ key: "submitted", direction: "desc" }}
                 empty={
-                    active
+                    filters.search || activeFilterCount > 0
                         ? {
                               title: "No submitted plans match these filters",
                               text: "Clear a filter to see more.",
@@ -178,6 +221,7 @@ export function SubmittedGraduationPlansPage() {
                     {
                         key: "student",
                         header: "Student",
+                        width: isCoordinator ? 250 : undefined,
                         sort: (plan) => plan.student?.fullName,
                         render: (plan) => (
                             <PersonCell
@@ -197,17 +241,18 @@ export function SubmittedGraduationPlansPage() {
                         sort: (plan) => plan.student?.studentId,
                         render: (plan) => plan.student?.studentId ?? "—",
                     },
-                    ...(isCoordinator ? [advisorColumn] : []),
-                    {
-                        key: "failed",
-                        header: "Failed courses",
-                        nowrap: true,
-                        sort: (plan) => plan.failedCourses,
-                        render: (plan) =>
-                            plan.failedCourses === null
-                                ? "—"
-                                : `${plan.failedCourses} · ${plan.failedCredits ?? 0} h`,
-                    },
+                    isCoordinator
+                        ? advisorColumn
+                        : {
+                              key: "failed",
+                              header: "Failed courses",
+                              nowrap: true,
+                              sort: (plan) => plan.failedCourses,
+                              render: (plan) =>
+                                  plan.failedCourses === null
+                                      ? "—"
+                                      : `${plan.failedCourses} · ${plan.failedCredits ?? 0} h`,
+                          },
                     {
                         key: "submitted",
                         header: "Submitted",

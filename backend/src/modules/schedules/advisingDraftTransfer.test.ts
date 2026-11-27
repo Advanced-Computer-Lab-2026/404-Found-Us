@@ -9,6 +9,8 @@ import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { Course } from "../courses/Course.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { DUMMY_BACHELOR_PROJECT } from "../advising_schedule/bachelorRules.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
 import { StudentSchedule } from "./StudentSchedule.js";
 import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 
@@ -151,6 +153,85 @@ describe("course selection through student review", () => {
             .send({ termId })
             .expect(200);
         expect(await StudentSchedule.countDocuments({ studentId, termId })).toBe(1);
+    });
+    it("transfers a dummy bachelor project without a catalogue course", async () => {
+        const draft = await AdvisingSchedule.findOne({ studentId, termId });
+        const weekly = await StudentSchedule.findOne({ studentId, termId });
+        expect(draft).not.toBeNull();
+        const originalDraft = draft!.toObject();
+        const originalWeekly = weekly?.toObject();
+        const requiredCourses = await Course.create(
+            ["AS 102", "SM 101", "CPS 402", "RPW 401"].map((courseCode) => ({
+                courseCode,
+                courseName: courseCode,
+                creditHours: 3,
+                lectureHours: 2,
+                tutorialHours: 0,
+                labHours: 0,
+                courseType: "core" as const,
+                faculty: "Common",
+                recommendedSemester: 1,
+                offeringSeason: "Winter" as const,
+                prerequisites: [],
+            })),
+        );
+
+        try {
+            await AcademicRecord.create(
+                requiredCourses.map((course) => ({
+                    student: studentId,
+                    course: course._id,
+                    term: termId,
+                    status: "completed" as const,
+                })),
+            );
+            draft!.mandatoryCourses = [];
+            draft!.additionalCourses = [];
+            draft!.bachelorProject = {
+                ...DUMMY_BACHELOR_PROJECT,
+                season: "Winter",
+                addedBy: draft!.createdBy,
+                addedAt: new Date(),
+            };
+            await draft!.save();
+
+            const response = await advisorAgent
+                .post("/api/schedules/students/61-80001/from-course-draft")
+                .send({ termId })
+                .expect(200);
+            expect(response.body.bachelorProjects).toEqual(
+                expect.arrayContaining([
+                    expect.objectContaining({
+                        courseCode: "BACH",
+                        courseName: "Bachelor Project",
+                    }),
+                ]),
+            );
+            expect(
+                (await StudentSchedule.findOne({ studentId, termId }))?.registeredCourses,
+            ).toEqual([
+                { courseCode: "BACH", courseName: "Bachelor Project", creditHours: 0 },
+            ]);
+            expect(response.body.requiredSessions).toEqual([]);
+            expect(response.body.meetings).toEqual([]);
+        } finally {
+            await AcademicRecord.deleteMany({
+                student: studentId,
+                course: { $in: requiredCourses.map((course) => course._id) },
+            });
+            await Course.deleteMany({ _id: { $in: requiredCourses.map((course) => course._id) } });
+            draft!.mandatoryCourses = originalDraft.mandatoryCourses;
+            draft!.additionalCourses = originalDraft.additionalCourses;
+            draft!.bachelorProject = originalDraft.bachelorProject;
+            await draft!.save();
+            if (originalWeekly) {
+                const updatedWeekly = await StudentSchedule.findOne({ studentId, termId });
+                updatedWeekly!.set(originalWeekly);
+                await updatedWeekly!.save();
+            } else {
+                await StudentSchedule.deleteOne({ studentId, termId });
+            }
+        }
     });
     it("rejects a different term and student attempts to use the staff action", async () => {
         await advisorAgent

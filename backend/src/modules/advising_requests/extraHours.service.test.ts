@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import mongoose from "mongoose";
 import { quoteExtraHours } from "./extraHours.service.js";
 
 function context(selectedHours = 28) {
@@ -46,5 +47,57 @@ describe("extra-hours quotes from a draft", () => {
     });
     it("enforces allowance plus three for non-graduating students", () => {
         expect(() => quoteExtraHours(context(30), ["new"])).toThrow("at most 3");
+    });
+    it("requires failed and unattended bachelor core courses before approval", () => {
+        const input = context(24);
+        input.draft.bachelorProject = {
+            course: new mongoose.Types.ObjectId(),
+            courseCode: "BACH",
+            courseName: "Bachelor Project",
+            creditHours: 24,
+            season: "Winter",
+            addedBy: new mongoose.Types.ObjectId(),
+            addedAt: new Date(),
+        };
+        input.draft.mandatoryCourses = [];
+        input.draft.additionalCourses = [];
+        input.courses = [
+            {
+                _id: "failed",
+                courseCode: "FAILED201",
+                courseName: "Failed Core Course",
+                creditHours: 3,
+                category: "core",
+                status: "Failed",
+            },
+            {
+                _id: "unattended",
+                courseCode: "UNATTENDED201",
+                courseName: "Unattended Core Course",
+                creditHours: 3,
+                category: "core",
+                status: "Unattended",
+            },
+            {
+                _id: "new",
+                courseCode: "NEW201",
+                courseName: "New Core Course",
+                creditHours: 3,
+                category: "core",
+                status: "New",
+            },
+        ];
+        input.categories = new Map([
+            ["FAILED201", "core"],
+            ["UNATTENDED201", "core"],
+            ["NEW201", "core"],
+        ]);
+        input.repeated.add("failed");
+        expect(() => quoteExtraHours(input, ["failed", "new"])).toThrow(
+            "Select all failed or unattended core courses",
+        );
+        expect(quoteExtraHours(input, ["failed", "unattended"])).toMatchObject({
+            totalHours: 6,
+        });
     });
 });

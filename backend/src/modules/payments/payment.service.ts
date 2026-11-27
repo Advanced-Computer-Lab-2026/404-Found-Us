@@ -195,16 +195,22 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
                 409,
                 "The approved course is no longer eligible for this student",
             );
+        const isMandatory = records.some(
+            (record) =>
+                String(record.course) === String(course._id) &&
+                ["failed", "unattended"].includes(record.status),
+        );
         if (
             course.offeringSeason !== term.season ||
             !offerings.some(
                 (o) =>
                     String(o.course) === String(course._id) &&
-                    isOfferingEligible(
-                        o.eligibleGroups,
-                        student.student!.major,
-                        student.student!.currentSemester,
-                    ),
+                    (isMandatory ||
+                        isOfferingEligible(
+                            o.eligibleGroups,
+                            student.student!.major,
+                            student.student!.currentSemester,
+                        )),
             )
         )
             throw new PaymentError(

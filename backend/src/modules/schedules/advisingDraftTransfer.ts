@@ -192,6 +192,19 @@ export async function transferCourseDraft(
     if (weekly?.status === "processed")
         throw new DraftTransferError("A processed schedule cannot be overwritten");
     const slices = selected.map((entry) => {
+        if (isDummyBachelorProject(entry.course)) {
+            return {
+                registeredCourses: [
+                    {
+                        courseCode: entry.courseCode,
+                        courseName: entry.courseName,
+                        creditHours: entry.creditHours,
+                    },
+                ],
+                requiredSessions: [],
+                meetings: [],
+            };
+        }
         const course = courses.find((c) => String(c._id) === String(entry.course))!;
         const offering = offerings.find((o) => String(o.course) === String(entry.course))!;
         const courseData: RecommendationCourse = { ...course.toObject(), id: String(course._id) };

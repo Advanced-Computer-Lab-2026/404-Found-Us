@@ -104,6 +104,7 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
     );
     const selectedIds = new Set(selected.map((c) => String(c.course)));
     const mandatoryIds = options.unselectedMandatoryCourseIds.filter((id) => !completed.has(id));
+    const mandatoryIdSet = new Set(mandatoryIds);
     const mandatory = await Course.find({ _id: { $in: mandatoryIds } });
     const offerings = await CourseOffering.find({ term: term._id, isPublished: true });
     const offered = new Set(
@@ -113,20 +114,37 @@ export async function extraHoursContext(studentKey: string, termKey: string, adv
             )
             .map((o) => String(o.course)),
     );
-    const candidates = [
-        ...mandatory,
-        ...(mandatoryIds.length ? [] : options.eligibleCourses),
-    ].filter(
-        (c) =>
-            !selectedIds.has(String(c._id)) &&
-            offered.has(String(c._id)) &&
-            c.offeringSeason === term.season &&
-            c.prerequisites.every((code) => completedCodes.has(code)) &&
+    const bachelorCandidates = [
+        ...mandatory.filter((course) => course.courseType === "core"),
+        ...options.eligibleCourses.filter((course) => bachelorCategory(course) !== null),
+    ];
+    const candidates = (
+        draft.bachelorProject
+            ? bachelorCandidates
+            : [...mandatory, ...(mandatoryIds.length ? [] : options.eligibleCourses)]
+    ).filter((course) => {
+        const courseId = String(course._id);
+        const isBachelorMandatoryCore =
+            Boolean(draft.bachelorProject) &&
+            mandatoryIdSet.has(courseId) &&
+            course.courseType === "core";
+        const withinHourLimit = selectedHours + course.creditHours <= maximum;
+
+        if (isBachelorMandatoryCore) {
+            return !selectedIds.has(courseId) && withinHourLimit;
+        }
+
+        return (
+            !selectedIds.has(courseId) &&
+            offered.has(courseId) &&
+            course.offeringSeason === term.season &&
+            course.prerequisites.every((code) => completedCodes.has(code)) &&
             (draft.bachelorProject
-                ? bachelorCategory(c) !== null
-                : selectedHours + c.creditHours > allowance) &&
-            selectedHours + c.creditHours <= maximum,
-    );
+                ? bachelorCategory(course) !== null
+                : selectedHours + course.creditHours > allowance) &&
+            withinHourLimit
+        );
+    });
     return {
         student,
         draft,
@@ -162,6 +180,18 @@ export function quoteExtraHours(
         const courses = ids.map((id) => context.courses.find((c) => c._id === id));
         if (courses.some((c) => !c))
             throw new ExtraHoursError(409, "An accompanying course is not eligible");
+        const requiredCoreIds = context.courses
+            .filter(
+                (course) =>
+                    course.category === "core" &&
+                    (course.status === "Failed" || course.status === "Unattended"),
+            )
+            .map((course) => course._id);
+        if (requiredCoreIds.some((courseId) => !ids.includes(courseId)))
+            throw new ExtraHoursError(
+                409,
+                "Select all failed or unattended core courses before requesting approval",
+            );
         // Categories are loaded into the server context, never accepted from client input.
         const selected = [...context.draft.mandatoryCourses, ...context.draft.additionalCourses];
         const all = [...selected, ...courses.filter((c) => Boolean(c))].map((c) => ({
