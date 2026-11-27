@@ -9,7 +9,7 @@ export function homePath(role: string | undefined): string {
         case "Advisor":
             return "/advising-students";
         case "Administrator":
-            return "/home";
+            return "/user-management";
         default:
             return "/profile";
     }
