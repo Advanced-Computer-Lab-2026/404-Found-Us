@@ -2,8 +2,34 @@ import { Router } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User } from "./User.js";
 import { studentOverview } from "../advisors/studentOverview.js";
+import { ScheduleSwapRequest } from "../swaps/ScheduleSwapRequest.js";
+import { AcademicTerm } from "../terms/AcademicTerm.js";
+import { isBeforeDeadline } from "../terms/term.utils.js";
 
 export const studentDirectoryRouter = Router();
+
+/**
+ * The stored workflow status only changes when a swap is created, completed or
+ * withdrawn, so a student whose open swap is past its term's swap deadline still
+ * has "Swap Request Open". Returns those students' ids, so they are shown as
+ * "Swap Expired", as the swap pages compute it.
+ */
+async function expiredSwapStudentIds(
+    users: { _id: unknown; student?: { workflow?: { status?: string } } | null }[],
+): Promise<Set<string>> {
+    const ids = users
+        .filter((user) => user.student?.workflow?.status === "Swap Request Open")
+        .map((user) => user._id);
+    const expired = new Set<string>();
+    if (!ids.length) return expired;
+    const open = await ScheduleSwapRequest.find({ studentId: { $in: ids }, status: "open" })
+        .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId");
+    for (const request of open) {
+        const deadline = request.termId?.swapDeadline;
+        if (deadline && !isBeforeDeadline(deadline)) expired.add(String(request.studentId));
+    }
+    return expired;
+}
 
 // Extra-hours approval and settlement, read from the advising workflow
 // until extra-hours requests have their own model.
@@ -147,6 +173,7 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
             "student.assignedAdvisorId",
             "fullName email"
         );
+        const expiredSwaps = await expiredSwapStudentIds(students);
 
         res.json(
             students.map((user) => {
@@ -165,7 +192,8 @@ studentDirectoryRouter.get("/students", requireAuth, async (req, res, next) => {
                         fullName: advisor.fullName,
                         email: advisor.email,
                     } : null,
-                    workflowStatus: s?.workflow?.status,
+                    // workflowStatus: s?.workflow?.status,
+                    workflowStatus: expiredSwaps.has(String(user._id)) ? "Swap Expired" : s?.workflow?.status,
                     blockingStep: s?.workflow?.blockingStep,
                     lastUpdated: s?.workflow?.updatedAt,
                 };
@@ -204,9 +232,10 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
         const history = s?.advisorHistory || [];
         const advisorIds = history.map(h => h.advisorId);
 
-        const [advisors, overview] = await Promise.all([
+        const [advisors, overview, expiredSwaps] = await Promise.all([
             User.find({ _id: { $in: advisorIds } }, "fullName email"),
             user.role === "Advising Student" ? studentOverview(user) : {},
+            expiredSwapStudentIds([user]),
         ]);
 
         const advisorMap = new Map(
@@ -238,7 +267,8 @@ studentDirectoryRouter.get("/students/:studentId", requireAuth, async (req, res,
                 fullName: advisor.fullName,
                 email: advisor.email,
             } : null,
-            workflowStatus: s?.workflow?.status,
+            // workflowStatus: s?.workflow?.status,
+            workflowStatus: expiredSwaps.has(String(user._id)) ? "Swap Expired" : s?.workflow?.status,
             blockingStep: s?.workflow?.blockingStep,
             lastUpdated: s?.workflow?.updatedAt,
             advisingReasons: s?.advisingReasons || [],
