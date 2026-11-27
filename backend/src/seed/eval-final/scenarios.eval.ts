@@ -11,7 +11,7 @@ import { PaymentRecord, StudentInstallment } from "../../modules/payments/Paymen
 import ExtraHoursRequest from "../../modules/advising_requests/ExtraHoursRequest.js";
 import { historyEntry } from "../../modules/advising_requests/extraHoursHistory.js";
 import { AdvisingSchedule } from "../../modules/advising_schedule/AdvisingSchedule.js";
-import { EVAL_PASSWORD } from "./users.eval.js";
+import { ADVISOR_OF, EVAL_PASSWORD } from "./users.eval.js";
 
 /**
  * Example data for every request type, created through the REAL API (the same Express app,
@@ -246,7 +246,22 @@ export async function seedEvalScenarios(): Promise<void> {
         if (!user?.student) throw new Error(`Missing student ${name}`);
         return { user, sid: user.student.studentId };
     };
-    const draftOf = (studentId: mongoose.Types.ObjectId) => AdvisingSchedule.findOne({ studentId, termId: term._id }).lean();
+
+    // Req 14/119: advisors are assigned through the real route, so each advisor gets the
+    // "New advising student assigned" notification and advisorHistory names the coordinator.
+    console.log("\nScenarios: advisor assignments");
+    for (const [name, advisorName] of Object.entries(ADVISOR_OF)) {
+        const { sid } = await studentOf(name);
+        const advisor = await User.findOne({ email: `${advisorName}@guc.edu.eg` });
+        if (!advisor) {
+            console.log(`  SKIPPED assign ${name}: missing ${advisorName}`);
+            continue;
+        }
+        await step(`${name} assigned to ${advisorName}`,
+            coordinator.post("/api/advisors/assign").send({ studentId: sid, advisorId: String(advisor._id) }));
+    }
+
+    const draftOf =(studentId: mongoose.Types.ObjectId) => AdvisingSchedule.findOne({ studentId, termId: term._id }).lean();
     const hoursOf = async (studentId: mongoose.Types.ObjectId) => {
         const d = await draftOf(studentId);
         return [...(d?.mandatoryCourses ?? []), ...(d?.additionalCourses ?? [])].reduce((s, c) => s + c.creditHours, 0);

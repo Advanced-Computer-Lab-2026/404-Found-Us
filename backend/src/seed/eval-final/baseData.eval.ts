@@ -115,6 +115,9 @@ export async function seedEvalBaseData(input: {
             failed: ["MATH 501", "CSEN 503"],
             unattended: ["CSEN 501"],
             failedThenPassed: ["DMET 501"],
+            // With DMET 501 above, 2025/2026 shows Winter, Spring, Summer and both makeups (Req 55).
+            passedInSummer: ["CSEN 605"],
+            passedInSecondMakeup: ["DMET 502"],
         },
         { student: advising9 },
         // Three unresolved failures: not eligible for the bachelor project (Req 59).
