@@ -10,6 +10,7 @@ import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User, type UserDocument } from "../users/User.js";
 import { ScheduleSwapRequest, type ScheduleSwapRequestDocument } from "./ScheduleSwapRequest.js";
 import {
+    canCompleteSwap,
     isExactCourseSetMatch,
     normaliseCourseCodes,
     presentEligibleGroup,
@@ -143,6 +144,78 @@ async function notifySwapStaff(
             dedupeKey: `swap-request:${request._id.toString()}:${member._id.toString()}`,
         })),
     );
+}
+
+/**
+ * Req 117: the students who could complete a swap that has just opened are told so.
+ * They are chosen by the rule behind the "open requests" page (canCompleteSwap), so
+ * what they are told matches what that page lists. The page hides who asked, so the
+ * notification names a group, not a person. One notification per request and
+ * student: editing a request later never repeats it.
+ */
+async function notifyEligibleStudents(
+    requester: UserDocument,
+    request: ScheduleSwapRequestDocument,
+): Promise<void> {
+    const savedSchedule = await StudentSchedule.findOne({
+        studentId: requester._id,
+        termId: request.termId,
+        kind: "standard",
+        status: "processed",
+    });
+    if (!savedSchedule) return;
+    const requesterSchedule = resolveSwapSchedule(
+        requester,
+        savedSchedule,
+        await loadStandardGroups(request.termId),
+    );
+    if (!requesterSchedule) return;
+
+    // Only a student with a processed schedule in this term can complete a swap.
+    const processed = await StudentSchedule.find({
+        termId: request.termId,
+        kind: "standard",
+        status: "processed",
+        studentId: { $ne: requester._id },
+    }).select("studentId");
+    const candidates = await User.find({
+        _id: { $in: processed.map((schedule) => schedule.studentId) },
+        role: "Normal Student",
+        isActive: true,
+    });
+
+    const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
+    for (const candidate of candidates) {
+        const context = await resolveStudentSwapContext(candidate);
+        if (!context || !context.termId.equals(request.termId)) continue;
+        if (
+            !canCompleteSwap({
+                viewerGroup: context.currentStudyGroup,
+                viewerCourseCodes: context.studentCourseCodes,
+                requesterGroup: requesterSchedule.studyGroup,
+                requesterCourseCodes: requesterSchedule.courseCodes,
+                desiredGroups,
+            })
+        ) {
+            continue;
+        }
+
+        const dedupeKey = `swap-open:${request._id.toString()}:${candidate._id.toString()}`;
+        await Notification.updateOne(
+            { dedupeKey },
+            {
+                $setOnInsert: {
+                    userId: candidate._id,
+                    type: "SCHEDULE",
+                    title: "Group swap opened",
+                    body: `A student in group ${requesterSchedule.studyGroup} wants to swap into your group (group ${context.currentStudyGroup}). You can complete it from the open swap requests.`,
+                    link: { kind: "swap-request", id: request._id.toString() },
+                    dedupeKey,
+                },
+            },
+            { upsert: true },
+        );
+    }
 }
 
 /**
@@ -328,6 +401,12 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
         await viewer.save();
 
         await notifySwapStaff(viewer, request);
+        try {
+            await notifyEligibleStudents(viewer, request);
+        } catch (error) {
+            // The request is saved; a notification failure must not undo it.
+            console.error("[notifications] Could not notify students of an open swap", error);
+        }
 
         res.status(created ? 201 : 200).json({ request: presentSwapRequest(request) });
     } catch (error) {
@@ -553,19 +632,18 @@ swapRouter.get("/whole-schedule/open-requests", requireAuth, async (req, res, ne
                 continue;
             }
 
-            // They were moved into the viewer's group since: there is nothing to exchange.
-            if (requesterSchedule.studyGroup === currentStudyGroup) {
-                continue;
-            }
-
-            // Condition 2: requester's schedule courses must exactly match viewer's course codes
-            if (!isExactCourseSetMatch(studentCourseCodes, requesterSchedule.courseCodes)) {
-                continue;
-            }
-
-            // Condition 1: viewer's current study group must be in desiredGroups
+            // Conditions 1 and 2, and "not already moved into the viewer's group": the
+            // same rule that decides who is notified when a swap opens (Req 117).
             const desiredGroups = Array.isArray(request.desiredGroups) ? request.desiredGroups : [];
-            if (!desiredGroups.includes(currentStudyGroup)) {
+            if (
+                !canCompleteSwap({
+                    viewerGroup: currentStudyGroup,
+                    viewerCourseCodes: studentCourseCodes,
+                    requesterGroup: requesterSchedule.studyGroup,
+                    requesterCourseCodes: requesterSchedule.courseCodes,
+                    desiredGroups,
+                })
+            ) {
                 continue;
             }
 

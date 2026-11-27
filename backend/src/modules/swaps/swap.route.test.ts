@@ -17,7 +17,7 @@ import { User } from "../users/User.js";
 import { StudentSchedule, type IScheduleMeeting } from "../schedules/StudentSchedule.js";
 import { Notification } from "../notifications/Notification.js";
 import { ScheduleSwapRequest } from "./ScheduleSwapRequest.js";
-import { isExactCourseSetMatch } from "./swapEligibility.js";
+import { canCompleteSwap, isExactCourseSetMatch } from "./swapEligibility.js";
 
 const PASSWORD = "Password123!";
 
@@ -813,6 +813,87 @@ describe("Whole-schedule swap eligibility", () => {
             const ids = res.body.requests.map((r: { id: string }) => r.id);
             const peerReq = await ScheduleSwapRequest.findOne({ studentId: peerStudentUser._id, termId });
             expect(ids).not.toContain(peerReq!._id.toString());
+        });
+
+        describe("Requirement 117: students are told that a swap has opened", () => {
+            const TITLE = "Group swap opened";
+            const OPEN = "/api/swaps/whole-schedule/open-requests";
+
+            async function notesFor(email: string) {
+                const user = await User.findOne({ email });
+                return Notification.find({ userId: user!._id, title: TITLE });
+            }
+
+            beforeEach(async () => {
+                await ScheduleSwapRequest.deleteMany({ studentId: peerStudentUser._id });
+                await Notification.deleteMany({ title: TITLE });
+            });
+
+            it("tells an eligible student, without naming the requester, and links to the request", async () => {
+                const peer = await login("swap.peer@student.guc.edu.eg");
+                const created = await peer
+                    .post("/api/swaps/whole-schedule/requests")
+                    .send({ desiredGroups: ["G1"] });
+                expect(created.status).toBe(201);
+
+                const notes = await notesFor("swap.normal@student.guc.edu.eg");
+                expect(notes).toHaveLength(1);
+                expect(notes[0]!.type).toBe("SCHEDULE");
+                expect(notes[0]!.link).toMatchObject({
+                    kind: "swap-request",
+                    id: created.body.request.id,
+                });
+                expect(notes[0]!.body).toContain("group G2");
+                expect(notes[0]!.body).toContain("group G1");
+                // The open-requests page hides who asked, and so does the notification.
+                expect(notes[0]!.body).not.toContain("Peer Normal Student");
+                expect(notes[0]!.body).not.toContain("64-30099");
+
+                // The page lists the very request the notification is about.
+                const viewer = await login("swap.normal@student.guc.edu.eg");
+                const listed = await viewer.get(OPEN);
+                expect(listed.body.requests.map((r: { id: string }) => r.id)).toContain(
+                    created.body.request.id,
+                );
+            });
+
+            it("tells only the eligible student: not the requester, staff or other groups", async () => {
+                const peer = await login("swap.peer@student.guc.edu.eg");
+                await peer.post("/api/swaps/whole-schedule/requests").send({ desiredGroups: ["G1"] });
+
+                const normal = await User.findOne({ email: "swap.normal@student.guc.edu.eg" });
+                const recipients = (await Notification.find({ title: TITLE })).map((note) =>
+                    note.userId.toString(),
+                );
+                expect(recipients).toEqual([normal!._id.toString()]);
+            });
+
+            it("tells nobody when no one is in a group the requester asked for", async () => {
+                const peer = await login("swap.peer@student.guc.edu.eg");
+                const created = await peer
+                    .post("/api/swaps/whole-schedule/requests")
+                    .send({ desiredGroups: ["G3"] });
+                expect(created.status).toBe(201);
+
+                expect(await Notification.countDocuments({ title: TITLE })).toBe(0);
+                // The page agrees: the student in G1 is not offered it either.
+                const viewer = await login("swap.normal@student.guc.edu.eg");
+                const listed = await viewer.get(OPEN);
+                expect(listed.body.requests.map((r: { id: string }) => r.id)).not.toContain(
+                    created.body.request.id,
+                );
+            });
+
+            it("does not repeat the notification when the request is edited", async () => {
+                const peer = await login("swap.peer@student.guc.edu.eg");
+                await peer.post("/api/swaps/whole-schedule/requests").send({ desiredGroups: ["G1"] });
+                const edited = await peer
+                    .post("/api/swaps/whole-schedule/requests")
+                    .send({ desiredGroups: ["G1", "G3"] });
+                expect(edited.status).toBe(200);
+
+                expect(await notesFor("swap.normal@student.guc.edu.eg")).toHaveLength(1);
+            });
         });
     });
 
@@ -1624,6 +1705,39 @@ describe("Whole-schedule swap eligibility", () => {
 
         it("treats two empty sets as equal", () => {
             expect(isExactCourseSetMatch([], [])).toBe(true);
+        });
+    });
+
+    describe("canCompleteSwap", () => {
+        const base = {
+            viewerGroup: "G1" as string | null,
+            viewerCourseCodes: ["CSEN 301", "MATH 301"],
+            requesterGroup: "G2",
+            requesterCourseCodes: ["math 301", "csen 301"],
+            desiredGroups: ["G1", "G3"],
+        };
+
+        it("accepts a requester in another group who asked for the viewer's group", () => {
+            expect(canCompleteSwap(base)).toBe(true);
+        });
+
+        it("refuses a viewer who has no group", () => {
+            expect(canCompleteSwap({ ...base, viewerGroup: null })).toBe(false);
+        });
+
+        it("refuses a requester who was already moved into the viewer's group", () => {
+            expect(canCompleteSwap({ ...base, requesterGroup: "G1" })).toBe(false);
+        });
+
+        it("refuses two students whose subjects differ", () => {
+            expect(canCompleteSwap({ ...base, requesterCourseCodes: ["CSEN 301"] })).toBe(false);
+            expect(
+                canCompleteSwap({ ...base, requesterCourseCodes: ["CSEN 301", "MATH 301", "ELCT 301"] }),
+            ).toBe(false);
+        });
+
+        it("refuses a viewer whose group the requester did not ask for", () => {
+            expect(canCompleteSwap({ ...base, desiredGroups: ["G3", "G4"] })).toBe(false);
         });
     });
 });
