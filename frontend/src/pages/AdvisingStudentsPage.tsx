@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 
 import { useNavigate } from "react-router";
 
-import { Badge, Box, Group, SegmentedControl, Select, Stack, Text, Tooltip } from "@mantine/core";
+import { Badge, Box, Group, Select, Stack, Text, Tooltip } from "@mantine/core";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 
 import { useAuth } from "../context/AuthContext.tsx";
-
+import { getActiveTerm } from "../api/terms.ts";
+import { DeadlineCallout } from "../components/home/HomeParts.tsx";
 import {
     getAdvisingStudents,
     getAdvisors,
@@ -106,6 +107,7 @@ export function AdvisingStudentsPage() {
     // Each student's schedule this term, for the Schedule column. The list works
     // without it: with no active term there are no schedules to open.
     const { data: schedules } = useLoad(() => listAdvisingScheduleStudents());
+    const { data: term } = useLoad(getActiveTerm);
     const scheduleOf = new Map(
         schedules?.students.map((student) => [student.studentId, student.schedule]),
     );
@@ -124,8 +126,7 @@ export function AdvisingStudentsPage() {
         applied.advisor === UNASSIGNED
             ? loaded.filter((student) => !advisorIdOf(student))
             : loaded;
-    const mine = students.filter((student) => myId && advisorIdOf(student) === myId);
-    const shown = filters.scope === "mine" ? mine : students;
+    const shown = students;
 
     return (
         <Stack gap={24}>
@@ -142,16 +143,9 @@ export function AdvisingStudentsPage() {
                 active={active}
                 onClear={clear}
                 summary={
-                    <SegmentedControl
-                        size="xs"
-                        aria-label="Which students"
-                        value={filters.scope}
-                        onChange={(scope) => setFilters({ scope })}
-                        data={[
-                            { value: "mine", label: `My students (${mine.length})` },
-                            { value: "all", label: `All students (${students.length})` },
-                        ]}
-                    />
+                    term ? (
+                        <DeadlineCallout label="Advising deadline" date={term.advisingDeadline} />
+                    ) : undefined
                 }
             >
                 <Select

@@ -7,6 +7,7 @@ import { listAdvisingScheduleStudents } from "../../api/advisingSchedules.ts";
 import { getGraduationPlanStudents } from "../../api/graduationPlans.ts";
 import { getSlotChangeRequests } from "../../api/slotChanges.ts";
 import { getActiveTerm } from "../../api/terms.ts";
+import { DeadlineCallout } from "../components/home/HomeParts.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import { useLoad } from "../../hooks/useLoad.ts";
 import { formatRelative } from "../../utils/format.ts";

@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import {
     Avatar,
     Badge,
+    Box,
     Divider,
     Group,
     Paper,
@@ -21,6 +22,18 @@ import { formatGpa, formatOptionalNumber, initials } from "../utils/format.ts";
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
     DMET: "Digital Media Engineering & Technology",
+};
+
+const STAFF_OFFICES: Record<
+    string,
+    { faculty: string; office: string; floor: string; officeHours: string }
+> = {
+    "advisor1@guc.edu.eg": {
+        faculty: "Media Engineering and Technology",
+        office: "C7.205",
+        floor: "2nd floor",
+        officeHours: "Sun 10:00–12:00",
+    },
 };
 
 /** A value in the advising card: smaller than the figures above, since it is text. */
@@ -152,7 +165,80 @@ function StudentDetails({
         </>
     );
 }
+/** The shape of one entry in STAFF_OFFICES. */
+type StaffOffice = (typeof STAFF_OFFICES)[string];
 
+
+
+/**
+ * Full-page profile for staff listed in STAFF_OFFICES:
+ * identity card on the left, hardcoded office details on the right, same height.
+ */
+/**
+ * Profile for staff listed in STAFF_OFFICES: a cover band, the initials overlapping it,
+ * name, role and email under it, then the office details as one strip of figures.
+ */
+function StaffProfile({ profile, office }: { profile: Profile; office: StaffOffice }) {
+    return (
+        <Paper p={0} style={{ overflow: "hidden" }}>
+            {/* Cover band across the top of the card */}
+            <Box
+                h={140}
+                style={{
+                    background:
+                        "linear-gradient(120deg, var(--mantine-color-brand-1), var(--mantine-color-brand-3))",
+                }}
+            />
+
+            {/* Initials overlapping the band, with name and role beside them */}
+            <Box px={32} pb={24}>
+                <Group align="flex-end" gap={16} mt={-40} wrap="nowrap">
+                    <Avatar
+                        size={96}
+                        radius={999}
+                        color="brand"
+                        aria-hidden
+                        style={{ border: "4px solid white" }}
+                    >
+                        {initials(profile.fullName)}
+                    </Avatar>
+                    <Stack gap={2} pb={6}>
+                        <Group gap={10}>
+                            <Text component="h2" fz="xxl" fw={700} lh={1.2}>
+                                {profile.fullName}
+                            </Text>
+                            {!profile.isActive && <StatusBadge status="Inactive" size="lg" />}
+                        </Group>
+                        <Text fz="sm" c="dimmed">
+                            {profile.role}
+                        </Text>
+                    </Stack>
+                </Group>
+                <Group gap={6} c="dimmed" wrap="nowrap" mt={14}>
+                    <IconMail size={16} aria-hidden />
+                    <CopyableEmail email={profile.email} label="Copy university email" />
+                </Group>
+            </Box>
+
+            {/* Office details: one strip, same style as the student figures */}
+            <Divider />
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={0} py={20} px={12}>
+                <Stat label="Faculty" first>
+                    <TextValue>{office.faculty}</TextValue>
+                </Stat>
+                <Stat label="Office">
+                    <TextValue>{office.office}</TextValue>
+                </Stat>
+                <Stat label="Floor">
+                    <TextValue>{office.floor}</TextValue>
+                </Stat>
+                <Stat label="Office hours">
+                    <TextValue>{office.officeHours}</TextValue>
+                </Stat>
+            </SimpleGrid>
+        </Paper>
+    );
+}
 export function ProfilePage() {
     const {
         data: profile,
@@ -167,7 +253,9 @@ export function ProfilePage() {
     if (!profile) return <LoadingState label="Loading profile" />;
 
     const isStudent = profile.studentId != null;
-
+        // Staff listed in STAFF_OFFICES get the two-card layout; everyone else keeps the page below.
+    const office = isStudent ? undefined : STAFF_OFFICES[profile.email.toLowerCase()];
+    if (office) return <StaffProfile profile={profile} office={office} />;
     return (
         <Stack gap={24}>
             <Paper p={24} className="profile-hero">
@@ -208,7 +296,6 @@ export function ProfilePage() {
                     </Stack>
                 </Group>
             </Paper>
-
             {isStudent && (
                 <>
                     <StudentDetails

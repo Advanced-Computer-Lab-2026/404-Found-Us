@@ -73,7 +73,6 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 // Grouped like the Coordinator's menu: Home first, then each area of work. Every item
 // and group has its own icon, so a page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavEntry[] = [
-    { label: "Home", to: "/home", icon: IconHome },
     {
         label: "Users & students",
         icon: IconUsers,
@@ -104,7 +103,6 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
-    { label: "Home", to: "/home", icon: IconHome },
     {
         label: "Advising students",
         to: "/advising-students",
