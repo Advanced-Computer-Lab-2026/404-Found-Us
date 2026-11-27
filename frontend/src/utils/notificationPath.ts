@@ -30,7 +30,8 @@ export function notificationPath(
         case "advising-deadline":
             return isStudent(role) ? "/schedule" : null;
         case "swap-request":
-            if (role === "Normal Student") return "/my-swap-requests";
+            // A Normal Student is only told about a swap that has opened for them.
+            if (role === "Normal Student") return "/available-swaps";
             return isStaff(role) ? "/swap-requests" : null;
         case "extra-hours-request":
             if (isStudent(role)) return "/wallet";
