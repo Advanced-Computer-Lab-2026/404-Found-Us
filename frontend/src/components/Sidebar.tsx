@@ -63,39 +63,36 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
-const ADMIN_MENU_ITEMS: NavItem[] = [
+// Grouped like the Coordinator's menu: Home first, then each area of work.
+const ADMIN_MENU_ITEMS: NavEntry[] = [
     { label: "Home", to: "/home", icon: IconHome },
-    { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
     {
-        label: "Term management",
-        to: "/academicterm",
-        icon: IconCalendar,
-    },
-
-    {
-        label: "Course catalogue",
-        to: "/courses",
-        icon: IconBook,
-    },
-    { label: "Student directory", to: "/students", icon: IconList },
-    {
-        label: "User management",
-        to: "/user-management",
+        label: "Users & students",
         icon: IconUsers,
+        items: [
+            { label: "User management", to: "/user-management", icon: IconUsers },
+            { label: "Student directory", to: "/students", icon: IconList },
+        ],
     },
     {
-        label: "Course offerings",
-        to: "/course-offerings",
+        label: "Academic setup",
         icon: IconBook,
+        items: [
+            { label: "Term management", to: "/academicterm", icon: IconCalendar },
+            { label: "Course catalogue", to: "/courses", icon: IconBook },
+            { label: "Course offerings", to: "/course-offerings", icon: IconList },
+            { label: "Schedules", to: "/schedule", icon: IconCalendar },
+        ],
     },
     {
-        label: "Schedules",
-        to: "/schedule",
-        icon: IconCalendar,
+        label: "Requests & records",
+        icon: IconFolder,
+        items: [
+            { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
+            { label: "Financial records", to: "/financial-records", icon: IconWallet },
+            { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+        ],
     },
-
-    { label: "Financial records", to: "/financial-records", icon: IconWallet },
-    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
