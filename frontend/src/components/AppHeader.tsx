@@ -56,10 +56,16 @@ export function AppHeader({
     const [passwordOpen, setPasswordOpen] = useState(false);
     const { palette, setPalette, reset } = useThemePreferences();
 
-    useEffect(() => {
-        listNotifications()
-            .then((res) => setHasUnread(res.notifications.some((n) => !n.isRead)))
-            .catch(() => undefined);
+        useEffect(() => {
+        function loadUnread() {
+            listNotifications()
+                .then((res) => setHasUnread(res.notifications.some((n) => !n.isRead)))
+                .catch(() => undefined);
+        }
+        loadUnread();
+        // The Notifications page sends this after marking notifications read, so the dot updates
+        window.addEventListener("notifications-changed", loadUnread);
+        return () => window.removeEventListener("notifications-changed", loadUnread);
     }, []);
 
     useEffect(() => {
