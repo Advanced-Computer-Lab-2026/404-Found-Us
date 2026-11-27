@@ -1,5 +1,4 @@
 import { getMandatoryCourseCandidates, type MandatoryCourseCandidate } from "../../api/advisors.ts";
-import { BachelorTopicAssignment } from "../../components/BachelorTopicAssignment.tsx";
 import { useEffect, useRef, useState } from "react";
 import { useParams, useSearchParams, useNavigate, useBlocker } from "react-router";
 import {
@@ -969,7 +968,6 @@ export function AdvisingCourseSelectionPage({
         <Tabs defaultValue="accompanying" color="brand">
             <Tabs.List>
                 <Tabs.Tab value="accompanying">Accompanying courses</Tabs.Tab>
-                <Tabs.Tab value="topic">Topic & supervisor</Tabs.Tab>
             </Tabs.List>
             <Tabs.Panel value="accompanying" className="course-fill">
                 <BachelorAccompanyingCourses
@@ -996,17 +994,6 @@ export function AdvisingCourseSelectionPage({
                         setAdditionalAttempt((value) => value + 1);
                     }}
                 />
-            </Tabs.Panel>
-            <Tabs.Panel value="topic" className="course-fill">
-                <div className="course-list">
-                    <BachelorTopicAssignment
-                        key={`topic-${data.schedule.bachelorProject?.course}`}
-                        studentId={data.student.studentId}
-                        termId={data.term._id}
-                        showEmpty
-                        bare
-                    />
-                </div>
             </Tabs.Panel>
         </Tabs>
     );

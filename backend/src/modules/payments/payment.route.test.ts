@@ -587,6 +587,45 @@ describe("extra-hours settlement", () => {
             .send({ termId: String(term._id) })
             .expect(200);
     });
+    it.each(["failed", "unattended"] as const)(
+        "allows %s mandatory courses without an eligible-group match at settlement",
+        async (status) => {
+            const f = await fixture();
+            const offering = await CourseOffering.findOne({ course: extra._id, term: term._id });
+            expect(offering).not.toBeNull();
+            const eligibleGroups = offering!.eligibleGroups;
+            try {
+                await CourseOffering.updateOne(
+                    { _id: offering!._id },
+                    { $set: { eligibleGroups: [["DMET", 7]] } },
+                );
+                await AcademicRecord.create({
+                    student: f.student._id,
+                    course: extra._id,
+                    term: term._id,
+                    status,
+                });
+
+                await f.agent.post(f.path).send({ method: "Wallet" }).expect(200);
+                expect(
+                    (await AdvisingSchedule.findById(f.draft._id))?.mandatoryCourses,
+                ).toEqual(
+                    expect.arrayContaining([
+                        expect.objectContaining({
+                            course: extra._id,
+                            mandatoryReason: status,
+                        }),
+                    ]),
+                );
+            } finally {
+                await AcademicRecord.deleteMany({ student: f.student._id, course: extra._id });
+                await CourseOffering.updateOne(
+                    { _id: offering!._id },
+                    { $set: { eligibleGroups } },
+                );
+            }
+        },
+    );
     it("rolls back on insufficient wallet balance", async () => {
         const f = await fixture(1000);
         await f.agent.post(f.path).send({ method: "Wallet" }).expect(409);

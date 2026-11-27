@@ -31,6 +31,16 @@ export function BachelorAccompanyingCourses({
         [submitted, setSubmitted] = useState(false);
     const selected = options?.courses.filter((c) => ids.includes(c._id)) ?? [];
     const hours = selected.reduce((sum, c) => sum + c.creditHours, 0);
+    const requiredCoreCourses = options?.bachelorProject
+        ? options.courses.filter(
+              (course) =>
+                  course.category === "core" &&
+                  (course.status === "Failed" || course.status === "Unattended"),
+          )
+        : [];
+    const missingRequiredCoreCourses = request
+        ? []
+        : requiredCoreCourses.filter((course) => !ids.includes(course._id));
     const cost = selected.reduce(
         (sum, c) => sum + c.creditHours * (c.status === "Failed" ? 1000 : 800),
         0,
@@ -112,6 +122,13 @@ export function BachelorAccompanyingCourses({
                                             {count} / 2 {request ? "requested" : "chosen"}
                                         </Badge>
                                     </Group>
+                                    {category === "core" &&
+                                        missingRequiredCoreCourses.length > 0 && (
+                                            <Text fz="xs" c="orange.9" px={10}>
+                                                Select all failed or unattended core courses to
+                                                unlock other core courses and submit for approval.
+                                            </Text>
+                                        )}
                                     {category === "humanities" && (
                                         <Text fz="xs" c="dimmed" px={10}>
                                             German, Seminar, Introduction to Management and Project
@@ -120,12 +137,18 @@ export function BachelorAccompanyingCourses({
                                     )}
                                     {courses.map((c) => {
                                         const checked = request ? true : ids.includes(c._id);
+                                        const isRequiredCore = requiredCoreCourses.some(
+                                            (course) => course._id === c._id,
+                                        );
                                         const disabled =
                                             readOnly ||
                                             Boolean(request) ||
                                             saving ||
                                             submitted ||
                                             Boolean(error) ||
+                                            (category === "core" &&
+                                                missingRequiredCoreCourses.length > 0 &&
+                                                !isRequiredCore) ||
                                             (!checked &&
                                                 (count >= 2 ||
                                                     (options?.selectedHours ?? 0) +
@@ -213,6 +236,7 @@ export function BachelorAccompanyingCourses({
                                 loading ||
                                 Boolean(error) ||
                                 !options ||
+                                missingRequiredCoreCourses.length > 0 ||
                                 submitted
                             }
                         >

@@ -9,6 +9,7 @@ import { hashSecret } from "../../utils/hash.js";
 import { User } from "../users/User.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { Course } from "../courses/Course.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import ExtraHoursRequest from "./ExtraHoursRequest.js";
@@ -147,6 +148,78 @@ describe("Extra hours request API", () => {
         expect(response.body.courses.map((c: { _id: string }) => c._id)).toEqual([
             String(courseId),
         ]);
+    });
+
+    it("combines mandatory and additional core courses for bachelor drafts", async () => {
+        const draft = await AdvisingSchedule.findOne({ studentId, termId });
+        expect(draft).not.toBeNull();
+        const original = draft!.toObject();
+        const failedCourse = await Course.create({
+            courseCode: "FAILED201",
+            courseName: "Failed Core Course",
+            creditHours: 3,
+            lectureHours: 2,
+            tutorialHours: 1,
+            labHours: 0,
+            courseType: "core",
+            faculty: "MET",
+            recommendedSemester: 5,
+            offeringSeason: "Winter",
+            prerequisites: ["MISSING101"],
+        });
+
+        try {
+            await CourseOffering.create({
+                course: failedCourse._id,
+                term: termId,
+                eligibleGroups: [["CS", 5]],
+                isPublished: true,
+                groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
+            });
+            await AcademicRecord.create({
+                student: studentId,
+                course: failedCourse._id,
+                term: termId,
+                status: "failed",
+            });
+
+            draft!.mandatoryCourses = [];
+            draft!.additionalCourses = [];
+            draft!.bachelorProject = {
+                course: new mongoose.Types.ObjectId(),
+                courseCode: "BACH",
+                courseName: "Bachelor Project",
+                creditHours: 24,
+                season: "Winter",
+                addedBy: original.createdBy,
+                addedAt: new Date(),
+            };
+            await draft!.save();
+
+            const response = await advisorAgent.get(
+                `/api/extra-hours/options/${studentId}?termId=${termId}`,
+            );
+            expect(response.status).toBe(200);
+            expect(
+                response.body.courses.map((course: { courseCode: string; category: string }) => [
+                    course.courseCode,
+                    course.category,
+                ]),
+            ).toEqual(
+                expect.arrayContaining([
+                    ["FAILED201", "core"],
+                    ["TEST101", "core"],
+                ]),
+            );
+        } finally {
+            await AcademicRecord.deleteMany({ student: studentId, course: failedCourse._id });
+            await CourseOffering.deleteMany({ course: failedCourse._id });
+            await Course.deleteOne({ _id: failedCourse._id });
+            draft!.mandatoryCourses = original.mandatoryCourses;
+            draft!.additionalCourses = original.additionalCourses;
+            draft!.bachelorProject = original.bachelorProject;
+            await draft!.save();
+        }
     });
 
     it("rejects a course already selected in the draft", async () => {

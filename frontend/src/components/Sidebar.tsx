@@ -21,7 +21,6 @@ import {
     IconHistory,
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
-    IconHome,
     IconUserCog,
     IconCalendarTime,
     IconAddressBook,
