@@ -427,7 +427,6 @@ function exitExamNote(course: UnassignedCourse, exitExam: ExitExamRow, onRequest
 function UnassignedPanel({
     courses,
     busy,
-    readOnly,
     dragging,
     exitExam,
     onRequestExitExam,
@@ -439,7 +438,6 @@ function UnassignedPanel({
     onRequestExitExam: () => void;
     courses: UnassignedCourse[];
     busy: boolean;
-    readOnly: boolean;
     dragging: DragState | null;
     onCourseDragStart: (course: PlannedCourse, from: string | null, event: React.DragEvent) => void;
     onDragEnd: () => void;
@@ -483,25 +481,18 @@ function UnassignedPanel({
 
                 <Tabs.Panel value="failed">
                     {allPlaced ? (
-                        <Group gap={8}>
-                            <IconCheck size={18} color="var(--mantine-color-green-7)" />
-                            <Text fz="sm" fw={600} c="green.8">
-                                All courses placed ✓
-                            </Text>
-                        </Group>
+                        <Text fz="sm" fw={600} c="green.8" ta="center">
+                            All courses placed ✓
+                        </Text>
                     ) : (
                         <Stack gap={0}>
                             {courses.map((course) => (
                                 <CourseLine
                                     key={course.courseCode}
                                     course={course}
-                                    note={
-                                        readOnly
-                                            ? undefined
-                                            : exitExamNote(course, exitExam, onRequestExitExam)
-                                    }
+                                    note={exitExamNote(course, exitExam, onRequestExitExam)}
                                     onDragStart={
-                                        !readOnly && !busy
+                                        !busy
                                             ? (event) => onCourseDragStart(course, null, event)
                                             : undefined
                                     }
@@ -540,11 +531,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     const viewingSubmitted = planId !== undefined;
     const navigate = useNavigate();
     const { user } = useAuth();
+    const isAdvisor = user?.role === "Advisor";
     const allowed = own
         ? user?.role === "Advising Student"
         : viewingSubmitted
-          ? user?.role === "Advisor" || user?.role === "Coordinator"
-          : user?.role === "Advisor";
+          ? isAdvisor || user?.role === "Coordinator"
+          : isAdvisor;
 
     const [data, setData] = useState<PlanView | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -586,18 +578,18 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
     // The term card uses the available viewport height; its course list pages
     // instead of becoming an internally scrollable region.
     const pageRef = useRef<HTMLDivElement>(null);
-    const termsRef = useRef<HTMLDivElement>(null);
+    const termsLayoutRef = useRef<HTMLDivElement>(null);
     const [rowsPerPage, setRowsPerPage] = useState(5);
     const [termCardHeight, setTermCardHeight] = useState<number | undefined>();
     const hasPlan = data !== null;
 
     useLayoutEffect(() => {
         function measure() {
-            const grid = termsRef.current;
-            if (!grid) return;
+            const layout = termsLayoutRef.current;
+            if (!layout) return;
             const availableHeight = Math.max(
                 0,
-                Math.floor(window.innerHeight - grid.getBoundingClientRect().top - PAGE_BOTTOM),
+                Math.floor(window.innerHeight - layout.getBoundingClientRect().top - PAGE_BOTTOM),
             );
             setTermCardHeight(availableHeight);
             setRowsPerPage(
@@ -845,6 +837,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
     // Anything past a draft (submitted, and later decided) is read-only.
     const readOnly = own || viewingSubmitted || (saved !== null && saved.status !== "draft");
+    const showPlacementPanel = isAdvisor && !readOnly;
     const plan = data?.plan;
     const student = data?.student;
     const status = !plan
@@ -857,12 +850,38 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
               ? "Complete"
               : "Incomplete";
 
+    const statusBadge =
+        saved?.status === "accepted" && review ? (
+            // Req 113: who accepted it, when, and their note, on hover.
+            <Tooltip
+                multiline
+                w={300}
+                withArrow
+                position="bottom-end"
+                label={
+                    <>
+                        <Text fz="sm" fw={600}>
+                            Accepted by {review.reviewerName} · {formatDateTime(review.reviewedAt)}
+                        </Text>
+                        <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
+                            {review.note}
+                        </Text>
+                    </>
+                }
+            >
+                <span>
+                    <StatusBadge status={status} size="md" />
+                </span>
+            </Tooltip>
+        ) : (
+            <StatusBadge status={status} size="md" />
+        );
+
     return (
-        <Stack gap={24} ref={pageRef}>
+        <Stack gap={own ? 32 : 24} ref={pageRef}>
             <AppHeader
                 title="Graduation plan"
                 subtitle={
-                    // The student's details are shown in the plan card below.
                     student
                         ? undefined
                         : own
@@ -914,151 +933,131 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
             {data && plan && status && (
                 <>
-                    <Paper {...CARD}>
-                        <Group justify="space-between" gap={16} wrap="wrap">
-                            <Group gap={28} wrap="wrap">
-                                {/* Same student strip as the advising schedule header. */}
-                                {student && (
-                                    <Group gap={12} wrap="nowrap" miw={0}>
-                                        <Avatar color="brand" radius="xl" size={48} aria-hidden>
-                                            {initials(student.fullName)}
-                                        </Avatar>
-                                        <Box miw={0}>
-                                            <Text fz="lg" fw={700} lh={1.3}>
-                                                {student.fullName}
-                                            </Text>
-                                            <Text fz="sm" c="dimmed">
-                                                {[
-                                                    student.studentId,
-                                                    student.major,
-                                                    `Semester ${student.currentSemester}`,
-                                                    data?.advisor
-                                                        ? `Advisor: ${data.advisor.fullName}`
-                                                        : null,
-                                                ]
-                                                    .filter(Boolean)
-                                                    .join(" · ")}
-                                            </Text>
-                                        </Box>
-                                    </Group>
-                                )}
-                            </Group>
-
-                            {/* The plan's status sits above the actions it governs. */}
-                            <Stack gap={8} align="flex-end">
-                                {saved?.status === "accepted" && review ? (
-                                    // Req 113: who accepted it, when, and their note, on hover.
-                                    <Tooltip
-                                        multiline
-                                        w={300}
-                                        withArrow
-                                        position="bottom-end"
-                                        label={
-                                            <>
-                                                <Text fz="sm" fw={600}>
-                                                    Accepted by {review.reviewerName} ·{" "}
-                                                    {formatDateTime(review.reviewedAt)}
+                    {!own && (
+                        <Paper {...CARD}>
+                            <Group justify="space-between" gap={16} wrap="wrap">
+                                <Group gap={28} wrap="wrap">
+                                    {/* Same student strip as the advising schedule header. */}
+                                    {student && (
+                                        <Group gap={12} wrap="nowrap" miw={0}>
+                                            <Avatar color="brand" radius="xl" size={48} aria-hidden>
+                                                {initials(student.fullName)}
+                                            </Avatar>
+                                            <Box miw={0}>
+                                                <Text fz="lg" fw={700} lh={1.3}>
+                                                    {student.fullName}
                                                 </Text>
-                                                <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
-                                                    {review.note}
-                                                </Text>
-                                            </>
-                                        }
-                                    >
-                                        <span>
-                                            <StatusBadge status={status} size="md" />
-                                        </span>
-                                    </Tooltip>
-                                ) : (
-                                    <StatusBadge status={status} size="md" />
-                                )}
-                                {readOnly ? (
-                                    <Group gap={10}>
-                                        <IconLock size={18} color="var(--mantine-color-gray-6)" />
-                                        <Text fz="sm" c="dimmed">
-                                            Submitted{" "}
-                                            {saved?.submittedAt
-                                                ? formatDateTime(saved.submittedAt)
-                                                : ""}
-                                        </Text>
-                                        {canDecide && (
-                                            <>
-                                                <Button
-                                                    variant="light"
-                                                    color="red"
-                                                    leftSection={<IconArrowBackUp size={18} />}
-                                                    disabled={busy}
-                                                    onClick={() => setDeciding("reject")}
-                                                >
-                                                    Reject
-                                                </Button>
-                                                <Button
-                                                    color="green"
-                                                    leftSection={<IconCheck size={18} />}
-                                                    disabled={busy}
-                                                    onClick={() => setDeciding("accept")}
-                                                >
-                                                    Accept
-                                                </Button>
-                                            </>
-                                        )}
-                                    </Group>
-                                ) : (
-                                    <Group gap={10}>
-                                        {busy ? (
-                                            <Group gap={8}>
-                                                <Loader size="sm" color="brand" />
                                                 <Text fz="sm" c="dimmed">
-                                                    Saving changes…
+                                                    {[
+                                                        student.studentId,
+                                                        student.major,
+                                                        `Semester ${student.currentSemester}`,
+                                                        data?.advisor
+                                                            ? `Advisor: ${data.advisor.fullName}`
+                                                            : null,
+                                                    ]
+                                                        .filter(Boolean)
+                                                        .join(" · ")}
                                                 </Text>
-                                            </Group>
-                                        ) : (
-                                            // Only a failed autosave is shown; a successful one needs no text.
-                                            dirty && (
-                                                <Text fz="sm" c="red">
-                                                    Could not save automatically
-                                                </Text>
-                                            )
-                                        )}
-                                        {saved && (
-                                            <Tooltip label="Delete draft" withArrow>
-                                                <ActionIcon
-                                                    variant="light"
-                                                    color="red"
-                                                    size={36}
-                                                    radius="md"
-                                                    disabled={busy}
-                                                    onClick={() => setConfirming("delete")}
-                                                    aria-label="Delete draft"
-                                                >
-                                                    <IconTrash size={18} />
-                                                </ActionIcon>
+                                            </Box>
+                                        </Group>
+                                    )}
+                                </Group>
+
+                                {/* The plan's status sits above the actions it governs. */}
+                                <Stack gap={8} align="flex-end">
+                                    {statusBadge}
+                                    {readOnly ? (
+                                        <Group gap={10}>
+                                            <IconLock
+                                                size={18}
+                                                color="var(--mantine-color-gray-6)"
+                                            />
+                                            <Text fz="sm" c="dimmed">
+                                                Submitted{" "}
+                                                {saved?.submittedAt
+                                                    ? formatDateTime(saved.submittedAt)
+                                                    : ""}
+                                            </Text>
+                                            {canDecide && (
+                                                <>
+                                                    <Button
+                                                        variant="light"
+                                                        color="red"
+                                                        leftSection={<IconArrowBackUp size={18} />}
+                                                        disabled={busy}
+                                                        onClick={() => setDeciding("reject")}
+                                                    >
+                                                        Reject
+                                                    </Button>
+                                                    <Button
+                                                        color="green"
+                                                        leftSection={<IconCheck size={18} />}
+                                                        disabled={busy}
+                                                        onClick={() => setDeciding("accept")}
+                                                    >
+                                                        Accept
+                                                    </Button>
+                                                </>
+                                            )}
+                                        </Group>
+                                    ) : (
+                                        <Group gap={10}>
+                                            {busy ? (
+                                                <Group gap={8}>
+                                                    <Loader size="sm" color="brand" />
+                                                    <Text fz="sm" c="dimmed">
+                                                        Saving changes…
+                                                    </Text>
+                                                </Group>
+                                            ) : (
+                                                // Only a failed autosave is shown; a successful one needs no text.
+                                                dirty && (
+                                                    <Text fz="sm" c="red">
+                                                        Could not save automatically
+                                                    </Text>
+                                                )
+                                            )}
+                                            {saved && (
+                                                <Tooltip label="Delete draft" withArrow>
+                                                    <ActionIcon
+                                                        variant="light"
+                                                        color="red"
+                                                        size={36}
+                                                        radius="md"
+                                                        disabled={busy}
+                                                        onClick={() => setConfirming("delete")}
+                                                        aria-label="Delete draft"
+                                                    >
+                                                        <IconTrash size={18} />
+                                                    </ActionIcon>
+                                                </Tooltip>
+                                            )}
+                                            <Tooltip
+                                                label={plan.complete ? "Submit plan" : submitHint}
+                                                withArrow
+                                            >
+                                                {/* A disabled button gets no hover events, so the span carries the tooltip. */}
+                                                <span>
+                                                    <ActionIcon
+                                                        variant="filled"
+                                                        color="brand"
+                                                        size={36}
+                                                        radius="md"
+                                                        disabled={busy || !plan.complete}
+                                                        onClick={() => setConfirming("submit")}
+                                                        aria-label="Submit plan"
+                                                    >
+                                                        <IconSend size={18} />
+                                                    </ActionIcon>
+                                                </span>
                                             </Tooltip>
-                                        )}
-                                        <Tooltip
-                                            label={plan.complete ? "Submit plan" : submitHint}
-                                            withArrow
-                                        >
-                                            {/* A disabled button gets no hover events, so the span carries the tooltip. */}
-                                            <span>
-                                                <ActionIcon
-                                                    variant="filled"
-                                                    color="brand"
-                                                    size={36}
-                                                    radius="md"
-                                                    disabled={busy || !plan.complete}
-                                                    onClick={() => setConfirming("submit")}
-                                                    aria-label="Submit plan"
-                                                >
-                                                    <IconSend size={18} />
-                                                </ActionIcon>
-                                            </span>
-                                        </Tooltip>
-                                    </Group>
-                                )}
-                            </Stack>
-                        </Group>
-                    </Paper>
+                                        </Group>
+                                    )}
+                                </Stack>
+                            </Group>
+                        </Paper>
+                    )}
 
                     {/* For the Advisor who submitted it; the Coordinator has Accept and Reject instead. */}
                     {readOnly && saved?.status === "submitted" && user?.role === "Advisor" && (
@@ -1177,6 +1176,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
 
                     {/* The term plan is first on mobile and sits beside the course tabs on md+. */}
                     <Box
+                        ref={termsLayoutRef}
                         display={{ base: "block", md: "flex" }}
                         style={{ gap: 16, alignItems: "stretch" }}
                     >
@@ -1184,13 +1184,12 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             (vertical on md+, horizontal when stacked on mobile). */}
                         <Paper
                             {...CARD}
-                            ref={termsRef}
                             style={{
                                 ...CARD.style,
                                 display: "flex",
                                 flex: 1,
                                 minWidth: 0,
-                                minHeight: termCardHeight,
+                                minHeight: isAdvisor ? termCardHeight : undefined,
                             }}
                         >
                             <Box display={{ base: "block", md: "flex" }} style={{ flex: 1 }}>
@@ -1232,28 +1231,30 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                             </Box>
                         </Paper>
 
-                        <Box
-                            w={{ base: "100%", md: 280 }}
-                            mt={{ base: 16, md: 0 }}
-                            style={{ flexShrink: 0 }}
-                        >
-                            <UnassignedPanel
-                                courses={plan.unassigned}
-                                busy={busy}
-                                readOnly={readOnly}
-                                dragging={dragging}
-                                exitExam={{
-                                    offerFor: canRequestExitExam
-                                        ? (data.exitExam?.eligibility.course?.courseCode ?? null)
-                                        : null,
-                                    request: exitExamRequest,
-                                }}
-                                onRequestExitExam={openExitExamRequest}
-                                onCourseDragStart={handleCourseDragStart}
-                                onDragEnd={() => setDragging(null)}
-                                onMove={handleMove}
-                            />
-                        </Box>
+                        {showPlacementPanel && (
+                            <Box
+                                w={{ base: "100%", md: 280 }}
+                                mt={{ base: 16, md: 0 }}
+                                style={{ flexShrink: 0 }}
+                            >
+                                <UnassignedPanel
+                                    courses={plan.unassigned}
+                                    busy={busy}
+                                    dragging={dragging}
+                                    exitExam={{
+                                        offerFor: canRequestExitExam
+                                            ? (data.exitExam?.eligibility.course?.courseCode ??
+                                              null)
+                                            : null,
+                                        request: exitExamRequest,
+                                    }}
+                                    onRequestExitExam={openExitExamRequest}
+                                    onCourseDragStart={handleCourseDragStart}
+                                    onDragEnd={() => setDragging(null)}
+                                    onMove={handleMove}
+                                />
+                            </Box>
+                        )}
                     </Box>
                 </>
             )}
