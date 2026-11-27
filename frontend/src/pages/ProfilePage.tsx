@@ -18,7 +18,8 @@ import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { getProfile, getProfileSummary, type Profile } from "../api/profile.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { formatGpa, formatOptionalNumber, initials } from "../utils/format.ts";
-import { getAllUsers } from "../api/students.ts";
+import { getAllUsers, getStudents } from "../api/students.ts";
+import { getAdvisors } from "../api/advisors.ts";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
@@ -27,13 +28,17 @@ const MAJOR_NAMES: Record<string, string> = {
 
 const STAFF_OFFICES: Record<
     string,
-    { faculty: string; office: string; floor: string; officeHours: string }
+       { faculty?: string; office: string; floor: string; officeHours?: string }
 > = {
     "advisor1@guc.edu.eg": {
         faculty: "Media Engineering and Technology",
         office: "C7.205",
         floor: "2nd floor",
         officeHours: "Sun 10:00–12:00",
+    },
+        "coordinator@guc.edu.eg": {
+        office: "C7.101",
+        floor: "1st floor",
     },
 };
 
@@ -179,7 +184,16 @@ type StaffOffice = (typeof STAFF_OFFICES)[string];
  * Profile for staff listed in STAFF_OFFICES: a cover band, the initials overlapping it,
  * name, role and email under it, then the office details as one strip of figures.
  */
-function StaffProfile({ profile, office }: { profile: Profile; office: StaffOffice }) {
+function StaffProfile({
+    profile,
+    office,
+    children,
+}: {
+    profile: Profile;
+    office: StaffOffice;
+    /** Extra strips under the office details (the coordinator's figures). */
+    children?: ReactNode;
+}) {
     return (
         <Paper p={0} style={{ overflow: "hidden" }}>
             {/* Cover band across the top of the card */}
@@ -222,25 +236,64 @@ function StaffProfile({ profile, office }: { profile: Profile; office: StaffOffi
             </Box>
 
             {/* Office details: one strip, same style as the student figures */}
+                        {/* Office details: one strip; 4 figures with office hours, 3 without */}
             <Divider />
-            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={0} py={20} px={12}>
-                <Stat label="Faculty" first>
-                    <TextValue>{office.faculty}</TextValue>
-                </Stat>
-                <Stat label="Office">
+                        <SimpleGrid
+                // Office and Floor always; Faculty and Office hours only when the entry has them
+                cols={{
+                    base: 2,
+                    md: 2 + (office.faculty ? 1 : 0) + (office.officeHours ? 1 : 0),
+                }}
+                spacing={0}
+                py={20}
+                px={12}
+            >
+                {office.faculty && (
+                    <Stat label="Faculty" first>
+                        <TextValue>{office.faculty}</TextValue>
+                    </Stat>
+                )}
+                {/* Office is the first figure (no left line) when there is no Faculty */}
+                <Stat label="Office" first={!office.faculty}>
                     <TextValue>{office.office}</TextValue>
                 </Stat>
                 <Stat label="Floor">
                     <TextValue>{office.floor}</TextValue>
                 </Stat>
-                <Stat label="Office hours">
-                    <TextValue>{office.officeHours}</TextValue>
-                </Stat>
+                {office.officeHours && (
+                    <Stat label="Office hours">
+                        <TextValue>{office.officeHours}</TextValue>
+                    </Stat>
+                )}
             </SimpleGrid>
+
+            {/* Extra strips passed in by the caller, e.g. the coordinator's figures */}
+            {children}
         </Paper>
     );
 }
+/** Coordinator figures (Req 11–14): advisors, advising students, and students still without an advisor. */
+function CoordinatorFigures() {
+    const { data: advisors } = useLoad(getAdvisors);
+    // The full student list (Req 6, the Student directory's data), filtered to advising students
+    const { data: allStudents } = useLoad(() => getStudents());
+    const students = allStudents?.filter((s) => s.studentType === "Advising");
+    // "—" while loading, or if the request is not allowed
+    const show = (n: number | undefined) => (n === undefined ? "—" : String(n));
 
+    return (
+        <>
+            <Divider />
+            <SimpleGrid cols={{ base: 2, md: 2 }} spacing={0} py={20} px={12}>
+                <Stat label="Advisors" first>
+                    {show(advisors?.length)}
+                </Stat>
+                <Stat label="Advising students">{show(students?.length)}</Stat>
+                
+            </SimpleGrid>
+        </>
+    );
+}
 /** Administrator profile: same card as StaffProfile, with account figures instead of office details. */
 function AdminProfile({ profile }: { profile: Profile }) {
     const { data: users } = useLoad(getAllUsers);
@@ -326,7 +379,12 @@ export function ProfilePage() {
     const isStudent = profile.studentId != null;
         // Staff listed in STAFF_OFFICES get the two-card layout; everyone else keeps the page below.
     const office = isStudent ? undefined : STAFF_OFFICES[profile.email.toLowerCase()];
-    if (office) return <StaffProfile profile={profile} office={office} />;
+        if (office)
+        return (
+            <StaffProfile profile={profile} office={office}>
+                {profile.role === "Coordinator" && <CoordinatorFigures />}
+            </StaffProfile>
+        );
     if (profile.role === "Administrator") return <AdminProfile profile={profile} />;
     return (
         <Stack gap={24}>
