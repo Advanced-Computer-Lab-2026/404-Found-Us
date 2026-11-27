@@ -1,4 +1,3 @@
-import { BachelorTopicAssignment } from "./BachelorTopicAssignment.tsx";
 import { ActionIcon, Badge, Button, Group, Paper, Stack, Text } from "@mantine/core";
 import { IconPencil, IconPlus } from "@tabler/icons-react";
 import type {
@@ -174,13 +173,6 @@ export function WeeklyScheduleCalendar({
                     </Stack>
                 </Paper>
             ))}
-            {Boolean(schedule.bachelorProjects?.length) && schedule.student.studentId && (
-                <BachelorTopicAssignment
-                    studentId={schedule.student.studentId}
-                    termId={schedule.term.id}
-                    showEmpty
-                />
-            )}
             {schedule.projectOnly ? (
                 <Paper radius="md" p="lg" bg="gray.0">
                     <Text style={HEADER_STYLE}>Project-only semester</Text>
