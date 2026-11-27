@@ -129,7 +129,7 @@ export function AcademicHistoryPage() {
 
     return (
         <Stack gap={20}>
-            <AppHeader title="Academic record" subtitle="Courses, grades and transcript" />
+            <AppHeader title="Academic history" subtitle="Courses, grades and transcript" />
 
             {showLoading && <LoadingState variant="list" />}
 
@@ -137,7 +137,7 @@ export function AcademicHistoryPage() {
                 <Alert
                     icon={<IconAlertCircle size={18} />}
                     color="red"
-                    title="Unable to load academic record"
+                    title="Unable to load academic history"
                 >
                     {shownError}
                 </Alert>

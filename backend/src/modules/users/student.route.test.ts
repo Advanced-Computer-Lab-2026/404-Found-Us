@@ -269,4 +269,49 @@ describe("Student Directory Route (Req 6)", () => {
           expect(res.body.length).toBe(1);
           expect(res.body[0].email).toBe("inactive.stud@student.guc.edu.eg");
       });
-  });
+  
+    it("searches what was typed as text, so special characters do not fail (Req 7)", async () => {
+        const agent = request.agent(app);
+        await agent
+            .post("/api/auth/login")
+            .send({ email: "admin.user@guc.edu.eg", password: PASSWORD });
+        const res = await agent.get(`/api/users/students?search=${encodeURIComponent("(+")}`);
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual([]);
+    });
+
+    it("lists the blocking steps students have, for the filter (Req 8)", async () => {
+        const agent = request.agent(app);
+        await agent
+            .post("/api/auth/login")
+            .send({ email: "admin.user@guc.edu.eg", password: PASSWORD });
+        const res = await agent.get("/api/users/students/blocking-steps");
+        expect(res.status).toBe(200);
+        expect(res.body).toContain("Advisor Review");
+        expect(res.body).not.toContain("");
+    });
+
+    it("returns no students, not an error, for an unknown advisor ID", async () => {
+        const agent = request.agent(app);
+        await agent
+            .post("/api/auth/login")
+            .send({ email: "admin.user@guc.edu.eg", password: PASSWORD });
+        const res = await agent.get("/api/users/students?assignedAdvisor=not-an-id");
+        expect(res.status).toBe(200);
+        expect(res.body).toEqual([]);
+    });
+
+    it("lists every user with the student ID of each student (Req 10)", async () => {
+        const agent = request.agent(app);
+        await agent
+            .post("/api/auth/login")
+            .send({ email: "admin.user@guc.edu.eg", password: PASSWORD });
+        const res = await agent.get("/api/users");
+        expect(res.status).toBe(200);
+        const students = res.body.filter((u: { role: string }) => u.role.endsWith("Student"));
+        expect(students.length).toBeGreaterThan(0);
+        for (const student of students) expect(student.studentId).toMatch(/\S/);
+        const admin = res.body.find((u: { role: string }) => u.role === "Administrator");
+        expect(admin.studentId).toBeNull();
+    });
+});

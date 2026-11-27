@@ -1,21 +1,15 @@
-import { Button, Stack } from "@mantine/core";
-import { IconArrowLeft } from "@tabler/icons-react";
-import { Link, useLocation, useParams } from "react-router";
+import { Stack } from "@mantine/core";
+import { useParams } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ExtraHoursRequestDetails } from "../components/ExtraHoursRequestDetails.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 
+// Back to the list (with its filters) is the layout's Back link above the title,
+// the same one every inner page has.
 export function CoordinatorExtraHoursRequestPage() {
     const { id } = useParams();
     const { user } = useAuth();
-    const location = useLocation();
-    const from = location.state?.returnTo;
-    const returnTo =
-        typeof from === "string" &&
-        (from === "/extra-hours-requests" || from.startsWith("/extra-hours-requests?"))
-            ? from
-            : "/extra-hours-requests";
 
     if (!["Coordinator", "Administrator"].includes(user?.role ?? "")) {
         return (
@@ -26,15 +20,6 @@ export function CoordinatorExtraHoursRequestPage() {
     return (
         <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader title="Extra-hours request" />
-            <Button
-                component={Link}
-                to={returnTo}
-                variant="subtle"
-                leftSection={<IconArrowLeft size={16} />}
-                style={{ alignSelf: "flex-start" }}
-            >
-                Back to requests
-            </Button>
             {id && <ExtraHoursRequestDetails key={id} requestId={id} />}
         </Stack>
     );

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { Box, Button, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
 import {
+    IconArrowUpRight,
     IconCalendar,
     IconClockHour4,
     IconFileText,
@@ -125,7 +126,8 @@ export function StudentDetailsView({
         enabled: coordinator || advisor,
     });
     const showExtraHours =
-        Boolean(extraHours.error) || Boolean(extraHours.data && extraHours.data.requests.length > 0);
+        Boolean(extraHours.error) ||
+        Boolean(extraHours.data && extraHours.data.requests.length > 0);
     const showAdvisors = advising && (student.advisorHistory ?? []).length > 0;
     // Req 55-56: the Advisor and the Coordinator read an advising student's transcript here.
     const showTranscript = advising && (advisor || coordinator);
@@ -146,6 +148,12 @@ export function StudentDetailsView({
     const requested = params.get("tab");
     const tab = requested && tabs.includes(requested) ? requested : "overview";
     function selectTab(value: string | null) {
+        // A page tab opens that page instead of switching the content here.
+        const page = pageTabs.find((entry) => entry.value === value);
+        if (page) {
+            navigate(page.to);
+            return;
+        }
         setParams(
             (current) => {
                 const next = new URLSearchParams(current);
@@ -157,14 +165,25 @@ export function StudentDetailsView({
         );
     }
 
-    const links = [
-        // Req 54-56: courses and transcript, as two tabs of one page
+    // Req 54-56 and Req 123: tabs that open the student's own pages.
+    const pageTabs = [
         {
-            label: "Academic record",
+            value: "page:academic",
+            label: "Academic history",
             icon: IconHistory,
             to: `/advising-students/${id}/academic-history`,
             shown: advising,
         },
+        {
+            value: "page:schedule-history",
+            label: "Schedule history",
+            icon: IconCalendar,
+            to: `/schedule-history/${id}`,
+            shown: advising && (coordinator || administrator),
+        },
+    ].filter((page) => page.shown);
+
+    const links = [
         // Req 103: the student's own advisor plans it, in the 8th semester
         {
             label: "Graduation plan",
@@ -176,77 +195,46 @@ export function StudentDetailsView({
                 student.assignedAdvisor?.id === user?.id &&
                 student.currentSemester === 8,
         },
-        // Req 123: this student's processing and reopening history
-        {
-            label: "Schedule history",
-            icon: IconCalendar,
-            to: `/schedule-history/${id}`,
-            shown: advising && (coordinator || administrator),
-        },
     ].filter((link) => link.shown);
 
     return (
         <Stack gap="var(--student-gap)" className="student-workspace">
-            {/* Who the student is, and beside it everything that can be done from here. */}
-            <Group justify="space-between" align="center" gap={16}>
-                <dl className="student-facts">
-                    <Fact label="Student ID">{student.studentId}</Fact>
-                    <Fact label="Major">{student.major}</Fact>
-                    <Fact label="Semester">{student.currentSemester}</Fact>
-                    <Fact label="Student type">{student.studentType}</Fact>
-                    {/* Admins and the Coordinator manage accounts (Req 8, 10); others
-                        only need to know when the student cannot log in. */}
-                    {(administrator || coordinator || !student.isActive) && (
-                        <Fact label="Account">
-                            <Text span inherit c={student.isActive ? undefined : "red.8"}>
-                                {student.isActive ? "Active" : "Inactive"}
-                            </Text>
-                        </Fact>
-                    )}
-                    <Fact label="GUC email">
-                        <CopyableEmail email={student.email} plain />
+            {/* Who the student is: every fact on one line, across the page. */}
+            <dl className="student-facts student-facts--full">
+                <Fact label="Student ID">{student.studentId}</Fact>
+                <Fact label="Major">{student.major}</Fact>
+                <Fact label="Semester">{student.currentSemester}</Fact>
+                <Fact label="Student type">{student.studentType}</Fact>
+                <Fact label="GPA">{student.gpa != null ? student.gpa.toFixed(2) : "—"}</Fact>
+                <Fact label="Completed hours">{student.completedHours ?? "—"}</Fact>
+                <Fact label="GUC email">
+                    <CopyableEmail email={student.email} plain />
+                </Fact>
+                {/* Admins and the Coordinator manage accounts (Req 8, 10); others
+                    only need to know when the student cannot log in. */}
+                {(administrator || coordinator || !student.isActive) && (
+                    <Fact label="Account">
+                        <StatusBadge status={student.isActive ? "Active" : "Inactive"} />
                     </Fact>
-                </dl>
-                <Group gap={8}>
-                    {links.map(({ label, icon: Icon, to }) => (
-                        <Button
-                            key={to}
-                            variant="default"
-                            leftSection={<Icon size={17} />}
-                            onClick={() => navigate(to)}
-                        >
-                            {label}
-                        </Button>
-                    ))}
-                    {administrator && (
-                        <Button
-                            variant="light"
-                            color={student.isActive ? "red" : "green"}
-                            onClick={onToggleStatus}
-                            loading={updatingStatus}
-                        >
-                            {student.isActive ? "Deactivate account" : "Activate account"}
-                        </Button>
-                    )}
-                    {advising && (coordinator || advisor) && (
-                        <AdvisingScheduleAction studentId={student.studentId} />
-                    )}
-                    {!advising && coordinator && (
-                        <Button
-                            leftSection={<IconCalendar size={16} />}
-                            onClick={() => navigate(`/schedule?student=${id}`)}
-                        >
-                            View schedule
-                        </Button>
-                    )}
-                </Group>
-            </Group>
+                )}
+            </dl>
 
             <Tabs value={tab} onChange={selectTab} keepMounted={false}>
                 <Tabs.List mb="var(--student-gap)">
                     <Tabs.Tab value="overview" leftSection={<IconUser size={16} />}>
                         Overview
                     </Tabs.Tab>
+                    {pageTabs.map(({ value, label, icon: Icon }) => (
+                        <Tabs.Tab
+                            key={value}
+                            value={value}
+                            leftSection={<Icon size={16} />}
+                            rightSection={<IconArrowUpRight size={14} aria-hidden />}
+                            aria-label={`${label} (opens its page)`}
+                        >
+                            {label}
+                        </Tabs.Tab>
+                    ))}
                     {showTranscript && (
                         <Tabs.Tab value="transcript" leftSection={<IconFileText size={16} />}>
                             Transcript
@@ -267,6 +255,36 @@ export function StudentDetailsView({
                             Bachelor project
                         </Tabs.Tab>
                     )}
+                    {/* Right end of the tab bar: the pages about this student, then the
+                        account action. */}
+                    <div className="student-tab-actions">
+                        <Group gap={8} wrap="nowrap">
+                            {links.map(({ label, icon: Icon, to }) => (
+                                <Button
+                                    key={to}
+                                    variant="default"
+                                    leftSection={<Icon size={17} />}
+                                    onClick={() => navigate(to)}
+                                >
+                                    {label}
+                                </Button>
+                            ))}
+                            {advising && (coordinator || advisor) && (
+                                <AdvisingScheduleAction studentId={student.studentId} />
+                            )}
+                            {/* Req 31: a read-only view of the weekly schedule. The Coordinator's
+                                advising students open theirs through the schedule action above. */}
+                            {((!advising && coordinator) || administrator) && (
+                                <Button
+                                    variant="light"
+                                    leftSection={<IconCalendar size={17} />}
+                                    onClick={() => navigate(`/schedule?student=${id}`)}
+                                >
+                                    View schedule
+                                </Button>
+                            )}
+                        </Group>
+                    </div>
                 </Tabs.List>
 
                 <Tabs.Panel value="overview">
@@ -331,6 +349,14 @@ export function StudentDetailsView({
                         <FactSection
                             title={advising ? "Advising" : "Standing & requests"}
                             icon={IconUser}
+                            note={
+                                showBachelor &&
+                                eligibility && (
+                                    <Text fz="xs" c="dimmed" mt={8}>
+                                        Bachelor project: {eligibility.reason}
+                                    </Text>
+                                )
+                            }
                             action={
                                 advising &&
                                 coordinator && (
@@ -357,19 +383,11 @@ export function StudentDetailsView({
                             <Fact label="Academic standing">{student.academicStanding || "—"}</Fact>
                             {advising && (
                                 <Fact label="Advising reasons">
-                                    {reasons.length > 0 ? (
-                                        <Lines items={reasons} />
-                                    ) : (
-                                        "None"
-                                    )}
+                                    {reasons.length > 0 ? <Lines items={reasons} /> : "None"}
                                 </Fact>
                             )}
                             <Fact label="Pending requests">
-                                {pending.length > 0 ? (
-                                    <Lines items={pending} />
-                                ) : (
-                                    "None"
-                                )}
+                                {pending.length > 0 ? <Lines items={pending} /> : "None"}
                             </Fact>
                             {showBachelor && eligibility && (
                                 <Fact label="Bachelor project">
@@ -444,6 +462,35 @@ export function StudentDetailsView({
                     </Tabs.Panel>
                 )}
             </Tabs>
+
+            {/* Req 10: last on the page and apart from the rest. Deactivating blocks sign-in
+                and keeps every record. */}
+            {administrator && (
+                <section
+                    className="student-danger"
+                    data-inactive={!student.isActive || undefined}
+                    aria-label="Account"
+                >
+                    <div>
+                        <Text fw={600} fz="sm" c={student.isActive ? "red.8" : undefined}>
+                            {student.isActive ? "Deactivate account" : "Activate account"}
+                        </Text>
+                        <Text fz="xs" c="dimmed">
+                            {student.isActive
+                                ? "The student is signed out and cannot sign in. Their academic, scheduling and audit history is kept."
+                                : "The account is inactive. Activating it lets the student sign in again."}
+                        </Text>
+                    </div>
+                    <Button
+                        variant="outline"
+                        color={student.isActive ? "red" : "green"}
+                        onClick={onToggleStatus}
+                        loading={updatingStatus}
+                    >
+                        {student.isActive ? "Deactivate" : "Activate"}
+                    </Button>
+                </section>
+            )}
         </Stack>
     );
 }

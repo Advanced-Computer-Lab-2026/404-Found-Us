@@ -8,6 +8,7 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { notifyCoordinators } from "../notifications/notify.js";
 import { advisingReasonsFor, calculate } from "./Calculations.js";
 import {
@@ -103,10 +104,8 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
             filter["student.major"] = major;
         }
 
-        // Req 52: Filter by advising reason
-        if (advisingReason) {
-            filter["student.advisingReasons"] = advisingReason;
-        }
+        // Req 52: the advising reason is filtered after the reasons are calculated (below),
+        // so the filter matches the reasons the list and the details page show.
 
  // Req 52: Filter by schedule status
 if (scheduleStatus) {
@@ -117,8 +116,10 @@ if (scheduleStatus) {
     ]);
 
     const mappedStatus = statusMap.get(scheduleStatus);
+    // "Not Started": no advising schedule yet this term, as the details page shows it
+    const notStarted = scheduleStatus === "Not Started";
 
-    if (!mappedStatus) {
+    if (!mappedStatus && !notStarted) {
         res.status(400).json({ error: "Invalid schedule status" });
         return;
     }
@@ -134,28 +135,47 @@ if (scheduleStatus) {
 
     const matchingSchedules = await AdvisingSchedule.find({
         termId: term._id,
-        status: mappedStatus,
+        ...(notStarted ? {} : { status: mappedStatus }),
     }).select("studentId");
 
     const matchingStudentIds = matchingSchedules.map(
         (schedule) => schedule.studentId,
     );
 
-    filter._id = { $in: matchingStudentIds };
+    filter._id = notStarted ? { $nin: matchingStudentIds } : { $in: matchingStudentIds };
 }
           
-        // Req 52: Filter by pending-request type
-        if (pendingRequestType === "None") {
-            filter["student.workflow.pendingRequestTypes"] = {
-                $size: 0,
-            };
-        } else if (pendingRequestType) {
-            filter["student.workflow.pendingRequestTypes"] =
-                pendingRequestType;
-        }
-
         // "never" is used here because this Mongoose version does not expose RootFilterQuery.
-        const students = await User.find(filter as never);
+        const found = await User.find(filter as never);
+
+        // Extra-hours requests are not recorded on the student, so a pending one is read
+        // from its own collection, for the active term, the same as on the details page.
+        const activeTerm = await AcademicTerm.findOne({ isActive: true }).select("_id");
+        const withPendingExtraHours = new Set(
+            activeTerm
+                ? (
+                      await ExtraHoursRequest.distinct("student", {
+                          student: { $in: found.map((student) => student._id) },
+                          term: activeTerm._id,
+                          status: "Pending",
+                      })
+                  ).map((id) => String(id))
+                : [],
+        );
+        const pendingTypesOf = (student: (typeof found)[number]): string[] => {
+            const types = new Set(student.student?.workflow.pendingRequestTypes ?? []);
+            if (withPendingExtraHours.has(student._id.toString())) types.add("Extra Hours");
+            return [...types];
+        };
+
+        // Req 52: Filter by pending-request type
+        const students = found.filter((student) => {
+            if (!pendingRequestType) return true;
+            const types = pendingTypesOf(student);
+            return pendingRequestType === "None"
+                ? types.length === 0
+                : types.includes(pendingRequestType);
+        });
 
         const [reasonsByStudent] = await Promise.all([
             advisingReasonsFor(
@@ -171,8 +191,15 @@ if (scheduleStatus) {
             }),
         ]);
 
+        // Req 52: Filter by advising reason, on the calculated reasons
+        const shown = advisingReason
+            ? students.filter((student) =>
+                  (reasonsByStudent.get(student._id.toString()) ?? []).includes(advisingReason),
+              )
+            : students;
+
         res.json(
-            students.map((student) => ({
+            shown.map((student) => ({
                 studentId: student.student?.studentId,
                 fullName: student.fullName,
                 email: student.email,
@@ -184,6 +211,7 @@ if (scheduleStatus) {
                 workflowStatus: student.student?.workflow.status,
                 blockingStep: student.student?.workflow.blockingStep,
                 lastUpdated: student.student?.workflow.updatedAt,
+                pendingRequestTypes: pendingTypesOf(student),
             })),
         );
     } catch (error) {

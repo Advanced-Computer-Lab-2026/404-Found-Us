@@ -1,12 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router";
-import { Alert, Box, Button, Chip, Flex, Group, Pagination, Stack, Text } from "@mantine/core";
+import { Alert, Box, Button, Chip, Flex, Group, Modal, Pagination, Stack, Text } from "@mantine/core";
 import {
     IconCalendar,
     IconArrowsLeftRight,
     IconWallet,
     IconBell,
     IconCheck,
+    IconArrowRight,
 } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -16,7 +17,7 @@ import {
     type NotificationType,
 } from "../api/notifications.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { formatRelative } from "../utils/format.ts";
+import { formatDateTime, formatRelative } from "../utils/format.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { notificationPath } from "../utils/notificationPath.ts";
@@ -36,6 +37,27 @@ const TYPE_FILTERS: { value: NotificationType; label: string }[] = [
 
 const PAGE_SIZE = 10;
 
+/** The name of the page a notification opens, for its "Go to" button. */
+function destinationName(path: string): string {
+    const pages: [string, string][] = [
+        ["/advising-students/", "student's details"],
+        ["/slot-change-requests", "my slot-change requests"],
+        ["/slot-change-review", "slot-change review"],
+        ["/schedule", "schedule"],
+        ["/my-swap-requests", "my swap requests"],
+        ["/swap-requests", "swap requests"],
+        ["/wallet", "wallet & payments"],
+        ["/extra-hours-requests", "extra-hours requests"],
+        ["/financial-records", "financial records"],
+        ["/my-graduation-plan", "graduation plan"],
+        ["/graduation-plans", "graduation plans"],
+        ["/my-exit-exam-requests", "exit-exam requests"],
+        ["/exit-exam-requests", "exit-exam request"],
+        ["/removal-requests", "removal requests"],
+    ];
+    return pages.find(([prefix]) => path.startsWith(prefix))?.[1] ?? "page";
+}
+
 function groupLabel(iso: string): "Today" | "Earlier" {
     return new Date(iso).toDateString() === new Date().toDateString() ? "Today" : "Earlier";
 }
@@ -49,6 +71,8 @@ export function NotificationsPage() {
     const [page, setPage] = useState(1);
     const [saving, setSaving] = useState(false);
     const [actionError, setActionError] = useState<string | null>(null);
+    // The notification whose card is open.
+    const [opened, setOpened] = useState<Notification | null>(null);
 
     function changeFilter(next: typeof filter) {
         setFilter(next);
@@ -141,11 +165,10 @@ export function NotificationsPage() {
         }
     }
 
-    // Opens what the notification is about, marking it read on the way.
-    async function handleOpen(n: Notification) {
-        const path = notificationPath(n.link, user?.role);
-        if (!n.isRead) await handleMarkRead(n.id);
-        if (path) navigate(path);
+    // Req 5: opening a notification shows its whole message and marks it read.
+    function handleOpen(n: Notification) {
+        setOpened(n);
+        if (!n.isRead) void handleMarkRead(n.id);
     }
 
     async function handleMarkAllRead() {
@@ -233,74 +256,68 @@ export function NotificationsPage() {
                                 <Stack gap={8}>
                                     {groups[section].map((n) => {
                                         const Icon = TYPE_ICON[n.type];
-                                        const hasPath = notificationPath(n.link, user?.role) !== null;
-                                        const actionable = !n.isRead || hasPath;
                                         return (
+                                            // Only the title; the whole message opens in a card.
                                             <Flex
-                                                role={actionable ? "button" : undefined}
-                                                tabIndex={actionable ? 0 : undefined}
-                                                aria-label={
-                                                    !actionable
-                                                        ? undefined
-                                                        : hasPath
-                                                          ? `Open ${n.title}`
-                                                          : `Mark ${n.title} as read`
-                                                }
-                                                aria-disabled={saving}
+                                                role="button"
+                                                tabIndex={0}
+                                                aria-label={`Open ${n.title}`}
                                                 onKeyDown={(event) => {
-                                                    if (
-                                                        actionable &&
-                                                        (event.key === "Enter" || event.key === " ")
-                                                    ) {
+                                                    if (event.key === "Enter" || event.key === " ") {
                                                         event.preventDefault();
-                                                        void handleOpen(n);
+                                                        handleOpen(n);
                                                     }
                                                 }}
                                                 key={n.id}
                                                 gap={12}
-                                                align="flex-start"
-                                                p={12}
+                                                align="center"
+                                                py={10}
                                                 px={16}
                                                 bg={n.isRead ? "white" : "gray.0"}
-                                                style={{
-                                                    borderRadius: 12,
-                                                    cursor: actionable ? "pointer" : "default",
-                                                }}
-                                                onClick={() => actionable && void handleOpen(n)}
+                                                className="notification-row"
+                                                style={{ borderRadius: 12, cursor: "pointer" }}
+                                                onClick={() => handleOpen(n)}
                                             >
                                                 <Flex
                                                     align="center"
                                                     justify="center"
                                                     bg="var(--mantine-color-brand-light)"
-                                                    w={36}
-                                                    h={36}
+                                                    w={32}
+                                                    h={32}
                                                     style={{ borderRadius: 999, flexShrink: 0 }}
                                                 >
-                                                    <Icon size={18} />
+                                                    <Icon size={16} />
                                                 </Flex>
-                                                <Box style={{ flex: 1 }}>
-                                                    <Text fz="sm" fw={500} lh={1.3}>
-                                                        {n.title}
-                                                    </Text>
-                                                    <Text fz="xs" c="gray.7" lh={1.45}>
+                                                <Text
+                                                    fz="sm"
+                                                    fw={n.isRead ? 400 : 600}
+                                                    lh={1.3}
+                                                    style={{ flex: 1, minWidth: 0 }}
+                                                    truncate
+                                                    title={`${n.title}: ${n.body}`}
+                                                >
+                                                    {n.title}
+                                                    {/* The start of the message tells notifications
+                                                        with the same title apart; the card shows it all. */}
+                                                    <Text span inherit fw={400} c="dimmed">
+                                                        {" · "}
                                                         {n.body}
                                                     </Text>
-                                                    <Text fz="xs" c="dimmed" lh={1.35}>
-                                                        {formatRelative(n.createdAt)}
-                                                    </Text>
-                                                </Box>
-                                                {!n.isRead && (
-                                                    <Box
-                                                        bg="var(--mantine-primary-color-filled)"
-                                                        w={8}
-                                                        h={8}
-                                                        style={{
-                                                            borderRadius: 999,
-                                                            flexShrink: 0,
-                                                            marginTop: 4,
-                                                        }}
-                                                    />
-                                                )}
+                                                </Text>
+                                                <Text fz="xs" c="dimmed" style={{ flexShrink: 0 }}>
+                                                    {formatRelative(n.createdAt)}
+                                                </Text>
+                                                <Box
+                                                    bg={
+                                                        n.isRead
+                                                            ? "transparent"
+                                                            : "var(--mantine-primary-color-filled)"
+                                                    }
+                                                    w={8}
+                                                    h={8}
+                                                    aria-label={n.isRead ? undefined : "Unread"}
+                                                    style={{ borderRadius: 999, flexShrink: 0 }}
+                                                />
                                             </Flex>
                                         );
                                     })}
@@ -331,6 +348,50 @@ export function NotificationsPage() {
                     </Group>
                 </Stack>
             </Box>
+
+            {/* The whole message, and a way to the page it is about */}
+            <Modal
+                opened={opened !== null}
+                onClose={() => setOpened(null)}
+                title={opened?.title}
+                centered
+                size={520}
+            >
+                {opened &&
+                    (() => {
+                        const path = notificationPath(opened.link, user?.role);
+                        const Icon = TYPE_ICON[opened.type];
+                        return (
+                            <Stack gap={16}>
+                                <Group gap={8}>
+                                    <Icon size={16} color="var(--mantine-color-dimmed)" />
+                                    <Text fz="xs" c="dimmed">
+                                        {formatDateTime(opened.createdAt)}
+                                    </Text>
+                                </Group>
+                                <Text fz="sm" lh={1.6} style={{ whiteSpace: "pre-wrap" }}>
+                                    {opened.body}
+                                </Text>
+                                <Group justify="flex-end" gap={8}>
+                                    <Button variant="default" onClick={() => setOpened(null)}>
+                                        Close
+                                    </Button>
+                                    {path && (
+                                        <Button
+                                            rightSection={<IconArrowRight size={16} />}
+                                            onClick={() => {
+                                                setOpened(null);
+                                                navigate(path);
+                                            }}
+                                        >
+                                            Go to {destinationName(path)}
+                                        </Button>
+                                    )}
+                                </Group>
+                            </Stack>
+                        );
+                    })()}
+            </Modal>
         </Stack>
     );
 }

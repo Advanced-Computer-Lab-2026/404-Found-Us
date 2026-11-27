@@ -1,0 +1,13 @@
+/* Req 6: the student's ID and GUC email on one grey line under the name. A long email
+   ends in "…" instead of wrapping; its full text is in the title. */
+.dir-student-detail {
+    display: block;
+    max-width: 320px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.dir-student-id {
+    font-family: var(--mantine-font-family-monospace);
+    color: var(--mantine-color-text);
+}
