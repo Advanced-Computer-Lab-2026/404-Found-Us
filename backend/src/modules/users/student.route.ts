@@ -21,7 +21,7 @@ async function expiredSwapStudentIds(
 ): Promise<Set<string>> {
     const ids = users
         .filter((user) => user.student?.workflow?.status === "Swap Request Open")
-        .map((user) => user._id);
+        .map((user) => user._id as mongoose.Types.ObjectId);
     const expired = new Set<string>();
     if (!ids.length) return expired;
     const open = await ScheduleSwapRequest.find({ studentId: { $in: ids }, status: "open" })

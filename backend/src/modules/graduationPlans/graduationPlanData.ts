@@ -16,6 +16,7 @@ import {
     type PlanningInput,
 } from "./graduationPlanner.js";
 import { majorFaculties } from "../offerings/offeringEligibility.js";
+import { ExitExamRequest } from "./ExitExamRequest.js";
 
 // Graduation plans are made in the student's 8th semester.
 export const GRADUATION_PLAN_SEMESTER = 8;
@@ -295,11 +296,20 @@ export async function loadPlanningContext(
 
     const remaining = toPlace.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
+    // A course with an approved exit exam unlocks the courses that need it
+    // (DMET 703 approved, so DMET 902 can be placed).
+    const approvedExitExams = await ExitExamRequest.find({
+        studentId: student._id,
+        status: "approved",
+    });
+    const exitExamCodes = new Set(approvedExitExams.map((request) => request.courseCode));
+
     return {
         student,
         input: {
             remaining,
             satisfied,
+            exitExamCodes,
             catalogueCodes: new Set(catalogue.map((course) => course.courseCode)),
             terms,
         },
