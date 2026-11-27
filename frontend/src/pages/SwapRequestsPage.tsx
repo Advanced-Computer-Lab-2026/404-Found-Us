@@ -1,8 +1,6 @@
-import { useState } from "react";
-import { IconArrowRight, IconArrowUpRight, IconChevronDown } from "@tabler/icons-react";
-import "./swapRequests.css";
-import { Button, Popover, Stack, Text } from "@mantine/core";
+import { HoverCard, Select, Stack, Text } from "@mantine/core";
 import { useNavigate } from "react-router";
+import "./swapRequests.css";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getSwapRequests, type StaffSwapRequest } from "../api/swaps.ts";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -10,85 +8,53 @@ import { DataTable } from "../components/ui/DataTable.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { PersonCell } from "../components/ui/PersonCell.tsx";
+import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
+import { formatDate } from "../utils/format.ts";
 
-const DEFAULT_FILTERS = { search: "" };
+const DEFAULT_FILTERS = { search: "", status: "" };
+const STATUSES = ["Open", "Completed", "Withdrawn", "Expired"];
 
-function SwapCourses({ codes, studentName }: { codes: string[]; studentName?: string }) {
-    const [opened, setOpened] = useState(false);
-    if (codes.length === 0)
-        return (
-            <Text size="xs" c="dimmed">
-                No courses listed
-            </Text>
-        );
-    const remaining = codes.slice(3);
+/** Every column but the student has this width, so the table reads evenly. */
+const COLUMN_WIDTH = 150;
+
+/** The groups the student asked for, or the single one older requests have. */
+function desiredOf(request: StaffSwapRequest): string {
     return (
-        <div className="swap-course-preview">
-            {codes.slice(0, 3).map((code, index) => (
-                <Text
-                    component="span"
-                    size="xs"
-                    c="dimmed"
-                    className="swap-course-preview-code"
-                    key={`${code}-${index}`}
-                >
-                    {code}
-                    {index < Math.min(codes.length, 3) - 1 ? "," : ""}
-                </Text>
-            ))}
-            {remaining.length > 0 && (
-                <Popover
-                    opened={opened}
-                    onChange={setOpened}
-                    position="bottom-start"
-                    width={280}
-                    shadow="md"
-                    withinPortal
-                    trapFocus
-                    returnFocus
-                >
-                    <Popover.Target>
-                        <Button
-                            size="compact-xs"
-                            variant="subtle"
-                            rightSection={<IconChevronDown size={12} />}
-                            aria-expanded={opened}
-                            aria-label={`Show ${remaining.length} more ${remaining.length === 1 ? "course" : "courses"}${studentName ? ` for ${studentName}` : ""}`}
-                            onClick={() => setOpened((value) => !value)}
-                        >
-                            +{remaining.length} more
-                        </Button>
-                    </Popover.Target>
-                    <Popover.Dropdown>
-                        <Text size="sm" fw={600} mb={10}>
-                            Remaining courses
-                        </Text>
-                        <ul className="swap-course-list" aria-label="Remaining courses">
-                            {remaining.map((code, index) => (
-                                <li key={`${code}-${index}`}>{code}</li>
-                            ))}
-                        </ul>
-                    </Popover.Dropdown>
-                </Popover>
-            )}
-        </div>
+        (request.desiredGroups?.length ? request.desiredGroups : [request.toGroup])
+            .filter(Boolean)
+            .join(", ") || "Not set"
     );
 }
 
+/**
+ * Req 122: the Coordinator follows normal students' whole-schedule swaps (Req 35-39), open
+ * and completed. Students complete swaps between themselves, so this list only reads.
+ */
 export function SwapRequestsPage() {
     const { user } = useAuth();
     const navigate = useNavigate();
-    // Req 122: the Coordinator's; Advisors have no part in normal-student swaps.
     const allowed = user?.role === "Coordinator";
-    const { filters, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
-    const { data, error, reload } = useLoad(getSwapRequests, "", { enabled: allowed });
-    const visible = data?.requests.filter((request) =>
-        `${request.student?.fullName ?? ""} ${request.student?.studentId ?? ""} ${request.fromGroup} ${request.toGroup} ${request.desiredGroups?.join(" ") ?? ""} ${request.courseCodes.join(" ")}`
-            .toLowerCase()
-            .includes(filters.search.trim().toLowerCase()),
-    );
+    const { filters, setFilters, clear, active, filterCount } = useFilterParams(DEFAULT_FILTERS);
+    const { data, error, reload } = useLoad(() => getSwapRequests("all"), "", {
+        enabled: allowed,
+    });
+
+    const words = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const visible = data?.requests.filter((request) => {
+        if (filters.status && request.status !== filters.status) return false;
+        const text = [
+            request.student?.fullName,
+            request.student?.studentId,
+            request.fromGroup,
+            desiredOf(request),
+            ...request.courseCodes,
+        ]
+            .join(" ")
+            .toLowerCase();
+        return words.every((word) => text.includes(word));
+    });
 
     if (!allowed) {
         return <NoAccess text="Only coordinators can view swap requests." />;
@@ -98,15 +64,25 @@ export function SwapRequestsPage() {
         <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader
                 title="Swap requests"
-                subtitle="Normal students asking to move into another standard group"
+                subtitle="Normal students moving into another standard group"
             />
             <FilterBar
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student, group or course"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
-            />
+            >
+                <Select
+                    label="Status"
+                    placeholder="All statuses"
+                    data={STATUSES}
+                    value={filters.status || null}
+                    onChange={(status) => setFilters({ status })}
+                    clearable
+                />
+            </FilterBar>
             <DataTable<StaffSwapRequest>
                 rows={visible}
                 rowKey={(request) => request.id}
@@ -114,16 +90,23 @@ export function SwapRequestsPage() {
                 onRetry={reload}
                 noun="request"
                 pageSize={10}
-                minWidth={850}
-                resetKey={filters.search}
+                minWidth={940}
+                verticalSpacing="xs"
+                resetKey={`${filters.search}|${filters.status}`}
+                // The row opens the student's details, where their swaps are listed too.
+                onRowClick={(request) => {
+                    if (request.student?.studentId)
+                        navigate(`/students/${encodeURIComponent(request.student.studentId)}`);
+                }}
+                rowLabel={(request) => `Open ${request.student?.fullName ?? "the student"}'s details`}
                 empty={
                     active
                         ? {
-                              title: "No requests match your search",
-                              text: "Try another student, group or course.",
+                              title: "No requests match these filters",
+                              text: "Try another student, group, course or status.",
                           }
                         : {
-                              title: "No open swap requests",
+                              title: "No swap requests yet",
                               text: "Whole-schedule swap requests appear here when students open them.",
                           }
                 }
@@ -131,8 +114,6 @@ export function SwapRequestsPage() {
                     {
                         key: "student",
                         header: "Student",
-                        align: "left",
-                        width: "32%",
                         render: (request) => (
                             <PersonCell
                                 name={request.student?.fullName ?? "Student"}
@@ -140,73 +121,84 @@ export function SwapRequestsPage() {
                             />
                         ),
                     },
+                    // The current group and the groups asked for, each in its own column
                     {
-                        key: "groups",
-                        header: "Group change",
-                        align: "left",
-                        width: "36%",
+                        key: "from",
+                        header: "Current group",
+                        width: COLUMN_WIDTH,
                         render: (request) => (
-                            <div className="swap-group-change">
-                                <div>
-                                    <Text size="xs" c="dimmed">
-                                        Current
-                                    </Text>
-                                    <Text size="sm" fw={500}>
-                                        {request.fromGroup || "Not set"}
-                                    </Text>
-                                </div>
-                                <IconArrowRight
-                                    size={16}
-                                    className="swap-group-arrow"
-                                    aria-hidden="true"
-                                />
-                                <div>
-                                    <Text size="xs" c="dimmed">
-                                        Requested
-                                    </Text>
-                                    <Text size="sm" fw={500}>
-                                        {(request.desiredGroups?.length
-                                            ? request.desiredGroups
-                                            : [request.toGroup]
-                                        )
-                                            .filter(Boolean)
-                                            .join(", ") || "Not set"}
-                                    </Text>
-                                </div>
-                            </div>
+                            <Text fz="sm" fw={600}>
+                                {request.fromGroup || "Not set"}
+                            </Text>
                         ),
                     },
+                    {
+                        key: "to",
+                        header: "Requested groups",
+                        width: COLUMN_WIDTH,
+                        render: (request) => (
+                            <Text fz="sm" fw={600}>
+                                {desiredOf(request)}
+                            </Text>
+                        ),
+                    },
+                    // The registered courses, as a count; the codes on hover
                     {
                         key: "courses",
                         header: "Courses",
-                        align: "left",
-                        width: "20%",
+                        width: COLUMN_WIDTH,
+                        render: (request) =>
+                            request.courseCodes.length ? (
+                                // The codes in a small grid on hover, one per cell
+                                <HoverCard width={260} shadow="md" withArrow openDelay={150}>
+                                    <HoverCard.Target>
+                                        <Text fz="sm" className="swap-course-count">
+                                            {request.courseCodes.length}{" "}
+                                            {request.courseCodes.length === 1 ? "course" : "courses"}
+                                        </Text>
+                                    </HoverCard.Target>
+                                    <HoverCard.Dropdown>
+                                        <Text fz="xs" c="dimmed" fw={600} mb={8}>
+                                            Registered courses
+                                        </Text>
+                                        <ul className="swap-course-grid">
+                                            {request.courseCodes.map((code, index) => (
+                                                <li key={`${code}-${index}`}>{code}</li>
+                                            ))}
+                                        </ul>
+                                    </HoverCard.Dropdown>
+                                </HoverCard>
+                            ) : (
+                                <Text fz="sm" c="dimmed">
+                                    —
+                                </Text>
+                            ),
+                    },
+                    // Req 38's statuses; who completed a completed swap underneath
+                    {
+                        key: "status",
+                        header: "Status",
+                        width: COLUMN_WIDTH,
                         render: (request) => (
-                            <SwapCourses
-                                key={request.id}
-                                codes={request.courseCodes}
-                                studentName={request.student?.fullName}
-                            />
+                            <>
+                                <StatusBadge status={request.status} />
+                                {request.status === "Completed" && request.completedBy && (
+                                    <Text fz="xs" c="dimmed" mt={4} truncate>
+                                        with {request.completedBy.fullName}
+                                    </Text>
+                                )}
+                            </>
                         ),
                     },
                     {
-                        key: "actions",
-                        header: "Action",
-                        width: "12%",
+                        key: "submitted",
+                        header: "Submitted",
+                        width: COLUMN_WIDTH,
+                        nowrap: true,
                         render: (request) => (
-                            <Button
-                                variant="subtle"
-                                size="xs"
-                                rightSection={<IconArrowUpRight size={14} />}
-                                disabled={!request.student?.studentId}
-                                onClick={() =>
-                                    navigate(
-                                        `/students/${encodeURIComponent(request.student!.studentId!)}`,
-                                    )
-                                }
-                            >
-                                View student
-                            </Button>
+                            <Text fz="sm" c="dimmed">
+                                {formatDate(request.createdAt)}
+                            </Text>
                         ),
                     },
                 ]}

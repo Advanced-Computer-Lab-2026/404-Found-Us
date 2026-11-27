@@ -1,0 +1,25 @@
+/* Req 12: one advisor and the students assigned to them. */
+
+/* The number of assigned students, with the way to reassign them. */
+.advisor-count {
+    padding: 12px 16px;
+    background: var(--mantine-color-gray-0);
+    border-radius: 10px;
+}
+
+/* Removing, last and apart from the rest. */
+.advisor-danger {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 12px 16px;
+    border: 1px solid var(--mantine-color-red-2);
+    background: var(--mantine-color-red-0);
+    border-radius: 10px;
+}
+.advisor-danger > div {
+    flex: 1 1 260px;
+    min-width: 0;
+}

@@ -46,6 +46,13 @@ export function parentPage(
         }
     }
 
+    // Opened from an advisor's card to reassign their students: back to that card.
+    if (pathname === "/advisor-assignments" && params.has("advisor")) {
+        return {
+            path: `/advisors?advisor=${encodeURIComponent(params.get("advisor") ?? "")}`,
+            name: "Advisors",
+        };
+    }
     if (/^\/students\/[^/]+$/.test(pathname)) return list;
     if (pathname === "/schedule" && params.has("student")) {
         return role === "Administrator"

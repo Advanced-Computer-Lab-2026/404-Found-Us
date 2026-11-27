@@ -27,3 +27,11 @@
         scrollbar-gutter: stable;
     }
 }
+
+/* Req 30: a student to assign; the whole row ticks them, and it shows on hover. */
+.template-student-row:hover {
+    background: var(--mantine-color-gray-0);
+}
+.template-student-row[data-checked] {
+    background: var(--mantine-color-brand-0);
+}

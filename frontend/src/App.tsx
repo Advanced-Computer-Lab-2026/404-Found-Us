@@ -144,6 +144,16 @@ const CreateScheduleTemplatePage = lazy(() =>
         default: module.CreateScheduleTemplatePage,
     })),
 );
+const EditScheduleTemplatePage = lazy(() =>
+    import("./pages/ScheduleTemplateWorkPages.tsx").then((module) => ({
+        default: module.EditScheduleTemplatePage,
+    })),
+);
+const ScheduleTemplateStudentsPage = lazy(() =>
+    import("./pages/ScheduleTemplateWorkPages.tsx").then((module) => ({
+        default: module.ScheduleTemplateStudentsPage,
+    })),
+);
 const ScheduleTemplatesPage = lazy(() =>
     import("./pages/ScheduleTemplatesPage.tsx").then((module) => ({
         default: module.ScheduleTemplatesPage,
@@ -261,6 +271,15 @@ export function App() {
                         <Route
                             path="/schedule-templates/new"
                             element={<CreateScheduleTemplatePage />}
+                        />
+                        {/* Req 29-30: editing a template and its students, as pages */}
+                        <Route
+                            path="/schedule-templates/:id/edit"
+                            element={<EditScheduleTemplatePage />}
+                        />
+                        <Route
+                            path="/schedule-templates/:id/students"
+                            element={<ScheduleTemplateStudentsPage />}
                         />
                         <Route path="/courses" element={<CourseCataloguePage />} />
                         <Route
