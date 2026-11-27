@@ -64,6 +64,7 @@ export function DataTable<Row>({
     resetKey = "",
     pagination,
     defaultSort,
+    totals,
     verticalSpacing,
 }: {
     columns: DataColumn<Row>[];
@@ -87,6 +88,11 @@ export function DataTable<Row>({
     pagination?: ServerPagination;
     /** The sort the table opens with; the key of a column that has `sort`. */
     defaultSort?: { key: string; direction: SortDirection };
+    /**
+     * A totals row at the bottom of the table, after a firm line: what each column
+     * shows there, by column key. Columns left out stay empty.
+     */
+    totals?: Record<string, ReactNode>;
     /** Row height, for a list that has to fit many rows; the theme's default otherwise. */
     verticalSpacing?: MantineSpacing;
 }) {
@@ -148,7 +154,11 @@ export function DataTable<Row>({
                             {columns.map((column) => {
                                 if (!column.sort || pagination) {
                                     return (
-                                        <Table.Th key={column.key} ta={column.align} w={column.width}>
+                                        <Table.Th
+                                            key={column.key}
+                                            ta={column.align}
+                                            w={column.width}
+                                        >
                                             {column.header}
                                         </Table.Th>
                                     );
@@ -211,9 +221,7 @@ export function DataTable<Row>({
                                     <Table.Td
                                         key={column.key}
                                         ta={column.align}
-                                        style={
-                                            column.nowrap ? { whiteSpace: "nowrap" } : undefined
-                                        }
+                                        style={column.nowrap ? { whiteSpace: "nowrap" } : undefined}
                                     >
                                         {column.render(row)}
                                     </Table.Td>
@@ -221,6 +229,25 @@ export function DataTable<Row>({
                             </Table.Tr>
                         ))}
                     </Table.Tbody>
+                    {totals && (
+                        <Table.Tfoot>
+                            <Table.Tr
+                                style={{
+                                    borderTop: "2px solid var(--mantine-color-gray-5)",
+                                }}
+                            >
+                                {columns.map((column) => (
+                                    <Table.Td
+                                        key={column.key}
+                                        ta={column.align}
+                                        style={{ whiteSpace: "nowrap" }}
+                                    >
+                                        {totals[column.key] ?? null}
+                                    </Table.Td>
+                                ))}
+                            </Table.Tr>
+                        </Table.Tfoot>
+                    )}
                 </Table>
             </Table.ScrollContainer>
             {(noun || footer.pages > 1) && (

@@ -1,8 +1,9 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { Box, Divider, Group, Modal, Stack, Text } from "@mantine/core";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Divider, Group, Modal, Stack, Text } from "@mantine/core";
 import { getExtraHoursHistory, type ExtraHoursHistoryRequest } from "../api/extraHours.ts";
 import { formatDate } from "../utils/format.ts";
 import { DataTable } from "./ui/DataTable.tsx";
+import "./RequestTimeline.css";
 import { StatusBadges } from "./ExtraHoursHistory.tsx";
 
 // The dot colour of each history event: green done, red refused, orange waiting.
@@ -21,10 +22,10 @@ const hasWords = (note: string | null | undefined): note is string =>
     Boolean(note && /[\p{L}\p{N}]/u.test(note));
 
 /**
- * Req 95: the decision and payment history as a compact timeline: small coloured dots
- * joined by a short line (none after the last), one line per event (what, when, who) and any note
- * under it. The staff pages keep the roomier timeline; this one has to fit in
- * the popup under the cost.
+ * Req 95: the decision and payment history as a compact timeline: a neutral rail
+ * with one coloured dot per event, the same rail and marker the staff pages use
+ * (RequestTimeline) at the size this popup allows. Each event reads top down:
+ * what happened, then when and who, then the note under it.
  */
 function CompactHistory({ request }: { request: ExtraHoursHistoryRequest }) {
     if (request.history.length === 0) {
@@ -34,49 +35,51 @@ function CompactHistory({ request }: { request: ExtraHoursHistoryRequest }) {
             </Text>
         );
     }
-    const last = request.history.length - 1;
     return (
-        <Stack gap={0}>
+        <ol className="compact-timeline" aria-label="Decision and payment history">
             {request.history.map((entry, index) => {
-                const color = `var(--mantine-color-${EVENT_COLORS[entry.event] ?? "gray"}-6)`;
+                const color = EVENT_COLORS[entry.event] ?? "gray";
+                // `note` carries two different things: the words whoever decided the
+                // request wrote (the same text as the request's responseNote), and on
+                // every other event a description of what happened. Only the first is
+                // somebody's note, so only that one is attributed.
+                const written =
+                    hasWords(request.responseNote) && entry.note === request.responseNote;
                 return (
-                    <Group key={`${entry.at}-${index}`} gap={10} align="stretch" wrap="nowrap">
-                        {/* The dot, and a short line down to the next event; the last
-                            event has no line after it. */}
-                        <Stack gap={0} align="center" w={10} style={{ flexShrink: 0 }}>
-                            <Box
-                                mt={5}
-                                w={10}
-                                h={10}
-                                style={{ borderRadius: "50%", background: color, flexShrink: 0 }}
-                            />
-                            {index < last && (
-                                <Box w={2} my={2} style={{ flex: 1, background: color }} />
-                            )}
-                        </Stack>
-                        <Box pb={index < last ? 10 : 0} style={{ minWidth: 0 }}>
-                            <Text fz="sm" lh={1.4}>
-                                <Text span inherit fw={600}>
-                                    {entry.event}
-                                </Text>
-                                <Text span inherit c="dimmed">
-                                    {" "}
-                                    · {formatDate(entry.at)}
-                                    {entry.by ? ` · ${entry.by.fullName}` : ""}
-                                </Text>
+                    <li className="compact-timeline-event" key={`${entry.at}-${index}`}>
+                        <span
+                            className="compact-timeline-dot"
+                            style={{ background: `var(--mantine-color-${color}-6)` }}
+                            aria-hidden="true"
+                        />
+                        <div style={{ minWidth: 0 }}>
+                            <Text fz="sm" fw={600} lh={1.4}>
+                                {entry.event}
+                            </Text>
+                            <Text fz="xs" c="dimmed" lh={1.4} style={NUMBERS}>
+                                {formatDate(entry.at)}
+                                {entry.by ? ` · ${entry.by.fullName}` : ""}
                             </Text>
                             {hasWords(entry.note) && (
-                                <Text fz="xs" c="dimmed" style={{ whiteSpace: "pre-wrap" }}>
+                                <Text fz="xs" lh={1.45} mt={5} className="compact-timeline-note">
+                                    {written && (
+                                        <Text span inherit c="dimmed" fw={600}>
+                                            {entry.by ? `${entry.by.role}'s note: ` : "Note: "}
+                                        </Text>
+                                    )}
                                     {entry.note}
                                 </Text>
                             )}
-                        </Box>
-                    </Group>
+                        </div>
+                    </li>
                 );
             })}
-        </Stack>
+        </ol>
     );
 }
+
+/** Amounts line up on their right edge, digit under digit. */
+const NUMBERS = { fontVariantNumeric: "tabular-nums" } as const;
 
 const money = (amount: number) =>
     `EGP ${amount.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
@@ -84,8 +87,8 @@ const money = (amount: number) =>
 /** A titled part of the request's card: a small heading, then its content, no box. */
 function Section({ title, children }: { title: string; children: ReactNode }) {
     return (
-        <Stack gap={8}>
-            <Text fz="sm" fw={700}>
+        <Stack gap={10}>
+            <Text fz="md" fw={700}>
                 {title}
             </Text>
             {children}
@@ -138,17 +141,24 @@ export function StudentExtraHoursRequests({
         };
     }, [refreshKey]);
 
-    // Requests waiting for a payment choice first, then the rest in server order (newest first).
-    const ordered = requests && [
-        ...requests.filter((request) => priorityIds?.includes(request.id)),
-        ...requests.filter((request) => !priorityIds?.includes(request.id)),
+    // Only approved requests: those are what the student pays for. Requests waiting
+    // for a payment choice first, then the rest in server order (newest first).
+    const approved = requests?.filter((request) => request.status === "Approved") ?? null;
+    const ordered = approved && [
+        ...approved.filter((request) => priorityIds?.includes(request.id)),
+        ...approved.filter((request) => !priorityIds?.includes(request.id)),
     ];
+    const subtotals = (ordered ?? []).map((request) => request.totalCost);
+    const total = subtotals.reduce((sum, value) => sum + value, 0);
     const opened = requests?.find((request) => request.id === openId) ?? null;
     const extra = opened ? renderExtra(opened.id) : null;
     const action = opened ? renderAction(opened.id) : null;
 
     return (
         <>
+            <Text fz="md" fw={600} mb={10}>
+                Approved extra-hours requests
+            </Text>
             <DataTable<ExtraHoursHistoryRequest>
                 rows={ordered}
                 rowKey={(request) => request.id}
@@ -157,49 +167,77 @@ export function StudentExtraHoursRequests({
                 pageSize={8}
                 minWidth={680}
                 onRowClick={(request) => setOpenId(request.id)}
+                // The last row: the subtotals added up, after a firm line.
+                totals={
+                    subtotals.length > 0
+                        ? {
+                              course: (
+                                  <Text fz="md" fw={700} c="brand.9">
+                                      Total
+                                  </Text>
+                              ),
+                              subtotal: (
+                                  <Stack gap={0} align="flex-end">
+                                      {subtotals.length > 1 && (
+                                          <Text fz="xs" c="dimmed" ta="right" style={NUMBERS}>
+                                              {subtotals
+                                                  .map((value) =>
+                                                      value.toLocaleString(undefined, {
+                                                          minimumFractionDigits: 2,
+                                                          maximumFractionDigits: 2,
+                                                      }),
+                                                  )
+                                                  .join(" + ")}{" "}
+                                              =
+                                          </Text>
+                                      )}
+                                      <Text fz="lg" fw={800} c="brand.9" ta="right" style={NUMBERS}>
+                                          {money(total)}
+                                      </Text>
+                                  </Stack>
+                              ),
+                          }
+                        : undefined
+                }
                 rowLabel={(request) =>
                     `Open the ${request.totalHours} extra hours request, ${money(request.totalCost)}`
                 }
                 empty={{
-                    title: "No extra-hours requests yet",
-                    text: "When your advisor requests extra hours for you, they appear here with their cost and status.",
+                    title: "No approved extra-hours requests",
+                    text: "Once extra hours are approved for you, they appear here with their cost and status.",
                 }}
                 columns={[
                     {
+                        key: "course",
+                        header: "Course",
+                        width: "26%",
+                        render: (request) => (
+                            <Stack gap={0}>
+                                {request.courses.map((course) => (
+                                    <Text key={course.courseCode} fz="sm" lh={1.35}>
+                                        <Text span inherit fw={600}>
+                                            {course.courseName || course.courseCode}
+                                        </Text>
+                                        <Text span inherit c="dimmed">
+                                            {" "}
+                                            · {course.courseCode}
+                                        </Text>
+                                    </Text>
+                                ))}
+                            </Stack>
+                        ),
+                    },
+                    {
                         key: "submitted",
                         header: "Submitted",
-                        width: "16%",
+                        width: "13%",
                         nowrap: true,
                         render: (request) => formatDate(request.submittedAt),
                     },
                     {
-                        key: "courses",
-                        header: "Courses",
-                        width: "22%",
-                        render: (request) =>
-                            request.courses.map((course) => course.courseCode).join(", "),
-                    },
-                    {
-                        key: "total",
-                        header: "Total",
-                        width: "18%",
-                        nowrap: true,
-                        render: (request) => (
-                            <Text fz="sm" fw={600}>
-                                {money(request.totalCost)}
-                            </Text>
-                        ),
-                    },
-                    {
-                        key: "requestedBy",
-                        header: "Requested by",
-                        width: "22%",
-                        render: (request) => request.requestedBy ?? "—",
-                    },
-                    {
                         key: "status",
                         header: "Status",
-                        width: "22%",
+                        width: "19%",
                         // Req 90-93: a request that needs paying shows its payment button
                         // here instead of its badge; every other request shows its status.
                         render: (request) => {
@@ -217,6 +255,51 @@ export function StudentExtraHoursRequests({
                             );
                         },
                     },
+                    // The last three read as one sum: hours × price per hour = subtotal.
+                    {
+                        key: "hours",
+                        header: "Credit hours",
+                        width: "12%",
+                        nowrap: true,
+                        render: (request) => <Text fz="sm">{request.totalHours}</Text>,
+                    },
+                    {
+                        key: "price",
+                        header: "× Price per hour",
+                        width: "15%",
+                        nowrap: true,
+                        render: (request) => {
+                            const prices = new Set(
+                                request.courses.map((course) => course.pricePerHour ?? null),
+                            );
+                            const single = prices.size === 1 ? [...prices][0] : null;
+                            const price =
+                                single ??
+                                (request.totalHours ? request.totalCost / request.totalHours : 0);
+                            return (
+                                <Text fz="sm">
+                                    <Text span inherit c="dimmed" mr={4}>
+                                        ×
+                                    </Text>
+                                    {money(price)}
+                                </Text>
+                            );
+                        },
+                    },
+                    {
+                        key: "subtotal",
+                        header: "= Subtotal",
+                        width: "15%",
+                        nowrap: true,
+                        render: (request) => (
+                            <Text fz="sm" fw={700} ta="right" style={NUMBERS}>
+                                <Text span inherit c="dimmed" fw={400} mr={4}>
+                                    =
+                                </Text>
+                                {money(request.totalCost)}
+                            </Text>
+                        ),
+                    },
                 ]}
             />
 
@@ -227,14 +310,27 @@ export function StudentExtraHoursRequests({
                 radius="lg"
                 // One narrow column: the card is only as tall as what the request holds.
                 size={540}
+                // The courses the request is for; the hours and the cost are the
+                // sum written out under "Cost", so the title does not repeat them.
                 title={
                     opened && (
-                        <Group gap={10}>
-                            <Text fw={700}>
-                                {opened.totalHours} extra hours · {money(opened.totalCost)}
+                        <Stack gap={8} align="flex-start">
+                            <Text fw={700} style={{ minWidth: 0 }}>
+                                {opened.courses.map((course, index) => (
+                                    <Fragment key={course.courseCode}>
+                                        {index > 0 && ", "}
+                                        {course.courseName || course.courseCode}
+                                        {course.courseName && (
+                                            <Text span inherit fw={400} c="dimmed">
+                                                {" "}
+                                                · {course.courseCode}
+                                            </Text>
+                                        )}
+                                    </Fragment>
+                                ))}
                             </Text>
                             <StatusBadges request={opened} />
-                        </Group>
+                        </Stack>
                     )
                 }
             >
