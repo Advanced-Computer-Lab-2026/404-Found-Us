@@ -1,39 +1,53 @@
 import { Notification } from "../../modules/notifications/Notification.js";
+import { sendAdvisingDeadlineEmails } from "../../modules/notifications/notification.route.js";
 import { AcademicTerm } from "../../modules/terms/AcademicTerm.js";
 import { UNIVERSITY_TIME_ZONE } from "../../modules/terms/term.utils.js";
 
 // Req 121: Advisors and Coordinators are reminded about advising schedules that are
 // still open when the active term's advising deadline is within 48 hours (see
-// notification.route.ts). This moves the active term's advising deadline to 3 minutes
-// from now, and deletes the earlier reminder notifications, so the reminder can be
-// seen again. Only the deadline and those notifications are touched.
-//
-// The reminder is created when an Advisor or Coordinator opens their notifications,
-// and emailed by the backend's start-up check (then every 12 hours), so restart the
-// backend to get the email. Moving a deadline is also what makes the next reminder
-// new: each reminder is keyed on the exact deadline.
-//
-// A deadline stays open until 23:59 Cairo time on its calendar day, so 3 minutes from
-// now does not close anything for hours: it only starts the reminder.
-const MINUTES = 3;
+// notification.route.ts). The reminder window is measured in whole days (a deadline
+// stays open until 23:59 Cairo time on its day), so a deadline cannot open it at an
+// exact minute. This script therefore does the timing itself:
+//   1. at once: moves the active term's advising deadline 30 days out (outside the
+//      window, so nothing fires early) and deletes the earlier reminder notifications,
+//   2. waits 3 minutes (keep this command running; Ctrl+C leaves it in step 1's state),
+//   3. then sets the deadline to tomorrow (inside the window) and runs the same check
+//      as saving a new deadline in the term settings: every Advisor and Coordinator
+//      with open schedules gets the reminder notification and the email.
+// Only the deadline and the reminder notifications are touched.
+const WAIT_MINUTES = 3;
+const DAY_MS = 24 * 60 * 60_000;
+
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const cairo = (date: Date) => date.toLocaleString("en-GB", { timeZone: UNIVERSITY_TIME_ZONE });
 
 export async function revertReq121(): Promise<string[]> {
     const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) throw new Error("There is no active academic term; run `npm run seed` first");
 
-    const deadline = new Date(Date.now() + MINUTES * 60_000);
     // updateOne skips the term's date validation on purpose: only the deadline moves.
-    await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: deadline } });
-
-    const reminders = await Notification.deleteMany({
+    const far = new Date(Date.now() + 30 * DAY_MS);
+    await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: far } });
+    const cleared = await Notification.deleteMany({
         "link.kind": "advising-deadline",
         "link.id": term._id.toString(),
     });
+    console.log(
+        `  - deadline for ${term.name} moved to ${cairo(far)} (Cairo); deleted ${cleared.deletedCount} earlier reminder(s)`,
+    );
 
-    const when = deadline.toLocaleString("en-GB", { timeZone: UNIVERSITY_TIME_ZONE });
+    for (let left = WAIT_MINUTES; left > 0; left--) {
+        console.log(`  - reminder in ${left} minute${left === 1 ? "" : "s"}... (keep this running)`);
+        await sleep(60_000);
+    }
+
+    const near = new Date(Date.now() + DAY_MS);
+    await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: near } });
+    // The same check the term settings run when a deadline is saved.
+    await sendAdvisingDeadlineEmails();
+
     return [
-        `advising deadline for ${term.name} set to ${when} (Cairo), ${MINUTES} minutes from now`,
-        `deleted ${reminders.deletedCount} earlier reminder notification(s)`,
-        "open the notification bell as advisor1 or the Coordinator, or restart the backend to send the emails",
+        `deadline set to ${cairo(near)} (Cairo), inside the 48-hour window`,
+        "reminder notifications created and emails sent to every Advisor and Coordinator with open schedules",
     ];
 }

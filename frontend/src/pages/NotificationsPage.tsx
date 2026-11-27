@@ -154,6 +154,7 @@ export function NotificationsPage() {
                     items?.map((item) => (item.id === id ? { ...item, isRead: true } : item)) ??
                     null,
             );
+            window.dispatchEvent(new Event("notifications-changed"));
         } catch (err) {
             setActionError(
                 err instanceof Error
@@ -184,6 +185,7 @@ export function NotificationsPage() {
                 items?.map((item) => (completed.has(item.id) ? { ...item, isRead: true } : item)) ??
                 null,
         );
+        window.dispatchEvent(new Event("notifications-changed"));
         if (results.some((result) => result.status === "rejected"))
             setActionError("Some notifications could not be marked as read. Please try again.");
         setSaving(false);

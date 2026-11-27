@@ -33,6 +33,29 @@ export function isExactCourseSetMatch(
     return student.every((code) => groupSet.has(code));
 }
 
+/**
+ * Whether a student may complete someone else's open swap request. This one rule
+ * decides both what the "open requests" page lists (Req 36) and who is told that
+ * a swap has opened (Req 117), so the two can never disagree.
+ */
+export function canCompleteSwap(input: {
+    viewerGroup: string | null;
+    viewerCourseCodes: readonly string[];
+    requesterGroup: string;
+    requesterCourseCodes: readonly string[];
+    desiredGroups: readonly string[];
+}): boolean {
+    const { viewerGroup, viewerCourseCodes, requesterGroup, requesterCourseCodes, desiredGroups } =
+        input;
+    if (!viewerGroup) return false;
+    // The requester was moved into the viewer's group since: there is nothing to exchange.
+    if (requesterGroup === viewerGroup) return false;
+    // Both must be registered for exactly the same subjects.
+    if (!isExactCourseSetMatch(viewerCourseCodes, requesterCourseCodes)) return false;
+    // The viewer's group is one the requester asked for.
+    return desiredGroups.includes(viewerGroup);
+}
+
 /** CourseOffering stores "Lecture" | "Tutorial" | "Lab"; our API uses lowercase. */
 const SESSION_TYPE_BY_SLOT_TYPE: Record<SlotType, SessionType> = {
     Lecture: "lecture",

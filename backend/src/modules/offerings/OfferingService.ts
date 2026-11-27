@@ -1,4 +1,4 @@
-import { CourseOffering, CourseOfferingDocument, getAllOfferingSessions } from "./CourseOffering.js";
+import { CourseOffering, CourseOfferingDocument } from "./CourseOffering.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
 import { User } from "../users/User.js";
@@ -205,9 +205,18 @@ export class OfferingService {
         const wanted = slotIds ? new Set(slotIds) : null;
         const inScope = (slotId: unknown) => !wanted || wanted.has(String(slotId));
 
-        const seatTotal = getAllOfferingSessions(offering)
-            .filter((slot) => inScope(slot.id))
-            .reduce((sum, slot) => sum + slot.assignedCount, 0);
+        // One student takes one seat of each kind (a lecture, a tutorial, a lab), so adding
+        // every seat counted them once per kind. Within one kind each student has exactly
+        // one seat, so the seats of a kind, added over all groups, are its students; the
+        // largest of the three is the number of students.
+        const seats = (slots: { id: unknown; assignedCount: number }[]) =>
+            slots.filter((slot) => inScope(slot.id)).reduce((sum, slot) => sum + slot.assignedCount, 0);
+        const groups = offering.groups ?? [];
+        const seatTotal = Math.max(
+            seats(groups.flatMap((group) => group.lectureSlots)),
+            seats(groups.flatMap((group) => group.tutorials.flatMap((t) => t.tutorialSlots))),
+            seats(groups.flatMap((group) => group.tutorials.flatMap((t) => t.labSlots))),
+        );
 
         const students = new Set<string>();
 
