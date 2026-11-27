@@ -29,6 +29,51 @@ charges and wallet; restores the 60 EGP wallet and adds 6 finished demo requests
    d. As the Coordinator, cancel it: the history gains Cancelled / Refunded.
 3. Run the revert again to reset before the next demo.
 
+## Req 103-113: graduation plans and exit exams, Advisor and Coordinator
+
+- [ ] Tested
+
+Revert: `npm run revert -- 103` (deletes the graduation plans, exit-exam requests and their
+notifications for advising11 Hamada Mahmoud Ali (CS, failed CSEN 703 and CSEN 704), advising12
+Shady Khaled Nabil (CS, failed CSEN 701) and advising13 Nadine Ashraf Kamel (DMET, failed
+DMET 703, cannot be placed in any term). All are `advisor1@guc.edu.eg`'s students).
+Passwords are `Password123!`.
+
+A. Create, draft, edit, delete (Req 103-106), as `advisor1@guc.edu.eg` > **Graduation plans**
+1. Open Hamada. Every failed course must be placed in a Winter, Spring or Summer term.
+   The page refuses a term where the course is not offered or its prerequisite comes later.
+   Place only CSEN 703 and save: it stays a draft ("Resolve before submitting" lists CSEN 704).
+2. Change the placement and save again (Req 104). Log in as `advisor2@guc.edu.eg`: Hamada's
+   draft is not visible (Req 106); as the Coordinator and as Hamada it is not visible either.
+3. Delete the draft (Req 105), then recreate it. Place both courses.
+
+B. Submit and review (Req 107, 110-113)
+4. As advisor1, submit the plan. The page becomes read-only; edit and delete are gone (409 if
+   forced). Coordinator gets "Graduation plan submitted" (Req 120).
+5. Repeat A for Shady (one course) and submit, so two plans are waiting.
+6. As `coordinator@guc.edu.eg` > **Graduation plans > Submitted**: both plans appear
+   (Req 110). Filter by status, advisor and submission date (Req 111); search by student ID
+   `61-09311` and by the Advisor's name or email (Req 112). Private drafts never appear.
+7. Open Hamada's plan, reject it with a note. Advisor1 gets "Graduation plan returned" and
+   the plan is a draft again. Hamada still sees nothing.
+8. Resubmit as advisor1, then accept as the Coordinator with a note: the plan is Accepted,
+   advisor1 and Hamada are notified, Hamada's **Graduation plan** shows it (see Req 114).
+
+C. Exit exam (Req 108-109), as advisor1 > Nadine
+9. DMET 703 cannot be placed. Submitting without an exit exam is refused ("Assign every failed
+   course to a valid term (or get an approved exit exam for it)"). Hamada and Shady, with
+   placeable courses, cannot get an exit-exam request.
+10. Request an exit exam with a justification. Coordinator gets "Exit-exam request" and
+    Nadine is listed as "Exit Exam" pending.
+11. As the Coordinator > **Exit-exam requests**: reject it with a note (a note under 5
+    characters is refused). Advisor1 must now place the course in a term, which is
+    impossible, so request again after running the revert, and approve it this time.
+12. With the exit exam approved, advisor1 can submit Nadine's plan, and the Coordinator can
+    accept it. A decided request cannot be decided again (409).
+13. Withdraw: after the revert, request again as advisor1 and withdraw while pending. The
+    Coordinator gets "Exit-exam request withdrawn" and no decision is possible.
+14. Run `npm run revert -- 103` to repeat.
+
 ## Req 114: the student views their accepted graduation plan
 
 - [x] Tested (all steps: nothing visible as draft, submitted or rejected; accepted plan shown with the Coordinator's note)
@@ -102,3 +147,24 @@ advising deadline on the active term if it is missing or has passed).
    session and slot; clicking it opens the slot-change review page.
 3. As advising1, withdraw the request: the Advisor gets "Slot-change request withdrawn".
 4. Run the revert again to repeat.
+
+## Req 121: deadline reminder for Advisors and Coordinators
+
+- [ ] Tested
+
+Revert: `npm run revert -- 121` (moves the active term's advising deadline to **3 minutes
+from now** and deletes the earlier reminder notifications; nothing else is touched). The
+seed itself sets the deadline 30 days out, so no reminder exists until this is run.
+
+A deadline stays open until 23:59 Cairo time on its day, so this does not close anything:
+it only brings the deadline inside the 48-hour reminder window.
+
+1. Run the revert. As `advisor1@guc.edu.eg`, open the notification bell: "Advising
+   deadline approaching" lists the date and the advisor's own students whose schedule is
+   still open (not processed). As `coordinator@guc.edu.eg`, the same reminder lists every
+   open advising schedule.
+2. Restart the backend: each of them is also emailed once (with `MAIL_TEST_TO` set, to the
+   test inbox). Restart again, or open the bell again: no second reminder or email.
+3. Students with a processed schedule (advising5, advising6) are not listed.
+4. Run the revert again: the deadline moves, so one new reminder is sent.
+
