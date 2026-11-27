@@ -149,6 +149,19 @@
         transparent 6px 12px
     );
 }
+/* The slot an approved change moved away from: no longer on the schedule. */
+.history-timetable-class.is-previous {
+    outline: 2px dashed var(--mantine-color-orange-6);
+    outline-offset: -2px;
+    background: var(--mantine-color-gray-0);
+    opacity: 0.75;
+}
+/* The slot an approved change moved to. */
+.history-timetable-class.is-new {
+    outline: 2px solid var(--mantine-color-green-7);
+    outline-offset: -2px;
+    background: var(--mantine-color-green-0);
+}
 .history-timetable-wide {
     display: none;
 }

@@ -325,7 +325,6 @@ export async function seedEvalScenarios(): Promise<void> {
                     me.post("/api/slot-changes").send({ courseCode: m.courseCode, sessionType: m.sessionType, day: m.day, startTime: m.startTime, note })));
             const [first, second] = tutorials;
             if (first && second && tutorials.length >= 3) {
-                await ask(second, "Could I move to the afternoon tutorial?"); // left pending
                 const w = await ask(first, "I work on this day, could I move?");
                 if (w) await step("withdrawn by the student", me.patch(`/api/slot-changes/${w}/withdraw`));
                 const r = await ask(first, "Clashes with my German course.");
@@ -333,7 +332,7 @@ export async function seedEvalScenarios(): Promise<void> {
                     await step("rejected by the advisor", advisor1.patch(`/api/slot-changes/${r}/reject`).send({ message: "No other group has free seats at a suitable time." }));
                 // Approved: the first remaining tutorial with a free, clash-free alternative
                 // (the backend's own `available` flag); a request without one is withdrawn again.
-                let approved = false;
+                let approvedMeeting: Meeting | undefined;
                 for (const m of tutorials.slice(2)) {
                     const a = await ask(m, "Transport issue in the early morning.");
                     if (!a) continue;
@@ -341,12 +340,28 @@ export async function seedEvalScenarios(): Promise<void> {
                     const pick = ((field(alts.body, "alternatives") ?? []) as Alternative[]).find((x) => x.available);
                     if (pick && (await step("approved by the advisor", advisor1.patch(`/api/slot-changes/${a}/approve`)
                         .send({ replacementSlotId: String(pick.slotId), message: "Moved to the other tutorial." })))) {
-                        approved = true;
+                        approvedMeeting = m;
                         break;
                     }
                     await me.patch(`/api/slot-changes/${a}/withdraw`);
                 }
-                if (!approved) console.log("  SKIPPED approve: no tutorial has an available alternative");
+                if (!approvedMeeting) console.log("  SKIPPED approve: no tutorial has an available alternative");
+
+                // Pending: a tutorial with at least one free, clash-free alternative, so the
+                // advisor can really approve it. Asked last, after the approval moved a slot.
+                let pending = false;
+                for (const m of tutorials.slice(1)) {
+                    if (m === approvedMeeting) continue;
+                    const p = await ask(m, "Could I move to the afternoon tutorial?");
+                    if (!p) continue;
+                    const alts = await advisor1.get(`/api/slot-changes/${p}/alternatives`);
+                    if (((field(alts.body, "alternatives") ?? []) as Alternative[]).some((x) => x.available)) {
+                        pending = true;
+                        break;
+                    }
+                    await me.patch(`/api/slot-changes/${p}/withdraw`);
+                }
+                if (!pending) console.log("  SKIPPED pending: no tutorial has an available alternative");
             } else console.log(`  SKIPPED slot changes: only ${tutorials.length} tutorials`);
         }
     }

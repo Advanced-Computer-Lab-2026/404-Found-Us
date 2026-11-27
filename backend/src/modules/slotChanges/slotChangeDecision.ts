@@ -2,7 +2,7 @@ import mongoose, { type ClientSession, type Types } from "mongoose";
 import { Course } from "../courses/Course.js";
 import {
     CourseOffering,
-    sessionsForTutorial,
+    // sessionsForTutorial,
     type CourseOfferingDocument,
     type ICourseOfferingSlot,
 } from "../offerings/CourseOffering.js";
@@ -16,6 +16,7 @@ import {
     type WeekDay,
 } from "../schedules/StudentSchedule.js";
 import { toSessionType } from "../swaps/swapEligibility.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import {
     SlotChangeRequest,
     type ISlotChangeRequest,
@@ -330,37 +331,47 @@ export async function approveSlotChange(input: {
             // its parent shared lecture. Lecture-only changes remain one session.
             const freed = slots.find((slot) => isCurrentSlot(slot, request.currentSlot));
             let meetings: IScheduleMeeting[];
-            const oldTutorialNumber = base.tutorialNumber ?? freed?.tutorialNumber;
-            if (replacement.tutorialNumber && oldTutorialNumber) {
-                const oldPackage = sessionsForTutorial(offering, oldTutorialNumber);
-                const newPackage = sessionsForTutorial(offering, replacement.tutorialNumber);
-                const unrelated = schedule.meetings.filter(
-                    (meeting) => meeting.courseCode !== base.courseCode,
-                );
-                for (const slot of newPackage) {
-                    if (slot.assignedCount >= slot.maxCapacity) {
-                        throw new SlotChangeRefusal(409, `${slot.type} session has no seats left`);
-                    }
-                    const candidate = toMeeting(base, slot);
-                    if (clashesWith(unrelated, candidate).length > 0) {
-                        throw new SlotChangeRefusal(
-                            409,
-                            "The replacement tutorial package clashes with the schedule",
-                        );
-                    }
-                }
-                for (const slot of oldPackage) {
-                    if (slot.assignedCount <= 0) {
-                        throw new SlotChangeRefusal(
-                            409,
-                            "The current tutorial reservation is inconsistent",
-                        );
-                    }
-                    slot.assignedCount -= 1;
-                }
-                for (const slot of newPackage) slot.assignedCount += 1;
-                meetings = [...unrelated, ...newPackage.map((slot) => toMeeting(base, slot))];
-            } else {
+            // const oldTutorialNumber = base.tutorialNumber ?? freed?.tutorialNumber;
+            // if (replacement.tutorialNumber && oldTutorialNumber) {
+            //     const oldPackage = sessionsForTutorial(offering, oldTutorialNumber);
+            //     const newPackage = sessionsForTutorial(offering, replacement.tutorialNumber);
+            //     const unrelated = schedule.meetings.filter(
+            //         (meeting) => meeting.courseCode !== base.courseCode,
+            //     );
+            //     for (const slot of newPackage) {
+            //         if (slot.assignedCount >= slot.maxCapacity) {
+            //             throw new SlotChangeRefusal(409, `${slot.type} session has no seats left`);
+            //         }
+            //         const candidate = toMeeting(base, slot);
+            //         if (clashesWith(unrelated, candidate).length > 0) {
+            //             throw new SlotChangeRefusal(
+            //                 409,
+            //                 "The replacement tutorial package clashes with the schedule",
+            //             );
+            //         }
+            //     }
+            //     for (const slot of oldPackage) {
+            //         if (slot.assignedCount <= 0) {
+            //             throw new SlotChangeRefusal(
+            //                 409,
+            //                 "The current tutorial reservation is inconsistent",
+            //             );
+            //         }
+            //         slot.assignedCount -= 1;
+            //     }
+            //     for (const slot of newPackage) slot.assignedCount += 1;
+            //     // meetings = [...unrelated, ...newPackage.map((slot) => toMeeting(base, slot))];
+            //     // Each session keeps its own type: the package also holds the shared lecture.
+            //     meetings = [
+            //         ...unrelated,
+            //         ...newPackage.map((slot) => ({
+            //             ...toMeeting(base, slot),
+            //             sessionType: toSessionType(slot.type),
+            //         })),
+            //     ];
+            // } else {
+            // Only the requested session moves: a tutorial change swaps the tutorial, not its lecture.
+            {
                 if (replacement.assignedCount >= replacement.maxCapacity) {
                     throw new SlotChangeRefusal(409, "That slot has no seats left");
                 }
@@ -381,6 +392,42 @@ export async function approveSlotChange(input: {
             schedule.meetings = meetings as IStudentSchedule["meetings"];
             schedule.blockingIssues = computeBlockingIssues(schedule);
             await schedule.save({ session });
+
+            // Keep the advisor's draft in step: processing rebuilds the timetable from it.
+            const draft = await AdvisingSchedule.findOne({
+                studentId: schedule.studentId,
+                termId: schedule.termId,
+            }).session(session);
+            if (draft) {
+                // const isPackage = Boolean(replacement.tutorialNumber && oldTutorialNumber);
+                // const leaving = isPackage
+                //     ? sessionsForTutorial(offering, oldTutorialNumber!)
+                //     : freed
+                //       ? [freed]
+                //       : [];
+                // const joining = isPackage
+                //     ? sessionsForTutorial(offering, replacement.tutorialNumber!)
+                //     : [replacement];
+                const leaving = freed ? [freed] : [];
+                const joining = [replacement];
+                const leavingIds = new Set(leaving.map((slot) => String(slot.id)));
+                const course = draft.selectedSlots.find((entry) =>
+                    leavingIds.has(String(entry.slotId)),
+                )?.course;
+                if (course) {
+                    draft.selectedSlots = [
+                        ...draft.selectedSlots.filter(
+                            (entry) => !leavingIds.has(String(entry.slotId)),
+                        ),
+                        ...joining.map((slot) => ({
+                            course,
+                            offering: offering._id,
+                            slotId: slot.id,
+                        })),
+                    ] as typeof draft.selectedSlots;
+                    await draft.save({ session });
+                }
+            }
 
             const now = new Date();
             approved = await SlotChangeRequest.findOneAndUpdate(
