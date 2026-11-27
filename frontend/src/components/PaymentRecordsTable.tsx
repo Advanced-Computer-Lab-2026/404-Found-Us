@@ -135,19 +135,25 @@ export function PaymentRecordsTable({
                     title: "No payments yet",
                     text: "Your payment attempts and confirmed deferred charges will appear here.",
                 }}
+                // Amount first, as on the requests table: the figure, what it was
+                // paid with, where it stands, when, then the document.
                 columns={[
                     {
-                        key: "date",
-                        header: "Date",
-                        width: "20%",
+                        key: "amount",
+                        header: "Amount",
+                        width: "18%",
                         nowrap: true,
-                        render: (record) => formatDate(record.createdAt),
+                        render: (record) => (
+                            <Text fz="sm" fw={600} style={{ fontVariantNumeric: "tabular-nums" }}>
+                                {money(record.amountCents)}
+                            </Text>
+                        ),
                     },
                     {
                         // Show the actual method, rather than the generic pay-now choice.
                         key: "method",
                         header: "Payment method",
-                        width: "20%",
+                        width: "26%",
                         render: (record) =>
                             record.method === "Deferred"
                                 ? "Next university installment"
@@ -156,21 +162,17 @@ export function PaymentRecordsTable({
                                   : "Wallet balance",
                     },
                     {
-                        key: "amount",
-                        header: "Amount",
-                        width: "20%",
-                        nowrap: true,
-                        render: (record) => (
-                            <Text fz="sm" fw={600}>
-                                {money(record.amountCents)}
-                            </Text>
-                        ),
-                    },
-                    {
                         key: "status",
                         header: "Status",
                         width: "20%",
                         render: (record) => <StatusPill record={record} />,
+                    },
+                    {
+                        key: "date",
+                        header: "Date",
+                        width: "16%",
+                        nowrap: true,
+                        render: (record) => formatDate(record.createdAt),
                     },
                     {
                         // Req 94: the document straight from the row; the click must not open the card.

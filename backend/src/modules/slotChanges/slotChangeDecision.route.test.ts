@@ -12,6 +12,7 @@ import { StudentSchedule, type IScheduleMeeting } from "../schedules/StudentSche
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import { User } from "../users/User.js";
 import { SlotChangeRequest } from "./SlotChangeRequest.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 
 const PASSWORD = "Password123!";
 
@@ -497,6 +498,65 @@ describe("Req 47 and 48: answering slot-change requests", () => {
             const accepted = await student.post("/api/schedules/me/accept");
             expect(accepted.status).toBe(200);
             expect((await StudentSchedule.findById(pending.scheduleId))!.status).toBe("processed");
+        });
+
+        it("moves only the tutorial, keeps the lecture, and moves the advisor's draft", async () => {
+            const email = "decide.e@student.guc.edu.eg";
+            const student = await createAdvisingStudent(email, "64-47005", advisorId);
+            const course = (await Course.findOne({ courseCode: "CSEN 301" }))!;
+            // The draft the timetable was released from: CSEN 301 lecture + tutorial 2.
+            await AdvisingSchedule.create({
+                studentId: student._id,
+                termId,
+                status: "ready_for_review",
+                version: 1,
+                createdBy: advisorId,
+                additionalCourses: [
+                    {
+                        course: course._id,
+                        courseCode: "CSEN 301",
+                        courseName: "Data Structures and Algorithms",
+                        creditHours: 6,
+                        addedBy: advisorId,
+                    },
+                ],
+                selectedSlots: [
+                    { course: course._id, offering: offeringId, slotId: LECTURE },
+                    { course: course._id, offering: offeringId, slotId: CURRENT },
+                ],
+            });
+            // Earlier tests used up tutorial 3's last seat; give it room for this student.
+            const offering = (await CourseOffering.findById(offeringId))!;
+            for (const group of offering.groups)
+                for (const tutorial of group.tutorials)
+                    for (const slot of tutorial.tutorialSlots)
+                        if (slot.id.equals(LAST_SEAT)) slot.maxCapacity += 5;
+            await offering.save();
+
+            const id = await submitRequest(email);
+            const advisor = await login("decide.advisor@guc.edu.eg");
+            const res = await advisor
+                .patch(`/api/slot-changes/${id}/approve`)
+                .send({ replacementSlotId: LAST_SEAT.toString() });
+            expect(res.status).toBe(200);
+
+            // Only the tutorial moved: the lecture is the same Sunday lecture, still a lecture.
+            const schedule = (await StudentSchedule.findOne({ studentId: student._id, termId }))!;
+            const csen301 = schedule.meetings.filter((meeting) => meeting.courseCode === "CSEN 301");
+            expect(csen301.map((meeting) => meeting.sessionType).sort()).toEqual([
+                "lecture",
+                "tutorial",
+            ]);
+            expect(csen301.find((meeting) => meeting.sessionType === "lecture")).toMatchObject({
+                day: "Sunday",
+                startTime: "08:15",
+            });
+
+            // Processing rebuilds the timetable from the draft, so it must hold the new tutorial.
+            const draft = (await AdvisingSchedule.findOne({ studentId: student._id, termId }))!;
+            expect(draft.selectedSlots.map((slot) => slot.slotId.toString()).sort()).toEqual(
+                [LECTURE.toString(), LAST_SEAT.toString()].sort(),
+            );
         });
     });
 });

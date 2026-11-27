@@ -264,7 +264,13 @@ export interface ExtraHoursHistoryRequest {
     purpose: string;
     totalHours: number;
     totalCost: number;
-    courses: { courseCode: string; courseName: string; hours: number }[];
+    courses: {
+        courseCode: string;
+        courseName: string;
+        hours: number;
+        pricePerHour?: number;
+        subtotal?: number;
+    }[];
     status: ExtraHoursStatus;
     settlementStatus: string | null;
     responseNote: string | null;
