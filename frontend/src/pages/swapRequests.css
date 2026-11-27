@@ -1,40 +1,26 @@
-.swap-group-change {
-    display: grid;
-    grid-template-columns: minmax(50px, 0.7fr) 16px minmax(0, 1.3fr);
-    gap: 12px;
-    align-items: center;
-    text-align: left;
-}
-.swap-group-change > div {
-    min-width: 0;
-    overflow-wrap: anywhere;
-}
-.swap-group-arrow {
-    color: var(--mantine-color-gray-5);
-}
-.swap-course-list {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    list-style: none;
-    margin: 0;
-    padding: 0;
-    max-height: 220px;
-    overflow-y: auto;
-    gap: 0 16px;
-}
-.swap-course-list li {
-    padding: 8px 0;
-    border-top: 1px solid var(--mantine-color-gray-2);
-    font-size: var(--mantine-font-size-sm);
-    overflow-wrap: anywhere;
+/* Req 122: the Coordinator's list of whole-schedule swap requests. */
+
+/* The course count shows the codes on hover. */
+.swap-course-count {
+    cursor: help;
+    text-decoration: underline dotted var(--mantine-color-gray-4);
+    text-underline-offset: 3px;
 }
 
-.swap-course-preview {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 4px 6px;
+/* The registered courses on hover: two columns with room between the codes. */
+.swap-course-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
-.swap-course-preview-code {
-    white-space: nowrap;
+.swap-course-grid li {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--mantine-color-gray-0);
+    font-family: var(--mantine-font-family-monospace);
+    font-size: var(--mantine-font-size-sm);
+    text-align: center;
 }

@@ -1,4 +1,5 @@
-import { DetailSection } from "../components/ui/RecordDetails.tsx";
+// The record dialog styles, including this page's removal-* classes
+import "../components/ui/recordDetails.css";
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -85,7 +86,7 @@ function RemovalRequestDetails({
             opened
             onClose={onClose}
             title="Course removal request"
-            size={740}
+            size={920}
             centered
             className="record-dialog"
         >
@@ -114,121 +115,146 @@ function RemovalRequestDetails({
                             <StatusBadge status={request.status} />
                         </div>
                     </div>
-                    <div className="removal-people">
-                        <div>
-                            <Text size="xs" c="dimmed" mb={8}>
-                                Student
-                            </Text>
-                            <PersonCell
-                                name={request.student?.fullName ?? "Unavailable student"}
-                                detail={
-                                    <>
-                                        {request.student?.studentId ?? "No student ID"}
-                                        {request.student?.email && (
-                                            <>
-                                                <br />
-                                                {request.student.email}
-                                            </>
-                                        )}
-                                    </>
-                                }
-                            />
-                        </div>
-                        <div>
-                            <Text size="xs" c="dimmed" mb={8}>
-                                Requested by advisor
-                            </Text>
-                            <Text size="sm" fw={500}>
-                                {request.advisor?.fullName ?? "Not assigned"}
-                            </Text>
-                            {request.advisor?.email && (
-                                <Text size="xs" c="dimmed" mt={3}>
-                                    {request.advisor.email}
-                                </Text>
-                            )}
-                        </div>
-                    </div>
-                    <DetailSection title="Reason for removal">
-                        <Text size="sm" fw={500}>
-                            {REASON_LABELS[request.reason] ?? request.reason}
-                        </Text>
-                        {(request.explanation || request.otherReason) && (
-                            <div className="removal-request-note">
-                                <Text size="xs" c="dimmed" mb={4}>
-                                    Advisor's explanation
-                                </Text>
-                                <Text size="sm">{request.explanation || request.otherReason}</Text>
-                            </div>
-                        )}
-                    </DetailSection>
-                    {request.status !== "Pending" && request.responseNote && (
-                        <DetailSection title="Coordinator's response">
-                            <Text size="sm" className="removal-response-note">
-                                {request.responseNote}
-                            </Text>
-                        </DetailSection>
-                    )}
-                    <div className="removal-request-dates">
-                        <div>
-                            <Text size="xs" c="dimmed">
-                                Submitted
-                            </Text>
-                            <Text size="xs" component="time" dateTime={request.submissionDate}>
-                                {formatDateTime(request.submissionDate)}
-                            </Text>
-                        </div>
-                        {request.status !== "Pending" && (
+                    {/* Two columns, so the dialog fits on the screen: who and when on the
+                        left, the reason and the decision on the right. */}
+                    <div className="removal-body">
+                        <Stack gap={16} miw={0}>
                             <div>
-                                <Text size="xs" c="dimmed">
-                                    {request.status === "Approved" ? "Approved" : "Rejected"}
+                                <Text size="xs" c="dimmed" mb={8}>
+                                    Student
                                 </Text>
-                                {request.respondedAt ? (
-                                    <Text size="xs" component="time" dateTime={request.respondedAt}>
-                                        {formatDateTime(request.respondedAt)}
-                                    </Text>
-                                ) : (
+                                <PersonCell
+                                    name={request.student?.fullName ?? "Unavailable student"}
+                                    detail={[
+                                        request.student?.studentId ?? "No student ID",
+                                        request.student?.email,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                />
+                            </div>
+                            <div>
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    Requested by advisor
+                                </Text>
+                                <Text size="sm" fw={500}>
+                                    {request.advisor?.fullName ?? "Not assigned"}
+                                </Text>
+                                {request.advisor?.email && (
                                     <Text size="xs" c="dimmed">
-                                        Date not recorded
+                                        {request.advisor.email}
                                     </Text>
                                 )}
                             </div>
-                        )}
+                            <div className="removal-request-dates">
+                                <div>
+                                    <Text size="xs" c="dimmed">
+                                        Submitted
+                                    </Text>
+                                    <Text
+                                        size="xs"
+                                        component="time"
+                                        dateTime={request.submissionDate}
+                                    >
+                                        {formatDateTime(request.submissionDate)}
+                                    </Text>
+                                </div>
+                                {request.status !== "Pending" && (
+                                    <div>
+                                        <Text size="xs" c="dimmed">
+                                            {request.status === "Approved"
+                                                ? "Approved"
+                                                : "Rejected"}
+                                        </Text>
+                                        {request.respondedAt ? (
+                                            <Text
+                                                size="xs"
+                                                component="time"
+                                                dateTime={request.respondedAt}
+                                            >
+                                                {formatDateTime(request.respondedAt)}
+                                            </Text>
+                                        ) : (
+                                            <Text size="xs" c="dimmed">
+                                                Date not recorded
+                                            </Text>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </Stack>
+
+                        <Stack gap={16} miw={0}>
+                            <div>
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    Reason for removal
+                                </Text>
+                                <Text size="sm" fw={500}>
+                                    {REASON_LABELS[request.reason] ?? request.reason}
+                                </Text>
+                                {(request.explanation || request.otherReason) && (
+                                    <div className="removal-request-note">
+                                        <Text size="xs" c="dimmed" mb={4}>
+                                            Advisor's explanation
+                                        </Text>
+                                        <Text size="sm">
+                                            {request.explanation || request.otherReason}
+                                        </Text>
+                                    </div>
+                                )}
+                            </div>
+                            {request.status !== "Pending" && request.responseNote && (
+                                <div>
+                                    <Text size="xs" c="dimmed" mb={4}>
+                                        Coordinator's response
+                                    </Text>
+                                    <Text size="sm" className="removal-response-note">
+                                        {request.responseNote}
+                                    </Text>
+                                </div>
+                            )}
+                            {request.status === "Pending" && (
+                                <div>
+                                    {decisionError && (
+                                        <Alert color="red" mb={10}>
+                                            {decisionError}
+                                        </Alert>
+                                    )}
+                                    <Textarea
+                                        label="Your decision: response note (optional)"
+                                        placeholder="Shown with your decision"
+                                        value={note}
+                                        onChange={(event) => setNote(event.currentTarget.value)}
+                                        maxLength={1000}
+                                        autosize
+                                        minRows={2}
+                                        maxRows={4}
+                                    />
+                                    <Group justify="flex-end" mt={12}>
+                                        <Button
+                                            variant="light"
+                                            color="red"
+                                            leftSection={<IconX size={16} />}
+                                            loading={sending === "reject"}
+                                            disabled={sending !== null}
+                                            onClick={() => void decide("reject")}
+                                        >
+                                            Reject
+                                        </Button>
+                                        <Button
+                                            color="green"
+                                            leftSection={<IconCheck size={16} />}
+                                            loading={sending === "approve"}
+                                            disabled={sending !== null}
+                                            onClick={() => void decide("approve")}
+                                        >
+                                            Approve
+                                        </Button>
+                                    </Group>
+                                </div>
+                            )}
+                        </Stack>
                     </div>
-                    {request.status === "Pending" && (
-                        <DetailSection title="Your decision">
-                            {decisionError && <Alert color="red">{decisionError}</Alert>}
-                            <Textarea
-                                label="Response note (optional)"
-                                placeholder="Shown with your decision"
-                                value={note}
-                                onChange={(event) => setNote(event.currentTarget.value)}
-                                maxLength={1000}
-                                autosize
-                                minRows={2}
-                            />
-                            <Group justify="flex-end" mt={14}>
-                                <Button
-                                    variant="light"
-                                    color="red"
-                                    leftSection={<IconX size={16} />}
-                                    loading={sending === "reject"}
-                                    disabled={sending !== null}
-                                    onClick={() => void decide("reject")}
-                                >
-                                    Reject
-                                </Button>
-                                <Button
-                                    color="green"
-                                    leftSection={<IconCheck size={16} />}
-                                    loading={sending === "approve"}
-                                    disabled={sending !== null}
-                                    onClick={() => void decide("approve")}
-                                >
-                                    Approve
-                                </Button>
-                            </Group>
-                        </DetailSection>
-                    )}
                 </Stack>
             )}
         </Modal>

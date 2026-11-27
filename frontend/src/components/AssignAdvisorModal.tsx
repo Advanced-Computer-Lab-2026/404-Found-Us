@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Alert, Badge, Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
+import { Alert, Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
 import {
     assignAdvisor,
@@ -25,19 +25,12 @@ export function AssignAdvisorModal({ students, advisors, onClose, onDone }: Prop
     const student = students.length === 1 ? (students[0] ?? null) : null;
     const currentId = student?.assignedAdvisor?.id ?? null;
 
+    // Req 14: the advisors by name; the student's current one cannot be chosen again.
     const options = [...advisors]
-        .sort((a, b) => {
-            if (a.caseload === undefined) return b.caseload === undefined ? 0 : 1;
-            if (b.caseload === undefined) return -1;
-            return a.caseload - b.caseload;
-        })
+        .sort((a, b) => a.fullName.localeCompare(b.fullName))
         .map((advisor) => ({
             value: advisor.id,
-            label: `${advisor.fullName} · ${
-                advisor.caseload === undefined
-                    ? "caseload unavailable"
-                    : `${advisor.caseload} students`
-            }`,
+            label: advisor.fullName,
             disabled: advisor.id === currentId,
         }));
 
@@ -151,24 +144,6 @@ export function AssignAdvisorModal({ students, advisors, onClose, onDone }: Prop
                     onChange={setAdvisorId}
                     searchable
                     nothingFoundMessage="No advisors in the advising system"
-                    description="Sorted from the lowest current caseload. Counts are not capacity limits."
-                    renderOption={({ option }) => {
-                        const advisor = advisors.find((item) => item.id === option.value);
-                        return (
-                            <Group justify="space-between" wrap="nowrap" w="100%">
-                                <Text fz="xs">{advisor?.fullName ?? option.label}</Text>
-                                {advisor?.caseload === undefined ? (
-                                    <Text fz="xs" c="dimmed">
-                                        Caseload unavailable
-                                    </Text>
-                                ) : (
-                                    <Badge size="sm" variant="light" color="brand">
-                                        {advisor.caseload} students
-                                    </Badge>
-                                )}
-                            </Group>
-                        );
-                    }}
                 />
 
                 {error && (

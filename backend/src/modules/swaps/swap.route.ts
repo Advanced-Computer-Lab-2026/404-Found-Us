@@ -347,17 +347,49 @@ swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) =
             return;
         }
 
-        const requests = (await ScheduleSwapRequest.find({ status: "open" })
+        // ?scope=all lists every request (the swap requests page); without it only the open
+        // ones, which the pending-work dashboard counts.
+        const all = req.query.scope === "all";
+        const requests = (await ScheduleSwapRequest.find(all ? {} : { status: "open" })
             .sort({ createdAt: -1 })
-            .populate<{ studentId: UserDocument | null }>("studentId")) as unknown as PopulatedSwapRequest[];
+            .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")
+            .populate<{ completedBy: UserDocument | null }>("completedBy")
+            .populate<{ studentId: UserDocument | null }>("studentId")) as unknown as (PopulatedSwapRequest & {
+            termId: InstanceType<typeof AcademicTerm> | null;
+            completedBy: UserDocument | null;
+        })[];
 
         res.json({
             requests: requests.map((request) => {
                 const student = "fullName" in Object(request.studentId)
                     ? (request.studentId as UserDocument)
                     : null;
+                // The same labels students see (Req 38). An open request past the term's
+                // swap deadline can no longer be completed, so it is Expired.
+                const term = request.termId;
+                const deadlinePassed = Boolean(
+                    term?.swapDeadline && !isBeforeDeadline(term.swapDeadline),
+                );
+                let status: "Open" | "Completed" | "Withdrawn" | "Expired" = "Open";
+                if (request.status === "completed") status = "Completed";
+                else if (request.status === "withdrawn" || request.status === "rejected")
+                    status = "Withdrawn";
+                else if (request.status === "expired" || (request.status === "open" && deadlinePassed))
+                    status = "Expired";
+                const completer =
+                    request.completedBy && "fullName" in Object(request.completedBy)
+                        ? request.completedBy
+                        : null;
                 return {
                     ...presentSwapRequest(request),
+                    status,
+                    completedAt: request.completedAt ?? null,
+                    completedBy: completer
+                        ? {
+                              fullName: completer.fullName,
+                              studentId: completer.student?.studentId ?? null,
+                          }
+                        : null,
                     student: student
                         ? {
                               fullName: student.fullName,
