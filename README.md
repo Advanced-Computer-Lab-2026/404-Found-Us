@@ -525,14 +525,16 @@ it("rejects an incorrect password", async () => {
 
 ![Backend test run with Vitest](readme-test-screenshots/01-backend-tests-vitest.png)
 
-**API requests** (Postman-style screenshots of real requests to the local backend; long lists are shortened to their first 2 items):
+**API requests** (Postman-style screenshots of real requests to the local backend for slot changes, scheduling preferences, academic history and transcripts; long lists are shortened to their first 2 items):
 
 | | |
 |---|---|
-| ![Wrong password is rejected](readme-test-screenshots/02-api-login-with-a-wrong-password-is-rejected.png) <br> **POST `/auth/login`** with a wrong password → `401` | ![No session is rejected](readme-test-screenshots/03-api-protected-route-without-a-session-is-rejected.png) <br> **GET `/profile/me`** without a session → `401` |
-| ![Advisor logs in](readme-test-screenshots/04-api-advisor-logs-in.png) <br> **POST `/auth/login`** as an Advisor → `200` | ![Advisor's advising students](readme-test-screenshots/07-api-advisor-s-assigned-advising-students.png) <br> **GET `/advisors/advising-students`** → `200` |
-| ![Pending slot-change requests](readme-test-screenshots/08-api-pending-slot-change-requests-advisor.png) <br> **GET `/slot-changes?status=pending`** (Advisor) → `200` | ![Student's preferences](readme-test-screenshots/10-api-advising-student-s-preferences.png) <br> **GET `/schedules/me/preferences`** (Advising Student) → `200` |
-| ![Student's own requests](readme-test-screenshots/11-api-advising-student-s-own-slot-change-requests.png) <br> **GET `/slot-changes/me`** (Advising Student) → `200` | ![Student blocked from staff list](readme-test-screenshots/12-api-a-student-cannot-open-the-advisor-s-request-list.png) <br> **GET `/slot-changes`** as a student → `403` |
+| ![Student's preferences](readme-test-screenshots/my-api-01-req-57-advising-student-views-their-scheduling-preferences.png) <br> **Req 57 — GET `/schedules/me/preferences`** (Advising Student) → `200` | ![Student's slot-change requests](readme-test-screenshots/my-api-02-req-41-advising-student-views-their-slot-change-requests.png) <br> **Req 41 — GET `/slot-changes/me`** (Advising Student) → `200` |
+| ![Incomplete request rejected](readme-test-screenshots/my-api-03-req-40-a-slot-change-request-without-the-slot-details-is-rejected.png) <br> **Req 40 — POST `/slot-changes`** without the slot details → `400` | ![Student blocked from staff list](readme-test-screenshots/my-api-04-req-43-a-student-cannot-open-the-staff-list-of-requests.png) <br> **Req 43 — GET `/slot-changes`** as a student → `403` |
+| ![Academic history](readme-test-screenshots/my-api-05-req-54-advising-student-views-their-academic-history.png) <br> **Req 54 — GET `/advisors/advising-students/:id/academic-history`** → `200` | ![Pending requests](readme-test-screenshots/my-api-06-req-43-and-45-advisor-lists-pending-slot-change-requests-filter-by-status.png) <br> **Req 43, 45 — GET `/slot-changes?status=pending`** (Advisor) → `200` |
+| ![Search requests](readme-test-screenshots/my-api-07-req-44-advisor-searches-slot-change-requests-by-student-id.png) <br> **Req 44 — GET `/slot-changes?search=64-00001`** (Advisor) → `200` | ![Open one request](readme-test-screenshots/my-api-08-req-46-advisor-opens-one-slot-change-request.png) <br> **Req 46 — GET `/slot-changes/:id`** (Advisor) → `200` |
+| ![Compare alternatives](readme-test-screenshots/my-api-09-req-47-advisor-compares-the-current-slot-with-alternatives-seats-clashes.png) <br> **Req 47 — GET `/slot-changes/:id/alternatives`** (Advisor) → `200` | ![Student's preferences for the advisor](readme-test-screenshots/my-api-10-req-58-advisor-views-the-student-s-scheduling-preferences.png) <br> **Req 58 — GET `/advisors/advising-students/:id/preferences`** (Advisor) → `200` |
+| ![Transcript](readme-test-screenshots/my-api-11-req-55-advisor-views-the-student-s-transcript-for-one-academic-year.png) <br> **Req 55 — GET `/advisors/advising-students/:id/transcript?year=…`** (Advisor) → `200` | |
 
 ---
 
