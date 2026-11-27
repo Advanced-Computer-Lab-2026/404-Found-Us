@@ -1,7 +1,7 @@
 import { CourseOffering, CourseOfferingDocument, getAllOfferingSessions } from "./CourseOffering.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { StandardSchedule } from "../scheduleTemplates/ScheduleTemplate.js";
-import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { User } from "../users/User.js";
 import mongoose from "mongoose";
 
 type ProposedSlot = {
@@ -224,18 +224,20 @@ export class OfferingService {
 
         const templates = await StandardSchedule.find(
             { "allocatedSlots.offeringId": offering._id },
-            { term: 1, studyGroup: 1, allocatedSlots: 1 },
+            { allocatedSlots: 1 },
         ).lean();
         for (const template of templates) {
             const usesSlot = template.allocatedSlots.some(
                 (slot) => String(slot.offeringId) === String(offering._id) && inScope(slot.slotId),
             );
             if (!usesSlot) continue;
-            const members = await StudentSchedule.find(
-                { termId: template.term, studyGroup: template.studyGroup },
-                { studentId: 1 },
+            // Count only students assigned to this exact template. Group names such as
+            // "G1" repeat across majors and semesters, so matching by name over-counts.
+            const members = await User.find(
+                { "student.assignedScheduleId": template._id },
+                { _id: 1 },
             ).lean();
-            for (const member of members) students.add(String(member.studentId));
+            for (const member of members) students.add(String(member._id));
         }
 
         return Math.max(seatTotal, students.size);

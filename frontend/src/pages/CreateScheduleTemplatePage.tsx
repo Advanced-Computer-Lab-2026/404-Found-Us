@@ -3,6 +3,7 @@ import { Paper, Stack } from "@mantine/core";
 import { useLocation, useNavigate } from "react-router";
 import type { CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
+import { getScheduleTemplates, type ScheduleTemplate } from "../api/scheduleTemplates.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { loadTemplateOfferings } from "../components/scheduleTemplates/loadTemplateOfferings.ts";
 import { TemplateEditor } from "../components/scheduleTemplates/TemplateEditor.tsx";
@@ -13,6 +14,8 @@ import { finishForm, previousPage } from "../utils/pageHistory.ts";
 interface FormData {
     terms: Term[];
     offerings: CourseOfferingWithCourse[];
+    /** The templates there are, so the form can tell a repeat before saving. */
+    templates: ScheduleTemplate[];
 }
 
 /** Req 28: creating a standard schedule template. */
@@ -25,9 +28,9 @@ export function CreateScheduleTemplatePage() {
 
     const load = useCallback(
         () =>
-            Promise.all([listTerms(), loadTemplateOfferings()])
-                .then(([terms, offerings]) => {
-                    setData({ terms, offerings });
+            Promise.all([listTerms(), loadTemplateOfferings(), getScheduleTemplates()])
+                .then(([terms, offerings, templates]) => {
+                    setData({ terms, offerings, templates });
                     setError(null);
                 })
                 .catch((err: unknown) => setError(errorMessage(err, "Something went wrong"))),
@@ -59,6 +62,7 @@ export function CreateScheduleTemplatePage() {
                 <Paper withBorder radius="lg" p={20} className="template-editor-card">
                     <TemplateEditor
                         template={null}
+                        existing={data.templates}
                         terms={data.terms}
                         offerings={data.offerings}
                         offeringById={offeringById}

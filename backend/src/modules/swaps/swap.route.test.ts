@@ -434,10 +434,21 @@ describe("Whole-schedule swap eligibility", () => {
             expect.arrayContaining([
                 expect.objectContaining({
                     toGroup: "G2",
+                    // The label the pending-work dashboard counts (Req 122)
+                    status: "Open",
                     student: expect.objectContaining({ studentId: "64-30001" }),
                 }),
             ]),
         );
+        // Every status for the swap requests page
+        const everything = await coordinator.get("/api/swaps/whole-schedule/requests?scope=all");
+        expect(everything.status).toBe(200);
+        expect(everything.body.requests.length).toBeGreaterThanOrEqual(
+            listed.body.requests.length,
+        );
+        for (const request of everything.body.requests) {
+            expect(["Open", "Completed", "Withdrawn", "Expired"]).toContain(request.status);
+        }
 
         const staffNotes = await Notification.find({
             type: "REQUEST",

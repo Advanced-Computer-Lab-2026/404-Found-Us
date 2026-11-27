@@ -4,7 +4,6 @@ import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-r
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import {listAdvisingScheduleStudents,} from "../api/advisingSchedules.ts";
 import {
-    ActionIcon,
     Alert,
     Anchor,
     Box,
@@ -17,10 +16,9 @@ import {
     Tabs,
     Text,
     Textarea,
-    Tooltip,
 } from "@mantine/core";
 
-import { IconCalendarOff, IconEye } from "@tabler/icons-react";
+import { IconCalendarOff } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -61,7 +59,7 @@ import { getStudentById } from "../api/students.ts";
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
-import { showSuccess } from "../utils/feedback.ts";
+import { showError, showSuccess } from "../utils/feedback.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
@@ -912,25 +910,27 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                             managing &&
                             student.role === "Advising Student" &&
                             student.studentId ? (
+                                // Words, not icons: Create draft, Continue draft or View
+                                // schedule, in outlined buttons of one width so they line up.
                                 <AdvisingScheduleAction
                                     inList
-                                    iconOnly
+                                    quiet
                                     studentId={student.studentId}
                                     known={student.known}
                                 />
                             ) : (
-                                <Tooltip label="View schedule" withArrow>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        disabled={!student.studentId}
-                                        onClick={() => {
-                                            if (student.studentId) onSelect(student.studentId);
-                                        }}
-                                        aria-label={"View schedule for " + student.fullName}
-                                    >
-                                        <IconEye size={18} />
-                                    </ActionIcon>
-                                </Tooltip>
+                                <Button
+                                    variant="default"
+                                    size="xs"
+                                    w={124}
+                                    disabled={!student.studentId}
+                                    onClick={() => {
+                                        if (student.studentId) onSelect(student.studentId);
+                                    }}
+                                    aria-label={"View schedule for " + student.fullName}
+                                >
+                                    View schedule
+                                </Button>
                             ),
                     },
                 ]}
@@ -992,6 +992,19 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
           : isAdvisingStudent
             ? "Your advising schedule, slot changes and preferences"
             : "Your next class and your week";
+
+    // A student who opens another student's schedule URL is sent back to their own.
+    const deniedOtherSchedule = Boolean(user) && !staff && Boolean(selectedId);
+    const deniedToastShown = useRef(false);
+    useEffect(() => {
+        if (!deniedOtherSchedule || deniedToastShown.current) return;
+        deniedToastShown.current = true; // StrictMode runs effects twice; show one toast
+        showError("Access denied", "You can only view your own schedule.");
+    }, [deniedOtherSchedule]);
+
+    if (deniedOtherSchedule) {
+        return <Navigate to="/schedule" replace />;
+    }
 
     // An advisor's schedules are in the Advising students list.
     if (user?.role === "Advisor" && !selectedId) {

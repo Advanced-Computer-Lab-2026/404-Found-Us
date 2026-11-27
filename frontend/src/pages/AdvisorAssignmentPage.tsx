@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Checkbox, Group, SegmentedControl, Stack, Text } from "@mantine/core";
+import { Alert, Button, Checkbox, Group, Select, Stack, Tabs, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AssignAdvisorModal } from "../components/AssignAdvisorModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -19,7 +19,7 @@ import { errorMessage } from "../utils/errors.ts";
 import { showError, showSuccess } from "../utils/feedback.ts";
 
 // No filter means all students. Opening the page applies "unassigned" once (see below).
-const DEFAULT_FILTERS = { search: "", status: "all" };
+const DEFAULT_FILTERS = { search: "", status: "all", advisor: "" };
 
 const STATUS_OPTIONS = [
     { value: "unassigned", label: "Unassigned" },
@@ -27,29 +27,11 @@ const STATUS_OPTIONS = [
     { value: "all", label: "All students" },
 ];
 
-// Styled to sit beside the search box: same height, border and corners.
-const SEGMENTED_STYLES = {
-    root: {
-        width: "auto", // filterBar.css gives inline filters 200px; this needs its labels' width
-        height: 40,
-        padding: 3,
-        background: "var(--mantine-color-body)",
-        border: "1px solid var(--mantine-color-gray-3)",
-    },
-    control: { display: "flex" },
-    label: {
-        display: "flex",
-        alignItems: "center",
-        height: "100%",
-        paddingInline: 14,
-        fontSize: "var(--mantine-font-size-sm)",
-        fontWeight: 500,
-    },
-};
-
 const PAGE_SIZE = 10;
 
-function matchesStatus(student: AssignmentRow, status: string): boolean {
+function matchesStatus(student: AssignmentRow, status: string, advisor: string): boolean {
+    // One advisor's students, such as the advisors page's "Reassign students" link
+    if (advisor && student.assignedAdvisor?.id !== advisor) return false;
     if (status === "unassigned") return !student.assignedAdvisor;
     if (status === "assigned") return Boolean(student.assignedAdvisor);
     return true;
@@ -57,8 +39,9 @@ function matchesStatus(student: AssignmentRow, status: string): boolean {
 
 export function AdvisorAssignmentPage() {
     const { user } = useAuth();
-    const { filters, applied, appliedKey, setFilters, clear, active } =
-        useFilterParams(DEFAULT_FILTERS);
+    const { filters, applied, appliedKey, setFilters } = useFilterParams(DEFAULT_FILTERS);
+    // The tab is where the user is, not a filter: Clear only resets the search and advisor.
+    const filtering = Boolean(filters.search.trim() || filters.advisor);
     const [students, setStudents] = useState<AssignmentRow[] | null>(null);
     const [advisors, setAdvisors] = useState<AdvisorSummary[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -69,7 +52,8 @@ export function AdvisorAssignmentPage() {
 
     // On first open, start with the unassigned students unless the link already chose a status.
     useEffect(() => {
-        if (!new URLSearchParams(window.location.search).has("status")) {
+        const link = new URLSearchParams(window.location.search);
+        if (!link.has("status") && !link.has("advisor")) {
             setFilters({ status: "unassigned" });
         }
         // eslint-disable-next-line react-hooks/exhaustive-deps -- only on first open
@@ -116,9 +100,11 @@ export function AdvisorAssignmentPage() {
 
     // The page cuts its own pages, so "select all" knows exactly which rows are showing.
     // Changing the search or the status returns to page 1.
-    const viewKey = `${appliedKey}|${filters.status}`;
+    const viewKey = `${appliedKey}|${filters.status}|${filters.advisor}`;
     const [pageState, setPageState] = useState({ key: viewKey, page: 1 });
-    const visible = students?.filter((student) => matchesStatus(student, filters.status)) ?? null;
+    const visible =
+        students?.filter((student) => matchesStatus(student, filters.status, filters.advisor)) ??
+        null;
     const pages = Math.max(1, Math.ceil((visible?.length ?? 0) / PAGE_SIZE));
     const page = Math.min(pageState.key === viewKey ? pageState.page : 1, pages);
     const pageRows = visible?.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE) ?? null;
@@ -177,43 +163,68 @@ export function AdvisorAssignmentPage() {
                 </Alert>
             )}
 
+            {/* The search and advisor apply to every tab, so they come first. */}
             <FilterBar
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
                 searchPlaceholder="Student ID, name or GUC email"
-                active={active}
-                onClear={clear}
+                active={filtering}
+                onClear={() => setFilters({ search: "", advisor: "" })}
                 actions={
                     selectedRows.length > 0 ? (
-                        <Group gap="xs" wrap="nowrap">
-                            <Text fz="sm" fw={600}>
+                        // The count, then two buttons of the same size, centred on one line
+                        <Group gap={8} wrap="nowrap" align="center">
+                            <Text fz="sm" fw={600} lh={1} mr={4}>
                                 {selectedRows.length} selected
                             </Text>
                             <Button
-                                variant="subtle"
-                                color="gray"
-                                size="xs"
+                                variant="default"
+                                size="sm"
                                 onClick={() => setSelected(new Set())}
                             >
                                 Clear selection
                             </Button>
-                            <Button onClick={() => setAssigning(selectedRows)}>
+                            <Button size="sm" onClick={() => setAssigning(selectedRows)}>
                                 Assign advisor
                             </Button>
                         </Group>
                     ) : undefined
                 }
             >
-                <SegmentedControl
-                    aria-label="Advisor status"
-                    data={STATUS_OPTIONS}
-                    value={filters.status}
-                    onChange={(status) => setFilters({ status })}
-                    color="brand"
-                    radius={10}
-                    styles={SEGMENTED_STYLES}
+                <Select
+                    aria-label="Current advisor"
+                    placeholder="Any advisor"
+                    data={advisors.map((advisor) => ({
+                        value: advisor.id,
+                        label: advisor.fullName,
+                    }))}
+                    value={filters.advisor || null}
+                    onChange={(advisor) => setFilters({ advisor })}
+                    searchable
+                    clearable
                 />
             </FilterBar>
+
+            {/* Which students: those still without an advisor, those with one, or all. The
+                counts follow the search and advisor above. */}
+            <Tabs value={filters.status} onChange={(status) => setFilters({ status })}>
+                <Tabs.List>
+                    {STATUS_OPTIONS.map(({ value, label }) => (
+                        <Tabs.Tab key={value} value={value}>
+                            {label}
+                            {students && (
+                                <Text span fz="xs" c="dimmed" ml={6}>
+                                    {
+                                        students.filter((student) =>
+                                            matchesStatus(student, value, filters.advisor),
+                                        ).length
+                                    }
+                                </Text>
+                            )}
+                        </Tabs.Tab>
+                    ))}
+                </Tabs.List>
+            </Tabs>
 
             {/* 12px between table and footer, as DataTable spaces its own footer. */}
             <Stack gap={12}>

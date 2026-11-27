@@ -5,6 +5,7 @@ import {
     Box,
     Button,
     Group,
+    Menu,
     Modal,
     Select,
     Stack,
@@ -13,7 +14,7 @@ import {
     Tooltip,
 } from "@mantine/core";
 import { IconCalendarEvent, IconEdit, IconPlus, IconUsers } from "@tabler/icons-react";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     getCreditRequirements,
@@ -27,9 +28,7 @@ import {
 import type { CourseOfferingWithCourse } from "../api/offerings.ts";
 import { listTerms, type Term } from "../api/terms.ts";
 import { loadTemplateOfferings } from "../components/scheduleTemplates/loadTemplateOfferings.ts";
-import { TemplateEditorModal } from "../components/scheduleTemplates/TemplateEditorModal.tsx";
 import { TemplatePreviewModal } from "../components/scheduleTemplates/TemplatePreviewModal.tsx";
-import { TemplateStudentsModal } from "../components/scheduleTemplates/TemplateStudentsModal.tsx";
 import {
     describeTemplate,
     groupLabel,
@@ -40,10 +39,10 @@ import {
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
-import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { showSuccess } from "../utils/feedback.ts";
+// import { showSuccess } from "../utils/feedback.ts";
+import { showSuccess, showWarning } from "../utils/feedback.ts";
 import { MAJOR_OPTIONS } from "../utils/majors.ts";
 
 const DEFAULT_FILTERS = {
@@ -67,6 +66,14 @@ function RowControls({ children }: { children: ReactNode }) {
 }
 
 /** Req 28-30: the Coordinator's standard schedule templates for normal students. */
+
+/**
+ * The template's name takes 25% of the table and the five other columns share the rest
+ * equally, so the columns spread evenly at any width instead of the name taking it all.
+ */
+const NAME_WIDTH = "25%";
+const COLUMN_WIDTH = "15%";
+
 export function ScheduleTemplatesPage() {
     const navigate = useNavigate();
     const [templates, setTemplates] = useState<ScheduleTemplate[] | null>(null);
@@ -78,7 +85,22 @@ export function ScheduleTemplatesPage() {
         useFilterParams(DEFAULT_FILTERS);
 
     const [dialog, setDialog] = useState<Dialog | null>(null);
-    const [blockedUnpublish, setBlockedUnpublish] = useState<ScheduleTemplate | null>(null);
+    // The template whose "move the students first" dialog is open, kept in the URL
+    // (?unpublish=…): moving its students returns here with the dialog open again.
+    const [params, setParams] = useSearchParams();
+    const unpublishId = params.get("unpublish");
+    const blockedUnpublish = templates?.find((item) => item._id === unpublishId) ?? null;
+    function setBlockedUnpublish(template: ScheduleTemplate | null) {
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                if (template) next.set("unpublish", template._id);
+                else next.delete("unpublish");
+                return next;
+            },
+            { replace: true },
+        );
+    }
     const [publishingId, setPublishingId] = useState<string | null>(null);
     const [publishError, setPublishError] = useState<string | null>(null);
 
@@ -121,26 +143,57 @@ export function ScheduleTemplatesPage() {
         [templates, offeringById],
     );
 
+    /**
+     * The switch flips at once and the request runs behind it. Only this template changes,
+     * so nothing else is reloaded; if the server refuses, the switch flips back and the
+     * reason is shown, and the templates are read again in case students were assigned.
+     */
     async function setPublished(template: ScheduleTemplate, isPublished: boolean) {
         setPublishError(null);
         setPublishingId(template._id);
+        const setOne = (published: boolean) =>
+            setTemplates(
+                (current) =>
+                    current?.map((item) =>
+                        item._id === template._id ? { ...item, isPublished: published } : item,
+                    ) ?? current,
+            );
+        setOne(isPublished);
         try {
             await setScheduleTemplatePublished(template._id, isPublished);
             showSuccess(isPublished ? "Template published" : "Template unpublished");
         } catch (err) {
+            setOne(!isPublished);
             setPublishError(
                 `${templateName(template)}: ${errorMessage(err, "Unable to update template publication status")}`,
             );
+            void getScheduleTemplates()
+                .then(setTemplates)
+                .catch(() => undefined);
         } finally {
-            // Also after a failure: students may have been assigned since the list loaded.
-            await reload();
             setPublishingId(null);
         }
     }
 
     function togglePublished(template: ScheduleTemplate, isPublished: boolean) {
+        // A click while this template's request is still running is ignored, rather than
+        // disabling the switch (which shows a "not allowed" cursor).
+        if (publishingId === template._id) return;
         if (!isPublished && template.assignedStudentCount) setBlockedUnpublish(template);
-        else void setPublished(template, isPublished);
+        // else void setPublished(template, isPublished);
+        else {
+            // The backend refuses it too; this says why before the request is sent.
+            const details = detailsById.get(template._id);
+            const required = details ? requiredCreditHours(details, template.semester, requirements) : null;
+            if (isPublished && details && required !== null && details.creditHours < required) {
+                showWarning(
+                    "Credit hours not met yet",
+                    `${templateName(template)} has ${details.creditHours} of the ${required} credit hours semester ${template.semester} needs. Add courses, then publish it.`,
+                );
+                return;
+            }
+            void setPublished(template, isPublished);
+        }
     }
 
     const header = (
@@ -205,12 +258,13 @@ export function ScheduleTemplatesPage() {
         : undefined;
     const openDetails = openTemplate ? detailsById.get(openTemplate._id) : undefined;
     const closeDialog = () => setDialog(null);
-    /** Whether the template's students have another group they could be reassigned to. */
-    const hasOtherGroup = (template: ScheduleTemplate) =>
-        templates.some(
+    /** The published groups this template's students could be moved to. */
+    const otherGroups = (template: ScheduleTemplate) =>
+        templates.filter(
             (other) =>
                 other._id !== template._id &&
                 other.isPublished &&
+                termIdOf(other.term) === termIdOf(template.term) &&
                 other.major === template.major &&
                 other.semester === template.semester,
         );
@@ -317,16 +371,13 @@ export function ScheduleTemplatesPage() {
                             key: "template",
                             header: "Template",
                             align: "left",
+                            width: NAME_WIDTH,
                             render: (template) => {
                                 const problems = detailsById.get(template._id)?.problemCount ?? 0;
                                 return (
                                     <>
                                         <Text fz="sm" fw={600}>
                                             {templateName(template)}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            Semester {template.semester} ·{" "}
-                                            {termNameOf(template.term)}
                                         </Text>
                                         {problems > 0 && (
                                             <Text fz="xs" c="red">
@@ -337,17 +388,69 @@ export function ScheduleTemplatesPage() {
                                 );
                             },
                         },
+                        // Semester and term in their own columns, so the name stands alone
+                        {
+                            key: "semester",
+                            header: "Semester",
+                            width: COLUMN_WIDTH,
+                            render: (template) => template.semester,
+                        },
+                        {
+                            key: "term",
+                            header: "Term",
+                            width: COLUMN_WIDTH,
+                            nowrap: true,
+                            render: (template) => termNameOf(template.term),
+                        },
+                        // The template's credit hours against its semester's requirement
+                        // (a published template must meet it); bachelor templates have none.
+                        {
+                            key: "credits",
+                            header: "Credit hours",
+                            width: COLUMN_WIDTH,
+                            nowrap: true,
+                            render: (template) => {
+                                const details = detailsById.get(template._id);
+                                if (!details) return "—";
+                                const required = requiredCreditHours(
+                                    details,
+                                    template.semester,
+                                    requirements,
+                                );
+                                const short = required !== null && details.creditHours < required;
+                                return (
+                                    <Text
+                                        fz="sm"
+                                        fw={short ? 600 : undefined}
+                                        c={short ? "red.8" : undefined}
+                                    >
+                                        {details.creditHours}
+                                        {required !== null && (
+                                            <Text span inherit c={short ? "red.8" : "dimmed"}>
+                                                {" "}
+                                                / {required}
+                                            </Text>
+                                        )}
+                                    </Text>
+                                );
+                            },
+                        },
+                        // The switch carries its own label, in a fixed-width box aligned to
+                        // its left, so every row's switch and word start in the same place.
                         {
                             key: "publication",
                             header: "Publication",
+                            width: COLUMN_WIDTH,
                             render: (template) => (
                                 <RowControls>
-                                    <Group gap={10} wrap="nowrap" justify="center">
+                                    <Box w={130} mx="auto">
                                         <Switch
                                             size="sm"
+                                            label={
+                                                template.isPublished ? "Published" : "Unpublished"
+                                            }
                                             aria-label={`${template.isPublished ? "Unpublish" : "Publish"} ${templateName(template)} template`}
                                             checked={template.isPublished}
-                                            disabled={publishingId === template._id}
                                             onChange={(event) =>
                                                 togglePublished(
                                                     template,
@@ -355,18 +458,14 @@ export function ScheduleTemplatesPage() {
                                                 )
                                             }
                                         />
-                                        <StatusBadge
-                                            status={
-                                                template.isPublished ? "Published" : "Unpublished"
-                                            }
-                                        />
-                                    </Group>
+                                    </Box>
                                 </RowControls>
                             ),
                         },
                         {
                             key: "actions",
                             header: "Actions",
+                            width: COLUMN_WIDTH,
                             render: (template) => (
                                 <RowControls>
                                     <Group gap={4} wrap="nowrap" justify="center">
@@ -375,10 +474,9 @@ export function ScheduleTemplatesPage() {
                                                 variant="subtle"
                                                 aria-label={`Edit courses of ${templateName(template)}`}
                                                 onClick={() =>
-                                                    setDialog({
-                                                        kind: "edit",
-                                                        templateId: template._id,
-                                                    })
+                                                    navigate(
+                                                        `/schedule-templates/${template._id}/edit`,
+                                                    )
                                                 }
                                             >
                                                 <IconEdit size={16} />
@@ -398,10 +496,9 @@ export function ScheduleTemplatesPage() {
                                                     aria-label={`View and assign students of ${templateName(template)}`}
                                                     disabled={!template.isPublished}
                                                     onClick={() =>
-                                                        setDialog({
-                                                            kind: "students",
-                                                            templateId: template._id,
-                                                        })
+                                                        navigate(
+                                                            `/schedule-templates/${template._id}/students`,
+                                                        )
                                                     }
                                                 >
                                                     <IconUsers size={16} />
@@ -422,70 +519,98 @@ export function ScheduleTemplatesPage() {
                     details={openDetails}
                     required={requiredCreditHours(openDetails, openTemplate.semester, requirements)}
                     onClose={closeDialog}
-                    onEdit={() => setDialog({ kind: "edit", templateId: openTemplate._id })}
-                    onStudents={() => setDialog({ kind: "students", templateId: openTemplate._id })}
+                    onEdit={() => navigate(`/schedule-templates/${openTemplate._id}/edit`)}
+                    onStudents={() => navigate(`/schedule-templates/${openTemplate._id}/students`)}
                 />
             )}
 
-            {dialog?.kind === "edit" && openTemplate && (
-                <TemplateEditorModal
-                    key={openTemplate._id}
-                    template={openTemplate}
-                    terms={terms}
-                    offerings={offerings}
-                    offeringById={offeringById}
-                    onClose={closeDialog}
-                    onSaved={reload}
-                />
-            )}
-
-            {dialog?.kind === "students" && openTemplate && (
-                <TemplateStudentsModal
-                    key={openTemplate._id}
-                    template={openTemplate}
-                    seatsLeft={openDetails?.seatsLeft ?? null}
-                    onClose={closeDialog}
-                    onChanged={reload}
-                />
-            )}
-
+            {/* Req 30: a student's schedule comes from their group's template, so a template
+                with students cannot be unpublished until they are moved to another group. */}
             <Modal
                 opened={!!blockedUnpublish}
                 onClose={() => setBlockedUnpublish(null)}
-                title="Reassign the students first"
+                title={
+                    (blockedUnpublish?.assignedStudentCount ?? 0) > 0
+                        ? "Move the students first"
+                        : "Ready to unpublish"
+                }
             >
-                {blockedUnpublish && (
-                    <Stack gap={16}>
-                        <Text fz="sm">
-                            {templateName(blockedUnpublish)} can&apos;t be unpublished while it has{" "}
-                            <Text span inherit fw={700}>
-                                {plural(blockedUnpublish.assignedStudentCount ?? 0, "student")}
-                            </Text>
-                            , because their schedules come from it.
-                        </Text>
-                        <Text fz="sm" c="dimmed">
-                            {hasOtherGroup(blockedUnpublish)
-                                ? "Open the students of another published group in the same major and semester, and assign them there. Then unpublish this one."
-                                : "No other group in this major and semester is published. Publish one, assign the students there, then unpublish this one."}
-                        </Text>
-                        <Group justify="flex-end">
-                            <Button variant="default" onClick={() => setBlockedUnpublish(null)}>
-                                Close
-                            </Button>
-                            <Button
-                                onClick={() => {
-                                    setDialog({
-                                        kind: "students",
-                                        templateId: blockedUnpublish._id,
-                                    });
-                                    setBlockedUnpublish(null);
-                                }}
-                            >
-                                See the students
-                            </Button>
-                        </Group>
-                    </Stack>
-                )}
+                {blockedUnpublish &&
+                    (() => {
+                        const count = blockedUnpublish.assignedStudentCount ?? 0;
+                        const groups = otherGroups(blockedUnpublish);
+                        if (count === 0) {
+                            return (
+                                <Stack gap={16}>
+                                    <Text fz="sm">
+                                        {templateName(blockedUnpublish)} has no students now.
+                                    </Text>
+                                    <Group justify="flex-end">
+                                        <Button
+                                            variant="default"
+                                            onClick={() => setBlockedUnpublish(null)}
+                                        >
+                                            Close
+                                        </Button>
+                                        <Button
+                                            onClick={() => {
+                                                setBlockedUnpublish(null);
+                                                void setPublished(blockedUnpublish, false);
+                                            }}
+                                        >
+                                            Unpublish
+                                        </Button>
+                                    </Group>
+                                </Stack>
+                            );
+                        }
+                        return (
+                            <Stack gap={16}>
+                                <Text fz="sm">
+                                    {templateName(blockedUnpublish)} has{" "}
+                                    <Text span inherit fw={700}>
+                                        {plural(count, "student")}
+                                    </Text>
+                                    .
+                                </Text>
+                                {groups.length === 0 && (
+                                    <Text fz="sm" c="dimmed">
+                                        Publish another group for this major and semester first.
+                                    </Text>
+                                )}
+                                <Group justify="flex-end">
+                                    <Button
+                                        variant="default"
+                                        onClick={() => setBlockedUnpublish(null)}
+                                    >
+                                        Close
+                                    </Button>
+                                    {groups.length > 0 && (
+                                        <Menu position="bottom-end" withinPortal>
+                                            <Menu.Target>
+                                                <Button>Move to…</Button>
+                                            </Menu.Target>
+                                            <Menu.Dropdown>
+                                                {groups.map((group) => (
+                                                    <Menu.Item
+                                                        key={group._id}
+                                                        onClick={() => {
+                                                            setBlockedUnpublish(null);
+                                                            navigate(
+                                                                `/schedule-templates/${group._id}/students?from=${blockedUnpublish._id}`,
+                                                            );
+                                                        }}
+                                                    >
+                                                        {groupLabel(group.studyGroup)}
+                                                    </Menu.Item>
+                                                ))}
+                                            </Menu.Dropdown>
+                                        </Menu>
+                                    )}
+                                </Group>
+                            </Stack>
+                        );
+                    })()}
             </Modal>
         </Stack>
     );

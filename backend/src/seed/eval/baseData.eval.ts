@@ -180,6 +180,9 @@ export async function seedEvalBaseData(input: {
         {
             student: advising5,
             failedThenPassed: ["CSEN 702"],
+            // With CSEN 702 above, 2025/2026 shows Winter, Spring, Summer and both makeups (Req 55).
+            passedInSummer: ["CSEN 701"],
+            passedInSecondMakeup: ["CSEN 704"],
             unattended: ["CSEN 703"],
             current: ["CSEN 901", "CSEN 903", "ELEC 9-I", "ELEC 9-II"],
         },

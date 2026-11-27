@@ -15,6 +15,7 @@ import { IconCalendarEvent } from "@tabler/icons-react";
 import {
     createScheduleTemplate,
     termIdOf,
+    setScheduleTemplatePublished,
     updateScheduleTemplate,
     type AllocatedSlot,
     type ScheduleTemplate,
@@ -77,9 +78,15 @@ export function TemplateEditor({
     setSaving,
     onCancel,
     onSaved,
+    existing = [],
 }: {
     /** The template to edit; null creates one. */
     template: ScheduleTemplate | null;
+    /**
+     * Every template there is, so a new one cannot repeat one: a term, major, semester
+     * and study group that already have a template are shown before saving.
+     */
+    existing?: ScheduleTemplate[];
     terms: Term[];
     offerings: CourseOfferingWithCourse[];
     offeringById: OfferingsById;
@@ -150,8 +157,38 @@ export function TemplateEditor({
             ),
         );
         if (studyGroup) groups.add(studyGroup);
-        return [...groups].sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
-    }, [termOfferings, studyGroup]);
+        // A new template cannot use a group that already has one for this term, major and
+        // semester.
+        const taken = new Set(
+            template
+                ? []
+                : existing
+                      .filter(
+                          (other) =>
+                              termIdOf(other.term) === term &&
+                              other.major === major &&
+                              other.semester === semester,
+                      )
+                      .map((other) => other.studyGroup),
+        );
+        // Only the groups still without a template are offered. A taken group stays only
+        // while it is the one picked, so the message under the field can say why.
+        return [...groups]
+            .filter((group) => !taken.has(group) || group === studyGroup)
+            .sort((a, b) => a.localeCompare(b, undefined, { numeric: true }));
+    }, [termOfferings, studyGroup, existing, template, term, major, semester]);
+
+    /** A new template that would repeat an existing one (also checked by the server). */
+    const duplicate =
+        !template &&
+        Boolean(studyGroup) &&
+        existing.some(
+            (other) =>
+                termIdOf(other.term) === term &&
+                other.major === major &&
+                other.semester === semester &&
+                other.studyGroup === studyGroup,
+        );
 
     const details = useMemo(
         () => describeTemplate(allocatedSlots, { major, semester }, offeringById),
@@ -223,10 +260,37 @@ export function TemplateEditor({
         }));
     }
 
+    /**
+     * A published template must have its semester's credit hours; the server refuses an
+     * edit that leaves it short. Unpublished, it may be saved and published again later.
+     */
+    const [belowMinimum, setBelowMinimum] = useState<string | null>(null);
+
+    async function unpublishAndSave() {
+        if (!template) return;
+        setSaving(true);
+        setFormError(null);
+        try {
+            await setScheduleTemplatePublished(template._id, false);
+            await updateScheduleTemplate(template._id, { allocatedSlots });
+            showSuccess(
+                "Template unpublished and saved",
+                "Publish it again once it has the semester's credit hours.",
+            );
+            setBelowMinimum(null);
+            saved.current = true;
+            await onSaved();
+        } catch (err) {
+            setFormError(errorMessage(err, "Something went wrong"));
+            setSaving(false);
+        }
+    }
+
     async function save() {
         if (semester === null || !formReady) return;
         setSaving(true);
         setFormError(null);
+        setBelowMinimum(null);
         try {
             if (template) {
                 // Req 29: only the slots can change; the rest identifies the template.
@@ -239,7 +303,12 @@ export function TemplateEditor({
             saved.current = true;
             await onSaved();
         } catch (err) {
-            setFormError(errorMessage(err, "Something went wrong"));
+            const message = errorMessage(err, "Something went wrong");
+            if (template?.isPublished && /credit hours less than required/i.test(message)) {
+                setBelowMinimum(message);
+            } else {
+                setFormError(message);
+            }
             setSaving(false);
         }
     }
@@ -248,7 +317,8 @@ export function TemplateEditor({
 
     /** Why the template cannot be saved yet, next to the button it disables. */
     let blocker: string | null = null;
-    if (details.problemCount > 0) blocker = "Remove the courses marked in red";
+    if (duplicate) blocker = "This group already has a template";
+    else if (details.problemCount > 0) blocker = "Remove the courses marked in red";
     else if (details.conflictSlotIds.size > 0) blocker = "Resolve the overlapping courses";
 
     return (
@@ -305,6 +375,11 @@ export function TemplateEditor({
                         value={studyGroup || null}
                         nothingFoundMessage="No published offerings for this major and semester"
                         onChange={(value) => changeIdentity({ studyGroup: value ?? "" })}
+                        error={
+                            duplicate
+                                ? "A template with this term, major, semester and study group already exists"
+                                : undefined
+                        }
                     />
                 </SimpleGrid>
             )}
@@ -328,7 +403,7 @@ export function TemplateEditor({
                         disabled={saving}
                         onClick={() => addCourses(unselected)}
                     >
-                        {details.courses.length > 0 ? "Select the rest" : "Select all"}
+                        Select all
                     </Button>
                 )}
             </Group>
@@ -404,6 +479,38 @@ export function TemplateEditor({
                     )}
                 </Stack>
             </div>
+
+            {/* Too few credit hours to stay published: offer to unpublish it */}
+            {belowMinimum && (
+                <Alert color="orange" title="Not enough credit hours to stay published">
+                    <Text fz="sm">{belowMinimum}</Text>
+                    {students > 0 ? (
+                        <Text fz="sm" mt={8}>
+                            To unpublish it, first reassign its{" "}
+                            {plural(students, "student")} to another group.
+                        </Text>
+                    ) : (
+                        <Group gap={8} mt={12}>
+                            <Button
+                                size="xs"
+                                color="orange"
+                                loading={saving}
+                                onClick={() => void unpublishAndSave()}
+                            >
+                                Unpublish and save
+                            </Button>
+                            <Button
+                                size="xs"
+                                variant="default"
+                                disabled={saving}
+                                onClick={() => setBelowMinimum(null)}
+                            >
+                                Keep editing
+                            </Button>
+                        </Group>
+                    )}
+                </Alert>
+            )}
 
             {formError && (
                 <Alert color="red" style={{ whiteSpace: "pre-line" }}>
