@@ -68,7 +68,7 @@ import { LoadingState, ErrorState, NoAccess, EmptyState } from "../components/ui
  * the students list. Course rows have a fixed height, so the number that fit
  * is known before they render.
  */
-const COURSE_ROW = 48;
+const COURSE_ROW = 38;
 // A column's padding, title, year, credit bar and pager around its course rows.
 const COLUMN_CHROME = 156;
 // Space kept under the plan for the page margin.
@@ -138,6 +138,7 @@ function CourseLine({
     course,
     note,
     placed = false,
+    showReason = true,
     fixedHeight,
     onDragStart,
     onDragEnd,
@@ -154,6 +155,7 @@ function CourseLine({
     note?: React.ReactNode;
     /** A failed course the advisor placed in a term: tinted so it stands out from the regular load. */
     placed?: boolean;
+    showReason?: boolean;
 }) {
     const draggable = onDragStart !== undefined;
     // Hovering a draggable row tints it and shows a grip, so it reads as something to pick up.
@@ -192,24 +194,25 @@ function CourseLine({
                 transition: "background-color 160ms cubic-bezier(0.22, 1, 0.36, 1)",
             }}
         >
-            <Box style={{ minWidth: 0 }}>
+                        <Box style={{ minWidth: 0 }}>
                 <Group gap={6} wrap="nowrap">
                     <Text fz="md" fw={600} style={{ whiteSpace: "nowrap" }}>
                         {course.courseCode}
                     </Text>
-                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap" }}>
+                    {/* Name next to the code; it shortens with "…" if the column is too narrow */}
+                    <Text fz="sm" c="dimmed" truncate style={{ minWidth: 0 }}>
+                        {course.courseName}
+                    </Text>
+                    <Text fz="sm" c="dimmed" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                         ({course.creditHours} h)
                     </Text>
                     {/* Why the course is being repeated; regular semester courses need no tag. */}
-                    {!isRegular(course) && (
-                        <Text fz="sm" c="orange.8" style={{ whiteSpace: "nowrap" }}>
+                    {showReason && !isRegular(course) && (
+                        <Text fz="sm" c="orange.8" style={{ whiteSpace: "nowrap", flexShrink: 0 }}>
                             ({course.failed ? "Failed" : "Prerequisite"})
                         </Text>
                     )}
                 </Group>
-                <Text fz="sm" c="dimmed" truncate>
-                    {course.courseName}
-                </Text>
                 {note}
             </Box>
             {children}
@@ -337,7 +340,8 @@ function TermColumn({
                                     key={course.courseCode}
                                     course={course}
                                     fixedHeight={COURSE_ROW}
-                                    placed={!isRegular(course)}
+                                    placed={!readOnly && !isRegular(course)}
+                                     showReason={!readOnly}
                                     // Every course can move between terms (Req 103); the drop targets enforce the rules.
                                     onDragStart={
                                         !readOnly && !busy
@@ -1189,7 +1193,7 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                 display: "flex",
                                 flex: 1,
                                 minWidth: 0,
-                                minHeight: isAdvisor ? termCardHeight : undefined,
+                                minHeight:  termCardHeight ,
                             }}
                         >
                             <Box display={{ base: "block", md: "flex" }} style={{ flex: 1 }}>
