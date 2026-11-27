@@ -87,7 +87,8 @@ export function WeeklyScheduleCalendar({
                 {schedule.term.name}
             </Text>
 
-            {schedule.canEdit && (
+            {/* Only when the calendar can actually be edited, not on a view-only calendar. */}
+            {schedule.canEdit && (onEditMeeting || onAssignSession) && (
                 <Text fz="xs" c="dimmed">
                     Move a timeslot or assign a missing session to clear conflicts, then mark the
                     draft ready for student review.
