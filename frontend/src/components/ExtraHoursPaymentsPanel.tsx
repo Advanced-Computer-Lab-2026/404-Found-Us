@@ -269,8 +269,12 @@ export function ExtraHoursPaymentsPanel({
                             const status = request.settlementStatus;
                             return (
                                 <Button
+                                    variant="light"
                                     radius="xl"
-                                    size="sm"
+                                    size="compact-sm"
+                                    fz="xs"
+                                    fw={700}
+                                    px={12}
                                     style={{ flexShrink: 0 }}
                                     onClick={() => open(request)}
                                 >
@@ -309,7 +313,11 @@ export function ExtraHoursPaymentsPanel({
                                             </Button>
                                         </Alert>
                                     )}
-                                    <ExtraHoursCostBreakdown request={request} />
+                                    {/* The card's own header names the courses. */}
+                                    <ExtraHoursCostBreakdown
+                                        request={request}
+                                        showCourseDetails={false}
+                                    />
                                 </>
                             );
                         }}

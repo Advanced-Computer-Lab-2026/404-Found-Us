@@ -212,6 +212,8 @@ extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
                 courses: {
                     course: { courseCode: string; courseName: string } | null;
                     hours: number;
+                    pricePerHour: number;
+                    subtotal: number;
                 }[];
             }>("courses.course", "courseCode courseName")
             .populate<{
@@ -240,6 +242,9 @@ extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
                     courseCode: line.course?.courseCode ?? "Unavailable course",
                     courseName: line.course?.courseName ?? "",
                     hours: line.hours,
+                    // The line's own price, so the student sees hours × price = subtotal.
+                    pricePerHour: line.pricePerHour,
+                    subtotal: line.subtotal,
                 })),
                 status: request.status,
                 settlementStatus: request.settlementStatus || null,
