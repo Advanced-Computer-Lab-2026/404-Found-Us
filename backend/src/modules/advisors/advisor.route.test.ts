@@ -14,6 +14,8 @@ import { Course } from "../courses/Course.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 const PASSWORD = "Password123!";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
+import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 
 describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
     let app: Express;
@@ -269,8 +271,10 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
         ]);
 
         for (const course of [databaseCourse, mathCourse]) {
-            await CourseOffering.create({course: course._id,term:currentTerm._id,
-                isPublished:true,eligibleGroups:[["CS",4]],slots:[]});
+            // Straight to the collection: these tests only need a published offering,
+            // not the lecture and tutorial groups the model now requires.
+            await CourseOffering.collection.insertOne({course: course._id,term:currentTerm._id,
+                isPublished:true,eligibleGroups:[["CS",4]],groups:[]});
         }
 
         // Student Two intentionally has NO preferences
@@ -787,15 +791,82 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
                 password: PASSWORD,
             });
 
-        const res = await agent.get(
-            "/api/advisors/advising-students?advisingReason=Failed%20courses",
+        // The filter uses the calculated reasons, the ones the list shows,
+        // not the reasons stored on the profile.
+        await User.updateOne(
+            { "student.studentId": "64-22222" },
+            { $set: { "student.isTransferStudent": true } },
         );
 
-        expect(res.status).toBe(200);
-        expect(res.body).toHaveLength(1);
+        try {
+            const res = await agent.get(
+                "/api/advisors/advising-students?advisingReason=Transfer%20student",
+            );
 
-        expect(res.body[0].studentId).toBe("64-22222");
-        expect(res.body[0].fullName).toBe("Student Two");
+            expect(res.status).toBe(200);
+            expect(res.body).toHaveLength(1);
+
+            expect(res.body[0].studentId).toBe("64-22222");
+            expect(res.body[0].advisingReasons).toContain("Transfer student");
+
+            // A reason only stored on the profile no longer matches.
+            const stored = await agent.get(
+                "/api/advisors/advising-students?advisingReason=Failed%20courses",
+            );
+            expect(stored.body).toHaveLength(0);
+        } finally {
+            await User.updateOne(
+                { "student.studentId": "64-22222" },
+                { $unset: { "student.isTransferStudent": 1 } },
+            );
+        }
+    });
+
+    it("filters by a pending extra-hours request, read from its own collection", async () => {
+        const agent = request.agent(app);
+
+        await agent
+            .post("/api/auth/login")
+            .send({
+                email: "advisor.one@guc.edu.eg",
+                password: PASSWORD,
+            });
+
+        const student = await User.findOne({ "student.studentId": "64-11111" });
+        const advisor = await User.findOne({ email: "advisor.one@guc.edu.eg" });
+        const term = await AcademicTerm.findOne({ isActive: true });
+
+        const inserted = await ExtraHoursRequest.collection.insertOne({
+            student: student!._id,
+            advisor: advisor!._id,
+            term: term!._id,
+            courses: [],
+            totalHours: 3,
+            totalCost: 2400,
+            status: "Pending",
+            history: [],
+        });
+
+        try {
+            const res = await agent.get(
+                "/api/advisors/advising-students?pendingRequestType=Extra%20Hours",
+            );
+
+            expect(res.status).toBe(200);
+            expect(res.body.map((row: { studentId: string }) => row.studentId)).toEqual([
+                "64-11111",
+            ]);
+            expect(res.body[0].pendingRequestTypes).toContain("Extra Hours");
+
+            const none = await agent.get(
+                "/api/advisors/advising-students?pendingRequestType=None",
+            );
+            expect(
+                none.body.map((row: { studentId: string }) => row.studentId),
+            ).not.toContain("64-11111");
+        } finally {
+            await ExtraHoursRequest.collection.deleteOne({ _id: inserted.insertedId });
+        }
     });
 
     it("filters advising students by schedule status", async () => {
@@ -808,15 +879,35 @@ describe("Advisor Route (Req 50, 51, 52, 53, 54, 55, 56, 58 & 61,62)", () => {
                 password: PASSWORD,
             });
 
-        const res = await agent.get(
-            "/api/advisors/advising-students?scheduleStatus=Draft",
-        );
+        // The schedule status comes from the student's advising schedule this term.
+        const studentTwo = await User.findOne({ "student.studentId": "64-22222" });
+        const term = await AcademicTerm.findOne({ isActive: true });
+        const draft = await AdvisingSchedule.collection.insertOne({
+            studentId: studentTwo!._id,
+            termId: term!._id,
+            status: "draft",
+        });
 
-        expect(res.status).toBe(200);
-        expect(res.body).toHaveLength(1);
+        try {
+            const res = await agent.get(
+                "/api/advisors/advising-students?scheduleStatus=Draft",
+            );
 
-        expect(res.body[0].studentId).toBe("64-22222");
-        expect(res.body[0].workflowStatus).toBe("Draft");
+            expect(res.status).toBe(200);
+            expect(res.body).toHaveLength(1);
+            expect(res.body[0].studentId).toBe("64-22222");
+
+            // Student One has no schedule this term
+            const notStarted = await agent.get(
+                "/api/advisors/advising-students?scheduleStatus=Not%20Started",
+            );
+            expect(notStarted.status).toBe(200);
+            expect(
+                notStarted.body.map((row: { studentId: string }) => row.studentId),
+            ).toEqual(["64-11111"]);
+        } finally {
+            await AdvisingSchedule.collection.deleteOne({ _id: draft.insertedId });
+        }
     });
 
     it("combines multiple Req 52 filters", async () => {

@@ -38,7 +38,7 @@ export function HomeGreeting({
     return (
         <Group justify="space-between" align="center" gap={16} wrap="wrap">
             <Text component="h2" fz={26} fw={700} lh={1.25}>
-                Hello{firstName ? `, ${firstName}` : ""}
+                Hello{firstName ? `, ${firstName}` : ""} !
             </Text>
             {deadline && <DeadlineCallout {...deadline} />}
         </Group>
