@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
-import { IconArrowRight, IconArrowsLeftRight } from "@tabler/icons-react";
+import { Alert, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
+import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -35,28 +35,11 @@ function OpenSwapRequestCard({
         <Paper px={24} py={16} withBorder>
             <Group justify="space-between" gap={16}>
                 <Stack gap={4}>
-                    {/* Req 36: the requester's current group and the groups they want. */}
-                    <Group gap={12}>
-                        <Text fw={700}>Group {request.currentGroup}</Text>
-                        <IconArrowRight
-                            size={18}
-                            color="var(--mantine-color-gray-5)"
-                            aria-label="to"
-                        />
-                        <Group gap={8}>
-                            {request.desiredGroups.map((group) => (
-                                <Badge
-                                    key={group}
-                                    color="brand"
-                                    variant="light"
-                                    size="lg"
-                                    tt="none"
-                                >
-                                    Group {group}
-                                </Badge>
-                            ))}
-                        </Group>
-                    </Group>
+                    {/* Your group is shown above the list; the card leads with where
+                        completing it takes you: the requester's current group. */}
+                    <Text fw={700}>Group {request.currentGroup}</Text>
+                    {/* Req 36's desired group options are on the Compare page, with the
+                        requester's complete schedule; the card keeps it short. */}
                     <Text fz="xs" c="dimmed">
                         {daysOff.length > 0 ? `Days off: ${daysOff.join(", ")}` : "No days off"}
                     </Text>

@@ -46,9 +46,18 @@ export function parentPage(
         }
     }
 
+    // Opened from an advisor's card to reassign their students: back to that card.
+    if (pathname === "/advisor-assignments" && params.has("advisor")) {
+        return {
+            path: `/advisors?advisor=${encodeURIComponent(params.get("advisor") ?? "")}`,
+            name: "Advisors",
+        };
+    }
     if (/^\/students\/[^/]+$/.test(pathname)) return list;
     if (pathname === "/schedule" && params.has("student")) {
-        return { path: "/schedule", name: "Schedules" };
+        return role === "Administrator"
+            ? { path: "/students", name: "Student directory" }
+            : { path: "/schedule", name: "Schedules" };
     }
     if (pathname === "/calendar-integration") return { path: "/schedule", name: "My schedule" };
     if (pathname === "/notifications") return { path: homePath(role), name: "Home" };
@@ -61,6 +70,7 @@ export function parentPage(
         { path: "/advising-history", name: "Advising history" },
         { path: "/graduation-plans/submitted", name: "Submitted plans" },
         { path: "/exit-exam-requests", name: "Exit-exam requests" },
+        { path: "/extra-hours-requests", name: "Extra-hours requests" },
         { path: "/schedule-history", name: "Schedule history" },
         { path: "/schedule-templates", name: "Schedule templates" },
         { path: "/slot-change-review", name: "Slot changes" },

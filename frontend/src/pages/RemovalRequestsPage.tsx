@@ -1,3 +1,5 @@
+// The record dialog styles, including this page's removal-* classes
+import "../components/ui/recordDetails.css";
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -10,7 +12,7 @@ import {
     TextInput,
     Textarea,
 } from "@mantine/core";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { IconBook2, IconCheck, IconX } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import {
@@ -80,90 +82,186 @@ function RemovalRequestDetails({
     }, [id]);
 
     return (
-        <Modal opened onClose={onClose} title="Mandatory-course removal request" size="lg">
+        <Modal
+            opened
+            onClose={onClose}
+            title="Course removal request"
+            size={920}
+            centered
+            className="record-dialog"
+        >
             {error && <ErrorState message={error} />}
             {!request && !error && <LoadingState variant="list" rows={3} />}
             {request && (
-                <Stack gap={12}>
-                    <StatusBadge status={request.status} w="fit-content" />
-                    <Text>
-                        <b>Student:</b> {request.student?.fullName ?? "Student"}
-                    </Text>
-                    <Text>
-                        <b>Student ID:</b> {request.student?.studentId ?? "—"}
-                    </Text>
-                    <Text>
-                        <b>Student email:</b> {request.student?.email ?? "—"}
-                    </Text>
-                    <Text>
-                        <b>Advisor:</b> {request.advisor?.fullName ?? "-"}
-                        {request.advisor?.email ? ` (${request.advisor.email})` : ""}
-                    </Text>
-                    <Text>
-                        <b>Course:</b> {request.course?.code ?? "-"} {request.course?.name ?? ""}
-                    </Text>
-                    <Text>
-                        <b>Reason:</b> {REASON_LABELS[request.reason] ?? request.reason}
-                    </Text>
-                    <Text>
-                        <b>Explanation:</b> {request.explanation ?? request.otherReason ?? "None"}
-                    </Text>
-                    <Text>
-                        <b>Submitted:</b> {formatDateTime(request.submissionDate)}
-                    </Text>
-                    {request.status !== "Pending" && (
-                        <>
-                            <Text>
-                                <b>Responded:</b>{" "}
-                                {request.respondedAt ? formatDateTime(request.respondedAt) : "-"}
+                <Stack gap={18}>
+                    <div className="record-summary removal-course-summary">
+                        <span className="record-summary-icon" aria-hidden="true">
+                            <IconBook2 size={24} stroke={1.5} />
+                        </span>
+                        <div className="record-summary-value">
+                            <Text size="xs" c="dimmed">
+                                Mandatory course to remove
                             </Text>
-                            <Text>
-                                <b>Response note:</b> {request.responseNote ?? "None"}
+                            <Text size="lg" fw={700}>
+                                {request.course?.code ?? "Unavailable course"}
                             </Text>
-                        </>
-                    )}
-                    {request.status === "Pending" && (
-                        <>
-                            {decisionError && <Alert color="red">{decisionError}</Alert>}
-                            <Textarea
-                                label="Response note (optional)"
-                                placeholder="Shown with your decision"
-                                value={note}
-                                onChange={(event) => setNote(event.currentTarget.value)}
-                                maxLength={1000}
-                                autosize
-                                minRows={2}
-                            />
-                            <Group justify="flex-end">
-                                <Button
-                                    variant="light"
-                                    color="red"
-                                    leftSection={<IconX size={16} />}
-                                    loading={sending === "reject"}
-                                    disabled={sending !== null}
-                                    onClick={() => void decide("reject")}
-                                >
-                                    Reject
-                                </Button>
-                                <Button
-                                    color="green"
-                                    leftSection={<IconCheck size={16} />}
-                                    loading={sending === "approve"}
-                                    disabled={sending !== null}
-                                    onClick={() => void decide("approve")}
-                                >
-                                    Approve
-                                </Button>
-                            </Group>
-                        </>
-                    )}
+                            {request.course?.name && (
+                                <Text size="sm" c="dimmed">
+                                    {request.course.name}
+                                </Text>
+                            )}
+                        </div>
+                        <div className="record-summary-status">
+                            <StatusBadge status={request.status} />
+                        </div>
+                    </div>
+                    {/* Two columns, so the dialog fits on the screen: who and when on the
+                        left, the reason and the decision on the right. */}
+                    <div className="removal-body">
+                        <Stack gap={16} miw={0}>
+                            <div>
+                                <Text size="xs" c="dimmed" mb={8}>
+                                    Student
+                                </Text>
+                                <PersonCell
+                                    name={request.student?.fullName ?? "Unavailable student"}
+                                    detail={[
+                                        request.student?.studentId ?? "No student ID",
+                                        request.student?.email,
+                                    ]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                />
+                            </div>
+                            <div>
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    Requested by advisor
+                                </Text>
+                                <Text size="sm" fw={500}>
+                                    {request.advisor?.fullName ?? "Not assigned"}
+                                </Text>
+                                {request.advisor?.email && (
+                                    <Text size="xs" c="dimmed">
+                                        {request.advisor.email}
+                                    </Text>
+                                )}
+                            </div>
+                            <div className="removal-request-dates">
+                                <div>
+                                    <Text size="xs" c="dimmed">
+                                        Submitted
+                                    </Text>
+                                    <Text
+                                        size="xs"
+                                        component="time"
+                                        dateTime={request.submissionDate}
+                                    >
+                                        {formatDateTime(request.submissionDate)}
+                                    </Text>
+                                </div>
+                                {request.status !== "Pending" && (
+                                    <div>
+                                        <Text size="xs" c="dimmed">
+                                            {request.status === "Approved"
+                                                ? "Approved"
+                                                : "Rejected"}
+                                        </Text>
+                                        {request.respondedAt ? (
+                                            <Text
+                                                size="xs"
+                                                component="time"
+                                                dateTime={request.respondedAt}
+                                            >
+                                                {formatDateTime(request.respondedAt)}
+                                            </Text>
+                                        ) : (
+                                            <Text size="xs" c="dimmed">
+                                                Date not recorded
+                                            </Text>
+                                        )}
+                                    </div>
+                                )}
+                            </div>
+                        </Stack>
+
+                        <Stack gap={16} miw={0}>
+                            <div>
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    Reason for removal
+                                </Text>
+                                <Text size="sm" fw={500}>
+                                    {REASON_LABELS[request.reason] ?? request.reason}
+                                </Text>
+                                {(request.explanation || request.otherReason) && (
+                                    <div className="removal-request-note">
+                                        <Text size="xs" c="dimmed" mb={4}>
+                                            Advisor's explanation
+                                        </Text>
+                                        <Text size="sm">
+                                            {request.explanation || request.otherReason}
+                                        </Text>
+                                    </div>
+                                )}
+                            </div>
+                            {request.status !== "Pending" && request.responseNote && (
+                                <div>
+                                    <Text size="xs" c="dimmed" mb={4}>
+                                        Coordinator's response
+                                    </Text>
+                                    <Text size="sm" className="removal-response-note">
+                                        {request.responseNote}
+                                    </Text>
+                                </div>
+                            )}
+                            {request.status === "Pending" && (
+                                <div>
+                                    {decisionError && (
+                                        <Alert color="red" mb={10}>
+                                            {decisionError}
+                                        </Alert>
+                                    )}
+                                    <Textarea
+                                        label="Your decision: response note (optional)"
+                                        placeholder="Shown with your decision"
+                                        value={note}
+                                        onChange={(event) => setNote(event.currentTarget.value)}
+                                        maxLength={1000}
+                                        autosize
+                                        minRows={2}
+                                        maxRows={4}
+                                    />
+                                    <Group justify="flex-end" mt={12}>
+                                        <Button
+                                            variant="light"
+                                            color="red"
+                                            leftSection={<IconX size={16} />}
+                                            loading={sending === "reject"}
+                                            disabled={sending !== null}
+                                            onClick={() => void decide("reject")}
+                                        >
+                                            Reject
+                                        </Button>
+                                        <Button
+                                            color="green"
+                                            leftSection={<IconCheck size={16} />}
+                                            loading={sending === "approve"}
+                                            disabled={sending !== null}
+                                            onClick={() => void decide("approve")}
+                                        >
+                                            Approve
+                                        </Button>
+                                    </Group>
+                                </div>
+                            )}
+                        </Stack>
+                    </div>
                 </Stack>
             )}
         </Modal>
     );
 }
 
-const DEFAULT_FILTERS = { search: "", advisorId: "", status: "", from: "" };
+const DEFAULT_FILTERS = { search: "", advisorId: "", status: "", from: "", to: "" };
 
 // Req 65-68: Coordinators list, search, filter and open removal requests.
 export default function RemovalRequestsPage() {
@@ -227,6 +325,13 @@ export default function RemovalRequestsPage() {
                     type="date"
                     value={filters.from}
                     onChange={(event) => setFilters({ from: event.currentTarget.value })}
+                />
+                <TextInput
+                    label="Submitted through"
+                    type="date"
+                    value={filters.to}
+                    min={filters.from || undefined}
+                    onChange={(event) => setFilters({ to: event.currentTarget.value })}
                 />
             </FilterBar>
 

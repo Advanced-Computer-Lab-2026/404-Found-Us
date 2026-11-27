@@ -29,6 +29,12 @@ export interface PlanCourse {
      */
     regularSemester?: number;
     waitsFor?: string[];
+    /**
+     * Set on a regular course of a plan semester: the term it sits in until the
+     * advisor moves it (Req 103). It can move to any valid term, but it is
+     * never left unassigned.
+     */
+    defaultTermKey?: string;
 }
 
 export interface PlanTermSlot {
@@ -61,6 +67,11 @@ export type Placements = Map<string, string | null>;
 export interface PlannedCourse extends PlanCourse {
     /** Term keys this course could go in, for the advisor's "move to" menu. */
     offeredIn: string[];
+    /**
+     * Term keys where the course is offered and its prerequisites are done
+     * or placed earlier, given the rest of the plan: where it can be dropped.
+     */
+    placeableIn: string[];
     /** A regular course of that semester rather than a failed course to place. */
     fixed: boolean;
 }
@@ -207,13 +218,22 @@ export function proposePlacements(input: PlanningInput): Placements {
             a.courseCode.localeCompare(b.courseCode),
     );
 
-    const placements: Placements = new Map(input.remaining.map((c) => [c.courseCode, null]));
+    // Regular courses start in their own semester's term (Req 103).
+    const placements: Placements = new Map(
+        input.remaining.map((c) => [c.courseCode, c.defaultTermKey ?? null]),
+    );
     const done = new Set(input.satisfied);
 
     for (const term of input.terms) {
         // The term's regular courses take their share of the allowance first.
-        let credits = term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0);
-        const placedHere = term.fixedCourses.map((c) => c.courseCode);
+        const regularHere = input.remaining.filter((c) => c.defaultTermKey === term.key);
+        let credits =
+            term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0) +
+            regularHere.reduce((sum, c) => sum + c.creditHours, 0);
+        const placedHere = [
+            ...term.fixedCourses.map((c) => c.courseCode),
+            ...regularHere.map((c) => c.courseCode),
+        ];
 
         for (const course of ordered) {
             if (placements.get(course.courseCode) !== null) continue;
@@ -349,6 +369,18 @@ export function evaluatePlan(
 
     const offeredIn = (course: PlanCourse) =>
         input.terms.filter((term) => isOffered(course, term)).map((term) => term.key);
+    // Offered there and every prerequisite done or placed in an earlier term.
+    // A regular course's own semester always counts as offered, as before Req 103.
+    const placeableIn = (course: PlanCourse) =>
+        input.terms
+            .filter(
+                (term, index) =>
+                    (isOffered(course, term) || term.key === course.defaultTermKey) &&
+                    course.prerequisites.every((code) =>
+                        availableBefore(code, index, input, placementIndex, fixedIndex),
+                    ),
+            )
+            .map((term) => term.key);
 
     const terms: PlanTermResult[] = input.terms.map((term) => ({
         key: term.key,
@@ -362,6 +394,7 @@ export function evaluatePlan(
         courses: term.fixedCourses.map((course) => ({
             ...course,
             offeredIn: [term.key],
+            placeableIn: [term.key],
             fixed: true,
         })),
     }));
@@ -396,10 +429,18 @@ export function evaluatePlan(
         if (index === undefined) continue;
         const term = input.terms[index]!;
         const result = terms[index]!;
-        result.courses.push({ ...course, offeredIn: offeredIn(course), fixed: false });
+        result.courses.push({
+            ...course,
+            offeredIn: offeredIn(course),
+            placeableIn: placeableIn(course),
+            // A regular course stays marked as one wherever the advisor moves it.
+            fixed: course.defaultTermKey !== undefined,
+        });
         result.totalCredits += course.creditHours;
 
-        if (!isOffered(course, term)) {
+        // A regular course in its own semester's term is part of the standard
+        // plan, so it is only checked against offerings once moved elsewhere.
+        if (!isOffered(course, term) && term.key !== course.defaultTermKey) {
             violations.push({
                 courseCode: course.courseCode,
                 termKey: term.key,
@@ -423,6 +464,17 @@ export function evaluatePlan(
         }
     }
 
+    // Req 103: a regular course moves between terms but is never taken out of the plan.
+    for (const course of input.remaining) {
+        if (course.defaultTermKey !== undefined && !placementIndex.has(course.courseCode)) {
+            violations.push({
+                courseCode: course.courseCode,
+                termKey: null,
+                message: `${course.courseCode} is a regular course and must stay in one of the terms.`,
+            });
+        }
+    }
+
     for (const term of terms) {
         term.courses.sort(
             (a, b) => Number(b.fixed) - Number(a.fixed) || a.courseCode.localeCompare(b.courseCode),
@@ -442,7 +494,8 @@ export function evaluatePlan(
         .map((course) => ({
             ...course,
             offeredIn: offeredIn(course),
-            fixed: false,
+            placeableIn: placeableIn(course),
+            fixed: course.defaultTermKey !== undefined,
             reason: unassignedReason(course, input, placementIndex, fixedIndex, termCredits),
         }))
         .sort((a, b) => a.courseCode.localeCompare(b.courseCode));
@@ -453,8 +506,10 @@ export function evaluatePlan(
         academicYears[term.academicYear]![term.season] = term.courses;
     }
 
-    // The summary is about the failed courses; regular courses are always there.
+    // The summary is about the courses to place; regular courses are always in
+    // the plan (even when moved), so they are left out as before.
     const assigned = terms.flatMap((term) => term.courses).filter((course) => !course.fixed);
+    const toPlace = input.remaining.filter((course) => course.defaultTermKey === undefined);
     return {
         terms,
         academicYears,
@@ -462,13 +517,66 @@ export function evaluatePlan(
         violations,
         complete: unassigned.length === 0 && violations.length === 0,
         summary: {
-            remainingCourses: input.remaining.length,
-            remainingCredits: input.remaining.reduce((sum, c) => sum + c.creditHours, 0),
+            remainingCourses: toPlace.length,
+            remainingCredits: toPlace.reduce((sum, c) => sum + c.creditHours, 0),
             assignedCourses: assigned.length,
             assignedCredits: assigned.reduce((sum, c) => sum + c.creditHours, 0),
         },
         ux_warnings: [...extraWarnings, ...uxWarnings(input, terms, unassigned, placementIndex)],
     };
+}
+
+/**
+ * Req 108 with movable regular courses: whether a course could still go in some
+ * term if regular courses moved out of the way. A term counts when it offers the
+ * course, its prerequisites can come first, and its load fits once regular
+ * courses that have another valid term (offered there, prerequisites first,
+ * room left) are moved there. One pass per term, not every arrangement.
+ */
+export function fitsAfterMovingRegular(input: PlanningInput, course: PlanCourse): boolean {
+    const placements = proposePlacements(input);
+    const termIndex = new Map(input.terms.map((term, index) => [term.key, index]));
+    const placementIndex = new Map<string, number>();
+    for (const [code, key] of placements) {
+        const index = key === null ? undefined : termIndex.get(key);
+        if (index !== undefined && code !== course.courseCode) placementIndex.set(code, index);
+    }
+    const fixedIndex = fixedIndexes(input);
+    const prerequisitesBefore = (item: PlanCourse, index: number) =>
+        item.prerequisites.every((code) =>
+            availableBefore(code, index, input, placementIndex, fixedIndex),
+        );
+    const load = input.terms.map(
+        (term, index) =>
+            term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0) +
+            input.remaining
+                .filter((c) => placementIndex.get(c.courseCode) === index)
+                .reduce((sum, c) => sum + c.creditHours, 0),
+    );
+
+    return input.terms.some((term, index) => {
+        if (!isOffered(course, term) || !prerequisitesBefore(course, index)) return false;
+        let room = term.creditLimit - load[index]!;
+        if (room >= course.creditHours) return true;
+
+        const otherLoad = [...load];
+        for (const regular of input.remaining) {
+            if (regular.defaultTermKey === undefined) continue;
+            if (placementIndex.get(regular.courseCode) !== index) continue;
+            const destination = input.terms.findIndex(
+                (other, otherIndex) =>
+                    otherIndex !== index &&
+                    (isOffered(regular, other) || other.key === regular.defaultTermKey) &&
+                    prerequisitesBefore(regular, otherIndex) &&
+                    otherLoad[otherIndex]! + regular.creditHours <= other.creditLimit,
+            );
+            if (destination < 0) continue;
+            otherLoad[destination]! += regular.creditHours;
+            room += regular.creditHours;
+            if (room >= course.creditHours) return true;
+        }
+        return false;
+    });
 }
 
 /** Short notices the UI shows as toasts. Rule breaks are reported as violations instead. */

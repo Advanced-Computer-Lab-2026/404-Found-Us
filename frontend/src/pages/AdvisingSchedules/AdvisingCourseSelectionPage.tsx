@@ -795,8 +795,11 @@ export function AdvisingCourseSelectionPage({
                             </Table.Thead>
                             <Table.Tbody>
                                 {filteredAdditionalCourses.map((course) => {
+                                    // Once the request is activated (paid or deferred), its courses are
+                                    // addable within the raised allowance, so show Add instead of the badge.
                                     const requested =
                                         !course.isAdded &&
+                                        !draftExtraHoursRequest?.activated &&
                                         draftExtraHoursRequest?.courses.some(
                                             (c) => c.id === course._id,
                                         );
@@ -946,7 +949,11 @@ export function AdvisingCourseSelectionPage({
                                 ? []
                                 : extraHoursOptions?.courses.map((c) => c._id)
                         }
-                        requestedCourseIds={draftExtraHoursRequest?.courses.map((c) => c.id)}
+                        requestedCourseIds={
+                            draftExtraHoursRequest?.activated
+                                ? undefined
+                                : draftExtraHoursRequest?.courses.map((c) => c.id)
+                        }
                         extraHoursRequestStatus={draftExtraHoursRequest?.status}
                         onRequestExtraHours={(courseId) => navigate(extraHoursPath(courseId))}
                     />
@@ -1053,6 +1060,16 @@ export function AdvisingCourseSelectionPage({
                 <Text fz="xs" c="orange.9" mt={6}>
                     Probation · Allowance reduced by 25% and rounded up. No increases permitted.
                 </Text>
+            )}
+            {limit !== null && (
+                <Group gap="lg" mt={6}>
+                    <Text fz="xs" c="dimmed">
+                        Remaining: {Math.max(0, limit - selectedHours)} credit hours
+                    </Text>
+                    <Text fz="xs" c="dimmed">
+                        Active extra hours: {data?.creditSummary.approvedExtraHours ?? 0}
+                    </Text>
+                </Group>
             )}
             {data?.creditAllowanceError && (
                 <Text fz="xs" c="red.8" mt={6} role="alert">

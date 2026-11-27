@@ -14,7 +14,9 @@ import { showError, showSuccess } from "../utils/feedback.ts";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 
-const DEFAULT_FILTERS = { search: "", term: "", published: "" };
+// `slots=none` lists only offerings with no lecture, tutorial or lab yet (the Admin
+// home's "Add slots" links here with it).
+const DEFAULT_FILTERS = { search: "", term: "", published: "", slots: "" };
 
 export default function CourseOfferingsPage() {
     const navigate = useNavigate();
@@ -65,6 +67,7 @@ export default function CourseOfferingsPage() {
         (offering) =>
             (!filters.term || offering.term === filters.term) &&
             (!filters.published || String(isPublishedNow(offering)) === filters.published) &&
+            (filters.slots !== "none" || offering.slots.length === 0) &&
             (!search ||
                 [offering.course?.courseCode, offering.course?.courseName].some((value) =>
                     value?.toLowerCase().includes(search),
@@ -107,6 +110,14 @@ export default function CourseOfferingsPage() {
                     clearable
                     value={filters.published || null}
                     onChange={(published) => setFilters({ published })}
+                />
+                <Select
+                    label="Slots"
+                    placeholder="Any number of slots"
+                    data={[{ value: "none", label: "Without slots" }]}
+                    clearable
+                    value={filters.slots || null}
+                    onChange={(slots) => setFilters({ slots })}
                 />
                 <Select
                     label="Academic term"

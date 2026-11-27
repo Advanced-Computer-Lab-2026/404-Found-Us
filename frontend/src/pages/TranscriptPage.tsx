@@ -1,30 +1,35 @@
-import { useEffect, useState, type ReactNode } from "react";
-import { useParams } from "react-router";
-import { Alert, Badge, Box, Button, Flex, Paper, Select, Stack, Table, Text } from "@mantine/core";
-import { IconAlertCircle, IconDownload } from "@tabler/icons-react";
+import { useEffect, useState } from "react";
+import {
+    ActionIcon,
+    Alert,
+    Badge,
+    Box,
+    Flex,
+    SegmentedControl,
+    Select,
+    Stack,
+    Table,
+    Text,
+    Tooltip,
+} from "@mantine/core";
+import { IconAlertCircle, IconCalendar, IconDownload } from "@tabler/icons-react";
 
-import { AppHeader } from "../components/AppHeader.tsx";
-import { useAuth } from "../context/AuthContext.tsx";
 import {
     downloadAdvisingStudentTranscriptPdf,
     getAdvisingStudentTranscript,
-    type AdvisingStudentTranscript,
     type TranscriptTerm,
 } from "../api/advisors.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
 import { statusColor } from "../utils/status.ts";
-import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
 
-// Req 55: transcript for one attended academic year
-export function TranscriptPage() {
-    const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
-    const { user } = useAuth();
-
-    const resolvedStudentId =
-        routeStudentId ?? (user?.role === "Advising Student" ? user.studentId : undefined);
-
-    // Student summary and attended years (first request)
-    const [summary, setSummary] = useState<AdvisingStudentTranscript | null>(null);
+/**
+ * Req 55 and 56: the Transcript tab of the Academic record page. One attended
+ * academic year at a time, its parts (Winter, Spring, makeups...) one at a time,
+ * and the displayed year as a PDF. The student summary is the page's, above the tabs.
+ */
+export function TranscriptContent({ studentId }: { studentId: string }) {
+    // The attended years (first request)
+    const [years, setYears] = useState<string[] | null>(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
@@ -43,13 +48,6 @@ export function TranscriptPage() {
     const [downloadError, setDownloadError] = useState<string | null>(null);
 
     useEffect(() => {
-        if (!resolvedStudentId) {
-            setLoading(false);
-            setError("No student selected.");
-            return;
-        }
-
-        const id = resolvedStudentId;
         let cancelled = false;
 
         async function loadYears() {
@@ -57,10 +55,10 @@ export function TranscriptPage() {
                 setLoading(true);
                 setError(null);
 
-                const data = await getAdvisingStudentTranscript(id);
+                const data = await getAdvisingStudentTranscript(studentId);
 
                 if (!cancelled) {
-                    setSummary(data);
+                    setYears(data.academicYears);
                     setSelectedYear(data.academicYears[0] ?? null);
                 }
             } catch (err) {
@@ -79,15 +77,12 @@ export function TranscriptPage() {
         return () => {
             cancelled = true;
         };
-    }, [resolvedStudentId]);
+    }, [studentId]);
 
     useEffect(() => {
-        if (!resolvedStudentId || !selectedYear) {
-            setTerms([]);
-            return;
-        }
+        // No year only when there are no attended years, and then there are no terms.
+        if (!selectedYear) return;
 
-        const id = resolvedStudentId;
         const year = selectedYear;
         let cancelled = false;
 
@@ -96,7 +91,7 @@ export function TranscriptPage() {
                 setYearLoading(true);
                 setYearError(null);
 
-                const data = await getAdvisingStudentTranscript(id, year);
+                const data = await getAdvisingStudentTranscript(studentId, year);
 
                 if (!cancelled) {
                     setTerms(data.terms);
@@ -120,10 +115,10 @@ export function TranscriptPage() {
         return () => {
             cancelled = true;
         };
-    }, [resolvedStudentId, selectedYear]);
+    }, [studentId, selectedYear]);
 
     async function handleDownload() {
-        if (!resolvedStudentId || !selectedYear) {
+        if (!selectedYear) {
             return;
         }
 
@@ -131,7 +126,7 @@ export function TranscriptPage() {
             setDownloading(true);
             setDownloadError(null);
 
-            await downloadAdvisingStudentTranscriptPdf(resolvedStudentId, selectedYear);
+            await downloadAdvisingStudentTranscriptPdf(studentId, selectedYear);
         } catch (err) {
             setDownloadError(
                 err instanceof Error ? err.message : "Failed to download the transcript.",
@@ -141,173 +136,107 @@ export function TranscriptPage() {
         }
     }
 
+    if (loading) return <LoadingState />;
+
+    if (error) {
+        return (
+            <Alert icon={<IconAlertCircle size={18} />} color="red" title="Unable to load transcript">
+                {error}
+            </Alert>
+        );
+    }
+
+    if (!years || years.length === 0) {
+        return (
+            <Text fz="sm" c="dimmed" py={20}>
+                No attended academic years found.
+            </Text>
+        );
+    }
+
     return (
-        <Stack gap={24}>
-            <AppHeader
-                title="Transcript"
-                subtitle="Results for an attended academic year, including makeup exams"
-            />
+        <Stack gap={20}>
+            {/* One row: which year, then its parts (Winter, Spring, makeups); its PDF at the end. */}
+            <Flex justify="space-between" align="center" gap={12} wrap="wrap">
+                <Flex align="center" gap={12} wrap="wrap">
+                    <Select
+                        aria-label="Academic year"
+                        data={years}
+                        value={selectedYear}
+                        onChange={(year) => {
+                            setSelectedYear(year);
+                            setSelectedSeason(null);
+                            setDownloadError(null);
+                        }}
+                        allowDeselect={false}
+                        leftSection={<IconCalendar size={16} />}
+                        w={160}
+                        radius="md"
+                    />
+                    {!yearLoading && !yearError && activeTerm && terms.length > 0 && (
+                        <SegmentedControl
+                            aria-label="Part of the year"
+                            data={terms.map((term) => term.season)}
+                            value={activeTerm.season}
+                            onChange={(season) =>
+                                setSelectedSeason(season as TranscriptTerm["season"])
+                            }
+                            color="brand"
+                            radius="md"
+                        />
+                    )}
+                </Flex>
+                <Tooltip label="Download PDF">
+                    <ActionIcon
+                        aria-label={`Download the ${selectedYear ?? ""} transcript as a PDF`}
+                        size={42}
+                        radius="md"
+                        variant="light"
+                        color="brand"
+                        onClick={() => void handleDownload()}
+                        loading={downloading}
+                        disabled={!selectedYear || yearLoading || Boolean(yearError)}
+                    >
+                        <IconDownload size={22} />
+                    </ActionIcon>
+                </Tooltip>
+            </Flex>
 
-            {loading && (
-                <LoadingState />
-            )}
-
-            {error && !loading && (
+            {downloadError && (
                 <Alert
                     icon={<IconAlertCircle size={18} />}
                     color="red"
-                    title="Unable to load transcript"
+                    title="Unable to download transcript"
                 >
-                    {error}
+                    {downloadError}
                 </Alert>
             )}
 
-            {!loading && !error && summary && (
-                <>
-                    <SummaryCard summary={summary}>
-                        {summary.academicYears.length === 0 ? (
-                            <Text fz="sm" c="dimmed" ml="auto">
-                                No attended academic years found.
-                            </Text>
-                        ) : (
-                            <Flex ml="auto" align="flex-end" gap={10}>
-                                <Select
-                                    label="Academic year"
-                                    data={summary.academicYears}
-                                    value={selectedYear}
-                                    onChange={(year) => {
-                                        setSelectedYear(year);
-                                        setSelectedSeason(null);
-                                        setDownloadError(null);
-                                    }}
-                                    allowDeselect={false}
-                                    w={170}
-                                    radius="md"
-                                />
-                                <Button
-                                    color="brand"
-                                    radius="md"
-                                    leftSection={<IconDownload size={18} />}
-                                    onClick={() => void handleDownload()}
-                                    loading={downloading}
-                                    disabled={!selectedYear || yearLoading || Boolean(yearError)}
-                                >
-                                    Download PDF
-                                </Button>
-                            </Flex>
-                        )}
-                    </SummaryCard>
+            {yearLoading && <LoadingState />}
 
-                    {downloadError && (
-                        <Alert
-                            icon={<IconAlertCircle size={18} />}
-                            color="red"
-                            title="Unable to download transcript"
-                        >
-                            {downloadError}
-                        </Alert>
-                    )}
-
-                    {yearLoading && (
-                        <LoadingState />
-                    )}
-
-                    {yearError && !yearLoading && (
-                        <Alert
-                            icon={<IconAlertCircle size={18} />}
-                            color="red"
-                            title="Unable to load the selected year"
-                        >
-                            {yearError}
-                        </Alert>
-                    )}
-
-                    {!yearLoading && !yearError && selectedYear && terms.length === 0 && (
-                        <Text fz="sm" c="dimmed">
-                            No transcript records found for {selectedYear}.
-                        </Text>
-                    )}
-
-                    {!yearLoading && !yearError && activeTerm && (
-                        <>
-                            {/* 6c: the year's parts side by side; one shown at a time */}
-                            <Flex gap={8} wrap="wrap">
-                                {terms.map((term) => {
-                                    const active = term.season === activeTerm.season;
-                                    return (
-                                        <Button
-                                            key={term.season}
-                                            radius="xl"
-                                            variant={active ? "filled" : "white"}
-                                            color={active ? "brand" : "gray"}
-                                            onClick={() => setSelectedSeason(term.season)}
-                                            aria-pressed={active}
-                                        >
-                                            {term.season} · {term.courses.length}
-                                        </Button>
-                                    );
-                                })}
-                            </Flex>
-
-                            <TermCourses term={activeTerm} />
-                        </>
-                    )}
-                </>
+            {yearError && !yearLoading && (
+                <Alert
+                    icon={<IconAlertCircle size={18} />}
+                    color="red"
+                    title="Unable to load the selected year"
+                >
+                    {yearError}
+                </Alert>
             )}
+
+            {!yearLoading && !yearError && selectedYear && terms.length === 0 && (
+                <Text fz="sm" c="dimmed">
+                    No transcript records found for {selectedYear}.
+                </Text>
+            )}
+
+            {!yearLoading && !yearError && activeTerm && <TermCourses term={activeTerm} />}
         </Stack>
-    );
-}
-
-function SummaryCard({
-    summary,
-    children,
-}: {
-    summary: AdvisingStudentTranscript;
-    children: ReactNode;
-}) {
-    return (
-        <Paper p="16px 22px">
-            <Flex align="center" gap={24} wrap="wrap">
-                <Box miw={200}>
-                    <Text fw={600} fz="lg">
-                        {summary.fullName}
-                    </Text>
-                    <Text fz="xs" c="dimmed">
-                        {summary.studentId} · {summary.major}
-                    </Text>
-                </Box>
-
-                <SummaryField label="Assigned advisor">
-                    {summary.assignedAdvisor?.fullName ?? "Unassigned"}
-                </SummaryField>
-                <SummaryField label="GPA">{formatGpa(summary.gpa)}</SummaryField>
-                <SummaryField label="Completed hours">
-                    {formatOptionalNumber(summary.completedHours)}
-                </SummaryField>
-                <SummaryField label="Current semester">Sem {summary.currentSemester}</SummaryField>
-
-                {children}
-            </Flex>
-        </Paper>
-    );
-}
-
-function SummaryField({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz="xs" c="dimmed">
-                {label}
-            </Text>
-            <Text fz="sm" fw={700}>
-                {children}
-            </Text>
-        </Box>
     );
 }
 
 function TermCourses({ term }: { term: TranscriptTerm }) {
     const hours = term.courses.reduce((total, course) => total + course.creditHours, 0);
-    const failed = term.courses.filter((course) => course.status === "failed").length;
 
     return (
         <Box>
@@ -317,7 +246,7 @@ function TermCourses({ term }: { term: TranscriptTerm }) {
                 </Text>
                 <Text fz="xs" c="dimmed">
                     {term.courses.length} {term.courses.length === 1 ? "course" : "courses"} ·{" "}
-                    {hours} credit hrs{failed > 0 ? ` · ${failed} failed` : ""}
+                    {hours} credit hrs
                 </Text>
             </Flex>
 

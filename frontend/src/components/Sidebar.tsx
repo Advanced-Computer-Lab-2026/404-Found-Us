@@ -22,6 +22,13 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconHome,
+    IconUserCog,
+    IconCalendarTime,
+    IconAddressBook,
+    IconBooks,
+    IconClockPlus,
+    IconReceipt,
+    IconBuildingBank,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -43,8 +50,7 @@ type NavEntry = NavItem | NavGroup;
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     //{ label: "Requests", icon: IconArrowsLeftRight },
-    //{ label: "Academic record", icon: IconCertificate },
-    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+    //{ label: "Academic history", icon: IconCertificate },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -52,51 +58,49 @@ const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
 ];
 
-// Req 55: only Advising Students have a transcript page
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
-    // Req 54: only Advising Students view their academic history
+    // Req 54-56: only Advising Students have an academic record (courses and transcript)
     { label: "Academic history", to: "/academic-history", icon: IconBook },
-    { label: "Transcript", to: "/transcript", icon: IconCertificate },
+        { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
-const ADMIN_MENU_ITEMS: NavItem[] = [
+// Grouped like the Coordinator's menu: Home first, then each area of work. Every item
+// and group has its own icon, so a page can be found by its icon alone.
+const ADMIN_MENU_ITEMS: NavEntry[] = [
     { label: "Home", to: "/home", icon: IconHome },
-    { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
     {
-        label: "Term management",
-        to: "/academicterm",
-        icon: IconCalendar,
-    },
-
-    {
-        label: "Course catalogue",
-        to: "/courses",
-        icon: IconBook,
-    },
-    { label: "Student directory", to: "/students", icon: IconList },
-    {
-        label: "User management",
-        to: "/user-management",
+        label: "Users & students",
         icon: IconUsers,
+        items: [
+            { label: "User management", to: "/user-management", icon: IconUserCog },
+            { label: "Student directory", to: "/students", icon: IconAddressBook },
+        ],
     },
     {
-        label: "Course offerings",
-        to: "/course-offerings",
-        icon: IconBook,
+        label: "Academic setup",
+        // Not the graduation cap: that is the app's logo.
+        icon: IconBuildingBank,
+        items: [
+            { label: "Term management", to: "/academicterm", icon: IconCalendarTime },
+            { label: "Course catalogue", to: "/courses", icon: IconBook },
+            { label: "Course offerings", to: "/course-offerings", icon: IconBooks },
+        ],
     },
     {
-        label: "Schedules",
-        to: "/schedule",
-        icon: IconCalendar,
+        label: "Requests & records",
+        icon: IconFolder,
+        items: [
+            { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconClockPlus },
+            { label: "Financial records", to: "/financial-records", icon: IconReceipt },
+            { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+        ],
     },
-
-    { label: "Financial records", to: "/financial-records", icon: IconWallet },
-    { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -111,7 +115,6 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     // Req 108-109: the advisor's exit-exam requests and their decisions
     { label: "Exit-exam requests", to: "/exit-exam-requests", icon: IconList },
     //{ label: "Advising requests", icon: IconArrowsLeftRight },
-    { label: "Swap requests", to: "/swap-requests", icon: IconArrowsLeftRight },
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },

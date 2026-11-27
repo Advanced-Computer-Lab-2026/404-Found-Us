@@ -6,16 +6,16 @@ import {
     Badge,
     Box,
     Button,
-    CloseButton,
     Flex,
     Group,
     Paper,
     ScrollArea,
     Stack,
-    Select,
     TagsInput,
     Text,
     Textarea,
+    TextInput,
+    Tooltip,
     UnstyledButton,
 } from "@mantine/core";
 
@@ -24,9 +24,11 @@ import {
     IconDeviceFloppy,
     IconInfoCircle,
     IconLock,
-    IconPlus,
-        IconArrowDown,
+    IconArrowDown,
     IconArrowUp,
+    IconPlus,
+    IconX,
+    IconListNumbers,
 } from "@tabler/icons-react";
 
 import { getAdvisingStudentPreferences, type SchedulingPreferences } from "../api/advisors.ts";
@@ -129,12 +131,7 @@ export function CreatePreference({ studentId }: { studentId: string }) {
     }
 
     return (
-        <Paper
-            bg="white"
-            p="lg"
-            withBorder
-            style={{ borderColor: "var(--mantine-color-gray-1)" }}
-        >
+        <Paper bg="white" p="lg" withBorder style={{ borderColor: "var(--mantine-color-gray-1)" }}>
             <Flex justify="space-between" align="flex-start" gap={12}>
                 <div>
                     <Text fz="lg" fw={600}>
@@ -156,9 +153,7 @@ export function CreatePreference({ studentId }: { studentId: string }) {
             </Flex>
 
             <Stack gap={10} mt={18}>
-                {loading && (
-                    <LoadingState variant="list" rows={3} />
-                )}
+                {loading && <LoadingState variant="list" rows={3} />}
 
                 {error && !loading && (
                     <Alert
@@ -247,6 +242,9 @@ export function CreatePreference({ studentId }: { studentId: string }) {
 
 const CATEGORIES = Object.keys(PREFERENCE_LABELS) as PreferenceCategory[];
 
+// Kept short in the form, like slot-change notes; the API allows 500, so older notes still save.
+const NOTE_LIMIT = 150;
+
 const EMPTY_PREFERENCES: SchedulingPreferencesInput = {
     preferredDays: [],
     avoidedDays: [],
@@ -260,6 +258,11 @@ const EMPTY_PREFERENCES: SchedulingPreferencesInput = {
 
 // Filled-in categories in rank order: the saved order first, then any
 // newly filled category at the bottom.
+/** What a preference holds, for its Priority row: "08:15–11:30, 13:45–15:15" or "Saturday, Monday". */
+function chosenSummary(form: SchedulingPreferencesInput, category: PreferenceCategory): string {
+    return form[category].map((item) => item.replace("-", "–")).join(", ");
+}
+
 function rankedCategories(form: SchedulingPreferencesInput): PreferenceCategory[] {
     const filled = (category: PreferenceCategory) => form[category].length > 0;
 
@@ -269,6 +272,22 @@ function rankedCategories(form: SchedulingPreferencesInput): PreferenceCategory[
             (category) => filled(category) && !form.priorityOrder.includes(category),
         ),
     ];
+}
+
+/**
+ * Whether the form says the same as the saved preferences. Days and groups are
+ * sets, so their order does not count; the priority order does.
+ */
+function sameForm(a: SchedulingPreferencesInput, b: SchedulingPreferencesInput): boolean {
+    const normal = (form: SchedulingPreferencesInput) => ({
+        ...form,
+        preferredDays: [...form.preferredDays].sort(),
+        avoidedDays: [...form.avoidedDays].sort(),
+        desiredDaysOff: [...form.desiredDaysOff].sort(),
+        preferredGroups: [...form.preferredGroups].sort(),
+        notes: form.notes ?? "",
+    });
+    return JSON.stringify(normal(a)) === JSON.stringify(normal(b));
 }
 
 function formValues(
@@ -284,35 +303,6 @@ function formValues(
         priorityOrder: preferences.priorityOrder,
         notes: preferences.notes,
     };
-}
-
-/*
- * Avoided days or times the released schedule still uses (Req 57).
- * Information only: those sessions cannot be avoided or replaced.
- */
-export function UnmetPreferencesAlert({ items }: { items: UnmetPreference[] }) {
-    if (items.length === 0) return null;
-
-    return (
-        <Alert
-            variant="light"
-            color="orange"
-            icon={<IconAlertCircle size={18} />}
-            title="Some of your preferences could not be met"
-        >
-            <Stack gap={4}>
-                {items.map((item) => (
-                    <Text key={`${item.preference}-${item.value}`} fz="xs">
-                        <Text component="span" fz="xs" fw={600}>
-                            {PREFERENCE_LABELS[item.preference]}
-                        </Text>
-                        {" · "}
-                        {item.message}
-                    </Text>
-                ))}
-            </Stack>
-        </Alert>
-    );
 }
 
 /*
@@ -348,11 +338,7 @@ export function PreferenceConflictsAlert({ items }: { items: UnmetPreference[] }
  * The advising student's own preferences form (Req 57). Shown on
  * "My schedule"; read-only after the advising deadline.
  */
-export function MyPreferencesForm({
-    onUnmetChange,
-}: {
-    onUnmetChange?: (items: UnmetPreference[]) => void;
-}) {
+export function MyPreferencesForm() {
     const [data, setData] = useState<MyPreferences | null>(null);
     const [form, setForm] = useState<SchedulingPreferencesInput>(EMPTY_PREFERENCES);
     const [loading, setLoading] = useState(true);
@@ -361,7 +347,7 @@ export function MyPreferencesForm({
     const [saving, setSaving] = useState(false);
     const [saveError, setSaveError] = useState<ApiError | null>(null);
     const [saved, setSaved] = useState(false);
-    const [dirty, setDirty] = useState(false);
+    const [dragFrom, setDragFrom] = useState<number | null>(null);
 
     useEffect(() => {
         let cancelled = false;
@@ -370,7 +356,6 @@ export function MyPreferencesForm({
             .then((result) => {
                 if (cancelled) return;
                 setData(result);
-                onUnmetChange?.(result.unmetPreferences);
                 if (result.preferences) {
                     setForm(formValues(result.preferences));
                 }
@@ -387,7 +372,7 @@ export function MyPreferencesForm({
         return () => {
             cancelled = true;
         };
-    }, [onUnmetChange]);
+    }, []);
 
     function update<K extends keyof SchedulingPreferencesInput>(
         key: K,
@@ -395,7 +380,6 @@ export function MyPreferencesForm({
     ) {
         setForm((current) => ({ ...current, [key]: value }));
         setSaved(false);
-        setDirty(true);
     }
 
     // A day is preferred, avoided or a day off, never two at once.
@@ -404,19 +388,42 @@ export function MyPreferencesForm({
     ) {
         setForm((current) => ({ ...current, ...next }));
         setSaved(false);
-        setDirty(true);
     }
 
-    function move(category: PreferenceCategory, offset: -1 | 1) {
+    // Drag-and-drop in Priority: the dragged preference takes the dropped-on place.
+    function reorder(from: number, to: number) {
         const order = rankedCategories(form);
-        const index = order.indexOf(category);
-        const target = index + offset;
-        const other = order[target];
-        if (other === undefined) return;
-
-        order[target] = category;
-        order[index] = other;
+        const [moved] = order.splice(from, 1);
+        if (moved === undefined) return;
+        order.splice(to, 0, moved);
         update("priorityOrder", order);
+    }
+
+    // The cross on a Priority row clears that preference, so it leaves the ranking too.
+    function remove(category: PreferenceCategory) {
+        setForm((current) => ({
+            ...current,
+            [category]: [],
+            priorityOrder: current.priorityOrder.filter((item) => item !== category),
+        }));
+        setSaved(false);
+    }
+
+    /** Saves and reloads; throws when saving fails (the leave dialog shows why). */
+    async function savePreferences() {
+        await saveMyPreferences({
+            ...form,
+            priorityOrder: rankedCategories(form),
+        });
+
+        // Reload so the form shows exactly what was saved
+        const result = await getMyPreferences();
+        setData(result);
+        if (result.preferences) {
+            setForm(formValues(result.preferences));
+        }
+        setSaved(true);
+        showSuccess("Preferences saved", "Your advisor can see them.");
     }
 
     async function handleSave() {
@@ -425,21 +432,7 @@ export function MyPreferencesForm({
         setSaved(false);
 
         try {
-            await saveMyPreferences({
-                ...form,
-                priorityOrder: rankedCategories(form),
-            });
-
-            // Reload so the warnings match the saved preferences
-            const result = await getMyPreferences();
-            setData(result);
-            onUnmetChange?.(result.unmetPreferences);
-            if (result.preferences) {
-                setForm(formValues(result.preferences));
-            }
-            setSaved(true);
-            showSuccess("Preferences saved", "Your advisor can see them.");
-            setDirty(false);
+            await savePreferences();
         } catch (err) {
             setSaveError(
                 err instanceof ApiError ? err : new ApiError(0, "Failed to save preferences."),
@@ -449,7 +442,7 @@ export function MyPreferencesForm({
         }
     }
 
-        if (loading) {
+    if (loading) {
         return <LoadingState variant="list" rows={3} />;
     }
 
@@ -466,6 +459,11 @@ export function MyPreferencesForm({
     }
 
     const closed = !data.isOpen;
+    // Changed only if it differs from what is saved, so undoing an edit clears it.
+    const dirty = !sameForm(
+        form,
+        data.preferences ? formValues(data.preferences) : EMPTY_PREFERENCES,
+    );
     const ranking = rankedCategories(form);
     const firstTime = !data.preferences;
 
@@ -481,7 +479,7 @@ export function MyPreferencesForm({
         return (
             <Paper px={22} py={16}>
                 <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
-                    <Text fz={17} fw={600}>
+                    <Text fz={19} fw={600}>
                         Scheduling preferences
                     </Text>
                     <Badge variant="light" color="gray" size="lg">
@@ -496,7 +494,7 @@ export function MyPreferencesForm({
                 >
                     <IconLock size={24} color="var(--mantine-color-gray-6)" />
                     <Text fw={600}>The deadline has passed</Text>
-                    <Text fz="sm" c="dimmed" ta="center">
+                    <Text fz="md" c="dimmed" ta="center">
                         {data.advisingDeadline
                             ? `Scheduling preferences closed on ${formatDateTime(data.advisingDeadline)}. `
                             : ""}
@@ -509,151 +507,230 @@ export function MyPreferencesForm({
 
     return (
         <Paper px={22} py={16}>
-            <UnsavedChangesGuard when={dirty} what="preferences" />
+            <UnsavedChangesGuard
+                when={dirty}
+                what="preferences"
+                onSave={savePreferences}
+                saveHint="Your advisor only sees preferences once they are saved."
+            />
 
             <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
                 <div>
-                    <Text fz={17} fw={600}>
+                    <Text fz={19} fw={600}>
                         Scheduling preferences
                     </Text>
-                    <Text fz="xs" c="dimmed" mt={2}>
-                        {data.term.name}
-                        {data.preferences
-                            ? ` · Last updated ${formatDateTime(data.preferences.updatedAt)}`
-                            : " · Not sent yet"}
-                    </Text>
+                    {/* Only once sent: when they were last updated. */}
+                    {data.preferences && (
+                        <Text fz="sm" c="dimmed" mt={2}>
+                            Last updated {formatDateTime(data.preferences.updatedAt)}
+                        </Text>
+                    )}
                 </div>
-                <Badge variant="light" color="green" size="lg">
-                    {deadlineLabel}
-                </Badge>
             </Flex>
 
             <PrefRow title="Days" hint="One option per day. Leave empty if you don't mind.">
                 <DayGrid form={form} disabled={false} onChange={setDays} />
             </PrefRow>
 
-            <PrefRow title="Time ranges" hint="Times of day you'd like or want to avoid.">
-    <Flex gap={28} wrap="wrap" align="flex-start">
-        <Box style={{ flex: "1 1 380px" }}>
-            <TimeRangeRow
-                label="Prefer"
-                tone="prefer"
-                value={form.preferredTimeRanges}
-                otherValue={form.avoidedTimeRanges}
-                onChange={(value) => update("preferredTimeRanges", value)}
-            />
-        </Box>
-        <Box style={{ flex: "1 1 380px" }}>
-            <TimeRangeRow
-                label="Avoid"
-                tone="avoid"
-                value={form.avoidedTimeRanges}
-                otherValue={form.preferredTimeRanges}
-                onChange={(value) => update("avoidedTimeRanges", value)}
-            />
-        </Box>
-    </Flex>
-</PrefRow>
-<Flex
-    direction={{ base: "column", md: "row" }}
-    gap={28}
-    py={14}
-    style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
->
-    <Box style={{ flex: 1, minWidth: 0 }}>
-        <Text fz="sm" fw={600}>
-            Priority
-        </Text>
-        <Text fz="xs" c="dimmed" mt={2} mb={10}>
-            Most important first.
-        </Text>
+            {/* Time ranges on the left, Groups and Note beside them (stacked on small screens). */}
+            <Flex
+                direction={{ base: "column", md: "row" }}
+                gap={{ base: 0, md: 32 }}
+                py={14}
+                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+            >
+                <Box style={{ flex: "1.3 1 0", minWidth: 0 }}>
+                    <Text fz="md" fw={600}>
+                        Time ranges
+                    </Text>
+                    <Text fz="sm" c="dimmed" mt={2} mb={10}>
+                        Times you&apos;d like your classes in, or want to avoid. Leave empty if you
+                        don&apos;t mind.
+                    </Text>
+                    {/* One row each, stacked tightly so the labels and fields line up. */}
+                    <Stack gap={4}>
+                        <TimeRangeRow
+                            label="Prefer"
+                            tone="prefer"
+                            value={form.preferredTimeRanges}
+                            otherValue={form.avoidedTimeRanges}
+                            onChange={(value) => update("preferredTimeRanges", value)}
+                        />
+                        <TimeRangeRow
+                            label="Avoid"
+                            tone="avoid"
+                            value={form.avoidedTimeRanges}
+                            otherValue={form.preferredTimeRanges}
+                            onChange={(value) => update("avoidedTimeRanges", value)}
+                        />
+                    </Stack>
+                </Box>
 
-        {ranking.length === 0 ? (
-            <Text fz="xs" c="dimmed">
-                Fill in a preference to rank it.
-            </Text>
-        ) : (
-            <Stack gap={0}>
-                {ranking.map((category, index) => (
-                    <Flex
-                        key={category}
-                        align="center"
-                        gap={10}
-                        py={6}
-                        style={{
-                            borderTop: index > 0 ? "1px solid var(--mantine-color-gray-2)" : undefined,
-                        }}
-                    >
-                        <Text fz="xs" fw={700} c="brand" w={16}>
-                            {index + 1}
+                <Stack gap={16} mt={{ base: 18, md: 0 }} style={{ flex: "1 1 0", minWidth: 0 }}>
+                    <Box>
+                        <Text fz="md" fw={600} mb={10}>
+                            Groups
                         </Text>
-                        <Text fz="sm" style={{ flex: 1 }}>
-                            {PREFERENCE_LABELS[category]}
-                        </Text>
-                        <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            color="gray"
-                            aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
-                            disabled={index === 0}
-                            onClick={() => move(category, -1)}
-                        >
-                            <IconArrowUp size={14} />
-                        </ActionIcon>
-                        <ActionIcon
-                            size="sm"
-                            variant="subtle"
-                            color="gray"
-                            aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
-                            disabled={index === ranking.length - 1}
-                            onClick={() => move(category, 1)}
-                        >
-                            <IconArrowDown size={14} />
-                        </ActionIcon>
-                    </Flex>
-                ))}
-            </Stack>
-        )}
-    </Box>
-
-    <Stack gap={16} style={{ flex: 1, minWidth: 0 }}>
-        <Box>
-            <Text fz="sm" fw={600}>
-                Groups
-            </Text>
-            <Text fz="xs" c="dimmed" mt={2} mb={8}>
-                Groups you'd like to be in.
-            </Text>
-            <TagsInput
-                aria-label={PREFERENCE_LABELS.preferredGroups}
-                placeholder="Type a group, for example T12, and press Enter"
-                value={form.preferredGroups}
-                onChange={(value) => update("preferredGroups", value)}
-                maxTags={10}
-            />
-        </Box>
-
-        <Box>
-            <Flex justify="space-between" align="baseline" mb={8}>
-                <Text fz="sm" fw={600}>
-                    Note
-                </Text>
-                <Text fz="xs" c="dimmed">
-                    {form.notes.length}/500
-                </Text>
+                        <TagsInput
+                            aria-label={PREFERENCE_LABELS.preferredGroups}
+                            placeholder="Type a group you would like to be in"
+                            value={form.preferredGroups}
+                            onChange={(value) => update("preferredGroups", value)}
+                            maxTags={10}
+                        />
+                    </Box>
+                    <Box>
+                        <Flex justify="space-between" align="baseline" mb={10}>
+                            <Text fz="md" fw={600}>
+                                Note
+                            </Text>
+                            {/* A small reminder of the limit, warmer near the end. */}
+                            <Text
+                                fz="xs"
+                                c={form.notes.length >= NOTE_LIMIT - 15 ? "orange.8" : "dimmed"}
+                            >
+                                {form.notes.length}/{NOTE_LIMIT}
+                            </Text>
+                        </Flex>
+                        <Textarea
+                            aria-label="Note"
+                            placeholder="Anything your advisor should know"
+                            value={form.notes}
+                            onChange={(event) => update("notes", event.currentTarget.value)}
+                            maxLength={NOTE_LIMIT}
+                            // One line to start; it grows as the student types.
+                            autosize
+                            minRows={1}
+                        />
+                    </Box>
+                </Stack>
             </Flex>
-            <Textarea
-                aria-label="Note"
-                placeholder="Anything your advisor should know"
-                value={form.notes}
-                onChange={(event) => update("notes", event.currentTarget.value)}
-                maxLength={500}
-                autosize
-                minRows={2}
-            />
-        </Box>
-    </Stack>
-</Flex>
+
+            {/* Priority last, across the full width. */}
+            <Box
+                py={14}
+                style={{
+                    borderTop: "1px solid var(--mantine-color-gray-2)",
+                    display: "flex",
+                    flexDirection: "column",
+                }}
+            >
+                <Text fz="md" fw={600} mb={10}>
+                    Priority
+                </Text>
+
+                {ranking.length === 0 ? (
+                    // Empty state: centred in the space the ranking will use.
+                    <Stack
+                        align="center"
+                        justify="center"
+                        gap={4}
+                        py={12}
+
+                        style={{ flex: 1, textAlign: "center" }}
+                    >
+                        <Box
+                            w={36}
+                            h={36}
+                            bg="brand.0"
+                            c="brand.7"
+                            style={{
+                                borderRadius: "50%",
+                                display: "grid",
+                                placeItems: "center",
+                            }}
+                            aria-hidden
+                        >
+                            <IconListNumbers size={18} stroke={1.75} />
+                        </Box>
+                        <Text fz="md" fw={600} mt={2}>
+                            Nothing to rank yet
+                        </Text>
+                        <Text fz="sm" c="dimmed" maw={340} lh={1.5}>
+                            Choose days, times or groups above, and they'll show up here so you can
+                            put them in order of importance.
+                        </Text>
+                    </Stack>
+                ) : (
+                    // Drag a row (or use the arrows) to reorder.
+                    <Stack gap={0}>
+                        {ranking.map((category, index) => (
+                            <Flex
+                                key={category}
+                                align="center"
+                                gap={10}
+                                py={6}
+                                draggable
+                                onDragStart={(event) => {
+                                    event.dataTransfer.effectAllowed = "move";
+                                    setDragFrom(index);
+                                }}
+                                onDragOver={(event) => {
+                                    if (dragFrom !== null && dragFrom !== index)
+                                        event.preventDefault();
+                                }}
+                                onDrop={(event) => {
+                                    event.preventDefault();
+                                    if (dragFrom !== null) reorder(dragFrom, index);
+                                    setDragFrom(null);
+                                }}
+                                onDragEnd={() => setDragFrom(null)}
+                                style={{
+                                    borderTop:
+                                        index > 0
+                                            ? "1px solid var(--mantine-color-gray-2)"
+                                            : undefined,
+                                    cursor: "grab",
+                                    opacity: dragFrom === index ? 0.5 : 1,
+                                }}
+                            >
+                                <Text fz="sm" fw={700} c="brand" w={16}>
+                                    {index + 1}
+                                </Text>
+                                <Text fz="md" style={{ flex: 1, minWidth: 0 }}>
+                                    {PREFERENCE_LABELS[category]}{" "}
+                                    {/* What was chosen, so the ranking is clear at a glance. */}
+                                    <Text span inherit c="dimmed">
+                                        ({chosenSummary(form, category)})
+                                    </Text>
+                                </Text>
+                                {/* Arrows as well as dragging, so the order can also be changed by keyboard. */}
+                                <ActionIcon
+                                    size="sm"
+                                    variant="subtle"
+                                    color="gray"
+                                    aria-label={`Move ${PREFERENCE_LABELS[category]} up`}
+                                    disabled={index === 0}
+                                    onClick={() => reorder(index, index - 1)}
+                                >
+                                    <IconArrowUp size={14} />
+                                </ActionIcon>
+                                <ActionIcon
+                                    size="sm"
+                                    variant="subtle"
+                                    color="gray"
+                                    aria-label={`Move ${PREFERENCE_LABELS[category]} down`}
+                                    disabled={index === ranking.length - 1}
+                                    onClick={() => reorder(index, index + 1)}
+                                >
+                                    <IconArrowDown size={14} />
+                                </ActionIcon>
+                                <Tooltip label="Remove" withArrow>
+                                    <ActionIcon
+                                        size="sm"
+                                        variant="subtle"
+                                        color="red"
+                                        aria-label={`Remove ${PREFERENCE_LABELS[category]}`}
+                                        onClick={() => remove(category)}
+                                    >
+                                        <IconX size={14} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            </Flex>
+                        ))}
+                    </Stack>
+                )}
+            </Box>
 
             {saveError && (
                 <Alert
@@ -663,9 +740,9 @@ export function MyPreferencesForm({
                     mb={12}
                 >
                     <Stack gap={2}>
-                        <Text fz="xs">{saveError.message}</Text>
+                        <Text fz="sm">{saveError.message}</Text>
                         {saveError.issues?.map((issue) => (
-                            <Text key={`${issue.path}-${issue.message}`} fz="xs">
+                            <Text key={`${issue.path}-${issue.message}`} fz="sm">
                                 {issue.message}
                             </Text>
                         ))}
@@ -681,19 +758,27 @@ export function MyPreferencesForm({
                 pt={12}
                 style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
             >
-                {saved ? (
-                    <Text fz="sm" fw={600} c="green.8">
-                        Your preferences were saved.
-                    </Text>
-                ) : dirty ? (
-                    <Text fz="sm" fw={600} c="orange.8">
-                        You have unsaved changes
-                    </Text>
-                ) : (
-                    <Text fz="sm" c="dimmed">
-                        {firstTime ? "Nothing sent yet" : "No unsaved changes"}
-                    </Text>
-                )}
+                <Box>
+                    {saved ? (
+                        <Text fz="md" fw={600} c="green.8">
+                            Your preferences were saved.
+                        </Text>
+                    ) : dirty ? (
+                        <Text fz="md" fw={600} c="orange.8">
+                            You have unsaved changes
+                        </Text>
+                    ) : (
+                        <Text fz="md" c="dimmed">
+                            {firstTime ? "Nothing sent yet" : "No unsaved changes"}
+                        </Text>
+                    )}
+                    {/* When preferences can last be sent, under the status. */}
+                    {data.advisingDeadline && (
+                        <Text fz="sm" c="dimmed" mt={2}>
+                            Advising deadline: {formatDateTime(data.advisingDeadline)}
+                        </Text>
+                    )}
+                </Box>
                 <Button
                     leftSection={<IconDeviceFloppy size={16} />}
                     loading={saving}
@@ -716,18 +801,19 @@ function PrefRow({
     children: React.ReactNode;
 }) {
     return (
+        // Title and hint always sit above the options, on every screen size.
         <Flex
-            direction={{ base: "column", md: "row" }}
-            gap={{ base: 8, md: 18 }}
+            direction="column"
+            gap={10}
             py={14}
             style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
         >
-            <Box w={{ base: "100%", md: 140 }} style={{ flexShrink: 0 }}>
-                <Text fz="sm" fw={600}>
+            <Box>
+                <Text fz="md" fw={600}>
                     {title}
                 </Text>
                 {hint && (
-                    <Text fz="xs" c="dimmed" mt={2}>
+                    <Text fz="sm" c="dimmed" mt={2}>
                         {hint}
                     </Text>
                 )}
@@ -736,7 +822,6 @@ function PrefRow({
         </Flex>
     );
 }
-
 
 // The GUC teaching week, as on the timetable.
 const TEACHING_DAYS = ["Saturday", "Sunday", "Monday", "Tuesday", "Wednesday", "Thursday"];
@@ -814,7 +899,7 @@ function DayGrid({
                         }}
                     >
                         <Text
-                            fz="sm"
+                            fz="md"
                             fw={600}
                             ta="center"
                             py={8}
@@ -856,31 +941,10 @@ function DayGrid({
     );
 }
 
-
-const START_TIMES = [
-    { value: "08:15", label: "8:15 AM" },
-    { value: "10:00", label: "10:00 AM" },
-    { value: "11:45", label: "11:45 AM" },
-    { value: "13:45", label: "1:45 PM" },
-    { value: "15:45", label: "3:45 PM" },
-];
-
-const END_TIMES = [
-    { value: "09:45", label: "9:45 AM" },
-    { value: "11:30", label: "11:30 AM" },
-    { value: "13:15", label: "1:15 PM" },
-    { value: "15:15", label: "3:15 PM" },
-    { value: "17:15", label: "5:15 PM" },
-];
-
 const RANGE_TONES = {
     prefer: { color: "brand", dot: "var(--mantine-color-brand-5)" },
     avoid: { color: "red", dot: "var(--mantine-color-red-6)" },
 } as const;
-
-function timeLabel(value: string): string {
-    return [...START_TIMES, ...END_TIMES].find((time) => time.value === value)?.label ?? value;
-}
 
 function rangesOverlap(a: string, b: string): boolean {
     const [aStart, aEnd] = a.split("-");
@@ -888,7 +952,7 @@ function rangesOverlap(a: string, b: string): boolean {
     return aStart < bEnd && bStart < aEnd;
 }
 
-/** Req 57 time ranges: pick a start and an end from the teaching slots, then add. */
+/** Req 57 time ranges: type any start and end time, then add. */
 function TimeRangeRow({
     label,
     tone,
@@ -940,75 +1004,44 @@ function TimeRangeRow({
     return (
         <Box py={6}>
             <Group gap={8} wrap="wrap">
-                <Group gap={6} w={64} wrap="nowrap">
-                    <Box w={7} h={7} style={{ borderRadius: "50%", background: colors.dot }} />
-                    <Text fz="xs" fw={600}>
+                <Group gap={8} w={76} wrap="nowrap">
+                    <Box w={8} h={8} style={{ borderRadius: "50%", background: colors.dot }} />
+                    <Text fz="md" fw={600}>
                         {label}
                     </Text>
                 </Group>
 
-                <Select
-                    size="xs"
+                {/* Any time can be typed (24-hour); the server checks the end is after the start. */}
+                <TextInput
+                    type="time"
+                    size="sm"
                     aria-label={`${label} time from`}
-                    placeholder="From"
-                    data={START_TIMES.map((time) => ({
-                        ...time,
-                        disabled: end !== null && time.value >= end,
-                    }))}
-                    value={start}
-                    onChange={setStart}
-                    allowDeselect={false}
-                    w={104}
+                    value={start ?? ""}
+                    onChange={(event) => setStart(event.currentTarget.value || null)}
+                    w={120}
                 />
-                <Text fz="xs" c="dimmed">
+                <Text fz="md" c="dimmed">
                     to
                 </Text>
-                <Select
-                    size="xs"
+                <TextInput
+                    type="time"
+                    size="sm"
                     aria-label={`${label} time to`}
-                    placeholder="To"
-                    data={END_TIMES.map((time) => ({
-                        ...time,
-                        disabled: start !== null && time.value <= start,
-                    }))}
-                    value={end}
-                    onChange={setEnd}
-                    allowDeselect={false}
-                    w={104}
+                    value={end ?? ""}
+                    onChange={(event) => setEnd(event.currentTarget.value || null)}
+                    w={120}
                 />
                 <Button
-                    size="xs"
+                    size="sm"
                     variant="light"
                     leftSection={<IconPlus size={14} />}
                     onClick={handleAdd}
                 >
                     Add
                 </Button>
-
-                {value.map((range) => {
-                    const [from, to] = range.split("-");
-                    return (
-                        <Badge
-                            key={range}
-                            variant="light"
-                            color={colors.color}
-                            size="md"
-                            radius="xl"
-                            rightSection={
-                                <CloseButton
-                                    size="xs"
-                                    aria-label={`Remove ${range}`}
-                                    onClick={() => onChange(value.filter((item) => item !== range))}
-                                />
-                            }
-                        >
-                            {timeLabel(from)} – {timeLabel(to)}
-                        </Badge>
-                    );
-                })}
             </Group>
             {error && (
-                <Text fz="xs" c="red" mt={4} ml={72}>
+                <Text fz="sm" c="red" mt={4} ml={84}>
                     {error}
                 </Text>
             )}

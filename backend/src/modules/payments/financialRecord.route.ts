@@ -37,6 +37,78 @@ function displayStatus(record: PopulatedRecord) {
     return record.status;
 }
 
+// Req 98: the transaction reference, or for a deferred settlement the deferred-charge ID.
+// One place, so the list, the export and the details always agree.
+function referenceOf(
+    record: Pick<PopulatedRecord, "method" | "reference" | "gatewayTransactionId">,
+    chargeId: string | undefined,
+) {
+    const deferred = record.method === "Deferred";
+    return {
+        settlementOption: deferred ? "Next Installment" : "Pay Now",
+        referenceKind: deferred ? "Deferred charge" : "Transaction",
+        reference: deferred
+            ? (chargeId ?? record.reference)
+            : (record.gatewayTransactionId ?? record.reference),
+    } as const;
+}
+
+/** A valid IANA zone, or undefined; an unknown zone would make Intl throw. */
+function knownTimeZone(timeZone: string | undefined) {
+    if (!timeZone) return undefined;
+    try {
+        new Intl.DateTimeFormat("en-GB", { timeZone });
+        return timeZone;
+    } catch {
+        return undefined;
+    }
+}
+
+/**
+ * The instant a calendar day starts in a time zone. Req 100's date filter is the day
+ * the viewer sees in the table; reading it as a UTC day put records near midnight
+ * on the wrong day (Cairo is UTC+2/+3).
+ */
+function dayStartIn(day: string, timeZone: string | undefined): Date {
+    const utcMidnight = new Date(`${day}T00:00:00.000Z`);
+    if (!timeZone) return utcMidnight;
+    // How far the zone's clock is ahead of UTC at that moment.
+    const zoneOffset = (at: Date) => {
+        const parts = Object.fromEntries(
+            new Intl.DateTimeFormat("en-US", {
+                timeZone,
+                hourCycle: "h23",
+                year: "numeric",
+                month: "2-digit",
+                day: "2-digit",
+                hour: "2-digit",
+                minute: "2-digit",
+                second: "2-digit",
+            })
+                .formatToParts(at)
+                .map((part) => [part.type, part.value]),
+        );
+        const asUtc = Date.UTC(
+            Number(parts.year),
+            Number(parts.month) - 1,
+            Number(parts.day),
+            Number(parts.hour),
+            Number(parts.minute),
+            Number(parts.second),
+        );
+        return asUtc - at.getTime();
+    };
+    const guess = new Date(utcMidnight.getTime() - zoneOffset(utcMidnight));
+    // Checked again at the guess, in case a daylight-saving change falls in between.
+    return new Date(utcMidnight.getTime() - zoneOffset(guess));
+}
+
+function addDays(day: string, days: number) {
+    const date = new Date(`${day}T00:00:00.000Z`);
+    date.setUTCDate(date.getUTCDate() + days);
+    return date.toISOString().slice(0, 10);
+}
+
 const OBJECT_ID = /^[0-9a-f]{24}$/i;
 const ID_TAIL = /^[0-9a-f]{8}$/i;
 
@@ -81,6 +153,7 @@ function optionFilters(q: {
     settlementOption?: string;
     from?: string;
     to?: string;
+    timeZone?: string;
 }) {
     const clauses: Record<string, unknown>[] = [];
 
@@ -97,12 +170,14 @@ function optionFilters(q: {
     if (q.settlementOption === "Pay Now") clauses.push({ method: { $in: ["Wallet", "Paymob"] } });
     if (q.settlementOption === "Next Installment") clauses.push({ method: "Deferred" });
 
-    // Same date the table shows: settledAt, falling back to createdAt.
+    // Same date the table shows: settledAt, falling back to createdAt, as whole days
+    // in the viewer's time zone.
     if (q.from || q.to) {
         const date = { $ifNull: ["$settledAt", "$createdAt"] };
+        const zone = knownTimeZone(q.timeZone);
         const range: Record<string, unknown>[] = [];
-        if (q.from) range.push({ $gte: [date, new Date(`${q.from}T00:00:00.000Z`)] });
-        if (q.to) range.push({ $lte: [date, new Date(`${q.to}T23:59:59.999Z`)] });
+        if (q.from) range.push({ $gte: [date, dayStartIn(q.from, zone)] });
+        if (q.to) range.push({ $lt: [date, dayStartIn(addDays(q.to, 1), zone)] });
         clauses.push({ $expr: { $and: range } });
     }
     return clauses;
@@ -129,12 +204,14 @@ financialRecordRouter.get("/", requireAuth, async (req, res, next) => {
                 settlementOption: z.enum(["Pay Now", "Next Installment"]).optional(),
                 from: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
                 to: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional(),
+                timeZone: z.string().trim().max(64).optional(),
             })
             .safeParse(req.query);
         if (!query.success) throw new PaymentError(400, "Invalid financial records page");
         const clauses = optionFilters(query.data);
         if (query.data.search) clauses.push(await searchFilter(query.data.search));
-        const filter = clauses.length ? { $and: clauses } : {};        const total = await PaymentRecord.countDocuments(filter);
+        const filter = clauses.length ? { $and: clauses } : {};
+        const total = await PaymentRecord.countDocuments(filter);
         const totalPages = Math.max(1, Math.ceil(total / query.data.pageSize));
         const page = Math.min(query.data.page, totalPages);
 
@@ -154,8 +231,6 @@ financialRecordRouter.get("/", requireAuth, async (req, res, next) => {
 
         res.json({
             records: records.map((record) => {
-                const chargeId = chargeByPayment.get(String(record._id));
-                const deferred = record.method === "Deferred";
                 return {
                     _id: String(record._id),
                     student: record.student
@@ -168,11 +243,7 @@ financialRecordRouter.get("/", requireAuth, async (req, res, next) => {
                     requestId: String(record.request),
                     amountCents: record.amountCents,
                     method: record.method,
-                    settlementOption: deferred ? "Next Installment" : "Pay Now",
-                    referenceKind: deferred ? "Deferred charge" : "Transaction",
-                    reference: deferred
-                        ? (chargeId ?? record.reference)
-                        : (record.gatewayTransactionId ?? record.reference),
+                    ...referenceOf(record, chargeByPayment.get(String(record._id))),
                     paymentReference: record.reference,
                     relevantDate: record.settledAt ?? record.createdAt,
                     status: displayStatus(record),
@@ -244,13 +315,8 @@ financialRecordRouter.get("/export", requireAuth, async (req, res, next) => {
             .lean();
         const chargeByPayment = new Map(charges.map((c) => [String(c.payment), String(c._id)]));
 
-        // An unknown zone would make Intl throw; fall back to the server's zone.
-        let timeZone = query.data.timeZone;
-        try {
-            if (timeZone) exportDateFormat(timeZone);
-        } catch {
-            timeZone = undefined;
-        }
+        // An unknown zone falls back to the server's zone.
+        const timeZone = knownTimeZone(query.data.timeZone);
         const formatDate = exportDateFormat(timeZone, false);
         const { search, settlementOption, status, from, to } = query.data;
 
@@ -260,19 +326,18 @@ financialRecordRouter.get("/export", requireAuth, async (req, res, next) => {
             columns: EXPORT_COLUMNS,
             // Same values the table shows (see GET /).
             rows: records.map((record) => {
-                const deferred = record.method === "Deferred";
-                const chargeId = chargeByPayment.get(String(record._id));
-                const reference = deferred
-                    ? (chargeId ?? record.reference)
-                    : (record.gatewayTransactionId ?? record.reference);
+                const { settlementOption, referenceKind, reference } = referenceOf(
+                    record,
+                    chargeByPayment.get(String(record._id)),
+                );
                 return [
                     formatDate.format(record.settledAt ?? record.createdAt),
                     record.student?.student?.studentId ?? "-",
                     record.student?.fullName ?? "-",
                     String(record.request),
                     `EGP ${(record.amountCents / 100).toFixed(2)}`,
-                    deferred ? "Next Installment" : "Pay Now",
-                    `${deferred ? "Deferred charge" : "Transaction"}: ${reference}`,
+                    settlementOption,
+                    `${referenceKind}: ${reference}`,
                     displayStatus(record),
                 ];
             }),
@@ -306,6 +371,7 @@ interface DetailRecord extends Omit<PopulatedRecord, "student" | "reversal"> {
     student: { fullName: string; email: string; student?: { studentId?: string } } | null;
     installment?: Types.ObjectId;
     reviewIssue?: string;
+    active?: boolean;
     reversal?: { kind?: string; amountCents?: number; reason?: string; reversedAt?: Date };
 }
 
@@ -338,7 +404,24 @@ financialRecordRouter.get("/:id", requireAuth, async (req, res, next) => {
                 : [],
         ]);
 
-        const deferred = payment.method === "Deferred";
+        // Req 102: whether this settlement can be refunded (paid) or cancelled (deferred).
+        // The same checks the reversal makes first; it checks everything again,
+        // processed schedules included, when it runs.
+        const reversed = Boolean(payment.reversal?.reversedAt);
+        const reversalBlock = reversed
+            ? null
+            : !request
+              ? "The extra-hours request no longer exists."
+              : !["Approved", "Cancelled"].includes(request.status)
+                ? "Only an approved or cancelled request can be reversed."
+                : payment.active === false || !["Paid", "Deferred"].includes(payment.status)
+                  ? "Only a paid charge or an unpaid deferred charge can be reversed."
+                  : payment.reviewIssue
+                    ? "Reconcile the payment review issue before reversing it."
+                    : request.normalScheduleTemplate && request.activatedAt
+                      ? "The bachelor schedule is already applied, so this is not eligible."
+                      : null;
+
         res.json({
             record: {
                 _id: String(payment._id),
@@ -351,16 +434,13 @@ financialRecordRouter.get("/:id", requireAuth, async (req, res, next) => {
                     : null,
                 requestId: String(payment.request),
                 status: displayStatus(payment as unknown as PopulatedRecord),
-                settlementOption: deferred ? "Next Installment" : "Pay Now",
                 method: payment.method,
                 amountCents: payment.amountCents,
-                referenceKind: deferred ? "Deferred charge" : "Transaction",
-                reference: deferred
-                    ? charge
-                        ? String(charge._id)
-                        : payment.reference
-                    : (payment.gatewayTransactionId ?? payment.reference),
+                ...referenceOf(payment, charge ? String(charge._id) : undefined),
                 paymentReference: payment.reference,
+                requestStatus: request?.status ?? null,
+                reversible: !reversed && !reversalBlock,
+                reversalBlock,
                 relevantDate: payment.settledAt ?? payment.createdAt,
                 term: term?.name ?? null,
                 installment: installment

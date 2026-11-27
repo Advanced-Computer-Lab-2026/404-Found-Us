@@ -145,8 +145,9 @@ slotChangeRouter.post("/", requireAuth, async (req, res, next) => {
             res.status(400).json({ error: "sessionType must be lecture, tutorial or lab" });
             return;
         }
-        if (note.length > 500) {
-            res.status(400).json({ error: "The note must be 500 characters or fewer" });
+        // New notes are kept short; the model still allows 500 so older notes stay valid.
+        if (note.length > 150) {
+            res.status(400).json({ error: "The note must be 150 characters or fewer" });
             return;
         }
 
@@ -308,9 +309,15 @@ slotChangeRouter.patch("/:id/withdraw", requireAuth, async (req, res, next) => {
             return;
         }
 
-        request.status = "withdrawn";
-        request.withdrawnAt = new Date();
-        await request.save();
+        const withdrawn = await SlotChangeRequest.findOneAndUpdate(
+            { _id: request._id, studentId: viewer._id, status: "pending" },
+            { $set: { status: "withdrawn", withdrawnAt: new Date() } },
+            { returnDocument: "after" },
+        );
+        if (!withdrawn) {
+            res.status(409).json({ error: "This request is no longer pending. Refresh its status." });
+            return;
+        }
 
         await syncPendingRequestType(viewer);
 
@@ -326,7 +333,7 @@ slotChangeRouter.patch("/:id/withdraw", requireAuth, async (req, res, next) => {
             });
         }
 
-        res.json({ request: presentSlotChangeRequest(request) });
+        res.json({ request: presentSlotChangeRequest(withdrawn) });
     } catch (error) {
         next(error);
     }
@@ -449,9 +456,11 @@ slotChangeRouter.get("/", requireAuth, async (req, res, next) => {
         }
         if (status) requestFilter.status = status;
 
-        const courseCode = readString(req.query.courseCode);
+        // Req 45: one course, whatever its spacing or case: "csen301" finds "CSEN 301".
+        const courseCode = readString(req.query.courseCode).replace(/\s+/g, "");
         if (courseCode) {
-            requestFilter.courseCode = new RegExp(`^${escapeRegex(courseCode)}$`, "i");
+            const spaced = [...courseCode].map(escapeRegex).join("\\s*");
+            requestFilter.courseCode = new RegExp(`^${spaced}$`, "i");
         }
         if (from || to) {
             requestFilter.createdAt = {

@@ -1,6 +1,6 @@
 import { Suspense, lazy } from "react";
 import { Center, Loader } from "@mantine/core";
-import { Route, Routes } from "react-router";
+import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
@@ -52,9 +52,16 @@ const AdvisingHistoryListPage = lazy(() =>
         default: module.AdvisingHistoryListPage,
     })),
 );
-const TranscriptPage = lazy(() =>
-    import("./pages/TranscriptPage.tsx").then((module) => ({ default: module.TranscriptPage })),
-);
+// A student's transcript is the Transcript tab of their details page; old links land there.
+function StudentTranscriptRedirect() {
+    const { studentId = "" } = useParams<{ studentId: string }>();
+    return (
+        <Navigate
+            to={`/advising-students/${encodeURIComponent(studentId)}?tab=transcript`}
+            replace
+        />
+    );
+}
 const GraduationPlanPage = lazy(() =>
     import("./pages/GraduationPlanPage.tsx").then((module) => ({
         default: module.GraduationPlanPage,
@@ -137,6 +144,16 @@ const CreateScheduleTemplatePage = lazy(() =>
         default: module.CreateScheduleTemplatePage,
     })),
 );
+const EditScheduleTemplatePage = lazy(() =>
+    import("./pages/ScheduleTemplateWorkPages.tsx").then((module) => ({
+        default: module.EditScheduleTemplatePage,
+    })),
+);
+const ScheduleTemplateStudentsPage = lazy(() =>
+    import("./pages/ScheduleTemplateWorkPages.tsx").then((module) => ({
+        default: module.ScheduleTemplateStudentsPage,
+    })),
+);
 const ScheduleTemplatesPage = lazy(() =>
     import("./pages/ScheduleTemplatesPage.tsx").then((module) => ({
         default: module.ScheduleTemplatesPage,
@@ -180,6 +197,11 @@ const ExtraHoursRequestPage = lazy(() =>
 const CoordinatorExtraHoursRequestsPage = lazy(() =>
     import("./pages/CoordinatorExtraHoursRequestsPage.tsx").then((module) => ({
         default: module.CoordinatorExtraHoursRequestsPage,
+    })),
+);
+const CoordinatorExtraHoursRequestPage = lazy(() =>
+    import("./pages/CoordinatorExtraHoursRequestPage.tsx").then((module) => ({
+        default: module.CoordinatorExtraHoursRequestPage,
     })),
 );
 const FinancialRecordsPage = lazy(() =>
@@ -250,6 +272,15 @@ export function App() {
                             path="/schedule-templates/new"
                             element={<CreateScheduleTemplatePage />}
                         />
+                        {/* Req 29-30: editing a template and its students, as pages */}
+                        <Route
+                            path="/schedule-templates/:id/edit"
+                            element={<EditScheduleTemplatePage />}
+                        />
+                        <Route
+                            path="/schedule-templates/:id/students"
+                            element={<ScheduleTemplateStudentsPage />}
+                        />
                         <Route path="/courses" element={<CourseCataloguePage />} />
                         <Route
                             path="/advising-students/:studentId"
@@ -265,11 +296,14 @@ export function App() {
                             path="/advising-history/:studentId"
                             element={<AcademicHistoryPage />}
                         />
-                        <Route path="/transcript" element={<TranscriptPage />} />
+                        <Route
+                            path="/transcript"
+                            element={<Navigate to="/academic-history?tab=transcript" replace />}
+                        />
 
                         <Route
                             path="/advising-students/:studentId/transcript"
-                            element={<TranscriptPage />}
+                            element={<StudentTranscriptRedirect />}
                         />
                         <Route path="/graduation-plans" element={<GraduationPlansPage />} />
                         <Route
@@ -312,6 +346,10 @@ export function App() {
                         <Route
                             path="/extra-hours-requests"
                             element={<CoordinatorExtraHoursRequestsPage />}
+                        />
+                        <Route
+                            path="/extra-hours-requests/:id"
+                            element={<CoordinatorExtraHoursRequestPage />}
                         />
 
                         <Route

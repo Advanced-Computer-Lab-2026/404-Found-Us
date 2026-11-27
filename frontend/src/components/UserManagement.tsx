@@ -1,21 +1,26 @@
 import { useEffect, useState } from "react";
-import { Button, Group, Modal, Select, Stack, Text } from "@mantine/core";
+import { Button, Group, Modal, Select, Stack, Switch, Text, Tooltip } from "@mantine/core";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAllUsers, updateAccountStatus, type UserRow } from "../api/students.ts";
 import { showError, showSuccess } from "../utils/feedback.ts";
 import { DataTable } from "./ui/DataTable.tsx";
-import { StatusBadge } from "./ui/StatusBadge.tsx";
 import { FilterBar } from "./ui/FilterBar.tsx";
 import { PersonCell } from "./ui/PersonCell.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
+import "./userManagement.css";
 
-const DEFAULT_FILTERS = { search: "", role: "" };
+const DEFAULT_FILTERS = { search: "", role: "", status: "" };
 
+/**
+ * Req 10: the Administrator activates or deactivates accounts. Deactivating only blocks
+ * sign-in; the user's academic, scheduling and audit history is kept.
+ */
 export function UserManagement() {
     const { user: me } = useAuth();
     const [users, setUsers] = useState<UserRow[]>([]);
-    const { filters, appliedKey, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
+    const { filters, appliedKey, setFilters, clear, active, filterCount } =
+        useFilterParams(DEFAULT_FILTERS);
     const [error, setError] = useState("");
     const [loading, setLoading] = useState(true);
     const [updatingId, setUpdatingId] = useState<string | null>(null);
@@ -59,19 +64,23 @@ export function UserManagement() {
         }
     }
 
-    const query = filters.search.trim().toLowerCase();
-    const shown = users.filter(
-        (u) =>
-            (!filters.role || u.role === filters.role) &&
-            `${u.fullName} ${u.email}`.toLowerCase().includes(query),
-    );
+    // Name, GUC email or student ID; every word typed has to match.
+    const words = filters.search.trim().toLowerCase().split(/\s+/).filter(Boolean);
+    const shown = users.filter((u) => {
+        if (filters.role && u.role !== filters.role) return false;
+        if (filters.status === "active" && !u.isActive) return false;
+        if (filters.status === "inactive" && u.isActive) return false;
+        const text = `${u.fullName} ${u.email} ${u.studentId ?? ""}`.toLowerCase();
+        return words.every((word) => text.includes(word));
+    });
 
     return (
         <Stack gap={24}>
             <FilterBar
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
-                searchPlaceholder="Name or GUC email"
+                searchPlaceholder="Name, GUC email or student ID"
+                filterCount={filterCount}
                 active={active}
                 onClear={clear}
             >
@@ -89,6 +98,17 @@ export function UserManagement() {
                     value={filters.role || null}
                     onChange={(role) => setFilters({ role })}
                 />
+                <Select
+                    label="Account status"
+                    placeholder="All accounts"
+                    clearable
+                    data={[
+                        { value: "active", label: "Active" },
+                        { value: "inactive", label: "Inactive" },
+                    ]}
+                    value={filters.status || null}
+                    onChange={(status) => setFilters({ status })}
+                />
             </FilterBar>
 
             <DataTable<UserRow>
@@ -100,7 +120,8 @@ export function UserManagement() {
                 noun="user"
                 pageSize={10}
                 resetKey={appliedKey}
-                minWidth={640}
+                minWidth={860}
+                verticalSpacing="xs"
                 empty={
                     active
                         ? {
@@ -113,29 +134,78 @@ export function UserManagement() {
                     {
                         key: "name",
                         header: "User",
-                        render: (u) => <PersonCell name={u.fullName} detail={u.email} />,
+                        render: (u) => (
+                            // An inactive account is faded, so it stands out when scanning.
+                            <div className="um-user" data-inactive={!u.isActive || undefined}>
+                                <PersonCell name={u.fullName} />
+                            </div>
+                        ),
                     },
-                    { key: "role", header: "Role", render: (u) => u.role },
+                    {
+                        key: "email",
+                        header: "GUC email",
+                        render: (u) => (
+                            <Text fz="sm" c={u.isActive ? undefined : "dimmed"}>
+                                {u.email}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "studentId",
+                        header: "Student ID",
+                        width: 120,
+                        nowrap: true,
+                        render: (u) =>
+                            u.studentId ? (
+                                <Text fz="sm" ff="monospace" c={u.isActive ? undefined : "dimmed"}>
+                                    {u.studentId}
+                                </Text>
+                            ) : (
+                                <Text fz="sm" c="dimmed">
+                                    —
+                                </Text>
+                            ),
+                    },
+                    {
+                        key: "role",
+                        header: "Role",
+                        width: 170,
+                        render: (u) => (
+                            <Text fz="sm" c={u.isActive ? undefined : "dimmed"}>
+                                {u.role}
+                            </Text>
+                        ),
+                    },
+                    // Req 10: the status is also the control; the dialog confirms each change.
                     {
                         key: "status",
-                        header: "Status",
-                        render: (u) => <StatusBadge status={u.isActive ? "Active" : "Inactive"} />,
-                    },
-                    {
-                        key: "actions",
-                        header: "Actions",
-                        render: (u) => (
-                            <Button
-                                size="xs"
-                                variant="light"
-                                color={u.isActive ? "red" : "green"}
-                                disabled={u.email === me?.email || updatingId === u.id}
-                                loading={updatingId === u.id}
-                                onClick={() => setConfirmTarget(u)}
-                            >
-                                {u.isActive ? "Deactivate" : "Activate"}
-                            </Button>
-                        ),
+                        header: "Account",
+                        width: 150,
+                        render: (u) => {
+                            const self = u.email === me?.email;
+                            const toggle = (
+                                <Switch
+                                    size="sm"
+                                    color="green"
+                                    checked={u.isActive}
+                                    label={u.isActive ? "Active" : "Inactive"}
+                                    disabled={self || updatingId === u.id}
+                                    aria-label={`${u.isActive ? "Deactivate" : "Activate"} ${u.fullName}'s account`}
+                                    onChange={() => setConfirmTarget(u)}
+                                />
+                            );
+                            return (
+                                <Group justify="center">
+                                    {self ? (
+                                        <Tooltip label="You can't change your own account">
+                                            <span>{toggle}</span>
+                                        </Tooltip>
+                                    ) : (
+                                        toggle
+                                    )}
+                                </Group>
+                            );
+                        },
                     },
                 ]}
             />
@@ -166,8 +236,8 @@ export function UserManagement() {
                 <Stack gap={16}>
                     <Text fz="sm">
                         {confirmTarget?.isActive
-                            ? `Are you sure you want to deactivate ${confirmTarget.fullName} (${confirmTarget.email})? They will immediately be logged out and cannot sign in until reactivated.`
-                            : `Are you sure you want to activate ${confirmTarget?.fullName} (${confirmTarget?.email})? They will regain access to the portal.`}
+                            ? `${confirmTarget.fullName} will be signed out. Their academic, scheduling and audit history is kept.`
+                            : `${confirmTarget?.fullName} will be able to sign in again.`}
                     </Text>
                     <Group justify="flex-end" gap={10}>
                         <Button

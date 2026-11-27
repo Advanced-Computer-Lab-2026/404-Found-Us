@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Badge, Button, Group, Modal, Paper, Stack, Text } from "@mantine/core";
-import { IconArrowRight, IconCheck } from "@tabler/icons-react";
+import { ActionIcon, Alert, Button, Group, Modal, Stack, Text, Tooltip } from "@mantine/core";
+import { IconX } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
@@ -11,89 +11,40 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
-import { LoadingState, ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
+import { formatDate } from "../utils/format.ts";
+import { NoAccess } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
-import { Paged } from "../components/ui/Paged.tsx";
+import { DataTable } from "../components/ui/DataTable.tsx";
 
-/** Req 38 and 39: a request's groups and status, and withdrawing it while it is open. */
-function SwapRequestCard({
-    request,
-    withdrawing,
-    onWithdraw,
-}: {
-    request: MySwapRequest;
-    withdrawing: boolean;
-    onWithdraw: () => void;
-}) {
-    const groups =
-        request.movedTo && !request.desiredGroups.includes(request.movedTo)
-            ? [...request.desiredGroups, request.movedTo]
-            : request.desiredGroups;
+/** "4", "4 or 6", "4, 1 or 6": the groups as a choice, not a list of moves. */
+function groupChoice(groups: string[]): string {
+    if (groups.length <= 1) return groups[0] ?? "—";
+    return `${groups.slice(0, -1).join(", ")} or ${groups[groups.length - 1]}`;
+}
 
-    return (
-        <Paper px={24} py={16} withBorder>
-            <Group justify="space-between" gap={16}>
-                <Stack gap={4}>
-                    <Group gap={12}>
-                        {request.originalGroup && (
-                            <Text fw={700}>Group {request.originalGroup}</Text>
-                        )}
-                        <IconArrowRight
-                            size={18}
-                            color="var(--mantine-color-gray-5)"
-                            aria-label="to"
-                        />
-                        {/* Req 38: every group asked for, and the one the student moved into. */}
-                        <Group gap={8}>
-                            {groups.map((group) => {
-                                const movedHere = group === request.movedTo;
-                                return (
-                                    <Badge
-                                        key={group}
-                                        color="brand"
-                                        variant={movedHere ? "filled" : "light"}
-                                        size="lg"
-                                        tt="none"
-                                        leftSection={
-                                            movedHere ? (
-                                                <IconCheck size={14} stroke={3} />
-                                            ) : undefined
-                                        }
-                                        aria-label={
-                                            movedHere
-                                                ? `Group ${group}, where you moved`
-                                                : undefined
-                                        }
-                                    >
-                                        Group {group}
-                                    </Badge>
-                                );
-                            })}
-                        </Group>
-                    </Group>
-                    {request.completedByMe && (
-                        <Text fz="xs" c="dimmed">
-                            Another student&apos;s request, accepted by you
-                        </Text>
-                    )}
-                </Stack>
-
-                <Group gap={12}>
-                    <StatusBadge status={request.status} size="lg" />
-                    {request.status === "Open" && (
-                        <Button
-                            color="red"
-                            variant="light"
-                            loading={withdrawing}
-                            onClick={onWithdraw}
-                        >
-                            Withdraw
-                        </Button>
-                    )}
-                </Group>
-            </Group>
-        </Paper>
-    );
+/**
+ * Req 38: where the request leads. A completed swap shows the one group the
+ * student actually moved to, with what they had asked for under it; any other
+ * request shows the groups it would accept, as a choice.
+ */
+function RequestedGroups({ request }: { request: MySwapRequest }) {
+    if (request.movedTo) {
+        // One line, so this row is as short as the others.
+        return (
+            <Text fz="sm">
+                <Text span inherit fw={700}>
+                    Group {request.movedTo}
+                </Text>
+                {request.desiredGroups.length > 1 && (
+                    <Text span fz="xs" c="dimmed">
+                        {" "}
+                        · asked {groupChoice(request.desiredGroups)}
+                    </Text>
+                )}
+            </Text>
+        );
+    }
+    return <Text fz="sm">Group {groupChoice(request.desiredGroups)}</Text>;
 }
 
 export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } = {}) {
@@ -103,6 +54,7 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
     const [selectedRequest, setSelectedRequest] = useState<MySwapRequest | null>(null);
     const [withdrawingId, setWithdrawingId] = useState<string | null>(null);
     const [withdrawError, setWithdrawError] = useState<string | null>(null);
+    const [refreshError, setRefreshError] = useState<string | null>(null);
 
     useEffect(() => {
         if (user?.role !== "Normal Student") return;
@@ -146,13 +98,15 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
             );
             showSuccess("Swap request withdrawn", result.message);
             setSelectedRequest(null);
+            setRefreshError(null);
 
             try {
                 const refreshed = await getMySwapRequests();
                 setRequests(refreshed.requests);
-            } catch (refreshError) {
-                setError(
-                    `The request was withdrawn, but the list could not be refreshed: ${errorMessage(refreshError)}`,
+            } catch (err) {
+                // Kept apart from the load error so the table stays on screen.
+                setRefreshError(
+                    `The request was withdrawn, but the list could not be refreshed: ${errorMessage(err)}`,
                 );
             }
         } catch (err) {
@@ -175,17 +129,22 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                 />
             )}
 
-            {error && <ErrorState message={error} />}
+            {refreshError && <Alert color="red">{refreshError}</Alert>}
 
-            {!requests && !error && <LoadingState variant="list" />}
-
-            {requests && requests.length === 0 && (
-                <Paper p={32} withBorder>
-                    <Stack gap={12} align="flex-start">
-                        <Text fw={600}>You have no swap requests</Text>
-                        <Text fz="sm" c="dimmed">
-                            Requests you submit and any completed swaps will appear here.
-                        </Text>
+            {/* Req 38 and 39: each request's groups and status, withdrawable while open. */}
+            <DataTable<MySwapRequest>
+                // Newest first, without sortable column headers.
+                rows={
+                    requests && [...requests].sort((a, b) => b.createdAt.localeCompare(a.createdAt))
+                }
+                rowKey={(request) => request.id}
+                error={error}
+                noun="request"
+                pageSize={10}
+                empty={{
+                    title: "You have no swap requests",
+                    text: "Requests you submit and any completed swaps will appear here.",
+                    action: (
                         <Group>
                             <Button component={Link} to="/swap-schedule" color="brand">
                                 Request a schedule swap
@@ -199,29 +158,66 @@ export function MySwapRequestsPage({ embedded = false }: { embedded?: boolean } 
                                 View available swaps
                             </Button>
                         </Group>
-                    </Stack>
-                </Paper>
-            )}
-
-            {requests && requests.length > 0 && (
-                <Paged items={requests} noun="request">
-                    {(shown) => (
-                        <Stack gap={12}>
-                            {shown.map((request) => (
-                                <SwapRequestCard
-                                    key={request.id}
-                                    request={request}
-                                    withdrawing={withdrawingId === request.id}
-                                    onWithdraw={() => {
-                                        setWithdrawError(null);
-                                        setSelectedRequest(request);
-                                    }}
-                                />
-                            ))}
-                        </Stack>
-                    )}
-                </Paged>
-            )}
+                    ),
+                }}
+                columns={[
+                    {
+                        key: "from",
+                        width: "22%",
+                        header: "From",
+                        render: (request) =>
+                            request.originalGroup ? `Group ${request.originalGroup}` : "—",
+                    },
+                    {
+                        key: "to",
+                        width: "26%",
+                        header: "To",
+                        render: (request) => <RequestedGroups request={request} />,
+                    },
+                    {
+                        key: "submitted",
+                        width: "22%",
+                        header: "Submitted",
+                        nowrap: true,
+                        render: (request) => formatDate(request.createdAt),
+                    },
+                    {
+                        // Req 38: Open, Completed, Withdrawn or Expired.
+                        key: "status",
+                        width: "24%",
+                        header: "Status",
+                        render: (request) => <StatusBadge status={request.status} />,
+                    },
+                    {
+                        // Req 39: only an open request can be withdrawn. A small icon at
+                        // the row's end, so the table stays quiet; the confirmation dialog
+                        // spells out what withdrawing means.
+                        key: "withdraw",
+                        width: "6%",
+                        header: "",
+                        render: (request) =>
+                            request.status === "Open" ? (
+                                <Tooltip label="Withdraw request" withArrow>
+                                    {/* Red on a light red tint: plainly something to click. */}
+                                    <ActionIcon
+                                        variant="light"
+                                        color="red"
+                                        size={30}
+                                        radius="md"
+                                        aria-label="Withdraw request"
+                                        loading={withdrawingId === request.id}
+                                        onClick={() => {
+                                            setWithdrawError(null);
+                                            setSelectedRequest(request);
+                                        }}
+                                    >
+                                        <IconX size={16} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            ) : null,
+                    },
+                ]}
+            />
 
             <Modal
                 opened={selectedRequest !== null}

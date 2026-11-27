@@ -6,6 +6,9 @@ export type WalletReferenceKind = "request" | "payment";
 
 export interface WalletTransaction {
     id: string;
+    /** What the money was for, in words: "Extra hours · CSEN 401 (4 h)". */
+    description: string;
+    termName: string | null;
     type: WalletEntryType;
     source: WalletSource;
     amount: number;

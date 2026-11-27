@@ -1,28 +1,16 @@
 import type { ReactNode } from "react";
 import {
-    ActionIcon,
     Avatar,
     Badge,
-    CopyButton,
+    Divider,
     Group,
     Paper,
     SimpleGrid,
     Stack,
     Text,
-    ThemeIcon,
-    Tooltip,
 } from "@mantine/core";
-import {
-    IconCalendar,
-    IconChartLine,
-    IconCheck,
-    IconCopy,
-    IconHourglass,
-    IconId,
-    IconMail,
-    IconSchool,
-    IconShieldCheck,
-} from "@tabler/icons-react";
+import { IconId, IconMail, IconSchool } from "@tabler/icons-react";
+import { CopyableEmail } from "../components/ui/CopyableEmail.tsx";
 import { DailyBoostCard } from "../components/DailyBoostCard.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
@@ -35,69 +23,46 @@ const MAJOR_NAMES: Record<string, string> = {
     DMET: "Digital Media Engineering & Technology",
 };
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+/** A value in the advising card: smaller than the figures above, since it is text. */
+function TextValue({ children }: { children: ReactNode }) {
     return (
-        <Paper p={24} h="100%">
-            <Text component="h2" fz="md" fw={600} mb={16}>
-                {title}
-            </Text>
+        <Text fz="md" fw={700} lh={1.4}>
             {children}
-        </Paper>
+        </Text>
     );
 }
 
-function Detail({ label, hint, children }: { label: string; hint?: string; children: ReactNode }) {
+/**
+ * One figure from a student's record inside the shared stats card. Every figure
+ * after the first has a thin line on its left, so the four read as one strip.
+ */
+function Stat({
+    label,
+    first = false,
+    children,
+}: {
+    label: string;
+    first?: boolean;
+    children: ReactNode;
+}) {
     return (
-        <Stack gap={2} align="flex-start">
+        <Stack
+            gap={4}
+            px={20}
+            py={4}
+            style={first ? undefined : { borderLeft: "1px solid var(--mantine-color-gray-2)" }}
+        >
             <Text fz="xs" c="dimmed">
                 {label}
             </Text>
-            {typeof children === "string" || children == null ? (
-                <Text fz="sm" fw={600}>
-                    {children ?? "—"}
+            {typeof children === "string" ? (
+                <Text fz="xl" fw={700} lh={1.2}>
+                    {children}
                 </Text>
             ) : (
                 children
             )}
-            {hint && (
-                <Text fz="xs" c="dimmed">
-                    {hint}
-                </Text>
-            )}
         </Stack>
-    );
-}
-
-/** One figure from a student's record, with what it is. */
-function StatTile({
-    icon: Icon,
-    label,
-    children,
-}: {
-    icon: typeof IconSchool;
-    label: string;
-    children: ReactNode;
-}) {
-    return (
-        <Paper p={20}>
-            <Group gap={14} wrap="nowrap">
-                <ThemeIcon size={44} radius="md" variant="light" aria-hidden>
-                    <Icon size={22} />
-                </ThemeIcon>
-                <Stack gap={2} miw={0}>
-                    <Text fz="xs" c="dimmed">
-                        {label}
-                    </Text>
-                    {typeof children === "string" ? (
-                        <Text fz="xl" fw={700} lh={1.2}>
-                            {children}
-                        </Text>
-                    ) : (
-                        children
-                    )}
-                </Stack>
-            </Group>
-        </Paper>
     );
 }
 
@@ -114,38 +79,76 @@ function StudentDetails({
     const advising = profile.role === "Advising Student";
     return (
         <>
-            <SimpleGrid cols={{ base: 1, xs: 2, md: 4 }} spacing={16}>
-                <StatTile icon={IconChartLine} label="GPA">
-                    {formatGpa(gpa)}
-                </StatTile>
-                <StatTile icon={IconHourglass} label="Completed hours">
-                    {formatOptionalNumber(completedHours)}
-                </StatTile>
-                <StatTile icon={IconCalendar} label="Current semester">
-                    {profile.currentSemester ? `Semester ${profile.currentSemester}` : "—"}
-                </StatTile>
-                <StatTile icon={IconShieldCheck} label="Academic standing">
-                    <StatusBadge status={profile.academicStanding ?? "—"} size="lg" mt={4} />
-                </StatTile>
-            </SimpleGrid>
+            {/* One card: the figures, and for an advising student their advising details below. */}
+            <Paper py={20} px={4}>
+                {/* Req 4: a normal student's schedule status is a fifth figure here; an
+                    advising student's is in the advising card below. */}
+                <SimpleGrid cols={advising ? 4 : 5} spacing={0}>
+                    <Stat label="GPA" first>
+                        {formatGpa(gpa)}
+                    </Stat>
+                    <Stat label="Completed hours">{formatOptionalNumber(completedHours)}</Stat>
+                    <Stat label="Current semester">
+                        {profile.currentSemester ? `Semester ${profile.currentSemester}` : "—"}
+                    </Stat>
+                    <Stat label="Academic standing">
+                        <StatusBadge
+                            status={profile.academicStanding ?? "—"}
+                            size="lg"
+                            w="fit-content"
+                        />
+                    </Stat>
+                    {!advising && (
+                        <Stat label="Schedule status">
+                            <StatusBadge
+                                status={profile.scheduleStatus}
+                                size="lg"
+                                w="fit-content"
+                            />
+                        </Stat>
+                    )}
+                </SimpleGrid>
 
-            {advising && (
-                <Section title="Advising">
-                    <SimpleGrid cols={{ base: 1, xs: 2, md: 3 }} spacing={24} verticalSpacing={20}>
-                        <Detail label="Assigned advisor" hint={profile.assignedAdvisor?.email}>
-                            {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
-                        </Detail>
-                        <Detail label="Schedule status">
-                            <StatusBadge status={profile.scheduleStatus} />
-                        </Detail>
-                        {Boolean(profile.advisingReasons?.length) && (
-                            <Detail label="Advising reasons">
-                                {profile.advisingReasons!.join(", ")}
-                            </Detail>
-                        )}
-                    </SimpleGrid>
-                </Section>
-            )}
+                {/* An advising student's advising details are a second row of the same
+                    card: same four columns and dividers, a thin line between the rows. */}
+                {advising && (
+                    <>
+                        <Divider my={18} mx={20} />
+                        <SimpleGrid cols={4} spacing={0}>
+                            <Stat label="Assigned advisor" first>
+                                <TextValue>
+                                    {profile.assignedAdvisor?.fullName ?? "Not yet assigned"}
+                                </TextValue>
+                            </Stat>
+                            <Stat label="Advisor email">
+                                {profile.assignedAdvisor ? (
+                                    <CopyableEmail
+                                        email={profile.assignedAdvisor.email}
+                                        label="Copy advisor email"
+                                        strong
+                                    />
+                                ) : (
+                                    <TextValue>—</TextValue>
+                                )}
+                            </Stat>
+                            <Stat label="Schedule status">
+                                <StatusBadge
+                                    status={profile.scheduleStatus}
+                                    size="lg"
+                                    w="fit-content"
+                                />
+                            </Stat>
+                            <Stat label="Advising reasons">
+                                <TextValue>
+                                    {profile.advisingReasons?.length
+                                        ? profile.advisingReasons.join(", ")
+                                        : "—"}
+                                </TextValue>
+                            </Stat>
+                        </SimpleGrid>
+                    </>
+                )}
+            </Paper>
         </>
     );
 }
@@ -198,29 +201,9 @@ export function ProfilePage() {
                                 )}
                             </Group>
                         )}
-                        <Group gap={6} c="dimmed">
+                        <Group gap={6} c="dimmed" wrap="nowrap">
                             <IconMail size={16} aria-hidden />
-                            <Text fz="sm" c="dimmed">
-                                {profile.email}
-                            </Text>
-                            <CopyButton value={profile.email}>
-                                {({ copied, copy }) => (
-                                    <Tooltip label={copied ? "Copied" : "Copy email"}>
-                                        <ActionIcon
-                                            aria-label="Copy university email"
-                                            variant="subtle"
-                                            size="sm"
-                                            onClick={copy}
-                                        >
-                                            {copied ? (
-                                                <IconCheck size={15} />
-                                            ) : (
-                                                <IconCopy size={15} />
-                                            )}
-                                        </ActionIcon>
-                                    </Tooltip>
-                                )}
-                            </CopyButton>
+                            <CopyableEmail email={profile.email} label="Copy university email" />
                         </Group>
                     </Stack>
                 </Group>

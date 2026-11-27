@@ -159,7 +159,11 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
         sumHours !== extra ||
         cents(sumCost) !== cents(request.totalCost) ||
         request.courses.some(
-            (line) => priceLine(line.hours, line.isRepeated).subtotal !== line.subtotal,
+            (line) =>
+                !Number.isInteger(line.hours) ||
+                line.hours <= 0 ||
+                priceLine(line.hours, line.isRepeated).subtotal !== line.subtotal ||
+                priceLine(line.hours, line.isRepeated).pricePerHour !== line.pricePerHour,
         )
     )
         throw new PaymentError(409, "The approved pricing is invalid");
@@ -182,6 +186,19 @@ async function prepareActivation(request: RequestDocument, session: ClientSessio
         .select("courseCode")
         .session(session);
     const completedCodes = new Set(completedCourses.map((c) => c.courseCode));
+    // Verify each approved line against course credits and academic history,
+    // even when mismatched lines happen to preserve the overall totals.
+    let remainingAllowance = bachelor ? 0 : Math.max(0, check.allowance - currentHours);
+    for (const line of request.courses) {
+        const course = courses.find((c) => String(c._id) === String(line.course))!;
+        const hours = Math.max(0, course.creditHours - remainingAllowance);
+        remainingAllowance = Math.max(0, remainingAllowance - course.creditHours);
+        const isRepeated = records.some(
+            (r) => String(r.course) === String(line.course) && r.status === "failed",
+        );
+        if (line.hours !== hours || line.isRepeated !== isRepeated)
+            throw new PaymentError(409, "The approved itemized pricing no longer matches the courses");
+    }
     for (const course of courses) {
         if (
             records.some(

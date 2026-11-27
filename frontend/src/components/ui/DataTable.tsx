@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Box, Table, UnstyledButton, type StyleProp } from "@mantine/core";
+import { Box, Table, UnstyledButton, type MantineSpacing, type StyleProp } from "@mantine/core";
 import { IconChevronDown, IconChevronUp, IconSelector } from "@tabler/icons-react";
 import { PageFooter, pageSummary } from "./Paged.tsx";
 import { EmptyState, ErrorState, LoadingState } from "./PageStates.tsx";
@@ -11,8 +11,11 @@ export interface DataColumn<Row> {
     key: string;
     header: ReactNode;
     render: (row: Row) => ReactNode;
-    /** For longer text after the first column, such as names. Title and cells move together. */
-    align?: "left";
+    /**
+     * "left" for longer text after the first column, such as names; "center" for a
+     * first column of short values. Title and cells move together.
+     */
+    align?: "left" | "center";
     width?: StyleProp<number | string>;
     nowrap?: boolean;
     /**
@@ -61,6 +64,8 @@ export function DataTable<Row>({
     resetKey = "",
     pagination,
     defaultSort,
+    totals,
+    verticalSpacing,
 }: {
     columns: DataColumn<Row>[];
     rows: Row[] | null | undefined;
@@ -83,6 +88,13 @@ export function DataTable<Row>({
     pagination?: ServerPagination;
     /** The sort the table opens with; the key of a column that has `sort`. */
     defaultSort?: { key: string; direction: SortDirection };
+    /**
+     * A totals row at the bottom of the table, after a firm line: what each column
+     * shows there, by column key. Columns left out stay empty.
+     */
+    totals?: Record<string, ReactNode>;
+    /** Row height, for a list that has to fit many rows; the theme's default otherwise. */
+    verticalSpacing?: MantineSpacing;
 }) {
     const [pageState, setPageState] = useState({ key: resetKey, page: 1 });
     const [sortState, setSortState] = useState(defaultSort ?? null);
@@ -136,13 +148,17 @@ export function DataTable<Row>({
     return (
         <Box>
             <Table.ScrollContainer minWidth={minWidth} type="native">
-                <Table highlightOnHover={Boolean(onRowClick)}>
+                <Table highlightOnHover={Boolean(onRowClick)} verticalSpacing={verticalSpacing}>
                     <Table.Thead>
                         <Table.Tr>
                             {columns.map((column) => {
                                 if (!column.sort || pagination) {
                                     return (
-                                        <Table.Th key={column.key} ta={column.align} w={column.width}>
+                                        <Table.Th
+                                            key={column.key}
+                                            ta={column.align}
+                                            w={column.width}
+                                        >
                                             {column.header}
                                         </Table.Th>
                                     );
@@ -205,9 +221,7 @@ export function DataTable<Row>({
                                     <Table.Td
                                         key={column.key}
                                         ta={column.align}
-                                        style={
-                                            column.nowrap ? { whiteSpace: "nowrap" } : undefined
-                                        }
+                                        style={column.nowrap ? { whiteSpace: "nowrap" } : undefined}
                                     >
                                         {column.render(row)}
                                     </Table.Td>
@@ -215,6 +229,25 @@ export function DataTable<Row>({
                             </Table.Tr>
                         ))}
                     </Table.Tbody>
+                    {totals && (
+                        <Table.Tfoot>
+                            <Table.Tr
+                                style={{
+                                    borderTop: "2px solid var(--mantine-color-gray-5)",
+                                }}
+                            >
+                                {columns.map((column) => (
+                                    <Table.Td
+                                        key={column.key}
+                                        ta={column.align}
+                                        style={{ whiteSpace: "nowrap" }}
+                                    >
+                                        {totals[column.key] ?? null}
+                                    </Table.Td>
+                                ))}
+                            </Table.Tr>
+                        </Table.Tfoot>
+                    )}
                 </Table>
             </Table.ScrollContainer>
             {(noun || footer.pages > 1) && (

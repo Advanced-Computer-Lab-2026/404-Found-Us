@@ -1,0 +1,235 @@
+{"name":"public/login.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/login"}
+{"name":"public/dev-test-account-picker.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/login"}
+{"name":"public/login-required-fields.jpg","state":"validation","sources":[],"url":"http://127.0.0.1:5178/login"}
+{"name":"public/forgot-password.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/forgot-password"}
+{"name":"public/forgot-password-required-email.jpg","state":"validation","sources":[],"url":"http://127.0.0.1:5178/forgot-password"}
+{"name":"public/password-recovery-step-two.jpg","state":"mocked email delivery","sources":[],"url":"http://127.0.0.1:5178/forgot-password"}
+{"name":"coordinator/root.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/"}
+{"name":"coordinator/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/home"}
+{"name":"coordinator/pending-work.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"coordinator/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"coordinator/graduation-plans--submitted.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/graduation-plans/submitted"}
+{"name":"coordinator/exit-exam-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests"}
+{"name":"coordinator/exit-exam-requests--6b0801b4e45e9ef160a83b9f.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"coordinator/swap-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/swap-requests"}
+{"name":"coordinator/slot-change-review.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-review"}
+{"name":"coordinator/extra-hours-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/extra-hours-requests"}
+{"name":"coordinator/removal-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/removal-requests"}
+{"name":"coordinator/advisors.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advisors"}
+{"name":"coordinator/advisor-assignments.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advisor-assignments"}
+{"name":"coordinator/students.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/students"}
+{"name":"coordinator/schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule"}
+{"name":"coordinator/schedule-templates.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule-templates"}
+{"name":"coordinator/schedule-templates--new.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule-templates/new"}
+{"name":"coordinator/advising-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-history"}
+{"name":"coordinator/schedule-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule-history"}
+{"name":"coordinator/financial-records.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/financial-records"}
+{"name":"coordinator/__qa--unknown-page.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/__qa/unknown-page"}
+{"name":"coordinator/exit-exam-approve-dialog.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"coordinator/exit-exam-reject-dialog.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"coordinator/template-edit-courses.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/schedule-templates"}
+{"name":"coordinator/template-assign-students.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/schedule-templates"}
+{"name":"coordinator/student-detail.jpg","state":"record","sources":[],"url":"http://127.0.0.1:5178/students/64-07784"}
+{"name":"coordinator/submitted-plan-detail.jpg","state":"record","sources":[],"url":"http://127.0.0.1:5178/graduation-plans/submitted/6b0801b3c9f5194745b3434e"}
+{"name":"coordinator/slot-change-detail.jpg","state":"record","sources":[],"url":"http://127.0.0.1:5178/slot-change-review/6b0801b0e45e9ef160a83b8a"}
+{"name":"coordinator/template-timetable.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/schedule-templates"}
+{"name":"coordinator/notifications-popover.jpg","state":"popover","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"coordinator/user-menu.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/student-directory-filters.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/students"}
+{"name":"coordinator/empty-student-search.jpg","state":"empty state","sources":[],"url":"http://127.0.0.1:5178/students?search=capture-example-no-matches"}
+{"name":"public/signed-out.jpg","state":"session state","sources":[],"url":"http://127.0.0.1:5178/login"}
+{"name":"administrator/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/home"}
+{"name":"administrator/extra-hours-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/extra-hours-requests"}
+{"name":"administrator/academicterm.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/academicterm"}
+{"name":"administrator/courses.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/courses"}
+{"name":"administrator/students.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/students"}
+{"name":"administrator/user-management.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/user-management"}
+{"name":"administrator/course-offerings.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/course-offerings"}
+{"name":"administrator/course-offerings--new.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/course-offerings/new"}
+{"name":"administrator/schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule"}
+{"name":"administrator/financial-records.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/financial-records"}
+{"name":"administrator/schedule-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule-history"}
+{"name":"administrator/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"administrator/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"administrator/offering-detail.jpg","state":"record","sources":[],"url":"http://127.0.0.1:5178/course-offerings/6b080157c9f5194745b34311"}
+{"name":"administrator/offering-edit.jpg","state":"record edit","sources":[],"url":"http://127.0.0.1:5178/course-offerings/6b080157c9f5194745b34311/edit"}
+{"name":"administrator/schedule-history-detail.jpg","state":"record","sources":[],"url":"http://127.0.0.1:5178/schedule-history/64-00005"}
+{"name":"administrator/add-term.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/academicterm"}
+{"name":"administrator/edit-term.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/academicterm"}
+{"name":"administrator/add-course.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/courses"}
+{"name":"administrator/edit-course.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/courses"}
+{"name":"administrator/import-courses.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/courses"}
+{"name":"administrator/delete-course-confirmation.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/courses"}
+{"name":"administrator/duplicate-offerings.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/course-offerings"}
+{"name":"toasts/administrator-01-02-03.jpg","state":"source-based toast preview","sources":[1,2,3],"url":"http://127.0.0.1:5178/home?__qa_toasts=1,2,3"}
+{"name":"toasts/administrator-04-05-06.jpg","state":"source-based toast preview","sources":[4,5,6],"url":"http://127.0.0.1:5178/home?__qa_toasts=4,5,6"}
+{"name":"toasts/administrator-07-08-09.jpg","state":"source-based toast preview","sources":[7,8,9],"url":"http://127.0.0.1:5178/home?__qa_toasts=7,8,9"}
+{"name":"toasts/administrator-10-11-12.jpg","state":"source-based toast preview","sources":[10,11,12],"url":"http://127.0.0.1:5178/home?__qa_toasts=10,11,12"}
+{"name":"toasts/catalog-13-14-15.jpg","state":"source-based toast preview","sources":[13,14,15],"url":"http://127.0.0.1:5178/home?__qa_toasts=13,14,15"}
+{"name":"toasts/catalog-16-17-18.jpg","state":"source-based toast preview","sources":[16,17,18],"url":"http://127.0.0.1:5178/home?__qa_toasts=16,17,18"}
+{"name":"toasts/catalog-19-20-21.jpg","state":"source-based toast preview","sources":[19,20,21],"url":"http://127.0.0.1:5178/home?__qa_toasts=19,20,21"}
+{"name":"toasts/catalog-22-23-24.jpg","state":"source-based toast preview","sources":[22,23,24],"url":"http://127.0.0.1:5178/home?__qa_toasts=22,23,24"}
+{"name":"toasts/catalog-25-26-27.jpg","state":"source-based toast preview","sources":[25,26,27],"url":"http://127.0.0.1:5178/home?__qa_toasts=25,26,27"}
+{"name":"toasts/catalog-28-29-30.jpg","state":"source-based toast preview","sources":[28,29,30],"url":"http://127.0.0.1:5178/home?__qa_toasts=28,29,30"}
+{"name":"toasts/catalog-31-32-33.jpg","state":"source-based toast preview","sources":[31,32,33],"url":"http://127.0.0.1:5178/home?__qa_toasts=31,32,33"}
+{"name":"toasts/catalog-34-35-36.jpg","state":"source-based toast preview","sources":[34,35,36],"url":"http://127.0.0.1:5178/home?__qa_toasts=34,35,36"}
+{"name":"toasts/catalog-37-38-39.jpg","state":"source-based toast preview","sources":[37,38,39],"url":"http://127.0.0.1:5178/home?__qa_toasts=37,38,39"}
+{"name":"toasts/catalog-40-41-42.jpg","state":"source-based toast preview","sources":[40,41,42],"url":"http://127.0.0.1:5178/home?__qa_toasts=40,41,42"}
+{"name":"toasts/catalog-43-44-45.jpg","state":"source-based toast preview","sources":[43,44,45],"url":"http://127.0.0.1:5178/home?__qa_toasts=43,44,45"}
+{"name":"toasts/catalog-46-47-48.jpg","state":"source-based toast preview","sources":[46,47,48],"url":"http://127.0.0.1:5178/home?__qa_toasts=46,47,48"}
+{"name":"toasts/catalog-49-50-51.jpg","state":"source-based toast preview","sources":[49,50,51],"url":"http://127.0.0.1:5178/home?__qa_toasts=49,50,51"}
+{"name":"toasts/catalog-52-53-54.jpg","state":"source-based toast preview","sources":[52,53,54],"url":"http://127.0.0.1:5178/home?__qa_toasts=52,53,54"}
+{"name":"toasts/catalog-55-56-57.jpg","state":"source-based toast preview","sources":[55,56,57],"url":"http://127.0.0.1:5178/home?__qa_toasts=55,56,57"}
+{"name":"toasts/catalog-58.jpg","state":"source-based toast preview","sources":[58],"url":"http://127.0.0.1:5178/home?__qa_toasts=58"}
+{"name":"advisor/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/home"}
+{"name":"advisor/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"advisor/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"advisor/advising-students.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students"}
+{"name":"advisor/graduation-plans.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/graduation-plans"}
+{"name":"advisor/exit-exam-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests"}
+{"name":"advisor/exit-exam-requests--6b0801b4e45e9ef160a83b9f.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"advisor/swap-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/swap-requests"}
+{"name":"advisor/slot-change-review.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-review"}
+{"name":"advisor/advising-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-history"}
+{"name":"advisor/advising-students--61-09317.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317"}
+{"name":"advisor/advising-students--61-09317--academic-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/academic-history"}
+{"name":"advisor/advising-students--61-09317--transcript.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/transcript"}
+{"name":"advisor/advising-students--61-09317--graduation-plan.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/graduation-plan"}
+{"name":"advisor/advising-students--61-09317--schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/schedule"}
+{"name":"advisor/advising-students--61-09317--extra-hours.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/extra-hours"}
+{"name":"advisor/advising-students--61-09317--draft-schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/draft-schedule"}
+{"name":"advisor/advising-students--61-09317--advising-schedule--courses.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/advising-schedule/courses"}
+{"name":"advisor/advising-students--61-09317--advising-schedule--slots.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-students/61-09317/advising-schedule/slots"}
+{"name":"advisor/advising-history--61-09317.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/advising-history/61-09317"}
+{"name":"advisor/slot-change-review--6b0801b0e45e9ef160a83b8a.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-review/6b0801b0e45e9ef160a83b8a"}
+{"name":"advisor/exit-exam-withdraw-dialog.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"public/inactive-account-error.jpg","state":"live sign-in error","sources":[],"url":"http://127.0.0.1:5178/login"}
+{"name":"advising-student/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/home"}
+{"name":"advising-student/schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule"}
+{"name":"advising-student/my-courses.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-courses"}
+{"name":"advising-student/wallet.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/wallet"}
+{"name":"advising-student/academic-history.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/academic-history"}
+{"name":"advising-student/transcript.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/transcript"}
+{"name":"advising-student/my-graduation-plan.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-graduation-plan"}
+{"name":"advising-student/my-exit-exam-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-exit-exam-requests"}
+{"name":"advising-student/calendar-integration.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/calendar-integration"}
+{"name":"advising-student/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"advising-student/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"advising-student/schedule-week.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/schedule?tab=schedule"}
+{"name":"advising-student/schedule-courses-tab.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/schedule?tab=courses"}
+{"name":"advising-student/schedule-slot-changes-tab.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/schedule?tab=requests"}
+{"name":"advising-student/schedule-preferences-tab.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/schedule?tab=preferences"}
+{"name":"advising-student/wallet-payments.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/wallet"}
+{"name":"advising-student/wallet-transactions.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/wallet"}
+{"name":"normal-student/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/home"}
+{"name":"normal-student/schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule"}
+{"name":"normal-student/my-courses.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-courses"}
+{"name":"normal-student/swap-schedule.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/swap-schedule"}
+{"name":"normal-student/available-swaps.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/available-swaps"}
+{"name":"normal-student/my-swap-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-swap-requests"}
+{"name":"normal-student/slot-change-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"normal-student/calendar-integration.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/calendar-integration"}
+{"name":"normal-student/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"normal-student/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"normal-student/group-swap-options.jpg","state":"synthetic swap fixture","sources":[],"url":"http://127.0.0.1:5178/swap-schedule?__qa_fixture=swap"}
+{"name":"normal-student/peer-swap-options.jpg","state":"synthetic swap fixture","sources":[],"url":"http://127.0.0.1:5178/available-swaps?__qa_fixture=swap"}
+{"name":"normal-student/group-comparison.jpg","state":"synthetic swap fixture","sources":[],"url":"http://127.0.0.1:5178/swap-schedule/compare/3?__qa_fixture=swap"}
+{"name":"normal-student/peer-comparison.jpg","state":"synthetic swap fixture","sources":[],"url":"http://127.0.0.1:5178/available-swaps/compare/capture-peer?__qa_fixture=swap"}
+{"name":"normal-student/comparison-unavailable.jpg","state":"synthetic swap fixture","sources":[],"url":"http://127.0.0.1:5178/available-swaps/compare/no-longer-available?__qa_fixture=swap"}
+{"name":"normal-student/seeded-swap-data-error.jpg","state":"live seed error","sources":[],"url":"http://127.0.0.1:5178/swap-schedule"}
+{"name":"advising-student/my-advisor.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/my-advisor"}
+{"name":"advising-student/slot-change-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"advising-student/schedule-tab-schedule-pick-1.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/schedule?tab=schedule&pick=1"}
+{"name":"advising-student/slot-change-approved.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"advising-student/slot-change-rejected.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"advising-student/slot-change-withdrawn.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"advising-student/slot-change-pending.jpg","state":"dialog","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"advising-student/change-password-entry.jpg","state":"account workflow","sources":[],"url":"http://127.0.0.1:5178/schedule"}
+{"name":"public/forgot-password-request-error.jpg","state":"simulated request error","sources":[],"url":"http://127.0.0.1:5178/forgot-password?__qa_fixture=load-error"}
+{"name":"public/password-recovery-step-two.jpg","state":"simulated email delivery","sources":[],"url":"http://127.0.0.1:5178/forgot-password"}
+{"name":"coordinator/exit-exam-loading.jpg","state":"simulated loading","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests?__qa_fixture=loading"}
+{"name":"coordinator/exit-exam-load-error.jpg","state":"simulated API failure","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests?__qa_fixture=load-error"}
+{"name":"coordinator/exit-exam-missing-record.jpg","state":"live missing-record error","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/000000000000000000000000"}
+{"name":"coordinator/pending-work-by-request.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/pending-work-by-advisor.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/pending-work-advising-students.jpg","state":"tab","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/unknown-route.jpg","state":"404","sources":[],"url":"http://127.0.0.1:5178/__qa/unknown-page"}
+{"name":"coordinator/role-access-denied.jpg","state":"role access denied","sources":[],"url":"http://127.0.0.1:5178/slot-change-requests"}
+{"name":"coordinator/exit-exam-status-filter.jpg","state":"filter menu","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests"}
+{"name":"coordinator/root.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/home.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/pending-work.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/pending-work"}
+{"name":"coordinator/profile.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/profile"}
+{"name":"coordinator/notifications.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/notifications"}
+{"name":"coordinator/graduation-plans--submitted.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/graduation-plans/submitted"}
+{"name":"coordinator/exit-exam-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests"}
+{"name":"coordinator/exit-exam-requests--6b0801b4e45e9ef160a83b9f.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f"}
+{"name":"coordinator/swap-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/swap-requests"}
+{"name":"coordinator/slot-change-review.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/slot-change-review"}
+{"name":"coordinator/extra-hours-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/extra-hours-requests"}
+{"name":"coordinator/removal-requests.jpg","state":"default","sources":[],"url":"http://127.0.0.1:5178/removal-requests"}
+{"name":"coordinator/students.jpg","state":"default","title":"Student directory","url":"http://127.0.0.1:5178/students","sources":[]}
+{"name":"coordinator/advisor-assignments.jpg","state":"default","title":"Assign advisors","url":"http://127.0.0.1:5178/advisor-assignments?status=unassigned","sources":[]}
+{"name":"coordinator/advisors.jpg","state":"default","title":"Advisors","url":"http://127.0.0.1:5178/advisors","sources":[]}
+{"name":"coordinator/schedule-templates.jpg","state":"default","title":"Schedule templates","url":"http://127.0.0.1:5178/schedule-templates","sources":[]}
+{"name":"coordinator/schedule.jpg","state":"default","title":"Schedules","url":"http://127.0.0.1:5178/schedule","sources":[]}
+{"name":"coordinator/schedule-templates--new.jpg","state":"default","title":"Add template","url":"http://127.0.0.1:5178/schedule-templates/new","sources":[]}
+{"name":"coordinator/schedule-history.jpg","state":"default","title":"Schedule history","url":"http://127.0.0.1:5178/schedule-history","sources":[]}
+{"name":"coordinator/__qa--unknown-page.jpg","state":"default","title":"Page not found","url":"http://127.0.0.1:5178/__qa/unknown-page","sources":[]}
+{"name":"coordinator/advising-history.jpg","state":"default","title":"Advising history","url":"http://127.0.0.1:5178/advising-history","sources":[]}
+{"name":"coordinator/financial-records.jpg","state":"default","title":"Financial records","url":"http://127.0.0.1:5178/financial-records","sources":[]}
+{"name":"coordinator/submitted-plan-detail.jpg","state":"record","title":"Graduation plan","url":"http://127.0.0.1:5178/graduation-plans/submitted/6b0801b3c9f5194745b3434e","sources":[]}
+{"name":"coordinator/student-detail.jpg","state":"record","title":"Student details","url":"http://127.0.0.1:5178/students/64-07784","sources":[]}
+{"name":"coordinator/slot-change-detail.jpg","state":"record","title":"Slot-change request","url":"http://127.0.0.1:5178/slot-change-review/6b0801b0e45e9ef160a83b8a","sources":[]}
+{"name":"administrator/academicterm.jpg","state":"default","title":"Academic terms","url":"http://127.0.0.1:5178/academicterm","sources":[]}
+{"name":"administrator/home.jpg","state":"default","title":"Home","url":"http://127.0.0.1:5178/home","sources":[]}
+{"name":"administrator/courses.jpg","state":"default","title":"Course catalogue","url":"http://127.0.0.1:5178/courses","sources":[]}
+{"name":"administrator/extra-hours-requests.jpg","state":"default","title":"Extra-hours requests","url":"http://127.0.0.1:5178/extra-hours-requests","sources":[]}
+{"name":"administrator/students.jpg","state":"default","title":"Student directory","url":"http://127.0.0.1:5178/students","sources":[]}
+{"name":"administrator/user-management.jpg","state":"default","title":"User management","url":"http://127.0.0.1:5178/user-management","sources":[]}
+{"name":"administrator/course-offerings--new.jpg","state":"default","title":"Create course offering","url":"http://127.0.0.1:5178/course-offerings/new","sources":[]}
+{"name":"administrator/course-offerings.jpg","state":"default","title":"Course offerings","url":"http://127.0.0.1:5178/course-offerings","sources":[]}
+{"name":"administrator/schedule.jpg","state":"default","title":"Schedules","url":"http://127.0.0.1:5178/schedule","sources":[]}
+{"name":"administrator/schedule-history.jpg","state":"default","title":"Schedule history","url":"http://127.0.0.1:5178/schedule-history","sources":[]}
+{"name":"administrator/profile.jpg","state":"default","title":"My profile","url":"http://127.0.0.1:5178/profile","sources":[]}
+{"name":"administrator/financial-records.jpg","state":"default","title":"Financial records","url":"http://127.0.0.1:5178/financial-records","sources":[]}
+{"name":"administrator/notifications.jpg","state":"default","title":"Notifications","url":"http://127.0.0.1:5178/notifications","sources":[]}
+{"name":"administrator/offering-detail.jpg","state":"record","title":"Course offering","url":"http://127.0.0.1:5178/course-offerings/6b080157c9f5194745b34311","sources":[]}
+{"name":"administrator/schedule-history-detail.jpg","state":"record","title":"Schedule history","url":"http://127.0.0.1:5178/schedule-history/64-00005","sources":[]}
+{"name":"administrator/offering-edit.jpg","state":"record edit","title":"Edit course offering","url":"http://127.0.0.1:5178/course-offerings/6b080157c9f5194745b34311/edit","sources":[]}
+{"name":"advisor/profile.jpg","state":"default","title":"My profile","url":"http://127.0.0.1:5178/profile","sources":[]}
+{"name":"advisor/home.jpg","state":"default","title":"Home","url":"http://127.0.0.1:5178/home","sources":[]}
+{"name":"advisor/notifications.jpg","state":"default","title":"Notifications","url":"http://127.0.0.1:5178/notifications","sources":[]}
+{"name":"advisor/graduation-plans.jpg","state":"default","title":"Graduation plans","url":"http://127.0.0.1:5178/graduation-plans","sources":[]}
+{"name":"advisor/exit-exam-requests.jpg","state":"default","title":"Exit-exam requests","url":"http://127.0.0.1:5178/exit-exam-requests","sources":[]}
+{"name":"advisor/advising-students.jpg","state":"default","title":"Advising students","url":"http://127.0.0.1:5178/advising-students","sources":[]}
+{"name":"advisor/swap-requests.jpg","state":"default","title":"Swap requests","url":"http://127.0.0.1:5178/swap-requests","sources":[]}
+{"name":"advisor/exit-exam-requests--6b0801b4e45e9ef160a83b9f.jpg","state":"default","title":"Exit-exam request","url":"http://127.0.0.1:5178/exit-exam-requests/6b0801b4e45e9ef160a83b9f","sources":[]}
+{"name":"advisor/slot-change-review.jpg","state":"default","title":"Slot-change requests","url":"http://127.0.0.1:5178/slot-change-review","sources":[]}
+{"name":"advisor/advising-history.jpg","state":"default","title":"Advising history","url":"http://127.0.0.1:5178/advising-history","sources":[]}
+{"name":"advisor/advising-students--61-09317--academic-history.jpg","state":"default","title":"Academic history","url":"http://127.0.0.1:5178/advising-students/61-09317/academic-history","sources":[]}
+{"name":"advisor/advising-students--61-09317--transcript.jpg","state":"default","title":"Transcript","url":"http://127.0.0.1:5178/advising-students/61-09317/transcript","sources":[]}
+{"name":"advisor/advising-students--61-09317.jpg","state":"default","title":"Student details","url":"http://127.0.0.1:5178/advising-students/61-09317","sources":[]}
+{"name":"advisor/advising-students--61-09317--schedule.jpg","state":"default","title":"Student's schedule","url":"http://127.0.0.1:5178/advising-students/61-09317/schedule","sources":[]}
+{"name":"advisor/advising-students--61-09317--extra-hours.jpg","state":"default","title":"Request extra hours","url":"http://127.0.0.1:5178/advising-students/61-09317/extra-hours","sources":[]}
+{"name":"advisor/advising-students--61-09317--graduation-plan.jpg","state":"default","title":"Graduation plan","url":"http://127.0.0.1:5178/advising-students/61-09317/graduation-plan","sources":[]}
+{"name":"advisor/advising-students--61-09317--advising-schedule--slots.jpg","state":"default","title":"Advising schedule","url":"http://127.0.0.1:5178/advising-students/61-09317/advising-schedule/slots","sources":[]}
+{"name":"advisor/advising-history--61-09317.jpg","state":"default","title":"Academic history","url":"http://127.0.0.1:5178/advising-history/61-09317","sources":[]}
+{"name":"advisor/slot-change-review--6b0801b0e45e9ef160a83b8a.jpg","state":"default","title":"Slot-change request","url":"http://127.0.0.1:5178/slot-change-review/6b0801b0e45e9ef160a83b8a","sources":[]}
+{"name":"advisor/advising-students--61-09301--advising-schedule--courses.jpg","state":"default","title":"Advising schedule","url":"http://127.0.0.1:5178/advising-students/61-09301/advising-schedule/courses","sources":[]}
+{"name":"advisor/advising-students--61-09301--advising-schedule--slots.jpg","state":"default","title":"Advising schedule","url":"http://127.0.0.1:5178/advising-students/61-09301/advising-schedule/slots","sources":[]}
+{"name":"advisor/advising-students--61-09311--advising-schedule--courses.jpg","state":"default","title":"Advising schedule","url":"http://127.0.0.1:5178/advising-students/61-09311/advising-schedule/courses","sources":[]}
+{"name":"advising-student/my-courses.jpg","state":"default","title":"My courses","url":"http://127.0.0.1:5178/my-courses","sources":[]}
+{"name":"advising-student/home.jpg","state":"default","title":"My schedule","url":"http://127.0.0.1:5178/schedule","sources":[]}
+{"name":"advising-student/wallet.jpg","state":"default","title":"Wallet & payments","url":"http://127.0.0.1:5178/wallet","sources":[]}
+{"name":"advising-student/academic-history.jpg","state":"default","title":"Academic history","url":"http://127.0.0.1:5178/academic-history","sources":[]}
+{"name":"advising-student/my-graduation-plan.jpg","state":"default","title":"Graduation plan","url":"http://127.0.0.1:5178/my-graduation-plan","sources":[]}
+{"name":"advising-student/transcript.jpg","state":"default","title":"Transcript","url":"http://127.0.0.1:5178/transcript","sources":[]}
+{"name":"advising-student/calendar-integration.jpg","state":"default","title":"Google Calendar","url":"http://127.0.0.1:5178/calendar-integration","sources":[]}
+{"name":"advising-student/my-exit-exam-requests.jpg","state":"default","title":"Exit-exam requests","url":"http://127.0.0.1:5178/my-exit-exam-requests","sources":[]}
+{"name":"advising-student/notifications.jpg","state":"default","title":"Notifications","url":"http://127.0.0.1:5178/notifications","sources":[]}
+{"name":"advising-student/profile.jpg","state":"default","title":"My profile","url":"http://127.0.0.1:5178/profile","sources":[]}
+{"name":"advising-student/my-advisor.jpg","state":"default","title":"My advisor","url":"http://127.0.0.1:5178/my-advisor","sources":[]}
+{"name":"advising-student/slot-change-requests.jpg","state":"default","title":"Slot-change requests","url":"http://127.0.0.1:5178/slot-change-requests","sources":[]}
+{"name":"advising-student/schedule-tab-schedule-pick-1.jpg","state":"default","title":"My schedule","url":"http://127.0.0.1:5178/schedule?tab=schedule&pick=1","sources":[]}

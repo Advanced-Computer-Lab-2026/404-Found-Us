@@ -1,88 +1,104 @@
 /* Roomier where the window is tall; on a small laptop it still fits without scrolling. */
 .student-workspace {
     --student-gap: 10px;
-    --student-header-pad: 8px;
     --student-pad: 12px;
-    --student-row-gap: 8px;
-    --student-divider: 10px;
 }
 @media (min-height: 740px) {
     .student-workspace {
         --student-gap: 16px;
-        --student-header-pad: 14px;
         --student-pad: 18px;
-        --student-row-gap: 12px;
-        --student-divider: 14px;
     }
 }
 @media (min-height: 860px) {
     .student-workspace {
         --student-gap: 20px;
-        --student-header-pad: 20px;
         --student-pad: 26px;
-        --student-row-gap: 16px;
-        --student-divider: 24px;
     }
 }
 
-/* The student's other pages. */
-.student-workspace .student-record {
-    border: 1px solid var(--mantine-color-brand-4);
-    background: var(--mantine-color-brand-1);
-    color: var(--mantine-color-brand-9);
+/* The student's facts: label over value, split by thin lines, framed on the
+   page's own background like the stat strip on the home pages. */
+/* The facts across the page, so all of them fit on one line. */
+.student-facts--full {
+    width: 100%;
 }
-.student-workspace .student-record:hover {
-    background: var(--mantine-color-brand-2);
+/* Each fact grows, so they spread evenly across the card instead of bunching left. */
+.student-facts--full > .student-fact {
+    flex: 1 1 auto;
 }
-
-/* Who the student is, the key facts and the main action, on one line. */
-.student-header {
+/* The actions at the right end of the tab bar, the account action after a divider. */
+.student-tab-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+}
+/* Req 10: the account action, last on the page, in a red strip (green to reactivate). */
+.student-danger {
     display: flex;
     flex-wrap: wrap;
     align-items: center;
-    gap: 12px 20px;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 14px 18px;
+    border: 1px solid var(--mantine-color-red-2);
+    background: var(--mantine-color-red-0);
+    border-radius: var(--mantine-radius-lg);
 }
-.student-header-name {
-    flex: 1 1 290px;
+.student-danger[data-inactive] {
+    border-color: var(--mantine-color-gray-3);
+    background: var(--mantine-color-gray-0);
 }
-.student-facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 8px 18px;
-    margin: 0;
-}
-.student-facts dd,
-.student-rows dd {
-    margin: 0;
+.student-danger > div {
+    flex: 1 1 320px;
     min-width: 0;
 }
 
-@media (min-width: 1500px) {
-    .student-facts {
-        column-gap: 40px;
-    }
+.student-facts {
+    justify-self: start;
+}
+.student-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
 }
 
-.student-sections {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr));
-    gap: 14px 24px;
-}
-
-/* Label and value pairs. */
-.student-rows {
-    display: grid;
-    grid-template-columns: max-content minmax(0, 1fr);
-    gap: var(--student-row-gap) 16px;
-    align-items: baseline;
+.student-facts {
+    display: flex;
+    flex-wrap: wrap;
+    row-gap: 12px;
     margin: 0;
+    padding: 12px 0;
+    border: 1px solid var(--mantine-color-gray-4);
+    border-radius: var(--mantine-radius-lg);
 }
+.student-fact {
+    padding: 0 18px;
+    min-width: 0;
+}
+.student-fact + .student-fact {
+    border-left: 1px solid var(--mantine-color-gray-4);
+}
+
+/* In the overview every strip has the same five equal columns, so the dividers
+   line up from one strip to the next. */
+.student-facts--section {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    padding: 14px 0;
+}
+.student-facts--section .student-fact {
+    padding: 0 22px;
+}
+
 /* A long request name wraps rather than being cut off. */
-.student-rows .mantine-Badge-root {
+.student-fact .mantine-Badge-root {
     height: auto;
     min-height: 22px;
 }
-.student-rows .mantine-Badge-label {
+.student-fact .mantine-Badge-label {
     white-space: normal;
 }
 
@@ -91,14 +107,4 @@
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr));
     gap: 16px;
     align-items: start;
-}
-
-@media (max-width: 600px) {
-    .student-rows {
-        grid-template-columns: minmax(0, 1fr);
-        gap: 2px;
-    }
-    .student-rows dd {
-        margin-bottom: 6px;
-    }
 }

@@ -52,7 +52,8 @@
 .app-shell .mantine-Table-table:has(> thead) :is(.mantine-Table-th, .mantine-Table-td):first-child {
     padding-inline-start: 20px;
 }
-.app-shell .mantine-Table-tr[data-hover]:hover {
+/* Only the rows that stand for a record: never the header or the totals row. */
+.app-shell .mantine-Table-tbody .mantine-Table-tr[data-hover]:hover {
     background: var(--mantine-color-brand-0);
 }
 .app-shell .mantine-Input-input {

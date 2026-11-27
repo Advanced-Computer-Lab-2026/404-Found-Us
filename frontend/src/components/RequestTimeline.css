@@ -1,0 +1,132 @@
+.request-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.request-timeline-event {
+    display: grid;
+    grid-template-columns: 24px minmax(0, 1fr);
+    gap: 10px;
+    position: relative;
+    padding-bottom: 10px;
+}
+.request-timeline-event:last-child {
+    padding-bottom: 0;
+}
+.request-timeline-event:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 11px;
+    top: 24px;
+    bottom: 0;
+    width: 2px;
+    background: var(--mantine-color-gray-3);
+}
+.request-timeline-marker {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    z-index: 1;
+}
+.request-timeline-content {
+    min-width: 0;
+    padding: 1px 0 10px;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+    overflow-wrap: anywhere;
+}
+.request-timeline-event:last-child .request-timeline-content {
+    border-bottom: 0;
+    padding-bottom: 0;
+}
+.request-timeline-note {
+    white-space: pre-wrap;
+}
+@media (max-width: 36em) {
+    .request-timeline-event {
+        gap: 8px;
+    }
+    .request-timeline-content {
+        padding: 1px 0 10px;
+    }
+}
+
+.request-timeline-heading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 20px;
+    flex-wrap: wrap;
+}
+.request-timeline-summary {
+    display: flex;
+    align-items: baseline;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+    min-width: 0;
+}
+.request-timeline-heading time {
+    white-space: nowrap;
+}
+.request-timeline-latest {
+    color: var(--mantine-color-brand-7);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+}
+
+/* The same rail and marker, sized for the student's request card. Every event
+   but the last reserves one height, so each length of rail between two dots is
+   identical whether or not that event carries a note. */
+.compact-timeline {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+}
+.compact-timeline-event {
+    display: grid;
+    grid-template-columns: 10px minmax(0, 1fr);
+    gap: 12px;
+    position: relative;
+    padding-bottom: 18px;
+    /* Event name, date line and one line of note, plus the padding below: the
+       height an event with a note needs, so one without a note matches it. */
+    min-height: 80px;
+}
+.compact-timeline-event:last-child {
+    padding-bottom: 0;
+    min-height: 0;
+}
+.compact-timeline-event:not(:last-child)::before {
+    content: "";
+    position: absolute;
+    left: 4px;
+    top: 16px;
+    bottom: 0;
+    width: 2px;
+    background: var(--mantine-color-gray-3);
+}
+.compact-timeline-dot {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+    z-index: 1;
+}
+.compact-timeline-note {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Narrow enough that a note runs to two lines: reserve the taller event, so the
+   rail between two dots stays one length here too. Measured at the width where
+   an attributed note wraps, not at the layout breakpoint above. */
+@media (max-width: 30em) {
+    .compact-timeline-event {
+        min-height: 100px;
+    }
+    .compact-timeline-event:last-child {
+        min-height: 0;
+    }
+}

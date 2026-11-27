@@ -10,12 +10,12 @@ export function GoogleCalendarButton() {
                 component={Link}
                 to="/calendar-integration"
                 className="print-hidden"
-                size={32}
+                size={35}
                 radius="md"
                 variant="default"
                 aria-label="Google Calendar"
             >
-                <IconCalendarShare size={18} />
+                <IconCalendarShare size={19} />
             </ActionIcon>
         </Tooltip>
     );

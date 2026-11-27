@@ -68,8 +68,8 @@ const studentCore = [
 const roleGroups = (role?: string): NavGroup[] => {
     if (role === "Administrator") {
         return [
-            { label: "University records", items: [item("Students", "/students", IconUsers), item("Users", "/user-management", IconUserCheck), item("Academic terms", "/academicterm", IconCalendar)] },
-            { label: "Academic structure", items: [item("Course catalogue", "/courses", IconBook), item("Course offerings", "/course-offerings", IconList), item("Schedules", "/schedule", IconCalendar)] },
+            { label: "University records", items: [item("Students", "/students", IconUsers), item("Users", "/user-management", IconUserCheck), item("Term management", "/academicterm", IconCalendar)] },
+            { label: "Academic structure", items: [item("Course catalogue", "/courses", IconBook), item("Course offerings", "/course-offerings", IconList)] },
             { label: "Oversight", items: [item("Activity history", "/advising-history", IconCertificate), item("Notifications", "/notifications", IconBell)] },
         ];
     }
@@ -84,13 +84,13 @@ const roleGroups = (role?: string): NavGroup[] => {
         return [
             { label: "Student work", items: [item("Advising students", "/advising-students", IconUsers), item("Schedules", "/schedule", IconCalendar), item("Slot changes", "/slot-change-review", IconArrowsLeftRight)] },
             { label: "Completion", items: [item("Graduation plans", "/graduation-plans", IconCertificate), item("Exit exams", "/exit-exam-requests", IconBook), item("Activity history", "/advising-history", IconList)] },
-            { label: "Updates", items: [item("Swap requests", "/swap-requests", IconArrowsLeftRight), item("Notifications", "/notifications", IconBell)] },
+            { label: "Updates", items: [item("Notifications", "/notifications", IconBell)] },
         ];
     }
     if (role === "Advising Student") {
         return [
             { label: "My studies", items: studentCore },
-            { label: "Advising", items: [item("My advisor", "/my-advisor", IconUserCheck), item("Transcript", "/transcript", IconCertificate), item("Slot-change requests", "/slot-change-requests", IconArrowsLeftRight)] },
+            { label: "Advising", items: [item("My advisor", "/my-advisor", IconUserCheck), item("Slot-change requests", "/slot-change-requests", IconArrowsLeftRight)] },
             { label: "Account", items: [item("Wallet & payments", "/wallet", IconWallet), item("Notifications", "/notifications", IconBell)] },
         ];
     }

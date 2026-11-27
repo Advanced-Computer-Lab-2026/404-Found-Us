@@ -114,12 +114,14 @@ async function resolveStudentSwapContext(
     return { termId, currentStudyGroup, studentCourseCodes, groups };
 }
 
+// Req 122: the Coordinator follows normal-student swaps. Advisors work only with
+// advising students (Req 50 onward), so they are not told about swaps.
 async function notifySwapStaff(
     student: UserDocument,
     request: ScheduleSwapRequestDocument,
 ): Promise<void> {
     const staff = await User.find({
-        role: { $in: ["Advisor", "Coordinator"] },
+        role: "Coordinator",
         isActive: true,
     });
     if (staff.length === 0) return;
@@ -333,28 +335,61 @@ swapRouter.post("/whole-schedule/requests", requireAuth, async (req, res, next) 
     }
 });
 
-// Advisors and coordinators review the open whole-schedule swap requests.
+// Req 122: the Coordinator sees the open whole-schedule swap requests. Swaps are
+// completed between students (Req 37); Advisors have no part in them.
 swapRouter.get("/whole-schedule/requests", requireAuth, async (req, res, next) => {
     try {
         const viewer = req.user!;
-        if (viewer.role !== "Advisor" && viewer.role !== "Coordinator") {
+        if (viewer.role !== "Coordinator") {
             res.status(403).json({
-                error: "Only advisors and coordinators can review swap requests",
+                error: "Only coordinators can view swap requests",
             });
             return;
         }
 
-        const requests = (await ScheduleSwapRequest.find({ status: "open" })
+        // ?scope=all lists every request (the swap requests page); without it only the open
+        // ones, which the pending-work dashboard counts.
+        const all = req.query.scope === "all";
+        const requests = (await ScheduleSwapRequest.find(all ? {} : { status: "open" })
             .sort({ createdAt: -1 })
-            .populate<{ studentId: UserDocument | null }>("studentId")) as unknown as PopulatedSwapRequest[];
+            .populate<{ termId: InstanceType<typeof AcademicTerm> | null }>("termId")
+            .populate<{ completedBy: UserDocument | null }>("completedBy")
+            .populate<{ studentId: UserDocument | null }>("studentId")) as unknown as (PopulatedSwapRequest & {
+            termId: InstanceType<typeof AcademicTerm> | null;
+            completedBy: UserDocument | null;
+        })[];
 
         res.json({
             requests: requests.map((request) => {
                 const student = "fullName" in Object(request.studentId)
                     ? (request.studentId as UserDocument)
                     : null;
+                // The same labels students see (Req 38). An open request past the term's
+                // swap deadline can no longer be completed, so it is Expired.
+                const term = request.termId;
+                const deadlinePassed = Boolean(
+                    term?.swapDeadline && !isBeforeDeadline(term.swapDeadline),
+                );
+                let status: "Open" | "Completed" | "Withdrawn" | "Expired" = "Open";
+                if (request.status === "completed") status = "Completed";
+                else if (request.status === "withdrawn" || request.status === "rejected")
+                    status = "Withdrawn";
+                else if (request.status === "expired" || (request.status === "open" && deadlinePassed))
+                    status = "Expired";
+                const completer =
+                    request.completedBy && "fullName" in Object(request.completedBy)
+                        ? request.completedBy
+                        : null;
                 return {
                     ...presentSwapRequest(request),
+                    status,
+                    completedAt: request.completedAt ?? null,
+                    completedBy: completer
+                        ? {
+                              fullName: completer.fullName,
+                              studentId: completer.student?.studentId ?? null,
+                          }
+                        : null,
                     student: student
                         ? {
                               fullName: student.fullName,

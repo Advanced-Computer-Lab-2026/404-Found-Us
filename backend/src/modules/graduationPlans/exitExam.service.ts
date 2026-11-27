@@ -4,6 +4,7 @@ import { ExitExamRequest, type ExitExamRequestDocument } from "./ExitExamRequest
 import type { PlanningContext } from "./graduationPlanData.js";
 import {
     evaluatePlan,
+    fitsAfterMovingRegular,
     proposePlacements,
     type GraduationPlanResult,
     type PlanCourse,
@@ -43,6 +44,16 @@ export function evaluateExitExamEligibility(context: PlanningContext): ExitExamE
             eligible: false,
             course,
             reason: `${course.courseCode} can be repeated in a valid graduation-plan term.`,
+        };
+    }
+
+    // Regular courses can be moved out of the way now (Req 103), so a course
+    // that only lacks room is not "unplaceable" if moving them makes room.
+    if (fitsAfterMovingRegular(context.input, course)) {
+        return {
+            eligible: false,
+            course,
+            reason: `${course.courseCode} fits in a term once regular courses are moved to another valid term.`,
         };
     }
 

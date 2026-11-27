@@ -1,4 +1,4 @@
-import { refreshCompletedHours, refreshedCompletedHours } from "../records/completedHours.js";
+import { completedHoursFor, refreshCompletedHours, refreshedCompletedHours } from "../records/completedHours.js";
 
 import { Router } from "express";
 import mongoose from "mongoose";
@@ -8,8 +8,11 @@ import { SchedulingPreference } from "../preferences/SchedulingPreference.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { Course } from "../courses/Course.js";
 import MandatoryCourseRemovalRequest from "../advising_requests/MandatoryCourseRemoval.js";
+import { makeupRemovalError, restrictedPairRemovalError } from "../advising_requests/removalEligibility.js";
+import ExtraHoursRequest from "../advising_requests/ExtraHoursRequest.js";
 import { notifyCoordinators } from "../notifications/notify.js";
-import { advisingReasonsFor, calculate } from "./Calculations.js";
+import { advisingReasonsFor } from "./Calculations.js";
+import { studentOverview } from "./studentOverview.js";
 import {
     TERM_SEASONS,
     type TermSeason,
@@ -19,7 +22,6 @@ import {
       AdvisingSchedule,
     type AdvisingScheduleStatus,
 } from "../advising_schedule/AdvisingSchedule.js";
-import { calculateCreditAllowance } from "../advising_schedule/creditAllowance.js";
 import {
     renderTranscriptPdf,
     type TranscriptData,
@@ -103,10 +105,8 @@ advisorRouter.get("/advising-students", requireAuth, async (req, res, next) => {
             filter["student.major"] = major;
         }
 
-        // Req 52: Filter by advising reason
-        if (advisingReason) {
-            filter["student.advisingReasons"] = advisingReason;
-        }
+        // Req 52: the advising reason is filtered after the reasons are calculated (below),
+        // so the filter matches the reasons the list and the details page show.
 
  // Req 52: Filter by schedule status
 if (scheduleStatus) {
@@ -117,8 +117,10 @@ if (scheduleStatus) {
     ]);
 
     const mappedStatus = statusMap.get(scheduleStatus);
+    // "Not Started": no advising schedule yet this term, as the details page shows it
+    const notStarted = scheduleStatus === "Not Started";
 
-    if (!mappedStatus) {
+    if (!mappedStatus && !notStarted) {
         res.status(400).json({ error: "Invalid schedule status" });
         return;
     }
@@ -134,28 +136,47 @@ if (scheduleStatus) {
 
     const matchingSchedules = await AdvisingSchedule.find({
         termId: term._id,
-        status: mappedStatus,
+        ...(notStarted ? {} : { status: mappedStatus }),
     }).select("studentId");
 
     const matchingStudentIds = matchingSchedules.map(
         (schedule) => schedule.studentId,
     );
 
-    filter._id = { $in: matchingStudentIds };
+    filter._id = notStarted ? { $nin: matchingStudentIds } : { $in: matchingStudentIds };
 }
           
-        // Req 52: Filter by pending-request type
-        if (pendingRequestType === "None") {
-            filter["student.workflow.pendingRequestTypes"] = {
-                $size: 0,
-            };
-        } else if (pendingRequestType) {
-            filter["student.workflow.pendingRequestTypes"] =
-                pendingRequestType;
-        }
-
         // "never" is used here because this Mongoose version does not expose RootFilterQuery.
-        const students = await User.find(filter as never);
+        const found = await User.find(filter as never);
+
+        // Extra-hours requests are not recorded on the student, so a pending one is read
+        // from its own collection, for the active term, the same as on the details page.
+        const activeTerm = await AcademicTerm.findOne({ isActive: true }).select("_id");
+        const withPendingExtraHours = new Set(
+            activeTerm
+                ? (
+                      await ExtraHoursRequest.distinct("student", {
+                          student: { $in: found.map((student) => student._id) },
+                          term: activeTerm._id,
+                          status: "Pending",
+                      })
+                  ).map((id) => String(id))
+                : [],
+        );
+        const pendingTypesOf = (student: (typeof found)[number]): string[] => {
+            const types = new Set(student.student?.workflow.pendingRequestTypes ?? []);
+            if (withPendingExtraHours.has(student._id.toString())) types.add("Extra Hours");
+            return [...types];
+        };
+
+        // Req 52: Filter by pending-request type
+        const students = found.filter((student) => {
+            if (!pendingRequestType) return true;
+            const types = pendingTypesOf(student);
+            return pendingRequestType === "None"
+                ? types.length === 0
+                : types.includes(pendingRequestType);
+        });
 
         const [reasonsByStudent] = await Promise.all([
             advisingReasonsFor(
@@ -171,8 +192,15 @@ if (scheduleStatus) {
             }),
         ]);
 
+        // Req 52: Filter by advising reason, on the calculated reasons
+        const shown = advisingReason
+            ? students.filter((student) =>
+                  (reasonsByStudent.get(student._id.toString()) ?? []).includes(advisingReason),
+              )
+            : students;
+
         res.json(
-            students.map((student) => ({
+            shown.map((student) => ({
                 studentId: student.student?.studentId,
                 fullName: student.fullName,
                 email: student.email,
@@ -184,6 +212,7 @@ if (scheduleStatus) {
                 workflowStatus: student.student?.workflow.status,
                 blockingStep: student.student?.workflow.blockingStep,
                 lastUpdated: student.student?.workflow.updatedAt,
+                pendingRequestTypes: pendingTypesOf(student),
             })),
         );
     } catch (error) {
@@ -240,52 +269,7 @@ advisorRouter.get(
 
             const profile = student.student;
 
-            // Calculate advising reasons and bachelor-project eligibility.
-            // The current active academic term is read at the same time.
-            const [details, currentTerm] = await Promise.all([
-                calculate(student._id, {
-                    major: profile.major,
-                    majorDeclared: profile.majorDeclared,
-                    isTransferStudent: profile.isTransferStudent,
-                    currentSemester: profile.currentSemester,
-                    gpa: profile.gpa,
-                }),
-                AcademicTerm.findOne({ isActive: true }),
-            ]);
-
-            // Calculate the student's credit-hour allowance.
-            let creditAllowance = null;
-            let creditAllowanceError: string | null = null;
-
-            try {
-                creditAllowance = calculateCreditAllowance(
-                    profile.currentSemester,
-                    profile.gpa ?? NaN,
-                );
-            } catch (error) {
-                creditAllowanceError =
-                    error instanceof Error
-                        ? error.message
-                        : "Unable to calculate credit allowance.";
-            }
-
-            // Get the student's advising schedule for the current term.
-            const schedule = currentTerm
-    ? await AdvisingSchedule.findOne({
-        studentId: student._id,
-        termId: currentTerm._id,
-    })
-    : null;
-
-            // Schedule status is calculated from the actual schedule.
-            // It is not manually selected by the advisor.
-            const scheduleStatus = schedule
-                ? schedule.status === "ready_for_review"
-                    ? "Ready for Student Review"
-                    : schedule.status === "processed"
-                        ? "Processed"
-                        : "Draft"
-                : "Not Started";
+            const overview = await studentOverview(student);
 
             res.json({
                 studentId: profile.studentId,
@@ -296,25 +280,8 @@ advisorRouter.get(
                 academicStanding: profile.academicStanding,
                 assignedAdvisor: profile.assignedAdvisorId,
 
-                // Req 59: calculated advising reasons
-                advisingReasons: details.advisingReasons,
-
-                pendingRequestTypes:
-                    profile.workflow.pendingRequestTypes ?? [],
-                workflowStatus: profile.workflow.status,
-                blockingStep: profile.workflow.blockingStep,
                 lastUpdated: profile.workflow.updatedAt,
-
-                // Req 59: calculated credit-hour allowance
-                creditAllowance,
-                creditAllowanceError,
-
-                // Req 59: automatically derived schedule status
-                scheduleStatus,
-
-                // Req 59: bachelor-project eligibility
-                bachelorProjectEligibility:
-                    details.bachelorProjectEligibility,
+                ...overview,
             });
         } catch (error) {
             next(error);
@@ -508,6 +475,56 @@ res.json(
         }
     },
 );
+// Calculate the options using the same eligibility rules as submission.
+advisorRouter.get(
+    "/advising-students/:studentId/mandatory-courses/:courseId/removal-reasons",
+    requireAuth,
+    async (req, res, next) => {
+        try {
+            if (req.user?.role !== "Advisor") {
+                res.status(403).json({ error: "Only advisors can request course removal" });
+                return;
+            }
+            const courseId = String(req.params.courseId);
+            if (!mongoose.isValidObjectId(courseId)) {
+                res.status(400).json({ error: "Invalid course ID" });
+                return;
+            }
+            const student = await User.findOne({
+                role: "Advising Student", "student.studentId": String(req.params.studentId),
+            }).select("_id");
+            const course = await Course.findById(courseId).select("_id");
+            if (!student || !course) {
+                res.status(404).json({ error: "Student or course not found" });
+                return;
+            }
+            const records = await AcademicRecord.find({ student: student._id }).select("course status");
+            const resolved = records.some((record) => String(record.course) === courseId &&
+                ["completed", "current"].includes(record.status));
+            const mandatory = records.some((record) => String(record.course) === courseId &&
+                ["failed", "unattended"].includes(record.status));
+            const existing = await MandatoryCourseRemovalRequest.exists({
+                student: student._id, course: course._id,
+                status: { $in: ["Approved", "Pending", "Rejected"] },
+            });
+            if (!mandatory || resolved || existing) {
+                res.json({ reasons: [] });
+                return;
+            }
+            const reasons: string[] = [];
+            for (const reason of ["FIRST_MAKEUP_ELIGIBILITY", "SECOND_MAKEUP_ELIGIBILITY"])
+                if (!makeupRemovalError(reason, courseId, records)) reasons.push(reason);
+            if (await completedHoursFor(student._id) > 157) reasons.push("CREDIT_HOUR_DEFERRAL");
+            if (!await restrictedPairRemovalError(student._id, course._id)) reasons.push("RESTRICTED_COURSE_PAIR");
+            // Other remains an explanation-based request for Coordinator review.
+            reasons.push("OTHER");
+            res.json({ reasons });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
 const allowedReasons = [
     "FIRST_MAKEUP_ELIGIBILITY",
     "SECOND_MAKEUP_ELIGIBILITY",
@@ -668,6 +685,18 @@ if (!reasonText || reasonText.length > 1000) {
                     error: "A pending removal request already exists for this course",
                 });
                 return;
+            }
+            const makeupError = makeupRemovalError(reason, String(course._id), records);
+            if (makeupError) {
+                res.status(400).json({ error: makeupError });
+                return;
+            }
+            if (reason === "RESTRICTED_COURSE_PAIR") {
+                const pairError = await restrictedPairRemovalError(student._id, course._id);
+                if (pairError) {
+                    res.status(400).json({ error: pairError });
+                    return;
+                }
             }
             if (reason === "CREDIT_HOUR_DEFERRAL") {
             const completedHours = await refreshedCompletedHours(student._id);

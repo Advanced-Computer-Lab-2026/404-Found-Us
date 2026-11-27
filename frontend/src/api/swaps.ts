@@ -47,12 +47,17 @@ export interface SwapRequest {
     createdAt: string;
 }
 
-export interface StaffSwapRequest extends SwapRequest {
+export interface StaffSwapRequest extends Omit<SwapRequest, "status"> {
+    /** Req 38's labels; an open request past the swap deadline is Expired. */
+    status: "Open" | "Completed" | "Withdrawn" | "Expired";
     student: {
         fullName: string;
         email: string;
         studentId: string | null;
     } | null;
+    completedAt?: string | null;
+    /** The student who completed the swap and moved into the requester's group. */
+    completedBy?: { fullName: string; studentId: string | null } | null;
 }
 
 export interface OpenSwapRequest {
@@ -140,8 +145,9 @@ export function requestScheduleSwap(desiredGroups: string[]): Promise<{ request:
     });
 }
 
-export function getSwapRequests(): Promise<{ requests: StaffSwapRequest[] }> {
-    return apiRequest("/swaps/whole-schedule/requests");
+/** Req 122: the open requests, or with scope "all" every request in any status. */
+export function getSwapRequests(scope?: "all"): Promise<{ requests: StaffSwapRequest[] }> {
+    return apiRequest(`/swaps/whole-schedule/requests${scope ? `?scope=${scope}` : ""}`);
 }
 
 export function getOpenSwapRequests(): Promise<{ requests: OpenSwapRequest[] }> {

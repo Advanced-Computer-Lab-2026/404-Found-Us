@@ -28,6 +28,7 @@ import {
 
 import {
     getMandatoryCourseCandidates,
+    getMandatoryCourseRemovalReasons,
     type MandatoryCourseCandidate,
     requestMandatoryCourseRemoval,
     getMandatoryCourseRemovalRequest,
@@ -46,7 +47,7 @@ const removalReasons = [
     { value: "FIRST_MAKEUP_ELIGIBILITY", label: "First makeup eligibility" },
     { value: "SECOND_MAKEUP_ELIGIBILITY", label: "Second makeup eligibility" },
     { value: "CREDIT_HOUR_DEFERRAL", label: "Credit-hour deferral" },
-    { value: "RESTRICTED_COURSE_PAIR", label: "Restricted course pair" },
+    { value: "RESTRICTED_COURSE_PAIR", label: "Two MATH, PHY/PHYS or CSEN courses in the same term" },
     { value: "OTHER", label: "Other" },
 ];
 
@@ -105,6 +106,30 @@ export function MandatoryCoursesCard({
         course: MandatoryCourseCandidate | null;
     } | null>(null);
     const [removalReason, setRemovalReason] = useState<string | null>(null);
+    const [reasonOptions, setReasonOptions] = useState<{
+        key: string; reasons?: string[]; error?: string;
+    } | null>(null);
+    const [reasonAttempt, setReasonAttempt] = useState(0);
+    const selectedRemovalCourseId = removalTarget?.studentId === studentId
+        ? removalTarget.course?.courseId : undefined;
+    const reasonKey = `${studentId}/${selectedRemovalCourseId ?? ""}/${reasonAttempt}`;
+    const validReasons = reasonOptions?.key === reasonKey ? reasonOptions.reasons : undefined;
+    const reasonError = reasonOptions?.key === reasonKey ? reasonOptions.error : undefined;
+    const availableReasons = removalReasons.filter((reason) => validReasons?.includes(reason.value));
+
+    useEffect(() => {
+        if (!canRequestRemoval || !selectedRemovalCourseId) return;
+        let cancelled = false;
+        getMandatoryCourseRemovalReasons(studentId, selectedRemovalCourseId)
+            .then(({ reasons }) => {
+                if (!cancelled) setReasonOptions({ key: reasonKey, reasons });
+            })
+            .catch((err: unknown) => {
+                if (!cancelled) setReasonOptions({ key: reasonKey,
+                    error: err instanceof Error ? err.message : "Unable to check removal reasons." });
+            });
+        return () => { cancelled = true; };
+    }, [canRequestRemoval, studentId, selectedRemovalCourseId, reasonKey]);
     const [removalText, setRemovalText] = useState("");
     const [removalErrors, setRemovalErrors] = useState<RemovalErrors>({});
     const removalCourseInput = useRef<HTMLSelectElement>(null);
@@ -190,6 +215,7 @@ export function MandatoryCoursesCard({
         if (!canRequestRemoval) return;
 
         setRemovalReason(null);
+        setReasonOptions(null);
         setRemovalText("");
         setRemovalErrors({});
         setRemovalTarget({ studentId, course: null });
@@ -212,8 +238,8 @@ export function MandatoryCoursesCard({
         if (!removalTarget.course) {
             errors.course = "Choose a mandatory course.";
         }
-        if (!removalReason) {
-            errors.reason = "Choose a removal reason.";
+        if (!removalReason || !validReasons?.includes(removalReason)) {
+            errors.reason = "Choose a valid removal reason for this course.";
         }
         if (!text) {
             errors.text = isOther
@@ -223,7 +249,7 @@ export function MandatoryCoursesCard({
             errors.text = "Use 1,000 characters or fewer.";
         }
 
-        if (!removalTarget.course || !removalReason || errors.text) {
+        if (!removalTarget.course || !removalReason || errors.reason || errors.text) {
             setRemovalErrors(errors);
             if (!removalTarget.course) {
                 removalCourseInput.current?.focus();
@@ -630,7 +656,9 @@ export function MandatoryCoursesCard({
                                 onChange={(event) => {
                                     const course = requestableCourses.find((item) => item.courseId === event.currentTarget.value) ?? null;
                                     setRemovalTarget((current) => current ? { ...current, course } : current);
-                                    setRemovalErrors((current) => ({ ...current, course: undefined, form: undefined }));
+                                    setRemovalReason(null);
+                                    setReasonOptions(null);
+                                    setRemovalErrors((current) => ({ ...current, course: undefined, reason: undefined, form: undefined }));
                                 }}
                                 error={removalErrors.course}
                                 disabled={submittingRemoval}
@@ -649,6 +677,11 @@ export function MandatoryCoursesCard({
                             <NativeSelect
                                 ref={removalReasonInput}
                                 label="Removal reason"
+                                description={!selectedRemovalCourseId ? "Choose a course first."
+                                    : reasonError ? undefined
+                                    : !validReasons ? "Checking valid reasons…"
+                                    : availableReasons.length ? "Only reasons valid for this course are shown."
+                                    : "No removal reasons are currently available for this course."}
                                 value={removalReason ?? ""}
                                 onChange={(event) => {
                                     setRemovalReason(event.currentTarget.value || null);
@@ -660,14 +693,23 @@ export function MandatoryCoursesCard({
                                     }));
                                 }}
                                 error={removalErrors.reason}
-                                disabled={submittingRemoval}
+                                disabled={submittingRemoval || !selectedRemovalCourseId || !validReasons || !availableReasons.length}
                                 required
                             >
                                 <option value="">Choose a reason</option>
-                                {removalReasons.map(({ value, label }) => (
+                                {availableReasons.map(({ value, label }) => (
                                     <option key={value} value={value}>{label}</option>
                                 ))}
                             </NativeSelect>
+                            {reasonError && (
+                                <Alert color="red" title="Unable to check removal reasons">
+                                    {reasonError}
+                                    <Button variant="subtle" size="compact-sm" mt="xs"
+                                        onClick={() => { setRemovalReason(null); setReasonAttempt((value) => value + 1); }}>
+                                        Retry
+                                    </Button>
+                                </Alert>
+                            )}
                             <Textarea
                                 ref={removalTextInput}
                                 label={removalReason === "OTHER" ? "Describe your reason" : "Explanation"}
@@ -702,7 +744,7 @@ export function MandatoryCoursesCard({
                                     type="submit"
                                     color="brand"
                                     loading={submittingRemoval}
-                                    disabled={submittingRemoval}
+                                    disabled={submittingRemoval || !removalReason || !validReasons?.includes(removalReason)}
                                 >
                                     Submit request
                                 </Button>

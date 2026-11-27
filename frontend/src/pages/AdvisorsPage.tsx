@@ -1,9 +1,11 @@
 import { useState } from "react";
+import { useSearchParams } from "react-router";
 import { Button, Stack, Text } from "@mantine/core";
-import { IconUserMinus, IconUserPlus } from "@tabler/icons-react";
+import { IconUserPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { AddAdvisorModal } from "../components/AddAdvisorModal.tsx";
 import { RemoveAdvisorModal } from "../components/RemoveAdvisorModal.tsx";
+import { AdvisorDetailsModal } from "../components/AdvisorDetailsModal.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getAdvisorsInSystem, type AdvisorSummary } from "../api/advisorManagement.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
@@ -15,6 +17,7 @@ import { useLoad } from "../hooks/useLoad.ts";
 import "./advisors.css";
 
 const DEFAULT_FILTERS = { search: "" };
+const ADVISOR_PARAM = "advisor";
 
 export function AdvisorsPage() {
     const { user } = useAuth();
@@ -30,6 +33,22 @@ export function AdvisorsPage() {
     const { filters, setFilters, clear, active } = useFilterParams(DEFAULT_FILTERS);
     const [adding, setAdding] = useState(false);
     const [removing, setRemoving] = useState<AdvisorSummary | null>(null);
+    // The advisor whose card is open, kept in the URL (?advisor=…): Back from reassigning
+    // their students returns to this card. Removing starts there.
+    const [params, setParams] = useSearchParams();
+    const viewingId = params.get(ADVISOR_PARAM);
+    const viewing = advisors?.find((advisor) => advisor.id === viewingId) ?? null;
+    function setViewing(advisor: AdvisorSummary | null) {
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                if (advisor) next.set(ADVISOR_PARAM, advisor.id);
+                else next.delete(ADVISOR_PARAM);
+                return next;
+            },
+            { replace: true },
+        );
+    }
     const visible = advisors?.filter((advisor) =>
         `${advisor.fullName} ${advisor.email}`
             .toLowerCase()
@@ -70,6 +89,9 @@ export function AdvisorsPage() {
                 pageSize={10}
                 resetKey={filters.search}
                 minWidth={680}
+                // The row opens the advisor's card: their students, then Remove (Req 12).
+                onRowClick={setViewing}
+                rowLabel={(advisor) => `Open ${advisor.fullName}'s students`}
                 empty={
                     active
                         ? { title: "No advisors match your search" }
@@ -94,34 +116,29 @@ export function AdvisorsPage() {
                     },
                     {
                         key: "students",
-                        header: "Students",
+                        header: "Assigned students",
                         render: (advisor) => advisor.caseload ?? "—",
-                    },
-                    {
-                        key: "remove",
-                        header: "Action",
-                        nowrap: true,
-                        render: (advisor) => (
-                            <Button
-                                size="xs"
-                                variant="light"
-                                color="red"
-                                leftSection={<IconUserMinus size={16} />}
-                                aria-label={`Remove ${advisor.fullName}`}
-                                onClick={() => setRemoving(advisor)}
-                            >
-                                Remove
-                            </Button>
-                        ),
                     },
                 ]}
             />
 
             <AddAdvisorModal opened={adding} onClose={() => setAdding(false)} onDone={reload} />
+            <AdvisorDetailsModal
+                advisor={viewing}
+                onClose={() => setViewing(null)}
+                onRemove={(advisor) => {
+                    setViewing(null);
+                    setRemoving(advisor);
+                }}
+            />
             <RemoveAdvisorModal
                 key={removing?.id ?? "none"}
                 advisor={removing}
-                onClose={() => setRemoving(null)}
+                // Cancel goes back to the advisor's card.
+                onClose={() => {
+                    setViewing(removing);
+                    setRemoving(null);
+                }}
                 onDone={() => {
                     setRemoving(null);
                     reload();

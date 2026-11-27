@@ -97,6 +97,7 @@ const slotChangeRequestSchema = new mongoose.Schema<ISlotChangeRequest>(
         courseName: { type: String, required: true, trim: true },
         sessionType: { type: String, required: true, enum: SESSION_TYPES },
         currentSlot: { type: slotSchema, required: true },
+        // New requests are capped at 150 in the route; 500 keeps older, longer notes valid.
         note: { type: String, trim: true, maxlength: 500 },
         status: {
             type: String,

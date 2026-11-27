@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 
-import { useNavigate, useParams } from "react-router";
-import { Alert, Badge, Box, Button, Flex, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
-import { IconAlertCircle, IconFileText } from "@tabler/icons-react";
+import { useLocation, useParams, useSearchParams } from "react-router";
+import { Alert, Avatar, Badge, Box, Group, Paper, Table, Tabs, Stack, Text } from "@mantine/core";
+import { IconAlertCircle, IconBooks, IconCircleCheck } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -11,13 +11,64 @@ import {
     type AdvisingStudentAcademicHistory,
 } from "../api/advisors.ts";
 import { LoadingState } from "../components/ui/PageStates.tsx";
-import { formatGpa, formatOptionalNumber } from "../utils/format.ts";
+import { formatGpa, formatOptionalNumber, initials } from "../utils/format.ts";
 import { Paged } from "../components/ui/Paged.tsx";
+import { TranscriptContent } from "./TranscriptPage.tsx";
 
+// One row of tabs: the transcript first, then each group of courses.
+const RECORD_TABS = ["transcript", "completed", "current", "remaining", "failed"] as const;
+type RecordTab = (typeof RECORD_TABS)[number];
+type CourseGroup = Exclude<RecordTab, "transcript">;
+
+const TAB_LABELS: Record<RecordTab, string> = {
+    transcript: "Transcript",
+    completed: "Completed",
+    current: "Current",
+    remaining: "Remaining",
+    failed: "Failed",
+};
+
+function isRecordTab(value: string | null): value is RecordTab {
+    return (RECORD_TABS as readonly string[]).includes(value ?? "");
+}
+
+/**
+ * Req 54, 55 and 56 on one page: a short summary of the student, then one row
+ * of tabs (the transcript, then completed, current, remaining and failed
+ * courses). The tab is kept in the URL (?tab=completed); the first tab needs
+ * none. Opened from a student's details page, which has its own Transcript tab,
+ * it shows only the courses.
+ */
 export function AcademicHistoryPage() {
-    const navigate = useNavigate();
     const { studentId: routeStudentId } = useParams<{ studentId?: string }>();
+    const [params, setParams] = useSearchParams();
     const { user } = useAuth();
+
+    // Opened from a student's details page, whose own Transcript tab shows it:
+    // here only the courses. A student's own record keeps the transcript.
+    const { pathname } = useLocation();
+    const withTranscript = !pathname.startsWith("/advising-students/");
+    const shownTabs: readonly RecordTab[] = withTranscript
+        ? RECORD_TABS
+        : RECORD_TABS.filter((value) => value !== "transcript");
+    const firstTab: RecordTab = withTranscript ? "transcript" : "completed";
+
+    const requested = params.get("tab");
+    const tab: RecordTab =
+        isRecordTab(requested) && shownTabs.includes(requested) ? requested : firstTab;
+
+    function selectTab(value: string | null) {
+        if (!isRecordTab(value)) return;
+        setParams(
+            (current) => {
+                const next = new URLSearchParams(current);
+                if (value === firstTab) next.delete("tab");
+                else next.set("tab", value);
+                return next;
+            },
+            { replace: true },
+        );
+    }
 
     const resolvedStudentId = useMemo(() => {
         if (routeStudentId) {
@@ -35,14 +86,9 @@ export function AcademicHistoryPage() {
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
 
-    const isStaffView = user?.role === "Advisor" || user?.role === "Coordinator";
-
     useEffect(() => {
-        if (!resolvedStudentId) {
-            setLoading(false);
-            setError("No student selected.");
-            return;
-        }
+        // Without a student there is nothing to load; the render says so below.
+        if (!resolvedStudentId) return;
 
         const id = resolvedStudentId;
         let cancelled = false;
@@ -77,111 +123,110 @@ export function AcademicHistoryPage() {
         };
     }, [resolvedStudentId]);
 
-    // Req 55: open this student's transcript
-    function handleViewTranscript() {
-        if (isStaffView && resolvedStudentId) {
-            navigate(`/advising-students/${encodeURIComponent(resolvedStudentId)}/transcript`);
-            return;
-        }
-
-        navigate("/transcript");
-    }
+    // Worked out here rather than stored from the effect.
+    const showLoading = Boolean(resolvedStudentId) && loading;
+    const shownError = resolvedStudentId ? error : "No student selected.";
 
     return (
         <Stack gap={20}>
-            <AppHeader
-                title="Academic history"
-                subtitle="Completed, current, and remaining curriculum courses"
-            />
+            <AppHeader title="Academic history" subtitle="Courses, grades and transcript" />
 
-            {loading && (
-                <LoadingState variant="list" />
-            )}
+            {showLoading && <LoadingState variant="list" />}
 
-            {error && !loading && (
+            {shownError && !showLoading && (
                 <Alert
                     icon={<IconAlertCircle size={18} />}
                     color="red"
                     title="Unable to load academic history"
                 >
-                    {error}
+                    {shownError}
                 </Alert>
             )}
 
-            {!loading && !error && history && (
+            {!showLoading && !shownError && history && resolvedStudentId && (
                 <>
-                    <SummaryCard
-                        history={history}
-                        onViewTranscript={resolvedStudentId ? handleViewTranscript : undefined}
-                    />
-                    <CourseTabs history={history} />
+                    {/* Whose record it is, always above the tabs (the graduation plan's student card). */}
+                    <StudentCard history={history} />
+
+                    <Tabs value={tab} onChange={selectTab} color="brand" keepMounted={false}>
+                        <Tabs.List mb={16}>
+                            {shownTabs.map((value) => (
+                                <Tabs.Tab key={value} value={value}>
+                                    {TAB_LABELS[value]}
+                                </Tabs.Tab>
+                            ))}
+                        </Tabs.List>
+                        {withTranscript && (
+                            <Tabs.Panel value="transcript">
+                                <TranscriptContent studentId={resolvedStudentId} />
+                            </Tabs.Panel>
+                        )}
+                        {RECORD_TABS.filter((value) => value !== "transcript").map((value) => (
+                            <Tabs.Panel key={value} value={value}>
+                                <CoursePanel history={history} group={value as CourseGroup} />
+                            </Tabs.Panel>
+                        ))}
+                    </Tabs>
                 </>
             )}
         </Stack>
     );
 }
 
-/** 5c: one row with the student, their key numbers and the transcript link. */
-function SummaryCard({
-    history,
-    onViewTranscript,
-}: {
-    history: AdvisingStudentAcademicHistory;
-    onViewTranscript?: () => void;
-}) {
+/**
+ * Req 54: the student and their advisor, major, GPA, completed hours and semester,
+ * in the same card as the graduation plan's student strip: avatar, name, then the
+ * figures in grey. It sits above the tabs so it stays on every tab.
+ */
+function StudentCard({ history }: { history: AdvisingStudentAcademicHistory }) {
     return (
-        <Paper p="16px 22px">
-            <Flex align="center" gap={24} wrap="wrap">
-                <Box miw={200}>
-                    <Text fw={600} fz="lg">
-                        {history.fullName}
-                    </Text>
-                    <Text fz="xs" c="dimmed">
-                        {history.studentId} · {history.major}
-                    </Text>
-                </Box>
+        <Paper
+            bg="white"
+            radius={24}
+            p="lg"
+            withBorder
+            style={{ borderColor: "var(--mantine-color-gray-1)" }}
+        >
+            {/* Who on the left, how they're doing on the right. */}
+            <Group justify="space-between" align="center" gap={20} wrap="wrap">
+                <Group gap={12} wrap="nowrap" miw={0}>
+                    <Avatar color="brand" radius="xl" size={48} aria-hidden>
+                        {initials(history.fullName)}
+                    </Avatar>
+                    <Box miw={0}>
+                        <Text fz="lg" fw={700} lh={1.3}>
+                            {history.fullName}
+                        </Text>
+                        <Text fz="sm" c="dimmed">
+                            {history.studentId} · {history.major} · Semester{" "}
+                            {history.currentSemester}
+                        </Text>
+                    </Box>
+                </Group>
 
-                <SummaryField label="Assigned advisor">
-                    {history.assignedAdvisor?.fullName ?? "Unassigned"}
-                </SummaryField>
-                <SummaryField label="Major">{history.major}</SummaryField>
-                <SummaryField label="GPA">{formatGpa(history.gpa)}</SummaryField>
-                <SummaryField label="Completed hours">
-                    {formatOptionalNumber(history.completedHours)}
-                </SummaryField>
-                <SummaryField label="Current semester">Sem {history.currentSemester}</SummaryField>
-
-                {onViewTranscript && (
-                    <Button
-                        ml="auto"
-                        variant="light"
-                        color="brand"
-                        radius="md"
-                        leftSection={<IconFileText size={18} />}
-                        onClick={onViewTranscript}
-                    >
-                        View transcript
-                    </Button>
-                )}
-            </Flex>
+                {/* Each figure centred over its value, a little more space between them. */}
+                <Group gap={44} wrap="wrap" justify="center" align="center">
+                    {(
+                        [
+                            ["GPA", formatGpa(history.gpa)],
+                            ["Completed hours", formatOptionalNumber(history.completedHours)],
+                            ["Advisor", history.assignedAdvisor?.fullName ?? "Unassigned"],
+                        ] as const
+                    ).map(([label, value]) => (
+                        <Box key={label} ta="center">
+                            <Text fz="xs" c="dimmed">
+                                {label}
+                            </Text>
+                            <Text fz="md" fw={600}>
+                                {value}
+                            </Text>
+                        </Box>
+                    ))}
+                </Group>
+            </Group>
         </Paper>
     );
 }
-
-function SummaryField({ label, children }: { label: string; children: ReactNode }) {
-    return (
-        <Box pl={22} style={{ borderLeft: "1px solid var(--mantine-color-gray-2)" }}>
-            <Text fz="xs" c="dimmed">
-                {label}
-            </Text>
-            <Text fz="sm" fw={700}>
-                {children}
-            </Text>
-        </Box>
-    );
-}
-
-type CourseTab = "completed" | "current" | "remaining" | "failed";
 
 function gradeColor(grade: string): string {
     if (grade.startsWith("F")) return "red";
@@ -189,109 +234,90 @@ function gradeColor(grade: string): string {
     return "brand";
 }
 
-/** 5c: one tab per course group, each a single full-width table. */
-function CourseTabs({ history }: { history: AdvisingStudentAcademicHistory }) {
-    const [tab, setTab] = useState<CourseTab>("completed");
+/** 5c: one group of courses, as the page's tab of the same name shows it. */
+function CoursePanel({
+    history,
+    group,
+}: {
+    history: AdvisingStudentAcademicHistory;
+    group: CourseGroup;
+}) {
     const failed = history.failedCourses ?? [];
 
-    const tabs: { value: CourseTab; label: string; count: number }[] = [
-        { value: "completed", label: "Completed", count: history.completedCourses.length },
-        { value: "current", label: "Current", count: history.currentCourses.length },
-        { value: "remaining", label: "Remaining", count: history.remainingCourses.length },
-        { value: "failed", label: "Failed", count: failed.length },
-    ];
+    if (group === "completed") {
+        return (
+            <CourseTable
+                columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
+                empty="No completed courses yet."
+                rows={history.completedCourses.map((course) => [
+                    course.courseCode,
+                    course.courseName,
+                    course.creditHours,
+                    course.termName ?? "—",
+                    course.grade ? (
+                        <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
+                            {course.grade}
+                        </Badge>
+                    ) : (
+                        "—"
+                    ),
+                ])}
+            />
+        );
+    }
+
+    if (group === "current") {
+        return (
+            <CourseTable
+                columns={["Course", "Name", "Credit hrs"]}
+                empty="No current courses this term."
+                rows={history.currentCourses.map((course) => [
+                    course.courseCode,
+                    course.courseName,
+                    course.creditHours,
+                ])}
+            />
+        );
+    }
+
+    if (group === "remaining") {
+        return (
+            <CourseTable
+                columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
+                empty="No remaining courses in the catalogue for this major."
+                rows={history.remainingCourses.map((course) => [
+                    course.courseCode,
+                    course.courseName,
+                    course.creditHours,
+                    course.prerequisites.length > 0 ? course.prerequisites.join(", ") : "None",
+                    <Badge
+                        variant="light"
+                        radius="xl"
+                        color={course.offeringSeason === "Winter" ? "brand" : "green"}
+                    >
+                        {course.offeringSeason}
+                    </Badge>,
+                ])}
+            />
+        );
+    }
 
     return (
-        <Tabs
-            value={tab}
-            onChange={(value) => value && setTab(value as CourseTab)}
-            variant="pills"
-            radius="xl"
-        >
-            <Tabs.List mb={14}>
-                {tabs.map((item) => (
-                    <Tabs.Tab
-                        key={item.value}
-                        value={item.value}
-                        color={item.value === "failed" && item.count > 0 ? "red" : undefined}
-                    >
-                        {item.label} · {item.count}
-                    </Tabs.Tab>
-                ))}
-            </Tabs.List>
-
-            <Tabs.Panel value="completed">
-                <CourseTable
-                    columns={["Course", "Name", "Credit hrs", "Term", "Grade"]}
-                    empty="No completed courses yet."
-                    rows={history.completedCourses.map((course) => [
-                        course.courseCode,
-                        course.courseName,
-                        course.creditHours,
-                        course.termName ?? "—",
-                        course.grade ? (
-                            <Badge variant="light" radius="sm" color={gradeColor(course.grade)}>
-                                {course.grade}
-                            </Badge>
-                        ) : (
-                            "—"
-                        ),
-                    ])}
-                />
-            </Tabs.Panel>
-
-            <Tabs.Panel value="current">
-                <CourseTable
-                    columns={["Course", "Name", "Credit hrs"]}
-                    empty="No current courses this term."
-                    rows={history.currentCourses.map((course) => [
-                        course.courseCode,
-                        course.courseName,
-                        course.creditHours,
-                    ])}
-                />
-            </Tabs.Panel>
-
-            <Tabs.Panel value="remaining">
-                <CourseTable
-                    columns={["Course", "Name", "Credit hrs", "Prerequisites", "Offered"]}
-                    empty="No remaining courses in the catalogue for this major."
-                    rows={history.remainingCourses.map((course) => [
-                        course.courseCode,
-                        course.courseName,
-                        course.creditHours,
-                        course.prerequisites.length > 0
-                            ? course.prerequisites.join(", ")
-                            : "None",
-                        <Badge
-                            variant="light"
-                            radius="xl"
-                            color={course.offeringSeason === "Winter" ? "brand" : "green"}
-                        >
-                            {course.offeringSeason}
-                        </Badge>,
-                    ])}
-                />
-            </Tabs.Panel>
-
-            <Tabs.Panel value="failed">
-                <CourseTable
-                    columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
-                    empty="No failed or unattended courses."
-                    rows={failed.map((course) => [
-                        course.courseCode,
-                        course.courseName,
-                        course.creditHours,
-                        course.termName ?? "—",
-                        <Badge variant="light" radius="sm" color="red">
-                            {course.status === "unattended"
-                                ? "Not attended"
-                                : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
-                        </Badge>,
-                    ])}
-                />
-            </Tabs.Panel>
-        </Tabs>
+        <CourseTable
+            columns={["Course", "Name", "Credit hrs", "Term", "Result"]}
+            empty="No failed or unattended courses."
+            rows={failed.map((course) => [
+                course.courseCode,
+                course.courseName,
+                course.creditHours,
+                course.termName ?? "—",
+                <Badge variant="light" radius="sm" color="red">
+                    {course.status === "unattended"
+                        ? "Not attended"
+                        : `Failed${course.grade ? ` · ${course.grade}` : ""}`}
+                </Badge>,
+            ])}
+        />
     );
 }
 
@@ -305,10 +331,28 @@ function CourseTable({
     empty: string;
 }) {
     if (rows.length === 0) {
+        // No failed courses is good news, so that one gets a green check.
+        const good = empty.startsWith("No failed");
         return (
-            <Text fz="sm" c="dimmed" py={20}>
-                {empty}
-            </Text>
+            <Stack align="center" gap={8} py={36} ta="center">
+                <Box
+                    w={44}
+                    h={44}
+                    bg={good ? "green.0" : "brand.0"}
+                    c={good ? "green.7" : "brand.7"}
+                    style={{ borderRadius: "50%", display: "grid", placeItems: "center" }}
+                    aria-hidden
+                >
+                    {good ? (
+                        <IconCircleCheck size={22} stroke={1.75} />
+                    ) : (
+                        <IconBooks size={22} stroke={1.75} />
+                    )}
+                </Box>
+                <Text fz="md" fw={500} maw={360}>
+                    {empty}
+                </Text>
+            </Stack>
         );
     }
 

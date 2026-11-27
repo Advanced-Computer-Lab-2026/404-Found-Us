@@ -1,20 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Box,
-    Button,
-    Flex,
-    Paper,
-    Stack,
-    Tabs,
-    Text,
-    ActionIcon,
-    Tooltip,
-    Group,
-} from "@mantine/core";
-import { IconArrowsLeftRight, IconCalendarOff, IconLock } from "@tabler/icons-react";
+import { Alert, Badge, Box, Button, Flex, Paper, Stack, Tabs, Text, Group } from "@mantine/core";
+import { IconArrowsLeftRight, IconCalendarOff, IconLock, IconX } from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
     getRegisteredCourses,
@@ -25,22 +12,22 @@ import {
     getMySchedule,
     type MyPreferences,
     type ScheduleMeeting,
-    type UnmetPreference,
     type WeeklySchedule,
 } from "../api/schedules.ts";
 import { getMySlotChangeRequests, type SlotChangeRequest } from "../api/slotChanges.ts";
-import { MyPreferencesForm, UnmetPreferencesAlert } from "./CreatePreference.tsx";
+import { MyPreferencesForm } from "./CreatePreference.tsx";
 import { RegisteredCourses } from "./RegisteredCourses.tsx";
 import { GoogleCalendarButton } from "./GoogleCalendarButton.tsx";
 import { NextClassLine } from "./schedule/NextClassLine.tsx";
 import { ScheduleExportActions } from "./ScheduleExportActions.tsx";
-import { SlotChangeRequestList } from "./SlotChangeRequestList.tsx";
+import { FilteredSlotChangeRequests } from "./SlotChangeRequestList.tsx";
 import { SlotChangePanel } from "./SlotChangePanel.tsx";
 import { meetingKey } from "./meetingKey.ts";
 import type { ScheduleCardState } from "./schedule/ScheduleCard.tsx";
 import { SCHEDULE_SESSION_STYLES } from "./scheduleSessionStyles.ts";
 import { WeeklyScheduleCalendar } from "./WeeklySchedule.tsx";
 import { errorMessage } from "../utils/errors.ts";
+import { showSuccess } from "../utils/feedback.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
@@ -132,7 +119,6 @@ export function AdvisingStudentSchedule() {
     const [coursesError, setCoursesError] = useState<string | null>(null);
 
     const [preferences, setPreferences] = useState<MyPreferences | null>(null);
-    const [unmetPreferences, setUnmetPreferences] = useState<UnmetPreference[]>([]);
 
     const [requests, setRequests] = useState<SlotChangeRequest[]>([]);
     const [requestsError, setRequestsError] = useState<string | null>(null);
@@ -141,7 +127,6 @@ export function AdvisingStudentSchedule() {
     // ?pick=1 (from the Slot-change requests page) opens pick mode straight away.
     const [picking, setPicking] = useState(() => params.get("pick") === "1");
     const [picked, setPicked] = useState<ScheduleMeeting | null>(null);
-    const [sentFor, setSentFor] = useState<string | null>(null);
 
     const loadRequests = useCallback(() => {
         getMySlotChangeRequests()
@@ -182,7 +167,6 @@ export function AdvisingStudentSchedule() {
             .then((result) => {
                 if (cancelled) return;
                 setPreferences(result);
-                setUnmetPreferences(result.unmetPreferences);
             })
             .catch(() => undefined);
 
@@ -244,7 +228,6 @@ export function AdvisingStudentSchedule() {
 
     function openSlotChange(meeting: ScheduleMeeting | null) {
         setPicked(meeting);
-        setSentFor(null);
         setPicking(true);
         selectTab("schedule");
     }
@@ -282,7 +265,10 @@ export function AdvisingStudentSchedule() {
         subtitle = reviewClosed
             ? "The review period has ended. Your advisor will process your schedule."
             : deadline && remaining !== null && remaining >= 0
-              ? `Review it before ${formatDateTime(deadline)} · ${remaining} ${remaining === 1 ? "day" : "days"} left`
+              ? // Time left first, then the exact cut-off, as one plain sentence.
+                remaining === 0
+                  ? `Today is the last day to review it (until ${formatDateTime(deadline)}).`
+                  : `You have ${remaining} ${remaining === 1 ? "day" : "days"} left to review it, until ${formatDateTime(deadline)}.`
               : "Check your classes. You can ask for a different slot before the deadline.";
     } else if (preferences?.isOpen && deadline) {
         subtitle = `You can send scheduling preferences until ${formatDateTime(deadline)}.`;
@@ -290,8 +276,8 @@ export function AdvisingStudentSchedule() {
         subtitle = "You'll see it here once your advisor marks it ready for review.";
     }
 
-    // Req 40: what each class on the timetable offers. In pick mode the class itself
-    // is the button; otherwise a small control asks for a different slot.
+    // Req 40: what each class on the timetable offers. Only after "Request slot change"
+    // is pressed (pick mode) is a class card clickable; picking one opens the request.
     function slotChangeCardState(meeting: ScheduleMeeting): ScheduleCardState {
         const pending = pendingKeys.has(meetingKey(meeting));
         const note = pending ? { text: "Change pending", color: "orange.8" } : undefined;
@@ -302,29 +288,15 @@ export function AdvisingStudentSchedule() {
             if (pending) return { note, dimmed: true };
             const selected = picked !== null && meetingKey(picked) === meetingKey(meeting);
             return {
-                onClick: () => setPicked(meeting),
+                // Clicking the selected class again deselects it.
+                onClick: () => setPicked(selected ? null : meeting),
                 ariaLabel: `Change ${meeting.courseCode} ${session}, ${meeting.day} ${meeting.startTime}`,
                 ariaPressed: selected,
                 selected,
             };
         }
-        return {
-            note,
-            action: pending ? undefined : (
-                <Tooltip label="Ask for a different slot" withArrow>
-                    <ActionIcon
-                        size={22}
-                        variant="subtle"
-                        color="gray"
-                        className="print-hidden"
-                        aria-label={`Request a different slot for ${meeting.courseCode} ${session}`}
-                        onClick={() => openSlotChange(meeting)}
-                    >
-                        <IconArrowsLeftRight size={13} />
-                    </ActionIcon>
-                </Tooltip>
-            ),
-        };
+        // Outside pick mode the classes are not clickable: "Request slot change" starts it.
+        return { note };
     }
 
     return (
@@ -344,15 +316,6 @@ export function AdvisingStudentSchedule() {
                                     {subtitle}
                                 </Text>
                             </Group>
-
-                            {canRespond && (
-                                <Button
-                                    leftSection={<IconArrowsLeftRight size={16} />}
-                                    onClick={() => openSlotChange(null)}
-                                >
-                                    Request slot change
-                                </Button>
-                            )}
                         </Flex>
 
                         <ProgressSteps step={step} />
@@ -392,7 +355,7 @@ export function AdvisingStudentSchedule() {
                         value="requests"
                         rightSection={
                             pendingRequests.length > 0 ? (
-                                <Badge size="sm" color="orange" variant="filled" circle>
+                                <Badge size="sm" color="orange" variant="light" circle>
                                     {pendingRequests.length}
                                 </Badge>
                             ) : undefined
@@ -400,26 +363,32 @@ export function AdvisingStudentSchedule() {
                     >
                         Slot changes
                     </Tabs.Tab>
-                    <Tabs.Tab
-                        value="preferences"
-                        rightSection={
-                            unmetPreferences.length > 0 ? (
-                                <Badge size="sm" color="orange" variant="light" circle>
-                                    !
-                                </Badge>
-                            ) : undefined
-                        }
-                    >
-                        Preferences
-                    </Tabs.Tab>
+                    <Tabs.Tab value="preferences">Preferences</Tabs.Tab>
                     {tab === "schedule" && !picking && (
-                        <Group gap={8} ml="auto" my={2} wrap="nowrap">
+                        // Sits slightly above the tabs' underline rather than on it.
+                        <Group
+                            gap={8}
+                            ml="auto"
+                            my={2}
+                            wrap="nowrap"
+                            style={{ transform: "translateY(-6px)" }}
+                        >
                             {phase === "processed" && (
                                 <StatusBadge status="Processed" label="Final" size="lg" />
                             )}
                             <GoogleCalendarButton />
                             {schedule && phase !== "preparing" && (
                                 <ScheduleExportActions schedule={schedule} />
+                            )}
+                            {/* Last in the row, after Save and Print. */}
+                            {canRespond && (
+                                <Button
+                                    size="sm"
+                                    leftSection={<IconArrowsLeftRight size={16} />}
+                                    onClick={() => openSlotChange(null)}
+                                >
+                                    Request slot change
+                                </Button>
                             )}
                         </Group>
                     )}
@@ -428,41 +397,24 @@ export function AdvisingStudentSchedule() {
                 <Tabs.Panel value="schedule">
                     {schedule && phase !== "preparing" ? (
                         <Stack gap={20}>
-                            {sentFor && (
-                                <Alert
-                                    color="green"
-                                    variant="light"
-                                    className="print-hidden"
-                                    withCloseButton
-                                    onClose={() => setSentFor(null)}
-                                >
-                                    Request sent for {sentFor}. It's marked “Change pending” on your
-                                    timetable until your advisor answers. You can follow it, or
-                                    withdraw it, in the Slot changes tab.
-                                </Alert>
-                            )}
-
                             {picking && canRespond && (
+                                // Pick mode: one compact line, no card.
                                 <Flex
                                     className="print-hidden"
                                     justify="space-between"
                                     align="center"
                                     gap={12}
-                                    p="12px 18px"
-                                    bg="brand.6"
-                                    c="white"
-                                    style={{ borderRadius: 16 }}
+                                    c="brand.9"
                                 >
-                                    <Flex align="center" gap={10}>
-                                        <IconArrowsLeftRight size={18} />
-                                        <Text fz="sm" fw={600}>
-                                            Click the lecture, tutorial or lab you want to change
-                                        </Text>
-                                    </Flex>
+                                    <Text fz="md" fw={500} c="dark.7">
+                                        Click the lecture, tutorial or lab you want to change
+                                    </Text>
+                                    {/* A clear button, so leaving pick mode is easy to find. */}
                                     <Button
-                                        variant="outline"
-                                        color="white"
+                                        variant="light"
+                                        color="brand"
                                         size="sm"
+                                        leftSection={<IconX size={16} />}
                                         onClick={cancelSlotChange}
                                     >
                                         Cancel
@@ -476,7 +428,7 @@ export function AdvisingStudentSchedule() {
                                 direction={{ base: "column", lg: "row" }}
                             >
                                 <Box id="printable-schedule" style={{ flex: 1, minWidth: 0 }}>
-                                    <Paper px={20} py={14}>
+                                    <Paper px={20} py={14} mt={-8}>
                                         <WeeklyScheduleCalendar
                                             schedule={schedule}
                                             cardState={slotChangeCardState}
@@ -484,24 +436,22 @@ export function AdvisingStudentSchedule() {
                                     </Paper>
                                 </Box>
 
-                                {picking && canRespond && (
-                                    <Box w={{ base: "100%", lg: 330 }} style={{ flexShrink: 0 }}>
-                                        <SlotChangePanel
-                                            meeting={picked}
-                                            deadlineLabel={
-                                                deadline ? formatDateTime(deadline) : null
-                                            }
-                                            onSent={(meeting) => {
-                                                setPicking(false);
-                                                clearPickParam();
-                                                setPicked(null);
-                                                setSentFor(
-                                                    `${meeting.courseCode} ${meeting.sessionType}`,
-                                                );
-                                                loadRequests();
-                                            }}
-                                        />
-                                    </Box>
+                                {/* Req 40: clicking a class opens the request as a pop-up. */}
+                                {canRespond && (
+                                    <SlotChangePanel
+                                        meeting={picking ? picked : null}
+                                        // Closing deselects the class; the blue bar's Cancel leaves pick mode.
+                                        onClose={() => setPicked(null)}
+                                        onSent={(meeting) => {
+                                            setPicking(false);
+                                            clearPickParam();
+                                            setPicked(null);
+                                            showSuccess(
+                                                `Request sent for ${meeting.courseCode} ${meeting.sessionType}`,
+                                            );
+                                            loadRequests();
+                                        }}
+                                    />
                                 )}
                             </Flex>
                         </Stack>
@@ -549,20 +499,9 @@ export function AdvisingStudentSchedule() {
 
                 <Tabs.Panel value="requests">
                     <Stack gap={20}>
-                        {canRespond && (
-                            <Flex justify="flex-end">
-                                <Button
-                                    leftSection={<IconArrowsLeftRight size={16} />}
-                                    onClick={() => openSlotChange(null)}
-                                >
-                                    {requests.length > 0
-                                        ? "Request another slot change"
-                                        : "Request slot change"}
-                                </Button>
-                            </Flex>
-                        )}
                         {requestsError && <Alert color="red">{requestsError}</Alert>}
-                        <SlotChangeRequestList
+                        {/* The header's "Request slot change" starts a new one. */}
+                        <FilteredSlotChangeRequests
                             requests={requests}
                             onUpdated={(request) =>
                                 setRequests((current) =>
@@ -581,39 +520,46 @@ export function AdvisingStudentSchedule() {
                 </Tabs.Panel>
 
                 <Tabs.Panel value="preferences">
-    {preferences !== null && !preferences.isOpen ? (
-        <Paper px={22} py={16}>
-            <Flex justify="space-between" align="center" gap={12} wrap="wrap" pb={12}>
-                <Text fz={17} fw={600}>
-                    Scheduling preferences
-                </Text>
-                <Badge color="gray" variant="light" size="lg" radius="xl">
-                    {deadline ? `Closed ${formatDateTime(deadline)}` : "Closed"}
-                </Badge>
-            </Flex>
-            <Stack
-                align="center"
-                gap={4}
-                py={28}
-                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
-            >
-                <IconLock size={24} color="var(--mantine-color-gray-6)" />
-                <Text fw={600}>The deadline has passed</Text>
-                <Text fz="sm" c="dimmed" ta="center">
-                    {deadline
-                        ? `Scheduling preferences closed on ${formatDateTime(deadline)}. `
-                        : ""}
-                    You can no longer make changes.
-                </Text>
-            </Stack>
-        </Paper>
-    ) : (
-        <Stack gap={20}>
-            <UnmetPreferencesAlert items={unmetPreferences} />
-            <MyPreferencesForm onUnmetChange={setUnmetPreferences} />
-        </Stack>
-    )}
-</Tabs.Panel>
+                    {preferences !== null && !preferences.isOpen ? (
+                        <Paper px={22} py={16}>
+                            <Flex
+                                justify="space-between"
+                                align="center"
+                                gap={12}
+                                wrap="wrap"
+                                pb={12}
+                            >
+                                <Text fz={17} fw={600}>
+                                    Scheduling preferences
+                                </Text>
+                                <Badge color="gray" variant="light" size="lg" radius="xl">
+                                    {deadline ? `Closed ${formatDateTime(deadline)}` : "Closed"}
+                                </Badge>
+                            </Flex>
+                            <Stack
+                                align="center"
+                                gap={4}
+                                py={28}
+                                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
+                            >
+                                <IconLock size={24} color="var(--mantine-color-gray-6)" />
+                                <Text fw={600}>The deadline has passed</Text>
+                                <Text fz="sm" c="dimmed" ta="center">
+                                    {deadline
+                                        ? `Scheduling preferences closed on ${formatDateTime(deadline)}. `
+                                        : ""}
+                                    You can no longer make changes.
+                                </Text>
+                            </Stack>
+                        </Paper>
+                    ) : (
+                        <Stack gap={20}>
+                            {/* No "could not be met" notice: Req 57 only says preferences are not
+                guaranteed, and nothing asks to show the student which ones lost. */}
+                            <MyPreferencesForm />
+                        </Stack>
+                    )}
+                </Tabs.Panel>
             </Tabs>
         </Stack>
     );

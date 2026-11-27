@@ -59,7 +59,7 @@ import { getStudentById } from "../api/students.ts";
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
-import { showSuccess } from "../utils/feedback.ts";
+import { showError, showSuccess } from "../utils/feedback.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
@@ -910,15 +910,19 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                             managing &&
                             student.role === "Advising Student" &&
                             student.studentId ? (
+                                // Words, not icons: Create draft, Continue draft or View
+                                // schedule, in outlined buttons of one width so they line up.
                                 <AdvisingScheduleAction
                                     inList
+                                    quiet
                                     studentId={student.studentId}
                                     known={student.known}
                                 />
                             ) : (
                                 <Button
-                                    variant="light"
+                                    variant="default"
                                     size="xs"
+                                    w={124}
                                     disabled={!student.studentId}
                                     onClick={() => {
                                         if (student.studentId) onSelect(student.studentId);
@@ -946,6 +950,23 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const staff = isStaffRole(user?.role);
 
+    // The title names whose schedule this is; it is loaded on its own, so it shows even
+    // when the student has no schedule yet.
+    const [studentName, setStudentName] = useState<{ id: string; name: string } | null>(null);
+    useEffect(() => {
+        if (!staff || !selectedId) return;
+        let cancelled = false;
+        getStudentById(selectedId)
+            .then((student) => {
+                if (!cancelled) setStudentName({ id: selectedId, name: student.fullName });
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [staff, selectedId]);
+    const shownName = studentName && studentName.id === selectedId ? studentName.name : null;
+
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
     const canCreateSchedule = !slotSelection && canViewPreferences;
@@ -955,7 +976,9 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         : !staff
           ? "My schedule"
           : selectedId
-            ? "Student's schedule"
+            ? shownName
+                ? `${shownName}'s schedule`
+                : "Student's schedule"
             : "Schedules";
 
     const isAdvisingStudent = user?.role === "Advising Student";
@@ -969,6 +992,19 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
           : isAdvisingStudent
             ? "Your advising schedule, slot changes and preferences"
             : "Your next class and your week";
+
+    // A student who opens another student's schedule URL is sent back to their own.
+    const deniedOtherSchedule = Boolean(user) && !staff && Boolean(selectedId);
+    const deniedToastShown = useRef(false);
+    useEffect(() => {
+        if (!deniedOtherSchedule || deniedToastShown.current) return;
+        deniedToastShown.current = true; // StrictMode runs effects twice; show one toast
+        showError("Access denied", "You can only view your own schedule.");
+    }, [deniedOtherSchedule]);
+
+    if (deniedOtherSchedule) {
+        return <Navigate to="/schedule" replace />;
+    }
 
     // An advisor's schedules are in the Advising students list.
     if (user?.role === "Advisor" && !selectedId) {

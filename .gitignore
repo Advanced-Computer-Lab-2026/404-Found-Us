@@ -20,3 +20,6 @@ coverage/
 # Local configuration and logs
 .env
 *.log
+
+# JetBrains IDE settings
+.idea/

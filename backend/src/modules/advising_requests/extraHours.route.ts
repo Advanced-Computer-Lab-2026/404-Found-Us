@@ -212,6 +212,8 @@ extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
                 courses: {
                     course: { courseCode: string; courseName: string } | null;
                     hours: number;
+                    pricePerHour: number;
+                    subtotal: number;
                 }[];
             }>("courses.course", "courseCode courseName")
             .populate<{
@@ -240,6 +242,9 @@ extraHoursRouter.get("/history", requireAuth, async (req, res, next) => {
                     courseCode: line.course?.courseCode ?? "Unavailable course",
                     courseName: line.course?.courseName ?? "",
                     hours: line.hours,
+                    // The line's own price, so the student sees hours × price = subtotal.
+                    pricePerHour: line.pricePerHour,
+                    subtotal: line.subtotal,
                 })),
                 status: request.status,
                 settlementStatus: request.settlementStatus || null,
@@ -275,12 +280,13 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
             role: { $in: ["Advising Student", "Normal Student"] },
         };
 
-        // Req 85: Search by university student ID.
+        // Req 85: search by university student ID, and also by the student's name.
         if (studentId) {
-            studentFilter["student.studentId"] = {
+            const pattern = {
                 $regex: studentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
                 $options: "i",
             };
+            studentFilter.$or = [{ "student.studentId": pattern }, { fullName: pattern }];
         }
 
         const students = await User.find(studentFilter).select("_id");
@@ -363,7 +369,10 @@ extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
         }
 
         const request = await ExtraHoursRequest.findById(id)
-            .populate("student", "fullName email student.studentId")
+            .populate(
+                "student",
+                "fullName email student.studentId student.major student.currentSemester",
+            )
             .populate("advisor", "fullName email")
             .populate("term", "name season academicYear")
             .populate("courses.course", "courseCode courseName creditHours");
@@ -460,7 +469,19 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                 if (
                     quote.totalHours !== existingRequest.totalHours ||
                     quote.totalCost !== existingRequest.totalCost ||
-                    quote.totalAfterRequest !== existingRequest.eligibilityChecks?.totalAfterRequest
+                    quote.totalAfterRequest !== existingRequest.eligibilityChecks?.totalAfterRequest ||
+                    quote.lines.length !== existingRequest.courses.length ||
+                    quote.lines.some((line, index) => {
+                        const saved = existingRequest.courses[index];
+                        return (
+                            !saved ||
+                            String(saved.course) !== String(line.course) ||
+                            saved.hours !== line.hours ||
+                            saved.isRepeated !== line.isRepeated ||
+                            saved.pricePerHour !== line.pricePerHour ||
+                            saved.subtotal !== line.subtotal
+                        );
+                    })
                 ) {
                     res.status(409).json({
                         error: "The draft or eligibility has changed. A fresh extra-hours request is required.",
@@ -539,7 +560,7 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true,
             },
         );

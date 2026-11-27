@@ -1,0 +1,124 @@
+/* Financial records (Req 98-102): the record dialog. Whitespace separates its parts,
+   not nested borders. */
+
+/* The dialog's header: amount, term and status, on a plain light band. */
+.fin-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: var(--mantine-color-gray-0);
+    border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+.fin-hero-icon {
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 12px;
+}
+.fin-hero-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* One column, the parts one under another. */
+.fin-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px;
+}
+
+/* Settlement, date and installment as tiles side by side. */
+.fin-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+.fin-tiles > div {
+    padding: 4px 0;
+    min-width: 0;
+}
+.fin-tiles dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+.fin-tiles dd {
+    margin: 2px 0 0;
+    font-size: var(--mantine-font-size-md);
+    font-weight: 700;
+}
+
+.fin-summary-amount {
+    font-size: 24px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.3px;
+}
+
+/* Each reference on its own row: the label on the left, the value on the right. */
+.fin-facts {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+}
+.fin-fact {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+}
+.fin-fact dt {
+    flex-shrink: 0;
+    margin: 0;
+    padding-top: 2px;
+}
+.fin-fact dd {
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    justify-content: flex-end;
+    gap: 6px;
+    min-width: 0;
+    text-align: right;
+}
+.fin-fact-value {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.fin-charges.mantine-Table-table {
+    border: none;
+}
+.fin-charges .mantine-Table-tr {
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.fin-charges .mantine-Table-th {
+    background: var(--mantine-color-gray-0);
+    color: var(--mantine-color-gray-7);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+}
+.fin-charges .mantine-Table-td {
+    font-size: var(--mantine-font-size-sm);
+}
+.fin-charges .mantine-Table-th:not(:first-child),
+.fin-charges .mantine-Table-td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+}
+.fin-charges tfoot .mantine-Table-td {
+    font-weight: 600;
+}
+
+.fin-reversal {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    background: var(--mantine-color-red-0);
+    border-radius: 8px;
+}

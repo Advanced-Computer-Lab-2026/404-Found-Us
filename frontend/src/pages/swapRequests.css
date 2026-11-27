@@ -1,0 +1,26 @@
+/* Req 122: the Coordinator's list of whole-schedule swap requests. */
+
+/* The course count shows the codes on hover. */
+.swap-course-count {
+    cursor: help;
+    text-decoration: underline dotted var(--mantine-color-gray-4);
+    text-underline-offset: 3px;
+}
+
+/* The registered courses on hover: two columns with room between the codes. */
+.swap-course-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 16px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.swap-course-grid li {
+    padding: 4px 8px;
+    border-radius: 6px;
+    background: var(--mantine-color-gray-0);
+    font-family: var(--mantine-font-family-monospace);
+    font-size: var(--mantine-font-size-sm);
+    text-align: center;
+}

@@ -1,19 +1,143 @@
-.extra-hours-details-header {
-    padding: 22px 26px;
+/* One extra-hours request (Req 84, 87, 95, 102), master-detail:
+   a flat header; the requested hours (70%) beside the decision (30%); the activity
+   timeline across the page. No cards around every part, so the page can breathe. */
+
+.extra-hours-details {
+    width: 100%;
+    color: var(--mantine-color-text);
+}
+
+.ehr-header {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding-bottom: 20px;
     border-bottom: 1px solid var(--mantine-color-gray-2);
 }
-.extra-hours-details-header .mantine-Modal-title { font-size: var(--mantine-font-size-lg); font-weight: 600; }
-.extra-hours-details-body { padding: 24px; }
-.extra-hours-details-meta { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 18px; }
-.extra-hours-details-layout { display: grid; grid-template-columns: minmax(0, 1fr) 285px; gap: 22px; align-items: start; }
-.extra-hours-details-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.extra-hours-details .mantine-Table-th { white-space: nowrap; }
-.extra-hours-details .mantine-Paper-root[data-with-border] { border-color: var(--mantine-color-gray-2); }
-@media (max-width: 55em) {
-    .extra-hours-details-layout { grid-template-columns: minmax(0, 1fr); }
-    .extra-hours-details-meta { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.ehr-header-text {
+    min-width: 0;
 }
-@media (max-width: 36em) {
-    .extra-hours-details-body { padding: 16px; }
-    .extra-hours-details-metrics { grid-template-columns: minmax(0, 1fr); }
+
+/* The requested hours (70%) and the decision (30%); one column on narrow screens. */
+.ehr-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 32px;
+    align-items: start;
+}
+@media (min-width: 62em) {
+    .ehr-split {
+        grid-template-columns: minmax(0, 7fr) minmax(280px, 3fr);
+    }
+    /* The decision stays on screen while the table scrolls by. */
+    .ehr-side-col {
+        position: sticky;
+        top: 16px;
+    }
+}
+.ehr-main {
+    min-width: 0;
+}
+
+/* The only card on the page: where the Coordinator acts. */
+.ehr-side {
+    padding: 16px 18px;
+    border: 1px solid var(--mantine-color-gray-3);
+    border-radius: 12px;
+    background: var(--mantine-color-body);
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.05);
+}
+
+/* Borderless table: light lines between rows, text left and numbers right. */
+.ehr-table.mantine-Table-table {
+    border: 0;
+}
+.ehr-table .mantine-Table-th {
+    white-space: nowrap;
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    border-bottom: 1px solid var(--mantine-color-gray-3);
+}
+.ehr-table .mantine-Table-td {
+    font-size: var(--mantine-font-size-sm);
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.ehr-table .mantine-Table-th:not(:first-child),
+.ehr-table .mantine-Table-td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+.ehr-table tfoot .mantine-Table-td {
+    font-weight: 700;
+    border-bottom: 0;
+    border-top: 1px solid var(--mantine-color-gray-4);
+}
+
+/* The eligibility checks: a mark, a bold verdict and a plain sentence. */
+.ehr-checks {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+.ehr-checks li {
+    display: flex;
+    gap: 10px;
+    align-items: flex-start;
+}
+.ehr-checks li > svg {
+    flex-shrink: 0;
+    margin-top: 3px;
+    color: var(--mantine-color-red-7);
+}
+.ehr-checks li[data-ok] > svg {
+    color: var(--mantine-color-green-7);
+}
+
+.ehr-decision-actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.ehr-quote {
+    margin: 0;
+    padding: 10px 14px;
+    background: var(--mantine-color-gray-0);
+    border-radius: 8px;
+    font-size: var(--mantine-font-size-sm);
+    font-style: italic;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+.ehr-timeline {
+    max-width: 720px;
+}
+.ehr-timeline-note {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+
+/* Req 102: last on the page, across it, in red. */
+.ehr-danger {
+    padding: 16px 18px;
+    border: 1px solid var(--mantine-color-red-2);
+    background: var(--mantine-color-red-0);
+    border-radius: 12px;
+}
+.ehr-danger-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+}
+.ehr-danger-head > div {
+    flex: 1 1 320px;
+    min-width: 0;
 }

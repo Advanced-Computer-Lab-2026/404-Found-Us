@@ -1,0 +1,246 @@
+.record-detail-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px 24px;
+    margin: 0;
+}
+.record-detail-field {
+    min-width: 0;
+}
+.record-detail-field[data-full] {
+    grid-column: 1 / -1;
+}
+.record-detail-field dt {
+    margin: 0 0 4px;
+}
+.record-detail-field dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+    line-height: 1.5;
+}
+.record-detail-section {
+    border-top: 1px solid var(--mantine-color-gray-3);
+    padding-top: 16px;
+}
+.record-detail-section h3 {
+    margin-top: 0;
+}
+.record-detail-hero {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 12px;
+    padding-bottom: 4px;
+}
+.record-detail-person {
+    padding: 12px 14px;
+    background: var(--mantine-color-gray-0);
+    border-radius: 8px;
+    overflow-wrap: anywhere;
+}
+@media (max-width: 36em) {
+    .record-detail-grid {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 12px;
+    }
+}
+
+.record-dialog .mantine-Modal-header {
+    padding: 18px 24px;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.record-dialog .mantine-Modal-title {
+    font-size: var(--mantine-font-size-md);
+    font-weight: 600;
+}
+.record-dialog .mantine-Modal-body {
+    padding: 20px 24px 24px;
+}
+.record-summary {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px;
+    background: var(--mantine-color-gray-0);
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: 10px;
+}
+.record-summary-icon {
+    width: 44px;
+    height: 44px;
+    display: grid;
+    place-items: center;
+    flex-shrink: 0;
+    background: var(--mantine-color-body);
+    color: var(--mantine-color-brand-7);
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: 10px;
+}
+.record-summary-value {
+    min-width: 0;
+}
+.record-summary-amount {
+    font-size: 28px;
+    line-height: 1.35;
+    letter-spacing: -0.5px;
+}
+.record-summary-status {
+    margin-left: auto;
+    align-self: flex-start;
+}
+.record-overview {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 20px;
+    align-items: center;
+}
+.record-overview-payment {
+    border-left: 1px solid var(--mantine-color-gray-3);
+    padding-left: 20px;
+}
+.record-overview-person,
+.record-overview-payment {
+    min-width: 0;
+}
+.record-overview-payment .record-detail-grid {
+    gap: 12px;
+}
+.record-references {
+    margin: 0;
+}
+.record-reference {
+    display: grid;
+    grid-template-columns: 145px minmax(0, 1fr);
+    gap: 8px;
+    align-items: baseline;
+    padding: 6px 0;
+}
+.record-reference-value {
+    display: flex;
+    align-items: flex-start;
+    gap: 8px;
+    min-width: 0;
+}
+.record-reference dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+    flex: 1;
+}
+.record-reference button {
+    flex-shrink: 0;
+}
+.record-charge-table.mantine-Table-table .mantine-Table-th {
+    background: var(--mantine-color-gray-0);
+    color: var(--mantine-color-gray-6);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+}
+.record-charge-table.mantine-Table-table .mantine-Table-th:not(:first-child),
+.record-charge-table.mantine-Table-table .mantine-Table-td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+}
+.record-charge-table td {
+    font-size: var(--mantine-font-size-sm);
+}
+@media (max-width: 40em) {
+    .record-dialog .mantine-Modal-body {
+        padding: 16px;
+    }
+    .record-summary {
+        gap: 10px;
+        padding: 14px;
+        flex-wrap: wrap;
+    }
+    .record-summary-amount {
+        font-size: 24px;
+    }
+    .record-summary-icon {
+        display: none;
+    }
+    .record-overview {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+    .record-overview-payment {
+        border-left: 0;
+        padding: 0;
+    }
+    .record-reference {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 4px;
+    }
+}
+
+.record-detail-person-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    flex-wrap: wrap;
+    border: 1px solid var(--mantine-color-gray-2);
+}
+
+/* The removal request dialog: who and when on the left, the reason and the decision
+   on the right, so it fits on the screen; one column on narrow screens. */
+.removal-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 18px 28px;
+    align-items: start;
+}
+@media (min-width: 62em) {
+    .removal-body {
+        grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    }
+    /* A thin line between the columns */
+    .removal-body > :first-child {
+        padding-right: 28px;
+        border-right: 1px solid var(--mantine-color-gray-2);
+    }
+}
+
+.removal-people {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 20px;
+}
+.removal-people > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.removal-people > div + div {
+    border-left: 1px solid var(--mantine-color-gray-3);
+    padding-left: 20px;
+}
+.removal-request-note {
+    margin-top: 12px;
+    padding: 10px 14px;
+    background: var(--mantine-color-gray-1);
+    border-radius: 8px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.removal-response-note {
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+}
+.removal-request-dates {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px 40px;
+    border-top: 1px solid var(--mantine-color-gray-3);
+    padding-top: 12px;
+}
+@media (max-width: 40em) {
+    .removal-people {
+        grid-template-columns: minmax(0, 1fr);
+        gap: 14px;
+    }
+    .removal-people > div + div {
+        padding-left: 0;
+        border-left: 0;
+    }
+}

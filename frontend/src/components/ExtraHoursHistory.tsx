@@ -9,14 +9,20 @@ import {
     Popover,
     Stack,
     Text,
-    Timeline,
     Title,
 } from "@mantine/core";
 import { getExtraHoursHistory, type ExtraHoursHistoryRequest } from "../api/extraHours.ts";
 import { CenteredLoader, PagedList, WALLET_PAGE_SIZE } from "./PagedList.tsx";
 import { EmptyList } from "./ListFrame.tsx";
 import "./ListFrame.css";
-import { IconChevronDown, IconClockHour4 } from "@tabler/icons-react";
+import {
+    IconChevronDown,
+    IconClockHour4,
+    IconCheck,
+    IconX,
+    IconArrowBackUp,
+} from "@tabler/icons-react";
+import "./RequestTimeline.css";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
@@ -63,7 +69,7 @@ const PAYMENT_STATE_LABELS: Record<string, string> = {
  * One badge for a request: its payment state once it has one (which already
  * means it was approved), otherwise the Coordinator's decision.
  */
-function StatusBadges({ request }: { request: ExtraHoursHistoryRequest }) {
+export function StatusBadges({ request }: { request: ExtraHoursHistoryRequest }) {
     const payment = request.settlementStatus;
     return (
         <StatusBadge
@@ -96,44 +102,94 @@ function AwaitingPaymentPill() {
     );
 }
 
-/** The decision and payment history of one request: the events Req 95 lists. */
-function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
+const EVENT_LABELS: Record<string, string> = {
+    Approved: "Request approved",
+    Rejected: "Request rejected",
+    "Awaiting Payment Choice": "Waiting for payment choice",
+    Pending: "Online payment pending",
+    Paid: "Payment confirmed",
+    "Deferred to Next Installment": "Added to next university installment",
+    Failed: "Online payment failed",
+    Cancelled: "Payment cancelled",
+};
+
+/** A chronological activity feed, with the newest event clearly identified. */
+export function RequestTimeline({ request }: { request: ExtraHoursHistoryRequest }) {
+    if (request.history.length === 0) {
+        return (
+            <Text size="sm" c="dimmed">
+                No decision or payment updates yet.
+            </Text>
+        );
+    }
+
     return (
-        <Stack gap={14}>
-            {request.history.length === 0 ? (
-                <Text fz="xs" c="dimmed">
-                    No Coordinator decision or payment state yet.
-                </Text>
-            ) : (
-                <Timeline active={request.history.length - 1} bulletSize={14} lineWidth={2}>
-                    {request.history.map((entry, index) => (
-                        <Timeline.Item
-                            key={`${entry.at}-${index}`}
-                            color={EVENT_COLORS[entry.event] ?? "gray"}
-                            title={
-                                <Text fz="sm" fw={600}>
-                                    {entry.event}
-                                </Text>
-                            }
+        <ol className="request-timeline" aria-label="Decision and payment history">
+            {request.history.map((entry, index) => {
+                const latest = index === request.history.length - 1;
+                const color = EVENT_COLORS[entry.event] ?? "gray";
+                const Icon = ["Approved", "Paid", "Deferred to Next Installment"].includes(
+                    entry.event,
+                )
+                    ? IconCheck
+                    : ["Rejected", "Failed", "Cancelled"].includes(entry.event)
+                      ? IconX
+                      : entry.event.includes("Refund") ||
+                          entry.event === "Deferred Charge Cancelled"
+                        ? IconArrowBackUp
+                        : IconClockHour4;
+                const decision = entry.event === "Approved" || entry.event === "Rejected";
+                const headline =
+                    decision && entry.by
+                        ? `${entry.event} by ${entry.by.fullName}`
+                        : (EVENT_LABELS[entry.event] ?? entry.event);
+                const timestamp = new Date(entry.at);
+                const readableDate = Number.isNaN(timestamp.getTime())
+                    ? dateTime(entry.at)
+                    : `${new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" }).format(timestamp)} at ${new Intl.DateTimeFormat("en-US", { hour: "numeric", minute: "2-digit", hour12: true }).format(timestamp)}`;
+                return (
+                    <li className="request-timeline-event" key={`${entry.at}-${index}`}>
+                        <span
+                            className="request-timeline-marker"
+                            style={{
+                                color: `var(--mantine-color-${color}-7)`,
+                                background: `var(--mantine-color-${color}-0)`,
+                            }}
+                            aria-hidden="true"
                         >
-                            <Text fz="xs" c="dimmed">
-                                {dateTime(entry.at)} ·{" "}
-                                {entry.by ? `${entry.by.fullName} (${entry.by.role})` : "System"}
-                            </Text>
-                            {entry.note && (
-                                <Text
-                                    fz="xs"
-                                    mt={2}
-                                    style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}
-                                >
+                            <Icon size={16} stroke={2} />
+                        </span>
+                        <div className="request-timeline-content" data-latest={latest || undefined}>
+                            <div className="request-timeline-heading">
+                                <div className="request-timeline-summary">
+                                    <Text size="sm" fw={600} component="span">
+                                        {headline}
+                                    </Text>
+                                    <Text size="xs" c="dimmed" component="span">
+                                        {entry.by
+                                            ? decision
+                                                ? `(${entry.by.role})`
+                                                : `by ${entry.by.fullName} (${entry.by.role})`
+                                            : "Automatic update"}
+                                    </Text>
+                                    {latest && (
+                                        <span className="request-timeline-latest">Latest</span>
+                                    )}
+                                </div>
+                                <Text component="time" dateTime={entry.at} size="xs" c="dimmed">
+                                    {readableDate}
+                                </Text>
+                            </div>
+                            {entry.note && /[\p{L}\p{N}]/u.test(entry.note) && (
+                                <Text size="sm" mt={5} className="request-timeline-note">
                                     {entry.note}
                                 </Text>
                             )}
-                        </Timeline.Item>
-                    ))}
-                </Timeline>
-            )}
-        </Stack>
+                        </div>
+                    </li>
+                );
+            })}
+        </ol>
     );
 }
 
@@ -352,10 +408,7 @@ export function ExtraHoursHistory({
         requests.length === 0 ? (
             emptyList
         ) : (
-            <Stack gap={14}>
-                <StatusBadges request={requests[0]!} />
-                <RequestTimeline request={requests[0]!} />
-            </Stack>
+            <RequestTimeline request={requests[0]!} />
         )
     ) : height ? (
         <PagedList

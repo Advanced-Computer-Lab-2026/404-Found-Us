@@ -1,4 +1,4 @@
-import { Stack } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import { useParams } from "react-router";
 import { getMySchedule, type WeeklySchedule } from "../api/schedules.ts";
 import { getEligibleSwapGroups, getOpenSwapRequests } from "../api/swaps.ts";
@@ -14,6 +14,14 @@ interface Comparison {
     myGroup: string | null;
     /** Missing when it can no longer be swapped with. */
     other?: { group: string; meetings: ScheduleCalendarMeeting[] };
+    /** Req 36: for an open request, the groups its student would accept. */
+    desiredGroups?: string[];
+}
+
+/** "4", "4 or 6", "4, 1 or 6": the groups as a choice. */
+function groupChoice(groups: string[]): string {
+    if (groups.length <= 1) return groups[0] ?? "—";
+    return `${groups.slice(0, -1).join(", ")} or ${groups[groups.length - 1]}`;
 }
 
 /** Req 34: an eligible group's complete week. */
@@ -38,6 +46,7 @@ async function loadRequest(id: string): Promise<Comparison> {
         mySchedule,
         myGroup: null,
         other: request && { group: request.currentGroup, meetings: request.schedule.meetings },
+        desiredGroups: request?.desiredGroups,
     };
 }
 
@@ -62,12 +71,22 @@ export function SwapComparisonPage({ of }: { of: "group" | "request" }) {
             {!data && !error && <LoadingState variant="schedule" />}
             {data &&
                 (data.other ? (
-                    <ScheduleComparison
-                        mySchedule={data.mySchedule}
-                        myGroup={data.myGroup}
-                        group={data.other.group}
-                        meetings={data.other.meetings}
-                    />
+                    <>
+                        {/* Req 36: the requester's desired group options, shown here
+                            with their complete schedule rather than on the list's card. */}
+                        {data.desiredGroups && data.desiredGroups.length > 0 && (
+                            <Text fz="sm" c="dimmed">
+                                The student in Group {data.other.group} wants Group{" "}
+                                {groupChoice(data.desiredGroups)}.
+                            </Text>
+                        )}
+                        <ScheduleComparison
+                            mySchedule={data.mySchedule}
+                            myGroup={data.myGroup}
+                            group={data.other.group}
+                            meetings={data.other.meetings}
+                        />
+                    </>
                 ) : (
                     <EmptyState
                         framed

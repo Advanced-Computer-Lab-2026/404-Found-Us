@@ -398,7 +398,7 @@ describe("Whole-schedule swap eligibility", () => {
         expect(res.body.error).toBe("You need a processed schedule before you can swap groups");
     });
 
-    it("lets a normal student request an exact-match group and notifies staff", async () => {
+    it("lets a normal student request an exact-match group and notifies the coordinator", async () => {
         const student = await login("swap.normal@student.guc.edu.eg");
         const created = await student
             .post("/api/swaps/whole-schedule/requests")
@@ -422,31 +422,43 @@ describe("Whole-schedule swap eligibility", () => {
             .send({ studyGroup: "G4" });
         expect(extra.status).toBe(400);
 
+        // Advisors have no part in normal-student swaps (Req 122 is the Coordinator's).
         const advisor = await login("swap.advisor@guc.edu.eg");
-        const listed = await advisor.get("/api/swaps/whole-schedule/requests");
+        const refused = await advisor.get("/api/swaps/whole-schedule/requests");
+        expect(refused.status).toBe(403);
+
+        const coordinator = await login("swap.coordinator@guc.edu.eg");
+        const listed = await coordinator.get("/api/swaps/whole-schedule/requests");
         expect(listed.status).toBe(200);
         expect(listed.body.requests).toEqual(
             expect.arrayContaining([
                 expect.objectContaining({
                     toGroup: "G2",
+                    // The label the pending-work dashboard counts (Req 122)
+                    status: "Open",
                     student: expect.objectContaining({ studentId: "64-30001" }),
                 }),
             ]),
         );
+        // Every status for the swap requests page
+        const everything = await coordinator.get("/api/swaps/whole-schedule/requests?scope=all");
+        expect(everything.status).toBe(200);
+        expect(everything.body.requests.length).toBeGreaterThanOrEqual(
+            listed.body.requests.length,
+        );
+        for (const request of everything.body.requests) {
+            expect(["Open", "Completed", "Withdrawn", "Expired"]).toContain(request.status);
+        }
 
-        const advisorNotes = await Notification.find({
+        const staffNotes = await Notification.find({
             type: "REQUEST",
             title: "Whole-schedule swap request",
         });
-        const recipients = advisorNotes.map((note) => note.userId.toString());
+        const recipients = staffNotes.map((note) => note.userId.toString());
         const advisorUser = await User.findOne({ email: "swap.advisor@guc.edu.eg" });
         const coordinatorUser = await User.findOne({ email: "swap.coordinator@guc.edu.eg" });
-        expect(recipients).toEqual(
-            expect.arrayContaining([
-                advisorUser!._id.toString(),
-                coordinatorUser!._id.toString(),
-            ]),
-        );
+        expect(recipients).toContain(coordinatorUser!._id.toString());
+        expect(recipients).not.toContain(advisorUser!._id.toString());
 
         const moved = await student
             .post("/api/swaps/whole-schedule/requests")

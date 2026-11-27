@@ -50,7 +50,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
         return page(
             "Administration",
             "User management",
-            "Manage system users and roles",
+            "Activate or deactivate user accounts",
             IconSettings,
         );
     if (path === "/academicterm")
@@ -152,18 +152,11 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
             "Review the student's weekly timetable",
             IconCalendarEvent,
         );
-    if (/^\/advising-students\/[^/]+\/transcript$/.test(path))
-        return page(
-            "Student success",
-            "Student transcript",
-            "Review completed courses and grades",
-            IconBook2,
-        );
     if (/^\/advising-students\/[^/]+\/academic-history$/.test(path))
         return page(
             "Student success",
             "Academic history",
-            "Review the student's academic record",
+            "Review the student's courses, grades and transcript",
             IconBook2,
         );
     if (/^\/(?:advising-)?students\/[^/]+$/.test(path))
@@ -297,7 +290,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
         return page(
             "Student success",
             "Academic history",
-            "Courses, grades and academic progress",
+            "Courses, grades and transcript",
             IconBook2,
         );
     if (path === "/advising-history")
@@ -312,13 +305,6 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
             "Student success",
             "Advising record",
             "Review this student's advising history",
-            IconBook2,
-        );
-    if (path === "/transcript")
-        return page(
-            "Student success",
-            "Transcript",
-            "Completed courses, grades and credit progress",
             IconBook2,
         );
     if (path === "/pending-work")

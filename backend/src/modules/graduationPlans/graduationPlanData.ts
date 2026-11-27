@@ -283,6 +283,16 @@ export async function loadPlanningContext(
         }
     }
 
+    // Req 103: the advisor assigns every remaining course, so the regular
+    // courses still in their semester become movable too. Each starts in its
+    // own semester's term and can move to any valid term, but never out of the plan.
+    for (const term of terms) {
+        for (const course of term.fixedCourses) {
+            toPlace.push({ ...course, regularSemester: term.semester, defaultTermKey: term.key });
+        }
+        term.fixedCourses = [];
+    }
+
     const remaining = toPlace.sort((a, b) => a.courseCode.localeCompare(b.courseCode));
 
     return {

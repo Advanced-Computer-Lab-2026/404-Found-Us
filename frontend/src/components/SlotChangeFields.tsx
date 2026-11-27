@@ -1,3 +1,4 @@
+import { DetailGrid, DetailField } from "./ui/RecordDetails.tsx";
 import { Alert, Stack, Text } from "@mantine/core";
 import {
     formatSlot,
@@ -21,37 +22,37 @@ export function SlotChangeFields({
     return (
         <>
             <StatusBadge status={request.status} w="fit-content" />
-            {people && (
-                <>
-                    <Text>
-                        <b>Student:</b> {people.student?.fullName ?? "Student"} (
-                        {people.student?.studentId ?? people.student?.email})
-                    </Text>
-                    <Text>
-                        <b>Advisor:</b> {people.advisor?.fullName ?? "Not assigned"}
-                    </Text>
-                </>
-            )}
-            <Text>
-                <b>Course:</b> {request.courseCode} {request.courseName}
-            </Text>
-            <Text>
-                <b>Component:</b> {request.sessionType}
-            </Text>
-            <Text>
-                <b>Current slot:</b> {formatSlot(request.currentSlot)}
-            </Text>
-            <Text>
-                <b>{staff ? "Student note" : "Your note"}:</b> {request.note ?? "None"}
-            </Text>
-            <Text>
-                <b>Submitted:</b> {formatDateTime(request.createdAt)}
-            </Text>
-            {request.withdrawnAt && (
-                <Text>
-                    <b>Withdrawn:</b> {formatDateTime(request.withdrawnAt)}
-                </Text>
-            )}
+            <DetailGrid>
+                {people && (
+                    <>
+                        <DetailField label="Student">
+                            {people.student?.fullName ?? "Student"} (
+                            {people.student?.studentId ?? people.student?.email ?? "No student ID"})
+                        </DetailField>
+                        <DetailField label="Advisor">
+                            {people.advisor?.fullName ?? "Not assigned"}
+                        </DetailField>
+                    </>
+                )}
+                <DetailField label="Course">
+                    {request.courseCode} {request.courseName}
+                </DetailField>
+                <DetailField label="Component">{request.sessionType}</DetailField>
+                <DetailField label="Current slot" full>
+                    {formatSlot(request.currentSlot)}
+                </DetailField>
+                <DetailField label="Submitted">{formatDateTime(request.createdAt)}</DetailField>
+                {request.withdrawnAt && (
+                    <DetailField label="Withdrawn">
+                        {formatDateTime(request.withdrawnAt)}
+                    </DetailField>
+                )}
+                {request.note && (
+                    <DetailField label={staff ? "Student note" : "Your note"} full>
+                        {request.note}
+                    </DetailField>
+                )}
+            </DetailGrid>
             {request.response && (
                 <Alert
                     color={statusColor(request.status)}
