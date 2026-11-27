@@ -1,6 +1,12 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Stack } from "@mantine/core";
-import { IconCalendarEvent } from "@tabler/icons-react";
+import { ActionIcon, Alert, Button, Stack, Tooltip } from "@mantine/core";
+import {
+    IconAlertCircle,
+    IconCalendarEvent,
+    IconEye,
+    IconFilePlus,
+    IconPencil,
+} from "@tabler/icons-react";
 import { useNavigate } from "react-router";
 import { getActiveTerm } from "../api/terms.ts";
 import {
@@ -22,6 +28,7 @@ export function AdvisingScheduleAction({
     known,
     inList = false,
     quiet = false,
+    iconOnly = false,
 }: {
     studentId: string;
     /** What a list already loaded; without it the button asks for itself. */
@@ -30,6 +37,11 @@ export function AdvisingScheduleAction({
     inList?: boolean;
     /** With inList: an outlined button of fixed width, so a column of them lines up and stays calm. */
     quiet?: boolean;
+    /**
+     * With inList: a small icon named in a tooltip: a file-plus to create a draft (which
+     * saves one at once), a pencil to continue it, an eye to view the finished schedule.
+     */
+    iconOnly?: boolean;
 }) {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -129,21 +141,68 @@ export function AdvisingScheduleAction({
             ? "Continue draft"
             : "View schedule";
 
+    const icon = !ready ? (
+        <IconPencil size={18} />
+    ) : !state.schedule ? (
+        <IconFilePlus size={18} />
+    ) : state.schedule.status === "draft" ? (
+        <IconPencil size={18} />
+    ) : (
+        <IconEye size={18} />
+    );
+
+    // Icon mode keeps a failure inside the icon, so the table row keeps its height:
+    // the icon turns red, the tooltip says what went wrong, and a click tries again
+    // (loading the schedule again if that failed, otherwise opening it again).
+    const busy = loading || creating;
+    const failed = Boolean(error) && !busy;
+    const iconLabel = failed
+        ? `${error} — click to try again.`
+        : !ready
+          ? "Loading schedule…"
+          : label;
+
+    function handleIconClick() {
+        if (busy) return;
+        if (failed && !ready) {
+            setAttempt((value) => value + 1);
+            return;
+        }
+        if (ready) void handleOpen();
+    }
+
     return (
         <Stack gap={8} align={inList ? "center" : "flex-end"} maw="100%">
-            <Button
-                variant={inList ? (quiet ? "default" : "light") : "filled"}
-                size={inList ? "xs" : "sm"}
-                w={inList && quiet ? 124 : undefined}
-                leftSection={inList ? undefined : <IconCalendarEvent size={18} />}
-                loading={loading || creating}
-                disabled={!ready}
-                onClick={() => void handleOpen()}
-            >
-                {label}
-            </Button>
+            {inList && iconOnly ? (
+                <Tooltip label={iconLabel} withArrow multiline maw={260}>
+                    <ActionIcon
+                        variant="subtle"
+                        color={failed ? "red" : undefined}
+                        aria-label={iconLabel}
+                        loading={busy}
+                        // data-disabled, not disabled: it looks disabled but still shows
+                        // its tooltip, which a disabled button would not.
+                        data-disabled={(!ready && !failed) || undefined}
+                        onClick={handleIconClick}
+                    >
+                        {failed ? <IconAlertCircle size={18} /> : icon}
+                    </ActionIcon>
+                </Tooltip>
+            ) : (
+                <Button
+                    variant={inList ? (quiet ? "default" : "light") : "filled"}
+                    size={inList ? "xs" : "sm"}
+                    w={inList && quiet ? 124 : undefined}
+                    leftSection={inList ? undefined : <IconCalendarEvent size={18} />}
+                    loading={loading || creating}
+                    disabled={!ready}
+                    onClick={() => void handleOpen()}
+                >
+                    {label}
+                </Button>
+            )}
 
-            {error && (
+            {error && !(inList && iconOnly) && (
                 <Alert color="red" title="Schedule unavailable" maw={400}>
                     {error}
                     <Button

@@ -4,6 +4,7 @@ import { Navigate, Link, useNavigate, useParams, useSearchParams } from "react-r
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import {listAdvisingScheduleStudents,} from "../api/advisingSchedules.ts";
 import {
+    ActionIcon,
     Alert,
     Anchor,
     Box,
@@ -16,9 +17,10 @@ import {
     Tabs,
     Text,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
 
-import { IconCalendarOff } from "@tabler/icons-react";
+import { IconCalendarOff, IconEye } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
@@ -912,21 +914,23 @@ function StudentDirectory({ onSelect }: { onSelect: (studentId: string) => void 
                             student.studentId ? (
                                 <AdvisingScheduleAction
                                     inList
+                                    iconOnly
                                     studentId={student.studentId}
                                     known={student.known}
                                 />
                             ) : (
-                                <Button
-                                    variant="light"
-                                    size="xs"
-                                    disabled={!student.studentId}
-                                    onClick={() => {
-                                        if (student.studentId) onSelect(student.studentId);
-                                    }}
-                                    aria-label={"View schedule for " + student.fullName}
-                                >
-                                    View schedule
-                                </Button>
+                                <Tooltip label="View schedule" withArrow>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        disabled={!student.studentId}
+                                        onClick={() => {
+                                            if (student.studentId) onSelect(student.studentId);
+                                        }}
+                                        aria-label={"View schedule for " + student.fullName}
+                                    >
+                                        <IconEye size={18} />
+                                    </ActionIcon>
+                                </Tooltip>
                             ),
                     },
                 ]}

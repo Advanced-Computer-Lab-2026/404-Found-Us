@@ -61,7 +61,7 @@ const item = (label: string, to: string, icon: NavItem["icon"]): NavItem => ({ l
 
 const studentCore = [
     item("My schedule", "/schedule", IconCalendar),
-    item("Academic record", "/academic-history", IconBook),
+    item("Academic history", "/academic-history", IconBook),
     item("Calendar sync", "/calendar-integration", IconCalendarShare),
 ];
 

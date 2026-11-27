@@ -43,7 +43,7 @@ type NavEntry = NavItem | NavGroup;
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     //{ label: "Requests", icon: IconArrowsLeftRight },
-    //{ label: "Academic record", icon: IconCertificate },
+    //{ label: "Academic history", icon: IconCertificate },
 ];
 
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -54,7 +54,7 @@ const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     // Req 54-56: only Advising Students have an academic record (courses and transcript)
-    { label: "Academic record", to: "/academic-history", icon: IconBook },
+    { label: "Academic history", to: "/academic-history", icon: IconBook },
         { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
 
     // Req 114: the graduation plan the Coordinator accepted

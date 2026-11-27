@@ -234,6 +234,23 @@ function SwapDetailsModal({
 
 // A small button in a table row; stopPropagation keeps the row's own click from firing too.
 function ActionButton({ label, onClick }: { label: string; onClick: () => void }) {
+    // Opening a schedule is an eye, the same as on the advising-students list.
+    if (label === "View schedule" || label === "Open schedule") {
+        return (
+            <Tooltip label={label} withArrow>
+                <ActionIcon
+                    variant="subtle"
+                    aria-label={label}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onClick();
+                    }}
+                >
+                    <IconEye size={18} />
+                </ActionIcon>
+            </Tooltip>
+        );
+    }
     return (
         <Button
             size="xs"

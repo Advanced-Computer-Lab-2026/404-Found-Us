@@ -155,7 +155,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
     if (/^\/advising-students\/[^/]+\/academic-history$/.test(path))
         return page(
             "Student success",
-            "Academic record",
+            "Academic history",
             "Review the student's courses, grades and transcript",
             IconBook2,
         );
@@ -289,7 +289,7 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
     if (path === "/academic-history")
         return page(
             "Student success",
-            "Academic record",
+            "Academic history",
             "Courses, grades and transcript",
             IconBook2,
         );
