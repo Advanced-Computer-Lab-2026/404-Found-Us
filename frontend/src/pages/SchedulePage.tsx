@@ -115,21 +115,15 @@ function ProcessScheduleAction({
 
     return (
         <>
-            <Paper p={24}>
-                <Stack gap={12}>
-                    <Box>
-                        <Text fw={600}>Process this schedule</Text>
-                        <Text fz="xs" c="dimmed">
-                            Processing finalizes the schedule. The student can view and download
-                            it, but cannot submit pre-processing slot-change requests.
-                        </Text>
-                    </Box>
-                    {error && !confirmationOpen && <Alert color="red">{error}</Alert>}
-                    <Button w="fit-content" onClick={() => setConfirmationOpen(true)}>
+            {/* Just the button, above the calendar, so it is visible without scrolling. */}
+            <Stack gap={8} className="print-hidden">
+                <Group justify="flex-end">
+                    <Button size="sm" onClick={() => setConfirmationOpen(true)}>
                         Process schedule
                     </Button>
-                </Stack>
-            </Paper>
+                </Group>
+                {error && !confirmationOpen && <Alert color="red">{error}</Alert>}
+            </Stack>
 
             <Modal
                 opened={confirmationOpen}
@@ -233,19 +227,11 @@ function ReopenScheduleAction({
 
     return (
         <>
-            <Paper p={24}>
-                <Stack gap={12}>
-                    <Box>
-                        <Text fw={600}>Reopen this schedule</Text>
-                        <Text fz="xs" c="dimmed">
-                            Reopening returns it to a hidden draft. The student will not see it
-                            again until it is completed, validated, and marked Ready for Student
-                            Review.
-                        </Text>
-                    </Box>
-                    {error && !opened && <Alert color="red">{error}</Alert>}
+            {/* Just the button, above the calendar; the dialog explains what reopening does. */}
+            <Stack gap={8} className="print-hidden">
+                <Group justify="flex-end">
                     <Button
-                        w="fit-content"
+                        size="sm"
                         onClick={() => {
                             setError(null);
                             setReason("");
@@ -255,8 +241,9 @@ function ReopenScheduleAction({
                     >
                         Reopen schedule
                     </Button>
-                </Stack>
-            </Paper>
+                </Group>
+                {error && !opened && <Alert color="red">{error}</Alert>}
+            </Stack>
 
             <Modal
                 opened={opened}
@@ -455,6 +442,19 @@ function ScheduleResult({
         }
     }
 
+    // Staff viewing a student with no schedule yet (Not Started): one line, no actions.
+    // Drafts are created from the advising-students list (Req 62).
+    if (unavailable && studentId) {
+        return (
+            <Paper p={32}>
+                <Stack align="center" gap={8}>
+                    <IconCalendarOff size={28} color="var(--mantine-color-gray-5)" />
+                    <Text fw={600}>No schedule created</Text>
+                </Stack>
+            </Paper>
+        );
+    }
+
     if (unavailable) {
         return (
             <Stack gap={24}>
@@ -518,17 +518,18 @@ function ScheduleResult({
         );
     }
 
-    /*
-     * Preferences are only relevant while an Advisor/Coordinator is
-     * creating or updating a draft schedule.
-     */
+    // Staff viewing a student's schedule (the eye icon) see only the timetable, read-only,
+    // in every status, plus its Process/Reopen action (Req 31, 81, 82). Creating and editing
+    // the draft, its validation and the student's preferences live on the course and slot
+    // selection pages (Req 58, 62, 79), so they are not repeated here.
+    const scheduleOnly = Boolean(studentId);
     const showPreferencesPanel = Boolean(
-        showPreferences && studentId && schedule.status === "draft",
+        showPreferences && studentId && schedule.status === "draft" && !scheduleOnly,
     );
 
     const calendarCard = (
         <Stack gap={24}>
-            {studentId && schedule.canEdit && canCreate && (
+            {studentId && !scheduleOnly && schedule.canEdit && canCreate && (
                 <ScheduleRecommendations
                     studentId={studentId}
                     scheduledCodes={[
@@ -543,7 +544,7 @@ function ScheduleResult({
                     onAdded={setSchedule}
                 />
             )}
-            {(schedule.advisingWarnings?.length ?? 0) > 0 && (
+            {!scheduleOnly && (schedule.advisingWarnings?.length ?? 0) > 0 && (
                 <Alert color="orange" title="Prerequisite warning">
                     <Stack gap={2}>
                         {schedule.advisingWarnings?.map((warning) => (
@@ -554,7 +555,7 @@ function ScheduleResult({
                     </Stack>
                 </Alert>
             )}
-            {(schedule.offeringDataWarnings?.length ?? 0) > 0 && (
+            {!scheduleOnly && (schedule.offeringDataWarnings?.length ?? 0) > 0 && (
                 <Alert color="orange" title="Offering data needs attention">
                     <Stack gap={2}>
                         {schedule.offeringDataWarnings?.map((warning) => (
@@ -569,7 +570,7 @@ function ScheduleResult({
                 <WeeklyScheduleCalendar
                     schedule={schedule}
                     onEditMeeting={
-                        schedule.canEdit
+                        schedule.canEdit && !scheduleOnly
                             ? (index, meeting) =>
                                   setEditor({
                                       mode: "edit",
@@ -579,7 +580,7 @@ function ScheduleResult({
                             : undefined
                     }
                     onAssignSession={
-                        schedule.canEdit
+                        schedule.canEdit && !scheduleOnly
                             ? (session) =>
                                   setEditor({
                                       mode: "add",
@@ -603,7 +604,7 @@ function ScheduleResult({
                     </Alert>
                 )}
 
-            {(schedule.revisionComments?.length ?? 0) > 0 && (
+            {!scheduleOnly && (schedule.revisionComments?.length ?? 0) > 0 && (
                 <Paper p={24}>
                     <Stack gap={10}>
                         <Text fw={600}>Requested changes</Text>
@@ -700,6 +701,34 @@ function ScheduleResult({
             {!studentId && schedule.status === "processed" && !schedule.projectOnly && (
                 <NextClassLine schedule={schedule} />
             )}
+            {studentId &&
+                schedule.kind === "advising" &&
+                schedule.status === "ready_for_review" &&
+                canManageAdvisingSchedule && (
+                    <ProcessScheduleAction
+                        studentId={studentId}
+                        schedule={schedule}
+                        onUpdated={setSchedule}
+                    />
+                )}
+
+            {studentId &&
+                schedule.kind === "advising" &&
+                schedule.status === "processed" &&
+                canManageAdvisingSchedule && (
+                    <ReopenScheduleAction
+                        studentId={studentId}
+                        schedule={schedule}
+                        onUpdated={setSchedule}
+                        onReopened={() =>
+                            navigate(
+                                `/advising-students/${encodeURIComponent(studentId)}` +
+                                    `/advising-schedule/courses?termId=${encodeURIComponent(schedule.term.id)}`,
+                            )
+                        }
+                    />
+                )}
+
             {studentId ? (
                 timetable
             ) : (
@@ -733,39 +762,11 @@ function ScheduleResult({
             )}
 
             {/* Req 58: Advisors and Coordinators see the student's preferences while editing */}
-            {studentId && schedule.preferenceConflicts && (
+            {studentId && !scheduleOnly && schedule.preferenceConflicts && (
                 <>
                     <PreferenceConflictsAlert items={schedule.preferenceConflicts} />
                 </>
             )}
-
-            {studentId &&
-                schedule.kind === "advising" &&
-                schedule.status === "ready_for_review" &&
-            canManageAdvisingSchedule && (
-                    <ProcessScheduleAction
-                        studentId={studentId}
-                        schedule={schedule}
-                        onUpdated={setSchedule}
-                    />
-                )}
-
-            {studentId &&
-                schedule.kind === "advising" &&
-                schedule.status === "processed" &&
-                canManageAdvisingSchedule && (
-                    <ReopenScheduleAction
-                        studentId={studentId}
-                        schedule={schedule}
-                        onUpdated={setSchedule}
-                        onReopened={() =>
-                            navigate(
-                                `/advising-students/${encodeURIComponent(studentId)}` +
-                                    `/advising-schedule/courses?termId=${encodeURIComponent(schedule.term.id)}`,
-                            )
-                        }
-                    />
-                )}
 
             {studentId && editor && (
                 <DraftMeetingModal

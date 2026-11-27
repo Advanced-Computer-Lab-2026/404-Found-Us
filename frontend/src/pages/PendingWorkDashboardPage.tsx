@@ -324,6 +324,8 @@ export function PendingWorkDashboardPage() {
     const [schedules, setSchedules] = useState<AdvisingScheduleListResponse | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [others, setOthers] = useState<OtherRequests | null>(null);
+    // The same request types once decided or closed (Req 122: open and completed).
+    const [resolved, setResolved] = useState<OtherRequests | null>(null);
     const [othersFailed, setOthersFailed] = useState<string[]>([]);
     // The normal student whose swap details are shown in the pop-up.
     const [swapsOf, setSwapsOf] = useState<StudentDirectoryEntry | null>(null);
@@ -333,7 +335,7 @@ export function PendingWorkDashboardPage() {
     useEffect(() => {
         let cancelled = false;
 
-        Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests()])
+        Promise.all([getStudents(), getSlotChangeRequests(), getSwapRequests("all")])
             .then(([students, slotChanges, swaps]) => {
                 if (cancelled) return;
                 setData({ students, slotChanges: slotChanges.requests, swaps: swaps.requests });
@@ -341,7 +343,8 @@ export function PendingWorkDashboardPage() {
             .catch((err: unknown) => {
                 if (!cancelled) setError(errorMessage(err));
             });
-        // Requests awaiting a decision; a list that fails is named above the table.
+        // Requests in every status, split into awaiting a decision and resolved; a list
+        // that fails is named above the table.
         const failed: string[] = [];
         const soft = <T,>(load: Promise<T>, name: string, empty: T) =>
             load.catch(() => {
@@ -349,22 +352,23 @@ export function PendingWorkDashboardPage() {
                 return empty;
             });
         Promise.all([
-            soft(
-                getExtraHoursRequests({ status: "Pending" }).then((r) => r.requests),
-                "extra hours",
-                [],
-            ),
-            soft(fetchRemovalRequests({ status: "Pending" }), "course removals", []),
+            soft(getExtraHoursRequests().then((r) => r.requests), "extra hours", []),
+            soft(fetchRemovalRequests(), "course removals", []),
             soft(getSubmittedGraduationPlans(), "graduation plans", []),
-            soft(listExitExamRequests("pending").then((r) => r.items), "exit exams", []),
+            soft(listExitExamRequests().then((r) => r.items), "exit exams", []),
         ]).then(([extraHours, removals, plans, exitExams]) => {
             if (cancelled) return;
             setOthers({
-                // Filtered here too, in case a list ignores its status filter.
                 extraHours: extraHours.filter((r) => r.status === "Pending"),
                 removals: removals.filter((r) => r.status === "Pending"),
                 plans: plans.filter((p) => p.status === "submitted"),
                 exitExams: exitExams.filter((r) => r.status === "pending"),
+            });
+            setResolved({
+                extraHours: extraHours.filter((r) => r.status !== "Pending"),
+                removals: removals.filter((r) => r.status !== "Pending"),
+                plans: plans.filter((p) => p.status === "accepted"),
+                exitExams: exitExams.filter((r) => r.status !== "pending"),
             });
             setOthersFailed(failed);
         });
@@ -387,6 +391,7 @@ export function PendingWorkDashboardPage() {
     const pendingSlotChanges = slotChanges.filter((r) => r.status === "pending");
     const resolvedSlotChanges = slotChanges.filter((r) => r.status !== "pending");
     const openSwaps = swaps.filter((r) => r.status === "Open");
+    const closedSwaps = swaps.filter((r) => r.status !== "Open");
     const slotChangeCount = new Map<string, number>();
     for (const request of pendingSlotChanges) {
         const id = request.student?.studentId;
@@ -467,24 +472,65 @@ export function PendingWorkDashboardPage() {
     // The request types and the students behind each one.
     const idsOf = (requests: { student?: { studentId?: string | null } | null }[]) =>
         new Set(requests.map((r) => r.student?.studentId).filter(Boolean));
+    // Each type has an awaiting option and, where requests get decided, a resolved one.
     const requestGroups = [
-        { key: "swaps", label: "Whole-schedule swaps", ids: idsOf(openSwaps) },
-        { key: "slots-pending", label: "Slot changes · pending", ids: idsOf(pendingSlotChanges) },
+        { type: "Whole-schedule swaps", key: "swaps", label: "Open", ids: idsOf(openSwaps) },
         {
+            type: "Whole-schedule swaps",
+            key: "swaps-closed",
+            label: "Completed, withdrawn or expired",
+            ids: idsOf(closedSwaps),
+        },
+        { type: "Slot changes", key: "slots-pending", label: "Pending", ids: idsOf(pendingSlotChanges) },
+        {
+            type: "Slot changes",
             key: "slots-resolved",
-            label: "Slot changes · resolved",
+            label: "Resolved",
             ids: idsOf(resolvedSlotChanges),
         },
         {
+            type: "Schedule change requests",
             key: "change-requests",
-            label: "Schedule change requests",
+            label: "Pending",
             ids: new Set(changeRequests.map((s) => s.studentId)),
         },
-        { key: "extra-hours", label: "Extra hours · pending", ids: extraHoursIds },
-        { key: "removals", label: "Course removals · pending", ids: removalIds },
-        { key: "plans", label: "Graduation plans · submitted", ids: planIds },
-        { key: "exit-exams", label: "Exit exams · pending", ids: exitExamIds },
+        { type: "Extra hours", key: "extra-hours", label: "Pending", ids: extraHoursIds },
+        {
+            type: "Extra hours",
+            key: "extra-hours-resolved",
+            label: "Approved, rejected, withdrawn or cancelled",
+            ids: new Set(resolved?.extraHours.map(extraHoursStudentId).filter(Boolean)),
+        },
+        { type: "Course removals", key: "removals", label: "Pending", ids: removalIds },
+        {
+            type: "Course removals",
+            key: "removals-resolved",
+            label: "Approved or rejected",
+            ids: new Set(resolved?.removals.map((r) => r.studentId).filter(Boolean)),
+        },
+        { type: "Graduation plans", key: "plans", label: "Submitted", ids: planIds },
+        {
+            type: "Graduation plans",
+            key: "plans-accepted",
+            label: "Accepted",
+            ids: new Set(resolved?.plans.map((p) => p.student?.studentId).filter(Boolean)),
+        },
+        { type: "Exit exams", key: "exit-exams", label: "Pending", ids: exitExamIds },
+        {
+            type: "Exit exams",
+            key: "exit-exams-resolved",
+            label: "Approved, rejected or withdrawn",
+            ids: new Set(resolved?.exitExams.map((r) => r.student.studentId)),
+        },
     ];
+    // Grouped under each request type in the dropdown; the type is part of the label so
+    // that typing it in the search finds its options.
+    const requestOptions = [...new Set(requestGroups.map((group) => group.type))].map((type) => ({
+        group: type,
+        items: requestGroups
+            .filter((group) => group.type === type)
+            .map((group) => ({ value: group.key, label: `${type} · ${group.label.toLowerCase()}` })),
+    }));
 
     // The filters pick from the groups above; with none set, every student shows.
     const search = applied.search.trim().toLowerCase();
@@ -528,9 +574,10 @@ export function PendingWorkDashboardPage() {
                 <Select
                     label="Request"
                     placeholder="All requests"
-                    data={requestGroups.map((group) => ({ value: group.key, label: group.label }))}
+                    data={requestOptions}
                     value={filters.request || null}
                     onChange={(request) => setFilters({ request })}
+                    searchable
                     clearable
                 />
                 <Select
@@ -542,6 +589,7 @@ export function PendingWorkDashboardPage() {
                     ]}
                     value={filters.type || null}
                     onChange={(type) => setFilters({ type })}
+                    searchable
                     clearable
                 />
                 <Select
