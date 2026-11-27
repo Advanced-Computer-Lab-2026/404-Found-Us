@@ -498,5 +498,28 @@ export async function seedEvalScenarios(): Promise<void> {
         await exitExam("61-09317", justification17); // left pending
     }
 
+    // ── Edge cases: template seats and a missing slot ────────────────────────
+    // yassin's G1-G6 cases, kept with real seat counts: only the capacity shrinks.
+    // Group 2 is full (Req 30 refuses one more student), group 3 has one seat left,
+    // and group 6's template points at a slot no offering has.
+    console.log("\nScenarios: template edge cases");
+    const leaveSeats = async (group: number, free: number) => {
+        for (const o of await CourseOffering.find({ _id: { $in: sem3.map((s) => s._id) } })) {
+            for (const t of o.groups.flatMap((g) => g.tutorials).filter((t) => t.tutorialNumber === group))
+                for (const s of [...t.tutorialSlots, ...t.labSlots]) s.maxCapacity = s.assignedCount + free;
+            await o.save();
+        }
+    };
+    await leaveSeats(2, 0);
+    await leaveSeats(3, 1);
+    console.log("  ok   group 2 full, group 3 one seat left");
+    const group6 = await StandardSchedule.findOne({ term: term._id, major: "CS", semester: 3, studyGroup: "6" });
+    const anyAllocation = group6?.allocatedSlots[0];
+    if (group6 && anyAllocation) {
+        group6.allocatedSlots.push({ offeringId: anyAllocation.offeringId, slotId: new mongoose.Types.ObjectId() });
+        await group6.save();
+        console.log("  ok   group 6 template points at a missing slot");
+    }
+
     console.log(skipped.length ? `\n${skipped.length} scenario step(s) skipped:\n  - ${skipped.join("\n  - ")}` : "\nAll scenario steps succeeded.");
 }
