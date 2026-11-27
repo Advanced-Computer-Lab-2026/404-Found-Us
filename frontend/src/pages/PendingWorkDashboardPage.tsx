@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { useNavigate } from "react-router";
 import {
+    ActionIcon,
     Alert,
     Badge,
     Box,
@@ -12,9 +13,10 @@ import {
     Table,
     Tabs,
     Text,
+    Tooltip,
     UnstyledButton,
 } from "@mantine/core";
-import { IconChevronRight } from "@tabler/icons-react";
+import { IconChevronRight, IconEye } from "@tabler/icons-react";
 import { AdvisingScheduleAction } from "../components/AdvisingScheduleAction.tsx";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getStudents, type StudentDirectoryEntry } from "../api/students.ts";
@@ -258,6 +260,23 @@ function SwapDetailsModal({
 
 // A small button in a table row; stopPropagation keeps the row's own click from firing too.
 function ActionButton({ label, onClick }: { label: string; onClick: () => void }) {
+    // Opening a schedule is an eye, the same as on the advising-students list.
+    if (label === "View schedule" || label === "Open schedule") {
+        return (
+            <Tooltip label={label} withArrow>
+                <ActionIcon
+                    variant="subtle"
+                    aria-label={label}
+                    onClick={(event) => {
+                        event.stopPropagation();
+                        onClick();
+                    }}
+                >
+                    <IconEye size={18} />
+                </ActionIcon>
+            </Tooltip>
+        );
+    }
     return (
         <Button
             size="xs"
@@ -448,6 +467,7 @@ function StudentsTable({
                                                 <Box onClick={(event) => event.stopPropagation()}>
                                                     <AdvisingScheduleAction
                                                         inList
+                                                        iconOnly
                                                         studentId={student.studentId}
                                                         known={{
                                                             termId: schedules.term.id,
