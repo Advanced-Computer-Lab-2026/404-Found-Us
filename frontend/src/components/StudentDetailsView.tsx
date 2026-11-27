@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Box, Button, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
+import { Box, Button, Divider, Group, Paper, Stack, Tabs, Text, ThemeIcon } from "@mantine/core";
 import {
     IconArrowUpRight,
     IconCalendar,
@@ -301,7 +301,8 @@ export function StudentDetailsView({
                             <Fact label="Blocking step">{student.blockingStep || "None"}</Fact>
                             <Fact label="Last updated">{formatDateTime(student.lastUpdated)}</Fact>
                         </FactSection>
-
+                        {/* Line between Schedule and Credit hours (only when Credit hours shows) */}
+                                                {showCredit && <Divider mt={-12} />}
                         {showCredit && (
                             <FactSection
                                 title="Credit hours"
@@ -345,6 +346,10 @@ export function StudentDetailsView({
                                 )}
                             </FactSection>
                         )}
+                        
+
+                        {/* Line between the sections above and Advising */}
+                                                <Divider mt={-12} />
 
                         <FactSection
                             title={advising ? "Advising" : "Standing & requests"}
@@ -360,9 +365,11 @@ export function StudentDetailsView({
                             action={
                                 advising &&
                                 coordinator && (
-                                    <Button
-                                        size="compact-sm"
-                                        variant="subtle"
+                                                                        <Button
+                                        size="xs"
+                                        // Light fill so it reads as a button, not plain text
+                                        variant="light"
+                                        leftSection={<IconUsers size={14} />}
                                         onClick={() => navigate("/advisor-assignments")}
                                     >
                                         Manage advisor

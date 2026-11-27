@@ -71,7 +71,6 @@
     row-gap: 12px;
     margin: 0;
     padding: 12px 0;
-    border: 1px solid var(--mantine-color-gray-4);
     border-radius: var(--mantine-radius-lg);
 }
 .student-fact {
@@ -88,6 +87,8 @@
     display: grid;
     grid-template-columns: repeat(5, minmax(0, 1fr));
     padding: 14px 0;
+    /* Full width for every strip, so the 5 columns, and their dividers, line up across sections */
+    width: 100%;
 }
 .student-facts--section .student-fact {
     padding: 0 22px;
