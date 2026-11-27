@@ -30,6 +30,16 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
 }
 
 /**
+ * Each advising student's advisor. scenarios.eval.ts assigns them through the real
+ * route (Req 14), which notifies the advisor (Req 119). advising6 has none (F02).
+ */
+export const ADVISOR_OF: Record<string, string> = {
+    advising1: "advisor1", advising2: "advisor1", advising3: "advisor3", advising4: "advisor1",
+    advising5: "advisor1", advising7: "advisor5", advising8: "advisor2", advising9: "advisor4",
+    advising10: "advisor3",
+};
+
+/**
  * The user base of the main seed (seed.ts), copied so the evaluation data can
  * change without touching it. Same emails, student IDs and password.
  */
@@ -102,28 +112,6 @@ export async function seedEvalUsers() {
         );
     }
 
-    const [advisor1, advisor2, advisor3, advisor4, advisor5] =
-        advisors as [
-            UserDocument,
-            UserDocument,
-            UserDocument,
-            UserDocument,
-            UserDocument,
-        ];
-
-    function assignedTo(advisor: UserDocument) {
-        return {
-            assignedAdvisorId: advisor._id,
-            advisorHistory: [
-                {
-                    advisorId: advisor._id,
-                    assignedBy: coordinator._id,
-                    assignedAt: new Date(),
-                },
-            ],
-        };
-    }
-
     // Ten advising students, one per persona of "Advising System – Flow Test
     // Scenarios.xlsx". Names and IDs are the ones the earlier eval seed used.
     // GPA uses the German scale (0.7 best, 5.0 worst); 3.7 and above is probation.
@@ -143,31 +131,31 @@ export async function seedEvalUsers() {
         // S1 (F08, F09, F10, F13): failed PHYSp 301, did not attend EDPT 201, no draft yet.
         student("advising1", "Youssef Ahmed Mansour", {
             studentId: "64-00001", major: "CS", currentSemester: 5,
-            academicStanding: "Good Academic Standing", gpa: 2.45, ...assignedTo(advisor1),
+            academicStanding: "Good Academic Standing", gpa: 2.45,
             advisingReasons: ["Failed courses", "Unattended courses"],
         }),
         // S2 (F08.22, F09.15): same semester as S1, draft left open.
         student("advising2", "Karim Sherif Naguib", {
             studentId: "64-07784", major: "CS", currentSemester: 5,
-            academicStanding: "Good Academic Standing", gpa: 2.7, ...assignedTo(advisor1),
+            academicStanding: "Good Academic Standing", gpa: 2.7,
             advisingReasons: ["Transfer"],
         }),
         // S3 (F11, F12): allowance 28, not graduating within a year, wallet 1,000.
         student("advising3", "Hazem Mohamed Fathy", {
             studentId: "58-11041", major: "CS", currentSemester: 7,
             academicStanding: "Good Academic Standing", gpa: 2.3, walletBalance: 1000,
-            ...assignedTo(advisor3), advisingReasons: ["Failed courses"],
+            advisingReasons: ["Failed courses"],
         }),
         // S4 + S6 (F08.25, F11.01, F15.07): allowance 23, probation two semesters in a row.
         student("advising4", "Omar Khaled Farouk", {
             studentId: "64-00005", major: "CS", currentSemester: 5,
-            academicStanding: "Probation", gpa: 3.85, ...assignedTo(advisor1),
+            academicStanding: "Probation", gpa: 3.85,
             advisingReasons: ["Probation"],
         }),
         // S5 (F14): semesters 1-6 passed, only CSEN 701 failed (Winter only).
         student("advising5", "Shady Khaled Nabil", {
             studentId: "61-09312", major: "CS", currentSemester: 8,
-            academicStanding: "Good Academic Standing", gpa: 3.1, ...assignedTo(advisor1),
+            academicStanding: "Good Academic Standing", gpa: 3.1,
             advisingReasons: ["Failed courses"],
         }),
         // F02: no advisor yet.
@@ -179,25 +167,25 @@ export async function seedEvalUsers() {
         // Ready-made slot changes: semester 3 courses have six tutorials each.
         student("advising7", "Salma Wael Ibrahim", {
             studentId: "67-02561", major: "CS", currentSemester: 3,
-            academicStanding: "Good Academic Standing", gpa: 1.4, ...assignedTo(advisor5),
+            academicStanding: "Good Academic Standing", gpa: 1.4,
             advisingReasons: ["Transfer"],
         }),
         // Processed, reopened and processed again (schedule history).
         student("advising8", "Malak Tarek Abdelaziz", {
             studentId: "64-00004", major: "DMET", currentSemester: 6,
-            academicStanding: "Good Academic Standing", gpa: 3.0, ...assignedTo(advisor2),
+            academicStanding: "Good Academic Standing", gpa: 3.0,
             advisingReasons: ["Failed courses"],
         }),
         // Extra-hours payments in every state (wallet, refund, deferred, failed and cancelled card).
         student("advising9", "Rana Ehab Mostafa", {
             studentId: "58-11040", major: "CS", currentSemester: 9,
             academicStanding: "Good Academic Standing", gpa: 2.0, walletBalance: 10000,
-            ...assignedTo(advisor4), advisingReasons: ["Unattended courses"],
+            advisingReasons: ["Unattended courses"],
         }),
         // Not eligible for the bachelor project: three unresolved failures.
         student("advising10", "Farida Osama Galal", {
             studentId: "61-09315", major: "CS", currentSemester: 8,
-            academicStanding: "Probation", gpa: 3.95, ...assignedTo(advisor3),
+            academicStanding: "Probation", gpa: 3.95,
             advisingReasons: ["Probation", "Failed courses"],
         }),
     ];

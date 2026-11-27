@@ -16,6 +16,10 @@ export interface RecordPlan {
     failed?: string[];
     /** Failed in the regular term, passed in that year's First Makeup. */
     failedThenPassed?: string[];
+    /** Failed in the regular term, passed in that year's Summer term. */
+    passedInSummer?: string[];
+    /** Failed in the regular term and that year's First Makeup, passed in its Second Makeup. */
+    passedInSecondMakeup?: string[];
     /** Not attended (a mandatory-course candidate unless current). */
     unattended?: string[];
     /** Courses taken this term. Their prerequisites must be passed. */
@@ -91,6 +95,8 @@ export async function seedAcademicRecords(
 
         const failed = new Set(plan.failed ?? []);
         const failedThenPassed = new Set(plan.failedThenPassed ?? []);
+        const passedInSummer = new Set(plan.passedInSummer ?? []);
+        const passedInSecondMakeup = new Set(plan.passedInSecondMakeup ?? []);
         const unattended = new Set(plan.unattended ?? []);
         const current = plan.current ?? [];
 
@@ -128,6 +134,32 @@ export async function seedAcademicRecords(
                         grade: "C",
                     });
                     passed.add(code);
+                } else if (passedInSummer.has(code)) {
+                    // Req 55: gives the transcript a Summer term for this year.
+                    records.push({ courseCode: code, term: regularTerm, status: "failed", grade: "F" });
+                    records.push({
+                        courseCode: code,
+                        term: await term(academicYear, "Summer"),
+                        status: "completed",
+                        grade: "C+",
+                    });
+                    passed.add(code);
+                } else if (passedInSecondMakeup.has(code)) {
+                    // Req 55: gives the transcript First and Second Makeup terms for this year.
+                    records.push({ courseCode: code, term: regularTerm, status: "failed", grade: "F" });
+                    records.push({
+                        courseCode: code,
+                        term: await term(academicYear, "First Makeup"),
+                        status: "failed",
+                        grade: "F",
+                    });
+                    records.push({
+                        courseCode: code,
+                        term: await term(academicYear, "Second Makeup"),
+                        status: "completed",
+                        grade: "D",
+                    });
+                    passed.add(code);
                 } else if (!current.includes(code)) {
                     records.push({
                         courseCode: code,
@@ -140,7 +172,13 @@ export async function seedAcademicRecords(
             }
         }
 
-        for (const code of [...failed, ...unattended, ...failedThenPassed]) {
+        for (const code of [
+            ...failed,
+            ...unattended,
+            ...failedThenPassed,
+            ...passedInSummer,
+            ...passedInSecondMakeup,
+        ]) {
             if (!records.some((record) => record.courseCode === code)) {
                 throw new Error(`${plan.student.email}: ${code} is not a past course the student could take`);
             }
