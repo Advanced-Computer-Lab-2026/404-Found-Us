@@ -57,6 +57,11 @@ export interface PlanningInput {
     remaining: PlanCourse[];
     /** Completed or currently taken, so they count as done for prerequisites. */
     satisfied: Set<string>;
+    /**
+     * Courses covered by an approved exit exam (Req 107-109). They stay in the
+     * plan as the unschedulable course, but count as done for prerequisites.
+     */
+    exitExamCodes?: Set<string>;
     catalogueCodes: Set<string>;
     terms: PlanTermSlot[];
 }
@@ -155,15 +160,13 @@ export function termKey(season: string, academicYear: string): string {
 
 /**
  * A term's published offerings decide when it has any. Otherwise the
- * catalogue season does, and a Summer term repeats the courses of its academic
- * year's Winter and Spring semesters, for every year's students. A Summer the
- * university has not created yet offers nothing: no course can be counted on
- * in it, so a course with no other term may need an exit exam (Req 108).
+ * catalogue season does, and a Summer term repeats every course, so a student
+ * who failed one can retake it before graduating. This also holds for a Summer
+ * the university has not created yet.
  */
 export function isOffered(course: PlanCourse, term: PlanTermSlot): boolean {
     if (term.offeredCodes) return term.offeredCodes.has(course.courseCode);
     if (term.season === "Summer") {
-        if (!term.termId) return false;
         return ["Winter", "Spring", "Summer"].includes(course.offeringSeason);
     }
     return course.offeringSeason === term.season;
@@ -205,6 +208,51 @@ function chainDepths(remaining: PlanCourse[], fixed: PlanCourse[]): Map<string, 
  * the curriculum order.
  */
 export function proposePlacements(input: PlanningInput): Placements {
+    const startTerms = new Map(
+        input.remaining
+            .filter((course) => course.defaultTermKey !== undefined)
+            .map((course) => [course.courseCode, course.defaultTermKey!]),
+    );
+    let best = greedyPlacements(input, startTerms);
+    let bestScore = placementScore(input, best);
+
+    // Req 103 repair: when the greedy pass leaves courses out, move regular
+    // courses one at a time to another term that allows them and keep a move
+    // only if fewer courses stay unassigned without adding a violation. Two
+    // 6-hour Winter-only retakes, say, fit once ELEC 9-I moves to Summer.
+    const regulars = input.remaining.filter((course) => course.defaultTermKey !== undefined);
+    for (let round = 0; round < regulars.length && bestScore.unassigned > 0; round++) {
+        let improved = false;
+        for (const regular of regulars) {
+            for (const term of input.terms) {
+                if (term.key === startTerms.get(regular.courseCode)) continue;
+                if (!isOffered(regular, term) && term.key !== regular.defaultTermKey) continue;
+                const tryStarts = new Map(startTerms).set(regular.courseCode, term.key);
+                const candidate = greedyPlacements(input, tryStarts);
+                const score = placementScore(input, candidate);
+                if (
+                    score.unassigned < bestScore.unassigned &&
+                    score.violations <= bestScore.violations
+                ) {
+                    best = candidate;
+                    bestScore = score;
+                    startTerms.set(regular.courseCode, term.key);
+                    improved = true;
+                }
+            }
+        }
+        if (!improved) break;
+    }
+    return best;
+}
+
+function placementScore(input: PlanningInput, placements: Placements) {
+    const result = evaluatePlan(input, placements);
+    return { unassigned: result.unassigned.length, violations: result.violations.length };
+}
+
+/** One greedy pass, with each regular course starting in the term `startTerms` gives it. */
+function greedyPlacements(input: PlanningInput, startTerms: Map<string, string>): Placements {
     const depths = chainDepths(
         input.remaining,
         input.terms.flatMap((term) => term.fixedCourses),
@@ -220,13 +268,13 @@ export function proposePlacements(input: PlanningInput): Placements {
 
     // Regular courses start in their own semester's term (Req 103).
     const placements: Placements = new Map(
-        input.remaining.map((c) => [c.courseCode, c.defaultTermKey ?? null]),
+        input.remaining.map((c) => [c.courseCode, startTerms.get(c.courseCode) ?? null]),
     );
-    const done = new Set(input.satisfied);
+    const done = new Set([...input.satisfied, ...(input.exitExamCodes ?? [])]);
 
     for (const term of input.terms) {
         // The term's regular courses take their share of the allowance first.
-        const regularHere = input.remaining.filter((c) => c.defaultTermKey === term.key);
+        const regularHere = input.remaining.filter((c) => startTerms.get(c.courseCode) === term.key);
         let credits =
             term.fixedCourses.reduce((sum, c) => sum + c.creditHours, 0) +
             regularHere.reduce((sum, c) => sum + c.creditHours, 0);
@@ -269,7 +317,7 @@ function availableBefore(
     placementIndex: Map<string, number>,
     fixedIndex: Map<string, number>,
 ): boolean {
-    if (input.satisfied.has(code)) return true;
+    if (input.satisfied.has(code) || input.exitExamCodes?.has(code)) return true;
     const at = placementIndex.get(code) ?? fixedIndex.get(code);
     return at !== undefined && at < index;
 }

@@ -143,12 +143,13 @@ describe("proposed placements", () => {
         ]);
     });
 
-    it("offers nothing in a Summer the university has not created yet", () => {
-        const winter = course("W 1");
+    it("lets a failed course be retaken in a Summer the university has not created yet", () => {
+        const winter = course("W 1", { failed: true });
         const noSummerYet = input([winter], {
             terms: [SPRING, { ...SUMMER, termId: null }, WINTER],
         });
         expect(evaluatePlan(noSummerYet, new Map()).unassigned[0]!.offeredIn).toEqual([
+            "Summer 2026/2027",
             "Winter 2027/2028",
         ]);
     });
@@ -444,6 +445,28 @@ describe("regular courses move between terms (Req 103)", () => {
         expect(spring.courses[0]!.placeableIn).toContain(SPRING.key);
         // The summary keeps counting only the courses to place.
         expect(moved.summary.remainingCourses).toBe(0);
+    });
+
+    it("moves a regular course to make room when two retakes need the same term", () => {
+        // Winter (12 h) holds R1 and R2. F1 and F2 are Winter-only retakes that
+        // G and H (Summer) need. The greedy pass fits one retake; moving R2 to
+        // Summer, which offers it, fits both and places everything.
+        const r1 = regular("R1");
+        const r2 = regular("R2");
+        const f1 = course("F1", { failed: true });
+        const f2 = course("F2", { failed: true });
+        const g = course("G", { offeringSeason: "Summer", prerequisites: ["F1"] });
+        const h = course("H", { offeringSeason: "Summer", prerequisites: ["F2"] });
+        const summer = { ...SUMMER, offeredCodes: new Set(["R2", "G", "H"]) };
+        const planning = input([r1, r2, f1, f2, g, h], { terms: [WINTER, SPRING, summer] });
+
+        const result = evaluatePlan(planning, proposePlacements(planning));
+        expect(result.unassigned).toEqual([]);
+        expect(result.violations).toEqual([]);
+        expect(result.complete).toBe(true);
+        const placed = proposePlacements(planning);
+        expect([placed.get("F1"), placed.get("F2")]).toEqual([WINTER.key, WINTER.key]);
+        expect(placed.get("R1")).toBe(WINTER.key); // only one regular course moves
     });
 
     it("keeps a regular course valid in its own term even where it is not offered", () => {

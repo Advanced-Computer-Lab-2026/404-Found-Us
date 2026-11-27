@@ -1196,7 +1196,9 @@ export function GraduationPlanPage({ own = false }: { own?: boolean }) {
                                 minHeight:  termCardHeight ,
                             }}
                         >
-                            <Box display={{ base: "block", md: "flex" }} style={{ flex: 1 }}>
+                            {/* minWidth 0: without it this box is as wide as its longest
+                                nowrap course rows and the Summer column slides under the panel. */}
+                            <Box display={{ base: "block", md: "flex" }} style={{ flex: 1, minWidth: 0 }}>
                                 {bySeason(plan.terms).map((term, index) => (
                                     <Fragment key={term.key}>
                                         {index > 0 && (
