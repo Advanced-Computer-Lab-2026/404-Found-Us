@@ -149,6 +149,12 @@ export function getMandatoryCourseCandidates(
     );
 }
 
+export function getMandatoryCourseRemovalReasons(studentId: string, courseId: string) {
+    return apiRequest<{ reasons: string[] }>(
+        `/advisors/advising-students/${encodeURIComponent(studentId)}/mandatory-courses/${encodeURIComponent(courseId)}/removal-reasons`,
+    );
+}
+
 export async function requestMandatoryCourseRemoval(
     studentId: string,
     payload: {

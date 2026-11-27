@@ -309,9 +309,15 @@ slotChangeRouter.patch("/:id/withdraw", requireAuth, async (req, res, next) => {
             return;
         }
 
-        request.status = "withdrawn";
-        request.withdrawnAt = new Date();
-        await request.save();
+        const withdrawn = await SlotChangeRequest.findOneAndUpdate(
+            { _id: request._id, studentId: viewer._id, status: "pending" },
+            { $set: { status: "withdrawn", withdrawnAt: new Date() } },
+            { returnDocument: "after" },
+        );
+        if (!withdrawn) {
+            res.status(409).json({ error: "This request is no longer pending. Refresh its status." });
+            return;
+        }
 
         await syncPendingRequestType(viewer);
 
@@ -327,7 +333,7 @@ slotChangeRouter.patch("/:id/withdraw", requireAuth, async (req, res, next) => {
             });
         }
 
-        res.json({ request: presentSlotChangeRequest(request) });
+        res.json({ request: presentSlotChangeRequest(withdrawn) });
     } catch (error) {
         next(error);
     }
