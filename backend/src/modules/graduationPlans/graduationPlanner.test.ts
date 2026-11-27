@@ -143,12 +143,13 @@ describe("proposed placements", () => {
         ]);
     });
 
-    it("offers nothing in a Summer the university has not created yet", () => {
-        const winter = course("W 1");
+    it("lets a failed course be retaken in a Summer the university has not created yet", () => {
+        const winter = course("W 1", { failed: true });
         const noSummerYet = input([winter], {
             terms: [SPRING, { ...SUMMER, termId: null }, WINTER],
         });
         expect(evaluatePlan(noSummerYet, new Map()).unassigned[0]!.offeredIn).toEqual([
+            "Summer 2026/2027",
             "Winter 2027/2028",
         ]);
     });

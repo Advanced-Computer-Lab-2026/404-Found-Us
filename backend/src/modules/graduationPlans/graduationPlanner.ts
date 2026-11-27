@@ -155,15 +155,13 @@ export function termKey(season: string, academicYear: string): string {
 
 /**
  * A term's published offerings decide when it has any. Otherwise the
- * catalogue season does, and a Summer term repeats the courses of its academic
- * year's Winter and Spring semesters, for every year's students. A Summer the
- * university has not created yet offers nothing: no course can be counted on
- * in it, so a course with no other term may need an exit exam (Req 108).
+ * catalogue season does, and a Summer term repeats every course, so a student
+ * who failed one can retake it before graduating. This also holds for a Summer
+ * the university has not created yet.
  */
 export function isOffered(course: PlanCourse, term: PlanTermSlot): boolean {
     if (term.offeredCodes) return term.offeredCodes.has(course.courseCode);
     if (term.season === "Summer") {
-        if (!term.termId) return false;
         return ["Winter", "Spring", "Summer"].includes(course.offeringSeason);
     }
     return course.offeringSeason === term.season;
