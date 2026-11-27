@@ -18,6 +18,53 @@
 
 /* The student's facts: label over value, split by thin lines, framed on the
    page's own background like the stat strip on the home pages. */
+/* The facts across the page, so all of them fit on one line. */
+.student-facts--full {
+    width: 100%;
+}
+/* Each fact grows, so they spread evenly across the card instead of bunching left. */
+.student-facts--full > .student-fact {
+    flex: 1 1 auto;
+}
+/* The actions at the right end of the tab bar, the account action after a divider. */
+.student-tab-actions {
+    margin-left: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding-bottom: 6px;
+}
+/* Req 10: the account action, last on the page, in a red strip (green to reactivate). */
+.student-danger {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 24px;
+    padding: 14px 18px;
+    border: 1px solid var(--mantine-color-red-2);
+    background: var(--mantine-color-red-0);
+    border-radius: var(--mantine-radius-lg);
+}
+.student-danger[data-inactive] {
+    border-color: var(--mantine-color-gray-3);
+    background: var(--mantine-color-gray-0);
+}
+.student-danger > div {
+    flex: 1 1 320px;
+    min-width: 0;
+}
+
+.student-facts {
+    justify-self: start;
+}
+.student-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+}
+
 .student-facts {
     display: flex;
     flex-wrap: wrap;

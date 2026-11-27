@@ -22,6 +22,12 @@ import {
     IconLayoutSidebarLeftCollapse,
     IconLayoutSidebarLeftExpand,
     IconHome,
+    IconUserCog,
+    IconCalendarTime,
+    IconAddressBook,
+    IconBooks,
+    IconClockPlus,
+    IconReceipt,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 

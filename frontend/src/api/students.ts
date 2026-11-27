@@ -34,6 +34,8 @@ export interface StudentDetails extends StudentDirectoryEntry {
     scheduleStatus?: string;
     bachelorProjectEligibility?: { eligible: boolean; reason: string; missingCourses: string[]; missingEnglishCourses: string[]; unresolvedFailedCourses: number };
     academicStanding: string;
+    gpa?: number | null;
+    completedHours?: number | null;
     advisingReasons: string[];
     isActive: boolean;
     pendingRequestTypes: string[];
@@ -69,6 +71,11 @@ export function getStudents(
     return apiRequest(`/users/students${query ? `?${query}` : ""}`);
 }
 
+// Req 8: the blocking steps students actually have, for the directory's filter.
+export function getBlockingSteps(): Promise<string[]> {
+    return apiRequest("/users/students/blocking-steps");
+}
+
 export function getStudentById(studentId: string): Promise<StudentDetails> {
     return apiRequest(`/users/students/${encodeURIComponent(studentId)}`);
 }
@@ -93,6 +100,7 @@ export interface UserRow {
     email: string;
     role: string;
     isActive: boolean;
+    studentId: string | null;
 }
 
 export function getAllUsers(): Promise<UserRow[]> {

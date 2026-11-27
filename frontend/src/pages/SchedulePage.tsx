@@ -950,6 +950,23 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
 
     const staff = isStaffRole(user?.role);
 
+    // The title names whose schedule this is; it is loaded on its own, so it shows even
+    // when the student has no schedule yet.
+    const [studentName, setStudentName] = useState<{ id: string; name: string } | null>(null);
+    useEffect(() => {
+        if (!staff || !selectedId) return;
+        let cancelled = false;
+        getStudentById(selectedId)
+            .then((student) => {
+                if (!cancelled) setStudentName({ id: selectedId, name: student.fullName });
+            })
+            .catch(() => undefined);
+        return () => {
+            cancelled = true;
+        };
+    }, [staff, selectedId]);
+    const shownName = studentName && studentName.id === selectedId ? studentName.name : null;
+
     const canViewPreferences = user?.role === "Advisor" || user?.role === "Coordinator";
 
     const canCreateSchedule = !slotSelection && canViewPreferences;
@@ -959,7 +976,9 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
         : !staff
           ? "My schedule"
           : selectedId
-            ? "Student's schedule"
+            ? shownName
+                ? `${shownName}'s schedule`
+                : "Student's schedule"
             : "Schedules";
 
     const isAdvisingStudent = user?.role === "Advising Student";
