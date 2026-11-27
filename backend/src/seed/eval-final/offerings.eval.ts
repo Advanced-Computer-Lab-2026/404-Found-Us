@@ -71,7 +71,9 @@ export async function seedEvalOfferings(): Promise<void> {
     const admin = request.agent(app);
     if ((await admin.post("/api/auth/login").send({ email: "admin@guc.edu.eg", password: EVAL_PASSWORD })).status !== 200)
         throw new Error("Admin login failed");
-    const instructors = await User.find({ role: "Instructor" }).sort({ email: 1 }).select("_id");
+    // const instructors = await User.find({ role: "Instructor" }).sort({ email: 1 }).select("_id");
+    // Only the instructorN accounts take turns, so adding Dr. Hadwa Hassan changes no assignment.
+    const instructors = await User.find({ role: "Instructor", email: /^instructor\d+@/ }).sort({ email: 1 }).select("_id");
 
     // Each term gets only the courses taught in its season.
     for (const [term, season] of [[winter, "Winter"], [spring, "Spring"]] as const) {

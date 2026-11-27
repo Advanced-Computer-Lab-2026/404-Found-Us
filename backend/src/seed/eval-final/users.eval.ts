@@ -52,6 +52,8 @@ export async function seedEvalUsers() {
             }
         }
     }
+    // Added last so the instructorN emails above keep their numbers.
+    instructors.push({ email: "hadwa.hassan@guc.edu.eg", fullName: "Dr. Hadwa Hassan" });
     const instructorIds = new Map<string, Types.ObjectId>();
     for (const instructor of instructors) {
         const user = await upsertUser({ ...instructor, role: "Instructor" });
