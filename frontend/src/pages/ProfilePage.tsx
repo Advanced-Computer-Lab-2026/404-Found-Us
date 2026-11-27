@@ -18,6 +18,7 @@ import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { getProfile, getProfileSummary, type Profile } from "../api/profile.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { formatGpa, formatOptionalNumber, initials } from "../utils/format.ts";
+import { getAllUsers } from "../api/students.ts";
 
 const MAJOR_NAMES: Record<string, string> = {
     CS: "Computer Science & Engineering",
@@ -239,6 +240,76 @@ function StaffProfile({ profile, office }: { profile: Profile; office: StaffOffi
         </Paper>
     );
 }
+
+/** Administrator profile: same card as StaffProfile, with account figures instead of office details. */
+function AdminProfile({ profile }: { profile: Profile }) {
+    const { data: users } = useLoad(getAllUsers);
+
+    const show = (n: number | undefined) => (n === undefined ? "—" : String(n));
+    const count = (role: string) => show(users?.filter((u) => u.role === role).length);
+    const inactive = users?.filter((u) => !u.isActive).length;
+
+    return (
+        <Paper p={0} style={{ overflow: "hidden" }}>
+            <Box
+                h={140}
+                style={{
+                    background:
+                        "linear-gradient(120deg, var(--mantine-color-brand-1), var(--mantine-color-brand-3))",
+                }}
+            />
+
+            <Box px={32} pb={24}>
+                <Group align="flex-end" gap={16} mt={-40} wrap="nowrap">
+                    <Avatar
+                        size={96}
+                        radius={999}
+                        color="brand"
+                        aria-hidden
+                        style={{ border: "4px solid white" }}
+                    >
+                        {initials(profile.fullName)}
+                    </Avatar>
+                    <Stack gap={2} pb={6}>
+                        <Text component="h2" fz="xxl" fw={700} lh={1.2}>
+                            {profile.fullName}
+                        </Text>
+                        <Text fz="sm" c="dimmed">
+                            {profile.role}
+                        </Text>
+                    </Stack>
+                </Group>
+                <Group gap={6} c="dimmed" wrap="nowrap" mt={14}>
+                    <IconMail size={16} aria-hidden />
+                    <CopyableEmail email={profile.email} label="Copy university email" />
+                </Group>
+            </Box>
+
+            <Divider />
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={0} py={20} px={12}>
+                <Stat label="Total users" first>
+                    {show(users?.length)}
+                </Stat>
+                <Stat label="Active accounts">
+{show(users ? users.length - (inactive ?? 0) : undefined)}
+                </Stat>
+                <Stat label="Inactive accounts">{show(inactive)}</Stat>
+                <Stat label="Administrators">{count("Administrator")}</Stat>
+            </SimpleGrid>
+
+            <Divider />
+            <SimpleGrid cols={{ base: 2, md: 4 }} spacing={0} py={20} px={12}>
+                <Stat label="Normal students" first>
+                    {count("Normal Student")}
+                </Stat>
+                <Stat label="Advising students">{count("Advising Student")}</Stat>
+                <Stat label="Advisors">{count("Advisor")}</Stat>
+                <Stat label="Coordinators">{count("Coordinator")}</Stat>
+            </SimpleGrid>
+        </Paper>
+    );
+}
+
 export function ProfilePage() {
     const {
         data: profile,
@@ -256,6 +327,7 @@ export function ProfilePage() {
         // Staff listed in STAFF_OFFICES get the two-card layout; everyone else keeps the page below.
     const office = isStudent ? undefined : STAFF_OFFICES[profile.email.toLowerCase()];
     if (office) return <StaffProfile profile={profile} office={office} />;
+    if (profile.role === "Administrator") return <AdminProfile profile={profile} />;
     return (
         <Stack gap={24}>
             <Paper p={24} className="profile-hero">
