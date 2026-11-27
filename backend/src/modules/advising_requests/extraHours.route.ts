@@ -280,12 +280,13 @@ extraHoursRouter.get("/", requireAuth, async (req, res, next) => {
             role: { $in: ["Advising Student", "Normal Student"] },
         };
 
-        // Req 85: Search by university student ID.
+        // Req 85: search by university student ID, and also by the student's name.
         if (studentId) {
-            studentFilter["student.studentId"] = {
+            const pattern = {
                 $regex: studentId.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"),
                 $options: "i",
             };
+            studentFilter.$or = [{ "student.studentId": pattern }, { fullName: pattern }];
         }
 
         const students = await User.find(studentFilter).select("_id");
@@ -368,7 +369,10 @@ extraHoursRouter.get("/:id", requireAuth, async (req, res, next) => {
         }
 
         const request = await ExtraHoursRequest.findById(id)
-            .populate("student", "fullName email student.studentId")
+            .populate(
+                "student",
+                "fullName email student.studentId student.major student.currentSemester",
+            )
             .populate("advisor", "fullName email")
             .populate("term", "name season academicYear")
             .populate("courses.course", "courseCode courseName creditHours");

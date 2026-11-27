@@ -1,4 +1,3 @@
-import { DetailGrid, DetailField, DetailSection } from "../components/ui/RecordDetails.tsx";
 import "./courseCatalogue.css";
 import { useState } from "react";
 import {
@@ -17,7 +16,20 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconBook2, IconEdit, IconPlus, IconTrash, IconUpload } from "@tabler/icons-react";
+import {
+    IconBook2,
+    IconBuilding,
+    IconClockHour4,
+    IconEdit,
+    IconFlower,
+    IconPlus,
+    IconSnowflake,
+    IconStairs,
+    IconSun,
+    IconTrash,
+    IconUpload,
+    IconX,
+} from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createCourse,
@@ -36,6 +48,7 @@ import { useAuth } from "../context/AuthContext.tsx";
 import { errorMessage } from "../utils/errors.ts";
 import { DataTable, type DataColumn } from "../components/ui/DataTable.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { SCHEDULE_SESSION_STYLES } from "../components/scheduleSessionStyles.ts";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 import { showSuccess } from "../utils/feedback.ts";
@@ -46,6 +59,21 @@ const COURSE_TYPES: { value: CourseType; label: string }[] = [
     { value: "elective", label: "Elective" },
     { value: "huma", label: "Humanities (Huma)" },
 ];
+
+/** Each course type's colour, used by the course dialog's header. */
+const TYPE_COLOR: Record<string, string> = {
+    core: "brand",
+    elective: "violet",
+    huma: "orange",
+    project: "teal",
+};
+
+/** Each season's icon and colour in the course dialog. */
+const SEASON_LOOK: Record<string, { icon: typeof IconSun; color: string }> = {
+    Winter: { icon: IconSnowflake, color: "blue" },
+    Spring: { icon: IconFlower, color: "green" },
+    Summer: { icon: IconSun, color: "yellow" },
+};
 
 const OFFERING_SEASONS: { value: OfferingSeason; label: string }[] = [
     { value: "Winter", label: "Winter" },
@@ -70,6 +98,9 @@ function emptyForm(): CourseInput {
 }
 
 const DEFAULT_FILTERS = { search: "", faculty: "", type: "", season: "" };
+
+/** Every column but the course name has this width, so the table is even. */
+const COLUMN_WIDTH = 112;
 
 export function CourseCataloguePage() {
     const { user } = useAuth();
@@ -99,6 +130,8 @@ export function CourseCataloguePage() {
     // Modal & Form state
     const [opened, setOpened] = useState(false);
     const [editingCourse, setEditingCourse] = useState<Course | null>(null);
+    // An edit started from the course dialog goes back to that dialog when cancelled.
+    const [editFromDialog, setEditFromDialog] = useState(false);
     const [formData, setFormData] = useState<CourseInput>(emptyForm);
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
@@ -106,6 +139,8 @@ export function CourseCataloguePage() {
     // Delete modal
     const [deleteModalOpen, setDeleteModalOpen] = useState(false);
     const [courseToDelete, setCourseToDelete] = useState<Course | null>(null);
+    // A delete started from the course dialog goes back to that dialog when cancelled.
+    const [deleteFromDialog, setDeleteFromDialog] = useState(false);
     const [deleting, setDeleting] = useState(false);
 
     // Import state
@@ -169,6 +204,20 @@ export function CourseCataloguePage() {
         setOpened(true);
     }
 
+    // Cancelling an edit returns to the course dialog it was started from, if any.
+    function cancelEdit() {
+        setOpened(false);
+        if (editFromDialog && editingCourse) setViewedCourse(editingCourse);
+        setEditFromDialog(false);
+    }
+
+    // Cancelling a delete returns to the course dialog it was started from, if any.
+    function cancelDelete() {
+        setDeleteModalOpen(false);
+        if (deleteFromDialog && courseToDelete) setViewedCourse(courseToDelete);
+        setDeleteFromDialog(false);
+    }
+
     function openDeleteModal(course: Course) {
         setCourseToDelete(course);
         setDeleteModalOpen(true);
@@ -204,6 +253,7 @@ export function CourseCataloguePage() {
                 showSuccess("Course created", `${payload.courseCode} is in the catalogue.`);
             }
             setOpened(false);
+            setEditFromDialog(false);
             reload();
         } catch (err) {
             setFormError(errorMessage(err, "Failed to save course."));
@@ -220,6 +270,7 @@ export function CourseCataloguePage() {
             showSuccess("Course deleted", `${courseToDelete.courseCode} was removed.`);
             setDeleteModalOpen(false);
             setCourseToDelete(null);
+            setDeleteFromDialog(false);
             reload();
         } catch (err) {
             setError(errorMessage(err, "Failed to delete course."));
@@ -256,15 +307,19 @@ export function CourseCataloguePage() {
         }
     }
 
+    // Req 19: the whole row opens the course. Req 20 and 21: the Administrator also edits
+    // and deletes from the row.
     const actionsColumn: DataColumn<Course> = {
         key: "actions",
-        header: isAdmin ? "Actions" : "Details",
-        width: isAdmin ? 170 : 95,
+        header: "Actions",
+        width: COLUMN_WIDTH,
         render: (course) => (
-            <Group gap={4} wrap="nowrap" onClick={(event) => event.stopPropagation()}>
-                <Button size="compact-xs" variant="subtle" onClick={() => setViewedCourse(course)}>
-                    Details
-                </Button>
+            <Group
+                gap={4}
+                wrap="nowrap"
+                justify="center"
+                onClick={(event) => event.stopPropagation()}
+            >
                 {isAdmin && (
                     <>
                         <ActionIcon
@@ -364,9 +419,9 @@ export function CourseCataloguePage() {
                 noun="course"
                 pageSize={10}
                 resetKey={appliedKey}
-                minWidth={780}
+                minWidth={1000}
                 onRowClick={setViewedCourse}
-                rowLabel={(course) => `View details of ${course.courseCode}: ${course.courseName}`}
+                rowLabel={(course) => `Open ${course.courseCode}: ${course.courseName}`}
                 empty={
                     active
                         ? {
@@ -376,152 +431,291 @@ export function CourseCataloguePage() {
                         : { title: "No courses yet", text: "Add a course or import a CSV file." }
                 }
                 columns={[
+                    // The name leads and takes the free width; every other column has the
+                    // same width and is centred, so the table reads evenly.
                     {
-                        key: "course",
-                        header: "Course",
-                        align: "left",
-                        width: "32%",
+                        key: "name",
+                        header: "Course name",
                         render: (course) => (
-                            <div>
-                                <Text size="sm" fw={600}>
-                                    {course.courseCode}
-                                </Text>
-                                <Text size="xs" c="dimmed" mt={3}>
-                                    {course.courseName}
-                                </Text>
-                            </div>
+                            <Text size="sm" fw={600}>
+                                {course.courseName}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "code",
+                        header: "Code",
+                        width: COLUMN_WIDTH,
+                        nowrap: true,
+                        render: (course) => (
+                            <Text size="sm" ff="monospace">
+                                {course.courseCode}
+                            </Text>
                         ),
                     },
                     {
                         key: "credits",
                         header: "Credit hours",
+                        width: COLUMN_WIDTH,
                         nowrap: true,
                         render: (course) => course.creditHours,
                     },
                     {
                         key: "type",
                         header: "Type",
-                        render: (course) => (
-                            <Badge variant="light" color="gray">
-                                {COURSE_TYPES.find((type) => type.value === course.courseType)
-                                    ?.label ?? course.courseType}
-                            </Badge>
-                        ),
+                        width: COLUMN_WIDTH,
+                        // Plain text, like the other columns
+                        render: (course) =>
+                            COURSE_TYPES.find((type) => type.value === course.courseType)?.label ??
+                            course.courseType,
                     },
-                    { key: "faculty", header: "Faculty", render: (course) => course.faculty },
                     {
-                        key: "recommended",
-                        header: "Recommended term",
-                        render: (course) => (
-                            <div>
-                                <Text size="sm">Semester {course.recommendedSemester}</Text>
-                                <Text size="xs" c="dimmed" mt={3}>
-                                    {course.offeringSeason}
-                                </Text>
-                            </div>
-                        ),
+                        key: "faculty",
+                        header: "Faculty",
+                        width: COLUMN_WIDTH,
+                        render: (course) => course.faculty,
                     },
-                    actionsColumn,
+                    {
+                        key: "semester",
+                        header: "Recommended semester",
+                        width: COLUMN_WIDTH,
+                        render: (course) => course.recommendedSemester,
+                    },
+                    {
+                        key: "season",
+                        header: "Offering season",
+                        width: COLUMN_WIDTH,
+                        nowrap: true,
+                        render: (course) => course.offeringSeason,
+                    },
+                    ...(isAdmin ? [actionsColumn] : []),
                 ]}
             />
 
+            {/* Req 19: every field of one course */}
             <Modal
                 opened={Boolean(viewedCourse)}
                 onClose={() => setViewedCourse(null)}
-                title="Course details"
-                size={680}
-                className="record-dialog"
+                withCloseButton={false}
+                padding={0}
+                size={560}
+                radius="lg"
                 centered
+                aria-label={
+                    viewedCourse
+                        ? `${viewedCourse.courseCode}: ${viewedCourse.courseName}`
+                        : undefined
+                }
             >
-                {viewedCourse && (
-                    <Stack gap={18}>
-                        <div className="record-summary">
-                            <span className="record-summary-icon" aria-hidden="true">
-                                <IconBook2 size={24} stroke={1.5} />
-                            </span>
-                            <div className="record-summary-value">
-                                <Text size="lg" fw={700}>
-                                    {viewedCourse.courseCode}
-                                </Text>
-                                <Text size="sm" c="dimmed">
-                                    {viewedCourse.courseName}
-                                </Text>
-                            </div>
-                            <div className="record-summary-status">
-                                <Badge variant="light" color="gray">
-                                    {COURSE_TYPES.find(
-                                        (type) => type.value === viewedCourse.courseType,
-                                    )?.label ?? viewedCourse.courseType}
-                                </Badge>
-                            </div>
-                        </div>
-                        <DetailGrid>
-                            <DetailField label="Credit hours">
-                                {viewedCourse.creditHours}
-                            </DetailField>
-                            <DetailField label="Faculty">{viewedCourse.faculty}</DetailField>
-                            <DetailField label="Recommended semester">
-                                Semester {viewedCourse.recommendedSemester}
-                            </DetailField>
-                            <DetailField label="Offering season">
-                                {viewedCourse.offeringSeason}
-                            </DetailField>
-                        </DetailGrid>
-                        <DetailSection title="Teaching hours">
-                            <dl className="course-teaching-hours">
-                                <DetailField label="Lecture">
-                                    {viewedCourse.lectureHours ?? 0} h
-                                </DetailField>
-                                <DetailField label="Tutorial">
-                                    {viewedCourse.tutorialHours ?? 0} h
-                                </DetailField>
-                                <DetailField label="Lab">
-                                    {viewedCourse.labHours ?? 0} h
-                                </DetailField>
-                            </dl>
-                        </DetailSection>
-                        <DetailSection title="Prerequisites">
-                            {viewedCourse.prerequisites.length ? (
-                                <ul
-                                    className="course-prerequisite-list"
-                                    aria-label="Prerequisite courses"
-                                >
-                                    {viewedCourse.prerequisites.map((code, index) => (
-                                        <li key={`${code}-${index}`}>{code}</li>
-                                    ))}
-                                </ul>
-                            ) : (
-                                <Text size="sm" c="dimmed">
-                                    No prerequisites required.
-                                </Text>
-                            )}
-                        </DetailSection>
-                        {isAdmin && (
-                            <Group justify="flex-end" className="course-detail-actions">
-                                <Button
-                                    variant="subtle"
-                                    color="red"
-                                    leftSection={<IconTrash size={16} />}
-                                    onClick={() => {
-                                        setViewedCourse(null);
-                                        openDeleteModal(viewedCourse);
+                {viewedCourse &&
+                    (() => {
+                        const typeColor = TYPE_COLOR[viewedCourse.courseType] ?? "gray";
+                        const season = SEASON_LOOK[viewedCourse.offeringSeason];
+                        const SeasonIcon = season?.icon ?? IconSun;
+                        // The same colours as lectures, tutorials and labs in the schedule.
+                        const teaching = (["lecture", "tutorial", "lab"] as const).map((kind) => ({
+                            label: SCHEDULE_SESSION_STYLES[kind].label,
+                            hours:
+                                (kind === "lecture"
+                                    ? viewedCourse.lectureHours
+                                    : kind === "tutorial"
+                                      ? viewedCourse.tutorialHours
+                                      : viewedCourse.labHours) ?? 0,
+                            color: SCHEDULE_SESSION_STYLES[kind].border,
+                        }));
+                        const teachingTotal = teaching.reduce((sum, part) => sum + part.hours, 0);
+                        return (
+                            <>
+                                {/* The header takes the course type's colour */}
+                                <div
+                                    className="course-pop-hero"
+                                    style={{
+                                        background: `linear-gradient(135deg, var(--mantine-color-${typeColor}-0), var(--mantine-color-body))`,
                                     }}
                                 >
-                                    Delete course
-                                </Button>
-                                <Button
-                                    leftSection={<IconEdit size={16} />}
-                                    onClick={() => {
-                                        setViewedCourse(null);
-                                        openEditModal(viewedCourse);
-                                    }}
-                                >
-                                    Edit course
-                                </Button>
-                            </Group>
-                        )}
-                    </Stack>
-                )}
+                                    <span
+                                        className="course-pop-icon"
+                                        style={{
+                                            background: `var(--mantine-color-${typeColor}-6)`,
+                                        }}
+                                        aria-hidden="true"
+                                    >
+                                        <IconBook2 size={24} stroke={1.6} />
+                                    </span>
+                                    <div className="course-pop-title">
+                                        <Group gap={8}>
+                                            <Text
+                                                fz="sm"
+                                                fw={700}
+                                                ff="monospace"
+                                                c={`${typeColor}.8`}
+                                            >
+                                                {viewedCourse.courseCode}
+                                            </Text>
+                                            <Badge variant="filled" color={typeColor} size="sm">
+                                                {COURSE_TYPES.find(
+                                                    (type) =>
+                                                        type.value === viewedCourse.courseType,
+                                                )?.label ?? viewedCourse.courseType}
+                                            </Badge>
+                                        </Group>
+                                        <Text fz={20} fw={700} lh={1.25} mt={2}>
+                                            {viewedCourse.courseName}
+                                        </Text>
+                                    </div>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label="Close"
+                                        onClick={() => setViewedCourse(null)}
+                                    >
+                                        <IconX size={18} />
+                                    </ActionIcon>
+                                </div>
+
+                                <Stack gap={20} p={20}>
+                                    <dl className="course-pop-facts">
+                                        <div>
+                                            <IconClockHour4
+                                                size={18}
+                                                className="course-pop-fact-icon"
+                                                data-color="brand"
+                                                aria-hidden
+                                            />
+                                            <dt>Credit hours</dt>
+                                            <dd>{viewedCourse.creditHours}</dd>
+                                        </div>
+                                        <div>
+                                            <IconStairs
+                                                size={18}
+                                                className="course-pop-fact-icon"
+                                                data-color="grape"
+                                                aria-hidden
+                                            />
+                                            <dt>Recommended semester</dt>
+                                            <dd>{viewedCourse.recommendedSemester}</dd>
+                                        </div>
+                                        <div>
+                                            <SeasonIcon
+                                                size={18}
+                                                className="course-pop-fact-icon"
+                                                data-color={season?.color ?? "gray"}
+                                                aria-hidden
+                                            />
+                                            <dt>Offering season</dt>
+                                            <dd>{viewedCourse.offeringSeason}</dd>
+                                        </div>
+                                        <div>
+                                            <IconBuilding
+                                                size={18}
+                                                className="course-pop-fact-icon"
+                                                data-color="teal"
+                                                aria-hidden
+                                            />
+                                            <dt>Faculty</dt>
+                                            <dd>{viewedCourse.faculty}</dd>
+                                        </div>
+                                    </dl>
+
+                                    {/* How the weekly hours split: one bar, then the numbers */}
+                                    <div>
+                                        <Group justify="space-between" mb={8}>
+                                            <Text fz="xs" c="dimmed" fw={600} tt="uppercase">
+                                                Weekly teaching hours
+                                            </Text>
+                                            <Text fz="xs" c="dimmed">
+                                                {teachingTotal} h in total
+                                            </Text>
+                                        </Group>
+                                        {teachingTotal > 0 && (
+                                            <div className="course-pop-bar" aria-hidden="true">
+                                                {teaching
+                                                    .filter((part) => part.hours > 0)
+                                                    .map((part) => (
+                                                        <span
+                                                            key={part.label}
+                                                            style={{
+                                                                flexGrow: part.hours,
+                                                                background: part.color,
+                                                            }}
+                                                        />
+                                                    ))}
+                                            </div>
+                                        )}
+                                        <Group gap={16} mt={8}>
+                                            {teaching.map((part) => (
+                                                <span
+                                                    key={part.label}
+                                                    className="course-pop-legend"
+                                                >
+                                                    <span
+                                                        className="course-pop-dot"
+                                                        style={{
+                                                            background: part.color,
+                                                        }}
+                                                        aria-hidden="true"
+                                                    />
+                                                    {part.label} <b>{part.hours} h</b>
+                                                </span>
+                                            ))}
+                                        </Group>
+                                    </div>
+
+                                    <div>
+                                        <Text fz="xs" c="dimmed" fw={600} tt="uppercase" mb={8}>
+                                            Prerequisites
+                                        </Text>
+                                        {viewedCourse.prerequisites.length ? (
+                                            <ul
+                                                className="course-pop-prereqs"
+                                                aria-label="Prerequisite courses"
+                                            >
+                                                {viewedCourse.prerequisites.map((code, index) => (
+                                                    <li key={`${code}-${index}`}>{code}</li>
+                                                ))}
+                                            </ul>
+                                        ) : (
+                                            <Text size="sm" c="dimmed">
+                                                None. Any student can take this course.
+                                            </Text>
+                                        )}
+                                    </div>
+
+                                    {/* Req 20 and 21: edit and delete, side by side */}
+                                    {isAdmin && (
+                                        <Group
+                                            justify="flex-end"
+                                            gap={8}
+                                            className="course-detail-actions"
+                                        >
+                                            <Button
+                                                variant="light"
+                                                color="red"
+                                                leftSection={<IconTrash size={16} />}
+                                                onClick={() => {
+                                                    setViewedCourse(null);
+                                                    setDeleteFromDialog(true);
+                                                    openDeleteModal(viewedCourse);
+                                                }}
+                                            >
+                                                Delete
+                                            </Button>
+                                            <Button
+                                                leftSection={<IconEdit size={16} />}
+                                                onClick={() => {
+                                                    setViewedCourse(null);
+                                                    setEditFromDialog(true);
+                                                    openEditModal(viewedCourse);
+                                                }}
+                                            >
+                                                Edit
+                                            </Button>
+                                        </Group>
+                                    )}
+                                </Stack>
+                            </>
+                        );
+                    })()}
             </Modal>
 
             {/* CSV Import Modal */}
@@ -603,7 +797,7 @@ export function CourseCataloguePage() {
             {/* Create / Edit Modal */}
             <Modal
                 opened={opened}
-                onClose={() => setOpened(false)}
+                onClose={cancelEdit}
                 title={
                     editingCourse ? `Edit Course: ${editingCourse.courseCode}` : "Create New Course"
                 }
@@ -779,7 +973,7 @@ export function CourseCataloguePage() {
                     />
 
                     <Group justify="flex-end" pt={16}>
-                        <Button variant="default" onClick={() => setOpened(false)}>
+                        <Button variant="default" onClick={cancelEdit}>
                             Cancel
                         </Button>
                         <Button loading={saving} onClick={handleSubmit}>
@@ -790,11 +984,7 @@ export function CourseCataloguePage() {
             </Modal>
 
             {/* Delete Confirmation Modal */}
-            <Modal
-                opened={deleteModalOpen}
-                onClose={() => setDeleteModalOpen(false)}
-                title="Delete this course?"
-            >
+            <Modal opened={deleteModalOpen} onClose={cancelDelete} title="Delete this course?">
                 <Stack gap={16}>
                     <Text>
                         Are you sure you want to delete{" "}
@@ -805,7 +995,7 @@ export function CourseCataloguePage() {
                     </Text>
 
                     <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setDeleteModalOpen(false)}>
+                        <Button variant="default" onClick={cancelDelete}>
                             Cancel
                         </Button>
                         <Button color="red" loading={deleting} onClick={handleDeleteConfirm}>

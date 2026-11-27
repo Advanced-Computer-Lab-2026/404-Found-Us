@@ -36,7 +36,7 @@ const DEFAULT_FILTERS = {
 };
 
 // Req 84: Coordinator views requests.
-// Req 85: Coordinator searches by Student ID.
+// Req 85: Coordinator searches by Student ID (and by student name).
 // Req 86: Coordinator filters requests.
 // Req 87: Coordinator makes a decision.
 export function CoordinatorExtraHoursRequestsPage() {
@@ -131,7 +131,7 @@ export function CoordinatorExtraHoursRequestsPage() {
             <FilterBar
                 search={filters.studentId}
                 onSearch={(studentId) => setFilters({ studentId })}
-                searchPlaceholder="Student ID"
+                searchPlaceholder="Student ID or name"
                 filterCount={filterCount}
                 active={active}
                 onClear={clear}

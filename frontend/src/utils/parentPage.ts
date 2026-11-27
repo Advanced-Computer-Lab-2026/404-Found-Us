@@ -61,6 +61,7 @@ export function parentPage(
         { path: "/advising-history", name: "Advising history" },
         { path: "/graduation-plans/submitted", name: "Submitted plans" },
         { path: "/exit-exam-requests", name: "Exit-exam requests" },
+        { path: "/extra-hours-requests", name: "Extra-hours requests" },
         { path: "/schedule-history", name: "Schedule history" },
         { path: "/schedule-templates", name: "Schedule templates" },
         { path: "/slot-change-review", name: "Slot changes" },

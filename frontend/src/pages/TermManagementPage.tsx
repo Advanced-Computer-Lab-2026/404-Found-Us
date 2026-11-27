@@ -3,7 +3,6 @@ import {
     ActionIcon,
     Alert,
     Badge,
-    Box,
     Button,
     Divider,
     Group,
@@ -16,7 +15,7 @@ import {
     Text,
     TextInput,
 } from "@mantine/core";
-import { IconAlarm, IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
+import { IconCalendarStats, IconEdit, IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     createTerm,
@@ -33,7 +32,7 @@ import { FilterBar } from "../components/ui/FilterBar.tsx";
 import { useFilterParams } from "../hooks/useFilterParams.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
-import { showError, showSuccess } from "../utils/feedback.ts";
+import { showSuccess } from "../utils/feedback.ts";
 
 type DateField =
     "termStart" | "termEnd" | "teachingStart" | "teachingEnd" | "advisingDeadline" | "swapDeadline";
@@ -76,8 +75,7 @@ const DEADLINE_LABEL_STYLES = {
     label: { color: "var(--mantine-color-red-7)", fontWeight: 700 },
 };
 
-// A titled group of related fields. Highlighted sections use red plus an alarm
-// icon, so the emphasis does not rely on color alone.
+// A titled group of related fields. A highlighted section (the deadlines) has a red title.
 function FormSection({
     title,
     highlight = false,
@@ -93,29 +91,13 @@ function FormSection({
                 labelPosition="left"
                 color={highlight ? "red.3" : undefined}
                 label={
-                    <Group gap={6} wrap="nowrap">
-                        {highlight && (
-                            <IconAlarm size={14} color="var(--mantine-color-red-7)" aria-hidden />
-                        )}
-                        <Text size="xs" fw={700} tt="uppercase" c={highlight ? "red.7" : "dimmed"}>
-                            {title}
-                        </Text>
-                    </Group>
+                    <Text size="xs" fw={700} tt="uppercase" c={highlight ? "red.7" : "dimmed"}>
+                        {title}
+                    </Text>
                 }
             />
             {children}
         </Stack>
-    );
-}
-
-// A deadline column heading: the red alarm marks the column once, instead of
-// painting every row (past terms included) red.
-function DeadlineHeader({ label }: { label: string }) {
-    return (
-        <Group gap={4} wrap="nowrap" justify="center">
-            <IconAlarm size={14} color="var(--mantine-color-red-7)" aria-hidden />
-            {label}
-        </Group>
     );
 }
 
@@ -201,8 +183,6 @@ export function TermManagementPage() {
     const [editingTerm, setEditingTerm] = useState<Term | null>(null);
     const [saving, setSaving] = useState(false);
     const [formData, setFormData] = useState<TermInput>(emptyForm);
-    const [activatingTerm, setActivatingTerm] = useState<Term | null>(null);
-    const [activationSaving, setActivationSaving] = useState(false);
 
     function refresh() {
         return listTerms()
@@ -290,25 +270,9 @@ export function TermManagementPage() {
         }
     }
 
-    async function confirmActivateTerm() {
-        if (!activatingTerm) return;
-        setActivationSaving(true);
-        setError(null);
-        try {
-            await updateTerm(activatingTerm._id, { isActive: true });
-            showSuccess("Active term changed", `${activatingTerm.name} is now the active term.`);
-            setActivatingTerm(null);
-            await refresh();
-        } catch (err) {
-            showError("Could not activate this term", errorMessage(err));
-        } finally {
-            setActivationSaving(false);
-        }
-    }
-
     const header = (
         <AppHeader
-            title="Academic terms"
+            title="Term management"
             subtitle="Manage term dates, teaching periods and deadlines"
         />
     );
@@ -406,6 +370,10 @@ export function TermManagementPage() {
                         pageSize={10}
                         minWidth={1000}
                         noun="term"
+                        // Req 17: the whole row opens the term's edit form; the pencil
+                        // stays as the visible sign that the row can be edited.
+                        onRowClick={(term) => openModal(term)}
+                        rowLabel={(term) => `Edit ${term.name}`}
                         empty={
                             active
                                 ? {
@@ -444,7 +412,7 @@ export function TermManagementPage() {
                             },
                             {
                                 key: "advisingDeadline",
-                                header: <DeadlineHeader label="Advising deadline" />,
+                                header: "Advising deadline",
                                 nowrap: true,
                                 render: (term) => (
                                     <Text fz="sm">{formatDate(term.advisingDeadline)}</Text>
@@ -452,7 +420,7 @@ export function TermManagementPage() {
                             },
                             {
                                 key: "swapDeadline",
-                                header: <DeadlineHeader label="Swap deadline" />,
+                                header: "Swap deadline",
                                 nowrap: true,
                                 render: (term) => (
                                     <Text fz="sm">{formatDate(term.swapDeadline)}</Text>
@@ -471,73 +439,30 @@ export function TermManagementPage() {
                                         </Badge>
                                     ),
                             },
+                            // Req 17: edit a term. Making it the active term is the
+                            // "Mark as active term" switch in the same form.
                             {
                                 key: "actions",
-                                header: "Actions",
+                                header: "Edit",
+                                align: "center",
                                 render: (term) => (
-                                    // A fixed-width block centred under the heading. Inside it the
-                                    // buttons start at the left (index.css centres groups in cells),
-                                    // so the pencil sits in the same place with or without "Set as active".
-                                    <Box w={140} mx="auto">
-                                        <Group
-                                            gap={6}
-                                            wrap="nowrap"
-                                            style={{ justifyContent: "flex-start" }}
-                                        >
-                                            <ActionIcon
-                                                variant="subtle"
-                                                aria-label={`Edit ${term.name}`}
-                                                onClick={() => openModal(term)}
-                                            >
-                                                <IconEdit size={16} />
-                                            </ActionIcon>
-                                            {!term.isActive && (
-                                                <Button
-                                                    size="xs"
-                                                    variant="light"
-                                                    onClick={() => setActivatingTerm(term)}
-                                                >
-                                                    Set as active
-                                                </Button>
-                                            )}
-                                        </Group>
-                                    </Box>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        aria-label={`Edit ${term.name}`}
+                                        onClick={(event) => {
+                                            // The row would open the same form a second time.
+                                            event.stopPropagation();
+                                            openModal(term);
+                                        }}
+                                    >
+                                        <IconEdit size={16} />
+                                    </ActionIcon>
                                 ),
                             },
                         ]}
                     />
                 </Stack>
             </Stack>
-
-            <Modal
-                opened={activatingTerm !== null}
-                onClose={() => setActivatingTerm(null)}
-                title="Set active term?"
-                radius="lg"
-                centered
-            >
-                <Stack gap="md">
-                    <Text>
-                        Activate{" "}
-                        <Text span fw={700}>
-                            {activatingTerm?.name}
-                        </Text>
-                        ? The current active term will be deactivated.
-                    </Text>
-                    <Group justify="flex-end">
-                        <Button variant="default" onClick={() => setActivatingTerm(null)}>
-                            Cancel
-                        </Button>
-                        <Button
-                            color="green"
-                            loading={activationSaving}
-                            onClick={() => void confirmActivateTerm()}
-                        >
-                            Set as active
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
 
             <Modal
                 opened={opened}
