@@ -22,7 +22,10 @@ const REVERTS: Record<string, () => Promise<string[]>> = {
 };
 
 const wanted = process.argv.slice(2).filter((a) => a !== "--");
-const targets = wanted.includes("all") ? Object.keys(REVERTS) : wanted;
+// 121 waits 3 minutes by design, so `all` leaves it out; run it on its own.
+const targets = wanted.includes("all")
+    ? Object.keys(REVERTS).filter((key) => key !== "121")
+    : wanted;
 if (targets.length === 0 || targets.some((t) => !REVERTS[t])) {
     console.error(`Usage: npm run revert -- <${Object.keys(REVERTS).join("|")}|all>`);
     process.exit(1);
