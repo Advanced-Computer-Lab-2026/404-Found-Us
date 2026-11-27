@@ -10,6 +10,7 @@ import { StudentSchedule } from "../../modules/schedules/StudentSchedule.js";
 import { GraduationPlan } from "../../modules/graduationPlans/GraduationPlan.js";
 import { StudentInstallment } from "../../modules/payments/PaymentRecord.js";
 import { AdvisingSchedule } from "../../modules/advising_schedule/AdvisingSchedule.js";
+import { DUMMY_BACHELOR_PROJECT } from "../../modules/advising_schedule/bachelorRules.js";
 import { EVAL_PASSWORD } from "./users.eval.js";
 
 /**
@@ -441,6 +442,18 @@ export async function seedEvalScenarios(): Promise<void> {
         const e4 = await submit("request 4");
         if (e4 && (await decide(e4, "Approved", "Approved within the 34-hour maximum.")))
             await step("deferred to the next installment", student18.post(`/api/payments/${e4}/settle`).send({ method: "Deferred", confirm: true }));
+    }
+
+    // H. advising19 (CS 7, all of semesters 1-6 passed): bachelor happy case. The dummy
+    // project (0 h, Req 60) is put on the draft through the API; the accompanying courses
+    // (at most 2 core + 2 humanities, through extra hours) are left for the live test.
+    console.log("\nScenarios: bachelor happy case (advising19)");
+    {
+        const adv = await as("advisor3@guc.edu.eg");
+        const { sid } = await studentOf("advising19");
+        await openDraft(adv, sid);
+        await step(`${sid} dummy bachelor project added`, adv.post(`/api/advising-schedules/${sid}/bachelor-project`)
+            .send({ termId, courseId: String(DUMMY_BACHELOR_PROJECT.course), season: term.season }));
     }
 
     // ── Graduation plans and exit exams (Req 103-115) ─────────────────────────

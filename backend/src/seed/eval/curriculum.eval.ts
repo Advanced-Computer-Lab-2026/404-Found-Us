@@ -74,6 +74,8 @@ const BACHELOR_CASES = [
 //   advising17 - exit-exam candidate: DMET 703 failed and its prerequisite DMET 603
 //                left without a record, so no plan term can hold DMET 703 (Req 108).
 //   advising18 - extra-hours examples (Req 83-102); no failures, so nothing is mandatory.
+//   advising19 - bachelor happy case (Req 59/60): CS 7, every semester 1-6 course and all
+//                four English courses passed, so "Eligible for bachelor project.".
 const EXTRA_ADVISING = [
     {
         n: 17,
@@ -85,6 +87,7 @@ const EXTRA_ADVISING = [
         advisor: "advisor1@guc.edu.eg",
         reasons: ["Failed courses"],
         failed: ["DMET 703"],
+        wallet: 0,
     },
     {
         n: 18,
@@ -96,6 +99,19 @@ const EXTRA_ADVISING = [
         advisor: "advisor4@guc.edu.eg",
         reasons: ["Unattended courses"],
         failed: [],
+        wallet: 10000,
+    },
+    {
+        n: 19,
+        fullName: "Hazem Mohamed Fathy",
+        studentId: "58-11041",
+        major: "CS",
+        semester: 7,
+        gpa: 2.3,
+        advisor: "advisor3@guc.edu.eg",
+        reasons: ["Bachelor project"],
+        failed: [],
+        wallet: 10000, // to pay for the accompanying courses live
     },
 ] as const;
 
@@ -219,7 +235,7 @@ export async function seedEvalCurriculum(): Promise<UserDocument[]> {
                 currentSemester: item.semester,
                 academicStanding: "Good Academic Standing",
                 gpa: item.gpa,
-                walletBalance: item.n === 18 ? 10000 : 0,
+                walletBalance: item.wallet,
                 assignedAdvisorId: advisor._id,
                 advisorHistory: [
                     { advisorId: advisor._id, assignedBy: coordinator._id, assignedAt: new Date() },
