@@ -61,7 +61,7 @@ import { getStudentById } from "../api/students.ts";
 import { StudentPreferencesPanel } from "../components/StudentPreferencesPanel.tsx";
 
 import { ScheduleRecommendations } from "../components/ScheduleRecommendations.tsx";
-import { showSuccess } from "../utils/feedback.ts";
+import { showError, showSuccess } from "../utils/feedback.ts";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
@@ -973,6 +973,19 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
           : isAdvisingStudent
             ? "Your advising schedule, slot changes and preferences"
             : "Your next class and your week";
+
+    // A student who opens another student's schedule URL is sent back to their own.
+    const deniedOtherSchedule = Boolean(user) && !staff && Boolean(selectedId);
+    const deniedToastShown = useRef(false);
+    useEffect(() => {
+        if (!deniedOtherSchedule || deniedToastShown.current) return;
+        deniedToastShown.current = true; // StrictMode runs effects twice; show one toast
+        showError("Access denied", "You can only view your own schedule.");
+    }, [deniedOtherSchedule]);
+
+    if (deniedOtherSchedule) {
+        return <Navigate to="/schedule" replace />;
+    }
 
     // An advisor's schedules are in the Advising students list.
     if (user?.role === "Advisor" && !selectedId) {

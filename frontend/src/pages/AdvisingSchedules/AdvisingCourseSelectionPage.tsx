@@ -795,8 +795,11 @@ export function AdvisingCourseSelectionPage({
                             </Table.Thead>
                             <Table.Tbody>
                                 {filteredAdditionalCourses.map((course) => {
+                                    // Once the request is activated (paid or deferred), its courses are
+                                    // addable within the raised allowance, so show Add instead of the badge.
                                     const requested =
                                         !course.isAdded &&
+                                        !draftExtraHoursRequest?.activated &&
                                         draftExtraHoursRequest?.courses.some(
                                             (c) => c.id === course._id,
                                         );
@@ -946,7 +949,11 @@ export function AdvisingCourseSelectionPage({
                                 ? []
                                 : extraHoursOptions?.courses.map((c) => c._id)
                         }
-                        requestedCourseIds={draftExtraHoursRequest?.courses.map((c) => c.id)}
+                        requestedCourseIds={
+                            draftExtraHoursRequest?.activated
+                                ? undefined
+                                : draftExtraHoursRequest?.courses.map((c) => c.id)
+                        }
                         extraHoursRequestStatus={draftExtraHoursRequest?.status}
                         onRequestExtraHours={(courseId) => navigate(extraHoursPath(courseId))}
                     />
