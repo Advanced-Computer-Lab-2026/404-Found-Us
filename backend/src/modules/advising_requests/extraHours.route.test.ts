@@ -379,4 +379,27 @@ describe("Extra hours request API", () => {
         });
         expect(decisions).toHaveLength(saved?.status === "Approved" ? 1 : 0);
     });
+
+    it("searches requests by student ID (Req 85) and by student name", async () => {
+        const staff = request.agent(app);
+        await staff
+            .post("/api/auth/login")
+            .send({ email: "withdraw-Coordinator@guc.edu.eg", password: PASSWORD })
+            .expect(200);
+        const studentsOf = async (search: string) => {
+            const res = await staff
+                .get(`/api/extra-hours?studentId=${encodeURIComponent(search)}`)
+                .expect(200);
+            const rows = (res.body.requests ?? res.body) as { student: { _id: string } }[];
+            return rows.map((row) => String(row.student._id));
+        };
+
+        const byId = await studentsOf("65-12345");
+        expect(byId.length).toBeGreaterThan(0);
+        expect(new Set(byId)).toEqual(new Set([String(studentId)]));
+
+        // Part of the name, in any case
+        expect(new Set(await studentsOf("hours stud"))).toEqual(new Set([String(studentId)]));
+        expect(await studentsOf("Nobody By This Name")).toEqual([]);
+    });
 });

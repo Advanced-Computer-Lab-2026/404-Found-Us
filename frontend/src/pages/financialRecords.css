@@ -1,0 +1,86 @@
+/* Financial records (Req 98-102): the list's reference cell and the record dialog. */
+
+.fin-ref-cell {
+    min-width: 0;
+}
+/* A long reference stays on one line; its full text is in the title. */
+.fin-ref-line {
+    max-width: 220px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* The amount and its status, on one band at the top of the dialog. */
+.fin-summary {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 14px 16px;
+    background: var(--mantine-color-gray-0);
+    border-radius: 8px;
+}
+.fin-summary-amount {
+    font-size: 26px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.3px;
+}
+
+/* Every field as label and value on one line, so nothing floats in empty space. */
+.fin-facts {
+    display: grid;
+    grid-template-columns: 112px minmax(0, 1fr);
+    gap: 10px 16px;
+    margin: 0;
+}
+.fin-fact {
+    display: contents;
+}
+.fin-fact dt {
+    margin: 0;
+    padding-top: 2px;
+}
+.fin-fact dd {
+    margin: 0;
+    display: flex;
+    align-items: flex-start;
+    gap: 6px;
+    min-width: 0;
+}
+.fin-fact-value {
+    overflow-wrap: anywhere;
+    min-width: 0;
+}
+
+.fin-charges.mantine-Table-table {
+    border: 1px solid var(--mantine-color-gray-2);
+    border-radius: 6px;
+}
+.fin-charges .mantine-Table-th {
+    background: var(--mantine-color-gray-0);
+    color: var(--mantine-color-gray-7);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 500;
+}
+.fin-charges .mantine-Table-td {
+    font-size: var(--mantine-font-size-sm);
+}
+.fin-charges .mantine-Table-th:not(:first-child),
+.fin-charges .mantine-Table-td:not(:first-child) {
+    text-align: right;
+    white-space: nowrap;
+}
+.fin-charges tfoot .mantine-Table-td {
+    font-weight: 600;
+}
+
+.fin-reversal {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px;
+    border: 1px solid var(--mantine-color-red-2);
+    border-radius: 8px;
+}

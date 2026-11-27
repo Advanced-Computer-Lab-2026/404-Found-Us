@@ -68,7 +68,7 @@ const studentCore = [
 const roleGroups = (role?: string): NavGroup[] => {
     if (role === "Administrator") {
         return [
-            { label: "University records", items: [item("Students", "/students", IconUsers), item("Users", "/user-management", IconUserCheck), item("Academic terms", "/academicterm", IconCalendar)] },
+            { label: "University records", items: [item("Students", "/students", IconUsers), item("Users", "/user-management", IconUserCheck), item("Term management", "/academicterm", IconCalendar)] },
             { label: "Academic structure", items: [item("Course catalogue", "/courses", IconBook), item("Course offerings", "/course-offerings", IconList), item("Schedules", "/schedule", IconCalendar)] },
             { label: "Oversight", items: [item("Activity history", "/advising-history", IconCertificate), item("Notifications", "/notifications", IconBell)] },
         ];

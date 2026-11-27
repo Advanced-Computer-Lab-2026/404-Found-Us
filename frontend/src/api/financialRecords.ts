@@ -47,38 +47,12 @@ export interface FinancialRecordDetails {
     reference: string;
     paymentReference: string;
     relevantDate: string;
-    term: string | null;
-    installment: { label: string; dueAt: string } | null;
-    deferredChargeStatus: string | null;
-    reviewIssue: string | null;
-    reversal: {
-        kind: string | null;
-        amountCents: number | null;
-        reason: string | null;
-        reversedAt: string;
-    } | null;
-    courses: { code: string; name: string; extraHours: number; rate: number; subtotal: number }[];
-}
-
-export interface FinancialRecordFilters {
-    status?: string;
-    settlementOption?: string;
-    from?: string;
-    to?: string;
-}
-
-export interface FinancialRecordDetails {
-    _id: string;
-    student: { fullName: string; email: string; studentId: string | null } | null;
-    requestId: string;
-    status: FinancialRecordStatus;
-    settlementOption: "Pay Now" | "Next Installment";
-    method: "Wallet" | "Paymob" | "Deferred";
-    amountCents: number;
-    referenceKind: "Transaction" | "Deferred charge";
-    reference: string;
-    paymentReference: string;
-    relevantDate: string;
+    /** The extra-hours request's own status, such as Approved or Cancelled. */
+    requestStatus: string | null;
+    /** Req 102: whether this paid charge can be refunded, or this deferred charge cancelled. */
+    reversible: boolean;
+    /** Why it cannot be, when it is still settled but not eligible. */
+    reversalBlock: string | null;
     term: string | null;
     installment: { label: string; dueAt: string } | null;
     deferredChargeStatus: string | null;
@@ -100,6 +74,8 @@ export const getFinancialRecords = (
     const params = new URLSearchParams({ page: String(page), pageSize: "10" });
     if (search.trim()) params.set("search", search.trim());
     for (const [key, value] of Object.entries(filters)) if (value) params.set(key, value);
+    // Req 100: the date filter means the day the viewer sees, in their time zone.
+    params.set("timeZone", Intl.DateTimeFormat().resolvedOptions().timeZone);
     return apiRequest<FinancialRecordsPage>(`/financial-records?${params.toString()}`);
 };
 export const getFinancialRecord = (id: string) =>

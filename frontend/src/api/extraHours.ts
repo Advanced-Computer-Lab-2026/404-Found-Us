@@ -99,6 +99,8 @@ export interface ExtraHoursPerson {
     email: string;
     student?: {
         studentId?: string;
+        major?: string;
+        currentSemester?: number;
     };
 }
 
@@ -150,6 +152,12 @@ export interface CoordinatorExtraHoursRequest {
     decidedAt?: string;
     settlementOption?: string;
     settlementStatus?: string;
+    /** "Bachelor Accompanying Courses" when the courses come with the bachelor project. */
+    purpose?: string;
+    /** When the approved hours and courses became usable, after settlement. */
+    activatedAt?: string | null;
+    /** Why they could not be activated, when that happened. */
+    activationIssue?: string | null;
     createdAt: string;
     updatedAt: string;
 }
