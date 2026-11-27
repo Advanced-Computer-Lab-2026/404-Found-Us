@@ -5,7 +5,11 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireCoordinator } from "../../middleware/requireCoordinator.js";
 import MandatoryCourseRemovalRequest from "./MandatoryCourseRemoval.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
+import { StudentSchedule } from "../schedules/StudentSchedule.js";
+import { Course } from "../courses/Course.js";
 import { User } from "../users/User.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
+import { makeupRemovalError, restrictedPairRemovalError } from "./removalEligibility.js";
 
 export const removalRouter = Router();
 const REMOVAL_BLOCKING_STEP = "Awaiting Removal Decision";
@@ -178,6 +182,17 @@ removalRouter.patch("/:id/:decision", requireAuth, requireCoordinator, async (re
                         `This request is already ${String(existing.status).toLowerCase()}`,
                     );
                 }
+                if (decision === "approve") {
+                    const records = await AcademicRecord.find({ student: updated.student })
+                        .select("course status")
+                        .session(session);
+                    const makeupError = makeupRemovalError(updated.reason, String(updated.course), records);
+                    if (makeupError) throw new RemovalRefusal(409, makeupError);
+                    if (updated.reason === "RESTRICTED_COURSE_PAIR") {
+                        const pairError = await restrictedPairRemovalError(updated.student, updated.course, session);
+                        if (pairError) throw new RemovalRefusal(409, pairError);
+                    }
+                }
                 const stillPending = await MandatoryCourseRemovalRequest.exists({
     student: updated.student,
     status: "Pending",
@@ -223,10 +238,37 @@ if (!stillPending) {
                             },
                             // Query updates skip the model's pre-validate hook, so do it here.
                             $unset: { mandatoryConfirmedAt: 1 },
+                            $set: { status: "draft" },
                             $inc: { __v: 1 },
                         },
                         { session },
                     );
+                    const course = await Course.findById(updated.course)
+                        .select("courseCode").session(session);
+                    if (course) {
+                        await StudentSchedule.updateMany(
+                            {
+                                studentId: updated.student,
+                                kind: "advising",
+                                status: { $in: ["draft", "ready_for_review"] },
+                                $or: [
+                                    { "registeredCourses.courseCode": course.courseCode },
+                                    { "requiredSessions.courseCode": course.courseCode },
+                                    { "meetings.courseCode": course.courseCode },
+                                ],
+                            },
+                            {
+                                $pull: {
+                                    registeredCourses: { courseCode: course.courseCode },
+                                    requiredSessions: { courseCode: course.courseCode },
+                                    meetings: { courseCode: course.courseCode },
+                                },
+                                $set: { status: "draft" },
+                                $inc: { __v: 1 },
+                            },
+                            { session },
+                        );
+                    }
                 }
 
                 decided = updated;

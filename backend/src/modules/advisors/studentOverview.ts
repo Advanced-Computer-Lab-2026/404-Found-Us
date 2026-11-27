@@ -89,7 +89,9 @@ export async function studentOverview(user: UserDocument) {
             ? `Resolve pending approvals: ${pendingTypes.join(", ")}`
             : unsettled
               ? unsettled.activationIssue || "Complete extra-hours settlement"
-              : null,
+              : !draft && !weekly
+                ? "Awaiting Advising"
+                : null,
         pendingRequestTypes: pendingTypes,
         extraHours: {
             approval: requests[0]?.status ?? "No request",

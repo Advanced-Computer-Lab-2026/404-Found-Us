@@ -235,7 +235,7 @@ function RemovalRequestDetails({
     );
 }
 
-const DEFAULT_FILTERS = { search: "", advisorId: "", status: "", from: "" };
+const DEFAULT_FILTERS = { search: "", advisorId: "", status: "", from: "", to: "" };
 
 // Req 65-68: Coordinators list, search, filter and open removal requests.
 export default function RemovalRequestsPage() {
@@ -299,6 +299,13 @@ export default function RemovalRequestsPage() {
                     type="date"
                     value={filters.from}
                     onChange={(event) => setFilters({ from: event.currentTarget.value })}
+                />
+                <TextInput
+                    label="Submitted through"
+                    type="date"
+                    value={filters.to}
+                    min={filters.from || undefined}
+                    onChange={(event) => setFilters({ to: event.currentTarget.value })}
                 />
             </FilterBar>
 

@@ -2319,14 +2319,18 @@ async function mutateSlot(
                 String(termId),
                 session,
             );
-           try {
-    await validateSelectedDraft(student, term, undefined, {
-        allowIncompleteMandatorySelection: true,
-    });
-} catch (error) {
-    if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
-    throw error;
-}
+            // Removing a reservation must remain possible while correcting an
+            // invalid plan, for example after prerequisites or offerings change.
+            if (mode !== "remove") {
+                try {
+                    await validateSelectedDraft(student, term, undefined, {
+                        allowIncompleteMandatorySelection: true,
+                    });
+                } catch (error) {
+                    if (error instanceof DraftTransferError) throw new AdvisingSlotError(error.message);
+                    throw error;
+                }
+            }
             if (
                 ![...schedule.mandatoryCourses, ...schedule.additionalCourses].some((entry) =>
                     entry.course.equals(courseId),
@@ -2549,7 +2553,7 @@ async function notifyStudentOfScheduleChange(
         body:
             change === "processed"
                 ? "Your advising schedule has been processed. You can now view your final schedule."
-                : "Your advising schedule was reopened for changes. It is hidden until it is processed again.",
+                : "Your advising schedule was reopened for changes. It is hidden until it is completed, validated and marked Ready for Student Review again.",
         link: { kind: "schedule", id: schedule._id.toString() },
         event: `schedule-${change}:${schedule._id.toString()}:${schedule.version}`,
     });

@@ -86,7 +86,10 @@ export function findRequestedMeetingIndex(
             meeting.courseCode === request.courseCode &&
             meeting.sessionType === request.sessionType &&
             meeting.day === request.currentSlot.day &&
-            meeting.startTime === request.currentSlot.startTime,
+            meeting.startTime === request.currentSlot.startTime &&
+            meeting.endTime === request.currentSlot.endTime &&
+            meeting.groupNumber === request.currentSlot.groupNumber &&
+            meeting.location === request.currentSlot.location,
     );
 }
 
@@ -116,7 +119,9 @@ function sameComponentSlots(
 }
 
 function isCurrentSlot(slot: ICourseOfferingSlot, current: ISlotChangeSlot): boolean {
-    return slot.day === current.day && slot.startTime === current.startTime;
+    if (current.offeringSlotId) return slot.id.equals(current.offeringSlotId);
+    return slot.day === current.day && slot.startTime === current.startTime &&
+        slot.endTime === current.endTime && sectionNumber(slot.groupNumber) === current.groupNumber;
 }
 
 export function toMeeting(base: IScheduleMeeting, slot: ICourseOfferingSlot): IScheduleMeeting {
@@ -327,9 +332,11 @@ export async function approveSlotChange(input: {
                 );
             }
 
-            // Tutorial/lab changes move the complete tutorial package, including
-            // its parent shared lecture. Lecture-only changes remain one session.
+            // Only the requested lecture, tutorial or lab session moves.
             const freed = slots.find((slot) => isCurrentSlot(slot, request.currentSlot));
+            if (!freed) {
+                throw new SlotChangeRefusal(409, "The current slot is no longer in the published offering");
+            }
             let meetings: IScheduleMeeting[];
             // const oldTutorialNumber = base.tutorialNumber ?? freed?.tutorialNumber;
             // if (replacement.tutorialNumber && oldTutorialNumber) {
@@ -412,8 +419,11 @@ export async function approveSlotChange(input: {
                 const joining = [replacement];
                 const leavingIds = new Set(leaving.map((slot) => String(slot.id)));
                 const course = draft.selectedSlots.find((entry) =>
-                    leavingIds.has(String(entry.slotId)),
+                    entry.offering.equals(offering._id) && leavingIds.has(String(entry.slotId)),
                 )?.course;
+                if (!course) {
+                    throw new SlotChangeRefusal(409, "The course-selection draft no longer contains the current slot. Reconcile the schedule before approval.");
+                }
                 if (course) {
                     draft.selectedSlots = [
                         ...draft.selectedSlots.filter(
@@ -438,6 +448,8 @@ export async function approveSlotChange(input: {
                         response: {
                             ...(input.message ? { message: input.message } : {}),
                             replacementSlot: {
+                                offeringId: offering._id,
+                                offeringSlotId: replacement.id,
                                 groupNumber: nextMeeting.groupNumber,
                                 lectureGroupNumber: nextMeeting.lectureGroupNumber,
                                 tutorialNumber: nextMeeting.tutorialNumber,

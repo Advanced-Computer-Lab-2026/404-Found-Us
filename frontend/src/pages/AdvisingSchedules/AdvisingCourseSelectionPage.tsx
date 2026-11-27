@@ -1054,6 +1054,16 @@ export function AdvisingCourseSelectionPage({
                     Probation · Allowance reduced by 25% and rounded up. No increases permitted.
                 </Text>
             )}
+            {limit !== null && (
+                <Group gap="lg" mt={6}>
+                    <Text fz="xs" c="dimmed">
+                        Remaining: {Math.max(0, limit - selectedHours)} credit hours
+                    </Text>
+                    <Text fz="xs" c="dimmed">
+                        Active extra hours: {data?.creditSummary.approvedExtraHours ?? 0}
+                    </Text>
+                </Group>
+            )}
             {data?.creditAllowanceError && (
                 <Text fz="xs" c="red.8" mt={6} role="alert">
                     Allowance unavailable: {data.creditAllowanceError}

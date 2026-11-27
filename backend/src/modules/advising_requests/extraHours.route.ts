@@ -469,7 +469,19 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                 if (
                     quote.totalHours !== existingRequest.totalHours ||
                     quote.totalCost !== existingRequest.totalCost ||
-                    quote.totalAfterRequest !== existingRequest.eligibilityChecks?.totalAfterRequest
+                    quote.totalAfterRequest !== existingRequest.eligibilityChecks?.totalAfterRequest ||
+                    quote.lines.length !== existingRequest.courses.length ||
+                    quote.lines.some((line, index) => {
+                        const saved = existingRequest.courses[index];
+                        return (
+                            !saved ||
+                            String(saved.course) !== String(line.course) ||
+                            saved.hours !== line.hours ||
+                            saved.isRepeated !== line.isRepeated ||
+                            saved.pricePerHour !== line.pricePerHour ||
+                            saved.subtotal !== line.subtotal
+                        );
+                    })
                 ) {
                     res.status(409).json({
                         error: "The draft or eligibility has changed. A fresh extra-hours request is required.",
@@ -548,7 +560,7 @@ extraHoursRouter.patch("/:id/decision", requireAuth, async (req, res, next) => {
                 },
             },
             {
-                new: true,
+                returnDocument: "after",
                 runValidators: true,
             },
         );
