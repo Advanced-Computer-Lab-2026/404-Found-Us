@@ -55,7 +55,12 @@ const AdvisingHistoryListPage = lazy(() =>
 // A student's transcript is the Transcript tab of their details page; old links land there.
 function StudentTranscriptRedirect() {
     const { studentId = "" } = useParams<{ studentId: string }>();
-    return <Navigate to={`/advising-students/${encodeURIComponent(studentId)}?tab=transcript`} replace />;
+    return (
+        <Navigate
+            to={`/advising-students/${encodeURIComponent(studentId)}?tab=transcript`}
+            replace
+        />
+    );
 }
 const GraduationPlanPage = lazy(() =>
     import("./pages/GraduationPlanPage.tsx").then((module) => ({
@@ -182,6 +187,11 @@ const ExtraHoursRequestPage = lazy(() =>
 const CoordinatorExtraHoursRequestsPage = lazy(() =>
     import("./pages/CoordinatorExtraHoursRequestsPage.tsx").then((module) => ({
         default: module.CoordinatorExtraHoursRequestsPage,
+    })),
+);
+const CoordinatorExtraHoursRequestPage = lazy(() =>
+    import("./pages/CoordinatorExtraHoursRequestPage.tsx").then((module) => ({
+        default: module.CoordinatorExtraHoursRequestPage,
     })),
 );
 const FinancialRecordsPage = lazy(() =>
@@ -317,6 +327,10 @@ export function App() {
                         <Route
                             path="/extra-hours-requests"
                             element={<CoordinatorExtraHoursRequestsPage />}
+                        />
+                        <Route
+                            path="/extra-hours-requests/:id"
+                            element={<CoordinatorExtraHoursRequestPage />}
                         />
 
                         <Route

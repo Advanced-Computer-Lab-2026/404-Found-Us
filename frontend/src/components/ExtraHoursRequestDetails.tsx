@@ -7,7 +7,6 @@ import {
     Center,
     Group,
     Loader,
-    Modal,
     Paper,
     Stack,
     Table,
@@ -47,15 +46,7 @@ function Field({ label, value }: { label: string; value: string }) {
     );
 }
 
-export function ExtraHoursRequestDetails({
-    requestId,
-    onClose,
-    onDecisionSaved,
-}: {
-    requestId: string | null;
-    onClose: () => void;
-    onDecisionSaved: () => void;
-}) {
+export function ExtraHoursRequestDetails({ requestId }: { requestId: string }) {
     const { user } = useAuth();
     const [request, setRequest] = useState<CoordinatorExtraHoursRequest | null>(null);
     const [loading, setLoading] = useState(Boolean(requestId));
@@ -78,7 +69,6 @@ export function ExtraHoursRequestDetails({
             setConfirmed(false);
             setReason("");
             setAttempt((value) => value + 1);
-            onDecisionSaved();
         } catch (err) {
             setDecisionError(err instanceof Error ? err.message : "Reversal failed");
         } finally {
@@ -131,7 +121,6 @@ export function ExtraHoursRequestDetails({
                     ? "Request approved. Settlement is required before these hours can become active."
                     : "Request rejected. The draft allowance is unchanged.",
             );
-            onDecisionSaved();
         } catch (err) {
             setDecisionError(err instanceof Error ? err.message : "Unable to save the decision.");
         } finally {
@@ -141,18 +130,7 @@ export function ExtraHoursRequestDetails({
 
     const term = request && typeof request.term !== "string" ? request.term : null;
     return (
-        <Modal
-            opened={Boolean(requestId)}
-            onClose={onClose}
-            title="Extra-hours request"
-            size={1040}
-            centered
-            classNames={{
-                content: "extra-hours-details",
-                header: "extra-hours-details-header",
-                body: "extra-hours-details-body",
-            }}
-        >
+        <Box className="extra-hours-details">
             {loading ? (
                 <Center py={70}>
                     <Stack align="center">
@@ -176,14 +154,14 @@ export function ExtraHoursRequestDetails({
                     </Button>
                 </Alert>
             ) : request ? (
-                <Stack gap={22}>
+                <Stack gap={18}>
                     {success && (
                         <Alert color="green" role="status">
                             {success}
                         </Alert>
                     )}
-                    <Paper p={22} bg="brand.0">
-                        <Group justify="space-between" gap="md" mb={20}>
+                    <Paper withBorder className="request-student-card" p={20}>
+                        <Group justify="space-between" gap="md" mb={16}>
                             <Box>
                                 <Text fz="xxs" c="dimmed" fw={600} tt="uppercase" mb={5}>
                                     Student
@@ -192,7 +170,7 @@ export function ExtraHoursRequestDetails({
                                     {name(request.student)}
                                 </Text>
                             </Box>
-                            <StatusBadge status={request.status} size="lg" />
+                            <StatusBadge status={request.status} />
                         </Group>
                         <div className="extra-hours-details-meta">
                             <Field
@@ -221,54 +199,55 @@ export function ExtraHoursRequestDetails({
                     <div className="extra-hours-details-layout">
                         <Stack gap={20} style={{ minWidth: 0 }}>
                             <div className="extra-hours-details-metrics">
-                                <Paper withBorder radius="md" p={16}>
+                                <Box className="request-hour-metric">
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Extra hours requested
                                     </Text>
-                                    <Text fw={700} fz="xxl" c="brand.7">
+                                    <Text fw={700} fz="lg">
                                         +{request.totalHours}
                                         <Text component="span" size="sm" fw={400}>
                                             {" "}
                                             h
                                         </Text>
                                     </Text>
-                                </Paper>
-                                <Paper withBorder radius="md" p={16}>
+                                </Box>
+                                <Box className="request-hour-metric">
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Standard allowance
                                     </Text>
-                                    <Text fw={600} fz="xxl">
+                                    <Text fw={600} fz="lg">
                                         {request.eligibilityChecks.allowance}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
                                             h
                                         </Text>
                                     </Text>
-                                </Paper>
-                                <Paper withBorder radius="md" p={16}>
+                                </Box>
+                                <Box className="request-hour-metric">
                                     <Text size="xs" c="dimmed" mb={7}>
                                         Proposed total
                                     </Text>
-                                    <Text fw={600} fz="xxl">
+                                    <Text fw={600} fz="lg">
                                         {request.eligibilityChecks.totalAfterRequest}
                                         <Text component="span" size="sm" c="dimmed" fw={400}>
                                             {" "}
                                             h
                                         </Text>
                                     </Text>
-                                </Paper>
+                                </Box>
                             </div>
-                            <Box>
-                                <Text fw={600} mb={5}>
+                            <Paper withBorder p={20} className="request-cost-card">
+                                <Text fw={600} mb={16}>
                                     Courses & cost breakdown
                                 </Text>
-                                <Table.ScrollContainer minWidth={520}>
-                                    <Table verticalSpacing={14} horizontalSpacing={10}>
+                                <Table.ScrollContainer minWidth={640}>
+                                    <Table verticalSpacing={12} horizontalSpacing={14}>
                                         <Table.Thead>
                                             <Table.Tr>
                                                 <Table.Th>Course</Table.Th>
                                                 <Table.Th>Credit hours</Table.Th>
                                                 <Table.Th>Extra hours</Table.Th>
+                                                <Table.Th>Price / hour</Table.Th>
                                                 <Table.Th>Subtotal</Table.Th>
                                             </Table.Tr>
                                         </Table.Thead>
@@ -314,6 +293,9 @@ export function ExtraHoursRequestDetails({
                                                                 {line.hours}
                                                             </Text>
                                                         </Table.Td>
+                                                        <Table.Td style={{ whiteSpace: "nowrap" }}>
+                                                            {money(line.pricePerHour)}
+                                                        </Table.Td>
                                                         <Table.Td>
                                                             <Text
                                                                 fw={600}
@@ -322,9 +304,6 @@ export function ExtraHoursRequestDetails({
                                                             >
                                                                 {money(line.subtotal)}
                                                             </Text>
-                                                            <Text size="xs" c="dimmed" mt={3}>
-                                                                {money(line.pricePerHour)}/h
-                                                            </Text>
                                                         </Table.Td>
                                                     </Table.Tr>
                                                 );
@@ -332,23 +311,20 @@ export function ExtraHoursRequestDetails({
                                         </Table.Tbody>
                                     </Table>
                                 </Table.ScrollContainer>
-                                <Group
-                                    justify="space-between"
-                                    mt={18}
-                                    pt={16}
-                                    style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
-                                >
+                                <Group justify="space-between" className="request-cost-total">
                                     <Text fw={500} size="sm">
                                         Total requested cost
                                     </Text>
-                                    <Text fw={700} fz="lg" c="brand.7">
+                                    <Text fw={700} fz="lg">
                                         {money(request.totalCost)}
                                     </Text>
                                 </Group>
-                            </Box>
-                            <Paper withBorder p={20}>
-                                <Group justify="space-between" mb={16}>
-                                    <Text fw={600}>Eligibility</Text>
+                            </Paper>
+                            <Paper withBorder p={16} className="request-eligibility">
+                                <Group justify="space-between" mb={8}>
+                                    <Text fw={600} size="sm">
+                                        Eligibility review
+                                    </Text>
                                     <Badge
                                         color={request.eligibilityChecks.passed ? "green" : "red"}
                                         variant="light"
@@ -442,8 +418,12 @@ export function ExtraHoursRequestDetails({
                                 ["Paid", "Deferred to Next Installment"].includes(
                                     request.settlementStatus ?? "",
                                 ))) && (
-                            <Paper withBorder p={20}>
-                                <Text fw={600} mb={12}>
+                            <Paper withBorder p={20} className="request-cancellation">
+                                <Text
+                                    fw={600}
+                                    mb={12}
+                                    c={request.reversal?.reversedAt ? undefined : "red.8"}
+                                >
                                     {request.reversal?.reversedAt
                                         ? "Cancellation details"
                                         : "Cancel approved request"}
@@ -467,6 +447,9 @@ export function ExtraHoursRequestDetails({
                                             </Text>
                                             <Textarea
                                                 label="Cancellation reason"
+                                                autosize
+                                                minRows={2}
+                                                maxRows={5}
                                                 value={reason}
                                                 onChange={(event) =>
                                                     setReason(event.currentTarget.value)
@@ -509,13 +492,8 @@ export function ExtraHoursRequestDetails({
                             </Paper>
                         )}
                     </div>
-                    <Group justify="flex-end">
-                        <Button variant="default" radius="md" onClick={onClose}>
-                            Close details
-                        </Button>
-                    </Group>
                 </Stack>
             ) : null}
-        </Modal>
+        </Box>
     );
 }

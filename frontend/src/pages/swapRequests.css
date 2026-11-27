@@ -1,0 +1,40 @@
+.swap-group-change {
+    display: grid;
+    grid-template-columns: minmax(50px, 0.7fr) 16px minmax(0, 1.3fr);
+    gap: 12px;
+    align-items: center;
+    text-align: left;
+}
+.swap-group-change > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+.swap-group-arrow {
+    color: var(--mantine-color-gray-5);
+}
+.swap-course-list {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 220px;
+    overflow-y: auto;
+    gap: 0 16px;
+}
+.swap-course-list li {
+    padding: 8px 0;
+    border-top: 1px solid var(--mantine-color-gray-2);
+    font-size: var(--mantine-font-size-sm);
+    overflow-wrap: anywhere;
+}
+
+.swap-course-preview {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 4px 6px;
+}
+.swap-course-preview-code {
+    white-space: nowrap;
+}

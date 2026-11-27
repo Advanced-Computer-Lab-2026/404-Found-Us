@@ -1,5 +1,12 @@
+import {
+    DetailGrid,
+    DetailField,
+    DetailSection,
+    RecordSummary,
+    RecordReference,
+} from "../components/ui/RecordDetails.tsx";
 import { useEffect, useState } from "react";
-import { Alert, Button, Select, Stack, Text, TextInput, Modal } from "@mantine/core";
+import { Alert, Button, Select, Stack, Text, TextInput, Modal, Table } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -58,58 +65,136 @@ function FinancialRecordDetailsModal({ id, onClose }: { id: string; onClose: () 
     const deferred = record?.settlementOption === "Next Installment";
 
     return (
-        <Modal opened onClose={onClose} title="Financial record" size="lg">
+        <Modal
+            opened
+            onClose={onClose}
+            title="Financial record"
+            size={780}
+            centered
+            className="record-dialog"
+        >
             {error && <ErrorState message={error} />}
             {!record && !error && <LoadingState variant="list" rows={3} />}
             {record && (
-                <Stack gap={12}>
-                    <StatusBadge status={record.status} w="fit-content" />
+                <Stack gap={18}>
+                    <RecordSummary
+                        label={deferred ? "Deferred amount" : "Transaction amount"}
+                        value={money(record.amountCents)}
+                        subtitle={`Extra-hours charge / ${record.term ?? "Term unavailable"}`}
+                        status={<StatusBadge status={record.status} />}
+                    />
+                    <div className="record-overview">
+                        <div className="record-overview-person">
+                            <Text size="xs" c="dimmed" mb={8}>
+                                Student
+                            </Text>
+                            <PersonCell
+                                name={record.student?.fullName ?? "Unavailable student"}
+                                detail={
+                                    record.student?.studentId ??
+                                    record.student?.email ??
+                                    "No student ID"
+                                }
+                            />
+                        </div>
+                        <div className="record-overview-payment">
+                            <DetailGrid>
+                                <DetailField label="Payment method">
+                                    {deferred
+                                        ? "Next university installment"
+                                        : record.method === "Paymob"
+                                          ? "Online (Paymob)"
+                                          : "Wallet balance"}
+                                </DetailField>
+                                <DetailField label="Recorded on">
+                                    {formatDate(record.relevantDate)}
+                                </DetailField>
+                            </DetailGrid>
+                        </div>
+                    </div>
                     {record.reviewIssue && (
-                        <Alert color="orange">Review required: {record.reviewIssue}</Alert>
-                    )}
-                    <Text>
-                        <b>Student:</b> {record.student?.fullName ?? "Unavailable"} (
-                        {record.student?.studentId ?? record.student?.email ?? "-"})
-                    </Text>
-                    <Text>
-                        <b>Request ID:</b>{" "}
-                        <Text span ff="monospace">
-                            {record.requestId}
-                        </Text>
-                    </Text>
-                    <Text>
-                        <b>Academic term:</b> {record.term ?? "Unavailable"}
-                    </Text>
-                    <Text>
-                        <b>Settlement option:</b> {record.settlementOption}
-                    </Text>
-                    <Text>
-                        <b>Payment method:</b>{" "}
-                        {deferred ? "Deferred charge (not paid)" : record.method}
-                    </Text>
-                    <Text style={{ overflowWrap: "anywhere" }}>
-                        <b>{record.referenceKind} reference:</b> {record.reference}
-                    </Text>
-                    <Text style={{ overflowWrap: "anywhere" }}>
-                        <b>Payment reference:</b> {record.paymentReference}
-                    </Text>
-                    {deferred && record.installment && (
-                        <Text>
-                            <b>Installment:</b> {record.installment.label}, due{" "}
-                            {formatDate(record.installment.dueAt)}
-                        </Text>
+                        <Alert color="orange" title="Review required">
+                            {record.reviewIssue}
+                        </Alert>
                     )}
                     {deferred && (
-                        <Text>
-                            <b>Deferred charge status:</b> {record.deferredChargeStatus ?? "-"}
+                        <DetailSection title="University installment">
+                            <DetailGrid>
+                                <DetailField label="Installment">
+                                    {record.installment?.label ?? "Unavailable"}
+                                </DetailField>
+                                <DetailField label="Due date">
+                                    {record.installment
+                                        ? formatDate(record.installment.dueAt)
+                                        : "Unavailable"}
+                                </DetailField>
+                                <DetailField label="Charge status">
+                                    {record.deferredChargeStatus ?? "Unavailable"}
+                                </DetailField>
+                            </DetailGrid>
+                        </DetailSection>
+                    )}
+                    {record.courses.length > 0 && (
+                        <DetailSection title="Course charges">
+                            <Table.ScrollContainer minWidth={460}>
+                                <Table
+                                    className="record-charge-table"
+                                    horizontalSpacing={10}
+                                    verticalSpacing={8}
+                                >
+                                    <Table.Thead>
+                                        <Table.Tr>
+                                            <Table.Th>Course</Table.Th>
+                                            <Table.Th>Extra hours</Table.Th>
+                                            <Table.Th>Rate / hour</Table.Th>
+                                            <Table.Th>Subtotal</Table.Th>
+                                        </Table.Tr>
+                                    </Table.Thead>
+                                    <Table.Tbody>
+                                        {record.courses.map((course, index) => (
+                                            <Table.Tr key={`${course.code}-${index}`}>
+                                                <Table.Td>
+                                                    <Text size="sm" fw={500}>
+                                                        {course.code}
+                                                    </Text>
+                                                    <Text size="xs" c="dimmed">
+                                                        {course.name}
+                                                    </Text>
+                                                </Table.Td>
+                                                <Table.Td>{course.extraHours}</Table.Td>
+                                                <Table.Td>
+                                                    {money(Math.round(course.rate * 100))}
+                                                </Table.Td>
+                                                <Table.Td>
+                                                    {money(Math.round(course.subtotal * 100))}
+                                                </Table.Td>
+                                            </Table.Tr>
+                                        ))}
+                                    </Table.Tbody>
+                                </Table>
+                            </Table.ScrollContainer>
+                        </DetailSection>
+                    )}
+                    {deferred && !record.reversal && (
+                        <Text size="sm" c="dimmed">
+                            This amount is still due with the installment. It has not been paid.
                         </Text>
                     )}
-                    <Text>
-                        <b>Date:</b> {formatDate(record.relevantDate)}
-                    </Text>
-                    <Text>
-                        <b>Amount:</b> {money(record.amountCents)}
-                    </Text>
+                    <DetailSection title="Tracking references">
+                        <dl className="record-references">
+                            <RecordReference
+                                label={`${record.referenceKind} reference`}
+                                value={record.reference}
+                            />
+                            {record.paymentReference !== record.reference && (
+                                <RecordReference
+                                    label="Payment reference"
+                                    value={record.paymentReference}
+                                />
+                            )}
+                            <RecordReference label="Request ID" value={record.requestId} />
+                        </dl>
+                    </DetailSection>
                     {record.reversal && (
                         <Alert color="gray" title={record.reversal.kind ?? "Reversal"}>
                             Reversed on {formatDate(record.reversal.reversedAt)}
@@ -283,8 +368,13 @@ export function FinancialRecordsPage() {
                     },
                     {
                         key: "settlement",
-                        header: "Settlement option",
-                        render: (record) => record.settlementOption,
+                        header: "Payment method",
+                        render: (record) =>
+                            record.method === "Deferred"
+                                ? "Next university installment"
+                                : record.method === "Paymob"
+                                  ? "Online payment (Paymob)"
+                                  : "Wallet balance",
                     },
                     {
                         key: "date",

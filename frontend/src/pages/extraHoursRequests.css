@@ -1,29 +1,32 @@
-.extra-hours-details-header {
-    padding: 22px 26px;
-    border-bottom: 1px solid var(--mantine-color-gray-2);
+.extra-hours-details {
+    width: 100%;
+    color: var(--mantine-color-text);
 }
-.extra-hours-details-header .mantine-Modal-title {
-    font-size: var(--mantine-font-size-lg);
-    font-weight: 600;
+.extra-hours-details .mantine-Paper-root {
+    border-radius: 12px;
+    box-shadow: none;
 }
-.extra-hours-details-body {
-    padding: 24px;
+.extra-hours-details .mantine-Paper-root[data-with-border] {
+    border-color: var(--mantine-color-gray-3);
+}
+.request-student-card {
+    background: var(--mantine-color-body);
+    border-top: 3px solid var(--mantine-color-brand-5);
 }
 .extra-hours-details-meta {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
-    gap: 18px;
+    gap: 12px 20px;
+    padding-top: 14px;
+    border-top: 1px solid var(--mantine-color-gray-2);
 }
 .extra-hours-details-layout {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
-    gap: 22px;
-}
-.extra-hours-details-summary {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 18px;
-    align-items: stretch;
+}
+.extra-hours-details-summary:empty {
+    display: none;
 }
 .extra-hours-details-summary > * {
     min-width: 0;
@@ -31,34 +34,59 @@
 .extra-hours-details-metrics {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 12px;
+    padding: 16px 0;
+    border-block: 1px solid var(--mantine-color-gray-3);
+}
+.request-hour-metric {
+    padding-inline: 20px;
+}
+.request-hour-metric + .request-hour-metric {
+    border-left: 1px solid var(--mantine-color-gray-3);
 }
 .extra-hours-details .mantine-Table-th {
     white-space: nowrap;
+    background: var(--mantine-color-gray-0);
+    color: var(--mantine-color-gray-7);
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+    border-bottom: 1px solid var(--mantine-color-gray-3);
 }
-.extra-hours-details .mantine-Paper-root[data-with-border] {
-    border-color: var(--mantine-color-gray-2);
+.extra-hours-details .mantine-Table-td {
+    border-bottom-color: var(--mantine-color-gray-2);
+}
+.extra-hours-details .mantine-Table-th:not(:first-child),
+.extra-hours-details .mantine-Table-td:not(:first-child) {
+    text-align: right;
+}
+.request-cost-total {
+    margin-top: 12px;
+    padding: 14px;
+    background: var(--mantine-color-gray-0);
+    border-radius: 8px;
+    border-top: 1px solid var(--mantine-color-gray-2);
+}
+.request-eligibility {
+    background: var(--mantine-color-gray-0);
+}
+.request-cancellation .mantine-Textarea-root {
+    max-width: 680px;
+}
+.request-cancellation .mantine-Checkbox-root {
+    max-width: 760px;
 }
 @media (max-width: 55em) {
-    .extra-hours-details-summary {
-        grid-template-columns: minmax(0, 1fr);
-    }
     .extra-hours-details-meta {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
 @media (max-width: 36em) {
-    .extra-hours-details-body {
-        padding: 16px;
+    .request-hour-metric {
+        padding-inline: 10px;
     }
-    .extra-hours-details-metrics {
-        grid-template-columns: minmax(0, 1fr);
+    .extra-hours-details-meta {
+        gap: 12px;
     }
-}
-
-.extra-hours-details-summary:empty {
-    display: none;
-}
-.extra-hours-details-summary > :only-child {
-    grid-column: 1 / -1;
+    .extra-hours-details .request-cost-card {
+        padding: 14px;
+    }
 }

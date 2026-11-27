@@ -1,0 +1,29 @@
+.course-teaching-hours {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    margin: 0;
+    gap: 16px;
+}
+.course-prerequisite-list {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px 16px;
+    list-style: none;
+    padding: 0;
+    margin: 0;
+    max-height: 180px;
+    overflow-y: auto;
+    font-size: var(--mantine-font-size-sm);
+}
+.course-prerequisite-list li {
+    overflow-wrap: anywhere;
+}
+.course-detail-actions {
+    padding-top: 14px;
+    border-top: 1px solid var(--mantine-color-gray-3);
+}
+@media (max-width: 36em) {
+    .course-prerequisite-list {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}

@@ -1,3 +1,10 @@
+import {
+    DetailGrid,
+    DetailField,
+    DetailSection,
+    RecordSummary,
+    RecordReference,
+} from "./ui/RecordDetails.tsx";
 import { useState, type ReactNode } from "react";
 import { ActionIcon, Badge, Button, Group, Modal, Stack, Text, Tooltip } from "@mantine/core";
 import { IconDownload } from "@tabler/icons-react";
@@ -50,14 +57,14 @@ function Fact({
     color?: string;
 }) {
     return (
-        <Group justify="space-between" gap={16} wrap="nowrap" align="flex-start">
-            <Text fz="sm" c="dimmed" style={{ flexShrink: 0 }}>
-                {label}
-            </Text>
-            <Text fz="sm" ta="right" c={color} style={{ overflowWrap: "anywhere" }}>
-                {children}
-            </Text>
-        </Group>
+        <DetailField
+            label={label}
+            color={color}
+            full={["Reference", "Reason", "Note"].includes(label)}
+            mono={label === "Reference" || label === "Paymob transaction"}
+        >
+            {children}
+        </DetailField>
     );
 }
 
@@ -195,18 +202,21 @@ export function PaymentRecordsTable({
                 centered
                 radius="lg"
                 size="md"
-                title={
-                    opened && (
-                        <Group gap={10}>
-                            <Text fw={700}>{money(opened.amountCents)}</Text>
-                            <StatusPill record={opened} />
-                        </Group>
-                    )
-                }
+                title="Payment details"
+                className="record-dialog"
             >
                 {opened && (
-                    <Stack gap={16}>
-                        <Stack gap={8}>
+                    <Stack gap={18}>
+                        <RecordSummary
+                            label={
+                                opened.method === "Deferred"
+                                    ? "Deferred amount"
+                                    : "Transaction amount"
+                            }
+                            value={money(opened.amountCents)}
+                            status={<StatusPill record={opened} />}
+                        />
+                        <DetailGrid>
                             <Fact label="Date">{formatDate(opened.createdAt)}</Fact>
                             <Fact label="Method">
                                 {opened.method === "Deferred"
@@ -215,12 +225,6 @@ export function PaymentRecordsTable({
                                       ? "Online payment (Paymob)"
                                       : "Wallet balance"}
                             </Fact>
-                            <Fact label="Reference">{opened.reference}</Fact>
-                            {opened.gatewayTransactionId && (
-                                <Fact label="Paymob transaction">
-                                    {opened.gatewayTransactionId}
-                                </Fact>
-                            )}
                             {opened.installment && (
                                 <Fact label="Installment">
                                     {opened.installment.label} · due{" "}
@@ -234,7 +238,7 @@ export function PaymentRecordsTable({
                                     {formatDate(opened.settledAt)}
                                 </Fact>
                             )}
-                        </Stack>
+                        </DetailGrid>
 
                         {opened.status === "Deferred" && !opened.reversal?.reversedAt && (
                             <Text fz="xs" c="dimmed">
@@ -245,7 +249,7 @@ export function PaymentRecordsTable({
                         {/* A refund or cancellation, and any review note, as plain rows
                             like the rest: no boxes inside the popup. */}
                         {(opened.reversal?.reversedAt || opened.reviewIssue) && (
-                            <Stack gap={8}>
+                            <DetailGrid>
                                 {opened.reversal?.reversedAt && (
                                     <>
                                         <Fact label={opened.reversal.kind}>
@@ -262,9 +266,23 @@ export function PaymentRecordsTable({
                                         {opened.reviewIssue}
                                     </Fact>
                                 )}
-                            </Stack>
+                            </DetailGrid>
                         )}
 
+                        <DetailSection title="Tracking references">
+                            <dl className="record-references">
+                                <RecordReference
+                                    label="Payment reference"
+                                    value={opened.reference}
+                                />
+                                {opened.gatewayTransactionId && (
+                                    <RecordReference
+                                        label="Paymob transaction"
+                                        value={opened.gatewayTransactionId}
+                                    />
+                                )}
+                            </dl>
+                        </DetailSection>
                         {documentOf(opened) && (
                             <Group justify="flex-end">{downloadButton(opened, true)}</Group>
                         )}

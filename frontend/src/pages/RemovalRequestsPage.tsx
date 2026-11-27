@@ -1,3 +1,4 @@
+import { DetailSection } from "../components/ui/RecordDetails.tsx";
 import { useEffect, useState } from "react";
 import {
     Alert,
@@ -10,7 +11,7 @@ import {
     TextInput,
     Textarea,
 } from "@mantine/core";
-import { IconCheck, IconX } from "@tabler/icons-react";
+import { IconBook2, IconCheck, IconX } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { getAdvisors, type Advisor } from "../api/advisors.ts";
 import {
@@ -80,50 +81,121 @@ function RemovalRequestDetails({
     }, [id]);
 
     return (
-        <Modal opened onClose={onClose} title="Mandatory-course removal request" size="lg">
+        <Modal
+            opened
+            onClose={onClose}
+            title="Course removal request"
+            size={740}
+            centered
+            className="record-dialog"
+        >
             {error && <ErrorState message={error} />}
             {!request && !error && <LoadingState variant="list" rows={3} />}
             {request && (
-                <Stack gap={12}>
-                    <StatusBadge status={request.status} w="fit-content" />
-                    <Text>
-                        <b>Student:</b> {request.student?.fullName ?? "Student"}
-                    </Text>
-                    <Text>
-                        <b>Student ID:</b> {request.student?.studentId ?? "—"}
-                    </Text>
-                    <Text>
-                        <b>Student email:</b> {request.student?.email ?? "—"}
-                    </Text>
-                    <Text>
-                        <b>Advisor:</b> {request.advisor?.fullName ?? "-"}
-                        {request.advisor?.email ? ` (${request.advisor.email})` : ""}
-                    </Text>
-                    <Text>
-                        <b>Course:</b> {request.course?.code ?? "-"} {request.course?.name ?? ""}
-                    </Text>
-                    <Text>
-                        <b>Reason:</b> {REASON_LABELS[request.reason] ?? request.reason}
-                    </Text>
-                    <Text>
-                        <b>Explanation:</b> {request.explanation ?? request.otherReason ?? "None"}
-                    </Text>
-                    <Text>
-                        <b>Submitted:</b> {formatDateTime(request.submissionDate)}
-                    </Text>
-                    {request.status !== "Pending" && (
-                        <>
-                            <Text>
-                                <b>Responded:</b>{" "}
-                                {request.respondedAt ? formatDateTime(request.respondedAt) : "-"}
+                <Stack gap={18}>
+                    <div className="record-summary removal-course-summary">
+                        <span className="record-summary-icon" aria-hidden="true">
+                            <IconBook2 size={24} stroke={1.5} />
+                        </span>
+                        <div className="record-summary-value">
+                            <Text size="xs" c="dimmed">
+                                Mandatory course to remove
                             </Text>
-                            <Text>
-                                <b>Response note:</b> {request.responseNote ?? "None"}
+                            <Text size="lg" fw={700}>
+                                {request.course?.code ?? "Unavailable course"}
                             </Text>
-                        </>
+                            {request.course?.name && (
+                                <Text size="sm" c="dimmed">
+                                    {request.course.name}
+                                </Text>
+                            )}
+                        </div>
+                        <div className="record-summary-status">
+                            <StatusBadge status={request.status} />
+                        </div>
+                    </div>
+                    <div className="removal-people">
+                        <div>
+                            <Text size="xs" c="dimmed" mb={8}>
+                                Student
+                            </Text>
+                            <PersonCell
+                                name={request.student?.fullName ?? "Unavailable student"}
+                                detail={
+                                    <>
+                                        {request.student?.studentId ?? "No student ID"}
+                                        {request.student?.email && (
+                                            <>
+                                                <br />
+                                                {request.student.email}
+                                            </>
+                                        )}
+                                    </>
+                                }
+                            />
+                        </div>
+                        <div>
+                            <Text size="xs" c="dimmed" mb={8}>
+                                Requested by advisor
+                            </Text>
+                            <Text size="sm" fw={500}>
+                                {request.advisor?.fullName ?? "Not assigned"}
+                            </Text>
+                            {request.advisor?.email && (
+                                <Text size="xs" c="dimmed" mt={3}>
+                                    {request.advisor.email}
+                                </Text>
+                            )}
+                        </div>
+                    </div>
+                    <DetailSection title="Reason for removal">
+                        <Text size="sm" fw={500}>
+                            {REASON_LABELS[request.reason] ?? request.reason}
+                        </Text>
+                        {(request.explanation || request.otherReason) && (
+                            <div className="removal-request-note">
+                                <Text size="xs" c="dimmed" mb={4}>
+                                    Advisor's explanation
+                                </Text>
+                                <Text size="sm">{request.explanation || request.otherReason}</Text>
+                            </div>
+                        )}
+                    </DetailSection>
+                    {request.status !== "Pending" && request.responseNote && (
+                        <DetailSection title="Coordinator's response">
+                            <Text size="sm" className="removal-response-note">
+                                {request.responseNote}
+                            </Text>
+                        </DetailSection>
                     )}
+                    <div className="removal-request-dates">
+                        <div>
+                            <Text size="xs" c="dimmed">
+                                Submitted
+                            </Text>
+                            <Text size="xs" component="time" dateTime={request.submissionDate}>
+                                {formatDateTime(request.submissionDate)}
+                            </Text>
+                        </div>
+                        {request.status !== "Pending" && (
+                            <div>
+                                <Text size="xs" c="dimmed">
+                                    {request.status === "Approved" ? "Approved" : "Rejected"}
+                                </Text>
+                                {request.respondedAt ? (
+                                    <Text size="xs" component="time" dateTime={request.respondedAt}>
+                                        {formatDateTime(request.respondedAt)}
+                                    </Text>
+                                ) : (
+                                    <Text size="xs" c="dimmed">
+                                        Date not recorded
+                                    </Text>
+                                )}
+                            </div>
+                        )}
+                    </div>
                     {request.status === "Pending" && (
-                        <>
+                        <DetailSection title="Your decision">
                             {decisionError && <Alert color="red">{decisionError}</Alert>}
                             <Textarea
                                 label="Response note (optional)"
@@ -134,7 +206,7 @@ function RemovalRequestDetails({
                                 autosize
                                 minRows={2}
                             />
-                            <Group justify="flex-end">
+                            <Group justify="flex-end" mt={14}>
                                 <Button
                                     variant="light"
                                     color="red"
@@ -155,7 +227,7 @@ function RemovalRequestDetails({
                                     Approve
                                 </Button>
                             </Group>
-                        </>
+                        </DetailSection>
                     )}
                 </Stack>
             )}

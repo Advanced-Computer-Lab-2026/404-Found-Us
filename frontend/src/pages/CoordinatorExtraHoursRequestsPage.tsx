@@ -1,6 +1,4 @@
-import { ExtraHoursRequestDetails } from "../components/ExtraHoursRequestDetails.tsx";
-
-import { useState } from "react";
+import { useLocation, useNavigate } from "react-router";
 import { Select, Stack } from "@mantine/core";
 
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -43,12 +41,14 @@ const DEFAULT_FILTERS = {
 // Req 87: Coordinator makes a decision.
 export function CoordinatorExtraHoursRequestsPage() {
     const { user } = useAuth();
+    const navigate = useNavigate();
+    const location = useLocation();
 
     const allowed = ["Coordinator", "Administrator"].includes(user?.role ?? "");
     const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
         useFilterParams(DEFAULT_FILTERS, ["studentId"]);
     // Unfiltered, for the choices in the filter lists.
-    const { data: all, reload: reloadAll } = useLoad(() => getExtraHoursRequests(), "", {
+    const { data: all } = useLoad(() => getExtraHoursRequests(), "", {
         enabled: allowed,
     });
     // Req 85 and Req 86: search and filter through the backend API.
@@ -57,7 +57,6 @@ export function CoordinatorExtraHoursRequestsPage() {
         appliedKey,
         { enabled: allowed },
     );
-    const [selectedRequestId, setSelectedRequestId] = useState<string | null>(null);
     const allRequests = all?.requests ?? [];
 
     if (!allowed) {
@@ -181,7 +180,11 @@ export function CoordinatorExtraHoursRequestsPage() {
                 pageSize={10}
                 resetKey={appliedKey}
                 minWidth={850}
-                onRowClick={(request) => setSelectedRequestId(request._id)}
+                onRowClick={(request) =>
+                    navigate(`/extra-hours-requests/${request._id}`, {
+                        state: { returnTo: location.pathname + location.search },
+                    })
+                }
                 rowLabel={(request) => `Open ${getPersonName(request.student)}'s request`}
                 empty={
                     active
@@ -233,16 +236,6 @@ export function CoordinatorExtraHoursRequestsPage() {
                         render: (request) => <StatusBadge status={request.status} />,
                     },
                 ]}
-            />
-
-            <ExtraHoursRequestDetails
-                key={selectedRequestId ?? "closed"}
-                requestId={selectedRequestId}
-                onClose={() => setSelectedRequestId(null)}
-                onDecisionSaved={() => {
-                    reload();
-                    reloadAll();
-                }}
             />
         </Stack>
     );

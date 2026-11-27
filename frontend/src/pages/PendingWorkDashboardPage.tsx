@@ -45,7 +45,7 @@ import { Paged } from "../components/ui/Paged.tsx";
  * student, slot-change and swap APIs (no backend change) and groups them by
  * student type, request type and Advisor, one tab each. Every row is a count;
  * clicking it expands the students or requests behind it right under the row,
- * and clicking again collapses it. One row is open at a time.
+ * with the first available group selected by default. One group stays open at a time.
  */
 
 // Req 6: every workflow status, so a status with no students still shows as 0.
@@ -109,7 +109,8 @@ function studentAction(
     const schedule = listOf("/schedule", "student", studentId);
 
     if (student.studentType === "Advising") {
-        if (workflowStatus === "Processed") return { label: "View processed schedule", to: schedule };
+        if (workflowStatus === "Processed")
+            return { label: "View processed schedule", to: schedule };
         if (workflowStatus === "Change Request Pending") {
             return { label: "Review change request", to: schedule };
         }
@@ -132,7 +133,11 @@ function studentAction(
             return { label: "View extra hours", to: extraHoursOfStudent(studentId) };
         }
         if (DRAFT_STATUSES.has(workflowStatus)) {
-            return { label: "View student", to: `/students/${encodeURIComponent(studentId)}`, draft: true };
+            return {
+                label: "View student",
+                to: `/students/${encodeURIComponent(studentId)}`,
+                draft: true,
+            };
         }
         return { label: "Open schedule", to: schedule };
     }
@@ -181,9 +186,7 @@ function SwapDetailsModal({
             styles={{ title: { fontWeight: 600 } }}
         >
             {error && <ErrorState message={error} />}
-            {!requests && !error && (
-                <LoadingState variant="list" />
-            )}
+            {!requests && !error && <LoadingState variant="list" />}
             {requests && requests.length === 0 && (
                 <Text c="dimmed" fz="sm">
                     No swap requests.
@@ -197,7 +200,10 @@ function SwapDetailsModal({
                                 <Box
                                     key={request.id}
                                     p={12}
-                                    style={{ borderRadius: 12, border: "1px solid var(--mantine-color-gray-2)" }}
+                                    style={{
+                                        borderRadius: 12,
+                                        border: "1px solid var(--mantine-color-gray-2)",
+                                    }}
                                 >
                                     <Group justify="space-between" mb={6}>
                                         <Group gap={8}>
@@ -212,22 +218,33 @@ function SwapDetailsModal({
                                     </Group>
                                     <Text fz="sm">
                                         Group <b>{request.fromGroup || "-"}</b> →{" "}
-                                        {request.desiredGroups.length ? request.desiredGroups.join(", ") : "-"}
+                                        {request.desiredGroups.length
+                                            ? request.desiredGroups.join(", ")
+                                            : "-"}
                                     </Text>
                                     <Text fz="xs" c="dimmed">
-                                        {plural(request.courseCodes.length, "course")}: {request.courseCodes.join(", ")}
+                                        {plural(request.courseCodes.length, "course")}:{" "}
+                                        {request.courseCodes.join(", ")}
                                     </Text>
                                     {request.otherStudent && (
                                         <Text fz="xs">
-                                            {request.role === "Requested the swap" ? "Completed by" : "Requested by"}{" "}
+                                            {request.role === "Requested the swap"
+                                                ? "Completed by"
+                                                : "Requested by"}{" "}
                                             {request.otherStudent.fullName}
-                                            {request.otherStudent.studentId ? ` (${request.otherStudent.studentId})` : ""}
+                                            {request.otherStudent.studentId
+                                                ? ` (${request.otherStudent.studentId})`
+                                                : ""}
                                         </Text>
                                     )}
                                     <Text fz="xs" c="dimmed" mt={4}>
                                         Submitted {formatDate(request.createdAt)}
-                                        {request.completedAt ? ` · Completed ${formatDate(request.completedAt)}` : ""}
-                                        {request.withdrawnAt ? ` · Withdrawn ${formatDate(request.withdrawnAt)}` : ""}
+                                        {request.completedAt
+                                            ? ` · Completed ${formatDate(request.completedAt)}`
+                                            : ""}
+                                        {request.withdrawnAt
+                                            ? ` · Withdrawn ${formatDate(request.withdrawnAt)}`
+                                            : ""}
                                     </Text>
                                 </Box>
                             ))}
@@ -278,9 +295,10 @@ function CountCard(props: {
     color: string;
     detail?: string;
     selected: boolean;
+    disabled?: boolean;
     onToggle: () => void;
 }) {
-    const empty = props.count === 0;
+    const empty = props.disabled ?? props.count === 0;
     return (
         <UnstyledButton
             onClick={props.onToggle}
@@ -403,10 +421,17 @@ function StudentsTable({
                                                 {student.studentId}
                                             </Text>
                                         </Table.Td>
-                                        <Table.Td style={{ whiteSpace: "nowrap" }}>{student.studentType}</Table.Td>
-                                        <Table.Td>{student.assignedAdvisor?.fullName ?? "-"}</Table.Td>
+                                        <Table.Td style={{ whiteSpace: "nowrap" }}>
+                                            {student.studentType}
+                                        </Table.Td>
                                         <Table.Td>
-                                            <StatusBadge status={student.workflowStatus} miw="max-content" />
+                                            {student.assignedAdvisor?.fullName ?? "-"}
+                                        </Table.Td>
+                                        <Table.Td>
+                                            <StatusBadge
+                                                status={student.workflowStatus}
+                                                miw="max-content"
+                                            />
                                         </Table.Td>
                                         <Table.Td c={student.blockingStep ? undefined : "dimmed"}>
                                             {student.blockingStep ?? "-"}
@@ -580,7 +605,9 @@ function SwapsTable({
                                     </Table.Td>
                                     <Table.Td>{request.fromGroup || "-"}</Table.Td>
                                     <Table.Td fw={500}>{request.toGroup}</Table.Td>
-                                    <Table.Td c="dimmed">{plural(request.courseCodes.length, "course")}</Table.Td>
+                                    <Table.Td c="dimmed">
+                                        {plural(request.courseCodes.length, "course")}
+                                    </Table.Td>
                                     <Table.Td c="dimmed" style={{ whiteSpace: "nowrap" }}>
                                         {formatDate(request.createdAt)}
                                     </Table.Td>
@@ -697,7 +724,10 @@ export function PendingWorkDashboardPage() {
     }
 
     // By Advisor: each advisor with assigned advising students, plus "No advisor".
-    const byAdvisor = new Map<string, { id: string | null; name: string; students: StudentDirectoryEntry[] }>();
+    const byAdvisor = new Map<
+        string,
+        { id: string | null; name: string; students: StudentDirectoryEntry[] }
+    >();
     for (const student of advising) {
         const key = student.assignedAdvisor?.id ?? "none";
         const group = byAdvisor.get(key) ?? {
@@ -713,7 +743,11 @@ export function PendingWorkDashboardPage() {
     const totals = [
         { label: "Students", count: students.length, color: "brand" },
         { label: "With pending work", count: students.filter(isPending).length, color: "orange" },
-        { label: "With a blocking step", count: students.filter((s) => s.blockingStep).length, color: "red" },
+        {
+            label: "With a blocking step",
+            count: students.filter((s) => s.blockingStep).length,
+            color: "red",
+        },
         {
             label: "With requests awaiting action",
             count: students.filter((s) => awaitingActionOf(s).length > 0).length,
@@ -726,12 +760,20 @@ export function PendingWorkDashboardPage() {
     };
     const go = (to: string) => navigate(to);
     const hasSlotChange = (studentId: string) => slotChangeCount.has(studentId);
-    const toggle = (key: string) => setOpenRow((current) => (current === key ? null : key));
+    const toggle = (key: string) => setOpenRow(key);
 
     // A grid of status cards for one student type, with the selected status's
     // students shown right under the grid.
-    const statusGrid = (keyPrefix: string, title: string, list: StudentDirectoryEntry[], statuses: string[]) => {
-        const selected = statuses.find((status) => openRow === `${keyPrefix}:${status}`);
+    const statusGrid = (
+        keyPrefix: string,
+        title: string,
+        list: StudentDirectoryEntry[],
+        statuses: string[],
+    ) => {
+        const selected =
+            statuses.find((status) => openRow === `${keyPrefix}:${status}`) ??
+            statuses.find((status) => list.some((student) => student.workflowStatus === status)) ??
+            statuses[0];
         const selectedStudents = selected ? list.filter((s) => s.workflowStatus === selected) : [];
         return (
             <Box>
@@ -749,14 +791,16 @@ export function PendingWorkDashboardPage() {
                                 count={matching.length}
                                 unit="student"
                                 color={statusColor(status)}
-                                selected={openRow === key}
+                                selected={selected === status}
                                 onToggle={() => toggle(key)}
                             />
                         );
                     })}
                 </SimpleGrid>
                 {selected && (
-                    <Details title={`${title}: ${selected} · ${plural(selectedStudents.length, "student")}`}>
+                    <Details
+                        title={`${title}: ${selected} · ${plural(selectedStudents.length, "student")}`}
+                    >
                         <StudentsTable
                             students={selectedStudents}
                             awaitingActionOf={awaitingActionOf}
@@ -788,7 +832,9 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(pendingSlotChanges.length, "request")} awaiting a decision`,
             count: pendingSlotChanges.length,
             color: "orange",
-            table: <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} onGo={go} />,
+            table: (
+                <SlotChangesTable requests={pendingSlotChanges} onOpen={openStudent} onGo={go} />
+            ),
         },
         {
             key: "slots-resolved",
@@ -796,7 +842,9 @@ export function PendingWorkDashboardPage() {
             detail: `${plural(resolvedSlotChanges.length, "request")} approved, rejected or withdrawn`,
             count: resolvedSlotChanges.length,
             color: "green",
-            table: <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} onGo={go} />,
+            table: (
+                <SlotChangesTable requests={resolvedSlotChanges} onOpen={openStudent} onGo={go} />
+            ),
         },
         {
             key: "change-requests",
@@ -817,9 +865,14 @@ export function PendingWorkDashboardPage() {
             ),
         },
     ];
-    const selectedRequest = requestCards.find((card) => card.key === openRow);
+    const selectedRequest =
+        requestCards.find((card) => card.key === openRow) ??
+        requestCards.find((card) => card.count > 0) ??
+        requestCards[0];
 
-    const selectedAdvisor = advisorGroups.find((group) => openRow === `advisor:${group.id ?? "none"}`);
+    const selectedAdvisor =
+        advisorGroups.find((group) => openRow === `advisor:${group.id ?? "none"}`) ??
+        advisorGroups[0];
 
     return (
         <Stack gap={16}>
@@ -889,7 +942,12 @@ export function PendingWorkDashboardPage() {
                             {statusGrid("normal", "Normal students", normal, NORMAL_STATUSES)}
                         </Tabs.Panel>
                         <Tabs.Panel value="advising">
-                            {statusGrid("advising", "Advising students", advising, ADVISING_STATUSES)}
+                            {statusGrid(
+                                "advising",
+                                "Advising students",
+                                advising,
+                                ADVISING_STATUSES,
+                            )}
                         </Tabs.Panel>
                     </Tabs>
                 </Tabs.Panel>
@@ -904,7 +962,7 @@ export function PendingWorkDashboardPage() {
                                 unit="request"
                                 detail={card.detail}
                                 color={card.color}
-                                selected={openRow === card.key}
+                                selected={selectedRequest?.key === card.key}
                                 onToggle={() => toggle(card.key)}
                             />
                         ))}
@@ -929,7 +987,10 @@ export function PendingWorkDashboardPage() {
                                     const slots = pendingSlotChanges.filter(
                                         (r) => (r.advisor?.id ?? null) === group.id,
                                     ).length;
-                                    const parts = [plural(group.students.length, "student"), `${pending} pending`];
+                                    const parts = [
+                                        plural(group.students.length, "student"),
+                                        `${pending} pending`,
+                                    ];
                                     if (slots > 0) parts.push(plural(slots, "slot change"));
                                     return (
                                         <CountCard
@@ -939,7 +1000,8 @@ export function PendingWorkDashboardPage() {
                                             unit="pending"
                                             detail={parts.join(" · ")}
                                             color={pending ? "orange" : "green"}
-                                            selected={openRow === `advisor:${group.id ?? "none"}`}
+                                            selected={selectedAdvisor === group}
+                                            disabled={false}
                                             onToggle={() => toggle(`advisor:${group.id ?? "none"}`)}
                                         />
                                     );
