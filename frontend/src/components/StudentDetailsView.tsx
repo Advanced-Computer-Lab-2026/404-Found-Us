@@ -160,7 +160,7 @@ export function StudentDetailsView({
     const links = [
         // Req 54-56: courses and transcript, as two tabs of one page
         {
-            label: "Academic record",
+            label: "Academic history",
             icon: IconHistory,
             to: `/advising-students/${id}/academic-history`,
             shown: advising,

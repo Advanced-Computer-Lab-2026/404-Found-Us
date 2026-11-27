@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { Box, Table, UnstyledButton, type StyleProp } from "@mantine/core";
+import { Box, Table, UnstyledButton, type MantineSpacing, type StyleProp } from "@mantine/core";
 import { IconChevronDown, IconChevronUp, IconSelector } from "@tabler/icons-react";
 import { PageFooter, pageSummary } from "./Paged.tsx";
 import { EmptyState, ErrorState, LoadingState } from "./PageStates.tsx";
@@ -65,6 +65,7 @@ export function DataTable<Row>({
     pagination,
     defaultSort,
     totals,
+    verticalSpacing,
 }: {
     columns: DataColumn<Row>[];
     rows: Row[] | null | undefined;
@@ -92,6 +93,8 @@ export function DataTable<Row>({
      * shows there, by column key. Columns left out stay empty.
      */
     totals?: Record<string, ReactNode>;
+    /** Row height, for a list that has to fit many rows; the theme's default otherwise. */
+    verticalSpacing?: MantineSpacing;
 }) {
     const [pageState, setPageState] = useState({ key: resetKey, page: 1 });
     const [sortState, setSortState] = useState(defaultSort ?? null);
@@ -145,7 +148,7 @@ export function DataTable<Row>({
     return (
         <Box>
             <Table.ScrollContainer minWidth={minWidth} type="native">
-                <Table highlightOnHover={Boolean(onRowClick)}>
+                <Table highlightOnHover={Boolean(onRowClick)} verticalSpacing={verticalSpacing}>
                     <Table.Thead>
                         <Table.Tr>
                             {columns.map((column) => {

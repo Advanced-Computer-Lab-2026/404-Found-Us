@@ -12,7 +12,8 @@
 }
 @container (min-width: 1000px) {
     .slot-change-review-layout {
-        grid-template-columns: 200px minmax(0, 1fr) 320px;
+        /* grid-template-columns: 200px minmax(0, 1fr) 320px; */
+        grid-template-columns: 180px minmax(0, 1fr) 400px;
     }
     .slot-change-review-info {
         padding-right: 16px;
@@ -22,6 +23,39 @@
         padding-left: 16px;
         border-left: 1px solid var(--mantine-color-gray-2);
     }
+    /* A decided request has no decision column: the week takes its width. */
+    .slot-change-review-layout.is-decided {
+        /* grid-template-columns: 200px minmax(0, 1fr); */
+        grid-template-columns: 300px minmax(0, 1fr);
+    }
+}
+/* The decision column's slot list: one row per slot, a line between rows. */
+.slot-option {
+    padding: 8px 4px;
+    border-top: 1px solid var(--mantine-color-gray-2);
+    transition: background-color 150ms ease;
+}
+.slot-option:first-child {
+    border-top: none;
+}
+.slot-option:hover:not([data-disabled]) {
+    background: var(--mantine-color-gray-0);
+}
+.slot-option[data-disabled] {
+    opacity: 0.7;
+}
+/* A compact week here, so the decision column has room: short day names, tighter classes. */
+.slot-change-review .history-timetable-grid {
+    grid-template-columns: 44px repeat(5, minmax(0, 1fr));
+}
+.slot-change-review .history-timetable-wide {
+    display: none;
+}
+.slot-change-review .history-timetable-narrow {
+    display: revert;
+}
+.slot-change-review .history-timetable-class {
+    padding: 4px 4px 4px 5px;
 }
 /* The legend's two swatches, matching the timetable's marks. */
 .slot-change-legend {
@@ -32,6 +66,15 @@
 .slot-change-legend.is-highlight {
     outline: 2px solid var(--mantine-color-orange-6);
     outline-offset: -2px;
+}
+.slot-change-legend.is-previous {
+    outline: 2px dashed var(--mantine-color-orange-6);
+    outline-offset: -2px;
+}
+.slot-change-legend.is-new {
+    outline: 2px solid var(--mantine-color-green-7);
+    outline-offset: -2px;
+    background: var(--mantine-color-green-0);
 }
 .slot-change-legend.is-preview {
     border: 1px dashed var(--mantine-color-brand-6);

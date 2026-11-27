@@ -2,12 +2,13 @@ import { useEffect, useState } from "react";
 import {
     Alert,
     Badge,
+    Box,
     Button,
     Divider,
     Group,
     Radio,
     Stack,
-    Table,
+    // Table,
     Text,
     Textarea,
 } from "@mantine/core";
@@ -23,6 +24,13 @@ import {
 import { errorMessage } from "../utils/errors.ts";
 import { LoadingState } from "./ui/PageStates.tsx";
 import { Paged } from "./ui/Paged.tsx";
+
+/** "Tutorial 2", "Lab 1", "Lecture group 1": the session and its number. */
+function sessionLabel(sessionType: string, number: number | string | undefined): string {
+    const name =
+        sessionType === "lecture" ? "Lecture group" : sessionType === "lab" ? "Lab" : "Tutorial";
+    return number === undefined ? name : `${name} ${number}`;
+}
 
 /**
  * Req 47: compare the student's current slot with the other slots of the same
@@ -106,13 +114,99 @@ export function SlotChangeDecisionPanel({
 
             {comparison && current && !comparison.warning && (
                 <>
-                    <Text fz="sm">
+                    {/* <Text fz="sm">
                         <b>Current:</b> {current.day} {current.startTime}-{current.endTime} · Group{" "}
                         {current.groupNumber} · {current.location}
                         {current.seatsRemaining !== null &&
                             ` · ${current.seatsRemaining} seats left`}
-                    </Text>
+                    </Text> */}
+                    <div>
+                        <Text fz="xxs" fw={600} c="gray.7" tt="uppercase" lts={0.5}>
+                            Current
+                        </Text>
+                        <Text fz="sm" fw={600}>
+                            {current.day} {current.startTime}–{current.endTime}
+                        </Text>
+                        <Text fz="xs" c="gray.7">
+                            {sessionLabel(request.sessionType, current.groupNumber)} ·{" "}
+                            {current.location}
+                            {current.seatsRemaining !== null &&
+                                ` · ${current.seatsRemaining} seats left`}
+                        </Text>
+                    </div>
 
+                    {comparison.alternatives.length === 0 ? (
+                        <Text c="dimmed" fz="sm">
+                            There is no other {request.sessionType} slot for {request.courseCode}.
+                        </Text>
+                    ) : (
+                        <Radio.Group value={selected} onChange={choose}>
+                            <Paged items={comparison.alternatives} noun="slot">
+                                {(shown) => (
+                                    // One row per slot: the panel is too narrow for a table.
+                                    <Stack gap={0} className="slot-option-list">
+                                        {shown.map((slot) => (
+                                            <Group
+                                                key={slot.slotId}
+                                                className="slot-option"
+                                                data-disabled={!slot.available || undefined}
+                                                wrap="nowrap"
+                                                align="flex-start"
+                                                gap={10}
+                                            >
+                                                <Radio
+                                                    value={slot.slotId}
+                                                    disabled={!slot.available}
+                                                    mt={2}
+                                                    aria-label={`${slot.day} ${slot.startTime}, ${sessionLabel(request.sessionType, slot.tutorialNumber ?? slot.lectureGroupNumber ?? slot.groupNumber)}`}
+                                                />
+                                                <Box miw={0} style={{ flex: 1 }}>
+                                                    <Text fz="sm" fw={600}>
+                                                        {slot.day} {slot.startTime}–{slot.endTime}
+                                                    </Text>
+                                                    <Text fz="xs" c="gray.7">
+                                                        {sessionLabel(
+                                                            request.sessionType,
+                                                            slot.tutorialNumber ??
+                                                                slot.lectureGroupNumber ??
+                                                                slot.groupNumber,
+                                                        )}{" "}
+                                                        · {slot.location}
+                                                    </Text>
+                                                    {slot.clashes.length === 0 ? (
+                                                        <Text fz="xs" c="green.8">
+                                                            No clash
+                                                        </Text>
+                                                    ) : (
+                                                        slot.clashes.map((clash) => (
+                                                            <Text
+                                                                key={`${clash.courseCode}-${clash.sessionType}-${clash.day}-${clash.startTime}`}
+                                                                fz="xs"
+                                                                c="red.8"
+                                                            >
+                                                                Clashes with {clash.courseCode}{" "}
+                                                                {clash.sessionType} (
+                                                                {clash.day.slice(0, 3)}{" "}
+                                                                {clash.startTime})
+                                                            </Text>
+                                                        ))
+                                                    )}
+                                                </Box>
+                                                <Badge
+                                                    variant="light"
+                                                    color={slot.seatsRemaining > 0 ? "green" : "red"}
+                                                    style={{ flexShrink: 0 }}
+                                                >
+                                                    {slot.seatsRemaining} / {slot.maxCapacity}
+                                                </Badge>
+                                            </Group>
+                                        ))}
+                                    </Stack>
+                                )}
+                            </Paged>
+                        </Radio.Group>
+                    )}
+                    {/* The table this list replaced:
                     {comparison.alternatives.length === 0 ? (
                         <Text c="dimmed" fz="sm">
                             There is no other {request.sessionType} slot for {request.courseCode}.
@@ -191,7 +285,7 @@ export function SlotChangeDecisionPanel({
                                 )}
                             </Paged>
                         </Radio.Group>
-                    )}
+                    )} */}
                 </>
             )}
 
