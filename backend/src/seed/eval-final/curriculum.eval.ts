@@ -124,6 +124,25 @@ export async function seedEvalCurriculum(): Promise<UserDocument[]> {
         added.push(user);
     }
 
+    // A semester-7 normal student in good standing: every course of semesters 1-6 passed.
+    const salma = await upsertStudent(
+        "salma.mahran@student.guc.edu.eg",
+        "Salma Mahran",
+        "Normal Student",
+        {
+            studentId: "61-11050",
+            studentType: "Normal",
+            major: "CS",
+            currentSemester: 7,
+            academicStanding: "Good Academic Standing",
+            gpa: 1.9,
+            workflow: { status: "Not Started", termId: term._id },
+        },
+        password,
+    );
+    normalPlans.push({ student: salma });
+    added.push(salma);
+
     await seedAcademicRecords(term, courses, normalPlans);
 
     console.log(`Curriculum: ${ELECTIVES.length} electives, ${added.length} students added`);
