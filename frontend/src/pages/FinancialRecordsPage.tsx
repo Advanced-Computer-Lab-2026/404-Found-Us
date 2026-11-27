@@ -3,6 +3,7 @@ import { useSearchParams } from "react-router";
 import {
     ActionIcon,
     Alert,
+    Box,
     Button,
     Checkbox,
     CopyButton,
@@ -15,7 +16,7 @@ import {
     Textarea,
     Tooltip,
 } from "@mantine/core";
-import { IconCheck, IconCopy, IconDownload } from "@tabler/icons-react";
+import { IconCheck, IconCopy, IconDownload, IconReceipt, IconX } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import {
@@ -65,16 +66,19 @@ const METHOD_LABEL = { Wallet: "Wallet", Paymob: "Online (Paymob)", Deferred: nu
 /** The record shown in the dialog, kept in the URL so Back closes it and a link opens it. */
 const RECORD_PARAM = "record";
 
+/** Each status's colour, for the dialog's header. */
+const STATUS_COLOR: Record<string, string> = {
+    Paid: "green",
+    Deferred: "blue",
+    Pending: "yellow",
+    Failed: "red",
+    Cancelled: "gray",
+    Refunded: "gray",
+    "Deferred Charge Cancelled": "gray",
+};
+
 /** One label and value of the details, with a copy button when it is a reference. */
-function Fact({
-    label,
-    children,
-    copy,
-}: {
-    label: string;
-    children: ReactNode;
-    copy?: string;
-}) {
+function Fact({ label, children, copy }: { label: string; children: ReactNode; copy?: string }) {
     return (
         <div className="fin-fact">
             <Text component="dt" fz="xs" c="dimmed">
@@ -110,13 +114,7 @@ function Fact({
  * Req 102: refund a paid charge to the wallet, or cancel an unpaid deferred charge.
  * Both cancel the extra-hours request and revoke its hours and unprocessed courses.
  */
-function ReversalPanel({
-    record,
-    onDone,
-}: {
-    record: FinancialRecordDetails;
-    onDone: () => void;
-}) {
+function ReversalPanel({ record, onDone }: { record: FinancialRecordDetails; onDone: () => void }) {
     const [reason, setReason] = useState("");
     const [confirmed, setConfirmed] = useState(false);
     const [saving, setSaving] = useState(false);
@@ -219,168 +217,226 @@ function FinancialRecordDetailsModal({
     const totalHours = record?.courses.reduce((sum, course) => sum + course.extraHours, 0) ?? 0;
 
     return (
-        <Modal opened onClose={onClose} title="Financial record" size={640} centered>
-            {error && <ErrorState message={error} />}
-            {!record && !error && <LoadingState variant="list" rows={3} />}
+        <Modal
+            opened
+            onClose={onClose}
+            withCloseButton={false}
+            padding={0}
+            size={640}
+            radius="lg"
+            centered
+            aria-label="Financial record"
+        >
+            {error && (
+                <Box p={20}>
+                    <ErrorState message={error} />
+                </Box>
+            )}
+            {!record && !error && (
+                <Box p={20}>
+                    <LoadingState variant="list" rows={3} />
+                </Box>
+            )}
             {record && (
-                <Stack gap={20}>
-                    {/* What it is, how much, and where it stands */}
-                    <div className="fin-summary">
-                        <div>
+                <>
+                    {/* The header: how much, what for, and where it stands, in the status's colour */}
+                    <div className="fin-hero">
+                        <span
+                            className="fin-hero-icon"
+                            style={{
+                                background: `var(--mantine-color-${STATUS_COLOR[record.status] ?? "gray"}-1)`,
+                                color: `var(--mantine-color-${STATUS_COLOR[record.status] ?? "gray"}-7)`,
+                            }}
+                            aria-hidden="true"
+                        >
+                            <IconReceipt size={22} stroke={1.6} />
+                        </span>
+                        <div className="fin-hero-text">
                             <Text fz="xs" c="dimmed">
-                                {deferred ? "Deferred amount" : "Amount paid"}
+                                {deferred ? "Deferred amount" : "Amount paid"} · Extra hours ·{" "}
+                                {record.term ?? "Term unavailable"}
                             </Text>
                             <Text className="fin-summary-amount">{money(record.amountCents)}</Text>
-                            <Text fz="xs" c="dimmed">
-                                Extra hours · {record.term ?? "Term unavailable"}
-                            </Text>
                         </div>
-                        <StatusBadge status={record.status} size="lg" />
+                        <StatusBadge status={record.status} />
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            aria-label="Close"
+                            onClick={onClose}
+                        >
+                            <IconX size={18} />
+                        </ActionIcon>
                     </div>
 
-                    {notice && (
-                        <Alert color="green" withCloseButton onClose={() => setNotice(null)}>
-                            {notice}
-                        </Alert>
-                    )}
-                    {record.reviewIssue && (
-                        <Alert color="orange" title="Review required">
-                            {record.reviewIssue}
-                        </Alert>
-                    )}
+                    <Stack gap={20} p={20}>
+                        {notice && (
+                            <Alert color="green" withCloseButton onClose={() => setNotice(null)}>
+                                {notice}
+                            </Alert>
+                        )}
+                        {record.reviewIssue && (
+                            <Alert color="orange" title="Review required">
+                                {record.reviewIssue}
+                            </Alert>
+                        )}
 
-                    {/* Req 98 and 101: every field of the record, one label per line */}
-                    <dl className="fin-facts">
-                        <Fact label="Student">
-                            {record.student ? (
-                                <>
-                                    {record.student.fullName}
-                                    <Text span fz="xs" c="dimmed">
-                                        {" "}
-                                        · {record.student.studentId ?? "No student ID"} ·{" "}
-                                        {record.student.email}
+                        {/* One column: who, how and the references, then the charges and the refund. */}
+                        <div className="fin-body">
+                            <Stack gap={18} miw={0}>
+                                {/* Who it is for */}
+                                <PersonCell
+                                    name={record.student?.fullName ?? "Unavailable student"}
+                                    detail={[record.student?.studentId, record.student?.email]
+                                        .filter(Boolean)
+                                        .join(" · ")}
+                                />
+
+                                {/* Req 98 and 101: how it was settled and when, as tiles */}
+                                <dl className="fin-tiles">
+                                    <div>
+                                        <dt>Settlement</dt>
+                                        <dd>{SETTLEMENT_LABEL[record.settlementOption]}</dd>
+                                        <Text fz="xs" c="dimmed">
+                                            {METHOD_LABEL[record.method] ??
+                                                "Added to an installment"}
+                                        </Text>
+                                    </div>
+                                    <div>
+                                        <dt>Date</dt>
+                                        <dd>{formatDate(record.relevantDate)}</dd>
+                                    </div>
+                                    {deferred && (
+                                        <div>
+                                            <dt>Installment</dt>
+                                            <dd>{record.installment?.label ?? "Unavailable"}</dd>
+                                            <Text fz="xs" c="dimmed">
+                                                {record.installment
+                                                    ? `Due ${formatDate(record.installment.dueAt)}`
+                                                    : ""}
+                                                {record.deferredChargeStatus &&
+                                                    ` · ${record.deferredChargeStatus}`}
+                                            </Text>
+                                        </div>
+                                    )}
+                                </dl>
+
+                                {/* Req 98 and 99: the references, each one copyable */}
+                                <div>
+                                    <Text fz="xs" c="dimmed" fw={600} tt="uppercase" mb={6}>
+                                        References
                                     </Text>
-                                </>
-                            ) : (
-                                "Unavailable"
-                            )}
-                        </Fact>
-                        <Fact label="Settlement">
-                            {SETTLEMENT_LABEL[record.settlementOption]}
-                            {METHOD_LABEL[record.method] && (
-                                <Text span fz="sm" c="dimmed">
-                                    {" "}
-                                    · {METHOD_LABEL[record.method]}
-                                </Text>
-                            )}
-                        </Fact>
-                        <Fact label="Date">{formatDate(record.relevantDate)}</Fact>
-                        {deferred && (
-                            <Fact label="Installment">
-                                {record.installment
-                                    ? `${record.installment.label}, due ${formatDate(record.installment.dueAt)}`
-                                    : "Unavailable"}
-                                {record.deferredChargeStatus && (
-                                    <Text span fz="sm" c="dimmed">
-                                        {" "}
-                                        · {record.deferredChargeStatus}
-                                    </Text>
+                                    <dl className="fin-facts">
+                                        <Fact label="Request" copy={record.requestId}>
+                                            {record.requestId}
+                                        </Fact>
+                                        <Fact
+                                            label={`${record.referenceKind}`}
+                                            copy={record.reference}
+                                        >
+                                            {record.reference}
+                                        </Fact>
+                                        {record.paymentReference !== record.reference && (
+                                            <Fact label="Payment" copy={record.paymentReference}>
+                                                {record.paymentReference}
+                                            </Fact>
+                                        )}
+                                    </dl>
+                                </div>
+                            </Stack>
+                            <Stack gap={18} miw={0}>
+                                {record.courses.length > 0 && (
+                                    <div>
+                                        <Text fw={600} fz="sm" mb={8}>
+                                            Course charges
+                                        </Text>
+                                        <Table
+                                            className="fin-charges"
+                                            verticalSpacing={6}
+                                            horizontalSpacing={8}
+                                        >
+                                            <Table.Thead>
+                                                <Table.Tr>
+                                                    <Table.Th>Course</Table.Th>
+                                                    <Table.Th>Hours</Table.Th>
+                                                    <Table.Th>Per hour</Table.Th>
+                                                    <Table.Th>Subtotal</Table.Th>
+                                                </Table.Tr>
+                                            </Table.Thead>
+                                            <Table.Tbody>
+                                                {record.courses.map((course, index) => (
+                                                    <Table.Tr key={`${course.code}-${index}`}>
+                                                        <Table.Td>
+                                                            <Text fz="sm" fw={500} span>
+                                                                {course.code}
+                                                            </Text>
+                                                            <Text fz="xs" c="dimmed" span>
+                                                                {" "}
+                                                                {course.name}
+                                                            </Text>
+                                                        </Table.Td>
+                                                        <Table.Td>{course.extraHours}</Table.Td>
+                                                        <Table.Td>
+                                                            {money(Math.round(course.rate * 100))}
+                                                        </Table.Td>
+                                                        <Table.Td>
+                                                            {money(
+                                                                Math.round(course.subtotal * 100),
+                                                            )}
+                                                        </Table.Td>
+                                                    </Table.Tr>
+                                                ))}
+                                            </Table.Tbody>
+                                            <Table.Tfoot>
+                                                <Table.Tr>
+                                                    <Table.Td>Total</Table.Td>
+                                                    <Table.Td>{totalHours}</Table.Td>
+                                                    <Table.Td />
+                                                    <Table.Td>{money(record.amountCents)}</Table.Td>
+                                                </Table.Tr>
+                                            </Table.Tfoot>
+                                        </Table>
+                                    </div>
                                 )}
-                            </Fact>
-                        )}
-                        <Fact label="Request" copy={record.requestId}>
-                            {record.requestId}
-                        </Fact>
-                        <Fact label={`${record.referenceKind} ref.`} copy={record.reference}>
-                            {record.reference}
-                        </Fact>
-                        {record.paymentReference !== record.reference && (
-                            <Fact label="Payment ref." copy={record.paymentReference}>
-                                {record.paymentReference}
-                            </Fact>
-                        )}
-                    </dl>
 
-                    {record.courses.length > 0 && (
-                        <div>
-                            <Text fw={600} fz="sm" mb={8}>
-                                Course charges
-                            </Text>
-                            <Table className="fin-charges" verticalSpacing={6} horizontalSpacing={8}>
-                                <Table.Thead>
-                                    <Table.Tr>
-                                        <Table.Th>Course</Table.Th>
-                                        <Table.Th>Hours</Table.Th>
-                                        <Table.Th>Per hour</Table.Th>
-                                        <Table.Th>Subtotal</Table.Th>
-                                    </Table.Tr>
-                                </Table.Thead>
-                                <Table.Tbody>
-                                    {record.courses.map((course, index) => (
-                                        <Table.Tr key={`${course.code}-${index}`}>
-                                            <Table.Td>
-                                                <Text fz="sm" fw={500} span>
-                                                    {course.code}
-                                                </Text>
-                                                <Text fz="xs" c="dimmed" span>
-                                                    {" "}
-                                                    {course.name}
-                                                </Text>
-                                            </Table.Td>
-                                            <Table.Td>{course.extraHours}</Table.Td>
-                                            <Table.Td>{money(Math.round(course.rate * 100))}</Table.Td>
-                                            <Table.Td>
-                                                {money(Math.round(course.subtotal * 100))}
-                                            </Table.Td>
-                                        </Table.Tr>
-                                    ))}
-                                </Table.Tbody>
-                                <Table.Tfoot>
-                                    <Table.Tr>
-                                        <Table.Td>Total</Table.Td>
-                                        <Table.Td>{totalHours}</Table.Td>
-                                        <Table.Td />
-                                        <Table.Td>{money(record.amountCents)}</Table.Td>
-                                    </Table.Tr>
-                                </Table.Tfoot>
-                            </Table>
+                                {/* Req 102: the reversal, done or still possible */}
+                                {record.reversal ? (
+                                    <Alert color="gray" title={record.reversal.kind ?? "Reversed"}>
+                                        {formatDate(record.reversal.reversedAt)}
+                                        {record.reversal.amountCents != null &&
+                                            ` · ${money(record.reversal.amountCents)}`}
+                                        {record.reversal.reason && (
+                                            <Text fz="sm" mt={4}>
+                                                {record.reversal.reason}
+                                            </Text>
+                                        )}
+                                    </Alert>
+                                ) : record.reversible ? (
+                                    <ReversalPanel
+                                        record={record}
+                                        onDone={() => {
+                                            setNotice(
+                                                deferred
+                                                    ? "The deferred charge was cancelled and removed from the installment."
+                                                    : "The charge was refunded to the student's wallet.",
+                                            );
+                                            setVersion((value) => value + 1);
+                                            onChanged();
+                                        }}
+                                    />
+                                ) : (
+                                    settled &&
+                                    record.reversalBlock && (
+                                        <Text fz="xs" c="dimmed">
+                                            Not eligible for a refund or cancellation:{" "}
+                                            {record.reversalBlock}
+                                        </Text>
+                                    )
+                                )}
+                            </Stack>
                         </div>
-                    )}
-
-                    {/* Req 102: the reversal, done or still possible */}
-                    {record.reversal ? (
-                        <Alert color="gray" title={record.reversal.kind ?? "Reversed"}>
-                            {formatDate(record.reversal.reversedAt)}
-                            {record.reversal.amountCents != null &&
-                                ` · ${money(record.reversal.amountCents)}`}
-                            {record.reversal.reason && (
-                                <Text fz="sm" mt={4}>
-                                    {record.reversal.reason}
-                                </Text>
-                            )}
-                        </Alert>
-                    ) : record.reversible ? (
-                        <ReversalPanel
-                            record={record}
-                            onDone={() => {
-                                setNotice(
-                                    deferred
-                                        ? "The deferred charge was cancelled and removed from the installment."
-                                        : "The charge was refunded to the student's wallet.",
-                                );
-                                setVersion((value) => value + 1);
-                                onChanged();
-                            }}
-                        />
-                    ) : (
-                        settled &&
-                        record.reversalBlock && (
-                            <Text fz="xs" c="dimmed">
-                                Not eligible for a refund or cancellation: {record.reversalBlock}
-                            </Text>
-                        )
-                    )}
-                </Stack>
+                    </Stack>
+                </>
             )}
         </Modal>
     );
@@ -514,7 +570,7 @@ export function FinancialRecordsPage() {
                 error={error}
                 onRetry={reload}
                 noun="record"
-                minWidth={900}
+                minWidth={880}
                 verticalSpacing="xs"
                 pagination={
                     data
@@ -552,31 +608,23 @@ export function FinancialRecordsPage() {
                             />
                         ),
                     },
-                    // Req 98: the request, and the transaction or deferred-charge reference
+                    // Req 98: the request, by the last 8 characters search also accepts. The
+                    // transaction or deferred-charge reference is in the record's dialog.
                     {
-                        key: "reference",
-                        header: "Request · Reference",
+                        key: "request",
+                        header: "Request",
+                        width: 120,
+                        nowrap: true,
                         render: (record) => (
-                            <div className="fin-ref-cell">
-                                <Text fz="sm" ff="monospace" title={record.requestId}>
-                                    {shortId(record.requestId)}
-                                </Text>
-                                <Text
-                                    fz="xs"
-                                    c="dimmed"
-                                    ff="monospace"
-                                    className="fin-ref-line"
-                                    title={`${record.referenceKind} reference: ${record.reference}`}
-                                >
-                                    {record.referenceKind === "Deferred charge" ? "Charge" : "Txn"}{" "}
-                                    {record.reference}
-                                </Text>
-                            </div>
+                            <Text fz="sm" ff="monospace" title={record.requestId}>
+                                {shortId(record.requestId)}
+                            </Text>
                         ),
                     },
                     {
                         key: "amount",
                         header: "Amount",
+                        width: 140,
                         nowrap: true,
                         render: (record) => (
                             <Text fz="sm" fw={600}>
@@ -588,27 +636,28 @@ export function FinancialRecordsPage() {
                     {
                         key: "settlement",
                         header: "Settlement",
+                        width: 150,
                         nowrap: true,
                         render: (record) => (
                             <>
                                 <Text fz="sm">{SETTLEMENT_LABEL[record.settlementOption]}</Text>
-                                {METHOD_LABEL[record.method] && (
-                                    <Text fz="xs" c="dimmed">
-                                        {METHOD_LABEL[record.method]}
-                                    </Text>
-                                )}
+                                <Text fz="xs" c="dimmed">
+                                    {METHOD_LABEL[record.method] ?? "Installment"}
+                                </Text>
                             </>
                         ),
                     },
                     {
                         key: "date",
                         header: "Date",
+                        width: 120,
                         nowrap: true,
                         render: (record) => formatDate(record.relevantDate),
                     },
                     {
                         key: "status",
                         header: "Status",
+                        width: 190,
                         render: (record) => <StatusBadge status={record.status} />,
                     },
                 ]}

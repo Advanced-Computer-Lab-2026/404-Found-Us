@@ -28,6 +28,7 @@ import {
     IconBooks,
     IconClockPlus,
     IconReceipt,
+    IconBuildingBank,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -69,33 +70,34 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
 ];
 
-// Grouped like the Coordinator's menu: Home first, then each area of work.
+// Grouped like the Coordinator's menu: Home first, then each area of work. Every item
+// and group has its own icon, so a page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavEntry[] = [
     { label: "Home", to: "/home", icon: IconHome },
     {
         label: "Users & students",
         icon: IconUsers,
         items: [
-            { label: "User management", to: "/user-management", icon: IconUsers },
-            { label: "Student directory", to: "/students", icon: IconList },
+            { label: "User management", to: "/user-management", icon: IconUserCog },
+            { label: "Student directory", to: "/students", icon: IconAddressBook },
         ],
     },
     {
         label: "Academic setup",
-        icon: IconBook,
+        // Not the graduation cap: that is the app's logo.
+        icon: IconBuildingBank,
         items: [
-            { label: "Term management", to: "/academicterm", icon: IconCalendar },
+            { label: "Term management", to: "/academicterm", icon: IconCalendarTime },
             { label: "Course catalogue", to: "/courses", icon: IconBook },
-            { label: "Course offerings", to: "/course-offerings", icon: IconList },
-            { label: "Schedules", to: "/schedule", icon: IconCalendar },
+            { label: "Course offerings", to: "/course-offerings", icon: IconBooks },
         ],
     },
     {
         label: "Requests & records",
         icon: IconFolder,
         items: [
-            { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconWallet },
-            { label: "Financial records", to: "/financial-records", icon: IconWallet },
+            { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconClockPlus },
+            { label: "Financial records", to: "/financial-records", icon: IconReceipt },
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
         ],
     },
