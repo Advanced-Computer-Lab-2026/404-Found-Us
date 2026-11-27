@@ -12,6 +12,7 @@ import {
     getSlotChangeRequest,
     getSlotChangeRequests,
     type SlotChangeFilters,
+    type SlotChangeSlot,
     type SlotOption,
     type StaffSlotChangeRequest,
 } from "../api/slotChanges.ts";
@@ -47,6 +48,20 @@ function Field({ label, children }: { label: string; children: ReactNode }) {
             {children}
         </Box>
     );
+}
+
+/** A slot from the request as a meeting, so the timetable can mark it. */
+function toSlotMeeting(request: StaffSlotChangeRequest, slot: SlotChangeSlot): ScheduleMeeting {
+    return {
+        courseCode: request.courseCode,
+        courseName: request.courseName,
+        sessionType: request.sessionType,
+        groupNumber: slot.groupNumber,
+        day: slot.day as ScheduleMeeting["day"],
+        startTime: slot.startTime,
+        endTime: slot.endTime,
+        location: slot.location,
+    };
 }
 
 /** The picked alternative as a meeting, so the timetable can draw it hatched. */
@@ -113,6 +128,10 @@ export function SlotChangeRequestPage() {
         };
     }, [studentId, status]);
 
+    // The slot an approved request moved the student to.
+    const replacement =
+        request?.status === "approved" ? (request.response?.replacementSlot ?? null) : null;
+
     const scheduleMessage =
         request && !studentId
             ? "This request has no student ID, so the schedule cannot be shown."
@@ -137,7 +156,10 @@ export function SlotChangeRequestPage() {
             {!request && !error && <LoadingState variant="list" rows={3} />}
             {request && (
                 <Paper withBorder p="lg" className="slot-change-review">
-                    <div className="slot-change-review-layout">
+                    {/* <div className="slot-change-review-layout"> */}
+                    <div
+                        className={`slot-change-review-layout${request.status === "pending" ? "" : " is-decided"}`}
+                    >
                         <Stack gap={12} className="slot-change-review-info">
                             <Field label="Student">
                                 <Text fz="sm" fw={600}>
@@ -158,9 +180,27 @@ export function SlotChangeRequestPage() {
                                     {request.sessionType}
                                 </Text>
                             </Field>
-                            <Field label="Current slot">
+                            {/* <Field label="Current slot">
                                 <Text fz="sm">{formatSlot(request.currentSlot)}</Text>
-                            </Field>
+                            </Field> */}
+                            {replacement ? (
+                                <>
+                                    <Field label="New slot">
+                                        <Text fz="sm" fw={600} c="green.8">
+                                            {formatSlot(replacement)}
+                                        </Text>
+                                    </Field>
+                                    <Field label="Previous slot">
+                                        <Text fz="sm" c="gray.7" td="line-through">
+                                            {formatSlot(request.currentSlot)}
+                                        </Text>
+                                    </Field>
+                                </>
+                            ) : (
+                                <Field label="Current slot">
+                                    <Text fz="sm">{formatSlot(request.currentSlot)}</Text>
+                                </Field>
+                            )}
                             <Field label="Advisor">
                                 <Text fz="sm">{request.advisor?.fullName ?? "Not assigned"}</Text>
                             </Field>
@@ -177,7 +217,7 @@ export function SlotChangeRequestPage() {
                                     <Text fz="sm">{formatDateTime(request.withdrawnAt)}</Text>
                                 </Field>
                             )}
-                            {request.response && (
+                            {/* {request.response && (
                                 <Field label="Response">
                                     {request.response.message && (
                                         <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
@@ -190,6 +230,14 @@ export function SlotChangeRequestPage() {
                                             {formatSlot(request.response.replacementSlot)}
                                         </Text>
                                     )}
+                                </Field>
+                            )} */}
+                            {/* The new slot is in "New slot" above; only a message is left to show. */}
+                            {request.response?.message && (
+                                <Field label="Response">
+                                    <Text fz="sm" style={{ overflowWrap: "anywhere" }}>
+                                        {request.response.message}
+                                    </Text>
                                 </Field>
                             )}
                         </Stack>
@@ -204,7 +252,7 @@ export function SlotChangeRequestPage() {
                                 <LoadingState variant="schedule" />
                             ) : (
                                 <>
-                                    <HistoryTimetable
+                                    {/* <HistoryTimetable
                                         meetings={meetings}
                                         highlight={{
                                             courseCode: request.courseCode,
@@ -225,12 +273,68 @@ export function SlotChangeRequestPage() {
                                             <Box className="slot-change-legend is-preview" />
                                             <Text fz="xs">Moving to (the picked slot)</Text>
                                         </Group>
-                                    </Group>
+                                    </Group> */}
+                                    {/* Approved: the old slot is a faded orange ghost, the new one green. */}
+                                    <HistoryTimetable
+                                        compact
+                                        meetings={meetings}
+                                        highlight={
+                                            replacement
+                                                ? undefined
+                                                : {
+                                                      courseCode: request.courseCode,
+                                                      sessionType: request.sessionType,
+                                                      day: request.currentSlot.day,
+                                                      startTime: request.currentSlot.startTime,
+                                                  }
+                                        }
+                                        previous={
+                                            replacement
+                                                ? toSlotMeeting(request, request.currentSlot)
+                                                : undefined
+                                        }
+                                        fresh={
+                                            replacement
+                                                ? {
+                                                      courseCode: request.courseCode,
+                                                      sessionType: request.sessionType,
+                                                      day: replacement.day,
+                                                      startTime: replacement.startTime,
+                                                  }
+                                                : undefined
+                                        }
+                                        preview={
+                                            picked ? toPreviewMeeting(request, picked) : undefined
+                                        }
+                                    />
+                                    {replacement ? (
+                                        <Group gap={16} mt={8}>
+                                            <Group gap={6}>
+                                                <Box className="slot-change-legend is-previous" />
+                                                <Text fz="xs">Previous slot</Text>
+                                            </Group>
+                                            <Group gap={6}>
+                                                <Box className="slot-change-legend is-new" />
+                                                <Text fz="xs">New slot</Text>
+                                            </Group>
+                                        </Group>
+                                    ) : (
+                                        <Group gap={16} mt={8}>
+                                            <Group gap={6}>
+                                                <Box className="slot-change-legend is-highlight" />
+                                                <Text fz="xs">Moving from</Text>
+                                            </Group>
+                                            <Group gap={6}>
+                                                <Box className="slot-change-legend is-preview" />
+                                                <Text fz="xs">Moving to (the picked slot)</Text>
+                                            </Group>
+                                        </Group>
+                                    )}
                                 </>
                             )}
                         </Box>
 
-                        <Box className="slot-change-review-decide">
+                        {/* <Box className="slot-change-review-decide">
                             {request.status === "pending" ? (
                                 <SlotChangeDecisionPanel
                                     request={request}
@@ -252,7 +356,26 @@ export function SlotChangeRequestPage() {
                                     decide.
                                 </Text>
                             )}
-                        </Box>
+                        </Box> */}
+                        {/* Only a pending request has a decision to make. */}
+                        {request.status === "pending" && (
+                            <Box className="slot-change-review-decide">
+                                <SlotChangeDecisionPanel
+                                    request={request}
+                                    onSelect={setPicked}
+                                    onDecided={(decided) => {
+                                        setRequest(decided);
+                                        setPicked(null);
+                                        showSuccess(
+                                            decided.status === "approved"
+                                                ? "Slot change approved"
+                                                : "Slot change rejected",
+                                            "The student can see your decision.",
+                                        );
+                                    }}
+                                />
+                            </Box>
+                        )}
                     </div>
                 </Paper>
             )}
