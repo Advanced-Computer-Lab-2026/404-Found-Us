@@ -7,6 +7,7 @@ export function homePath(role: string | undefined): string {
         case "Coordinator":
             return "/pending-work";
         case "Advisor":
+            return "/advising-students";
         case "Administrator":
             return "/home";
         default:

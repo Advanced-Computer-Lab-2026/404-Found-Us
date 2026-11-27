@@ -49,7 +49,7 @@ export function HomeGreeting({
  * A deadline as one framed line, no taller than the greeting: what it is, the
  * date, and how many days are left. Orange when three days or fewer remain, red once it has passed.
  */
-function DeadlineCallout({ label, date }: { label: string; date: string }) {
+export function DeadlineCallout({ label, date }: { label: string; date: string }) {
     const days = daysUntil(date);
     const tone =
         days === null ? "gray" : days < 0 ? "red" : days <= 3 ? "orange" : "brand";
