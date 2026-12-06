@@ -85,19 +85,55 @@ export const RESPONDENT_ROLES = [
 ] as const;
 export const FORM_MAJORS = ["CS", "DMET"] as const;
 
+export const STUDENT_TYPES = ["Normal", "Advising"] as const;
+export const ACADEMIC_STANDINGS = ["Good Academic Standing", "Probation"] as const;
+export const COURSE_STATUSES = ["taking", "completed", "failed"] as const;
+
+const picked = <T extends z.ZodType>(item: T) => z.array(item).min(1, "Pick at least one");
+// GUC scale: 0.7 is the best grade point average, 5 the worst.
+const gpa = z.number().min(0.7, "From 0.7").max(5, "Up to 5").optional();
+
+/** One condition on a student. Values inside a filter are alternatives. */
+export const studentFilterSchema = z.discriminatedUnion("field", [
+    z.object({
+        field: z.literal("course"),
+        status: z.enum(COURSE_STATUSES),
+        courseIds: picked(z.string().regex(/^[a-f\d]{24}$/i)),
+    }),
+    z.object({ field: z.literal("major"), values: picked(z.enum(FORM_MAJORS)) }),
+    z.object({ field: z.literal("studentType"), values: picked(z.enum(STUDENT_TYPES)) }),
+    z.object({ field: z.literal("semester"), values: picked(z.number().int().min(1).max(12)) }),
+    z.object({ field: z.literal("standing"), values: picked(z.enum(ACADEMIC_STANDINGS)) }),
+    z.object({ field: z.literal("gpa"), min: gpa, max: gpa }),
+    z.object({ field: z.literal("myAdvisees") }),
+]);
+export type StudentFilter = z.infer<typeof studentFilterSchema>;
+export type StudentFilterField = StudentFilter["field"];
+
 export const audienceSchema = z.discriminatedUnion("kind", [
     z.object({ kind: z.literal("everyone") }),
     z.object({
         kind: z.literal("roles"),
         roles: z.array(z.enum(RESPONDENT_ROLES)).min(1, "Pick at least one role"),
     }),
-    // An empty list means "any".
+    // A student must match every filter; with none, all students.
     z.object({
         kind: z.literal("students"),
-        majors: z.array(z.enum(FORM_MAJORS)),
-        semesters: z.array(z.number().int().min(1).max(12)),
+        filters: z
+            .array(
+                studentFilterSchema.superRefine((filter, ctx) => {
+                    if (filter.field !== "gpa") return;
+                    const issue = (message: string) =>
+                        ctx.addIssue({ code: "custom", path: ["max"], message });
+                    if (filter.min === undefined && filter.max === undefined) {
+                        issue("Set a GPA range");
+                    } else if ((filter.min ?? 0.7) > (filter.max ?? 5)) {
+                        issue("Must not be below the start of the range");
+                    }
+                }),
+            )
+            .max(20),
     }),
-    z.object({ kind: z.literal("advisees") }),
     z.object({
         kind: z.literal("ids"),
         studentIds: z
@@ -109,9 +145,9 @@ export const audienceSchema = z.discriminatedUnion("kind", [
 export type FormAudience = z.infer<typeof audienceSchema>;
 export type AudienceKind = FormAudience["kind"];
 
-/** Advisors may only reach their own advisees. */
+/** Any creator may send to students; only staff running the system may send to everyone. */
 export function audienceKindsFor(ownerRole: string): AudienceKind[] {
-    return ownerRole === "Advisor" ? ["advisees", "ids"] : ["everyone", "roles", "students", "ids"];
+    return ownerRole === "Advisor" ? ["students", "ids"] : ["everyone", "roles", "students", "ids"];
 }
 
 /** What a creator saves. A draft may still have no questions or audience. */

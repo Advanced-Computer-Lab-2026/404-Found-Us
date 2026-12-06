@@ -1,29 +1,26 @@
 import { useState } from "react";
-import { Checkbox, Group, MultiSelect, Radio, Stack, Text, Textarea } from "@mantine/core";
+import { Checkbox, Group, Radio, Stack, Text, Textarea } from "@mantine/core";
 import {
-    FORM_MAJORS,
     RESPONDENT_ROLES,
     audienceKindsFor,
     type AudienceKind,
     type FormAudience,
 } from "@404-found-us/shared";
+import { StudentFilterBuilder } from "./StudentFilterBuilder.tsx";
 
 const KIND_LABELS: Record<AudienceKind, string> = {
     everyone: "Everyone with an account",
     roles: "Specific roles",
-    students: "Students by major and semester",
-    advisees: "My advisees",
+    students: "Students, with filters",
     ids: "A list of student IDs",
 };
-
-const SEMESTERS = Array.from({ length: 12 }, (_, i) => String(i + 1));
 
 function emptyAudience(kind: AudienceKind): FormAudience {
     switch (kind) {
         case "roles":
             return { kind, roles: [] };
         case "students":
-            return { kind, majors: [], semesters: [] };
+            return { kind, filters: [] };
         case "ids":
             return { kind, studentIds: [] };
         default:
@@ -35,13 +32,14 @@ export function FormAudienceFields({
     value,
     ownerRole,
     onChange,
-    error,
+    errors,
     disabled,
 }: {
     value: FormAudience | null;
     ownerRole: string;
     onChange: (audience: FormAudience) => void;
-    error?: string;
+    /** Keyed by the schema's issue path. */
+    errors: Record<string, string>;
     disabled?: boolean;
 }) {
     // What was typed, so separators are not rewritten while typing.
@@ -56,7 +54,7 @@ export function FormAudienceFields({
                     onChange(emptyAudience(kind as AudienceKind));
                     setIdText("");
                 }}
-                error={error}
+                error={errors["audience.roles"] ?? errors["audience.studentIds"]}
             >
                 <Stack gap={8} mt={8}>
                     {audienceKindsFor(ownerRole).map((kind) => (
@@ -87,28 +85,13 @@ export function FormAudienceFields({
             )}
 
             {value?.kind === "students" && (
-                <Group grow align="flex-start">
-                    <MultiSelect
-                        label="Majors"
-                        placeholder={value.majors.length ? undefined : "Any major"}
-                        data={[...FORM_MAJORS]}
-                        value={value.majors}
-                        onChange={(majors) =>
-                            onChange({ ...value, majors: majors as typeof value.majors })
-                        }
-                        disabled={disabled}
-                    />
-                    <MultiSelect
-                        label="Semesters"
-                        placeholder={value.semesters.length ? undefined : "Any semester"}
-                        data={SEMESTERS}
-                        value={value.semesters.map(String)}
-                        onChange={(semesters) =>
-                            onChange({ ...value, semesters: semesters.map(Number) })
-                        }
-                        disabled={disabled}
-                    />
-                </Group>
+                <StudentFilterBuilder
+                    filters={value.filters}
+                    isAdvisor={ownerRole === "Advisor"}
+                    onChange={(filters) => onChange({ kind: "students", filters })}
+                    errors={errors}
+                    disabled={disabled}
+                />
             )}
 
             {value?.kind === "ids" && (

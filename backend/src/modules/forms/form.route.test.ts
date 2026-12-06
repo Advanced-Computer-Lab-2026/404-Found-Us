@@ -1,9 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import mongoose from "mongoose";
 import request from "supertest";
 import type { Express } from "express";
 import type { MongoMemoryReplSet } from "mongodb-memory-server";
 import { startTestServer, stopTestServer } from "../../test/testServer.js";
+import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
 
@@ -212,15 +214,56 @@ describe("Forms", () => {
         await coordinator.get(`/api/forms/${id}/export.csv`).expect(404);
     });
 
-    it("limits an advisor to their own advisees", async () => {
+    it("lets an advisor reach any student, but not staff or everyone", async () => {
         const advisor = await signIn("advisor@guc.edu.eg");
-        for (const audience of [{ kind: "everyone" }, { kind: "ids", studentIds: ["64-00001"] }]) {
+        const send = async (audience: object, status: number) => {
             const { body } = await advisor
                 .post("/api/forms")
                 .send({ ...draft, audience })
                 .expect(201);
-            await advisor.post(`/api/forms/${body.form.id}/publish`).expect(409);
-        }
+            await advisor.post(`/api/forms/${body.form.id}/publish`).expect(status);
+        };
+        await send({ kind: "everyone" }, 409);
+        await send({ kind: "roles", roles: ["Coordinator"] }, 409);
+        await send({ kind: "students", filters: [{ field: "myAdvisees" }] }, 409);
+        await send({ kind: "students", filters: [] }, 200);
+        await send({ kind: "ids", studentIds: ["64-00001"] }, 200);
+    });
+
+    it("narrows students by every filter", async () => {
+        const course = new mongoose.Types.ObjectId();
+        const student = await User.findOne({ email: "student@student.guc.edu.eg" });
+        await User.updateOne({ _id: student!._id }, { "student.gpa": 1.5 });
+        await AcademicRecord.create({
+            student: student!._id,
+            course,
+            term: new mongoose.Types.ObjectId(),
+            status: "completed",
+        });
+
+        const admin = await signIn("admin@guc.edu.eg");
+        const reaches = async (...filters: object[]) => {
+            const { body } = await admin
+                .post("/api/forms")
+                .send({ ...draft, audience: { kind: "students", filters } })
+                .expect(201);
+            const summary = await admin.get(`/api/forms/${body.form.id}/audience`).expect(200);
+            return summary.body.count as number;
+        };
+        const done = { field: "course", status: "completed", courseIds: [String(course)] };
+        const good = { field: "gpa", max: 2 };
+
+        expect(await reaches(done, good)).toBe(1);
+        expect(await reaches(done, { field: "studentType", values: ["Normal"] })).toBe(1);
+        expect(await reaches(done, { field: "studentType", values: ["Advising"] })).toBe(0);
+        expect(await reaches({ field: "gpa", min: 2 })).toBe(0);
+        expect(await reaches({ ...done, status: "taking" })).toBe(0);
+        expect(await reaches({ field: "major", values: ["DMET"] }, good)).toBe(0);
+
+        await admin
+            .post("/api/forms")
+            .send({ ...draft, audience: { kind: "students", filters: [{ field: "gpa" }] } })
+            .expect(400);
     });
 
     it("rejects a choice question with fewer than two options", async () => {

@@ -500,7 +500,7 @@ function Editor({
                         setAudience(next);
                         setErrors({});
                     }}
-                    error={errors["audience.roles"] ?? errors["audience.studentIds"]}
+                    errors={errors}
                     disabled={readOnly}
                 />
             </Paper>
@@ -530,6 +530,24 @@ function Editor({
                     />
                 </Stack>
             </Paper>
+
+            {!readOnly && (
+                <Paper p={20}>
+                    <Stack gap={12}>
+                        <Text fw={600}>When you publish</Text>
+                        <Checkbox
+                            label="Notify the audience in the app"
+                            checked={sendNotification}
+                            onChange={(event) => setSendNotification(event.currentTarget.checked)}
+                        />
+                        <Checkbox
+                            label="Email the link to the audience"
+                            checked={sendEmail}
+                            onChange={(event) => setSendEmail(event.currentTarget.checked)}
+                        />
+                    </Stack>
+                </Paper>
+            )}
 
             <Group justify="space-between">
                 {form ? (
@@ -576,16 +594,15 @@ function Editor({
                         {recipients === 1 ? "1 person" : `${recipients} people`} will be able to
                         answer it. You can't edit a form after publishing it.
                     </Text>
-                    <Checkbox
-                        label="Notify them in the app"
-                        checked={sendNotification}
-                        onChange={(event) => setSendNotification(event.currentTarget.checked)}
-                    />
-                    <Checkbox
-                        label={`Email them the link (${recipients} emails)`}
-                        checked={sendEmail}
-                        onChange={(event) => setSendEmail(event.currentTarget.checked)}
-                    />
+                    <Text size="sm">
+                        {sendNotification && sendEmail
+                            ? `They will get an in-app notification and an email (${recipients} emails).`
+                            : sendNotification
+                              ? "They will get an in-app notification."
+                              : sendEmail
+                                ? `They will get an email (${recipients} emails).`
+                                : "No notification or email will be sent. Share the link yourself."}
+                    </Text>
                     <Group justify="flex-end">
                         <Button variant="default" onClick={() => setRecipients(null)}>
                             Cancel

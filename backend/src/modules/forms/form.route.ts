@@ -2,6 +2,7 @@ import { Router, type Request, type Response } from "express";
 import { z } from "zod";
 import {
     FORM_CREATOR_ROLES,
+    audienceSchema,
     formInputSchema,
     publishOptionsSchema,
     type FormInput,
@@ -43,7 +44,8 @@ function serialize(form: IForm & { _id: unknown }) {
         description: form.description,
         questions: form.questions.map(toQuestion),
         status: form.status,
-        audience: form.audience ?? null,
+        // An audience saved in an older shape has to be chosen again.
+        audience: audienceSchema.safeParse(form.audience).data ?? null,
         closesAt: form.closesAt?.toISOString() ?? null,
         allowEdit: form.allowEdit,
         allowMultiple: form.allowMultiple,
