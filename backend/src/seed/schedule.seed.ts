@@ -245,6 +245,27 @@ const advisingCompleteMeetings: IScheduleMeeting[] = [
     }),
 ];
 
+const DAY_MS = 24 * 60 * 60_000;
+
+/**
+ * The current term's dates, relative to when the seed runs so they never go stale.
+ * A missing advising or swap deadline counts as CLOSED (isBeforeDeadline), which
+ * blocks every student action ("The advising deadline has passed"), so the seed
+ * always gives the term open deadlines. They are 30 days out: further than the
+ * 48-hour reminder window of Req 121, so no reminder fires until a test moves the
+ * deadline (`npm run revert -- 121`).
+ */
+function currentTermDates(now = Date.now()) {
+    return {
+        termStart: new Date(now - 45 * DAY_MS),
+        teachingStart: new Date(now - 30 * DAY_MS),
+        teachingEnd: new Date(now + 90 * DAY_MS),
+        termEnd: new Date(now + 105 * DAY_MS),
+        advisingDeadline: new Date(now + 30 * DAY_MS),
+        swapDeadline: new Date(now + 30 * DAY_MS),
+    };
+}
+
 export async function seedCurrentTerm(): Promise<Types.ObjectId> {
     // Clear the existing current term first.
     await AcademicTerm.updateMany(
@@ -260,6 +281,7 @@ export async function seedCurrentTerm(): Promise<Types.ObjectId> {
             academicYear: "2025/2026",
             season: "Winter",
             isActive: true,
+            ...currentTermDates(),
         },
         { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
     );
