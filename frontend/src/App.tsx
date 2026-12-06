@@ -1,8 +1,9 @@
 import { Suspense, lazy } from "react";
-import { Center, Loader } from "@mantine/core";
+import { Center, Loader, Text } from "@mantine/core";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
+import { onFormsHost } from "./utils/formLinks.ts";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
 
@@ -235,7 +236,69 @@ const StudentScheduleHistoryPage = lazy(() =>
     })),
 );
 
+const FormsPage = lazy(() =>
+    import("./pages/FormsPage.tsx").then((module) => ({ default: module.FormsPage })),
+);
+
+const FormEditorPage = lazy(() =>
+    import("./pages/FormEditorPage.tsx").then((module) => ({ default: module.FormEditorPage })),
+);
+
+const FormResultsPage = lazy(() =>
+    import("./pages/FormResultsPage.tsx").then((module) => ({ default: module.FormResultsPage })),
+);
+
+const FormFillPage = lazy(() =>
+    import("./pages/FormFillPage.tsx").then((module) => ({ default: module.FormFillPage })),
+);
+
+/** The forms hostname serves shared forms and the way to sign in to them, nothing else. */
+function FormsSiteRoutes() {
+    return (
+        <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route
+                path="/:publicId"
+                element={
+                    <ProtectedRoute>
+                        <FormFillPage />
+                    </ProtectedRoute>
+                }
+            />
+            <Route
+                path="*"
+                element={
+                    <Center h="100vh" p={24}>
+                        <Text ta="center">Open the form link you were given.</Text>
+                    </Center>
+                }
+            />
+        </Routes>
+    );
+}
+
 export function App() {
+    if (onFormsHost) {
+        return (
+            <AuthProvider>
+                <Suspense
+                    fallback={
+                        <Center h="100vh">
+                            <Loader />
+                        </Center>
+                    }
+                >
+                    <FormsSiteRoutes />
+                </Suspense>
+            </AuthProvider>
+        );
+    }
+
+    return mainSite();
+}
+
+function mainSite() {
     return (
         <AuthProvider>
             <Suspense
@@ -248,6 +311,14 @@ export function App() {
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route
+                        path="/f/:publicId"
+                        element={
+                            <ProtectedRoute>
+                                <FormFillPage />
+                            </ProtectedRoute>
+                        }
+                    />
 
                     <Route
                         element={
@@ -397,6 +468,10 @@ export function App() {
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}
                         />
+                        <Route path="/forms" element={<FormsPage />} />
+                        <Route path="/forms/new" element={<FormEditorPage />} />
+                        <Route path="/forms/:id/edit" element={<FormEditorPage />} />
+                        <Route path="/forms/:id/results" element={<FormResultsPage />} />
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>

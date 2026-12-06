@@ -6,6 +6,7 @@ import {
     IconCalendar,
     IconChevronDown,
     IconFolder,
+    IconForms,
     IconInbox,
     IconLayoutDashboard,
     IconBook,
@@ -45,6 +46,8 @@ interface NavGroup {
 }
 
 type NavEntry = NavItem | NavGroup;
+
+const FORMS_MENU_ITEM: NavItem = { label: "Forms", to: "/forms", icon: IconForms };
 
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
@@ -99,6 +102,7 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
         ],
     },
+    FORMS_MENU_ITEM,
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -115,6 +119,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },
+    FORMS_MENU_ITEM,
 ];
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
@@ -161,6 +166,7 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
             { label: "Financial records", to: "/financial-records", icon: IconWallet },
         ],
     },
+    FORMS_MENU_ITEM,
 ];
 
 /*
