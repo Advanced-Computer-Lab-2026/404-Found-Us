@@ -1,0 +1,171 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import request from "supertest";
+import type { Express } from "express";
+import type { MongoMemoryReplSet } from "mongodb-memory-server";
+import { startTestServer, stopTestServer } from "../../test/testServer.js";
+import { hashSecret } from "../../utils/hash.js";
+import { User } from "../users/User.js";
+import { Notification } from "../notifications/Notification.js";
+import { InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
+
+const DAY = 24 * 60 * 60 * 1000;
+const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
+
+describe("Req 129: internal internship postings", () => {
+    let app: Express, db: MongoMemoryReplSet, password: string;
+    let coordinator: ReturnType<typeof request.agent>;
+    let csSix: InstanceType<typeof User>,
+        csEight: InstanceType<typeof User>,
+        dmetSix: InstanceType<typeof User>,
+        inactiveCsSix: InstanceType<typeof User>;
+    let seq = 0;
+
+    async function student(major: "CS" | "DMET", semester: number, isActive = true) {
+        const n = ++seq;
+        return User.create({
+            fullName: `Intern Student ${n}`,
+            email: `intern${n}@student.guc.edu.eg`,
+            password,
+            role: "Normal Student",
+            isActive,
+            student: {
+                studentId: `61-${80000 + n}`,
+                studentType: "Normal",
+                major,
+                currentSemester: semester,
+                workflow: { status: "Schedule Assigned" },
+            },
+        });
+    }
+    async function login(email: string) {
+        const agent = request.agent(app);
+        await agent.post("/api/auth/login").send({ email, password: "Password123!" }).expect(200);
+        return agent;
+    }
+    const valid = () => ({
+        title: "Backend intern",
+        description: "Work on the advising system API.",
+        supervisorName: "Dr. Supervisor",
+        durationWeeks: 8,
+        startDate: inDays(30),
+        endDate: inDays(30 + 8 * 7),
+        capacity: 3,
+        signUpDeadline: inDays(20),
+        eligibleMajors: ["CS"],
+        eligibleSemesters: [6],
+    });
+
+    beforeAll(async () => {
+        ({ app, replSet: db } = await startTestServer());
+        password = await hashSecret("Password123!");
+        await User.create({
+            fullName: "Coordinator",
+            email: "intern.coord@guc.edu.eg",
+            password,
+            role: "Coordinator",
+        });
+        await User.create({
+            fullName: "Advisor",
+            email: "intern.advisor@guc.edu.eg",
+            password,
+            role: "Advisor",
+        });
+        csSix = await student("CS", 6);
+        csEight = await student("CS", 8);
+        dmetSix = await student("DMET", 6);
+        inactiveCsSix = await student("CS", 6, false);
+        await Promise.all([InternshipPosting.init(), InternshipStudent.init()]);
+        coordinator = await login("intern.coord@guc.edu.eg");
+    });
+    afterAll(async () => {
+        await stopTestServer(db);
+    });
+
+    it("creates a posting linked to each eligible student and notifies them", async () => {
+        const res = await coordinator.post("/api/internships").send(valid()).expect(201);
+        expect(res.body.eligibleCount).toBe(1);
+        expect(res.body.supervisorName).toBe("Dr. Supervisor");
+
+        const links = await InternshipStudent.find({ posting: res.body._id });
+        expect(links.map((l) => String(l.student))).toEqual([String(csSix._id)]);
+        expect(links[0]!.status).toBe("Eligible");
+
+        const notes = await Notification.find({ "link.id": res.body._id });
+        expect(notes.map((n) => String(n.userId))).toEqual([String(csSix._id)]);
+        expect(notes[0]!.link?.kind).toBe("internship");
+    });
+
+    it("shows the posting to an eligible student immediately, and not to others", async () => {
+        const posting = (await coordinator.post("/api/internships").send(valid()).expect(201)).body;
+        const eligible = await login(csSix.email);
+        const mine = (await eligible.get("/api/internships/mine").expect(200)).body;
+        expect(mine.map((m: { posting: { _id: string } }) => m.posting._id)).toContain(posting._id);
+        await eligible.get(`/api/internships/${posting._id}`).expect(200);
+
+        const other = await login(dmetSix.email);
+        const otherMine = (await other.get("/api/internships/mine").expect(200)).body;
+        expect(otherMine.map((m: { posting: { _id: string } }) => m.posting._id)).not.toContain(
+            posting._id,
+        );
+        await other.get(`/api/internships/${posting._id}`).expect(404);
+    });
+
+    it("matches several majors and semesters and skips inactive students", async () => {
+        const res = await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), eligibleMajors: ["CS", "DMET"], eligibleSemesters: [6, 8] })
+            .expect(201);
+        expect(res.body.eligibleCount).toBe(3);
+        const students = (await coordinator.get(`/api/internships/${res.body._id}/students`).expect(200))
+            .body as { student: { _id: string } }[];
+        const ids = students.map((s) => s.student._id).sort();
+        expect(ids).toEqual([csSix, csEight, dmetSix].map((s) => String(s._id)).sort());
+        expect(ids).not.toContain(String(inactiveCsSix._id));
+    });
+
+    it("lists postings for the coordinator with their eligible counts", async () => {
+        const list = (await coordinator.get("/api/internships").expect(200)).body;
+        expect(list.length).toBeGreaterThan(0);
+        expect(list[0]).toHaveProperty("eligibleCount");
+    });
+
+    it("shows a student's postings on the student details endpoint", async () => {
+        const res = await coordinator
+            .get(`/api/internships/students/${csSix.student!.studentId}`)
+            .expect(200);
+        expect(res.body.length).toBeGreaterThan(0);
+        const advisor = await login("intern.advisor@guc.edu.eg");
+        await advisor.get(`/api/internships/students/${csSix.student!.studentId}`).expect(403);
+    });
+
+    it("rejects missing fields and inconsistent dates", async () => {
+        const { title: _t, ...noTitle } = valid();
+        await coordinator.post("/api/internships").send(noTitle).expect(400);
+        await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), endDate: inDays(10) })
+            .expect(400);
+        await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), signUpDeadline: inDays(40) })
+            .expect(400);
+        await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), durationWeeks: 20 })
+            .expect(400);
+        await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), eligibleMajors: [] })
+            .expect(400);
+        await coordinator
+            .post("/api/internships")
+            .send({ ...valid(), eligibleSemesters: [11] })
+            .expect(400);
+    });
+
+    it("lets only coordinators create or list postings", async () => {
+        const studentAgent = await login(csSix.email);
+        await studentAgent.post("/api/internships").send(valid()).expect(403);
+        await studentAgent.get("/api/internships").expect(403);
+    });
+});

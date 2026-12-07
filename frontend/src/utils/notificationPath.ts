@@ -48,6 +48,9 @@ export function notificationPath(
             return isStaff(role) ? `/exit-exam-requests/${id}` : null;
         case "removal-request":
             return role === "Coordinator" ? "/removal-requests" : null;
+        case "internship":
+            if (isStudent(role)) return `/my-internships?posting=${id}`;
+            return role === "Coordinator" ? "/internships" : null;
         default:
             return null;
     }

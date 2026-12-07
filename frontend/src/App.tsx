@@ -213,6 +213,17 @@ const FinancialRecordsPage = lazy(() =>
 // stays in pages/BachelorTopicsPage.tsx. To bring it back, restore this lazy import and
 // <Route path="/bachelor-topics" element={<BachelorTopicsPage />} /> below, and the
 // "Bachelor topics" item in components/Sidebar.tsx.
+// Req 129: internal internship postings (Coordinator) and a student's linked postings.
+const InternshipPostingsPage = lazy(() =>
+    import("./pages/InternshipPostingsPage.tsx").then((module) => ({
+        default: module.InternshipPostingsPage,
+    })),
+);
+const MyInternshipsPage = lazy(() =>
+    import("./pages/MyInternshipsPage.tsx").then((module) => ({
+        default: module.MyInternshipsPage,
+    })),
+);
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -393,6 +404,9 @@ export function App() {
                             element={<AdvisingCourseSelectionPage />}
                         />
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                        {/* Req 129: internal internship postings */}
+                        <Route path="/internships" element={<InternshipPostingsPage />} />
+                        <Route path="/my-internships" element={<MyInternshipsPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}

@@ -1,0 +1,154 @@
+import { Router, type NextFunction, type Request, type Response } from "express";
+import mongoose from "mongoose";
+import { z } from "zod";
+import { requireAuth } from "../../middleware/requireAuth.js";
+import { User, isStudentRole } from "../users/User.js";
+import { INTERNSHIP_MAJORS, InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
+import { createPosting, InternshipError } from "./internship.service.js";
+
+// Req 129: Coordinators create internal internship postings; each posting is
+// linked to every eligible student, who sees it straight away.
+export const internshipRouter = Router();
+internshipRouter.use(requireAuth);
+
+const date = z.coerce.date({ error: "A valid date is required" });
+const postingInput = z.object({
+    title: z.string().trim().min(1, "Title is required").max(160),
+    description: z.string().trim().min(1, "Description is required").max(4000),
+    supervisorName: z.string().trim().min(1, "Supervisor name is required").max(120),
+    durationWeeks: z.number().int().min(1, "Duration must be at least 1 week").max(52),
+    startDate: date,
+    endDate: date,
+    capacity: z.number().int().min(1, "Capacity must be at least 1").max(1000),
+    signUpDeadline: date,
+    eligibleMajors: z.array(z.enum(INTERNSHIP_MAJORS)).min(1, "Choose at least one major"),
+    eligibleSemesters: z
+        .array(z.number().int().min(1).max(10))
+        .min(1, "Choose at least one semester"),
+});
+
+function coordinatorOnly(role: string) {
+    if (role !== "Coordinator")
+        throw new InternshipError(403, "Only coordinators may manage internship postings");
+}
+function postingId(value: unknown) {
+    const id = String(value);
+    if (!mongoose.isValidObjectId(id)) throw new InternshipError(400, "Invalid posting ID");
+    return id;
+}
+
+/** Number of linked students per posting, by status. */
+async function linkCounts(ids: mongoose.Types.ObjectId[]) {
+    const rows = await InternshipStudent.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+        { $match: { posting: { $in: ids } } },
+        { $group: { _id: "$posting", count: { $sum: 1 } } },
+    ]);
+    return new Map(rows.map((r) => [String(r._id), r.count]));
+}
+
+internshipRouter.post("/", async (req, res, next) => {
+    try {
+        coordinatorOnly(req.user!.role);
+        const parsed = postingInput.safeParse(req.body);
+        if (!parsed.success)
+            throw new InternshipError(400, parsed.error.issues.map((i) => i.message).join(". "));
+        const { posting, eligibleCount } = await createPosting(parsed.data, req.user!._id);
+        res.status(201).json({ ...posting.toObject(), eligibleCount });
+    } catch (error) {
+        next(error);
+    }
+});
+
+internshipRouter.get("/", async (req, res, next) => {
+    try {
+        coordinatorOnly(req.user!.role);
+        const postings = await InternshipPosting.find().sort({ createdAt: -1 }).lean();
+        const counts = await linkCounts(postings.map((p) => p._id));
+        res.json(postings.map((p) => ({ ...p, eligibleCount: counts.get(String(p._id)) ?? 0 })));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// The signed-in student's postings: the ones linked to them.
+internshipRouter.get("/mine", async (req, res, next) => {
+    try {
+        if (!isStudentRole(req.user!.role))
+            throw new InternshipError(403, "Only students have internship postings");
+        res.json(await linkedPostings(req.user!._id));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// A student's postings, for the student details page.
+internshipRouter.get("/students/:studentId", async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        const student = await User.findOne({
+            "student.studentId": String(req.params.studentId),
+        }).select("student.assignedAdvisorId role");
+        if (!student || !isStudentRole(student.role))
+            throw new InternshipError(404, "Student not found");
+        const allowed =
+            viewer.role === "Coordinator" ||
+            viewer.role === "Administrator" ||
+            String(viewer._id) === String(student._id) ||
+            (viewer.role === "Advisor" &&
+                String(student.student?.assignedAdvisorId) === String(viewer._id));
+        if (!allowed) throw new InternshipError(403, "Forbidden");
+        res.json(await linkedPostings(student._id));
+    } catch (error) {
+        next(error);
+    }
+});
+
+internshipRouter.get("/:id", async (req, res, next) => {
+    try {
+        const id = postingId(req.params.id);
+        const viewer = req.user!;
+        if (viewer.role !== "Coordinator") {
+            const link = await InternshipStudent.findOne({ posting: id, student: viewer._id });
+            if (!link) throw new InternshipError(404, "Internship posting not found");
+        }
+        const posting = await InternshipPosting.findById(id).lean();
+        if (!posting) throw new InternshipError(404, "Internship posting not found");
+        const counts = await linkCounts([posting._id]);
+        res.json({ ...posting, eligibleCount: counts.get(String(posting._id)) ?? 0 });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// The students a posting is linked to.
+internshipRouter.get("/:id/students", async (req, res, next) => {
+    try {
+        coordinatorOnly(req.user!.role);
+        const id = postingId(req.params.id);
+        if (!(await InternshipPosting.exists({ _id: id })))
+            throw new InternshipError(404, "Internship posting not found");
+        const links = await InternshipStudent.find({ posting: id })
+            .populate("student", "fullName email student.studentId student.major student.currentSemester")
+            .sort({ createdAt: 1 })
+            .lean();
+        res.json(links);
+    } catch (error) {
+        next(error);
+    }
+});
+
+async function linkedPostings(studentId: mongoose.Types.ObjectId) {
+    const links = await InternshipStudent.find({ student: studentId })
+        .populate({ path: "posting", match: { isActive: true } })
+        .sort({ createdAt: -1 })
+        .lean();
+    return links
+        .filter((l) => l.posting)
+        .map((l) => ({ status: l.status, linkedAt: l.createdAt, posting: l.posting }));
+}
+
+internshipRouter.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
+    if (error instanceof InternshipError)
+        return void res.status(error.status).json({ error: error.message });
+    next(error);
+});

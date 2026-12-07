@@ -28,6 +28,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconBriefcase,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -55,6 +56,8 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
+    // Req 129: internship postings open to the student's major and semester
+    { label: "Internships", to: "/my-internships", icon: IconBriefcase },
 ];
 
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -67,6 +70,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
+    // Req 129: internship postings open to the student's major and semester
+    { label: "Internships", to: "/my-internships", icon: IconBriefcase },
 ];
 
 // Grouped like the Coordinator's menu: Home first, then each area of work. Every item
@@ -142,6 +147,8 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
             { label: "Advisors", to: "/advisors", icon: IconUsers },
             { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
             { label: "Student directory", to: "/students", icon: IconList },
+            // Req 129: internal internship postings
+            { label: "Internship postings", to: "/internships", icon: IconBriefcase },
         ],
     },
     {

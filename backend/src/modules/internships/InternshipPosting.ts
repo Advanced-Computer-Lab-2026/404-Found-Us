@@ -1,0 +1,54 @@
+import mongoose, { Schema } from "mongoose";
+
+export const INTERNSHIP_MAJORS = ["CS", "DMET"] as const;
+export type InternshipMajor = (typeof INTERNSHIP_MAJORS)[number];
+
+// Req 129: an internal internship posting made by a Coordinator.
+const postingSchema = new Schema(
+    {
+        title: { type: String, required: true, trim: true, maxlength: 160 },
+        description: { type: String, required: true, trim: true, maxlength: 4000 },
+        supervisorName: { type: String, required: true, trim: true, maxlength: 120 },
+        durationWeeks: { type: Number, required: true, min: 1, validate: Number.isInteger },
+        startDate: { type: Date, required: true },
+        endDate: { type: Date, required: true },
+        capacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
+        signUpDeadline: { type: Date, required: true },
+        eligibleMajors: {
+            type: [{ type: String, enum: INTERNSHIP_MAJORS }],
+            required: true,
+            validate: (v: string[]) => v.length > 0,
+        },
+        eligibleSemesters: {
+            type: [{ type: Number, min: 1, max: 10, validate: Number.isInteger }],
+            required: true,
+            validate: (v: number[]) => v.length > 0,
+        },
+        createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        isActive: { type: Boolean, default: true },
+    },
+    { timestamps: true },
+);
+postingSchema.index({ createdAt: -1 });
+export const InternshipPosting = mongoose.model("InternshipPosting", postingSchema);
+
+// The posting's link to each student it applies to. Created for every eligible
+// student when the posting is made; later requirements (sign-up, withdrawal)
+// move `status` on from "Eligible".
+export const INTERNSHIP_STUDENT_STATUSES = ["Eligible"] as const;
+const internshipStudentSchema = new Schema(
+    {
+        posting: { type: Schema.Types.ObjectId, ref: "InternshipPosting", required: true },
+        student: { type: Schema.Types.ObjectId, ref: "User", required: true },
+        status: {
+            type: String,
+            enum: INTERNSHIP_STUDENT_STATUSES,
+            default: "Eligible",
+            required: true,
+        },
+    },
+    { timestamps: true },
+);
+internshipStudentSchema.index({ posting: 1, student: 1 }, { unique: true });
+internshipStudentSchema.index({ student: 1, status: 1 });
+export const InternshipStudent = mongoose.model("InternshipStudent", internshipStudentSchema);
