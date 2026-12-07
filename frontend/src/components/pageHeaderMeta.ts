@@ -6,6 +6,7 @@ import {
     IconCalendarEvent,
     IconCertificate,
     IconClipboardCheck,
+    IconGift,
     IconLayoutDashboard,
     IconSchool,
     IconSettings,
@@ -306,6 +307,13 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
             "Advising record",
             "Review this student's advising history",
             IconBook2,
+        );
+    if (path === "/rewards-admin" || path.startsWith("/rewards-admin/"))
+        return page(
+            "Administration",
+            "Sponsor rewards",
+            "Sponsors, tasks and vouchers students earn points with",
+            IconGift,
         );
     if (path === "/pending-work")
         return page(

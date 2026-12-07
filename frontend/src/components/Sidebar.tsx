@@ -28,6 +28,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconGift,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -99,6 +100,8 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
         ],
     },
+    // Extra feature: Sponsor Rewards (tasks, sponsors; vouchers and review to come)
+    { label: "Sponsor rewards", to: "/rewards-admin", icon: IconGift },
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
