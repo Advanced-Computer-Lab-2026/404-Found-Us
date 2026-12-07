@@ -104,7 +104,7 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
         ],
     },
-    // Extra feature: Sponsor Rewards (tasks, sponsors; vouchers and review to come)
+    // Extra feature: Sponsor Rewards (review queue, tasks, vouchers, sponsors)
     { label: "Sponsor rewards", to: "/rewards-admin", icon: IconGift },
 ];
 

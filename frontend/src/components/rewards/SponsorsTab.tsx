@@ -1,23 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import {
+    ActionIcon,
     Alert,
     Avatar,
     Button,
     Group,
     Modal,
+    Select,
     Stack,
     Switch,
     Text,
     TextInput,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
 import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
 import { createSponsor, listSponsors, updateSponsor, type Sponsor } from "../../api/rewards.ts";
 import { DataTable } from "../ui/DataTable.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
-import { showError, showSuccess } from "../../utils/feedback.ts";
+import { showError, showInfo, showSuccess } from "../../utils/feedback.ts";
+import "./rewards.css";
 
 function isHttpUrl(value: string): boolean {
     try {
@@ -45,7 +50,6 @@ function SponsorFormModal({
     const [name, setName] = useState(sponsor?.name ?? "");
     const [logoUrl, setLogoUrl] = useState(sponsor?.logoUrl ?? "");
     const [description, setDescription] = useState(sponsor?.description ?? "");
-    const [isActive, setIsActive] = useState(sponsor?.isActive ?? true);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -62,7 +66,6 @@ function SponsorFormModal({
         const input = {
             name: name.trim(),
             description: description.trim(),
-            isActive,
             ...(trimmedLogo ? { logoUrl: trimmedLogo } : {}),
         };
         try {
@@ -108,12 +111,6 @@ function SponsorFormModal({
                     value={description}
                     onChange={(event) => setDescription(event.currentTarget.value)}
                 />
-                <Switch
-                    label="Active"
-                    description="Inactive sponsors' tasks and vouchers are hidden from students."
-                    checked={isActive}
-                    onChange={(event) => setIsActive(event.currentTarget.checked)}
-                />
                 {error && (
                     <Alert color="red" icon={<IconAlertCircle size={18} />}>
                         {error}
@@ -132,8 +129,15 @@ function SponsorFormModal({
     );
 }
 
+const SPONSOR_STATES = [
+    { value: "active", label: "Active" },
+    { value: "inactive", label: "Inactive" },
+];
+
 export function SponsorsTab() {
     const [sponsors, setSponsors] = useState<Sponsor[] | null>(null);
+    const [search, setSearch] = useState("");
+    const [statusFilter, setStatusFilter] = useState<string | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [editing, setEditing] = useState<Sponsor | null>(null);
     const [formOpen, setFormOpen] = useState(false);
@@ -157,6 +161,19 @@ export function SponsorsTab() {
             cancelled = true;
         };
     }, [reload]);
+
+    // Every sponsor is loaded at once, so search and the filter run here.
+    const visible = useMemo(() => {
+        if (!sponsors) return null;
+        const needle = search.trim().toLowerCase();
+        return sponsors.filter((sponsor) => {
+            if (statusFilter && (sponsor.isActive ? "active" : "inactive") !== statusFilter) {
+                return false;
+            }
+            return !needle || sponsor.name.toLowerCase().includes(needle);
+        });
+    }, [sponsors, search, statusFilter]);
+    const filtered = search.trim() !== "" || statusFilter !== null;
 
     function retry() {
         setError(null);
@@ -193,81 +210,118 @@ export function SponsorsTab() {
     }
 
     return (
-        <Panel
-            actions={
-                <Button
-                    size="xs"
-                    leftSection={<IconPlus size={16} />}
-                    onClick={() => openForm(null)}
+        <Panel>
+            <Stack gap="md">
+                <FilterBar
+                    search={search}
+                    onSearch={setSearch}
+                    searchPlaceholder="Search by sponsor"
+                    active={filtered}
+                    onClear={() => {
+                        setSearch("");
+                        setStatusFilter(null);
+                    }}
+                    actions={
+                        <Tooltip label="Add sponsor">
+                            <ActionIcon
+                                variant="filled"
+                                size="input-sm"
+                                aria-label="Add sponsor"
+                                onClick={() => openForm(null)}
+                            >
+                                <IconPlus size={18} />
+                            </ActionIcon>
+                        </Tooltip>
+                    }
                 >
-                    Add sponsor
-                </Button>
-            }
-        >
-            <DataTable<Sponsor>
-                rows={sponsors}
-                rowKey={(sponsor) => sponsor.id}
-                error={error}
-                onRetry={retry}
-                noun="sponsor"
-                pageSize={10}
-                minWidth={600}
-                onRowClick={(sponsor) => openForm(sponsor)}
-                rowLabel={(sponsor) => `Edit ${sponsor.name}`}
-                defaultSort={{ key: "name", direction: "asc" }}
-                empty={{
-                    title: "No sponsors yet",
-                    text: "Add a sponsor before creating its tasks and vouchers.",
-                }}
-                columns={[
-                    {
-                        key: "name",
-                        header: "Sponsor",
-                        align: "left",
-                        sort: (sponsor) => sponsor.name,
-                        render: (sponsor) => (
-                            <Group gap="sm" wrap="nowrap">
-                                <Avatar src={sponsor.logoUrl} radius="md" size={36}>
-                                    {sponsor.name.slice(0, 2).toUpperCase()}
-                                </Avatar>
-                                <div style={{ minWidth: 0 }}>
-                                    <Text fz="sm" fw={600}>
-                                        {sponsor.name}
-                                    </Text>
-                                    {sponsor.description && (
-                                        <Text fz="xs" c="dimmed" lineClamp={1}>
-                                            {sponsor.description}
-                                        </Text>
-                                    )}
-                                </div>
-                            </Group>
-                        ),
-                    },
-                    {
-                        key: "status",
-                        header: "Status",
-                        width: 120,
-                        sort: (sponsor) => (sponsor.isActive ? 0 : 1),
-                        render: (sponsor) => (
-                            <StatusBadge status={sponsor.isActive ? "active" : "inactive"} />
-                        ),
-                    },
-                    {
-                        key: "active",
-                        header: "Active",
-                        width: 90,
-                        render: (sponsor) => (
-                            <Switch
-                                aria-label={`${sponsor.isActive ? "Deactivate" : "Activate"} ${sponsor.name}`}
-                                checked={sponsor.isActive}
-                                disabled={toggling === sponsor.id}
-                                onClick={(event) => event.stopPropagation()}
-                                onChange={() => void toggleActive(sponsor)}
-                            />
-                        ),
-                    },
-                ]}
-            />
+                    <Select
+                        label="Status"
+                        placeholder="All statuses"
+                        clearable
+                        value={statusFilter}
+                        data={SPONSOR_STATES}
+                        onChange={setStatusFilter}
+                    />
+                </FilterBar>
+                <div className="reward-table">
+                    <DataTable<Sponsor>
+                        rows={visible}
+                        rowKey={(sponsor) => sponsor.id}
+                        error={error}
+                        onRetry={retry}
+                        noun="sponsor"
+                        pageSize={10}
+                        minWidth={600}
+                        // Only an active sponsor can be edited; turn it on with its switch first.
+                        onRowClick={(sponsor) =>
+                            sponsor.isActive
+                                ? openForm(sponsor)
+                                : showInfo("This sponsor is off", "Turn it on to edit it.")
+                        }
+                        rowLabel={(sponsor) =>
+                            sponsor.isActive ? `Edit ${sponsor.name}` : `${sponsor.name} is off`
+                        }
+                        defaultSort={{ key: "name", direction: "asc" }}
+                        empty={
+                            filtered
+                                ? { title: "No sponsors match", text: "Try other filters." }
+                                : {
+                                      title: "No sponsors yet",
+                                      text: "Add a sponsor before creating its tasks and vouchers.",
+                                  }
+                        }
+                        columns={[
+                            {
+                                key: "name",
+                                header: "Sponsor",
+                                align: "left",
+                                width: "60%",
+                                sort: (sponsor) => sponsor.name,
+                                render: (sponsor) => (
+                                    <Group gap="sm" wrap="nowrap">
+                                        <Avatar src={sponsor.logoUrl} radius="md" size={36}>
+                                            {sponsor.name.slice(0, 2).toUpperCase()}
+                                        </Avatar>
+                                        <div style={{ minWidth: 0 }}>
+                                            <Text fz="sm" fw={600}>
+                                                {sponsor.name}
+                                            </Text>
+                                        </div>
+                                    </Group>
+                                ),
+                            },
+                            {
+                                key: "status",
+                                header: "Status",
+                                width: "20%",
+                                sort: (sponsor) => (sponsor.isActive ? 0 : 1),
+                                render: (sponsor) => (
+                                    <StatusBadge
+                                        status={sponsor.isActive ? "active" : "inactive"}
+                                    />
+                                ),
+                            },
+                            {
+                                key: "active",
+                                header: "Active",
+                                width: "20%",
+                                render: (sponsor) => (
+                                    // A Switch is a block, so a Group centres it like the other cells.
+                                    <Group justify="center">
+                                        <Switch
+                                            aria-label={`${sponsor.isActive ? "Deactivate" : "Activate"} ${sponsor.name}`}
+                                            checked={sponsor.isActive}
+                                            disabled={toggling === sponsor.id}
+                                            onClick={(event) => event.stopPropagation()}
+                                            onChange={() => void toggleActive(sponsor)}
+                                        />
+                                    </Group>
+                                ),
+                            },
+                        ]}
+                    />
+                </div>
+            </Stack>
 
             <SponsorFormModal
                 key={formKey}

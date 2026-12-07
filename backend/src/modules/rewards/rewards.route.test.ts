@@ -231,10 +231,10 @@ describe("Sponsor Rewards", () => {
                 .send({ logText: "   " });
             expect(empty.status).toBe(400);
 
-            const linkOnly = await advising
+            const nothing = await advising
                 .post(`/api/rewards/tasks/${aiLogId}/submissions`)
-                .send({ logUrl: "https://claude.ai/share/abc" });
-            expect(linkOnly.status).toBe(400);
+                .send({ logUrl: "" });
+            expect(nothing.status).toBe(400);
 
             const res = await advising.post(`/api/rewards/tasks/${aiLogId}/submissions`).send({
                 logText: "Prompt: write a test\nAnswer: ...",
@@ -253,6 +253,21 @@ describe("Sponsor Rewards", () => {
             expect(entry.student).toEqual({ fullName: "Rewards Advising", studentId: "64-20001" });
             expect(entry.logText).toContain("write a test");
             expect(entry.logUrl).toBe("https://claude.ai/share/abc");
+        });
+
+        it("filters the queue by status, type and a search on student or task", async () => {
+            const ids = async (query: string) =>
+                (await admin.get(`/api/rewards/admin/submissions?${query}`)).body.submissions.map(
+                    (s: { id: string }) => s.id,
+                );
+            expect(await ids("status=all")).toContain(submissionId);
+            expect(await ids("status=all&type=ai_log")).toContain(submissionId);
+            expect(await ids("status=all&type=survey")).not.toContain(submissionId);
+            expect(await ids("status=all&search=rewards%20adv")).toContain(submissionId);
+            expect(await ids("status=all&search=64-20001")).toContain(submissionId);
+            expect(await ids("status=all&search=nobody%20by%20this%20name")).toEqual([]);
+            // Regex characters in a search are matched literally, not as a pattern.
+            expect(await ids("status=all&search=.*")).toEqual([]);
         });
 
         it("accepts only http(s) links, treats an empty link as none, and keeps links off surveys", async () => {
@@ -347,6 +362,31 @@ describe("Sponsor Rewards", () => {
                 .send({ decision: "reject" });
             expect(rejected.status).toBe(200);
             expect((await normal.get("/api/rewards/points")).body.balance).toBe(50);
+        });
+
+        it("accepts a link on its own, without a file", async () => {
+            const task = await admin.post("/api/rewards/admin/tasks").send({
+                sponsor: sponsorId,
+                type: "ai_log",
+                title: "Link-only log",
+                points: 10,
+            });
+            expect(task.status).toBe(201);
+
+            const res = await normal
+                .post(`/api/rewards/tasks/${task.body.task.id}/submissions`)
+                .send({ logUrl: "https://claude.ai/share/link-only" });
+            expect(res.status).toBe(201);
+            expect(res.body.submission.status).toBe("pending");
+
+            const queue = await admin.get("/api/rewards/admin/submissions");
+            const entry = queue.body.submissions.find(
+                (s: { id: string }) => s.id === res.body.submission.id,
+            );
+            expect(entry).toMatchObject({
+                logText: null,
+                logUrl: "https://claude.ai/share/link-only",
+            });
         });
 
         it("does not let an approved log be sent again", async () => {

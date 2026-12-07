@@ -157,11 +157,15 @@ export async function submitTask(
 
     try {
         if (task.type === "ai_log") {
-            // The text is required so the reviewer always has a saved copy,
-            // even if the optional share link is later deleted or made private.
-            const logText = input.logText?.trim() ?? "";
-            if (!logText) {
-                throw new RewardsError(400, "Paste your AI log or load it from a .txt file");
+            // A .txt file (read in the browser and sent as text), a share link,
+            // or both. The text is kept so the reviewer has a copy even if the
+            // link is later deleted or made private.
+            const logText = input.logText?.trim() || undefined;
+            if (!logText && !input.logUrl) {
+                throw new RewardsError(
+                    400,
+                    "Attach your AI log as a .txt file or add a link to it",
+                );
             }
             if (input.answers?.length) {
                 throw new RewardsError(400, "An AI log task does not take survey answers");
@@ -178,7 +182,7 @@ export async function submitTask(
             return await TaskSubmission.create({
                 task: task._id,
                 student,
-                logText,
+                ...(logText ? { logText } : {}),
                 ...(input.logUrl ? { logUrl: input.logUrl } : {}),
                 status: "pending",
             });
@@ -231,7 +235,7 @@ export async function submitTask(
  */
 async function resubmitRejectedLog(
     submissionId: Types.ObjectId,
-    logText: string,
+    logText: string | undefined,
     logUrl: string | undefined,
 ) {
     // The status condition makes a second, concurrent resend fail here.
@@ -241,12 +245,18 @@ async function resubmitRejectedLog(
             $set: {
                 status: "pending",
                 pointsAwarded: 0,
-                logText,
                 submittedAt: new Date(),
+                ...(logText ? { logText } : {}),
                 ...(logUrl ? { logUrl } : {}),
             },
             $inc: { attempt: 1 },
-            $unset: { reviewedBy: 1, reviewNote: 1, ...(logUrl ? {} : { logUrl: 1 }) },
+            // The new attempt replaces the old one: whatever it leaves out is cleared.
+            $unset: {
+                reviewedBy: 1,
+                reviewNote: 1,
+                ...(logText ? {} : { logText: 1 }),
+                ...(logUrl ? {} : { logUrl: 1 }),
+            },
         },
         { returnDocument: "after", runValidators: true },
     );

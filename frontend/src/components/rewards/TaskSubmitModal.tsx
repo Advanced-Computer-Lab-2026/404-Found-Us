@@ -4,6 +4,7 @@ import {
     Avatar,
     Badge,
     Button,
+    ActionIcon,
     FileButton,
     Group,
     Modal,
@@ -13,8 +14,10 @@ import {
     Text,
     TextInput,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
-import { IconAlertCircle, IconFileText } from "@tabler/icons-react";
+import { IconAlertCircle, IconFileText, IconLink, IconUpload, IconX } from "@tabler/icons-react";
+import "./rewards.css";
 import {
     RATING_MAX,
     submitRewardTask,
@@ -52,9 +55,10 @@ export function TaskSubmitModal({
     onSubmitted: (taskId: string, submission: MySubmission, balance: number) => void;
 }) {
     const [answers, setAnswers] = useState<Record<string, string | number>>({});
-    const [logText, setLogText] = useState("");
+    // The .txt file is read in the browser; its text is what gets sent.
+    const [logFile, setLogFile] = useState<{ name: string; text: string } | null>(null);
+    const [fileError, setFileError] = useState<string | null>(null);
     const [logUrl, setLogUrl] = useState("");
-    const [fileNote, setFileNote] = useState<string | null>(null);
     const [submitting, setSubmitting] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -73,22 +77,25 @@ export function TaskSubmitModal({
         ? unanswered > 0
             ? `${unanswered} question${unanswered === 1 ? "" : "s"} left to answer`
             : null
-        : !logText.trim()
-          ? "Paste your AI log or load a .txt file"
+        : !logFile && !trimmedUrl
+          ? "Attach a .txt file or add a link"
           : urlError;
 
     async function loadFile(file: File | null) {
         if (!file) return;
-        setFileNote(null);
+        setFileError(null);
         const text = await file.text();
+        if (!text.trim()) {
+            setFileError(`${file.name} is empty.`);
+            return;
+        }
         if (text.length > MAX_LOG_CHARS) {
-            setFileNote(
+            setFileError(
                 `${file.name} is too long (${text.length.toLocaleString()} characters; the limit is ${MAX_LOG_CHARS.toLocaleString()}).`,
             );
             return;
         }
-        setLogText(text);
-        setFileNote(`Loaded ${file.name}. You can still edit it below.`);
+        setLogFile({ name: file.name, text });
     }
 
     async function submit() {
@@ -103,7 +110,10 @@ export function TaskSubmitModal({
                           value: answers[question.id]!,
                       })),
                   }
-                : { logText, ...(trimmedUrl ? { logUrl: trimmedUrl } : {}) };
+                : {
+                      ...(logFile ? { logText: logFile.text } : {}),
+                      ...(trimmedUrl ? { logUrl: trimmedUrl } : {}),
+                  };
             const { submission, balance } = await submitRewardTask(task.id, body);
             showSuccess(
                 isSurvey
@@ -226,10 +236,40 @@ export function TaskSubmitModal({
                     </Stack>
                 ) : (
                     <Stack gap="sm">
-                        <Group justify="space-between" align="flex-end">
+                        <div>
                             <Text fz="sm" fw={500}>
                                 Your AI log
                             </Text>
+                            <Text fz="xs" c="dimmed">
+                                Attach it as a .txt file, add a link to the conversation, or both.
+                            </Text>
+                        </div>
+                        {logFile ? (
+                            <div className="reward-attachment">
+                                <span className="reward-attachment-icon" aria-hidden="true">
+                                    <IconFileText size={20} stroke={1.6} />
+                                </span>
+                                <div className="reward-attachment-text">
+                                    <Text fz="sm" fw={600} truncate>
+                                        {logFile.name}
+                                    </Text>
+                                    <Text fz="xs" c="dimmed">
+                                        Text file · {logFile.text.length.toLocaleString()}{" "}
+                                        characters
+                                    </Text>
+                                </div>
+                                <Tooltip label="Remove file">
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        aria-label="Remove file"
+                                        onClick={() => setLogFile(null)}
+                                    >
+                                        <IconX size={16} />
+                                    </ActionIcon>
+                                </Tooltip>
+                            </div>
+                        ) : (
                             <FileButton
                                 onChange={(file) => void loadFile(file)}
                                 accept=".txt,text/plain"
@@ -237,41 +277,24 @@ export function TaskSubmitModal({
                                 {(props) => (
                                     <Button
                                         {...props}
-                                        size="xs"
-                                        variant="light"
-                                        leftSection={<IconFileText size={14} />}
+                                        variant="default"
+                                        leftSection={<IconUpload size={16} />}
+                                        style={{ alignSelf: "flex-start" }}
                                     >
-                                        Load .txt file
+                                        Choose .txt file
                                     </Button>
                                 )}
                             </FileButton>
-                        </Group>
-                        <Textarea
-                            aria-label="Your AI log"
-                            placeholder="Paste the conversation here"
-                            autosize
-                            minRows={8}
-                            maxRows={16}
-                            maxLength={MAX_LOG_CHARS}
-                            value={logText}
-                            onChange={(event) => setLogText(event.currentTarget.value)}
-                            styles={{
-                                input: {
-                                    fontFamily: "var(--mantine-font-family-monospace)",
-                                    fontSize: 12,
-                                },
-                            }}
-                            description={`${logText.length.toLocaleString()} / ${MAX_LOG_CHARS.toLocaleString()} characters`}
-                        />
-                        {fileNote && (
-                            <Text fz="xs" c="dimmed">
-                                {fileNote}
+                        )}
+                        {fileError && (
+                            <Text fz="xs" c="red.7">
+                                {fileError}
                             </Text>
                         )}
                         <TextInput
-                            label="Share link (optional)"
-                            description="A link to the conversation, if your AI tool can share one."
+                            label="Link to the conversation"
                             placeholder="https://…"
+                            leftSection={<IconLink size={16} />}
                             value={logUrl}
                             onChange={(event) => setLogUrl(event.currentTarget.value)}
                             error={urlError}

@@ -290,13 +290,19 @@ export async function addVoucherCodes(id: string, codes: string[]): Promise<Vouc
 }
 
 export function getSubmissions(
-    status: SubmissionStatus = "pending",
+    status: SubmissionStatus | "all" = "pending",
     page = 1,
     pageSize = 10,
+    filters: { type?: EarnTaskType; search?: string } = {},
 ): Promise<{ submissions: ReviewSubmission[]; pagination: Pagination }> {
-    return apiRequest(
-        `/rewards/admin/submissions?status=${status}&page=${page}&pageSize=${pageSize}`,
-    );
+    const params = new URLSearchParams({
+        status,
+        page: String(page),
+        pageSize: String(pageSize),
+    });
+    if (filters.type) params.set("type", filters.type);
+    if (filters.search?.trim()) params.set("search", filters.search.trim());
+    return apiRequest(`/rewards/admin/submissions?${params.toString()}`);
 }
 
 export async function reviewSubmission(

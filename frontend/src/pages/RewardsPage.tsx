@@ -3,6 +3,8 @@ import { Stack, Tabs } from "@mantine/core";
 import { useLocation, useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { EarnTasksTab } from "../components/rewards/EarnTasksTab.tsx";
+import { HistoryTab } from "../components/rewards/HistoryTab.tsx";
+import { VouchersTab } from "../components/rewards/VouchersTab.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { StatStrip } from "../components/ui/index.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -17,8 +19,12 @@ import { errorMessage } from "../utils/errors.ts";
 
 // Sponsor Rewards (extra feature), student side. GUC's partner sponsors offer
 // tasks; students earn points and spend them on vouchers. One URL per tab like
-// ScheduleSwapHubPage. Vouchers and History tabs come next.
-const TABS = [{ value: "earn", path: "/rewards", label: "Earn points" }] as const;
+// ScheduleSwapHubPage.
+const TABS = [
+    { value: "earn", path: "/rewards", label: "Earn points" },
+    { value: "vouchers", path: "/rewards/vouchers", label: "Vouchers" },
+    { value: "history", path: "/rewards/history", label: "History" },
+] as const;
 
 const STUDENT_ROLES = ["Advising Student", "Normal Student"];
 
@@ -110,6 +116,12 @@ export function RewardsPage() {
                         onRetry={retry}
                         onSubmitted={handleSubmitted}
                     />
+                </Tabs.Panel>
+                <Tabs.Panel value="vouchers">
+                    <VouchersTab balance={balance} onBalance={setBalance} />
+                </Tabs.Panel>
+                <Tabs.Panel value="history">
+                    <HistoryTab />
                 </Tabs.Panel>
             </Tabs>
         </Stack>

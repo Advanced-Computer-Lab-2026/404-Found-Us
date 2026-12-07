@@ -54,6 +54,8 @@ export function parentPage(
         };
     }
     if (/^\/students\/[^/]+$/.test(pathname)) return list;
+    const rewardsNew = /^\/rewards-admin\/(tasks|vouchers)\/new$/.exec(pathname);
+    if (rewardsNew) return { path: `/rewards-admin/${rewardsNew[1]}`, name: "Sponsor rewards" };
     if (pathname === "/schedule" && params.has("student")) {
         return role === "Administrator"
             ? { path: "/students", name: "Student directory" }

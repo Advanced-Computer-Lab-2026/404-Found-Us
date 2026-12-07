@@ -5,6 +5,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { ReviewTab } from "../components/rewards/ReviewTab.tsx";
 import { SponsorsTab } from "../components/rewards/SponsorsTab.tsx";
 import { TasksTab } from "../components/rewards/TasksTab.tsx";
+import { VouchersAdminTab } from "../components/rewards/VouchersAdminTab.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getSubmissions } from "../api/rewards.ts";
@@ -12,10 +13,10 @@ import { getSubmissions } from "../api/rewards.ts";
 // Sponsor Rewards (extra feature), administrator side. One sidebar entry, one
 // URL per tab like ScheduleSwapHubPage, so each tab can be linked and Back works.
 // The review queue comes first: it is the work that waits on the administrator.
-// Vouchers tab comes next.
 const TABS = [
     { value: "review", path: "/rewards-admin", label: "Review queue" },
     { value: "tasks", path: "/rewards-admin/tasks", label: "Tasks" },
+    { value: "vouchers", path: "/rewards-admin/vouchers", label: "Vouchers" },
     { value: "sponsors", path: "/rewards-admin/sponsors", label: "Sponsors" },
 ] as const;
 
@@ -66,7 +67,7 @@ export function RewardsAdminPage() {
                             value={tab.value}
                             rightSection={
                                 tab.value === "review" && pendingCount ? (
-                                    <Badge size="sm" variant="filled" color="orange" circle>
+                                    <Badge size="sm" variant="light" color="orange" circle>
                                         {pendingCount}
                                     </Badge>
                                 ) : undefined
@@ -81,6 +82,9 @@ export function RewardsAdminPage() {
                 </Tabs.Panel>
                 <Tabs.Panel value="tasks">
                     <TasksTab />
+                </Tabs.Panel>
+                <Tabs.Panel value="vouchers">
+                    <VouchersAdminTab />
                 </Tabs.Panel>
                 <Tabs.Panel value="sponsors">
                     <SponsorsTab />

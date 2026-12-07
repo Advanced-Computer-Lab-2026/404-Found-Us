@@ -1,0 +1,252 @@
+/*
+ * Sponsor Rewards record details. Same layout as the financial record details
+ * (pages/financialRecords.css): a grey header, then tiles and labelled parts
+ * inside a centred card. Attachment rows are shared with the student's modal.
+ */
+.reward-hero {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 18px 20px;
+    background: var(--mantine-color-gray-0);
+    border-radius: var(--mantine-radius-lg) var(--mantine-radius-lg) 0 0;
+}
+.reward-hero-text {
+    flex: 1;
+    min-width: 0;
+}
+.reward-hero-title {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: -0.2px;
+}
+
+/* Points, date and attempt as tiles side by side. */
+.reward-tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+    gap: 8px;
+    margin: 0;
+}
+.reward-tiles > div {
+    padding: 4px 0;
+    min-width: 0;
+}
+.reward-tiles dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+.reward-tiles dd {
+    margin: 2px 0 0;
+    font-size: var(--mantine-font-size-md);
+    font-weight: 700;
+}
+
+/* An attached file or link: a bordered row with an icon, its name and Open. */
+.reward-attachment {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 12px;
+    border: 1px solid var(--mantine-color-gray-3);
+    border-radius: var(--mantine-radius-md);
+}
+.reward-attachment-icon {
+    width: 36px;
+    height: 36px;
+    flex-shrink: 0;
+    display: grid;
+    place-items: center;
+    border-radius: 10px;
+    background: var(--mantine-color-brand-0);
+    color: var(--mantine-color-brand-7);
+}
+.reward-attachment-text {
+    flex: 1;
+    min-width: 0;
+}
+
+/* Survey answers: the question small and muted, the answer under it. */
+.reward-answers {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    margin: 0;
+}
+.reward-answers dt {
+    font-size: var(--mantine-font-size-xs);
+    color: var(--mantine-color-dimmed);
+}
+.reward-answers dd {
+    margin: 2px 0 0;
+    font-size: var(--mantine-font-size-sm);
+    font-weight: 600;
+    white-space: pre-wrap;
+}
+
+/*
+ * DateTimeField: a date and a time side by side in one box, drawn like a
+ * Mantine input. The time is typed, so its clock popup button is hidden.
+ */
+.reward-datetime {
+    display: flex;
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 12px;
+    height: var(--input-height-sm, 2.25rem);
+    padding: 0 12px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: var(--mantine-radius-default);
+    background: var(--mantine-color-body);
+    font-size: var(--mantine-font-size-sm);
+}
+.reward-datetime:focus-within {
+    border-color: var(--mantine-color-brand-6);
+}
+.reward-datetime[data-error] {
+    border-color: var(--mantine-color-error);
+}
+.reward-datetime input {
+    border: 0;
+    outline: 0;
+    padding: 0;
+    background: transparent;
+    font: inherit;
+    color: var(--mantine-color-text);
+    min-width: 0;
+}
+/*
+ * Only as wide as the date and its calendar button, so the button sits right
+ * after the date and the time right after that; the box stays full width.
+ */
+.reward-datetime input[type="date"] {
+    flex: 0 0 auto;
+    width: 9.5em;
+}
+.reward-datetime input[type="time"] {
+    flex: 0 0 auto;
+    width: 6.5em;
+}
+.reward-datetime input[type="time"]::-webkit-calendar-picker-indicator {
+    display: none;
+}
+
+/*
+ * Rewards tables: a sortable title's arrow hangs to the right of the word
+ * instead of counting towards its centring, so the word sits right above the
+ * centred values under it.
+ */
+.reward-table .data-table-sort {
+    position: relative;
+}
+.reward-table .data-table-sort svg {
+    position: absolute;
+    left: 100%;
+    margin-left: 4px;
+}
+
+/* Fixed facts about a task (sponsor, type, points): plain label and value rows. */
+.reward-facts {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 6px 24px;
+    margin: 0;
+    font-size: var(--mantine-font-size-sm);
+}
+.reward-facts > div {
+    display: contents;
+}
+.reward-facts dt {
+    color: var(--mantine-color-dimmed);
+}
+.reward-facts dd {
+    margin: 0;
+    font-weight: 600;
+}
+
+/* New task / New voucher pages: details on the left, questions or codes on the right. */
+.reward-form-columns {
+    display: grid;
+    grid-template-columns: minmax(300px, 2fr) 3fr;
+    gap: 28px;
+}
+/*
+ * The left column sets the height. `contain: size` stops the questions from
+ * adding any height of their own, so they stretch to match the left column and
+ * scroll inside it, under a fixed "Questions" header.
+ */
+.reward-form-side {
+    padding-left: 28px;
+    border-left: 1px solid var(--mantine-color-gray-2);
+    min-width: 0;
+    contain: size;
+    display: flex;
+    flex-direction: column;
+}
+.reward-form-side .reward-question-builder {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.reward-form-side .reward-question-rows {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    padding-right: 6px;
+}
+/* Cancel and Create stay on screen while the page scrolls. */
+.reward-form-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+    margin: 0 -20px -16px;
+    padding: 12px 20px 16px;
+    border-top: 1px solid var(--mantine-color-gray-2);
+    background: var(--app-surface);
+    border-radius: 0 0 var(--ui-radius-panel) var(--ui-radius-panel);
+}
+/* One survey question: a numbered row, thin line under it. */
+.reward-question {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+
+/* Edit task: the survey's questions, read-only, numbered, split by thin lines. */
+.reward-question-list {
+    margin: 0;
+    padding: 0 0 0 20px;
+}
+.reward-question-list li {
+    padding: 8px 0;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.reward-question-list li::marker {
+    color: var(--mantine-color-dimmed);
+    font-size: var(--mantine-font-size-sm);
+}
+
+/* Drag a question by its grip; the row being moved fades. */
+.reward-question-grip {
+    cursor: grab;
+}
+.reward-question[data-dragging] {
+    opacity: 0.4;
+}
+
+/* New voucher page: the codes box fills the right column and scrolls inside. */
+.reward-fill-root {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    min-height: 0;
+}
+.reward-fill-wrapper {
+    flex: 1;
+    min-height: 0;
+}
+textarea.reward-fill-input {
+    height: 100%;
+    resize: none;
+}

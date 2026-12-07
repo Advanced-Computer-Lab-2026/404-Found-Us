@@ -4,7 +4,7 @@ import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
 import { pathParam, validate } from "../../middleware/validate.js";
-import { STUDENT_ROLES } from "../users/User.js";
+import { STUDENT_ROLES, User } from "../users/User.js";
 import {
     EARN_TASK_TYPES,
     EarnTask,
@@ -35,8 +35,8 @@ import {
 // Sponsor Rewards (extra feature). Every student earns points from sponsor
 // surveys (approved on submit) and AI logs (reviewed by an Administrator; a
 // rejected log can be sent again),
-// then spends them on sponsor vouchers. An AI log is sent as text (pasted, or
-// a .txt file the browser reads into the text box) plus an optional link.
+// then spends them on sponsor vouchers. An AI log is a .txt file (the browser
+// reads it and sends its text), a share link, or both.
 
 export const rewardsRouter = Router();
 
@@ -158,8 +158,15 @@ const voucherPatch = z.object({
 });
 
 const submissionQuery = pageQuery.extend({
-    status: z.enum(TASK_SUBMISSION_STATUSES).default("pending"),
+    status: z.enum([...TASK_SUBMISSION_STATUSES, "all"]).default("pending"),
+    type: z.enum(EARN_TASK_TYPES).optional(),
+    /** Part of a student's name or ID, or of a task's title. */
+    search: z.string().trim().max(100).optional(),
 });
+
+function escapeRegex(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
 
 const reviewBody = z.object({
     decision: z.enum(["approve", "reject"]),
@@ -498,14 +505,33 @@ rewardsRouter.post(
     }),
 );
 
-/** Submissions by status (default: pending, the review queue), oldest first. */
+/**
+ * Submissions by status (default: pending, the review queue; "all" for every
+ * status), oldest first. Optionally only one task type, or matching a search.
+ */
 rewardsRouter.get(
     "/admin/submissions",
     ...adminOnly,
     validate({ query: submissionQuery }),
     route(async (req, res) => {
-        const { page, pageSize, status } = req.query as unknown as z.infer<typeof submissionQuery>;
-        const filter = { status };
+        const { page, pageSize, status, type, search } = req.query as unknown as z.infer<
+            typeof submissionQuery
+        >;
+        const filter: Record<string, unknown> = {};
+        if (status !== "all") filter.status = status;
+        if (type) {
+            filter.task = { $in: await EarnTask.find({ type }).distinct("_id") };
+        }
+        if (search) {
+            const pattern = new RegExp(escapeRegex(search), "i");
+            const [students, tasks] = await Promise.all([
+                User.find({
+                    $or: [{ fullName: pattern }, { "student.studentId": pattern }],
+                }).distinct("_id"),
+                EarnTask.find({ title: pattern }).distinct("_id"),
+            ]);
+            filter.$or = [{ student: { $in: students } }, { task: { $in: tasks } }];
+        }
         const total = await TaskSubmission.countDocuments(filter);
         const pages = pagination(page, pageSize, total);
         const submissions = await TaskSubmission.find(filter)

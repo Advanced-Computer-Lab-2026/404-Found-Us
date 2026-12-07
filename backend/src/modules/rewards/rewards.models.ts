@@ -144,8 +144,8 @@ export interface ITaskSubmission {
     task: Types.ObjectId;
     student: Types.ObjectId;
     answers: ISurveyAnswer[];
-    // AI log tasks: the log as text (pasted, or a .txt file read in the
-    // browser) is required; a share link to the conversation is optional.
+    // AI log tasks: a .txt file (read in the browser and stored as text), a
+    // share link to the conversation, or both; at least one of them.
     logText?: string;
     logUrl?: string;
     status: TaskSubmissionStatus;

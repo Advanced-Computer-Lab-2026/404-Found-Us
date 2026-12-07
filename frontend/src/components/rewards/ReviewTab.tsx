@@ -1,56 +1,132 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
     ActionIcon,
     Alert,
-    Anchor,
     Badge,
     Button,
-    CopyButton,
-    Drawer,
     Group,
-    Paper,
-    ScrollArea,
-    SegmentedControl,
+    Modal,
+    Select,
     Stack,
     Text,
     Textarea,
     Tooltip,
 } from "@mantine/core";
-import { IconAlertCircle, IconCheck, IconCopy, IconExternalLink } from "@tabler/icons-react";
+import {
+    IconAlertCircle,
+    IconCheck,
+    IconDownload,
+    IconExternalLink,
+    IconFileText,
+    IconLink,
+    IconX,
+} from "@tabler/icons-react";
 import {
     RATING_MAX,
     getSubmissions,
     listRewardTasks,
     reviewSubmission,
     type ReviewSubmission,
+    type EarnTaskType,
     type SubmissionStatus,
     type SurveyQuestion,
 } from "../../api/rewards.ts";
 import { ApiError } from "../../api/client.ts";
+import { useDebouncedValue } from "@mantine/hooks";
 import { DataTable } from "../ui/DataTable.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 import { Panel } from "../ui/index.tsx";
-import { DetailField, DetailGrid } from "../ui/RecordDetails.tsx";
+import { PersonCell } from "../ui/PersonCell.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { showError, showSuccess } from "../../utils/feedback.ts";
-import { formatDateTime, formatRelative } from "../../utils/format.ts";
+import { formatDate, formatDateTime, formatRelative, formatTime } from "../../utils/format.ts";
+import "./rewards.css";
 
 const PAGE_SIZE = 10;
 
 const STATUS_FILTERS: { value: SubmissionStatus; label: string }[] = [
-    { value: "pending", label: "Waiting for review" },
+    { value: "pending", label: "Needs review" },
     { value: "approved", label: "Approved" },
     { value: "rejected", label: "Rejected" },
 ];
 
-/** One submission in full, with Approve / Reject while it is pending. */
-function SubmissionDrawer({
+const TYPE_FILTERS: { value: EarnTaskType; label: string }[] = [
+    { value: "survey", label: "Survey" },
+    { value: "ai_log", label: "AI log" },
+];
+
+/** Small uppercase label over a part of the record, as in the financial record details. */
+function PartLabel({ children, right }: { children: string; right?: ReactNode }) {
+    return (
+        <Group justify="space-between" mb={6} wrap="nowrap">
+            <Text fz="xs" c="dimmed" fw={600} tt="uppercase">
+                {children}
+            </Text>
+            {right}
+        </Group>
+    );
+}
+
+/** "ai-log-64-07784.txt", or without the ID when there is none. */
+function logFileName(submission: ReviewSubmission): string {
+    const id = submission.student?.studentId;
+    return id ? `ai-log-${id}.txt` : "ai-log.txt";
+}
+
+function downloadLog(text: string, fileName: string) {
+    const url = URL.createObjectURL(new Blob([text], { type: "text/plain;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = fileName;
+    link.click();
+    URL.revokeObjectURL(url);
+}
+
+/** A file or link the student attached, shown as a row you open. */
+function Attachment({
+    icon,
+    name,
+    detail,
+    actions,
+}: {
+    icon: ReactNode;
+    name: string;
+    detail: string;
+    actions: ReactNode;
+}) {
+    return (
+        <div className="reward-attachment">
+            <span className="reward-attachment-icon" aria-hidden="true">
+                {icon}
+            </span>
+            <div className="reward-attachment-text">
+                <Text fz="sm" fw={600} truncate>
+                    {name}
+                </Text>
+                <Text fz="xs" c="dimmed" truncate>
+                    {detail}
+                </Text>
+            </div>
+            <Group gap={6} wrap="nowrap">
+                {actions}
+            </Group>
+        </div>
+    );
+}
+
+/**
+ * One submission in full, with Approve / Reject while it is pending. Laid out
+ * like the financial record details: a centred card, a grey header with the
+ * task and status, then the person, the facts as tiles and the attachments.
+ */
+function SubmissionModal({
     submission,
     questions,
     onClose,
     onReviewed,
 }: {
-    submission: ReviewSubmission | null;
+    submission: ReviewSubmission;
     /** Survey questions by id, to show each answer under its question. */
     questions: Map<string, SurveyQuestion>;
     onClose: () => void;
@@ -61,7 +137,6 @@ function SubmissionDrawer({
     const [error, setError] = useState<string | null>(null);
 
     async function decide(decision: "approve" | "reject") {
-        if (!submission) return;
         setDeciding(decision);
         setError(null);
         try {
@@ -88,196 +163,245 @@ function SubmissionDrawer({
         }
     }
 
-    const isLog = submission?.task?.type === "ai_log" || Boolean(submission?.logText);
+    const isLog = submission.task?.type === "ai_log" || Boolean(submission.logText);
 
     return (
-        <Drawer
-            opened={submission !== null}
+        <Modal
+            opened
             onClose={onClose}
-            position="right"
-            size="xl"
-            title={submission?.task?.title ?? "Submission"}
+            withCloseButton={false}
+            padding={0}
+            size={640}
+            radius="lg"
+            centered
+            aria-label="Reward submission"
         >
-            {submission && (
-                <Stack gap="lg">
-                    <DetailGrid>
-                        <DetailField label="Student">
-                            {submission.student?.fullName ?? "Unknown student"}
-                            {submission.student?.studentId && (
-                                <Text span c="dimmed" fz="sm">
-                                    {" "}
-                                    · {submission.student.studentId}
-                                </Text>
-                            )}
-                        </DetailField>
-                        <DetailField label="Submitted">
-                            {formatDateTime(submission.submittedAt)}
-                            {submission.attempt > 1 && (
-                                <Text span c="dimmed" fz="sm">
-                                    {" "}
-                                    · attempt {submission.attempt}, sent again after a rejection
-                                </Text>
-                            )}
-                        </DetailField>
-                        <DetailField label="Points">
-                            {submission.status === "approved"
-                                ? `${submission.pointsAwarded} awarded`
-                                : `${submission.task?.points ?? "—"} if approved`}
-                        </DetailField>
-                        <DetailField label="Status">
-                            <StatusBadge status={submission.status} />
-                        </DetailField>
-                    </DetailGrid>
+            <div className="reward-hero">
+                <div className="reward-hero-text">
+                    <Text fz="xs" c="dimmed">
+                        {isLog ? "AI log" : "Survey"} · Sponsor rewards
+                    </Text>
+                    <Text className="reward-hero-title" lineClamp={2}>
+                        {submission.task?.title ?? "Deleted task"}
+                    </Text>
+                </div>
+                <StatusBadge
+                    status={submission.status}
+                    label={submission.status === "pending" ? "Waiting for review" : undefined}
+                />
+                <ActionIcon variant="subtle" color="gray" aria-label="Close" onClick={onClose}>
+                    <IconX size={18} />
+                </ActionIcon>
+            </div>
 
-                    {isLog ? (
-                        <Stack gap="xs">
-                            <Group justify="space-between">
-                                <Text fz="sm" fw={600}>
-                                    AI log
-                                </Text>
-                                {submission.logText && (
-                                    <CopyButton value={submission.logText}>
-                                        {({ copied, copy }) => (
-                                            <Tooltip label={copied ? "Copied" : "Copy log"}>
-                                                <ActionIcon
-                                                    variant="subtle"
-                                                    aria-label="Copy log"
-                                                    onClick={copy}
-                                                >
-                                                    {copied ? (
-                                                        <IconCheck size={16} />
-                                                    ) : (
-                                                        <IconCopy size={16} />
-                                                    )}
-                                                </ActionIcon>
-                                            </Tooltip>
-                                        )}
-                                    </CopyButton>
-                                )}
-                            </Group>
-                            <Paper withBorder radius="md" p={0}>
-                                <ScrollArea.Autosize mah={420} p="sm">
-                                    <Text
-                                        component="pre"
-                                        fz={12}
-                                        ff="monospace"
-                                        m={0}
-                                        style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
-                                    >
-                                        {submission.logText ?? "No log text."}
-                                    </Text>
-                                </ScrollArea.Autosize>
-                            </Paper>
+            <Stack gap={20} p={20}>
+                <PersonCell
+                    name={submission.student?.fullName ?? "Unavailable student"}
+                    detail={submission.student?.studentId ?? undefined}
+                />
+
+                <dl className="reward-tiles">
+                    <div>
+                        <dt>Points</dt>
+                        <dd>
+                            {submission.status === "approved"
+                                ? `+${submission.pointsAwarded}`
+                                : (submission.task?.points ?? "—")}
+                        </dd>
+                        <Text fz="xs" c="dimmed">
+                            {submission.status === "approved"
+                                ? "Awarded"
+                                : submission.status === "pending"
+                                  ? "If approved"
+                                  : "Not awarded"}
+                        </Text>
+                    </div>
+                    <div>
+                        <dt>Submitted</dt>
+                        <dd>{formatDate(submission.submittedAt)}</dd>
+                        <Text fz="xs" c="dimmed">
+                            {formatTime(submission.submittedAt)}
+                        </Text>
+                    </div>
+                    {submission.attempt > 1 && (
+                        <div>
+                            <dt>Attempt</dt>
+                            <dd>{submission.attempt}</dd>
                             <Text fz="xs" c="dimmed">
-                                {(submission.logText?.length ?? 0).toLocaleString()} characters
+                                Sent again after a rejection
                             </Text>
+                        </div>
+                    )}
+                </dl>
+
+                {isLog ? (
+                    <div>
+                        <PartLabel>AI log</PartLabel>
+                        <Stack gap={8}>
+                            {submission.logText && (
+                                <Attachment
+                                    icon={<IconFileText size={20} stroke={1.6} />}
+                                    name={logFileName(submission)}
+                                    detail={`Text file · ${submission.logText.length.toLocaleString()} characters`}
+                                    actions={
+                                        <Tooltip label="Download">
+                                            <ActionIcon
+                                                variant="subtle"
+                                                color="gray"
+                                                size="lg"
+                                                aria-label="Download log"
+                                                onClick={() =>
+                                                    downloadLog(
+                                                        submission.logText!,
+                                                        logFileName(submission),
+                                                    )
+                                                }
+                                            >
+                                                <IconDownload size={18} />
+                                            </ActionIcon>
+                                        </Tooltip>
+                                    }
+                                />
+                            )}
                             {submission.logUrl && (
-                                // The server only accepts http(s) links, so this cannot run script.
-                                <Anchor
-                                    href={submission.logUrl}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    fz="sm"
-                                >
-                                    <Group gap={4} wrap="nowrap" component="span">
-                                        Open shared conversation
-                                        <IconExternalLink size={14} />
-                                    </Group>
-                                </Anchor>
+                                <Attachment
+                                    icon={<IconLink size={20} stroke={1.6} />}
+                                    name="Shared conversation"
+                                    detail={new URL(submission.logUrl).host}
+                                    actions={
+                                        // The server only accepts http(s) links, so this cannot run script.
+                                        <Tooltip label="Open link">
+                                            <ActionIcon
+                                                variant="subtle"
+                                                color="gray"
+                                                size="lg"
+                                                component="a"
+                                                href={submission.logUrl}
+                                                target="_blank"
+                                                rel="noopener noreferrer"
+                                                aria-label="Open the shared conversation"
+                                            >
+                                                <IconExternalLink size={18} />
+                                            </ActionIcon>
+                                        </Tooltip>
+                                    }
+                                />
+                            )}
+                            {!submission.logText && !submission.logUrl && (
+                                <Text fz="sm" c="dimmed">
+                                    No log was attached.
+                                </Text>
                             )}
                         </Stack>
-                    ) : (
-                        <Stack gap="xs">
-                            <Text fz="sm" fw={600}>
-                                Answers
-                            </Text>
+                    </div>
+                ) : (
+                    <div>
+                        <PartLabel>Answers</PartLabel>
+                        <dl className="reward-answers">
                             {submission.answers.map((answer, index) => {
                                 const question = questions.get(answer.questionId);
                                 return (
-                                    <Paper key={answer.questionId} withBorder radius="md" p="sm">
-                                        <Text fz="xs" c="dimmed">
+                                    <div key={answer.questionId}>
+                                        <dt>
                                             {index + 1}. {question?.prompt ?? "Question"}
-                                        </Text>
-                                        <Text fz="sm" fw={500} style={{ whiteSpace: "pre-wrap" }}>
+                                        </dt>
+                                        <dd>
                                             {question?.kind === "rating"
                                                 ? `${answer.value} / ${RATING_MAX}`
                                                 : String(answer.value)}
-                                        </Text>
-                                    </Paper>
+                                        </dd>
+                                    </div>
                                 );
                             })}
-                        </Stack>
-                    )}
+                        </dl>
+                    </div>
+                )}
 
-                    {submission.reviewNote && (
-                        <DetailField label="Review note">{submission.reviewNote}</DetailField>
-                    )}
+                {submission.reviewNote && (
+                    <div>
+                        <PartLabel>Review note</PartLabel>
+                        <Text fz="sm" style={{ whiteSpace: "pre-wrap" }}>
+                            {submission.reviewNote}
+                        </Text>
+                    </div>
+                )}
 
-                    {submission.status === "pending" && (
-                        <Stack gap="sm">
-                            <Textarea
-                                label="Note to the student (optional)"
-                                description="Shown to the student, e.g. why a log was not approved."
-                                autosize
-                                minRows={2}
-                                maxLength={1000}
-                                value={note}
-                                onChange={(event) => setNote(event.currentTarget.value)}
-                            />
-                            {error && (
-                                <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                                    {error}
-                                </Alert>
-                            )}
-                            <Group justify="flex-end">
-                                <Button
-                                    color="red"
-                                    variant="light"
-                                    loading={deciding === "reject"}
-                                    disabled={deciding !== null}
-                                    onClick={() => void decide("reject")}
-                                >
-                                    Reject
-                                </Button>
-                                <Button
-                                    color="green"
-                                    loading={deciding === "approve"}
-                                    disabled={deciding !== null}
-                                    onClick={() => void decide("approve")}
-                                >
-                                    Approve · +{submission.task?.points ?? 0} pts
-                                </Button>
-                            </Group>
-                        </Stack>
-                    )}
-                </Stack>
-            )}
-        </Drawer>
+                {submission.status === "pending" && (
+                    <Stack gap="sm">
+                        <Textarea
+                            label="Note to the student"
+                            autosize
+                            minRows={2}
+                            maxLength={1000}
+                            value={note}
+                            onChange={(event) => setNote(event.currentTarget.value)}
+                        />
+                        {error && (
+                            <Alert color="red" icon={<IconAlertCircle size={18} />}>
+                                {error}
+                            </Alert>
+                        )}
+                        {/* No Cancel: the ✕ in the header closes it. */}
+                        <Group justify="flex-end">
+                            <Button
+                                color="red"
+                                variant="light"
+                                leftSection={<IconX size={16} />}
+                                loading={deciding === "reject"}
+                                disabled={deciding !== null}
+                                onClick={() => void decide("reject")}
+                            >
+                                Reject
+                            </Button>
+                            <Button
+                                color="green"
+                                leftSection={<IconCheck size={16} />}
+                                loading={deciding === "approve"}
+                                disabled={deciding !== null}
+                                onClick={() => void decide("approve")}
+                            >
+                                Approve
+                            </Button>
+                        </Group>
+                    </Stack>
+                )}
+            </Stack>
+        </Modal>
     );
 }
 
 /** Submissions by status; pending (the review queue) first, oldest first. */
 export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number) => void }) {
-    const [status, setStatus] = useState<SubmissionStatus>("pending");
+    // null = every status. The queue opens on what needs review.
+    const [status, setStatus] = useState<SubmissionStatus | null>("pending");
+    const [type, setType] = useState<EarnTaskType | null>(null);
+    const [search, setSearch] = useState("");
+    const [debouncedSearch] = useDebouncedValue(search, 250);
     const [page, setPage] = useState(1);
     const [rows, setRows] = useState<ReviewSubmission[] | null>(null);
     const [pagination, setPagination] = useState({ total: 0, totalPages: 1 });
     const [questions, setQuestions] = useState<Map<string, SurveyQuestion>>(new Map());
     const [error, setError] = useState<string | null>(null);
     const [selected, setSelected] = useState<ReviewSubmission | null>(null);
-    const [drawerKey, setDrawerKey] = useState(0);
+    const [modalKey, setModalKey] = useState(0);
     // Bumped after a decision or by Retry to load again.
     const [reload, setReload] = useState(0);
 
     useEffect(() => {
         let cancelled = false;
-        getSubmissions(status, page, PAGE_SIZE)
+        getSubmissions(status ?? "all", page, PAGE_SIZE, {
+            type: type ?? undefined,
+            search: debouncedSearch,
+        })
             .then((result) => {
                 if (cancelled) return;
                 setRows(result.submissions);
                 setPagination(result.pagination);
                 setError(null);
-                if (status === "pending") onPendingCount?.(result.pagination.total);
+                // Only the unfiltered queue gives the tab badge its count.
+                if (status === "pending" && !type && !debouncedSearch.trim()) {
+                    onPendingCount?.(result.pagination.total);
+                }
                 // The server may clamp an out-of-range page (after the last row was reviewed).
                 if (result.pagination.page !== page) setPage(result.pagination.page);
             })
@@ -287,7 +411,7 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
         return () => {
             cancelled = true;
         };
-    }, [status, page, reload, onPendingCount]);
+    }, [status, type, debouncedSearch, page, reload, onPendingCount]);
 
     // Survey answers only carry question ids; the task list has the prompts.
     useEffect(() => {
@@ -333,7 +457,8 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
                 header: "Task",
                 align: "left" as const,
                 render: (row: ReviewSubmission) => (
-                    <Group gap={8} wrap="nowrap">
+                    // Inline start: index.css centres flex rows in table cells by default.
+                    <Group gap={8} wrap="nowrap" style={{ justifyContent: "flex-start" }}>
                         <Text fz="sm" lineClamp={1}>
                             {row.task?.title ?? "Deleted task"}
                         </Text>
@@ -390,56 +515,89 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
     }
 
     return (
-        <Panel
-            actions={
-                <SegmentedControl
-                    size="xs"
-                    value={status}
-                    data={STATUS_FILTERS}
-                    onChange={(value) => {
-                        setStatus(value as SubmissionStatus);
+        <Panel>
+            {/* Same gap between the filters and the table as the other list pages. */}
+            <Stack gap="md">
+                <FilterBar
+                    search={search}
+                    onSearch={(value) => {
+                        setSearch(value);
+                        setPage(1);
+                    }}
+                    searchPlaceholder="Search by student, ID or task"
+                    active={status !== "pending" || type !== null || search !== ""}
+                    onClear={() => {
+                        setStatus("pending");
+                        setType(null);
+                        setSearch("");
                         setPage(1);
                         setRows(null);
                     }}
+                >
+                    <Select
+                        label="Status"
+                        placeholder="All statuses"
+                        clearable
+                        value={status}
+                        data={STATUS_FILTERS}
+                        onChange={(value) => {
+                            setStatus(value as SubmissionStatus | null);
+                            setPage(1);
+                            setRows(null);
+                        }}
+                    />
+                    <Select
+                        label="Type"
+                        placeholder="All types"
+                        clearable
+                        value={type}
+                        data={TYPE_FILTERS}
+                        onChange={(value) => {
+                            setType(value as EarnTaskType | null);
+                            setPage(1);
+                            setRows(null);
+                        }}
+                    />
+                </FilterBar>
+                <DataTable<ReviewSubmission>
+                    rows={rows}
+                    rowKey={(row) => row.id}
+                    error={error}
+                    onRetry={retry}
+                    noun="submission"
+                    minWidth={720}
+                    onRowClick={(row) => {
+                        setModalKey((count) => count + 1);
+                        setSelected(row);
+                    }}
+                    rowLabel={(row) => `Open ${row.student?.fullName ?? "student"}'s submission`}
+                    pagination={{
+                        page,
+                        totalPages: pagination.totalPages,
+                        total: pagination.total,
+                        onChange: setPage,
+                    }}
+                    empty={
+                        status === "pending" && !type && !debouncedSearch.trim()
+                            ? {
+                                  title: "Nothing to review",
+                                  text: "AI logs students send will wait here for your decision.",
+                              }
+                            : { title: "No submissions match", text: "Try other filters." }
+                    }
+                    columns={columns}
                 />
-            }
-        >
-            <DataTable<ReviewSubmission>
-                rows={rows}
-                rowKey={(row) => row.id}
-                error={error}
-                onRetry={retry}
-                noun="submission"
-                minWidth={720}
-                onRowClick={(row) => {
-                    setDrawerKey((count) => count + 1);
-                    setSelected(row);
-                }}
-                rowLabel={(row) => `Open ${row.student?.fullName ?? "student"}'s submission`}
-                pagination={{
-                    page,
-                    totalPages: pagination.totalPages,
-                    total: pagination.total,
-                    onChange: setPage,
-                }}
-                empty={
-                    status === "pending"
-                        ? {
-                              title: "Nothing to review",
-                              text: "AI logs students send will wait here for your decision.",
-                          }
-                        : { title: `No ${status} submissions yet` }
-                }
-                columns={columns}
-            />
+            </Stack>
 
-            <SubmissionDrawer
-                key={drawerKey}
-                submission={selected}
-                questions={questions}
-                onClose={() => setSelected(null)}
-                onReviewed={() => setReload((count) => count + 1)}
-            />
+            {selected && (
+                <SubmissionModal
+                    key={modalKey}
+                    submission={selected}
+                    questions={questions}
+                    onClose={() => setSelected(null)}
+                    onReviewed={() => setReload((count) => count + 1)}
+                />
+            )}
         </Panel>
     );
 }

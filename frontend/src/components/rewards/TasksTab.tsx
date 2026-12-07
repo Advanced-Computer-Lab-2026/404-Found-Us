@@ -1,13 +1,15 @@
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router";
 import {
     ActionIcon,
     Alert,
     Badge,
     Button,
+    Collapse,
     Group,
+    Input,
     Modal,
     NumberInput,
-    Paper,
     SegmentedControl,
     Select,
     Stack,
@@ -20,9 +22,9 @@ import {
 } from "@mantine/core";
 import {
     IconAlertCircle,
-    IconArrowDown,
-    IconArrowUp,
-    IconLock,
+    IconGripVertical,
+    IconChevronDown,
+    IconChevronUp,
     IconPlus,
     IconTrash,
 } from "@tabler/icons-react";
@@ -40,11 +42,15 @@ import {
     type SurveyQuestionKind,
 } from "../../api/rewards.ts";
 import { DataTable } from "../ui/DataTable.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
-import { showError, showSuccess } from "../../utils/feedback.ts";
+import { showError, showInfo, showSuccess } from "../../utils/feedback.ts";
 import { formatDateTime } from "../../utils/format.ts";
+import { fromLocalInput, toLocalInput } from "./dates.ts";
+import { DateTimeField } from "./DateTimeField.tsx";
+import "./rewards.css";
 
 // Limits from the backend's zod schemas, so the form stops where the server would.
 const MAX_QUESTIONS = 50;
@@ -60,23 +66,6 @@ const KIND_LABEL: Record<SurveyQuestionKind, string> = {
     text: "Text",
     choice: "Choice",
 };
-
-// ---------------------------------------------------------------- dates
-
-/** ISO string → the "YYYY-MM-DDTHH:mm" a datetime-local input shows, in local time. */
-function toLocalInput(iso: string | null): string {
-    if (!iso) return "";
-    const date = new Date(iso);
-    const pad = (value: number) => String(value).padStart(2, "0");
-    return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(
-        date.getHours(),
-    )}:${pad(date.getMinutes())}`;
-}
-
-/** datetime-local value → ISO string, or null when empty. */
-function fromLocalInput(value: string): string | null {
-    return value ? new Date(value).toISOString() : null;
-}
 
 /** Where a task stands for students right now. */
 function taskState(task: RewardTask, now = Date.now()) {
@@ -137,103 +126,159 @@ function QuestionBuilder({
         );
     }
 
-    function move(index: number, by: -1 | 1) {
+    // The row being dragged, and the row the grip was pressed on. A row is only
+    // draggable from its grip, so text in its inputs can still be selected.
+    const [dragFrom, setDragFrom] = useState<number | null>(null);
+    const [armed, setArmed] = useState<number | null>(null);
+
+    function moveTo(from: number, to: number) {
+        if (from === to || to < 0 || to >= questions.length) return;
         const next = [...questions];
-        [next[index], next[index + by]] = [next[index + by], next[index]];
+        const [moved] = next.splice(from, 1);
+        next.splice(to, 0, moved);
         onChange(next);
     }
 
+    // Marks a field that still needs something; the bar under the form says what.
+    const needed = (
+        <Text span c="red" fw={700} aria-hidden="true">
+            *
+        </Text>
+    );
+
     return (
-        <Stack gap="sm">
-            <Group justify="space-between">
+        <div className="reward-question-builder">
+            <Group justify="space-between" mb={4}>
                 <Text fz="sm" fw={600}>
                     Questions ({questions.length})
                 </Text>
-                <Button
-                    size="xs"
-                    variant="light"
-                    leftSection={<IconPlus size={14} />}
-                    disabled={questions.length >= MAX_QUESTIONS}
-                    onClick={() => onChange([...questions, blankQuestion()])}
-                >
-                    Add question
-                </Button>
+                <Tooltip label="Add question">
+                    <ActionIcon
+                        variant="light"
+                        size="md"
+                        aria-label="Add question"
+                        disabled={questions.length >= MAX_QUESTIONS}
+                        onClick={() => onChange([...questions, blankQuestion()])}
+                    >
+                        <IconPlus size={16} />
+                    </ActionIcon>
+                </Tooltip>
             </Group>
 
             {questions.length === 0 && (
-                <Text fz="sm" c="dimmed">
+                <Text fz="sm" c="dimmed" py="sm">
                     A survey needs at least one question.
                 </Text>
             )}
 
-            {questions.map((question, index) => {
-                const problem = questionProblem(question);
-                return (
-                    <Paper key={question.key} withBorder radius="md" p="sm">
-                        <Stack gap="xs">
-                            <Group justify="space-between" wrap="nowrap">
-                                <Text fz="xs" fw={600} c="dimmed">
-                                    Question {index + 1}
+            {/* Plain numbered rows split by thin lines, no cards. Scrolls on its own on the New task page. */}
+            <div className="reward-question-rows">
+                {questions.map((question, index) => {
+                    const needsPrompt = !question.prompt.trim();
+                    const needsOptions = question.kind === "choice" && question.options.length < 2;
+                    return (
+                        <div
+                            key={question.key}
+                            className="reward-question"
+                            data-dragging={dragFrom === index || undefined}
+                            draggable={armed === index}
+                            onDragStart={(event) => {
+                                event.dataTransfer.effectAllowed = "move";
+                                setDragFrom(index);
+                            }}
+                            onDragOver={(event) => {
+                                if (dragFrom !== null && dragFrom !== index) event.preventDefault();
+                            }}
+                            onDrop={(event) => {
+                                event.preventDefault();
+                                if (dragFrom !== null) moveTo(dragFrom, index);
+                                setDragFrom(null);
+                            }}
+                            onDragEnd={() => {
+                                setDragFrom(null);
+                                setArmed(null);
+                            }}
+                        >
+                            <Group gap="xs" wrap="nowrap" align="center">
+                                <Tooltip label="Drag to reorder" openDelay={400}>
+                                    <ActionIcon
+                                        variant="subtle"
+                                        color="gray"
+                                        className="reward-question-grip"
+                                        aria-label={`Move question ${index + 1}. Use the up and down arrow keys.`}
+                                        onMouseDown={() => setArmed(index)}
+                                        onMouseUp={() => setArmed(null)}
+                                        // Keyboard: arrows move the question, as dragging does.
+                                        onKeyDown={(event) => {
+                                            if (
+                                                event.key === "ArrowUp" ||
+                                                event.key === "ArrowDown"
+                                            ) {
+                                                event.preventDefault();
+                                                moveTo(
+                                                    index,
+                                                    index + (event.key === "ArrowUp" ? -1 : 1),
+                                                );
+                                            }
+                                        }}
+                                    >
+                                        <IconGripVertical size={16} />
+                                    </ActionIcon>
+                                </Tooltip>
+                                <Text fz="sm" fw={600} c="dimmed" w={18} ta="right">
+                                    {index + 1}
                                 </Text>
-                                <Group gap={4} wrap="nowrap">
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label="Move question up"
-                                        disabled={index === 0}
-                                        onClick={() => move(index, -1)}
-                                    >
-                                        <IconArrowUp size={16} />
-                                    </ActionIcon>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="gray"
-                                        aria-label="Move question down"
-                                        disabled={index === questions.length - 1}
-                                        onClick={() => move(index, 1)}
-                                    >
-                                        <IconArrowDown size={16} />
-                                    </ActionIcon>
-                                    <ActionIcon
-                                        variant="subtle"
-                                        color="red"
-                                        aria-label="Remove question"
-                                        onClick={() =>
-                                            onChange(questions.filter((_, i) => i !== index))
-                                        }
-                                    >
-                                        <IconTrash size={16} />
-                                    </ActionIcon>
-                                </Group>
+                                <TextInput
+                                    style={{ flex: 1 }}
+                                    aria-label={`Question ${index + 1}`}
+                                    aria-required
+                                    placeholder="What would you like to ask?"
+                                    maxLength={500}
+                                    value={question.prompt}
+                                    rightSection={needsPrompt ? needed : undefined}
+                                    rightSectionPointerEvents="none"
+                                    onChange={(event) =>
+                                        update(index, { prompt: event.currentTarget.value })
+                                    }
+                                />
+                                <Select
+                                    w={140}
+                                    aria-label={`Question ${index + 1} answer type`}
+                                    allowDeselect={false}
+                                    value={question.kind}
+                                    data={(Object.keys(KIND_LABEL) as SurveyQuestionKind[]).map(
+                                        (kind) => ({ value: kind, label: KIND_LABEL[kind] }),
+                                    )}
+                                    // Only choice questions may have options on the server.
+                                    onChange={(kind) =>
+                                        update(index, {
+                                            kind: kind as SurveyQuestionKind,
+                                            options: kind === "choice" ? question.options : [],
+                                        })
+                                    }
+                                />
+                                <ActionIcon
+                                    variant="subtle"
+                                    color="red"
+                                    aria-label={`Remove question ${index + 1}`}
+                                    onClick={() =>
+                                        onChange(questions.filter((_, i) => i !== index))
+                                    }
+                                >
+                                    <IconTrash size={16} />
+                                </ActionIcon>
                             </Group>
-                            <TextInput
-                                placeholder="What would you like to ask?"
-                                maxLength={500}
-                                value={question.prompt}
-                                onChange={(event) =>
-                                    update(index, { prompt: event.currentTarget.value })
-                                }
-                            />
-                            <SegmentedControl
-                                size="xs"
-                                value={question.kind}
-                                data={(Object.keys(KIND_LABEL) as SurveyQuestionKind[]).map(
-                                    (kind) => ({ value: kind, label: KIND_LABEL[kind] }),
-                                )}
-                                // Only choice questions may have options on the server.
-                                onChange={(kind) =>
-                                    update(index, {
-                                        kind: kind as SurveyQuestionKind,
-                                        options: kind === "choice" ? question.options : [],
-                                    })
-                                }
-                            />
                             {question.kind === "choice" && (
                                 <TagsInput
-                                    label="Options"
-                                    description="Type an option and press Enter."
+                                    mt={8}
+                                    ml={64}
+                                    mr={36}
+                                    aria-label={`Question ${index + 1} options`}
+                                    placeholder="Type an option and press Enter (at least two)"
                                     maxTags={MAX_OPTIONS}
                                     value={question.options}
+                                    rightSection={needsOptions ? needed : undefined}
+                                    rightSectionPointerEvents="none"
                                     onChange={(options) =>
                                         update(index, {
                                             options: options
@@ -243,33 +288,29 @@ function QuestionBuilder({
                                     }
                                 />
                             )}
-                            {problem && (
-                                <Text fz="xs" c="orange.8">
-                                    {problem}
-                                </Text>
-                            )}
-                        </Stack>
-                    </Paper>
-                );
-            })}
-        </Stack>
+                        </div>
+                    );
+                })}
+            </div>
+        </div>
     );
 }
 
 // ---------------------------------------------------------------- form
 
-/** Create a task, or edit one when `task` is given (only some fields can change). */
-function TaskFormModal({
-    opened,
+/**
+ * The task form. Creating (`task` null) happens on its own page, RewardsNewTaskPage;
+ * editing (only title, description and dates can change) in TaskFormModal below.
+ */
+export function TaskForm({
     task,
     sponsors,
-    onClose,
+    onCancel,
     onSaved,
 }: {
-    opened: boolean;
     task: RewardTask | null;
     sponsors: Sponsor[];
-    onClose: () => void;
+    onCancel: () => void;
     onSaved: (task: RewardTask) => void;
 }) {
     const editing = task !== null;
@@ -282,7 +323,6 @@ function TaskFormModal({
     const [points, setPoints] = useState<number | string>(task?.points ?? 10);
     const [startsAt, setStartsAt] = useState(toLocalInput(task?.startsAt ?? null));
     const [endsAt, setEndsAt] = useState(toLocalInput(task?.endsAt ?? null));
-    const [isActive, setIsActive] = useState(task?.isActive ?? true);
     const [questions, setQuestions] = useState<DraftQuestion[]>(() =>
         task
             ? task.questions.map((question) => ({ ...question, key: nextQuestionKey++ }))
@@ -290,22 +330,27 @@ function TaskFormModal({
     );
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
+    const [showQuestions, setShowQuestions] = useState(false);
 
     const sponsorOptions = sponsors.map((entry) => ({
         value: entry.id,
         label: entry.isActive ? entry.name : `${entry.name} (inactive)`,
     }));
 
-    // The first reason Save is disabled, shown next to it.
+    // Shown in red under Closes, where the problem is.
+    const dateError =
+        startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)
+            ? "Must be after it opens"
+            : null;
+
+    // Save stays disabled while anything is missing; the asterisks show what.
     const blocker = (() => {
         if (!editing && !sponsor) return "Choose a sponsor";
         if (!title.trim()) return "Give the task a title";
         if (!editing && (typeof points !== "number" || !Number.isInteger(points) || points < 1)) {
             return "Points must be a whole number of at least 1";
         }
-        if (startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)) {
-            return "The task must end after it starts";
-        }
+        if (dateError) return "The task must close after it opens";
         if (!editing && type === "survey") {
             if (questions.length === 0) return "Add at least one question";
             const index = questions.findIndex((question) => questionProblem(question));
@@ -325,7 +370,6 @@ function TaskFormModal({
                     description: description.trim(),
                     startsAt: fromLocalInput(startsAt),
                     endsAt: fromLocalInput(endsAt),
-                    isActive,
                 });
             } else {
                 saved = await createRewardTask({
@@ -344,12 +388,10 @@ function TaskFormModal({
                             : [],
                     ...(startsAt ? { startsAt: fromLocalInput(startsAt)! } : {}),
                     ...(endsAt ? { endsAt: fromLocalInput(endsAt)! } : {}),
-                    isActive,
                 });
             }
             showSuccess(editing ? "Task updated" : "Task created", saved.title);
             onSaved(saved);
-            onClose();
         } catch (err) {
             setError(errorMessage(err));
         } finally {
@@ -357,162 +399,226 @@ function TaskFormModal({
         }
     }
 
-    const lockedNote = (
-        <Tooltip label="Fixed once the task exists, so earlier submissions keep their meaning">
-            <IconLock
-                size={14}
-                style={{ verticalAlign: "middle" }}
-                aria-label="Cannot be changed"
-            />
-        </Tooltip>
+    const titleField = (
+        <TextInput
+            label="Title"
+            required
+            maxLength={200}
+            value={title}
+            onChange={(event) => setTitle(event.currentTarget.value)}
+        />
+    );
+    const descriptionField = (
+        <Textarea
+            label="Description"
+            autosize
+            minRows={2}
+            maxLength={2000}
+            value={description}
+            onChange={(event) => setDescription(event.currentTarget.value)}
+        />
+    );
+    const opensField = <DateTimeField label="Opens" value={startsAt} onChange={setStartsAt} />;
+    const closesField = (
+        <DateTimeField
+            label="Closes"
+            value={endsAt}
+            onChange={setEndsAt}
+            defaultTime="23:59"
+            error={dateError}
+        />
     );
 
-    return (
-        <Modal
-            opened={opened}
-            onClose={onClose}
-            title={editing ? "Edit task" : "New task"}
-            size="lg"
-        >
+    const footer = (
+        <>
+            {error && (
+                <Alert color="red" icon={<IconAlertCircle size={18} />}>
+                    {error}
+                </Alert>
+            )}
+            <Group justify="flex-end" gap="sm">
+                <Button variant="default" onClick={onCancel}>
+                    Cancel
+                </Button>
+                <Button
+                    loading={saving}
+                    disabled={Boolean(blocker) || saving}
+                    onClick={() => void save()}
+                >
+                    {editing ? "Save changes" : "Create task"}
+                </Button>
+            </Group>
+        </>
+    );
+
+    if (editing) {
+        // In the narrow edit modal, one field per line. Sponsor, type, points
+        // and questions are fixed once a task exists, so they are shown as facts.
+        return (
             <Stack gap="md">
-                <Select
-                    label={<>Sponsor {editing && lockedNote}</>}
-                    required={!editing}
-                    data={sponsorOptions}
-                    value={sponsor}
-                    onChange={setSponsor}
-                    disabled={editing}
-                    searchable
-                    nothingFoundMessage="No sponsor with that name"
-                    placeholder={sponsors.length ? "Choose a sponsor" : "Add a sponsor first"}
-                />
-                <Stack gap={4}>
-                    <Text fz="sm" fw={500}>
-                        Type {editing && lockedNote}
-                    </Text>
-                    <SegmentedControl
-                        value={type}
-                        disabled={editing}
-                        onChange={(value) => setType(value as EarnTaskType)}
-                        data={[
-                            { value: "survey", label: "Survey" },
-                            { value: "ai_log", label: "AI log" },
-                        ]}
-                    />
-                    <Text fz="xs" c="dimmed">
-                        {type === "survey"
-                            ? "Points are awarded as soon as a student answers every question."
-                            : "Students paste or upload their AI log; points are awarded once you approve it."}
-                    </Text>
-                </Stack>
-                <TextInput
-                    label="Title"
-                    required
-                    maxLength={200}
-                    value={title}
-                    onChange={(event) => setTitle(event.currentTarget.value)}
-                />
-                <Textarea
-                    label="Description"
-                    description="Shown to students above the task."
-                    autosize
-                    minRows={2}
-                    maxLength={2000}
-                    value={description}
-                    onChange={(event) => setDescription(event.currentTarget.value)}
-                />
-                <NumberInput
-                    label={<>Points {editing && lockedNote}</>}
-                    required={!editing}
-                    min={1}
-                    allowDecimal={false}
-                    allowNegative={false}
-                    value={points}
-                    onChange={setPoints}
-                    disabled={editing}
-                    maw={200}
-                />
-                <Group grow align="flex-start">
-                    <TextInput
-                        type="datetime-local"
-                        label="Opens"
-                        description="Empty: open now"
-                        value={startsAt}
-                        onChange={(event) => setStartsAt(event.currentTarget.value)}
-                    />
-                    <TextInput
-                        type="datetime-local"
-                        label="Closes"
-                        description="Empty: no end date"
-                        value={endsAt}
-                        onChange={(event) => setEndsAt(event.currentTarget.value)}
-                    />
-                </Group>
-                <Switch
-                    label="Active"
-                    description="Inactive tasks are hidden from students."
-                    checked={isActive}
-                    onChange={(event) => setIsActive(event.currentTarget.checked)}
-                />
-
-                {type === "survey" &&
-                    (editing ? (
-                        <Stack gap={6}>
-                            <Text fz="sm" fw={600}>
-                                Questions {lockedNote}
-                            </Text>
-                            {task.questions.map((question, index) => (
-                                <Paper key={question.id} withBorder radius="md" p="sm">
-                                    <Group justify="space-between" wrap="nowrap" align="flex-start">
-                                        <Text fz="sm">
-                                            {index + 1}. {question.prompt}
-                                        </Text>
-                                        <Badge variant="light" color="gray">
-                                            {KIND_LABEL[question.kind]}
-                                        </Badge>
-                                    </Group>
-                                    {question.options.length > 0 && (
-                                        <Text fz="xs" c="dimmed" mt={4}>
-                                            {question.options.join(" · ")}
-                                        </Text>
-                                    )}
-                                </Paper>
+                <dl className="reward-facts">
+                    <div>
+                        <dt>Sponsor</dt>
+                        <dd>
+                            {sponsors.find((entry) => entry.id === task.sponsor)?.name ?? "Unknown"}
+                        </dd>
+                    </div>
+                    <div>
+                        <dt>Type</dt>
+                        <dd>{TASK_TYPE_LABEL[task.type]}</dd>
+                    </div>
+                    <div>
+                        <dt>Points</dt>
+                        <dd>{task.points}</dd>
+                    </div>
+                    {task.type === "survey" && (
+                        <div>
+                            <dt>Questions</dt>
+                            <dd>
+                                {task.questions.length}
+                                <Button
+                                    variant="subtle"
+                                    size="compact-xs"
+                                    ml={8}
+                                    rightSection={
+                                        showQuestions ? (
+                                            <IconChevronUp size={14} />
+                                        ) : (
+                                            <IconChevronDown size={14} />
+                                        )
+                                    }
+                                    aria-expanded={showQuestions}
+                                    onClick={() => setShowQuestions((open) => !open)}
+                                >
+                                    {showQuestions ? "Hide" : "View"}
+                                </Button>
+                            </dd>
+                        </div>
+                    )}
+                </dl>
+                {task.type === "survey" && (
+                    <Collapse expanded={showQuestions}>
+                        {/* Read-only: questions cannot change once a task exists. */}
+                        <ol className="reward-question-list">
+                            {task.questions.map((question) => (
+                                <li key={question.id}>
+                                    <Text fz="sm" fw={500}>
+                                        {question.prompt}
+                                    </Text>
+                                    <Text fz="xs" c="dimmed">
+                                        {KIND_LABEL[question.kind]}
+                                        {question.kind === "choice" &&
+                                            `: ${question.options.join(", ")}`}
+                                    </Text>
+                                </li>
                             ))}
-                        </Stack>
-                    ) : (
-                        <QuestionBuilder questions={questions} onChange={setQuestions} />
-                    ))}
-
-                {error && (
-                    <Alert color="red" icon={<IconAlertCircle size={18} />}>
-                        {error}
-                    </Alert>
+                        </ol>
+                    </Collapse>
                 )}
-                <Group justify="flex-end" gap="sm">
-                    {blocker && (
-                        <Text fz="xs" c="dimmed" mr="auto">
-                            {blocker}
+                {titleField}
+                {descriptionField}
+                {opensField}
+                {closesField}
+                {footer}
+            </Stack>
+        );
+    }
+
+    // On the New task page: details on the left, questions on the right.
+    return (
+        <Stack gap="md">
+            <div className="reward-form-columns">
+                <Stack gap="sm">
+                    <Select
+                        label="Sponsor"
+                        required
+                        data={sponsorOptions}
+                        value={sponsor}
+                        onChange={setSponsor}
+                        searchable
+                        nothingFoundMessage="No sponsor with that name"
+                        placeholder={sponsors.length ? "Choose a sponsor" : "Add a sponsor first"}
+                    />
+                    <Group grow align="flex-start">
+                        <Input.Wrapper label="Type" required>
+                            <SegmentedControl
+                                fullWidth
+                                value={type}
+                                onChange={(value) => setType(value as EarnTaskType)}
+                                data={[
+                                    { value: "survey", label: "Survey" },
+                                    { value: "ai_log", label: "AI log" },
+                                ]}
+                            />
+                        </Input.Wrapper>
+                        <NumberInput
+                            label="Points"
+                            required
+                            min={1}
+                            allowDecimal={false}
+                            allowNegative={false}
+                            value={points}
+                            onChange={setPoints}
+                        />
+                    </Group>
+                    {titleField}
+                    {descriptionField}
+                    {opensField}
+                    {closesField}
+                </Stack>
+                <div className="reward-form-side">
+                    {type === "survey" ? (
+                        <QuestionBuilder questions={questions} onChange={setQuestions} />
+                    ) : (
+                        <Text fz="sm" c="dimmed">
+                            An AI-log task has no questions. Students send a .txt file or a link,
+                            and you review it in the Review queue.
                         </Text>
                     )}
-                    <Button variant="default" onClick={onClose}>
-                        Cancel
-                    </Button>
-                    <Button
-                        loading={saving}
-                        disabled={Boolean(blocker) || saving}
-                        onClick={() => void save()}
-                    >
-                        {editing ? "Save changes" : "Create task"}
-                    </Button>
-                </Group>
-            </Stack>
+                </div>
+            </div>
+            <div className="reward-form-footer">{footer}</div>
+        </Stack>
+    );
+}
+
+function TaskFormModal({
+    opened,
+    task,
+    sponsors,
+    onClose,
+    onSaved,
+}: {
+    opened: boolean;
+    task: RewardTask;
+    sponsors: Sponsor[];
+    onClose: () => void;
+    onSaved: (task: RewardTask) => void;
+}) {
+    return (
+        <Modal opened={opened} onClose={onClose} title="Edit task" size="md">
+            <TaskForm
+                task={task}
+                sponsors={sponsors}
+                onCancel={onClose}
+                onSaved={(saved) => {
+                    onSaved(saved);
+                    onClose();
+                }}
+            />
         </Modal>
     );
 }
 
 // ---------------------------------------------------------------- tab
 
+const TASK_STATES = ["Open", "Scheduled", "Ended", "Inactive"];
+
 export function TasksTab() {
+    const navigate = useNavigate();
+    const [search, setSearch] = useState("");
+    const [typeFilter, setTypeFilter] = useState<string | null>(null);
+    const [statusFilter, setStatusFilter] = useState<string | null>(null);
     const [tasks, setTasks] = useState<RewardTask[] | null>(null);
     const [sponsors, setSponsors] = useState<Sponsor[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -551,7 +657,21 @@ export function TasksTab() {
         [sponsors],
     );
 
-    function openForm(task: RewardTask | null) {
+    // Every task is loaded at once, so search and filters run here.
+    const visible = useMemo(() => {
+        if (!tasks) return null;
+        const needle = search.trim().toLowerCase();
+        return tasks.filter((task) => {
+            if (typeFilter && task.type !== typeFilter) return false;
+            if (statusFilter && taskState(task).label !== statusFilter) return false;
+            if (!needle) return true;
+            const sponsor = sponsorName.get(task.sponsor)?.name ?? "";
+            return `${task.title} ${sponsor}`.toLowerCase().includes(needle);
+        });
+    }, [tasks, search, typeFilter, statusFilter, sponsorName]);
+    const filtered = search.trim() !== "" || typeFilter !== null || statusFilter !== null;
+
+    function openForm(task: RewardTask) {
         setEditing(task);
         setFormKey((count) => count + 1);
         setFormOpen(true);
@@ -578,124 +698,185 @@ export function TasksTab() {
     }
 
     return (
-        <Panel
-            actions={
-                <Button
-                    size="xs"
-                    leftSection={<IconPlus size={16} />}
-                    disabled={tasks !== null && sponsors.length === 0}
-                    title={sponsors.length === 0 ? "Add a sponsor first" : undefined}
-                    onClick={() => openForm(null)}
-                >
-                    New task
-                </Button>
-            }
-        >
-            <DataTable<RewardTask>
-                rows={tasks}
-                rowKey={(task) => task.id}
-                error={error}
-                onRetry={retry}
-                noun="task"
-                pageSize={10}
-                minWidth={820}
-                onRowClick={(task) => openForm(task)}
-                rowLabel={(task) => `Edit ${task.title}`}
-                empty={{
-                    title: "No tasks yet",
-                    text:
-                        sponsors.length === 0
-                            ? "Add a sponsor in the Sponsors tab, then create its first task here."
-                            : "Create a survey or AI-log task for students to earn points.",
-                }}
-                columns={[
-                    {
-                        key: "title",
-                        header: "Task",
-                        align: "left",
-                        sort: (task) => task.title,
-                        render: (task) => (
-                            <div>
-                                <Text fz="sm" fw={600}>
-                                    {task.title}
-                                </Text>
-                                <Text fz="xs" c="dimmed">
-                                    {sponsorName.get(task.sponsor)?.name ?? "Unknown sponsor"}
-                                </Text>
-                            </div>
-                        ),
-                    },
-                    {
-                        key: "type",
-                        header: "Type",
-                        width: 110,
-                        sort: (task) => task.type,
-                        render: (task) => (
-                            <Badge
-                                variant="light"
-                                color={task.type === "survey" ? "brand" : "grape"}
+        <Panel>
+            <Stack gap="md">
+                <FilterBar
+                    search={search}
+                    onSearch={setSearch}
+                    searchPlaceholder="Search by task or sponsor"
+                    active={filtered}
+                    onClear={() => {
+                        setSearch("");
+                        setTypeFilter(null);
+                        setStatusFilter(null);
+                    }}
+                    actions={
+                        <Tooltip label="New task">
+                            <ActionIcon
+                                variant="filled"
+                                size="input-sm"
+                                aria-label="New task"
+                                disabled={tasks !== null && sponsors.length === 0}
+                                onClick={() => navigate("/rewards-admin/tasks/new")}
                             >
-                                {TASK_TYPE_LABEL[task.type]}
-                            </Badge>
-                        ),
-                    },
-                    {
-                        key: "points",
-                        header: "Points",
-                        width: 90,
-                        nowrap: true,
-                        sort: (task) => task.points,
-                        render: (task) => (
-                            <Text fz="sm" fw={600}>
-                                {task.points}
-                            </Text>
-                        ),
-                    },
-                    {
-                        key: "window",
-                        header: "Available",
-                        align: "left",
-                        render: (task) => (
-                            <Text fz="xs" c="dimmed">
-                                {windowText(task)}
-                            </Text>
-                        ),
-                    },
-                    {
-                        key: "status",
-                        header: "Status",
-                        width: 110,
-                        sort: (task) => taskState(task).label,
-                        render: (task) => {
-                            const state = taskState(task);
-                            return <StatusBadge status={state.status} label={state.label} />;
-                        },
-                    },
-                    {
-                        key: "active",
-                        header: "Active",
-                        width: 80,
-                        render: (task) => (
-                            <Switch
-                                aria-label={`${task.isActive ? "Deactivate" : "Activate"} ${task.title}`}
-                                checked={task.isActive}
-                                disabled={toggling === task.id}
-                                onClick={(event) => event.stopPropagation()}
-                                onChange={() => void toggleActive(task)}
-                            />
-                        ),
-                    },
-                ]}
-            />
+                                <IconPlus size={18} />
+                            </ActionIcon>
+                        </Tooltip>
+                    }
+                >
+                    <Select
+                        label="Type"
+                        placeholder="All types"
+                        clearable
+                        value={typeFilter}
+                        data={[
+                            { value: "survey", label: "Survey" },
+                            { value: "ai_log", label: "AI log" },
+                        ]}
+                        onChange={setTypeFilter}
+                    />
+                    <Select
+                        label="Status"
+                        placeholder="All statuses"
+                        clearable
+                        value={statusFilter}
+                        data={TASK_STATES}
+                        onChange={setStatusFilter}
+                    />
+                </FilterBar>
+                <div className="reward-table">
+                    <DataTable<RewardTask>
+                        rows={visible}
+                        rowKey={(task) => task.id}
+                        error={error}
+                        onRetry={retry}
+                        noun="task"
+                        pageSize={10}
+                        minWidth={820}
+                        // Only an active task can be edited; turn it on with its switch first.
+                        onRowClick={(task) =>
+                            task.isActive
+                                ? openForm(task)
+                                : showInfo("This task is off", "Turn it on to edit it.")
+                        }
+                        rowLabel={(task) =>
+                            task.isActive ? `Edit ${task.title}` : `${task.title} is off`
+                        }
+                        empty={
+                            filtered
+                                ? { title: "No tasks match", text: "Try other filters." }
+                                : {
+                                      title: "No tasks yet",
+                                      text:
+                                          sponsors.length === 0
+                                              ? "Add a sponsor in the Sponsors tab, then create its first task here."
+                                              : "Create a survey or AI-log task for students to earn points.",
+                                  }
+                        }
+                        columns={[
+                            {
+                                key: "title",
+                                header: "Task",
+                                align: "left",
+                                width: "24%",
+                                sort: (task) => task.title,
+                                render: (task) => (
+                                    <Text fz="sm" fw={600}>
+                                        {task.title}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "sponsor",
+                                header: "Sponsor",
+                                width: "16%",
+                                sort: (task) => sponsorName.get(task.sponsor)?.name ?? "",
+                                render: (task) => (
+                                    <Text fz="sm">
+                                        {sponsorName.get(task.sponsor)?.name ?? "Unknown sponsor"}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "type",
+                                header: "Type",
+                                width: "11%",
+                                sort: (task) => task.type,
+                                render: (task) => (
+                                    <Badge
+                                        variant="light"
+                                        color={task.type === "survey" ? "brand" : "grape"}
+                                    >
+                                        {TASK_TYPE_LABEL[task.type]}
+                                    </Badge>
+                                ),
+                            },
+                            {
+                                key: "points",
+                                header: "Points",
+                                width: "9%",
+                                nowrap: true,
+                                sort: (task) => task.points,
+                                render: (task) => (
+                                    <Text fz="sm" fw={600}>
+                                        {task.points}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "window",
+                                header: "Available",
+                                width: "18%",
+                                render: (task) => (
+                                    <Text fz="xs" c="dimmed">
+                                        {windowText(task)}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "status",
+                                header: "Status",
+                                width: "12%",
+                                sort: (task) => taskState(task).label,
+                                render: (task) => {
+                                    const state = taskState(task);
+                                    return (
+                                        <StatusBadge status={state.status} label={state.label} />
+                                    );
+                                },
+                            },
+                            {
+                                key: "active",
+                                header: "Active",
+                                width: "10%",
+                                render: (task) => (
+                                    // A Switch is a block, so a Group centres it like the other cells.
+                                    <Group justify="center">
+                                        <Switch
+                                            aria-label={`${task.isActive ? "Deactivate" : "Activate"} ${task.title}`}
+                                            checked={task.isActive}
+                                            disabled={toggling === task.id}
+                                            onClick={(event) => event.stopPropagation()}
+                                            onChange={() => void toggleActive(task)}
+                                        />
+                                    </Group>
+                                ),
+                            },
+                        ]}
+                    />
+                </div>
+            </Stack>
 
-            <TaskFormModal
-                key={formKey}
-                opened={formOpen}
-                task={editing}
-                sponsors={sponsors}
-                onClose={() => setFormOpen(false)}
-                onSaved={replace}
-            />
+            {editing && (
+                <TaskFormModal
+                    key={formKey}
+                    opened={formOpen}
+                    task={editing}
+                    sponsors={sponsors}
+                    onClose={() => setFormOpen(false)}
+                    onSaved={replace}
+                />
+            )}
         </Panel>
     );
 }
