@@ -152,6 +152,10 @@ export interface ITaskSubmission {
     pointsAwarded: number;
     reviewedBy?: Types.ObjectId;
     reviewNote?: string;
+    // A rejected AI log can be sent again: the same submission goes back to
+    // "pending" with the new log, attempt goes up and submittedAt moves to now.
+    attempt: number;
+    submittedAt: Date;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -196,13 +200,16 @@ const taskSubmissionSchema = new Schema<ITaskSubmission>(
         },
         reviewedBy: { type: Schema.Types.ObjectId, ref: "User" },
         reviewNote: { type: String, trim: true, maxlength: 1000 },
+        attempt: { type: Number, required: true, default: 1, validate: positiveInteger },
+        submittedAt: { type: Date, required: true, default: Date.now },
     },
     { timestamps: true },
 );
 
-// A student can submit each task only once.
+// One submission per student per task. Sending a rejected AI log again reuses it.
 taskSubmissionSchema.index({ task: 1, student: 1 }, { unique: true });
-taskSubmissionSchema.index({ status: 1, createdAt: 1 });
+// The review queue: by status, oldest (re)submission first.
+taskSubmissionSchema.index({ status: 1, submittedAt: 1 });
 taskSubmissionSchema.index({ student: 1, createdAt: -1 });
 
 taskSubmissionSchema.pre("validate", function () {

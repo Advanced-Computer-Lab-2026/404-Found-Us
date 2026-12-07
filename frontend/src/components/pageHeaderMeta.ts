@@ -308,6 +308,13 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
             "Review this student's advising history",
             IconBook2,
         );
+    if (path === "/rewards" || path.startsWith("/rewards/"))
+        return page(
+            "My workspace",
+            "Rewards",
+            "Earn points from GUC partner tasks and spend them on vouchers",
+            IconGift,
+        );
     if (path === "/rewards-admin" || path.startsWith("/rewards-admin/"))
         return page(
             "Administration",

@@ -1,16 +1,21 @@
-import { Stack, Tabs } from "@mantine/core";
+import { useEffect, useState } from "react";
+import { Badge, Stack, Tabs } from "@mantine/core";
 import { useLocation, useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
+import { ReviewTab } from "../components/rewards/ReviewTab.tsx";
 import { SponsorsTab } from "../components/rewards/SponsorsTab.tsx";
 import { TasksTab } from "../components/rewards/TasksTab.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
+import { getSubmissions } from "../api/rewards.ts";
 
 // Sponsor Rewards (extra feature), administrator side. One sidebar entry, one
 // URL per tab like ScheduleSwapHubPage, so each tab can be linked and Back works.
-// Review queue and Vouchers tabs come next.
+// The review queue comes first: it is the work that waits on the administrator.
+// Vouchers tab comes next.
 const TABS = [
-    { value: "tasks", path: "/rewards-admin", label: "Tasks" },
+    { value: "review", path: "/rewards-admin", label: "Review queue" },
+    { value: "tasks", path: "/rewards-admin/tasks", label: "Tasks" },
     { value: "sponsors", path: "/rewards-admin/sponsors", label: "Sponsors" },
 ] as const;
 
@@ -18,9 +23,27 @@ export function RewardsAdminPage() {
     const { user } = useAuth();
     const location = useLocation();
     const navigate = useNavigate();
-    const active = TABS.find((tab) => tab.path === location.pathname)?.value ?? "tasks";
+    const active = TABS.find((tab) => tab.path === location.pathname)?.value ?? "review";
+    const isAdmin = user?.role === "Administrator";
+    // Shown on the Review queue tab even while another tab is open.
+    const [pendingCount, setPendingCount] = useState<number | null>(null);
 
-    if (user?.role !== "Administrator") {
+    useEffect(() => {
+        if (!isAdmin) return;
+        let cancelled = false;
+        getSubmissions("pending", 1, 1)
+            .then((result) => {
+                if (!cancelled) setPendingCount(result.pagination.total);
+            })
+            .catch(() => {
+                // The badge is a hint; the tab itself shows any error.
+            });
+        return () => {
+            cancelled = true;
+        };
+    }, [isAdmin]);
+
+    if (!isAdmin) {
         return <NoAccess text="Only administrators can manage sponsor rewards." />;
     }
 
@@ -38,11 +61,24 @@ export function RewardsAdminPage() {
             >
                 <Tabs.List mb={12}>
                     {TABS.map((tab) => (
-                        <Tabs.Tab key={tab.value} value={tab.value}>
+                        <Tabs.Tab
+                            key={tab.value}
+                            value={tab.value}
+                            rightSection={
+                                tab.value === "review" && pendingCount ? (
+                                    <Badge size="sm" variant="filled" color="orange" circle>
+                                        {pendingCount}
+                                    </Badge>
+                                ) : undefined
+                            }
+                        >
                             {tab.label}
                         </Tabs.Tab>
                     ))}
                 </Tabs.List>
+                <Tabs.Panel value="review">
+                    <ReviewTab onPendingCount={setPendingCount} />
+                </Tabs.Panel>
                 <Tabs.Panel value="tasks">
                     <TasksTab />
                 </Tabs.Panel>

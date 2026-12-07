@@ -33,7 +33,8 @@ import {
 } from "./rewards.service.js";
 
 // Sponsor Rewards (extra feature). Every student earns points from sponsor
-// surveys (approved on submit) and AI logs (reviewed by an Administrator),
+// surveys (approved on submit) and AI logs (reviewed by an Administrator; a
+// rejected log can be sent again),
 // then spends them on sponsor vouchers. An AI log is sent as text (pasted, or
 // a .txt file the browser reads into the text box) plus an optional link.
 
@@ -218,7 +219,8 @@ function presentSubmission(submission: TaskSubmissionDocument) {
         status: submission.status,
         pointsAwarded: submission.pointsAwarded,
         reviewNote: submission.reviewNote ?? null,
-        submittedAt: submission.createdAt,
+        attempt: submission.attempt ?? 1,
+        submittedAt: submission.submittedAt ?? submission.createdAt,
     };
 }
 
@@ -507,7 +509,7 @@ rewardsRouter.get(
         const total = await TaskSubmission.countDocuments(filter);
         const pages = pagination(page, pageSize, total);
         const submissions = await TaskSubmission.find(filter)
-            .sort({ createdAt: 1, _id: 1 })
+            .sort({ submittedAt: 1, _id: 1 })
             .skip((pages.page - 1) * pageSize)
             .limit(pageSize)
             .populate<{ student: { fullName: string; student?: { studentId?: string } } | null }>(
@@ -535,7 +537,8 @@ rewardsRouter.get(
                 logUrl: entry.logUrl ?? null,
                 pointsAwarded: entry.pointsAwarded,
                 reviewNote: entry.reviewNote ?? null,
-                submittedAt: entry.createdAt,
+                attempt: entry.attempt ?? 1,
+                submittedAt: entry.submittedAt ?? entry.createdAt,
             })),
             pagination: pages,
         });

@@ -229,6 +229,11 @@ const ScheduleHistoryPage = lazy(() =>
         default: module.ScheduleHistoryPage,
     })),
 );
+const RewardsPage = lazy(() =>
+    import("./pages/RewardsPage.tsx").then((module) => ({
+        default: module.RewardsPage,
+    })),
+);
 const RewardsAdminPage = lazy(() =>
     import("./pages/RewardsAdminPage.tsx").then((module) => ({
         default: module.RewardsAdminPage,
@@ -400,7 +405,10 @@ export function App() {
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                         {/* Extra feature: Sponsor Rewards, administrator side */}
                         <Route path="/rewards-admin" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/tasks" element={<RewardsAdminPage />} />
                         <Route path="/rewards-admin/sponsors" element={<RewardsAdminPage />} />
+                        {/* Extra feature: Sponsor Rewards, student side (both student roles) */}
+                        <Route path="/rewards" element={<RewardsPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}

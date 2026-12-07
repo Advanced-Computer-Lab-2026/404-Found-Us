@@ -167,6 +167,14 @@ export async function submitTask(
                 throw new RewardsError(400, "An AI log task does not take survey answers");
             }
 
+            const existing = await TaskSubmission.findOne({ task: task._id, student });
+            if (existing) {
+                if (existing.status !== "rejected") {
+                    throw new RewardsError(409, "You have already submitted this task");
+                }
+                return await resubmitRejectedLog(existing._id, logText, input.logUrl);
+            }
+
             return await TaskSubmission.create({
                 task: task._id,
                 student,
@@ -214,6 +222,36 @@ export async function submitTask(
         }
         throw error;
     }
+}
+
+/**
+ * Sends a rejected AI log again: the same submission goes back to "pending"
+ * with the new log, and the old decision is cleared. A rejected submission
+ * never wrote a ledger row, so approving it later still awards points once.
+ */
+async function resubmitRejectedLog(
+    submissionId: Types.ObjectId,
+    logText: string,
+    logUrl: string | undefined,
+) {
+    // The status condition makes a second, concurrent resend fail here.
+    const reopened = await TaskSubmission.findOneAndUpdate(
+        { _id: submissionId, status: "rejected" },
+        {
+            $set: {
+                status: "pending",
+                pointsAwarded: 0,
+                logText,
+                submittedAt: new Date(),
+                ...(logUrl ? { logUrl } : {}),
+            },
+            $inc: { attempt: 1 },
+            $unset: { reviewedBy: 1, reviewNote: 1, ...(logUrl ? {} : { logUrl: 1 }) },
+        },
+        { returnDocument: "after", runValidators: true },
+    );
+    if (!reopened) throw new RewardsError(409, "You have already submitted this task");
+    return reopened;
 }
 
 /** Administrator decision on a pending (AI log) submission. */
@@ -346,7 +384,8 @@ export async function redeemVoucher(student: Types.ObjectId, voucherId: string) 
 /** Adds codes to a voucher and raises its stock by the same amount. */
 export async function addVoucherCodes(voucherId: string, codes: string[]) {
     const unique = new Set(codes);
-    if (unique.size !== codes.length) throw new RewardsError(400, "The new codes contain duplicates");
+    if (unique.size !== codes.length)
+        throw new RewardsError(400, "The new codes contain duplicates");
 
     const voucher = await Voucher.findById(voucherId).select("+codes");
     if (!voucher) throw new RewardsError(404, "Voucher not found");

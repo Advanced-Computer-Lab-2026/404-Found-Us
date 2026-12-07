@@ -162,7 +162,9 @@ describe("Sponsor Rewards", () => {
         });
 
         it("rejects a duplicate sponsor name", async () => {
-            const res = await admin.post("/api/rewards/admin/sponsors").send({ name: "Acme Cloud" });
+            const res = await admin
+                .post("/api/rewards/admin/sponsors")
+                .send({ name: "Acme Cloud" });
             expect(res.status).toBe(409);
         });
     });
@@ -254,7 +256,11 @@ describe("Sponsor Rewards", () => {
         });
 
         it("accepts only http(s) links, treats an empty link as none, and keeps links off surveys", async () => {
-            for (const logUrl of ["javascript:alert(1)", "ftp://files.example.com/log", "not a url"]) {
+            for (const logUrl of [
+                "javascript:alert(1)",
+                "ftp://files.example.com/log",
+                "not a url",
+            ]) {
                 const res = await normal
                     .post(`/api/rewards/tasks/${aiLogId}/submissions`)
                     .send({ logText: "My log", logUrl });
@@ -306,6 +312,50 @@ describe("Sponsor Rewards", () => {
             });
             expect((await normal.get("/api/rewards/points")).body.balance).toBe(50);
         });
+
+        it("lets a rejected log be sent again, as a fresh pending attempt", async () => {
+            const res = await normal
+                .post(`/api/rewards/tasks/${aiLogId}/submissions`)
+                .send({ logText: "The full conversation", logUrl: "https://claude.ai/share/xyz" });
+            expect(res.status).toBe(201);
+            expect(res.body.submission).toMatchObject({
+                id: normalSubmissionId,
+                status: "pending",
+                pointsAwarded: 0,
+                reviewNote: null,
+                attempt: 2,
+            });
+
+            const queue = await admin.get("/api/rewards/admin/submissions");
+            const entry = queue.body.submissions.find(
+                (s: { id: string }) => s.id === normalSubmissionId,
+            );
+            expect(entry).toMatchObject({
+                logText: "The full conversation",
+                logUrl: "https://claude.ai/share/xyz",
+                attempt: 2,
+            });
+
+            // Pending again, so it cannot be sent a third time until it is decided.
+            const whilePending = await normal
+                .post(`/api/rewards/tasks/${aiLogId}/submissions`)
+                .send({ logText: "Another try" });
+            expect(whilePending.status).toBe(409);
+
+            const rejected = await admin
+                .post(`/api/rewards/admin/submissions/${normalSubmissionId}/review`)
+                .send({ decision: "reject" });
+            expect(rejected.status).toBe(200);
+            expect((await normal.get("/api/rewards/points")).body.balance).toBe(50);
+        });
+
+        it("does not let an approved log be sent again", async () => {
+            const res = await advising
+                .post(`/api/rewards/tasks/${aiLogId}/submissions`)
+                .send({ logText: "Again" });
+            expect(res.status).toBe(409);
+            expect((await advising.get("/api/rewards/points")).body.balance).toBe(80);
+        });
     });
 
     describe("vouchers", () => {
@@ -334,7 +384,9 @@ describe("Sponsor Rewards", () => {
                 costPoints: 1000,
                 codes: ["BIG-1"],
             });
-            const res = await normal.post(`/api/rewards/vouchers/${expensive.body.voucher.id}/redeem`);
+            const res = await normal.post(
+                `/api/rewards/vouchers/${expensive.body.voucher.id}/redeem`,
+            );
             expect(res.status).toBe(409);
             expect(res.body.error).toContain("950 more points");
         });

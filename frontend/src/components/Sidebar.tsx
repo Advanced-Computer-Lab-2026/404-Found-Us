@@ -56,6 +56,8 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
+    // Extra feature: Sponsor Rewards
+    { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
 
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -68,6 +70,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
+    // Extra feature: Sponsor Rewards
+    { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
 
 // Grouped like the Coordinator's menu: Home first, then each area of work. Every item

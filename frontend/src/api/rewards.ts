@@ -58,7 +58,14 @@ export interface MySubmission {
     status: SubmissionStatus;
     pointsAwarded: number;
     reviewNote: string | null;
+    /** 1 for the first send; goes up each time a rejected AI log is sent again. */
+    attempt: number;
     submittedAt: string;
+}
+
+/** A rejected AI log can be sent again; anything else is final. */
+export function canSubmit(submission: MySubmission | null): boolean {
+    return submission === null || submission.status === "rejected";
 }
 
 /** An open task as a student sees it, with the sponsor and their own submission. */
@@ -116,6 +123,7 @@ export interface ReviewSubmission {
     logUrl: string | null;
     pointsAwarded: number;
     reviewNote: string | null;
+    attempt: number;
     submittedAt: string;
 }
 
