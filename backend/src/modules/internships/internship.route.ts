@@ -3,7 +3,12 @@ import mongoose from "mongoose";
 import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User, isStudentRole } from "../users/User.js";
-import { INTERNSHIP_MAJORS, InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
+import {
+    INTERNSHIP_MAJORS,
+    INTERNSHIP_STUDENT_STATUSES,
+    InternshipPosting,
+    InternshipStudent,
+} from "./InternshipPosting.js";
 import { createPosting, InternshipError } from "./internship.service.js";
 
 // Req 129: Coordinators create internal internship postings; each posting is
@@ -27,6 +32,15 @@ const postingInput = z.object({
         .min(1, "Choose at least one semester"),
 });
 
+// Administrators may view every posting and its students, but only
+// Coordinators create postings (Req 129).
+function staffViewer(role: string) {
+    return role === "Coordinator" || role === "Administrator";
+}
+function staffViewOnly(role: string) {
+    if (!staffViewer(role))
+        throw new InternshipError(403, "Only coordinators and administrators may view all postings");
+}
 function coordinatorOnly(role: string) {
     if (role !== "Coordinator")
         throw new InternshipError(403, "Only coordinators may manage internship postings");
@@ -37,13 +51,38 @@ function postingId(value: unknown) {
     return id;
 }
 
-/** Number of linked students per posting, by status. */
+interface LinkCount {
+    eligible: number;
+    signedUp: number;
+}
+
+/** Per posting: students linked to it (any status) and those signed up. */
 async function linkCounts(ids: mongoose.Types.ObjectId[]) {
-    const rows = await InternshipStudent.aggregate<{ _id: mongoose.Types.ObjectId; count: number }>([
+    const rows = await InternshipStudent.aggregate<{ _id: mongoose.Types.ObjectId } & LinkCount>([
         { $match: { posting: { $in: ids } } },
-        { $group: { _id: "$posting", count: { $sum: 1 } } },
+        {
+            $group: {
+                _id: "$posting",
+                eligible: { $sum: 1 },
+                signedUp: { $sum: { $cond: [{ $eq: ["$status", "Signed Up"] }, 1, 0] } },
+            },
+        },
     ]);
-    return new Map(rows.map((r) => [String(r._id), r.count]));
+    return new Map(rows.map((r) => [String(r._id), r]));
+}
+
+// Req 130: capacity, signed-up students and remaining seats.
+function withSeats<T extends { _id: mongoose.Types.ObjectId; capacity: number }>(
+    posting: T,
+    counts: Map<string, LinkCount>,
+) {
+    const c = counts.get(String(posting._id)) ?? { eligible: 0, signedUp: 0 };
+    return {
+        ...posting,
+        eligibleCount: c.eligible,
+        signedUpCount: c.signedUp,
+        remainingSeats: Math.max(0, posting.capacity - c.signedUp),
+    };
 }
 
 internshipRouter.post("/", async (req, res, next) => {
@@ -53,7 +92,12 @@ internshipRouter.post("/", async (req, res, next) => {
         if (!parsed.success)
             throw new InternshipError(400, parsed.error.issues.map((i) => i.message).join(". "));
         const { posting, eligibleCount } = await createPosting(parsed.data, req.user!._id);
-        res.status(201).json({ ...posting.toObject(), eligibleCount });
+        res.status(201).json({
+            ...posting.toObject(),
+            eligibleCount,
+            signedUpCount: 0,
+            remainingSeats: posting.capacity,
+        });
     } catch (error) {
         next(error);
     }
@@ -61,10 +105,10 @@ internshipRouter.post("/", async (req, res, next) => {
 
 internshipRouter.get("/", async (req, res, next) => {
     try {
-        coordinatorOnly(req.user!.role);
+        staffViewOnly(req.user!.role);
         const postings = await InternshipPosting.find().sort({ createdAt: -1 }).lean();
         const counts = await linkCounts(postings.map((p) => p._id));
-        res.json(postings.map((p) => ({ ...p, eligibleCount: counts.get(String(p._id)) ?? 0 })));
+        res.json(postings.map((p) => withSeats(p, counts)));
     } catch (error) {
         next(error);
     }
@@ -107,29 +151,32 @@ internshipRouter.get("/:id", async (req, res, next) => {
     try {
         const id = postingId(req.params.id);
         const viewer = req.user!;
-        if (viewer.role !== "Coordinator") {
+        if (!staffViewer(viewer.role)) {
             const link = await InternshipStudent.findOne({ posting: id, student: viewer._id });
             if (!link) throw new InternshipError(404, "Internship posting not found");
         }
         const posting = await InternshipPosting.findById(id).lean();
         if (!posting) throw new InternshipError(404, "Internship posting not found");
-        const counts = await linkCounts([posting._id]);
-        res.json({ ...posting, eligibleCount: counts.get(String(posting._id)) ?? 0 });
+        res.json(withSeats(posting, await linkCounts([posting._id])));
     } catch (error) {
         next(error);
     }
 });
 
-// The students a posting is linked to.
+// The students a posting is linked to; `?status=Signed Up` gives only those
+// who signed up (Req 130), earliest first.
 internshipRouter.get("/:id/students", async (req, res, next) => {
     try {
-        coordinatorOnly(req.user!.role);
+        staffViewOnly(req.user!.role);
         const id = postingId(req.params.id);
+        const raw = req.query.status === undefined ? undefined : String(req.query.status);
+        const status = INTERNSHIP_STUDENT_STATUSES.find((s) => s === raw);
+        if (raw !== undefined && !status) throw new InternshipError(400, "Unknown status");
         if (!(await InternshipPosting.exists({ _id: id })))
             throw new InternshipError(404, "Internship posting not found");
-        const links = await InternshipStudent.find({ posting: id })
+        const links = await InternshipStudent.find({ posting: id, ...(status ? { status } : {}) })
             .populate("student", "fullName email student.studentId student.major student.currentSemester")
-            .sort({ createdAt: 1 })
+            .sort(status === "Signed Up" ? { signedUpAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
         res.json(links);
     } catch (error) {

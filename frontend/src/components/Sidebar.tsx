@@ -102,6 +102,8 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconClockPlus },
             { label: "Financial records", to: "/financial-records", icon: IconReceipt },
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+            // Req 129-130: view-only for Administrators
+            { label: "Internship postings", to: "/internships", icon: IconBriefcase },
         ],
     },
 ];

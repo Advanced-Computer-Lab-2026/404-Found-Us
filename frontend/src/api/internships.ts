@@ -20,7 +20,12 @@ export interface InternshipPosting {
     createdAt: string;
     /** Number of students the posting is linked to. */
     eligibleCount?: number;
+    /** Req 130: students who signed up, and the seats left. */
+    signedUpCount?: number;
+    remainingSeats?: number;
 }
+
+export type InternshipStudentStatus = "Eligible" | "Signed Up";
 
 export interface InternshipInput {
     title: string;
@@ -37,14 +42,15 @@ export interface InternshipInput {
 
 /** A posting as linked to one student. */
 export interface StudentInternship {
-    status: "Eligible";
+    status: InternshipStudentStatus;
     linkedAt: string;
     posting: InternshipPosting;
 }
 
 export interface InternshipStudentRow {
     _id: string;
-    status: string;
+    status: InternshipStudentStatus;
+    signedUpAt?: string;
     student: {
         _id: string;
         fullName: string;
@@ -56,8 +62,12 @@ export interface InternshipStudentRow {
 export const getInternships = () => apiRequest<InternshipPosting[]>("/internships");
 export const createInternship = (data: InternshipInput) =>
     apiRequest<InternshipPosting>("/internships", { method: "POST", body: data });
-export const getInternshipStudents = (id: string) =>
-    apiRequest<InternshipStudentRow[]>(`/internships/${encodeURIComponent(id)}/students`);
+export const getInternship = (id: string) =>
+    apiRequest<InternshipPosting>(`/internships/${encodeURIComponent(id)}`);
+export const getInternshipStudents = (id: string, status?: InternshipStudentStatus) =>
+    apiRequest<InternshipStudentRow[]>(
+        `/internships/${encodeURIComponent(id)}/students${status ? `?status=${encodeURIComponent(status)}` : ""}`,
+    );
 export const getMyInternships = () => apiRequest<StudentInternship[]>("/internships/mine");
 export const getStudentInternships = (studentId: string) =>
     apiRequest<StudentInternship[]>(`/internships/students/${encodeURIComponent(studentId)}`);

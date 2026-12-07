@@ -65,6 +65,12 @@ describe("Req 129: internal internship postings", () => {
             role: "Coordinator",
         });
         await User.create({
+            fullName: "Administrator",
+            email: "intern.admin@guc.edu.eg",
+            password,
+            role: "Administrator",
+        });
+        await User.create({
             fullName: "Advisor",
             email: "intern.advisor@guc.edu.eg",
             password,
@@ -161,6 +167,70 @@ describe("Req 129: internal internship postings", () => {
             .post("/api/internships")
             .send({ ...valid(), eligibleSemesters: [11] })
             .expect(400);
+    });
+
+    it("Req 130: opens a posting with capacity, remaining seats and signed-up students", async () => {
+        const posting = (
+            await coordinator
+                .post("/api/internships")
+                .send({ ...valid(), capacity: 2, eligibleMajors: ["CS", "DMET"], eligibleSemesters: [6, 8] })
+                .expect(201)
+        ).body;
+        expect(posting.signedUpCount).toBe(0);
+        expect(posting.remainingSeats).toBe(2);
+
+        // Sign-up itself is a later requirement; mark two students as signed up.
+        await InternshipStudent.updateOne(
+            { posting: posting._id, student: dmetSix._id },
+            { $set: { status: "Signed Up", signedUpAt: new Date(Date.now() - 1000) } },
+        );
+        await InternshipStudent.updateOne(
+            { posting: posting._id, student: csSix._id },
+            { $set: { status: "Signed Up", signedUpAt: new Date() } },
+        );
+
+        const details = (await coordinator.get(`/api/internships/${posting._id}`).expect(200)).body;
+        expect(details).toMatchObject({
+            title: "Backend intern",
+            capacity: 2,
+            eligibleCount: 3,
+            signedUpCount: 2,
+            remainingSeats: 0,
+        });
+
+        const signedUp = (
+            await coordinator
+                .get(`/api/internships/${posting._id}/students`)
+                .query({ status: "Signed Up" })
+                .expect(200)
+        ).body as { status: string; student: { _id: string } }[];
+        // Earliest sign-up first.
+        expect(signedUp.map((s) => s.student._id)).toEqual([String(dmetSix._id), String(csSix._id)]);
+        expect(signedUp.every((s) => s.status === "Signed Up")).toBe(true);
+
+        const list = (await coordinator.get("/api/internships").expect(200)).body as {
+            _id: string;
+            remainingSeats: number;
+        }[];
+        expect(list.find((p) => p._id === posting._id)?.remainingSeats).toBe(0);
+
+        await coordinator
+            .get(`/api/internships/${posting._id}/students`)
+            .query({ status: "Nope" })
+            .expect(400);
+        const studentAgent = await login(csSix.email);
+        await studentAgent.get(`/api/internships/${posting._id}/students`).expect(403);
+    });
+
+    it("lets administrators view postings but not create them", async () => {
+        const posting = (await coordinator.post("/api/internships").send(valid()).expect(201)).body;
+        const admin = await login("intern.admin@guc.edu.eg");
+        const list = (await admin.get("/api/internships").expect(200)).body as { _id: string }[];
+        expect(list.map((p) => p._id)).toContain(posting._id);
+        const details = (await admin.get(`/api/internships/${posting._id}`).expect(200)).body;
+        expect(details).toHaveProperty("remainingSeats", posting.capacity);
+        await admin.get(`/api/internships/${posting._id}/students`).expect(200);
+        await admin.post("/api/internships").send(valid()).expect(403);
     });
 
     it("lets only coordinators create or list postings", async () => {

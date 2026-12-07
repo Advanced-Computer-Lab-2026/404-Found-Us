@@ -219,6 +219,12 @@ const InternshipPostingsPage = lazy(() =>
         default: module.InternshipPostingsPage,
     })),
 );
+// Req 130: a posting's details, seats and signed-up students.
+const InternshipPostingDetailsPage = lazy(() =>
+    import("./pages/InternshipPostingDetailsPage.tsx").then((module) => ({
+        default: module.InternshipPostingDetailsPage,
+    })),
+);
 const MyInternshipsPage = lazy(() =>
     import("./pages/MyInternshipsPage.tsx").then((module) => ({
         default: module.MyInternshipsPage,
@@ -406,6 +412,11 @@ export function App() {
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                         {/* Req 129: internal internship postings */}
                         <Route path="/internships" element={<InternshipPostingsPage />} />
+                        {/* Req 130: one posting's details and signed-up students */}
+                        <Route
+                            path="/internships/:id"
+                            element={<InternshipPostingDetailsPage />}
+                        />
                         <Route path="/my-internships" element={<MyInternshipsPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"

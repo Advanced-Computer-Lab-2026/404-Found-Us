@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import {
     Alert,
     Badge,
@@ -7,7 +8,6 @@ import {
     Modal,
     MultiSelect,
     NumberInput,
-    Paper,
     SimpleGrid,
     Stack,
     Text,
@@ -18,19 +18,16 @@ import { IconPlus } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
-import { Paged } from "../components/ui/Paged.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { formatDate } from "../utils/format.ts";
 import {
     createInternship,
     getInternships,
-    getInternshipStudents,
     INTERNSHIP_MAJORS,
     type InternshipInput,
     type InternshipMajor,
     type InternshipPosting,
-    type InternshipStudentRow,
 } from "../api/internships.ts";
 
 const SEMESTERS = Array.from({ length: 10 }, (_, i) => String(i + 1));
@@ -58,14 +55,13 @@ function weeksBetween(start: string, end: string) {
 // linked to every student whose major and current semester are eligible.
 export function InternshipPostingsPage() {
     const { user } = useAuth();
-    return user?.role === "Coordinator" ? (
-        <CoordinatorInternships />
-    ) : (
-        <NoAccess text="Only coordinators can manage internship postings." />
-    );
+    // Administrators view postings; only Coordinators create them.
+    if (user?.role === "Coordinator") return <PostingsList canCreate />;
+    if (user?.role === "Administrator") return <PostingsList canCreate={false} />;
+    return <NoAccess text="Only coordinators and administrators can view internship postings." />;
 }
 
-function CoordinatorInternships() {
+function PostingsList({ canCreate }: { canCreate: boolean }) {
     const [postings, setPostings] = useState<InternshipPosting[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
@@ -74,10 +70,7 @@ function CoordinatorInternships() {
     const [draft, setDraft] = useState<InternshipInput>(empty);
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
-    const [roster, setRoster] = useState<{
-        title: string;
-        rows: InternshipStudentRow[];
-    } | null>(null);
+    const navigate = useNavigate();
 
     useEffect(() => {
         let active = true;
@@ -121,15 +114,6 @@ function CoordinatorInternships() {
         }
     }
 
-    async function showStudents(posting: InternshipPosting) {
-        setError(null);
-        try {
-            setRoster({ title: posting.title, rows: await getInternshipStudents(posting._id) });
-        } catch (e) {
-            setError(e instanceof Error ? e.message : "Unable to load eligible students");
-        }
-    }
-
     return (
         <Stack gap={24}>
             <AppHeader
@@ -137,18 +121,20 @@ function CoordinatorInternships() {
                 subtitle="Internal internships, shown to every eligible student as soon as they are posted"
             />
             {error && <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />}
-            <Group justify="flex-end">
-                <Button
-                    leftSection={<IconPlus size={16} />}
-                    onClick={() => {
-                        setDraft(empty());
-                        setFormError(null);
-                        setOpened(true);
-                    }}
-                >
-                    Create posting
-                </Button>
-            </Group>
+            {canCreate && (
+                <Group justify="flex-end">
+                    <Button
+                        leftSection={<IconPlus size={16} />}
+                        onClick={() => {
+                            setDraft(empty());
+                            setFormError(null);
+                            setOpened(true);
+                        }}
+                    >
+                        Create posting
+                    </Button>
+                </Group>
+            )}
             <DataTable<InternshipPosting>
                 rows={postings}
                 loading={loading}
@@ -158,7 +144,9 @@ function CoordinatorInternships() {
                 minWidth={900}
                 empty={{
                     title: "No internship postings yet",
-                    text: "Create a posting and it will be shown to every eligible student.",
+                    text: canCreate
+                        ? "Create a posting and it will be shown to every eligible student."
+                        : "Postings appear here once a coordinator creates them.",
                 }}
                 columns={[
                     {
@@ -184,7 +172,8 @@ function CoordinatorInternships() {
                                     {formatDate(p.startDate)} – {formatDate(p.endDate)}
                                 </Text>
                                 <Text fz="xs" c="dimmed">
-                                    {p.durationWeeks} weeks · sign up by {formatDate(p.signUpDeadline)}
+                                    {p.durationWeeks} weeks · sign up by{" "}
+                                    {formatDate(p.signUpDeadline)}
                                 </Text>
                             </>
                         ),
@@ -201,20 +190,34 @@ function CoordinatorInternships() {
                             </>
                         ),
                     },
-                    { key: "capacity", header: "Capacity", render: (p) => p.capacity },
                     {
-                        key: "students",
-                        header: "Eligible students",
-                        render: (p) => (
-                            <Button variant="light" size="xs" onClick={() => void showStudents(p)}>
-                                <Badge variant="transparent" size="sm" mr={4}>
-                                    {p.eligibleCount ?? 0}
-                                </Badge>
-                                View
-                            </Button>
-                        ),
+                        // Req 130: capacity and remaining seats
+                        key: "seats",
+                        header: "Seats",
+                        sort: (p) => p.remainingSeats ?? p.capacity,
+                        render: (p) => {
+                            const left = p.remainingSeats ?? p.capacity;
+                            return (
+                                <>
+                                    <Badge variant="light" color={left === 0 ? "orange" : "green"}>
+                                        {left} of {p.capacity} left
+                                    </Badge>
+                                    <Text fz="xs" c="dimmed" mt={4}>
+                                        {p.signedUpCount ?? 0} signed up
+                                    </Text>
+                                </>
+                            );
+                        },
+                    },
+                    {
+                        key: "eligible",
+                        header: "Eligible",
+                        sort: (p) => p.eligibleCount ?? 0,
+                        render: (p) => p.eligibleCount ?? 0,
                     },
                 ]}
+                onRowClick={(p) => navigate(`/internships/${p._id}`)}
+                rowLabel={(p) => `Open ${p.title}`}
             />
 
             <Modal
@@ -317,43 +320,6 @@ function CoordinatorInternships() {
                         </Button>
                     </Group>
                 </Stack>
-            </Modal>
-
-            <Modal
-                opened={roster !== null}
-                onClose={() => setRoster(null)}
-                title={roster ? `Eligible students · ${roster.title}` : "Eligible students"}
-                size="lg"
-            >
-                {roster?.rows.length === 0 ? (
-                    <Text c="dimmed">No students matched this posting's majors and semesters.</Text>
-                ) : (
-                    <Paged items={roster?.rows ?? []} noun="student">
-                        {(shown) => (
-                            <Stack>
-                                {shown.map((r) => (
-                                    <Paper withBorder p="sm" key={r._id}>
-                                        <Group justify="space-between">
-                                            <div>
-                                                <Text fw={600}>
-                                                    {r.student?.fullName ?? "Unavailable student"}
-                                                </Text>
-                                                <Text size="sm" c="dimmed">
-                                                    {r.student?.student.studentId} ·{" "}
-                                                    {r.student?.student.major} · semester{" "}
-                                                    {r.student?.student.currentSemester}
-                                                </Text>
-                                            </div>
-                                            <Badge variant="light" color="green">
-                                                {r.status}
-                                            </Badge>
-                                        </Group>
-                                    </Paper>
-                                ))}
-                            </Stack>
-                        )}
-                    </Paged>
-                )}
             </Modal>
         </Stack>
     );
