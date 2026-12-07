@@ -444,6 +444,21 @@ describe("Sponsor Rewards", () => {
             const mine = await normal.get("/api/rewards/redemptions");
             expect(mine.body.redemptions).toHaveLength(1);
             expect(mine.body.redemptions[0]).toMatchObject({ code: "ACME-1", costPoints: 30 });
+
+            // The history links the spending row to the redemption, so it can show the code,
+            // and can list only what was earned or only what was spent.
+            const spent = await normal.get("/api/rewards/points?kind=spent");
+            expect(spent.body.entries).toHaveLength(1);
+            expect(spent.body.entries[0]).toMatchObject({
+                delta: -30,
+                refType: "redemption",
+                refId: res.body.redemption.id,
+            });
+            const earned = await normal.get("/api/rewards/points?kind=earned");
+            expect(earned.body.entries.every((e: { delta: number }) => e.delta > 0)).toBe(true);
+            expect(earned.body.balance).toBe(20);
+            const searched = await normal.get("/api/rewards/points?search=redeemed");
+            expect(searched.body.entries.map((e: { delta: number }) => e.delta)).toEqual([-30]);
         });
 
         it("reports sold out once the codes run out", async () => {

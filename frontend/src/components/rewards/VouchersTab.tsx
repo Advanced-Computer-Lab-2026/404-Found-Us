@@ -1,18 +1,6 @@
 import { useEffect, useState } from "react";
-import {
-    Alert,
-    Avatar,
-    Badge,
-    Button,
-    Group,
-    Modal,
-    Paper,
-    SimpleGrid,
-    Stack,
-    Text,
-    Tooltip,
-} from "@mantine/core";
-import { IconAlertCircle, IconTicket } from "@tabler/icons-react";
+import { Alert, Button, Group, Modal, Select, Stack, Switch, Text } from "@mantine/core";
+import { IconAlertCircle } from "@tabler/icons-react";
 import {
     redeemVoucher,
     getVouchers,
@@ -20,98 +8,22 @@ import {
     type StudentVoucher,
 } from "../../api/rewards.ts";
 import { ApiError } from "../../api/client.ts";
-import { EmptyState, ErrorState, LoadingState } from "../ui/PageStates.tsx";
+import { DataTable } from "../ui/DataTable.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
+import { StatusBadge } from "../ui/StatusBadge.tsx";
+import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { daysUntil, formatDate } from "../../utils/format.ts";
 import { VoucherCode } from "./VoucherCode.tsx";
+import "./rewards.css";
 
-function expiresText(expiresAt: string | null): string | null {
-    if (!expiresAt) return null;
+function expiresText(expiresAt: string | null): string {
+    if (!expiresAt) return "No expiry";
     const days = daysUntil(expiresAt);
-    if (days === null) return null;
-    if (days <= 0) return "Expires today";
-    if (days <= 7) return `Expires in ${days} day${days === 1 ? "" : "s"}`;
-    return `Valid until ${formatDate(expiresAt)}`;
-}
-
-/** Why a voucher cannot be redeemed right now, or null when it can. */
-function redeemBlock(voucher: StudentVoucher, balance: number | null): string | null {
-    if (voucher.stock === 0) return "Sold out";
-    if (balance !== null && balance < voucher.costPoints) {
-        return `You need ${voucher.costPoints - balance} more points`;
-    }
-    return null;
-}
-
-function VoucherCard({
-    voucher,
-    balance,
-    onRedeem,
-}: {
-    voucher: StudentVoucher;
-    balance: number | null;
-    onRedeem: (voucher: StudentVoucher) => void;
-}) {
-    const block = redeemBlock(voucher, balance);
-    const expires = expiresText(voucher.expiresAt);
-
-    return (
-        <Paper withBorder radius="lg" p="md" style={{ opacity: voucher.stock === 0 ? 0.7 : 1 }}>
-            <Stack gap="sm" h="100%">
-                <Group gap="sm" wrap="nowrap">
-                    <Avatar src={voucher.sponsor?.logoUrl} radius="md" size={36}>
-                        {voucher.sponsor?.name.slice(0, 2).toUpperCase()}
-                    </Avatar>
-                    <Text fz="xs" c="dimmed" truncate>
-                        {voucher.sponsor?.name ?? "Sponsor"}
-                    </Text>
-                </Group>
-                <div>
-                    <Text fw={650}>{voucher.title}</Text>
-                    {voucher.description && (
-                        <Text fz="sm" c="dimmed" lineClamp={3}>
-                            {voucher.description}
-                        </Text>
-                    )}
-                </div>
-                <Group gap={8}>
-                    <Text
-                        fz="xs"
-                        c={voucher.stock > 0 && voucher.stock <= 5 ? "orange.8" : "dimmed"}
-                    >
-                        {voucher.stock === 0 ? "None left" : `${voucher.stock} left`}
-                    </Text>
-                    {expires && (
-                        <Text fz="xs" c="dimmed">
-                            · {expires}
-                        </Text>
-                    )}
-                </Group>
-                <Group justify="space-between" mt="auto" wrap="nowrap">
-                    <Badge size="lg" variant="light" color="brand">
-                        {voucher.costPoints} pts
-                    </Badge>
-                    <Tooltip label={block} disabled={!block}>
-                        {/* A span, so the tooltip still shows on the disabled button. */}
-                        <span>
-                            <Button
-                                size="xs"
-                                disabled={Boolean(block)}
-                                onClick={() => onRedeem(voucher)}
-                            >
-                                {voucher.stock === 0 ? "Sold out" : "Redeem"}
-                            </Button>
-                        </span>
-                    </Tooltip>
-                </Group>
-                {block && voucher.stock > 0 && (
-                    <Text fz="xs" c="dimmed" ta="right" mt={-6}>
-                        {block}
-                    </Text>
-                )}
-            </Stack>
-        </Paper>
-    );
+    if (days === null) return formatDate(expiresAt);
+    if (days <= 0) return "Today";
+    if (days <= 7) return `In ${days} day${days === 1 ? "" : "s"}`;
+    return formatDate(expiresAt);
 }
 
 /** Confirm, redeem, then show the code. */
@@ -159,7 +71,7 @@ function RedeemModal({
                     </Text>
                     <VoucherCode code={redemption.code} large />
                     <Text fz="xs" c="dimmed">
-                        You can find this code again any time under History → My vouchers.
+                        You can find this code again any time in History.
                     </Text>
                     <Group justify="flex-end">
                         <Button onClick={onClose}>Done</Button>
@@ -214,6 +126,9 @@ export function VouchersTab({
     const [reload, setReload] = useState(0);
     const [redeeming, setRedeeming] = useState<StudentVoucher | null>(null);
     const [modalKey, setModalKey] = useState(0);
+    const [search, setSearch] = useState("");
+    const [sponsorFilter, setSponsorFilter] = useState<string | null>(null);
+    const [affordable, setAffordable] = useState(false);
 
     useEffect(() => {
         let cancelled = false;
@@ -231,45 +146,187 @@ export function VouchersTab({
         };
     }, [reload]);
 
-    if (error) {
-        return (
-            <ErrorState
-                message={error}
-                onRetry={() => {
-                    setError(null);
-                    setVouchers(null);
-                    setReload((count) => count + 1);
-                }}
-            />
-        );
-    }
-    if (!vouchers) return <LoadingState variant="list" rows={4} />;
-    if (vouchers.length === 0) {
-        return (
-            <EmptyState
-                framed
-                icon={<IconTicket size={24} />}
-                title="No vouchers right now"
-                text="GUC's partner sponsors add new vouchers from time to time."
-            />
-        );
+    function retry() {
+        setError(null);
+        setVouchers(null);
+        setReload((count) => count + 1);
     }
 
+    const visible = (() => {
+        if (!vouchers) return null;
+        const needle = search.trim().toLowerCase();
+        return vouchers.filter((voucher) => {
+            if (sponsorFilter && voucher.sponsor?.id !== sponsorFilter) return false;
+            if (affordable && (balance === null || balance < voucher.costPoints)) return false;
+            if (affordable && voucher.stock === 0) return false;
+            if (!needle) return true;
+            return `${voucher.title} ${voucher.sponsor?.name ?? ""}`.toLowerCase().includes(needle);
+        });
+    })();
+    const filtered = search.trim() !== "" || sponsorFilter !== null || affordable;
+
+    const sponsorOptions = Array.from(
+        new Map(
+            (vouchers ?? [])
+                .filter((voucher) => voucher.sponsor)
+                .map((voucher) => [voucher.sponsor!.id, voucher.sponsor!.name]),
+        ),
+        ([value, label]) => ({ value, label }),
+    );
+
     return (
-        <>
-            <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                {vouchers.map((voucher) => (
-                    <VoucherCard
-                        key={voucher.id}
-                        voucher={voucher}
-                        balance={balance}
-                        onRedeem={(next) => {
-                            setModalKey((count) => count + 1);
-                            setRedeeming(next);
-                        }}
+        <Panel>
+            <Stack gap="md">
+                <FilterBar
+                    search={search}
+                    onSearch={setSearch}
+                    searchPlaceholder="Search by voucher or sponsor"
+                    active={filtered}
+                    onClear={() => {
+                        setSearch("");
+                        setSponsorFilter(null);
+                        setAffordable(false);
+                    }}
+                >
+                    <Select
+                        label="Sponsor"
+                        placeholder="All sponsors"
+                        clearable
+                        value={sponsorFilter}
+                        data={sponsorOptions}
+                        onChange={setSponsorFilter}
                     />
-                ))}
-            </SimpleGrid>
+                    <Switch
+                        label="Only what I can afford"
+                        checked={affordable}
+                        onChange={(event) => setAffordable(event.currentTarget.checked)}
+                        style={{ alignSelf: "center" }}
+                    />
+                </FilterBar>
+                <div className="reward-table">
+                    <DataTable<StudentVoucher>
+                        rows={visible}
+                        rowKey={(voucher) => voucher.id}
+                        error={error}
+                        onRetry={retry}
+                        noun="voucher"
+                        pageSize={10}
+                        minWidth={820}
+                        resetKey={`${search}|${sponsorFilter}|${affordable}`}
+                        defaultSort={{ key: "cost", direction: "asc" }}
+                        empty={
+                            filtered
+                                ? { title: "No vouchers match", text: "Try other filters." }
+                                : {
+                                      title: "No vouchers right now",
+                                      text: "GUC's partner sponsors add new vouchers from time to time.",
+                                  }
+                        }
+                        columns={[
+                            {
+                                key: "title",
+                                header: "Voucher",
+                                align: "left",
+                                width: "30%",
+                                sort: (voucher) => voucher.title,
+                                render: (voucher) => (
+                                    <Text fz="sm" fw={600}>
+                                        {voucher.title}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "sponsor",
+                                header: "Sponsor",
+                                width: "18%",
+                                sort: (voucher) => voucher.sponsor?.name ?? "",
+                                render: (voucher) => (
+                                    <Text fz="sm">{voucher.sponsor?.name ?? "Sponsor"}</Text>
+                                ),
+                            },
+                            {
+                                key: "cost",
+                                header: "Cost",
+                                width: "11%",
+                                nowrap: true,
+                                sort: (voucher) => voucher.costPoints,
+                                render: (voucher) => (
+                                    <Text fz="sm" fw={600}>
+                                        {voucher.costPoints} pts
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "left",
+                                header: "Left",
+                                width: "9%",
+                                nowrap: true,
+                                sort: (voucher) => voucher.stock,
+                                render: (voucher) => (
+                                    <Text
+                                        fz="sm"
+                                        c={
+                                            voucher.stock === 0
+                                                ? "red.7"
+                                                : voucher.stock <= 5
+                                                  ? "orange.8"
+                                                  : undefined
+                                        }
+                                    >
+                                        {voucher.stock}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "expires",
+                                header: "Expires",
+                                width: "14%",
+                                nowrap: true,
+                                sort: (voucher) => voucher.expiresAt ?? "",
+                                render: (voucher) => (
+                                    <Text fz="sm" c="dimmed">
+                                        {expiresText(voucher.expiresAt)}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "action",
+                                header: "",
+                                width: "18%",
+                                render: (voucher) => {
+                                    if (voucher.stock === 0) {
+                                        return <StatusBadge status="rejected" label="Sold out" />;
+                                    }
+                                    const short =
+                                        balance !== null && balance < voucher.costPoints
+                                            ? voucher.costPoints - balance
+                                            : 0;
+                                    if (short > 0) {
+                                        return (
+                                            <Text fz="xs" c="dimmed">
+                                                {short} more pts needed
+                                            </Text>
+                                        );
+                                    }
+                                    return (
+                                        <Group>
+                                            <Button
+                                                size="xs"
+                                                onClick={() => {
+                                                    setModalKey((count) => count + 1);
+                                                    setRedeeming(voucher);
+                                                }}
+                                            >
+                                                Redeem
+                                            </Button>
+                                        </Group>
+                                    );
+                                },
+                            },
+                        ]}
+                    />
+                </div>
+            </Stack>
 
             {redeeming && (
                 <RedeemModal
@@ -291,6 +348,6 @@ export function VouchersTab({
                     onStale={() => setReload((count) => count + 1)}
                 />
             )}
-        </>
+        </Panel>
     );
 }

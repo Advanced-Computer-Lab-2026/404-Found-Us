@@ -239,6 +239,11 @@ const RewardsAdminPage = lazy(() =>
         default: module.RewardsAdminPage,
     })),
 );
+const RewardsTaskPage = lazy(() =>
+    import("./pages/RewardsTaskPage.tsx").then((module) => ({
+        default: module.RewardsTaskPage,
+    })),
+);
 const RewardsNewTaskPage = lazy(() =>
     import("./pages/RewardsNewPages.tsx").then((module) => ({
         default: module.RewardsNewTaskPage,
@@ -427,6 +432,7 @@ export function App() {
                         <Route path="/rewards" element={<RewardsPage />} />
                         <Route path="/rewards/vouchers" element={<RewardsPage />} />
                         <Route path="/rewards/history" element={<RewardsPage />} />
+                        <Route path="/rewards/tasks/:id" element={<RewardsTaskPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}

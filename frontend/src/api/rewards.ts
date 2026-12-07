@@ -95,6 +95,8 @@ export interface LedgerEntry {
     delta: number;
     reason: string;
     refType: PointsRefType;
+    /** The task submission or redemption behind this change. */
+    refId: string | null;
     date: string;
 }
 
@@ -144,8 +146,12 @@ export function submitRewardTask(
 export function getPoints(
     page = 1,
     pageSize = 10,
+    filters: { kind?: "earned" | "spent"; search?: string } = {},
 ): Promise<{ balance: number; entries: LedgerEntry[]; pagination: Pagination }> {
-    return apiRequest(`/rewards/points?page=${page}&pageSize=${pageSize}`);
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (filters.kind) params.set("kind", filters.kind);
+    if (filters.search?.trim()) params.set("search", filters.search.trim());
+    return apiRequest(`/rewards/points?${params.toString()}`);
 }
 
 export async function getVouchers(): Promise<StudentVoucher[]> {

@@ -289,14 +289,27 @@ rewardsRouter.post(
     }),
 );
 
+const pointsQuery = pageQuery.extend({
+    /** Only points gained, or only points spent. */
+    kind: z.enum(["earned", "spent"]).optional(),
+    /** Part of what the change was for, such as a task or voucher title. */
+    search: z.string().trim().max(100).optional(),
+});
+
 /** Balance and ledger history, newest first. */
 rewardsRouter.get(
     "/points",
     ...studentOnly,
-    validate({ query: pageQuery }),
+    validate({ query: pointsQuery }),
     route(async (req, res) => {
-        const { page, pageSize } = req.query as unknown as z.infer<typeof pageQuery>;
-        const filter = { student: req.user!._id };
+        const { page, pageSize, kind, search } = req.query as unknown as z.infer<
+            typeof pointsQuery
+        >;
+        const filter = {
+            student: req.user!._id,
+            ...(kind ? { delta: kind === "earned" ? { $gt: 0 } : { $lt: 0 } } : {}),
+            ...(search ? { reason: new RegExp(escapeRegex(search), "i") } : {}),
+        };
         const total = await PointsLedger.countDocuments(filter);
         const pages = pagination(page, pageSize, total);
         const entries = await PointsLedger.find(filter)
@@ -311,6 +324,8 @@ rewardsRouter.get(
                 delta: entry.delta,
                 reason: entry.reason,
                 refType: entry.refType,
+                // A redemption's id, so the history can show its code on the row.
+                refId: entry.refId ?? null,
                 date: entry.createdAt,
             })),
             pagination: pages,

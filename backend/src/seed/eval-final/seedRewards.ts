@@ -31,7 +31,7 @@ async function main(): Promise<void> {
             advising2: await find("advising2@student.guc.edu.eg"),
             normal1: await find("normal1@student.guc.edu.eg"),
         });
-        console.log("Sponsor Rewards demo data ready (3 sponsors, 4 tasks, 4 vouchers).");
+        console.log("Sponsor Rewards demo data ready (3 sponsors, 8 tasks, 4 vouchers).");
     } finally {
         await disconnectDB();
     }

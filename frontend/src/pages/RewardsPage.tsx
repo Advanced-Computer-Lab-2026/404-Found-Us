@@ -6,16 +6,11 @@ import { EarnTasksTab } from "../components/rewards/EarnTasksTab.tsx";
 import { HistoryTab } from "../components/rewards/HistoryTab.tsx";
 import { VouchersTab } from "../components/rewards/VouchersTab.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
-import { StatStrip } from "../components/ui/index.tsx";
+import { HomeStatStrip } from "../components/home/HomeParts.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-import {
-    canSubmit,
-    getPoints,
-    getRewardTasks,
-    type MySubmission,
-    type StudentRewardTask,
-} from "../api/rewards.ts";
+import { canSubmit, getPoints, getRewardTasks, type StudentRewardTask } from "../api/rewards.ts";
 import { errorMessage } from "../utils/errors.ts";
+import "../components/rewards/rewards.css";
 
 // Sponsor Rewards (extra feature), student side. GUC's partner sponsors offer
 // tasks; students earn points and spend them on vouchers. One URL per tab like
@@ -69,28 +64,19 @@ export function RewardsPage() {
         setReload((count) => count + 1);
     }
 
-    // The server sends the new balance with every submission; use it as is.
-    function handleSubmitted(taskId: string, submission: MySubmission, nextBalance: number) {
-        setBalance(nextBalance);
-        setTasks(
-            (current) =>
-                current?.map((task) =>
-                    task.id === taskId ? { ...task, mySubmission: submission } : task,
-                ) ?? null,
-        );
-    }
-
     const todo = tasks?.filter((task) => canSubmit(task.mySubmission)).length;
     const pending = tasks?.filter((task) => task.mySubmission?.status === "pending").length;
 
     return (
-        <Stack gap={16} style={{ flex: 1 }}>
+        <Stack gap={16} style={{ flex: 1 }} className="rewards-page">
             <AppHeader title="Rewards" />
-            <StatStrip
-                items={[
-                    { label: "Points balance", value: balance ?? "—", tone: "green" },
-                    { label: "Tasks to do", value: todo ?? "—", tone: "brand" },
-                    { label: "Waiting for review", value: pending ?? "—", tone: "orange" },
+            {/* The same figures strip as the home pages. */}
+            <HomeStatStrip
+                loading={balance === null && !error}
+                stats={[
+                    { key: "balance", label: "Points balance", value: balance },
+                    { key: "todo", label: "Tasks available", value: todo },
+                    { key: "pending", label: "Waiting for review", value: pending },
                 ]}
             />
             <Tabs
@@ -110,12 +96,7 @@ export function RewardsPage() {
                     ))}
                 </Tabs.List>
                 <Tabs.Panel value="earn">
-                    <EarnTasksTab
-                        tasks={tasks}
-                        error={error}
-                        onRetry={retry}
-                        onSubmitted={handleSubmitted}
-                    />
+                    <EarnTasksTab tasks={tasks} error={error} onRetry={retry} />
                 </Tabs.Panel>
                 <Tabs.Panel value="vouchers">
                     <VouchersTab balance={balance} onBalance={setBalance} />

@@ -1,181 +1,241 @@
-import { useState } from "react";
-import { Avatar, Badge, Button, Group, Paper, SimpleGrid, Stack, Text } from "@mantine/core";
-import { IconClipboardList, IconRobot } from "@tabler/icons-react";
+import { useMemo, useState } from "react";
+import { useNavigate } from "react-router";
+import { Badge, Button, Group, Select, Stack, Text } from "@mantine/core";
 import { canSubmit, type MySubmission, type StudentRewardTask } from "../../api/rewards.ts";
-import { EmptyState, ErrorState, LoadingState } from "../ui/PageStates.tsx";
+import { DataTable } from "../ui/DataTable.tsx";
+import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { SectionLabel } from "../ui/index.tsx";
+import { Panel } from "../ui/index.tsx";
 import { daysUntil, formatDate } from "../../utils/format.ts";
-import { TaskSubmitModal } from "./TaskSubmitModal.tsx";
+import "./rewards.css";
 
-function closesText(endsAt: string | null): string | null {
-    if (!endsAt) return null;
+function closesText(endsAt: string | null): string {
+    if (!endsAt) return "No end date";
     const days = daysUntil(endsAt);
-    if (days === null) return null;
-    if (days <= 0) return "Closes today";
-    if (days === 1) return "Closes tomorrow";
-    if (days <= 7) return `Closes in ${days} days`;
-    return `Closes ${formatDate(endsAt)}`;
+    if (days === null) return formatDate(endsAt);
+    if (days <= 0) return "Today";
+    if (days === 1) return "Tomorrow";
+    if (days <= 7) return `In ${days} days`;
+    return formatDate(endsAt);
 }
 
-function SubmissionStatus({ submission }: { submission: MySubmission }) {
-    if (submission.status === "approved") {
-        return <StatusBadge status="approved" label={`Earned +${submission.pointsAwarded}`} />;
-    }
-    if (submission.status === "pending") {
-        return <StatusBadge status="pending" label="Waiting for review" />;
-    }
-    return <StatusBadge status="rejected" label="Not approved" />;
+/** Where the student stands on a task, in the order the list puts them. */
+const STATES = [
+    { value: "todo", label: "To do", status: "current" },
+    { value: "rejected", label: "Not approved", status: "rejected" },
+    { value: "pending", label: "Waiting for review", status: "pending" },
+    { value: "approved", label: "Earned", status: "approved" },
+] as const;
+
+function taskState(submission: MySubmission | null) {
+    return STATES.find((state) => state.value === (submission?.status ?? "todo"))!;
 }
 
-function TaskCard({
-    task,
-    onOpen,
-}: {
-    task: StudentRewardTask;
-    onOpen: (task: StudentRewardTask) => void;
-}) {
-    const submission = task.mySubmission;
-    const open = canSubmit(submission);
-    const closes = closesText(task.endsAt);
-    const Icon = task.type === "survey" ? IconClipboardList : IconRobot;
-
-    return (
-        <Paper withBorder radius="lg" p="md">
-            <Stack gap="sm" h="100%">
-                <Group justify="space-between" wrap="nowrap" align="flex-start">
-                    <Group gap="sm" wrap="nowrap" miw={0}>
-                        <Avatar src={task.sponsor?.logoUrl} radius="md" size={36}>
-                            {task.sponsor?.name.slice(0, 2).toUpperCase()}
-                        </Avatar>
-                        <Text fz="xs" c="dimmed" truncate>
-                            {task.sponsor?.name ?? "Sponsor"}
-                        </Text>
-                    </Group>
-                    <Badge size="lg" variant="light" color="green" style={{ flexShrink: 0 }}>
-                        +{task.points} pts
-                    </Badge>
-                </Group>
-
-                <div>
-                    <Text fw={650}>{task.title}</Text>
-                    {task.description && (
-                        <Text fz="sm" c="dimmed" lineClamp={2}>
-                            {task.description}
-                        </Text>
-                    )}
-                </div>
-
-                <Group gap={6}>
-                    <Badge variant="light" color="gray" leftSection={<Icon size={12} />} tt="none">
-                        {task.type === "survey"
-                            ? `Survey · ${task.questions.length} question${task.questions.length === 1 ? "" : "s"}`
-                            : "AI log"}
-                    </Badge>
-                    {closes && open && (
-                        <Text fz="xs" c="orange.8">
-                            {closes}
-                        </Text>
-                    )}
-                </Group>
-
-                {submission?.status === "rejected" && (
-                    <Text fz="xs" c="dimmed">
-                        {submission.reviewNote
-                            ? `Reviewer: ${submission.reviewNote}`
-                            : "Your log wasn't approved. You can send an improved one."}
-                    </Text>
-                )}
-
-                <Group justify="flex-end" gap="sm" mt="auto">
-                    {submission && <SubmissionStatus submission={submission} />}
-                    {open && (
-                        <Button size="xs" onClick={() => onOpen(task)}>
-                            {submission
-                                ? "Send again"
-                                : task.type === "survey"
-                                  ? "Take survey"
-                                  : "Submit AI log"}
-                        </Button>
-                    )}
-                </Group>
-            </Stack>
-        </Paper>
-    );
-}
-
-/** Open sponsor tasks: the ones still to do first, then those already sent. */
+/** Open sponsor tasks: what is still to do comes first. A task opens on its own page. */
 export function EarnTasksTab({
     tasks,
     error,
     onRetry,
-    onSubmitted,
 }: {
     tasks: StudentRewardTask[] | null;
     error: string | null;
     onRetry: () => void;
-    onSubmitted: (taskId: string, submission: MySubmission, balance: number) => void;
 }) {
-    const [open, setOpen] = useState<StudentRewardTask | null>(null);
-    // A new key per opening, so the modal's answers start empty every time.
-    const [modalKey, setModalKey] = useState(0);
+    const navigate = useNavigate();
+    const [search, setSearch] = useState("");
+    const [stateFilter, setStateFilter] = useState<string | null>(null);
+    const [typeFilter, setTypeFilter] = useState<string | null>(null);
 
-    if (error) return <ErrorState message={error} onRetry={onRetry} />;
-    if (!tasks) return <LoadingState variant="list" rows={4} />;
-    if (tasks.length === 0) {
-        return (
-            <EmptyState
-                framed
-                icon={<IconClipboardList size={24} />}
-                title="No tasks right now"
-                text="New sponsor surveys and tasks will appear here."
-            />
-        );
-    }
-
-    // A rejected AI log can be sent again, so it stays under "To do".
-    const todo = tasks.filter((task) => canSubmit(task.mySubmission));
-    const done = tasks.filter((task) => !canSubmit(task.mySubmission));
+    const visible = useMemo(() => {
+        if (!tasks) return null;
+        const needle = search.trim().toLowerCase();
+        return tasks.filter((task) => {
+            if (stateFilter && taskState(task.mySubmission).value !== stateFilter) return false;
+            if (typeFilter && task.type !== typeFilter) return false;
+            if (!needle) return true;
+            return `${task.title} ${task.sponsor?.name ?? ""}`.toLowerCase().includes(needle);
+        });
+    }, [tasks, search, stateFilter, typeFilter]);
+    const filtered = search.trim() !== "" || stateFilter !== null || typeFilter !== null;
 
     function openTask(task: StudentRewardTask) {
-        setModalKey((count) => count + 1);
-        setOpen(task);
+        // The survey or AI log opens on its own page.
+        if (canSubmit(task.mySubmission)) navigate(`/rewards/tasks/${task.id}`);
     }
 
     return (
-        <Stack gap="lg">
-            <Stack gap="sm">
-                <SectionLabel>To do · {todo.length}</SectionLabel>
-                {todo.length === 0 ? (
-                    <Text fz="sm" c="dimmed">
-                        You've done every open task. Check back for new ones.
-                    </Text>
-                ) : (
-                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                        {todo.map((task) => (
-                            <TaskCard key={task.id} task={task} onOpen={openTask} />
-                        ))}
-                    </SimpleGrid>
-                )}
+        <Panel>
+            <Stack gap="md">
+                <FilterBar
+                    search={search}
+                    onSearch={setSearch}
+                    searchPlaceholder="Search by task or sponsor"
+                    active={filtered}
+                    onClear={() => {
+                        setSearch("");
+                        setStateFilter(null);
+                        setTypeFilter(null);
+                    }}
+                >
+                    <Select
+                        label="Status"
+                        placeholder="All statuses"
+                        clearable
+                        value={stateFilter}
+                        data={STATES.map(({ value, label }) => ({ value, label }))}
+                        onChange={setStateFilter}
+                    />
+                    <Select
+                        label="Type"
+                        placeholder="All types"
+                        clearable
+                        value={typeFilter}
+                        data={[
+                            { value: "survey", label: "Survey" },
+                            { value: "ai_log", label: "AI log" },
+                        ]}
+                        onChange={setTypeFilter}
+                    />
+                </FilterBar>
+                <div className="reward-table">
+                    <DataTable<StudentRewardTask>
+                        rows={visible}
+                        rowKey={(task) => task.id}
+                        error={error}
+                        onRetry={onRetry}
+                        noun="task"
+                        pageSize={10}
+                        minWidth={860}
+                        resetKey={`${search}|${stateFilter}|${typeFilter}`}
+                        defaultSort={{ key: "status", direction: "asc" }}
+                        onRowClick={openTask}
+                        rowLabel={(task) =>
+                            canSubmit(task.mySubmission)
+                                ? `Open ${task.title}`
+                                : `${task.title}: ${taskState(task.mySubmission).label}`
+                        }
+                        empty={
+                            filtered
+                                ? { title: "No tasks match", text: "Try other filters." }
+                                : {
+                                      title: "No tasks right now",
+                                      text: "New sponsor surveys and tasks will appear here.",
+                                  }
+                        }
+                        columns={[
+                            {
+                                key: "title",
+                                header: "Task",
+                                align: "left",
+                                width: "27%",
+                                sort: (task) => task.title,
+                                render: (task) => (
+                                    <Text fz="sm" fw={600}>
+                                        {task.title}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "sponsor",
+                                header: "Sponsor",
+                                width: "16%",
+                                sort: (task) => task.sponsor?.name ?? "",
+                                render: (task) => (
+                                    <Text fz="sm">{task.sponsor?.name ?? "Sponsor"}</Text>
+                                ),
+                            },
+                            {
+                                key: "type",
+                                header: "Type",
+                                width: "11%",
+                                sort: (task) => task.type,
+                                render: (task) => (
+                                    <Badge
+                                        variant="light"
+                                        color={task.type === "survey" ? "brand" : "grape"}
+                                    >
+                                        {task.type === "survey" ? "Survey" : "AI log"}
+                                    </Badge>
+                                ),
+                            },
+                            {
+                                key: "points",
+                                header: "Points",
+                                width: "9%",
+                                nowrap: true,
+                                sort: (task) => task.points,
+                                render: (task) => (
+                                    <Text fz="sm" fw={600} c="green.8">
+                                        +{task.points}
+                                    </Text>
+                                ),
+                            },
+                            {
+                                key: "closes",
+                                header: "Closes",
+                                width: "11%",
+                                nowrap: true,
+                                sort: (task) => task.endsAt ?? "",
+                                render: (task) => {
+                                    const soon =
+                                        task.endsAt !== null &&
+                                        (daysUntil(task.endsAt) ?? 99) <= 3 &&
+                                        canSubmit(task.mySubmission);
+                                    return (
+                                        <Text fz="sm" c={soon ? "orange.8" : "dimmed"}>
+                                            {closesText(task.endsAt)}
+                                        </Text>
+                                    );
+                                },
+                            },
+                            {
+                                key: "status",
+                                header: "Status",
+                                width: "14%",
+                                sort: (task) => STATES.indexOf(taskState(task.mySubmission)),
+                                render: (task) => {
+                                    const state = taskState(task.mySubmission);
+                                    return (
+                                        <StatusBadge
+                                            status={state.status}
+                                            label={
+                                                state.value === "approved"
+                                                    ? `Earned +${task.mySubmission!.pointsAwarded}`
+                                                    : state.label
+                                            }
+                                        />
+                                    );
+                                },
+                            },
+                            {
+                                key: "action",
+                                header: "",
+                                width: "12%",
+                                render: (task) =>
+                                    canSubmit(task.mySubmission) ? (
+                                        <Group>
+                                            <Button
+                                                size="xs"
+                                                // One width for all three labels, so the column lines up.
+                                                w={112}
+                                                onClick={(event) => {
+                                                    event.stopPropagation();
+                                                    openTask(task);
+                                                }}
+                                            >
+                                                {task.mySubmission
+                                                    ? "Send again"
+                                                    : task.type === "survey"
+                                                      ? "Take survey"
+                                                      : "Send log"}
+                                            </Button>
+                                        </Group>
+                                    ) : null,
+                            },
+                        ]}
+                    />
+                </div>
             </Stack>
-
-            {done.length > 0 && (
-                <Stack gap="sm">
-                    <SectionLabel>Submitted · {done.length}</SectionLabel>
-                    <SimpleGrid cols={{ base: 1, sm: 2, lg: 3 }} spacing="md">
-                        {done.map((task) => (
-                            <TaskCard key={task.id} task={task} onOpen={openTask} />
-                        ))}
-                    </SimpleGrid>
-                </Stack>
-            )}
-
-            <TaskSubmitModal
-                key={modalKey}
-                task={open}
-                onClose={() => setOpen(null)}
-                onSubmitted={onSubmitted}
-            />
-        </Stack>
+        </Panel>
     );
 }

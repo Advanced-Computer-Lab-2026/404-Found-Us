@@ -201,11 +201,10 @@
     position: sticky;
     bottom: 0;
     z-index: 2;
-    margin: 0 -20px -16px;
-    padding: 12px 20px 16px;
-    border-top: 1px solid var(--mantine-color-gray-2);
-    background: var(--app-surface);
-    border-radius: 0 0 var(--ui-radius-panel) var(--ui-radius-panel);
+    padding: 12px 0 16px;
+    border-top: 1px solid var(--mantine-color-gray-3);
+    /* The page's own background, so rows scrolling under it do not show through. */
+    background: var(--page-bg, var(--app-canvas));
 }
 /* One survey question: a numbered row, thin line under it. */
 .reward-question {
@@ -249,4 +248,58 @@
 textarea.reward-fill-input {
     height: 100%;
     resize: none;
+}
+
+/* Taking a survey: numbered questions split by thin lines, no boxes. */
+.reward-answer-row {
+    display: flex;
+    gap: 12px;
+    padding: 14px 0;
+    border-bottom: 1px solid var(--mantine-color-gray-2);
+}
+.reward-answer-row:first-child {
+    border-top: 1px solid var(--mantine-color-gray-2);
+}
+.reward-answer-number {
+    width: 18px;
+    flex-shrink: 0;
+    text-align: right;
+}
+
+/*
+ * Taking a task: the sponsor, points and dates in a white band with a thin
+ * border, so it reads apart from the questions on the page's background.
+ */
+.reward-task-head {
+    padding: 16px 20px;
+    background: var(--mantine-color-body);
+    border: 1px solid var(--mantine-color-gray-3);
+    border-radius: var(--mantine-radius-lg);
+}
+/* Facts side by side, each label above its value. */
+.reward-facts.reward-facts-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px 48px;
+}
+.reward-facts.reward-facts-row > div {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+}
+.reward-facts.reward-facts-row dt {
+    font-size: var(--mantine-font-size-xs);
+}
+.reward-facts.reward-facts-row dd {
+    font-size: var(--mantine-font-size-md);
+    font-weight: 700;
+}
+
+/*
+ * The Rewards pages keep the scrollbar's space even when a tab is short, so
+ * switching between a long tab and a short one does not shift the page sideways.
+ * Only while a Rewards page is open; other pages are left as they are.
+ */
+html:has(.rewards-page) {
+    scrollbar-gutter: stable;
 }

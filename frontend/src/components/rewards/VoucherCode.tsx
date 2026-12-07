@@ -1,8 +1,49 @@
 import { ActionIcon, CopyButton, Group, Paper, Text, Tooltip } from "@mantine/core";
 import { IconCheck, IconCopy } from "@tabler/icons-react";
 
-/** A redeemed voucher code in monospace, with a copy button. */
-export function VoucherCode({ code, large = false }: { code: string; large?: boolean }) {
+function CopyCode({ code, large = false }: { code: string; large?: boolean }) {
+    return (
+        <CopyButton value={code}>
+            {({ copied, copy }) => (
+                <Tooltip label={copied ? "Copied" : "Copy code"}>
+                    <ActionIcon
+                        variant={large ? "light" : "subtle"}
+                        size={large ? "lg" : "md"}
+                        color={copied ? "green" : undefined}
+                        aria-label="Copy code"
+                        onClick={copy}
+                    >
+                        {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
+                    </ActionIcon>
+                </Tooltip>
+            )}
+        </CopyButton>
+    );
+}
+
+/**
+ * A redeemed voucher code in monospace, with a copy button. `inline` is for a
+ * table cell: just the code and the button, no box around them.
+ */
+export function VoucherCode({
+    code,
+    large = false,
+    inline = false,
+}: {
+    code: string;
+    large?: boolean;
+    inline?: boolean;
+}) {
+    if (inline) {
+        return (
+            <Group gap={4} wrap="nowrap">
+                <Text ff="monospace" fw={700} fz="sm">
+                    {code}
+                </Text>
+                <CopyCode code={code} />
+            </Group>
+        );
+    }
     return (
         <Paper
             withBorder
@@ -21,21 +62,7 @@ export function VoucherCode({ code, large = false }: { code: string; large?: boo
                 >
                     {code}
                 </Text>
-                <CopyButton value={code}>
-                    {({ copied, copy }) => (
-                        <Tooltip label={copied ? "Copied" : "Copy code"}>
-                            <ActionIcon
-                                variant={large ? "light" : "subtle"}
-                                size={large ? "lg" : "md"}
-                                color={copied ? "green" : undefined}
-                                aria-label="Copy code"
-                                onClick={copy}
-                            >
-                                {copied ? <IconCheck size={18} /> : <IconCopy size={18} />}
-                            </ActionIcon>
-                        </Tooltip>
-                    )}
-                </CopyButton>
+                <CopyCode code={code} large={large} />
             </Group>
         </Paper>
     );

@@ -1,4 +1,4 @@
-import type { Types } from "mongoose";
+import type { Collection, Types } from "mongoose";
 import type { UserDocument } from "../../modules/users/User.js";
 import {
     EarnTask,
@@ -17,8 +17,9 @@ import {
  *
  *   advising1  80 points: did a survey and an approved AI log, redeemed a coffee.
  *   advising2  0 points: an AI log waiting in the admin review queue.
- *   normal1    25 points: did a survey; their AI log was rejected with a note,
- *              so the demo can show "Send again".
+ *   normal1    45 points after weeks of history (surveys, an approved log, a
+ *              course voucher and two coffees); their latest AI log was
+ *              rejected with a note, so the demo can show "Send again".
  *
  * Replaces any rewards data already there; touches nothing else.
  */
@@ -55,74 +56,115 @@ export async function seedEvalRewards(students: {
 
     // ------------------------------------------------------------ tasks
 
-    const [skillsSurvey, cafeSurvey, aiLogTask] = await EarnTask.create([
-        {
-            sponsor: nileTech!._id,
-            type: "survey",
-            title: "Which tech skills do you want next?",
-            description: "Help Nile Tech Academy decide which courses to offer GUC students.",
-            points: 40,
-            endsAt: new Date(now + 21 * day),
-            questions: [
-                { prompt: "How confident are you with cloud tools?", kind: "rating" },
-                {
-                    prompt: "Which area would you study first?",
-                    kind: "choice",
-                    options: ["Web development", "Data science", "Cloud", "Cybersecurity"],
-                },
-                { prompt: "Anything else you'd like a course on?", kind: "text" },
-            ],
-        },
-        {
-            sponsor: campusCafe!._id,
-            type: "survey",
-            title: "Rate the campus café",
-            description: "Two quick questions about the coffee kiosk by Building C.",
-            points: 25,
-            questions: [
-                { prompt: "How would you rate the coffee?", kind: "rating" },
-                {
-                    prompt: "When do you usually buy coffee?",
-                    kind: "choice",
-                    options: ["Before 10am", "Around lunch", "Afternoon"],
-                },
-            ],
-        },
-        {
-            sponsor: codeCraft!._id,
-            type: "ai_log",
-            title: "Share how you used AI on a project",
-            description:
-                "Paste a conversation where an AI tool helped you on a coding task. An administrator reviews it before points are added.",
-            points: 60,
-            endsAt: new Date(now + 3 * day),
-        },
-        {
-            // Not open yet: shows as "Scheduled" for the admin, hidden from students.
-            sponsor: nileTech!._id,
-            type: "survey",
-            title: "Spring course wishlist",
-            points: 30,
-            startsAt: new Date(now + 30 * day),
-            questions: [{ prompt: "Which course would you take in Spring?", kind: "text" }],
-        },
-    ]);
+    const [skillsSurvey, cafeSurvey, aiLogTask, , , fallFeedback, appIdeas, studyLog] =
+        await EarnTask.create([
+            {
+                sponsor: nileTech!._id,
+                type: "survey",
+                title: "Which tech skills do you want next?",
+                description: "Help Nile Tech Academy decide which courses to offer GUC students.",
+                points: 40,
+                endsAt: new Date(now + 21 * day),
+                questions: [
+                    { prompt: "How confident are you with cloud tools?", kind: "rating" },
+                    {
+                        prompt: "Which area would you study first?",
+                        kind: "choice",
+                        options: ["Web development", "Data science", "Cloud", "Cybersecurity"],
+                    },
+                    { prompt: "Anything else you'd like a course on?", kind: "text" },
+                ],
+            },
+            {
+                sponsor: campusCafe!._id,
+                type: "survey",
+                title: "Rate the campus café",
+                description: "Two quick questions about the coffee kiosk by Building C.",
+                points: 25,
+                questions: [
+                    { prompt: "How would you rate the coffee?", kind: "rating" },
+                    {
+                        prompt: "When do you usually buy coffee?",
+                        kind: "choice",
+                        options: ["Before 10am", "Around lunch", "Afternoon"],
+                    },
+                ],
+            },
+            {
+                sponsor: codeCraft!._id,
+                type: "ai_log",
+                title: "Share how you used AI on a project",
+                description:
+                    "Paste a conversation where an AI tool helped you on a coding task. An administrator reviews it before points are added.",
+                points: 60,
+                endsAt: new Date(now + 3 * day),
+            },
+            {
+                // Nobody has sent this one yet, so every student sees "Send log".
+                sponsor: nileTech!._id,
+                type: "ai_log",
+                title: "Show how AI helped you debug",
+                description:
+                    "Share a conversation where an AI tool helped you find and fix a bug. An administrator reviews it before points are added.",
+                points: 50,
+                endsAt: new Date(now + 14 * day),
+            },
+            {
+                // Not open yet: shows as "Scheduled" for the admin, hidden from students.
+                sponsor: nileTech!._id,
+                type: "survey",
+                title: "Spring course wishlist",
+                points: 30,
+                startsAt: new Date(now + 30 * day),
+                questions: [{ prompt: "Which course would you take in Spring?", kind: "text" }],
+            },
+            // Three tasks that have already closed. Students no longer see them, but
+            // normal1 did them, so their history has more than one line to show.
+            {
+                sponsor: nileTech!._id,
+                type: "survey",
+                title: "Fall term course feedback",
+                points: 30,
+                startsAt: new Date(now - 60 * day),
+                endsAt: new Date(now - 30 * day),
+                questions: [{ prompt: "How useful were this term's courses?", kind: "rating" }],
+            },
+            {
+                sponsor: campusCafe!._id,
+                type: "survey",
+                title: "Ideas for the campus café",
+                points: 20,
+                startsAt: new Date(now - 35 * day),
+                endsAt: new Date(now - 18 * day),
+                questions: [{ prompt: "What should the café add to its menu?", kind: "text" }],
+            },
+            {
+                sponsor: codeCraft!._id,
+                type: "ai_log",
+                title: "How you study with AI",
+                points: 70,
+                startsAt: new Date(now - 25 * day),
+                endsAt: new Date(now - 8 * day),
+            },
+        ]);
 
     // ------------------------------------------------------------ vouchers
 
     const code = (prefix: string, count: number) =>
         Array.from({ length: count }, (_, index) => `${prefix}-${String(1001 + index)}`);
 
-    // The first coffee code goes to advising1 below, so it is left out here.
-    const coffeeCodes = code("BEAN", 11);
-    const [, coffee] = await Voucher.create([
+    // Codes already redeemed below are left out of the stock: the first coffee
+    // goes to advising1, the next two and the first course code to normal1.
+    const coffeeCodes = code("BEAN", 12);
+    const courseCodes = code("NILE30", 5);
+    const [courseDeal, coffee] = await Voucher.create([
         {
             sponsor: nileTech!._id,
             title: "30% off any online course",
             description: "Use the code at checkout on Nile Tech Academy's site.",
             costPoints: 60,
-            codes: code("NILE30", 5),
-            stock: 5,
+            codes: courseCodes.slice(1),
+            stock: courseCodes.length - 1,
             expiresAt: new Date(now + 60 * day),
         },
         {
@@ -130,8 +172,8 @@ export async function seedEvalRewards(students: {
             title: "Free coffee",
             description: "Show the code at the kiosk by Building C.",
             costPoints: 20,
-            codes: coffeeCodes.slice(1),
-            stock: coffeeCodes.length - 1,
+            codes: coffeeCodes.slice(3),
+            stock: coffeeCodes.length - 3,
         },
         {
             sponsor: codeCraft!._id,
@@ -154,10 +196,16 @@ export async function seedEvalRewards(students: {
 
     // ------------------------------------------------------------ student history
 
+    /** Moves a record back in time, so the history reads like weeks of use. */
+    async function backdate(collection: Collection, id: Types.ObjectId, at: Date) {
+        await collection.updateOne({ _id: id }, { $set: { createdAt: at, updatedAt: at } });
+    }
+
     async function approvedSurvey(
         student: UserDocument,
         task: EarnTaskDocument,
         values: (string | number)[],
+        at?: Date,
     ) {
         const submission = await TaskSubmission.create({
             task: task._id,
@@ -168,8 +216,10 @@ export async function seedEvalRewards(students: {
             })),
             status: "approved",
             pointsAwarded: task.points,
+            ...(at ? { submittedAt: at } : {}),
         });
-        await ledger(student._id, task.points, `Survey: ${task.title}`, "task", submission._id);
+        await ledger(student._id, task.points, `Survey: ${task.title}`, "task", submission._id, at);
+        if (at) await backdate(TaskSubmission.collection, submission._id, at);
     }
 
     async function ledger(
@@ -178,8 +228,37 @@ export async function seedEvalRewards(students: {
         reason: string,
         refType: "task" | "redemption",
         refId: Types.ObjectId,
+        at?: Date,
     ) {
-        await PointsLedger.create({ student, delta, reason, refType, refId });
+        const entry = await PointsLedger.create({ student, delta, reason, refType, refId });
+        if (at) await backdate(PointsLedger.collection, entry._id, at);
+    }
+
+    /** A voucher the student bought: the code handed out and the points taken. */
+    async function redeemed(
+        student: UserDocument,
+        voucher: NonNullable<typeof coffee>,
+        sponsor: Types.ObjectId,
+        voucherCode: string,
+        at: Date,
+    ) {
+        const redemption = await Redemption.create({
+            student: student._id,
+            voucher: voucher._id,
+            sponsor,
+            voucherTitle: voucher.title,
+            code: voucherCode,
+            costPoints: voucher.costPoints,
+        });
+        await backdate(Redemption.collection, redemption._id, at);
+        await ledger(
+            student._id,
+            -voucher.costPoints,
+            `Redeemed: ${voucher.title}`,
+            "redemption",
+            redemption._id,
+            at,
+        );
     }
 
     const { advising1, advising2, normal1 } = students;
@@ -236,7 +315,34 @@ export async function seedEvalRewards(students: {
         submittedAt: new Date(now - 3 * 60 * 60 * 1000),
     });
 
-    // normal1: 25 points from the café survey; AI log rejected, can be sent again.
+    // normal1: weeks of history, oldest first. Running balance in brackets:
+    // +30 (30), −20 coffee (10), +20 (30), +70 log (100), −60 course (40),
+    // −20 coffee (20), +25 today (45). Their latest AI log was rejected, so the
+    // demo can show "Send again", and "Show how AI helped you debug" is new.
+    const ago = (days: number) => new Date(now - days * day);
+    await approvedSurvey(normal1, fallFeedback!, [5], ago(40));
+    await redeemed(normal1, coffee!, campusCafe!._id, coffeeCodes[1]!, ago(32));
+    await approvedSurvey(normal1, appIdeas!, ["Oat milk and a cheaper lunch deal"], ago(22));
+    const studyLogApproved = await TaskSubmission.create({
+        task: studyLog!._id,
+        student: normal1._id,
+        logText: "Me: Quiz me on SQL joins...\nAI: Sure. What does a LEFT JOIN return when...",
+        status: "approved",
+        pointsAwarded: studyLog!.points,
+        reviewNote: "Nice use of AI as a study partner.",
+        submittedAt: ago(13),
+    });
+    await backdate(TaskSubmission.collection, studyLogApproved._id, ago(13));
+    await ledger(
+        normal1._id,
+        studyLog!.points,
+        `AI log: ${studyLog!.title}`,
+        "task",
+        studyLogApproved._id,
+        ago(12),
+    );
+    await redeemed(normal1, courseDeal!, nileTech!._id, courseCodes[0]!, ago(9));
+    await redeemed(normal1, coffee!, campusCafe!._id, coffeeCodes[2]!, ago(5));
     await approvedSurvey(normal1, cafeSurvey!, [4, "Before 10am"]);
     await TaskSubmission.create({
         task: aiLogTask!._id,

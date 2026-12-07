@@ -9,6 +9,7 @@ import { VouchersAdminTab } from "../components/rewards/VouchersAdminTab.tsx";
 import { NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { getSubmissions } from "../api/rewards.ts";
+import "../components/rewards/rewards.css";
 
 // Sponsor Rewards (extra feature), administrator side. One sidebar entry, one
 // URL per tab like ScheduleSwapHubPage, so each tab can be linked and Back works.
@@ -49,7 +50,7 @@ export function RewardsAdminPage() {
     }
 
     return (
-        <Stack gap={16} style={{ flex: 1 }}>
+        <Stack gap={16} style={{ flex: 1 }} className="rewards-page">
             <AppHeader title="Sponsor rewards" />
             <Tabs
                 value={active}
