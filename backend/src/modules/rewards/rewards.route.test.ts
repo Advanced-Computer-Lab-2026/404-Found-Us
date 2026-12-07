@@ -98,7 +98,6 @@ describe("Sponsor Rewards", () => {
         sponsorId = sponsor.body.sponsor.id;
 
         const survey = await admin.post("/api/rewards/admin/tasks").send({
-            sponsor: sponsorId,
             type: "survey",
             title: "Course tools survey",
             points: 50,
@@ -114,7 +113,6 @@ describe("Sponsor Rewards", () => {
         questionIds = { rating: rating.id, text: text.id, choice: choice.id };
 
         const aiLog = await admin.post("/api/rewards/admin/tasks").send({
-            sponsor: sponsorId,
             type: "ai_log",
             title: "Share an AI coding log",
             points: 80,
@@ -148,17 +146,28 @@ describe("Sponsor Rewards", () => {
         it("rejects a survey with no questions and a choice question with one option", async () => {
             const empty = await admin
                 .post("/api/rewards/admin/tasks")
-                .send({ sponsor: sponsorId, type: "survey", title: "Empty", points: 5 });
+                .send({ type: "survey", title: "Empty", points: 5 });
             expect(empty.status).toBe(400);
 
             const oneOption = await admin.post("/api/rewards/admin/tasks").send({
-                sponsor: sponsorId,
                 type: "survey",
                 title: "One option",
                 points: 5,
                 questions: [{ prompt: "Pick", kind: "choice", options: ["Only"] }],
             });
             expect(oneOption.status).toBe(400);
+        });
+
+        it("ignores a sponsor sent with a task", async () => {
+            const res = await admin.post("/api/rewards/admin/tasks").send({
+                sponsor: sponsorId,
+                type: "ai_log",
+                title: "Inactive log",
+                points: 5,
+                isActive: false,
+            });
+            expect(res.status).toBe(201);
+            expect(res.body.task).not.toHaveProperty("sponsor");
         });
 
         it("rejects a duplicate sponsor name", async () => {
@@ -217,7 +226,8 @@ describe("Sponsor Rewards", () => {
             const res = await normal.get("/api/rewards/tasks");
             const survey = res.body.tasks.find((task: { id: string }) => task.id === surveyId);
             expect(survey.mySubmission.status).toBe("approved");
-            expect(survey.sponsor.name).toBe("Acme Cloud");
+            // Tasks come from the university, so they carry no sponsor.
+            expect(survey).not.toHaveProperty("sponsor");
         });
     });
 

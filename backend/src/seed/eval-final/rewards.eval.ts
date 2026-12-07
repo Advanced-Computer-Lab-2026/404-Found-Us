@@ -12,8 +12,8 @@ import {
 } from "../../modules/rewards/rewards.models.js";
 
 /**
- * Sponsor Rewards (Sprint 3 extra feature) demo data. GUC has signed deals
- * with three (made-up) partner sponsors; each offers tasks and vouchers.
+ * Sponsor Rewards (Sprint 3 extra feature) demo data. GUC posts the
+ * tasks; three (made-up) partner sponsors offer the vouchers.
  *
  *   advising1  80 points: did a survey and an approved AI log, redeemed a coffee.
  *   advising2  0 points: an AI log waiting in the admin review queue.
@@ -46,11 +46,11 @@ export async function seedEvalRewards(students: {
         },
         {
             name: "Campus Bean Café",
-            description: "The coffee kiosk by Building C. Feedback shapes next term's menu.",
+            description: "The coffee kiosk by Building C.",
         },
         {
             name: "CodeCraft Bootcamps",
-            description: "Weekend coding bootcamps. Studies how students learn with AI tools.",
+            description: "Weekend coding bootcamps.",
         },
     ]);
 
@@ -59,10 +59,9 @@ export async function seedEvalRewards(students: {
     const [skillsSurvey, cafeSurvey, aiLogTask, , , fallFeedback, appIdeas, studyLog] =
         await EarnTask.create([
             {
-                sponsor: nileTech!._id,
                 type: "survey",
                 title: "Which tech skills do you want next?",
-                description: "Help Nile Tech Academy decide which courses to offer GUC students.",
+                description: "Help GUC decide which tech courses to offer next.",
                 points: 40,
                 endsAt: new Date(now + 21 * day),
                 questions: [
@@ -76,7 +75,6 @@ export async function seedEvalRewards(students: {
                 ],
             },
             {
-                sponsor: campusCafe!._id,
                 type: "survey",
                 title: "Rate the campus café",
                 description: "Two quick questions about the coffee kiosk by Building C.",
@@ -91,7 +89,6 @@ export async function seedEvalRewards(students: {
                 ],
             },
             {
-                sponsor: codeCraft!._id,
                 type: "ai_log",
                 title: "Share how you used AI on a project",
                 description:
@@ -101,7 +98,6 @@ export async function seedEvalRewards(students: {
             },
             {
                 // Nobody has sent this one yet, so every student sees "Send log".
-                sponsor: nileTech!._id,
                 type: "ai_log",
                 title: "Show how AI helped you debug",
                 description:
@@ -111,7 +107,6 @@ export async function seedEvalRewards(students: {
             },
             {
                 // Not open yet: shows as "Scheduled" for the admin, hidden from students.
-                sponsor: nileTech!._id,
                 type: "survey",
                 title: "Spring course wishlist",
                 points: 30,
@@ -121,7 +116,6 @@ export async function seedEvalRewards(students: {
             // Three tasks that have already closed. Students no longer see them, but
             // normal1 did them, so their history has more than one line to show.
             {
-                sponsor: nileTech!._id,
                 type: "survey",
                 title: "Fall term course feedback",
                 points: 30,
@@ -130,7 +124,6 @@ export async function seedEvalRewards(students: {
                 questions: [{ prompt: "How useful were this term's courses?", kind: "rating" }],
             },
             {
-                sponsor: campusCafe!._id,
                 type: "survey",
                 title: "Ideas for the campus café",
                 points: 20,
@@ -139,7 +132,6 @@ export async function seedEvalRewards(students: {
                 questions: [{ prompt: "What should the café add to its menu?", kind: "text" }],
             },
             {
-                sponsor: codeCraft!._id,
                 type: "ai_log",
                 title: "How you study with AI",
                 points: 70,

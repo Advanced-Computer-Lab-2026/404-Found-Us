@@ -32,11 +32,10 @@ import {
     submitTask,
 } from "./rewards.service.js";
 
-// Sponsor Rewards (extra feature). Every student earns points from sponsor
-// surveys (approved on submit) and AI logs (reviewed by an Administrator; a
-// rejected log can be sent again),
-// then spends them on sponsor vouchers. An AI log is a .txt file (the browser
-// reads it and sends its text), a share link, or both.
+// Sponsor Rewards (extra feature). Every student earns points from surveys
+// (approved on submit) and AI logs (reviewed by an Administrator; a rejected
+// log can be sent again), then spends them on sponsor vouchers. An AI log is a
+// .txt file (the browser reads it and sends its text), a share link, or both.
 
 export const rewardsRouter = Router();
 
@@ -116,7 +115,6 @@ const questionBody = z.object({
 });
 
 const taskBody = z.object({
-    sponsor: objectId,
     type: z.enum(EARN_TASK_TYPES),
     title: z.string().trim().min(1).max(200),
     description: optionalText(2000),
@@ -188,7 +186,6 @@ function presentSponsor(sponsor: SponsorDocument) {
 function presentTask(task: EarnTaskDocument) {
     return {
         id: task._id,
-        sponsor: task.sponsor,
         type: task.type,
         title: task.title,
         description: task.description ?? null,
@@ -253,14 +250,11 @@ rewardsRouter.get(
     "/tasks",
     ...studentOnly,
     route(async (req, res) => {
-        const tasks = await EarnTask.find(await openTaskFilter()).sort({ endsAt: 1, _id: -1 });
-        const [sponsors, submissions] = await Promise.all([
-            sponsorNames(tasks.map((task) => task.sponsor)),
-            TaskSubmission.find({
-                student: req.user!._id,
-                task: { $in: tasks.map((task) => task._id) },
-            }),
-        ]);
+        const tasks = await EarnTask.find(openTaskFilter()).sort({ endsAt: 1, _id: -1 });
+        const submissions = await TaskSubmission.find({
+            student: req.user!._id,
+            task: { $in: tasks.map((task) => task._id) },
+        });
         const mine = new Map(submissions.map((entry) => [String(entry.task), entry]));
 
         res.json({
@@ -268,7 +262,6 @@ rewardsRouter.get(
                 const submission = mine.get(String(task._id));
                 return {
                     ...presentTask(task),
-                    sponsor: sponsors.get(String(task.sponsor)) ?? null,
                     mySubmission: submission ? presentSubmission(submission) : null,
                 };
             }),
@@ -452,7 +445,6 @@ rewardsRouter.post(
     ...adminOnly,
     validate({ body: taskBody }),
     route(async (req, res) => {
-        await requireSponsor(req.body.sponsor);
         const task = await EarnTask.create(req.body);
         res.status(201).json({ task: presentTask(task) });
     }),

@@ -70,11 +70,9 @@ export async function getPointsBalance(
 // ---------------------------------------------------------------- open tasks
 
 /** Filter for tasks a student can do right now. */
-export async function openTaskFilter(now = new Date()) {
-    const activeSponsors = await Sponsor.find({ isActive: true }).distinct("_id");
+export function openTaskFilter(now = new Date()) {
     return {
         isActive: true,
-        sponsor: { $in: activeSponsors },
         // `null` also matches a missing field, so open-ended windows count.
         $and: [
             { $or: [{ startsAt: null }, { startsAt: { $lte: now } }] },
@@ -84,7 +82,7 @@ export async function openTaskFilter(now = new Date()) {
 }
 
 async function findOpenTask(taskId: string): Promise<EarnTaskDocument> {
-    const task = await EarnTask.findOne({ _id: taskId, ...(await openTaskFilter()) });
+    const task = await EarnTask.findOne({ _id: taskId, ...openTaskFilter() });
     if (!task) throw new RewardsError(404, "This task is not open");
     return task;
 }

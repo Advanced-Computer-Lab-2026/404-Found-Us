@@ -1,7 +1,8 @@
 import mongoose, { Schema, Types, type HydratedDocument } from "mongoose";
 
-// Sponsor Rewards (extra feature): students earn points by completing sponsor
-// surveys or uploading AI logs, then redeem points for sponsor vouchers.
+// Sponsor Rewards (extra feature): students earn points by completing
+// surveys or uploading AI logs, then redeem points for sponsor vouchers. Tasks
+// come from the university; only vouchers belong to a sponsor.
 // A student's balance is always the sum of their PointsLedger deltas; no
 // balance is stored anywhere else.
 
@@ -62,7 +63,6 @@ export interface ISurveyQuestion {
 }
 
 export interface IEarnTask {
-    sponsor: Types.ObjectId;
     type: EarnTaskType;
     title: string;
     description?: string;
@@ -89,7 +89,6 @@ const surveyQuestionSchema = new Schema<ISurveyQuestion>({
 
 const earnTaskSchema = new Schema<IEarnTask>(
     {
-        sponsor: { type: Schema.Types.ObjectId, ref: "Sponsor", required: true, index: true },
         type: { type: String, required: true, enum: EARN_TASK_TYPES },
         title: { type: String, required: true, trim: true, maxlength: 200 },
         description: { type: String, trim: true, maxlength: 2000 },
