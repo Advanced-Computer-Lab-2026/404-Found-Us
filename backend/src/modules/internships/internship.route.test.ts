@@ -326,6 +326,68 @@ describe("Req 129: internal internship postings", () => {
         });
     });
 
+    describe("Req 132: a student's list of available internships", () => {
+        type Item = {
+            status: string;
+            posting: {
+                _id: string;
+                title: string;
+                supervisorName: string;
+                durationWeeks: number;
+                signUpDeadline: string;
+                remainingSeats: number;
+            };
+        };
+        async function mine(student: InstanceType<typeof User>) {
+            const agent = await login(student.email);
+            return (await agent.get("/api/internships/mine").expect(200)).body as Item[];
+        }
+
+        it("shows title, supervisor, duration, deadline and remaining seats", async () => {
+            const posting = (
+                await coordinator
+                    .post("/api/internships")
+                    .send({ ...valid(), title: "Seats check", capacity: 4, eligibleSemesters: [6] })
+                    .expect(201)
+            ).body;
+            await InternshipStudent.updateOne(
+                { posting: posting._id, student: csSix._id },
+                { $set: { status: "Signed Up", signedUpAt: new Date() } },
+            );
+            const item = (await mine(csSix)).find((i) => i.posting._id === posting._id);
+            expect(item?.posting).toMatchObject({
+                title: "Seats check",
+                supervisorName: "Dr. Supervisor",
+                durationWeeks: 8,
+                remainingSeats: 3,
+            });
+            expect(item?.posting.signUpDeadline).toBeTruthy();
+            expect(item?.status).toBe("Signed Up");
+        });
+
+        it("hides postings whose sign-up deadline has passed, but not on the deadline day", async () => {
+            const make = async (title: string) =>
+                (await coordinator.post("/api/internships").send({ ...valid(), title }).expect(201))
+                    .body._id as string;
+            const closedId = await make("Closed posting");
+            const todayId = await make("Closes today");
+            const closed = new Date(Date.now() - 3 * DAY);
+            const today = new Date();
+            today.setUTCHours(0, 0, 0, 0);
+            await InternshipPosting.updateOne({ _id: closedId }, { $set: { signUpDeadline: closed } });
+            await InternshipPosting.updateOne({ _id: todayId }, { $set: { signUpDeadline: today } });
+
+            const ids = (await mine(csSix)).map((i) => i.posting._id);
+            expect(ids).not.toContain(closedId);
+            expect(ids).toContain(todayId);
+            // Staff still see the closed posting on the student's record.
+            const staffView = (
+                await coordinator.get(`/api/internships/students/${csSix.student!.studentId}`).expect(200)
+            ).body as Item[];
+            expect(staffView.map((i) => i.posting._id)).toContain(closedId);
+        });
+    });
+
     it("lets administrators view postings but not create them", async () => {
         const posting = (await coordinator.post("/api/internships").send(valid()).expect(201)).body;
         const admin = await login("intern.admin@guc.edu.eg");

@@ -1,30 +1,40 @@
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router";
+import { Link } from "react-router";
 import { Badge, Button, Group, Stack, Text } from "@mantine/core";
-import { IconPlus } from "@tabler/icons-react";
+import { IconArrowRight, IconPencil, IconPlus, IconUsers } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { DataTable } from "../components/ui/DataTable.tsx";
-import { ErrorState, NoAccess } from "../components/ui/PageStates.tsx";
+import { InternshipPost } from "../components/StudentInternships.tsx";
+import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-import { formatDate } from "../utils/format.ts";
+import { daysUntil } from "../utils/format.ts";
 import { getInternships, type InternshipPosting } from "../api/internships.ts";
 
-// Req 129-130: the list of internship postings. Creating and editing happen on
-// their own page (InternshipPostingFormPage).
+// Req 129-130: every internship posting, shown as a feed of full posts (the
+// same design students see). Creating and editing happen on their own page
+// (InternshipPostingFormPage); each post opens its details and students.
 export function InternshipPostingsPage() {
     const { user } = useAuth();
     // Administrators view postings; only Coordinators create them.
-    if (user?.role === "Coordinator") return <PostingsList canCreate />;
-    if (user?.role === "Administrator") return <PostingsList canCreate={false} />;
+    if (user?.role === "Coordinator") return <PostingsFeed canManage />;
+    if (user?.role === "Administrator") return <PostingsFeed canManage={false} />;
     return <NoAccess text="Only coordinators and administrators can view internship postings." />;
 }
 
-function PostingsList({ canCreate }: { canCreate: boolean }) {
-    const [postings, setPostings] = useState<InternshipPosting[]>([]);
-    const [loading, setLoading] = useState(true);
+/** "Open for sign-up" until the deadline day ends, then "Sign-up closed". */
+function DeadlineBadge({ deadline }: { deadline: string }) {
+    const days = daysUntil(deadline);
+    const open = days === null || days >= 0;
+    return (
+        <Badge variant="light" color={open ? "green" : "gray"}>
+            {open ? "Open for sign-up" : "Sign-up closed"}
+        </Badge>
+    );
+}
+
+function PostingsFeed({ canManage }: { canManage: boolean }) {
+    const [postings, setPostings] = useState<InternshipPosting[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
-    const navigate = useNavigate();
 
     useEffect(() => {
         let active = true;
@@ -37,9 +47,6 @@ function PostingsList({ canCreate }: { canCreate: boolean }) {
             .catch((e) => {
                 if (active)
                     setError(e instanceof Error ? e.message : "Unable to load internship postings");
-            })
-            .finally(() => {
-                if (active) setLoading(false);
             });
         return () => {
             active = false;
@@ -52,9 +59,13 @@ function PostingsList({ canCreate }: { canCreate: boolean }) {
                 title="Internship postings"
                 subtitle="Internal internships, shown to every eligible student as soon as they are posted"
             />
-            {error && <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />}
-            {canCreate && (
-                <Group justify="flex-end">
+            <Group justify="space-between" maw={760}>
+                <Text fz="sm" c="dimmed">
+                    {postings
+                        ? `${postings.length} posting${postings.length === 1 ? "" : "s"}`
+                        : ""}
+                </Text>
+                {canManage && (
                     <Button
                         component={Link}
                         to="/internships/new"
@@ -62,92 +73,67 @@ function PostingsList({ canCreate }: { canCreate: boolean }) {
                     >
                         Create posting
                     </Button>
-                </Group>
-            )}
-            <DataTable<InternshipPosting>
-                rows={postings}
-                loading={loading}
-                rowKey={(p) => p._id}
-                noun="posting"
-                pageSize={10}
-                minWidth={900}
-                empty={{
-                    title: "No internship postings yet",
-                    text: canCreate
-                        ? "Create a posting and it will be shown to every eligible student."
-                        : "Postings appear here once a coordinator creates them.",
-                }}
-                columns={[
-                    {
-                        key: "posting",
-                        header: "Posting",
-                        render: (p) => (
-                            <>
-                                <Text fz="sm" fw={600}>
-                                    {p.title}
-                                </Text>
-                                <Text fz="xs" c="dimmed">
-                                    {p.supervisorName}
-                                </Text>
-                            </>
-                        ),
-                    },
-                    {
-                        key: "dates",
-                        header: "Dates",
-                        render: (p) => (
-                            <>
-                                <Text fz="sm">
-                                    {formatDate(p.startDate)} – {formatDate(p.endDate)}
-                                </Text>
-                                <Text fz="xs" c="dimmed">
-                                    {p.durationWeeks} weeks · sign up by{" "}
-                                    {formatDate(p.signUpDeadline)}
-                                </Text>
-                            </>
-                        ),
-                    },
-                    {
-                        key: "eligibility",
-                        header: "Eligibility",
-                        render: (p) => (
-                            <>
-                                <Text fz="sm">{p.eligibleMajors.join(", ")}</Text>
-                                <Text fz="xs" c="dimmed">
-                                    Semester {p.eligibleSemesters.join(", ")}
-                                </Text>
-                            </>
-                        ),
-                    },
-                    {
-                        // Req 130: capacity and remaining seats
-                        key: "seats",
-                        header: "Seats",
-                        sort: (p) => p.remainingSeats ?? p.capacity,
-                        render: (p) => {
-                            const left = p.remainingSeats ?? p.capacity;
-                            return (
+                )}
+            </Group>
+
+            {error ? (
+                <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />
+            ) : !postings ? (
+                <LoadingState />
+            ) : postings.length === 0 ? (
+                <EmptyState
+                    framed
+                    title="No internship postings yet"
+                    text={
+                        canManage
+                            ? "Create a posting and it will be shown to every eligible student."
+                            : "Postings appear here once a coordinator creates them."
+                    }
+                />
+            ) : (
+                <Stack gap="lg" maw={760}>
+                    {postings.map((p) => (
+                        <InternshipPost
+                            key={p._id}
+                            posting={p}
+                            badge={<DeadlineBadge deadline={p.signUpDeadline} />}
+                            footer={
                                 <>
-                                    <Badge variant="light" color={left === 0 ? "orange" : "green"}>
-                                        {left} of {p.capacity} left
-                                    </Badge>
-                                    <Text fz="xs" c="dimmed" mt={4}>
-                                        {p.signedUpCount ?? 0} signed up
-                                    </Text>
+                                    <Group gap={6}>
+                                        <IconUsers size={16} aria-hidden />
+                                        <Text fz="sm" c="dimmed">
+                                            Shown to {p.eligibleCount ?? 0} eligible student
+                                            {p.eligibleCount === 1 ? "" : "s"}
+                                        </Text>
+                                    </Group>
+                                    <Group gap="xs">
+                                        {canManage && (
+                                            <Button
+                                                component={Link}
+                                                to={`/internships/${p._id}/edit`}
+                                                variant="subtle"
+                                                size="sm"
+                                                leftSection={<IconPencil size={16} />}
+                                            >
+                                                Edit
+                                            </Button>
+                                        )}
+                                        <Button
+                                            component={Link}
+                                            to={`/internships/${p._id}`}
+                                            variant="light"
+                                            size="sm"
+                                            rightSection={<IconArrowRight size={16} />}
+                                        >
+                                            Details and students
+                                        </Button>
+                                    </Group>
                                 </>
-                            );
-                        },
-                    },
-                    {
-                        key: "eligible",
-                        header: "Eligible",
-                        sort: (p) => p.eligibleCount ?? 0,
-                        render: (p) => p.eligibleCount ?? 0,
-                    },
-                ]}
-                onRowClick={(p) => navigate(`/internships/${p._id}`)}
-                rowLabel={(p) => `Open ${p.title}`}
-            />
+                            }
+                        />
+                    ))}
+                </Stack>
+            )}
         </Stack>
     );
 }

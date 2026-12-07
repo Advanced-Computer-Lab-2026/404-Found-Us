@@ -13,6 +13,7 @@ import {
     createPosting,
     deletePosting,
     InternshipError,
+    signUpCutoff,
     updatePosting,
 } from "./internship.service.js";
 
@@ -124,7 +125,8 @@ internshipRouter.get("/mine", async (req, res, next) => {
     try {
         if (!isStudentRole(req.user!.role))
             throw new InternshipError(403, "Only students have internship postings");
-        res.json(await linkedPostings(req.user!._id));
+        // Req 132: only postings still open for sign-up.
+        res.json(await linkedPostings(req.user!._id, true));
     } catch (error) {
         next(error);
     }
@@ -215,15 +217,28 @@ internshipRouter.delete("/:id", async (req, res, next) => {
     }
 });
 
-async function linkedPostings(studentId: mongoose.Types.ObjectId) {
+/**
+ * The postings linked to a student, newest first, each with its seats.
+ * `openOnly` (Req 132) hides postings whose sign-up deadline has passed; the
+ * deadline day itself still counts as open.
+ */
+async function linkedPostings(studentId: mongoose.Types.ObjectId, openOnly = false) {
+    const match: Record<string, unknown> = { isActive: true };
+    if (openOnly) match.signUpDeadline = { $gte: signUpCutoff() };
     const links = await InternshipStudent.find({ student: studentId })
-        .populate({ path: "posting", match: { isActive: true } })
+        .populate<{ posting: PostingDoc | null }>({ path: "posting", match })
         .sort({ createdAt: -1 })
         .lean();
-    return links
-        .filter((l) => l.posting)
-        .map((l) => ({ status: l.status, linkedAt: l.createdAt, posting: l.posting }));
+    const shown = links.filter((l): l is typeof l & { posting: PostingDoc } => l.posting !== null);
+    const counts = await linkCounts(shown.map((l) => l.posting._id));
+    return shown.map((l) => ({
+        status: l.status,
+        linkedAt: l.createdAt,
+        signedUpAt: l.signedUpAt,
+        posting: withSeats(l.posting, counts),
+    }));
 }
+type PostingDoc = { _id: mongoose.Types.ObjectId; capacity: number } & Record<string, unknown>;
 
 internshipRouter.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (error instanceof InternshipError)

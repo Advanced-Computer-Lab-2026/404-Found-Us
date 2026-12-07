@@ -44,6 +44,7 @@ export interface InternshipInput {
 export interface StudentInternship {
     status: InternshipStudentStatus;
     linkedAt: string;
+    signedUpAt?: string;
     posting: InternshipPosting;
 }
 

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useSearchParams } from "react-router";
-import { Stack } from "@mantine/core";
+import { Stack, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { StudentInternships } from "../components/StudentInternships.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
@@ -42,8 +42,13 @@ export function MyInternshipsPage() {
         <Stack gap={24}>
             <AppHeader
                 title="Internships"
-                subtitle="Internal internship postings open to your major and semester"
+                subtitle="Internal internships for your major and semester that are still open for sign-up"
             />
+            {items && items.length > 0 && (
+                <Text fz="sm" c="dimmed">
+                    {items.length} available internship{items.length === 1 ? "" : "s"}
+                </Text>
+            )}
             {error ? (
                 <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />
             ) : !items ? (
@@ -52,7 +57,7 @@ export function MyInternshipsPage() {
                 <StudentInternships
                     items={items}
                     highlightId={highlightId}
-                    emptyText="When a coordinator posts an internship for your major and semester, it appears here."
+                    emptyText="When a coordinator posts an internship for your major and semester, it appears here until its sign-up deadline."
                 />
             )}
         </Stack>

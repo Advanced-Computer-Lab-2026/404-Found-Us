@@ -27,6 +27,15 @@ export interface PostingInput {
 
 const DAY = 24 * 60 * 60 * 1000;
 
+/**
+ * Req 132: a posting is open while its sign-up deadline is no more than a day
+ * behind `now`. Deadlines are dates (stored at 00:00 UTC), so the whole
+ * deadline day counts as open.
+ */
+export function signUpCutoff(now = new Date()) {
+    return new Date(now.getTime() - DAY);
+}
+
 /** Checks the dates and duration agree; returns a message, or null when they do. */
 export function postingDateProblem(
     d: PostingInput,

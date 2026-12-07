@@ -1,27 +1,14 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import {
-    Alert,
-    Badge,
-    Button,
-    Group,
-    Modal,
-    Paper,
-    Progress,
-    SimpleGrid,
-    Stack,
-    Tabs,
-    Text,
-    Title,
-    Tooltip,
-} from "@mantine/core";
-import { IconChevronLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { Alert, Badge, Button, Group, Modal, Stack, Tabs, Text, Tooltip } from "@mantine/core";
+import { IconChevronLeft, IconPencil, IconTrash, IconUsers } from "@tabler/icons-react";
+import { InternshipPost } from "../components/StudentInternships.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
-import { formatDate, formatDateTime } from "../utils/format.ts";
+import { formatDateTime } from "../utils/format.ts";
 import {
     deleteInternship,
     getInternship,
@@ -184,59 +171,33 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 </Stack>
             </Modal>
 
-            <SimpleGrid cols={{ base: 1, sm: 3 }}>
-                <Stat label="Capacity" value={posting.capacity} />
-                <Stat label="Signed up" value={signedUpCount} />
-                <Stat
-                    label="Remaining seats"
-                    value={remaining}
+            {/* Req 130: the posting itself, with capacity and remaining seats */}
+            <Stack maw={760}>
+                <InternshipPost
+                    posting={{ ...posting, remainingSeats: remaining }}
                     badge={
                         full ? (
-                            <Badge color="orange" variant="light">
+                            <Badge variant="light" color="red">
                                 Full
                             </Badge>
-                        ) : null
+                        ) : (
+                            <Badge variant="light" color={closed ? "gray" : "green"}>
+                                {closed ? "Sign-up closed" : "Open for sign-up"}
+                            </Badge>
+                        )
+                    }
+                    footer={
+                        <Group gap={6}>
+                            <IconUsers size={16} aria-hidden />
+                            <Text fz="sm" c="dimmed">
+                                Shown to {posting.eligibleCount ?? students.length} eligible student
+                                {(posting.eligibleCount ?? students.length) === 1 ? "" : "s"} ·
+                                posted {formatDateTime(posting.createdAt)}
+                            </Text>
+                        </Group>
                     }
                 />
-            </SimpleGrid>
-            <Progress
-                value={posting.capacity ? (signedUpCount / posting.capacity) * 100 : 0}
-                color={full ? "orange" : "green"}
-                aria-label={`${signedUpCount} of ${posting.capacity} seats taken`}
-            />
-
-            <Paper withBorder p="lg" radius="md">
-                <Stack gap="md">
-                    <Title order={4}>Details</Title>
-                    <Text fz="sm" style={{ whiteSpace: "pre-line" }}>
-                        {posting.description}
-                    </Text>
-                    <SimpleGrid cols={{ base: 2, sm: 3 }} spacing="md">
-                        <Fact label="Supervisor" value={posting.supervisorName} />
-                        <Fact label="Duration" value={`${posting.durationWeeks} weeks`} />
-                        <Fact
-                            label="Dates"
-                            value={`${formatDate(posting.startDate)} – ${formatDate(posting.endDate)}`}
-                        />
-                        <Fact label="Sign-up deadline" value={formatDate(posting.signUpDeadline)} />
-                        <Fact label="Eligible majors" value={posting.eligibleMajors.join(", ")} />
-                        <Fact
-                            label="Eligible semesters"
-                            value={posting.eligibleSemesters.join(", ")}
-                        />
-                        <Fact label="Posted" value={formatDateTime(posting.createdAt)} />
-                        <Fact
-                            label="Eligible students"
-                            value={String(posting.eligibleCount ?? students.length)}
-                        />
-                    </SimpleGrid>
-                    {closed && (
-                        <Text fz="xs" c="dimmed">
-                            The sign-up deadline has passed.
-                        </Text>
-                    )}
-                </Stack>
-            </Paper>
+            </Stack>
 
             <Tabs defaultValue="signed-up" keepMounted={false}>
                 <Tabs.List>
@@ -322,34 +283,5 @@ function StudentTable({
                       },
             ]}
         />
-    );
-}
-
-function Stat({ label, value, badge }: { label: string; value: number; badge?: ReactNode }) {
-    return (
-        <Paper withBorder p="md" radius="md">
-            <Group justify="space-between">
-                <Text fz="sm" c="dimmed">
-                    {label}
-                </Text>
-                {badge}
-            </Group>
-            <Text fz={28} fw={700}>
-                {value}
-            </Text>
-        </Paper>
-    );
-}
-
-function Fact({ label, value }: { label: string; value: string }) {
-    return (
-        <div>
-            <Text fz="xs" c="dimmed">
-                {label}
-            </Text>
-            <Text fz="sm" fw={500}>
-                {value}
-            </Text>
-        </div>
     );
 }
