@@ -9,7 +9,12 @@ import {
     InternshipPosting,
     InternshipStudent,
 } from "./InternshipPosting.js";
-import { createPosting, InternshipError } from "./internship.service.js";
+import {
+    createPosting,
+    deletePosting,
+    InternshipError,
+    updatePosting,
+} from "./internship.service.js";
 
 // Req 129: Coordinators create internal internship postings; each posting is
 // linked to every eligible student, who sees it straight away.
@@ -179,6 +184,32 @@ internshipRouter.get("/:id/students", async (req, res, next) => {
             .sort(status === "Signed Up" ? { signedUpAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
         res.json(links);
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 131: update a posting; capacity cannot go below the signed-up count.
+internshipRouter.put("/:id", async (req, res, next) => {
+    try {
+        coordinatorOnly(req.user!.role);
+        const id = postingId(req.params.id);
+        const parsed = postingInput.safeParse(req.body);
+        if (!parsed.success)
+            throw new InternshipError(400, parsed.error.issues.map((i) => i.message).join(". "));
+        const posting = await updatePosting(id, parsed.data);
+        res.json(withSeats(posting.toObject(), await linkCounts([posting._id])));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 131: delete a posting that nobody has signed up for.
+internshipRouter.delete("/:id", async (req, res, next) => {
+    try {
+        coordinatorOnly(req.user!.role);
+        await deletePosting(postingId(req.params.id));
+        res.json({ message: "Internship posting deleted" });
     } catch (error) {
         next(error);
     }

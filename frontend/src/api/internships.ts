@@ -62,6 +62,16 @@ export interface InternshipStudentRow {
 export const getInternships = () => apiRequest<InternshipPosting[]>("/internships");
 export const createInternship = (data: InternshipInput) =>
     apiRequest<InternshipPosting>("/internships", { method: "POST", body: data });
+// Req 131: update or delete a posting.
+export const updateInternship = (id: string, data: InternshipInput) =>
+    apiRequest<InternshipPosting>(`/internships/${encodeURIComponent(id)}`, {
+        method: "PUT",
+        body: data,
+    });
+export const deleteInternship = (id: string) =>
+    apiRequest<{ message: string }>(`/internships/${encodeURIComponent(id)}`, {
+        method: "DELETE",
+    });
 export const getInternship = (id: string) =>
     apiRequest<InternshipPosting>(`/internships/${encodeURIComponent(id)}`);
 export const getInternshipStudents = (id: string, status?: InternshipStudentStatus) =>

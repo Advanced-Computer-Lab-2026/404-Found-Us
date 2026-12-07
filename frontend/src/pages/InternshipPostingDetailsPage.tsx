@@ -1,9 +1,11 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
+    Alert,
     Badge,
     Button,
     Group,
+    Modal,
     Paper,
     Progress,
     SimpleGrid,
@@ -11,14 +13,17 @@ import {
     Tabs,
     Text,
     Title,
+    Tooltip,
 } from "@mantine/core";
-import { IconChevronLeft } from "@tabler/icons-react";
+import { IconChevronLeft, IconPencil, IconTrash } from "@tabler/icons-react";
+import { showSuccess } from "../utils/feedback.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import {
+    deleteInternship,
     getInternship,
     getInternshipStudents,
     type InternshipPosting,
@@ -30,14 +35,33 @@ import {
 export function InternshipPostingDetailsPage() {
     const { user } = useAuth();
     return user?.role === "Coordinator" || user?.role === "Administrator" ? (
-        <PostingDetails />
+        <PostingDetails canManage={user.role === "Coordinator"} />
     ) : (
         <NoAccess text="Only coordinators and administrators can view internship posting details." />
     );
 }
 
-function PostingDetails() {
+function PostingDetails({ canManage }: { canManage: boolean }) {
     const { id = "" } = useParams<{ id: string }>();
+    const navigate = useNavigate();
+    const [confirmDelete, setConfirmDelete] = useState(false);
+    const [deleting, setDeleting] = useState(false);
+    const [deleteError, setDeleteError] = useState<string | null>(null);
+
+    // Req 131: a posting with signed-up students cannot be deleted.
+    async function remove() {
+        setDeleting(true);
+        setDeleteError(null);
+        try {
+            await deleteInternship(id);
+            showSuccess("Posting deleted");
+            navigate("/internships");
+        } catch (e) {
+            setDeleteError(e instanceof Error ? e.message : "Unable to delete the posting");
+        } finally {
+            setDeleting(false);
+        }
+    }
     const [posting, setPosting] = useState<InternshipPosting | null>(null);
     const [students, setStudents] = useState<InternshipStudentRow[]>([]);
     const [error, setError] = useState<string | null>(null);
@@ -55,8 +79,7 @@ function PostingDetails() {
                 setStudents(rows);
             })
             .catch((e) => {
-                if (active)
-                    setError(e instanceof Error ? e.message : "Unable to load the posting");
+                if (active) setError(e instanceof Error ? e.message : "Unable to load the posting");
             });
         return () => {
             active = false;
@@ -102,7 +125,64 @@ function PostingDetails() {
     return (
         <Stack gap={24}>
             <AppHeader title={posting.title} subtitle={`Supervised by ${posting.supervisorName}`} />
-            {back}
+            <Group justify="space-between">
+                {back}
+                {canManage && (
+                    <Group gap="xs">
+                        <Button
+                            component={Link}
+                            to={`/internships/${posting._id}/edit`}
+                            variant="light"
+                            leftSection={<IconPencil size={16} />}
+                        >
+                            Edit
+                        </Button>
+                        <Tooltip
+                            label="Students have signed up, so this posting cannot be deleted"
+                            disabled={signedUpCount === 0}
+                        >
+                            {/* A disabled button gets no hover events; the span shows the tooltip. */}
+                            <span>
+                                <Button
+                                    color="red"
+                                    variant="light"
+                                    leftSection={<IconTrash size={16} />}
+                                    disabled={signedUpCount > 0}
+                                    onClick={() => {
+                                        setDeleteError(null);
+                                        setConfirmDelete(true);
+                                    }}
+                                >
+                                    Delete
+                                </Button>
+                            </span>
+                        </Tooltip>
+                    </Group>
+                )}
+            </Group>
+            <Modal
+                opened={confirmDelete}
+                onClose={() => setConfirmDelete(false)}
+                title="Delete this posting?"
+                centered
+            >
+                <Stack>
+                    {deleteError && <Alert color="red">{deleteError}</Alert>}
+                    <Text fz="sm">
+                        "{posting.title}" will be removed, and the{" "}
+                        {posting.eligibleCount ?? students.length} eligible student(s) will no
+                        longer see it. This cannot be undone.
+                    </Text>
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setConfirmDelete(false)}>
+                            Cancel
+                        </Button>
+                        <Button color="red" loading={deleting} onClick={() => void remove()}>
+                            Delete posting
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <SimpleGrid cols={{ base: 1, sm: 3 }}>
                 <Stat label="Capacity" value={posting.capacity} />

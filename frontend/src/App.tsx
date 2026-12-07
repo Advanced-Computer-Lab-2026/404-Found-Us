@@ -225,6 +225,12 @@ const InternshipPostingDetailsPage = lazy(() =>
         default: module.InternshipPostingDetailsPage,
     })),
 );
+// Req 129 and 131: the create / edit posting page.
+const InternshipPostingFormPage = lazy(() =>
+    import("./pages/InternshipPostingFormPage.tsx").then((module) => ({
+        default: module.InternshipPostingFormPage,
+    })),
+);
 const MyInternshipsPage = lazy(() =>
     import("./pages/MyInternshipsPage.tsx").then((module) => ({
         default: module.MyInternshipsPage,
@@ -412,11 +418,14 @@ export function App() {
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
                         {/* Req 129: internal internship postings */}
                         <Route path="/internships" element={<InternshipPostingsPage />} />
-                        {/* Req 130: one posting's details and signed-up students */}
+                        {/* Req 129 and 131: create and edit a posting, as pages */}
+                        <Route path="/internships/new" element={<InternshipPostingFormPage />} />
                         <Route
-                            path="/internships/:id"
-                            element={<InternshipPostingDetailsPage />}
+                            path="/internships/:id/edit"
+                            element={<InternshipPostingFormPage />}
                         />
+                        {/* Req 130: one posting's details and signed-up students */}
+                        <Route path="/internships/:id" element={<InternshipPostingDetailsPage />} />
                         <Route path="/my-internships" element={<MyInternshipsPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
