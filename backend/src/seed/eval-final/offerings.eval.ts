@@ -10,6 +10,10 @@ import { StudentSchedule } from "../../modules/schedules/StudentSchedule.js";
 import { AdvisingSchedule } from "../../modules/advising_schedule/AdvisingSchedule.js";
 import { OFFERING_TIME_RANGES } from "../../modules/offerings/offering.schema.js";
 import { EVAL_PASSWORD } from "./users.eval.js";
+import { BACHELOR_COURSES } from "./curriculum.eval.js";
+
+// Placed after every other course, so the other offerings keep their times, rooms and instructors.
+const ADDED_LAST = new Set(BACHELOR_COURSES.map((c) => c.courseCode));
 
 /**
  * Every curriculum course (Requirements.xlsx, "MET and DMET Curriculum") of the season gets
@@ -132,6 +136,7 @@ export async function seedEvalOfferings(): Promise<void> {
         // Shared courses first: they have the fewest free cells.
         const courses: CourseDocument[] = (await Course.find({ offeringSeason: season })).sort(
             (a, b) =>
+                Number(ADDED_LAST.has(a.courseCode)) - Number(ADDED_LAST.has(b.courseCode)) ||
                 curriculumGroups(b).length - curriculumGroups(a).length ||
                 a.courseCode.localeCompare(b.courseCode),
         );
