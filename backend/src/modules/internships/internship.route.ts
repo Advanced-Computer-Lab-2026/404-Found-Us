@@ -19,6 +19,8 @@ import {
     withdrawFromPosting,
     updatePosting,
 } from "./internship.service.js";
+// Req 136: sign-up and withdrawal notifications.
+import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 
 // Req 129: Coordinators create internal internship postings; each posting is
 // linked to every eligible student, who sees it straight away.
@@ -279,6 +281,25 @@ internshipRouter.post("/:id/signup", async (req, res, next) => {
         if (!isStudentRole(viewer.role))
             throw new InternshipError(403, "Only students can sign up for internships");
         const { posting, signedUpAt } = await signUpForPosting(postingId(req.params.id), viewer);
+        // Req 136: a confirmation to the student, and a notice to Coordinators.
+        // The event key includes the time, so signing up again after a
+        // withdrawal is notified again (notify() skips repeated event keys).
+        const link = { kind: "internship", id: posting._id.toString() };
+        const signUpEvent = `internship-signup:${posting._id.toString()}:${signedUpAt.getTime()}`;
+        await notify(viewer._id, {
+            type: "SYSTEM",
+            title: "Internship sign-up confirmed",
+            body: `You signed up for "${posting.title}" (${posting.startDate.toDateString()} to ${posting.endDate.toDateString()}). You can withdraw until ${posting.signUpDeadline.toDateString()}.`,
+            link,
+            event: signUpEvent,
+        });
+        await notifyCoordinators({
+            type: "SYSTEM",
+            title: "New internship sign-up",
+            body: `${await studentLabel(viewer._id)} signed up for "${posting.title}".`,
+            link,
+            event: signUpEvent,
+        });
         res.json({
             message: `You signed up for "${posting.title}"`,
             status: "Signed Up",
@@ -309,6 +330,23 @@ internshipRouter.post("/:id/withdraw", async (req, res, next) => {
         if (!isStudentRole(viewer.role))
             throw new InternshipError(403, "Only students can withdraw from internships");
         const posting = await withdrawFromPosting(postingId(req.params.id), viewer._id);
+        // Req 136: a confirmation to the student, and a notice to Coordinators.
+        const link = { kind: "internship", id: posting._id.toString() };
+        const withdrawEvent = `internship-withdraw:${posting._id.toString()}:${Date.now()}`;
+        await notify(viewer._id, {
+            type: "SYSTEM",
+            title: "Internship withdrawal confirmed",
+            body: `You withdrew from "${posting.title}". Your seat has been freed.`,
+            link,
+            event: withdrawEvent,
+        });
+        await notifyCoordinators({
+            type: "SYSTEM",
+            title: "Internship withdrawal",
+            body: `${await studentLabel(viewer._id)} withdrew from "${posting.title}". One seat is free again.`,
+            link,
+            event: withdrawEvent,
+        });
         res.json({ message: `You withdrew from "${posting.title}"`, status: "Eligible" });
     } catch (error) {
         next(error);

@@ -1,0 +1,120 @@
+import { beforeAll, afterAll, describe, it, expect } from "vitest";
+import request from "supertest";
+import type { Express } from "express";
+import type { MongoMemoryReplSet } from "mongodb-memory-server";
+import { startTestServer, stopTestServer } from "../../test/testServer.js";
+import { hashSecret } from "../../utils/hash.js";
+import { User } from "../users/User.js";
+import { Notification } from "../notifications/Notification.js";
+import { InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
+
+const DAY = 24 * 60 * 60 * 1000;
+const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
+
+describe("Req 136: sign-up and withdrawal notifications", () => {
+    let app: Express, db: MongoMemoryReplSet, password: string;
+    let coordinator: ReturnType<typeof request.agent>;
+    let coordA: InstanceType<typeof User>, coordB: InstanceType<typeof User>;
+    let s: InstanceType<typeof User>;
+    let postingId: string;
+
+    async function login(email: string) {
+        const agent = request.agent(app);
+        await agent.post("/api/auth/login").send({ email, password: "Password123!" }).expect(200);
+        return agent;
+    }
+    /** Notifications about this posting, other than the "New internship posting" one. */
+    const notes = (title: string) =>
+        Notification.find({ "link.id": postingId, title }).sort({ createdAt: 1 });
+
+    beforeAll(async () => {
+        ({ app, replSet: db } = await startTestServer());
+        password = await hashSecret("Password123!");
+        coordA = await User.create({
+            fullName: "Coordinator A",
+            email: "notes.coord.a@guc.edu.eg",
+            password,
+            role: "Coordinator",
+        });
+        coordB = await User.create({
+            fullName: "Coordinator B",
+            email: "notes.coord.b@guc.edu.eg",
+            password,
+            role: "Coordinator",
+        });
+        s = await User.create({
+            fullName: "Notified Student",
+            email: "notes.student@student.guc.edu.eg",
+            password,
+            role: "Normal Student",
+            student: {
+                studentId: "61-40001",
+                studentType: "Normal",
+                major: "CS",
+                currentSemester: 5,
+                workflow: { status: "Schedule Assigned" },
+            },
+        });
+        await Promise.all([InternshipPosting.init(), InternshipStudent.init()]);
+        coordinator = await login("notes.coord.a@guc.edu.eg");
+        postingId = (
+            await coordinator
+                .post("/api/internships")
+                .send({
+                    title: "Notified internship",
+                    description: "Internship work.",
+                    supervisorName: "Dr. Supervisor",
+                    durationWeeks: 4,
+                    startDate: inDays(30),
+                    endDate: inDays(58),
+                    capacity: 2,
+                    signUpDeadline: inDays(20),
+                    eligibleMajors: ["CS"],
+                    eligibleSemesters: [5],
+                })
+                .expect(201)
+        ).body._id;
+    });
+    afterAll(async () => {
+        await stopTestServer(db);
+    });
+
+    it("confirms a sign-up to the student and notifies every coordinator", async () => {
+        const agent = await login(s.email);
+        await agent.post(`/api/internships/${postingId}/signup`).expect(200);
+
+        const confirmations = await notes("Internship sign-up confirmed");
+        expect(confirmations.map((n) => String(n.userId))).toEqual([String(s._id)]);
+        expect(confirmations[0]?.link?.kind).toBe("internship");
+
+        const staff = await notes("New internship sign-up");
+        expect(staff.map((n) => String(n.userId)).sort()).toEqual(
+            [String(coordA._id), String(coordB._id)].sort(),
+        );
+        expect(staff[0]?.body).toMatch(/Notified Student \(61-40001\)/);
+    });
+
+    it("confirms a withdrawal to the student and notifies every coordinator", async () => {
+        const agent = await login(s.email);
+        await agent.post(`/api/internships/${postingId}/withdraw`).expect(200);
+
+        const confirmations = await notes("Internship withdrawal confirmed");
+        expect(confirmations.map((n) => String(n.userId))).toEqual([String(s._id)]);
+        const staff = await notes("Internship withdrawal");
+        expect(staff).toHaveLength(2);
+    });
+
+    it("notifies again when the student signs up a second time", async () => {
+        const agent = await login(s.email);
+        await agent.post(`/api/internships/${postingId}/signup`).expect(200);
+        expect(await notes("Internship sign-up confirmed")).toHaveLength(2);
+        expect(await notes("New internship sign-up")).toHaveLength(4);
+    });
+
+    it("sends nothing when the sign-up is refused", async () => {
+        const before = await Notification.countDocuments({ "link.id": postingId });
+        const agent = await login(s.email);
+        await agent.post(`/api/internships/${postingId}/signup`).expect(409); // already signed up
+        expect(await Notification.countDocuments({ "link.id": postingId })).toBe(before);
+    });
+});
