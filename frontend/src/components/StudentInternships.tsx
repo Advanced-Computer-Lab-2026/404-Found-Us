@@ -33,10 +33,13 @@ export function StudentInternships({
     items,
     highlightId,
     emptyText,
+    renderFooter,
 }: {
     items: StudentInternship[];
     highlightId?: string | null;
     emptyText: string;
+    /** Req 133: optional actions under each post (the student's "View details"). */
+    renderFooter?: (posting: InternshipPosting) => ReactNode;
 }) {
     if (items.length === 0)
         return <EmptyState framed title="No internship postings" text={emptyText} />;
@@ -47,6 +50,7 @@ export function StudentInternships({
                     key={posting._id}
                     posting={posting}
                     highlighted={highlightId === posting._id}
+                    footer={renderFooter?.(posting)}
                     badge={
                         <Badge variant="light" color={status === "Signed Up" ? "blue" : "green"}>
                             {status === "Signed Up" ? "Signed up" : "Open to you"}

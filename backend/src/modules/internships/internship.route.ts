@@ -12,6 +12,7 @@ import {
 import {
     createPosting,
     deletePosting,
+    eligibilityReasons,
     InternshipError,
     signUpCutoff,
     updatePosting,
@@ -239,6 +240,34 @@ async function linkedPostings(studentId: mongoose.Types.ObjectId, openOnly = fal
     }));
 }
 type PostingDoc = { _id: mongoose.Types.ObjectId; capacity: number } & Record<string, unknown>;
+
+// Req 133: a student opens one internship and sees its full details, and
+// whether they are eligible, with the reason when they are not (wrong major
+// or semester). Any active posting can be opened, so the reason can be shown.
+// Placed above the error handler below so InternshipError keeps its status.
+internshipRouter.get("/:id/view", async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (!isStudentRole(viewer.role))
+            throw new InternshipError(403, "Only students can view internships this way");
+        const id = postingId(req.params.id);
+        const posting = await InternshipPosting.findOne({ _id: id, isActive: true }).lean();
+        if (!posting) throw new InternshipError(404, "Internship posting not found");
+        const link = await InternshipStudent.findOne({ posting: id, student: viewer._id })
+            .select("status")
+            .lean();
+        const reasons = eligibilityReasons(posting, viewer.student);
+        res.json({
+            posting: withSeats(posting, await linkCounts([posting._id])),
+            // "Eligible", "Signed Up", or null when the posting is not linked to them.
+            status: link?.status ?? null,
+            eligible: reasons.length === 0,
+            reasons,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
 
 internshipRouter.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (error instanceof InternshipError)

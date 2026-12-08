@@ -186,3 +186,26 @@ export async function deletePosting(id: string) {
         await posting.deleteOne({ session });
     });
 }
+
+/**
+ * Req 133: the reasons a student is not eligible for a posting (wrong major,
+ * wrong semester, or both); an empty list means they are eligible. Uses the
+ * student's current major and semester, the same rule as eligibleStudentFilter.
+ */
+export function eligibilityReasons(
+    posting: { eligibleMajors: readonly string[]; eligibleSemesters: readonly number[] },
+    student: { major?: string; currentSemester?: number } | undefined,
+): string[] {
+    const reasons: string[] = [];
+    const major = student?.major;
+    const semester = student?.currentSemester;
+    if (!major || !posting.eligibleMajors.includes(major))
+        reasons.push(
+            `Wrong major: this internship is for ${posting.eligibleMajors.join(", ")} students, and your major is ${major ?? "not set"}.`,
+        );
+    if (semester === undefined || !posting.eligibleSemesters.includes(semester))
+        reasons.push(
+            `Wrong semester: this internship is for semester ${posting.eligibleSemesters.join(", ")}, and you are in semester ${semester ?? "not set"}.`,
+        );
+    return reasons;
+}

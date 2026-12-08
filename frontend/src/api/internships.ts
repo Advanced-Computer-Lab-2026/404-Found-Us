@@ -82,3 +82,15 @@ export const getInternshipStudents = (id: string, status?: InternshipStudentStat
 export const getMyInternships = () => apiRequest<StudentInternship[]>("/internships/mine");
 export const getStudentInternships = (studentId: string) =>
     apiRequest<StudentInternship[]>(`/internships/students/${encodeURIComponent(studentId)}`);
+
+/** Req 133: one internship as the signed-in student sees it, with their eligibility. */
+export interface InternshipView {
+    posting: InternshipPosting;
+    /** Null when the posting is not linked to the student. */
+    status: InternshipStudentStatus | null;
+    eligible: boolean;
+    /** Why the student is not eligible (wrong major, wrong semester); empty when eligible. */
+    reasons: string[];
+}
+export const getInternshipView = (id: string) =>
+    apiRequest<InternshipView>(`/internships/${encodeURIComponent(id)}/view`);

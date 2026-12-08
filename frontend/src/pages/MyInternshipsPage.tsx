@@ -5,6 +5,10 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { StudentInternships } from "../components/StudentInternships.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { getMyInternships, type StudentInternship } from "../api/internships.ts";
+// Req 133: each post links to its full details and my eligibility.
+import { Link } from "react-router";
+import { Button } from "@mantine/core";
+import { IconArrowRight } from "@tabler/icons-react";
 
 // Req 129: a student sees the internship postings they are eligible for as
 // soon as a Coordinator creates them.
@@ -57,6 +61,18 @@ export function MyInternshipsPage() {
                 <StudentInternships
                     items={items}
                     highlightId={highlightId}
+                    renderFooter={(posting) => (
+                        <Button
+                            component={Link}
+                            to={`/my-internships/${posting._id}`}
+                            variant="light"
+                            size="sm"
+                            ml="auto"
+                            rightSection={<IconArrowRight size={16} />}
+                        >
+                            View details
+                        </Button>
+                    )}
                     emptyText="When a coordinator posts an internship for your major and semester, it appears here until its sign-up deadline."
                 />
             )}
