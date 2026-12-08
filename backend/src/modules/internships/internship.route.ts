@@ -15,6 +15,7 @@ import {
     eligibilityReasons,
     InternshipError,
     signUpCutoff,
+    signUpForPosting,
     updatePosting,
 } from "./internship.service.js";
 
@@ -263,6 +264,24 @@ internshipRouter.get("/:id/view", async (req, res, next) => {
             status: link?.status ?? null,
             eligible: reasons.length === 0,
             reasons,
+        });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 134: a student signs up for an internship. The rules (eligibility,
+// deadline, seats, one internship per period) are checked in signUpForPosting.
+internshipRouter.post("/:id/signup", async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (!isStudentRole(viewer.role))
+            throw new InternshipError(403, "Only students can sign up for internships");
+        const { posting, signedUpAt } = await signUpForPosting(postingId(req.params.id), viewer);
+        res.json({
+            message: `You signed up for "${posting.title}"`,
+            status: "Signed Up",
+            signedUpAt,
         });
     } catch (error) {
         next(error);

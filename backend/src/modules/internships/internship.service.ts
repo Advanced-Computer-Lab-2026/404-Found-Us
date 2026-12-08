@@ -209,3 +209,88 @@ export function eligibilityReasons(
         );
     return reasons;
 }
+
+/**
+ * Req 134: signs a student up for a posting. Allowed only when their major and
+ * current semester match, the sign-up deadline has not passed (the deadline day
+ * still counts, as in Req 132), a seat remains, and they have no other sign-up
+ * whose dates overlap this posting's dates.
+ *
+ * The seat check is atomic: the transaction first writes to the posting itself,
+ * so two sign-ups for the same posting cannot both commit. The second one hits
+ * a write conflict, is retried by the transaction, and then counts the first
+ * one's seat, so the last seat cannot be taken twice.
+ */
+export async function signUpForPosting(
+    id: string,
+    student: {
+        _id: mongoose.Types.ObjectId;
+        student?: { major?: string; currentSemester?: number };
+    },
+) {
+    return mongoose.connection.transaction(async (session) => {
+        // Claim the posting first; this write is what serialises sign-ups.
+        const touched = await InternshipPosting.updateOne(
+            { _id: id, isActive: true },
+            { $set: { updatedAt: new Date() } },
+            { session },
+        );
+        if (touched.matchedCount === 0)
+            throw new InternshipError(404, "Internship posting not found");
+        const posting = await InternshipPosting.findById(id).session(session);
+        if (!posting) throw new InternshipError(404, "Internship posting not found");
+
+        const reasons = eligibilityReasons(posting, student.student);
+        if (reasons.length > 0) throw new InternshipError(409, reasons.join(" "));
+
+        if (posting.signUpDeadline < signUpCutoff())
+            throw new InternshipError(409, "The sign-up deadline for this internship has passed");
+
+        const existing = await InternshipStudent.findOne({
+            posting: posting._id,
+            student: student._id,
+        }).session(session);
+        if (existing?.status === "Signed Up")
+            throw new InternshipError(409, "You have already signed up for this internship");
+
+        const signedUp = await InternshipStudent.countDocuments({
+            posting: posting._id,
+            status: "Signed Up",
+        }).session(session);
+        if (signedUp >= posting.capacity)
+            throw new InternshipError(409, "No seats are left in this internship");
+
+        // One active internship per period: overlapping dates count as the same period.
+        const mine = await InternshipStudent.find({
+            student: student._id,
+            status: "Signed Up",
+            posting: { $ne: posting._id },
+        })
+            .session(session)
+            .select("posting")
+            .lean();
+        const clash = await InternshipPosting.findOne({
+            _id: { $in: mine.map((l) => l.posting) },
+            isActive: true,
+            startDate: { $lte: posting.endDate },
+            endDate: { $gte: posting.startDate },
+        })
+            .session(session)
+            .select("title");
+        if (clash)
+            throw new InternshipError(
+                409,
+                `You are already signed up for "${clash.title}", which overlaps these dates`,
+            );
+
+        // The link may be missing if the student became eligible after the
+        // posting was made (for example, they moved up a semester).
+        const signedUpAt = new Date();
+        await InternshipStudent.updateOne(
+            { posting: posting._id, student: student._id },
+            { $set: { status: "Signed Up", signedUpAt } },
+            { upsert: true, session },
+        );
+        return { posting, signedUpAt };
+    });
+}

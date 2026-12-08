@@ -94,3 +94,10 @@ export interface InternshipView {
 }
 export const getInternshipView = (id: string) =>
     apiRequest<InternshipView>(`/internships/${encodeURIComponent(id)}/view`);
+
+// Req 134: sign up for an internship.
+export const signUpForInternship = (id: string) =>
+    apiRequest<{ message: string; status: InternshipStudentStatus; signedUpAt: string }>(
+        `/internships/${encodeURIComponent(id)}/signup`,
+        { method: "POST" },
+    );
