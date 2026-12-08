@@ -16,6 +16,7 @@ import {
     InternshipError,
     signUpCutoff,
     signUpForPosting,
+    withdrawFromPosting,
     updatePosting,
 } from "./internship.service.js";
 
@@ -283,6 +284,32 @@ internshipRouter.post("/:id/signup", async (req, res, next) => {
             status: "Signed Up",
             signedUpAt,
         });
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 135: the signed-in student's internship sign-ups, including those whose
+// deadline has passed (they can still see them, but no longer withdraw).
+internshipRouter.get("/mine/signups", async (req, res, next) => {
+    try {
+        if (!isStudentRole(req.user!.role))
+            throw new InternshipError(403, "Only students have internship sign-ups");
+        const items = await linkedPostings(req.user!._id);
+        res.json(items.filter((item) => item.status === "Signed Up"));
+    } catch (error) {
+        next(error);
+    }
+});
+
+// Req 135: withdraw a sign-up before the deadline; this frees the seat.
+internshipRouter.post("/:id/withdraw", async (req, res, next) => {
+    try {
+        const viewer = req.user!;
+        if (!isStudentRole(viewer.role))
+            throw new InternshipError(403, "Only students can withdraw from internships");
+        const posting = await withdrawFromPosting(postingId(req.params.id), viewer._id);
+        res.json({ message: `You withdrew from "${posting.title}"`, status: "Eligible" });
     } catch (error) {
         next(error);
     }

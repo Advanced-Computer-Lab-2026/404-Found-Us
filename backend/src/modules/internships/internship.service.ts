@@ -294,3 +294,26 @@ export async function signUpForPosting(
         return { posting, signedUpAt };
     });
 }
+
+/**
+ * Req 135: withdraws a student's sign-up before the sign-up deadline (the
+ * deadline day still counts, as in Req 132). The link goes back to "Eligible",
+ * which frees the seat, since seats are counted from "Signed Up" links. The
+ * update only matches a "Signed Up" link, so withdrawing twice cannot happen.
+ */
+export async function withdrawFromPosting(id: string, studentId: mongoose.Types.ObjectId) {
+    const posting = await InternshipPosting.findOne({ _id: id, isActive: true });
+    if (!posting) throw new InternshipError(404, "Internship posting not found");
+    if (posting.signUpDeadline < signUpCutoff())
+        throw new InternshipError(
+            409,
+            "The sign-up deadline has passed, so you can no longer withdraw",
+        );
+    const result = await InternshipStudent.updateOne(
+        { posting: posting._id, student: studentId, status: "Signed Up" },
+        { $set: { status: "Eligible" }, $unset: { signedUpAt: 1 } },
+    );
+    if (result.modifiedCount === 0)
+        throw new InternshipError(409, "You are not signed up for this internship");
+    return posting;
+}

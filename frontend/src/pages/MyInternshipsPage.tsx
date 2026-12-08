@@ -48,6 +48,16 @@ export function MyInternshipsPage() {
                 title="Internships"
                 subtitle="Internal internships for your major and semester that are still open for sign-up"
             />
+            {/* Req 135: the internships I signed up for, where I can withdraw */}
+            <Button
+                component={Link}
+                to="/my-internship-signups"
+                variant="light"
+                rightSection={<IconArrowRight size={16} />}
+                style={{ alignSelf: "flex-start" }}
+            >
+                My sign-ups
+            </Button>
             {items && items.length > 0 && (
                 <Text fz="sm" c="dimmed">
                     {items.length} available internship{items.length === 1 ? "" : "s"}

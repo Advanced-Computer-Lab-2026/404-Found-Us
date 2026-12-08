@@ -242,6 +242,12 @@ const MyInternshipDetailsPage = lazy(() =>
         default: module.MyInternshipDetailsPage,
     })),
 );
+// Req 135: a student's internship sign-ups, with withdrawing.
+const MyInternshipSignUpsPage = lazy(() =>
+    import("./pages/MyInternshipSignUpsPage.tsx").then((module) => ({
+        default: module.MyInternshipSignUpsPage,
+    })),
+);
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -437,6 +443,11 @@ export function App() {
                         <Route
                             path="/my-internships/:id"
                             element={<MyInternshipDetailsPage />}
+                        />
+                        {/* Req 135: my internship sign-ups, and withdrawing one */}
+                        <Route
+                            path="/my-internship-signups"
+                            element={<MyInternshipSignUpsPage />}
                         />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"

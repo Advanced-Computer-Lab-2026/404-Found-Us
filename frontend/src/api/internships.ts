@@ -101,3 +101,12 @@ export const signUpForInternship = (id: string) =>
         `/internships/${encodeURIComponent(id)}/signup`,
         { method: "POST" },
     );
+
+// Req 135: my sign-ups, and withdrawing one before the deadline.
+export const getMyInternshipSignUps = () =>
+    apiRequest<StudentInternship[]>("/internships/mine/signups");
+export const withdrawFromInternship = (id: string) =>
+    apiRequest<{ message: string; status: InternshipStudentStatus }>(
+        `/internships/${encodeURIComponent(id)}/withdraw`,
+        { method: "POST" },
+    );
