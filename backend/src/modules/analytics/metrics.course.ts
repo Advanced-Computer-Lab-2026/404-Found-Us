@@ -76,3 +76,28 @@ export async function getCourseEnrolment(
 
   return { enrolledStudents };
 }
+export async function getGradeDistribution(
+  courseId: Types.ObjectId,
+  termId: Types.ObjectId,
+) {
+  const rows = await AcademicRecord.aggregate<{
+    _id: string;
+    students: number;
+  }>([
+    {
+      $match: {
+        course: courseId,
+        term: termId,
+        status: { $in: ["completed", "failed"] },
+        grade: { $regex: /^[A-F][+-]?$/ },
+      },
+    },
+    { $group: { _id: "$grade", students: { $sum: 1 } } },
+    { $sort: { _id: 1 } },
+  ]);
+
+  return rows.map(({ _id, students }) => ({
+    grade: _id,
+    students,
+  }));
+}

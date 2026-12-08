@@ -28,6 +28,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconChartBar,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -123,6 +124,11 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         to: "/pending-work",
         icon: IconLayoutDashboard,
     },
+    {
+    label: "Ask Your Analytics",
+    to: "/analytics",
+    icon: IconChartBar,
+},
     {
         label: "Requests & approvals",
         icon: IconInbox,

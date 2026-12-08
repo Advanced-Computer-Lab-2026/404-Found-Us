@@ -5,7 +5,7 @@ import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
-
+import { AskYourAnalyticsPage } from "./pages/AskYourAnalyticsPage.tsx";
 // Each page is its own download. Inside the layout PageBoundary shows its
 // loading state; the Suspense here covers the pages outside it.
 const ForgotPasswordPage = lazy(() =>
@@ -379,6 +379,7 @@ export function App() {
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        <Route path="/analytics" element={<AskYourAnalyticsPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
                         <Route

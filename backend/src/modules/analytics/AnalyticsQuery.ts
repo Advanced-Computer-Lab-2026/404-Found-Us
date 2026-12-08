@@ -37,3 +37,4 @@ const analyticsQuerySchema = new mongoose.Schema(
 );
 
 export default mongoose.model("AnalyticsQuery", analyticsQuerySchema);
+
