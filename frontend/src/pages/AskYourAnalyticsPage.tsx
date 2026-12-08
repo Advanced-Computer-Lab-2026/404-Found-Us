@@ -50,13 +50,53 @@ const sampleAnswers: Record<keyof typeof questions, AnalyticsAnswer> = {
     },
 };
 
+const advisorQuestions = {
+    mine: "How many of my students are on probation?",
+    all: "How many students are on probation across all advisors?",
+};
+
+const advisorAnswers: Record<keyof typeof advisorQuestions, AnalyticsAnswer> = {
+    mine: {
+        title: "Academic probation · My students",
+        summary: "3 of your assigned students are on probation.",
+        columns: ["Scope", "Students on probation"],
+        rows: [["My students", 3]],
+        suggestions: [advisorQuestions.all],
+    },
+    all: {
+        title: "Academic probation · All students",
+        summary: "18 students are on probation across all advisors.",
+        columns: ["Scope", "Students on probation"],
+        rows: [["All students", 18]],
+        suggestions: [advisorQuestions.mine],
+    },
+};
+
 function normalize(value: string) {
     return value.trim().toLowerCase().replace(/[?.!]+$/u, "").trim().replace(/\s+/gu, " ");
 }
 
 // Replace this function with your analytics API call when the route is ready.
-async function askAnalytics(question: string, previousTurns: Turn[]): Promise<AnalyticsAnswer> {
+async function askAnalytics(
+    question: string,
+    previousTurns: Turn[],
+    isAdvisor: boolean,
+): Promise<AnalyticsAnswer> {
     const text = normalize(question);
+
+    if (isAdvisor) {
+        if (text === normalize(advisorQuestions.mine)) return advisorAnswers.mine;
+        if (text === normalize(advisorQuestions.all) ||
+            (text === "what about all students" && previousTurns.at(-1)?.answer === advisorAnswers.mine)) {
+            return advisorAnswers.all;
+        }
+
+        return {
+            title: "I can’t answer that yet",
+            summary: "Try one of the example questions below.",
+            suggestions: [advisorQuestions.mine, advisorQuestions.all],
+        };
+    }
 
     if (text === normalize(questions.failures)) return sampleAnswers.failures;
     if (text === normalize(questions.failRate)) return sampleAnswers.failRate;
@@ -76,6 +116,25 @@ async function askAnalytics(question: string, previousTurns: Turn[]): Promise<An
 
 export function AskYourAnalyticsPage() {
     const { user } = useAuth();
+    const role = user?.role;
+    const canUseDemo = role === "Coordinator" || role === "Administrator" || role === "Advisor";
+
+    return (
+        <Stack gap="md" h="calc(100dvh - 48px)" mih={0}>
+            <Box style={{ flexShrink: 0 }}>
+                <AppHeader title="Ask Your Analytics" />
+            </Box>
+
+            {canUseDemo ? (
+                <AnalyticsConversation key={role} isAdvisor={role === "Advisor"} />
+            ) : (
+                <Alert>This analytics demo is available to coordinators, administrators, and advisors.</Alert>
+            )}
+        </Stack>
+    );
+}
+
+function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
     const [question, setQuestion] = useState("");
     const [turns, setTurns] = useState<Turn[]>([]);
     const [pendingQuestion, setPendingQuestion] = useState("");
@@ -87,7 +146,7 @@ export function AskYourAnalyticsPage() {
 
     const loading = pendingQuestion !== "";
     const suggestions = turns.at(-1)?.answer.suggestions ??
-        [questions.failures, questions.failRate];
+        (isAdvisor ? [advisorQuestions.mine, advisorQuestions.all] : [questions.failures, questions.failRate]);
 
     useLayoutEffect(() => {
         const conversation = conversationRef.current;
@@ -115,7 +174,7 @@ export function AskYourAnalyticsPage() {
         setError("");
 
         try {
-            const answer = await askAnalytics(submitted, turns);
+            const answer = await askAnalytics(submitted, turns, isAdvisor);
             setTurns((previous) => [...previous, { question: submitted, answer }]);
         } catch {
             setQuestion((draft) => draft || submitted);
@@ -132,130 +191,118 @@ export function AskYourAnalyticsPage() {
         void submit(question);
     }
 
-    const canUseDemo = user?.role === "Coordinator" || user?.role === "Administrator";
-
     return (
-        <Stack gap="md" h="calc(100dvh - 48px)" mih={0}>
-            <Box style={{ flexShrink: 0 }}>
-                <AppHeader title="Ask Your Analytics" />
-            </Box>
+    <Stack w="100%" maw={880} mx="auto" gap="sm" mih={0} style={{ flex: 1 }}>
+        <Group justify="flex-end" style={{ flexShrink: 0 }}>
+            <Badge variant="light" color="brand">Sample data</Badge>
+        </Group>
 
-            {canUseDemo ? (
-                <Stack w="100%" maw={880} mx="auto" gap="sm" mih={0} style={{ flex: 1 }}>
-                    <Group justify="flex-end" style={{ flexShrink: 0 }}>
-                        <Badge variant="light" color="brand">Sample data</Badge>
-                    </Group>
-
-                    <Box
-                        ref={conversationRef}
-                        component="section"
-                        tabIndex={0}
-                        aria-label="Analytics conversation history"
-                        onScroll={trackConversationScroll}
-                        style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehaviorY: "contain" }}
-                    >
-                        <Stack gap="md" pb="xs" pr="xs">
-                            {turns.length === 0 && !loading && (
-                                <Paper withBorder p="xl" bg="brand.0">
-                                    <Group>
-                                        <ThemeIcon size={42} radius="xl" color="brand" variant="light">
-                                            <IconChartBar size={22} aria-hidden="true" />
-                                        </ThemeIcon>
-                                        <Text component="h2" fw={700} fz="lg">
-                                            What would you like to know?
-                                        </Text>
-                                    </Group>
-                                </Paper>
-                            )}
-
-                            <Stack role="log" aria-label="Analytics messages" gap="md">
-                                {turns.map(({ question: asked, answer }, index) => (
-                                    <Stack key={index} gap="xs">
-                                        <Paper ml="auto" maw="85%" bg="blue.0" px="sm" py="xs">
-                                            <Text size="sm" style={{ overflowWrap: "anywhere" }}>{asked}</Text>
-                                        </Paper>
-
-                                        <Paper withBorder px="md" py="sm">
-                                            <Stack gap="xs">
-                                                <Group gap="sm">
-                                                    <ThemeIcon size={28} radius="xl" color="brand" variant="light">
-                                                        <IconChartBar size={16} aria-hidden="true" />
-                                                    </ThemeIcon>
-                                                    <Text component="h2" fw={700} fz="md">{answer.title}</Text>
-                                                    {answer.term && <Badge color="brand">{answer.term}</Badge>}
-                                                </Group>
-                                                <Text size="sm">{answer.summary}</Text>
-                                                {answer.columns && answer.rows && (
-                                                    <AnswerBreakdown
-                                                        columns={answer.columns}
-                                                        rows={answer.rows}
-                                                        collapsed={answer.collapseBreakdown}
-                                                    />
-                                                )}
-                                            </Stack>
-                                        </Paper>
-                                    </Stack>
-                                ))}
-
-                                {loading && (
-                                    <Stack gap="xs">
-                                        <Paper ml="auto" maw="85%" bg="blue.0" px="sm" py="xs">
-                                            <Text size="sm" style={{ overflowWrap: "anywhere" }}>{pendingQuestion}</Text>
-                                        </Paper>
-                                        <Text size="sm" c="dimmed">Getting an answer…</Text>
-                                    </Stack>
-                                )}
-                            </Stack>
-                        </Stack>
-                    </Box>
-
-                    <Stack gap="xs" pb="xs" style={{ flexShrink: 0 }}>
-                        {error && <Alert color="red">{error}</Alert>}
-                        <Group gap="xs">
-                            {suggestions.map((suggestion) => (
-                                <Button
-                                    key={suggestion}
-                                    type="button"
-                                    variant="light"
-                                    size="compact-sm"
-                                    radius="xl"
-                                    disabled={loading}
-                                    leftSection={<IconArrowForward size={14} aria-hidden="true" />}
-                                    styles={{ root: { height: "auto", minHeight: 32 }, label: { whiteSpace: "normal" } }}
-                                    onClick={() => void submit(suggestion)}
-                                >
-                                    {suggestion}
-                                </Button>
-                            ))}
+        <Box
+            ref={conversationRef}
+            component="section"
+            tabIndex={0}
+            aria-label="Analytics conversation history"
+            onScroll={trackConversationScroll}
+            style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehaviorY: "contain" }}
+        >
+            <Stack gap="md" pb="xs" pr="xs">
+                {turns.length === 0 && !loading && (
+                    <Paper withBorder p="xl" bg="brand.0">
+                        <Group>
+                            <ThemeIcon size={42} radius="xl" color="brand" variant="light">
+                                <IconChartBar size={22} aria-hidden="true" />
+                            </ThemeIcon>
+                            <Text component="h2" fw={700} fz="lg">
+                                What would you like to know?
+                            </Text>
                         </Group>
+                    </Paper>
+                )}
 
-                        <Box component="form" onSubmit={onSubmit}>
-                            <Group gap="xs" wrap="nowrap">
-                                <TextInput
-                                    ref={inputRef}
-                                    aria-label={turns.length ? "Ask a follow-up" : "Ask an analytics question"}
-                                    placeholder={turns.length ? "Ask a follow-up" : "Ask an analytics question"}
-                                    value={question}
-                                    onChange={(event) => setQuestion(event.currentTarget.value)}
-                                    style={{ flex: 1, minWidth: 0 }}
-                                />
-                                <Button
-                                    type="submit"
-                                    color="blue"
-                                    loading={loading}
-                                    disabled={!question.trim()}
-                                    leftSection={<IconSend size={16} aria-hidden="true" />}
-                                >
-                                    Ask
-                                </Button>
-                            </Group>
-                        </Box>
-                    </Stack>
+                <Stack role="log" aria-label="Analytics messages" gap="md">
+                    {turns.map(({ question: asked, answer }, index) => (
+                        <Stack key={index} gap="xs">
+                            <Paper ml="auto" maw="85%" bg="blue.0" px="sm" py="xs">
+                                <Text size="sm" style={{ overflowWrap: "anywhere" }}>{asked}</Text>
+                            </Paper>
+
+                            <Paper withBorder px="md" py="sm">
+                                <Stack gap="xs">
+                                    <Group gap="sm">
+                                        <ThemeIcon size={28} radius="xl" color="brand" variant="light">
+                                            <IconChartBar size={16} aria-hidden="true" />
+                                        </ThemeIcon>
+                                        <Text component="h2" fw={700} fz="md">{answer.title}</Text>
+                                        {answer.term && <Badge color="brand">{answer.term}</Badge>}
+                                    </Group>
+                                    <Text size="sm">{answer.summary}</Text>
+                                    {answer.columns && answer.rows && (
+                                        <AnswerBreakdown
+                                            columns={answer.columns}
+                                            rows={answer.rows}
+                                            collapsed={answer.collapseBreakdown}
+                                        />
+                                    )}
+                                </Stack>
+                            </Paper>
+                        </Stack>
+                    ))}
+
+                    {loading && (
+                        <Stack gap="xs">
+                            <Paper ml="auto" maw="85%" bg="blue.0" px="sm" py="xs">
+                                <Text size="sm" style={{ overflowWrap: "anywhere" }}>{pendingQuestion}</Text>
+                            </Paper>
+                            <Text size="sm" c="dimmed">Getting an answer…</Text>
+                        </Stack>
+                    )}
                 </Stack>
-            ) : (
-                <Alert>The course analytics demo is available to coordinators and administrators.</Alert>
-            )}
+            </Stack>
+        </Box>
+
+        <Stack gap="xs" pb="xs" style={{ flexShrink: 0 }}>
+            {error && <Alert color="red">{error}</Alert>}
+            <Group gap="xs">
+                {suggestions.map((suggestion) => (
+                    <Button
+                        key={suggestion}
+                        type="button"
+                        variant="light"
+                        size="compact-sm"
+                        radius="xl"
+                        disabled={loading}
+                        leftSection={<IconArrowForward size={14} aria-hidden="true" />}
+                        styles={{ root: { height: "auto", minHeight: 32 }, label: { whiteSpace: "normal" } }}
+                        onClick={() => void submit(suggestion)}
+                    >
+                        {suggestion}
+                    </Button>
+                ))}
+            </Group>
+
+            <Box component="form" onSubmit={onSubmit}>
+                <Group gap="xs" wrap="nowrap">
+                    <TextInput
+                        ref={inputRef}
+                        aria-label={turns.length ? "Ask a follow-up" : "Ask an analytics question"}
+                        placeholder={turns.length ? "Ask a follow-up" : "Ask an analytics question"}
+                        value={question}
+                        onChange={(event) => setQuestion(event.currentTarget.value)}
+                        style={{ flex: 1, minWidth: 0 }}
+                    />
+                    <Button
+                        type="submit"
+                        color="blue"
+                        loading={loading}
+                        disabled={!question.trim()}
+                        leftSection={<IconSend size={16} aria-hidden="true" />}
+                    >
+                        Ask
+                    </Button>
+                </Group>
+            </Box>
         </Stack>
+    </Stack>
     );
 }
 

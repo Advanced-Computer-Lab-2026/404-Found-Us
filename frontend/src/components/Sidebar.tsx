@@ -74,6 +74,11 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 // and group has its own icon, so a page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavEntry[] = [
     {
+    label: "Ask Your Analytics",
+    to: "/analytics",
+    icon: IconChartBar,
+},
+    {
         label: "Users & students",
         icon: IconUsers,
         items: [
@@ -103,6 +108,11 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
+    {
+    label: "Ask Your Analytics",
+    to: "/analytics",
+    icon: IconChartBar,
+},
     {
         label: "Advising students",
         to: "/advising-students",
