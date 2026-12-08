@@ -1,13 +1,12 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router";
+import { Link, useNavigate } from "react-router";
 import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
-import { IconArrowRight } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { StudentInternships } from "../components/StudentInternships.tsx";
-import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
-import { daysUntil, formatDateTime } from "../utils/format.ts";
+import { daysUntil, formatDate, formatDateTime } from "../utils/format.ts";
 import {
     getMyInternshipSignUps,
     withdrawFromInternship,
@@ -15,18 +14,26 @@ import {
     type StudentInternship,
 } from "../api/internships.ts";
 
-// Req 135: a student views their internship sign-ups and withdraws one before
-// the sign-up deadline; withdrawing frees the seat.
+// Req 135: a student views their internal internship sign-ups, as a list like
+// the app's other lists, and withdraws one before the sign-up deadline;
+// withdrawing frees the seat. A row opens the internship's details.
 export function MyInternshipSignUpsPage() {
     const { user } = useAuth();
     return user?.role === "Normal Student" || user?.role === "Advising Student" ? (
         <SignUps />
     ) : (
-        <NoAccess text="Only students have internship sign-ups." />
+        <NoAccess text="Only students have internal internship sign-ups." />
     );
 }
 
+/** The deadline day itself still counts as open, as in Req 132. */
+function canWithdraw(posting: InternshipPosting) {
+    const days = daysUntil(posting.signUpDeadline);
+    return days === null || days >= 0;
+}
+
 function SignUps() {
+    const navigate = useNavigate();
     const [items, setItems] = useState<StudentInternship[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -69,64 +76,93 @@ function SignUps() {
     return (
         <Stack gap={24}>
             <AppHeader
-                title="My internship sign-ups"
-                subtitle="Internships you signed up for. You can withdraw until the sign-up deadline."
+                title="My internal internship sign-ups"
+                subtitle="Internal internships you signed up for. You can withdraw until the sign-up deadline."
             />
-            {error ? (
-                <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />
-            ) : !items ? (
-                <LoadingState />
-            ) : (
-                <StudentInternships
-                    items={items}
-                    emptyText="You have not signed up for any internship yet. Open one from Internships to sign up."
-                    renderFooter={(posting) => {
-                        const item = items.find((i) => i.posting._id === posting._id);
-                        const days = daysUntil(posting.signUpDeadline);
-                        // The deadline day itself still counts as open.
-                        const canWithdraw = days === null || days >= 0;
-                        return (
-                            <>
-                                <Text fz="sm" c="dimmed">
-                                    {item?.signedUpAt
-                                        ? `Signed up ${formatDateTime(item.signedUpAt)}`
-                                        : "Signed up"}
-                                    {canWithdraw ? "" : " · The deadline has passed"}
+            <Group>
+                <Button component={Link} to="/my-internships" variant="subtle" size="xs">
+                    Back to internal internships
+                </Button>
+            </Group>
+            <DataTable<StudentInternship>
+                rows={items}
+                rowKey={(item) => item.posting._id}
+                error={error}
+                onRetry={() => setAttempt((a) => a + 1)}
+                noun="sign-up"
+                pageSize={10}
+                minWidth={640}
+                onRowClick={(item) => navigate(`/my-internships/${item.posting._id}`)}
+                rowLabel={(item) => `Open ${item.posting.title}`}
+                empty={{
+                    title: "No sign-ups yet",
+                    text: "You have not signed up for any internal internship. Open one from Internal internships to sign up.",
+                    action: (
+                        <Button component={Link} to="/my-internships" variant="light">
+                            Internal internships
+                        </Button>
+                    ),
+                }}
+                columns={[
+                    {
+                        key: "title",
+                        header: "Title",
+                        render: (item) => (
+                            <Text fz="sm" fw={600}>
+                                {item.posting.title}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "supervisor",
+                        header: "Supervisor",
+                        render: (item) => item.posting.supervisorName,
+                    },
+                    {
+                        key: "signedUp",
+                        header: "Signed up on",
+                        nowrap: true,
+                        render: (item) => (item.signedUpAt ? formatDateTime(item.signedUpAt) : "—"),
+                    },
+                    {
+                        key: "deadline",
+                        header: "Sign-up deadline",
+                        nowrap: true,
+                        render: (item) => formatDate(item.posting.signUpDeadline),
+                    },
+                    {
+                        key: "withdraw",
+                        header: "",
+                        nowrap: true,
+                        render: (item) =>
+                            canWithdraw(item.posting) ? (
+                                <Button
+                                    color="red"
+                                    variant="light"
+                                    size="compact-sm"
+                                    onClick={(event) => {
+                                        // Withdraw only; do not also open the row.
+                                        event.stopPropagation();
+                                        setWithdrawError(null);
+                                        setWithdrawing(item.posting);
+                                    }}
+                                >
+                                    Withdraw
+                                </Button>
+                            ) : (
+                                <Text fz="xs" c="dimmed">
+                                    Deadline passed
                                 </Text>
-                                <Group gap="xs">
-                                    <Button
-                                        component={Link}
-                                        to={`/my-internships/${posting._id}`}
-                                        variant="subtle"
-                                        size="sm"
-                                        rightSection={<IconArrowRight size={16} />}
-                                    >
-                                        Details
-                                    </Button>
-                                    <Button
-                                        color="red"
-                                        variant="light"
-                                        size="sm"
-                                        disabled={!canWithdraw}
-                                        onClick={() => {
-                                            setWithdrawError(null);
-                                            setWithdrawing(posting);
-                                        }}
-                                    >
-                                        Withdraw
-                                    </Button>
-                                </Group>
-                            </>
-                        );
-                    }}
-                />
-            )}
+                            ),
+                    },
+                ]}
+            />
             <Modal
                 opened={Boolean(withdrawing)}
                 onClose={() => {
                     if (!saving) setWithdrawing(null);
                 }}
-                title="Withdraw from this internship?"
+                title="Withdraw from this internal internship?"
                 centered
             >
                 <Stack>

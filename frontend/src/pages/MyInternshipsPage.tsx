@@ -1,20 +1,19 @@
 import { useEffect, useState } from "react";
-import { useSearchParams } from "react-router";
-import { Stack, Text } from "@mantine/core";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router";
+import { Button, Group, Stack, Text } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { StudentInternships } from "../components/StudentInternships.tsx";
-import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
+import { DataTable } from "../components/ui/DataTable.tsx";
+import { formatDate } from "../utils/format.ts";
 import { getMyInternships, type StudentInternship } from "../api/internships.ts";
-// Req 133: each post links to its full details and my eligibility.
-import { Link } from "react-router";
-import { Button } from "@mantine/core";
-import { IconArrowRight } from "@tabler/icons-react";
 
-// Req 129: a student sees the internship postings they are eligible for as
-// soon as a Coordinator creates them.
+// Req 129 and 132: a student sees the internal internships open to their major
+// and semester, as a list like the app's other lists. Postings past their
+// sign-up deadline are hidden by the server. A row opens its details (Req 133).
 export function MyInternshipsPage() {
+    const navigate = useNavigate();
     const [params] = useSearchParams();
-    const highlightId = params.get("posting");
+    // A notification links to ?posting=<id>; open that posting's details.
+    const postingId = params.get("posting");
     const [items, setItems] = useState<StudentInternship[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -28,64 +27,84 @@ export function MyInternshipsPage() {
                 setItems(rows);
             })
             .catch((e) => {
-                if (active) setError(e instanceof Error ? e.message : "Unable to load internships");
+                if (active)
+                    setError(e instanceof Error ? e.message : "Unable to load internal internships");
             });
         return () => {
             active = false;
         };
     }, [attempt]);
 
-    useEffect(() => {
-        if (items && highlightId)
-            document
-                .getElementById(`internship-${highlightId}`)
-                ?.scrollIntoView({ behavior: "smooth", block: "center" });
-    }, [items, highlightId]);
+    if (postingId) return <Navigate to={`/my-internships/${postingId}`} replace />;
 
     return (
         <Stack gap={24}>
             <AppHeader
-                title="Internships"
+                title="Internal internships"
                 subtitle="Internal internships for your major and semester that are still open for sign-up"
             />
-            {/* Req 135: the internships I signed up for, where I can withdraw */}
-            <Button
-                component={Link}
-                to="/my-internship-signups"
-                variant="light"
-                rightSection={<IconArrowRight size={16} />}
-                style={{ alignSelf: "flex-start" }}
-            >
-                My sign-ups
-            </Button>
-            {items && items.length > 0 && (
+            <Group justify="space-between">
                 <Text fz="sm" c="dimmed">
-                    {items.length} available internship{items.length === 1 ? "" : "s"}
+                    {items
+                        ? `${items.length} available internal internship${items.length === 1 ? "" : "s"}`
+                        : ""}
                 </Text>
-            )}
-            {error ? (
-                <ErrorState message={error} onRetry={() => setAttempt((a) => a + 1)} />
-            ) : !items ? (
-                <LoadingState />
-            ) : (
-                <StudentInternships
-                    items={items}
-                    highlightId={highlightId}
-                    renderFooter={(posting) => (
-                        <Button
-                            component={Link}
-                            to={`/my-internships/${posting._id}`}
-                            variant="light"
-                            size="sm"
-                            ml="auto"
-                            rightSection={<IconArrowRight size={16} />}
-                        >
-                            View details
-                        </Button>
-                    )}
-                    emptyText="When a coordinator posts an internship for your major and semester, it appears here until its sign-up deadline."
-                />
-            )}
+                {/* Req 135: the internal internships I signed up for */}
+                <Button component={Link} to="/my-internship-signups" variant="light">
+                    My sign-ups
+                </Button>
+            </Group>
+            <DataTable<StudentInternship>
+                rows={items}
+                rowKey={(item) => item.posting._id}
+                error={error}
+                onRetry={() => setAttempt((a) => a + 1)}
+                noun="internal internship"
+                pageSize={10}
+                minWidth={640}
+                onRowClick={(item) => navigate(`/my-internships/${item.posting._id}`)}
+                rowLabel={(item) => `Open ${item.posting.title}`}
+                empty={{
+                    title: "No internal internships",
+                    text: "When a coordinator posts an internal internship for your major and semester, it appears here until its sign-up deadline.",
+                }}
+                columns={[
+                    {
+                        key: "title",
+                        header: "Title",
+                        render: (item) => (
+                            <Text fz="sm" fw={600}>
+                                {item.posting.title}
+                            </Text>
+                        ),
+                    },
+                    {
+                        key: "supervisor",
+                        header: "Supervisor",
+                        render: (item) => item.posting.supervisorName,
+                    },
+                    {
+                        key: "majors",
+                        header: "Majors",
+                        render: (item) => item.posting.eligibleMajors.join(", "),
+                    },
+                    {
+                        key: "deadline",
+                        header: "Sign-up deadline",
+                        nowrap: true,
+                        render: (item) => formatDate(item.posting.signUpDeadline),
+                    },
+                    {
+                        key: "seats",
+                        header: "Seats left",
+                        nowrap: true,
+                        render: (item) => {
+                            const left = item.posting.remainingSeats ?? item.posting.capacity;
+                            return left === 0 ? "Full" : left;
+                        },
+                    },
+                ]}
+            />
         </Stack>
     );
 }
