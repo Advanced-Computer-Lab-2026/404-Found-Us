@@ -17,7 +17,10 @@ export function InternshipPostingsPage() {
     // Administrators view postings; only Coordinators create them.
     if (user?.role === "Coordinator") return <PostingsFeed canManage />;
     if (user?.role === "Administrator") return <PostingsFeed canManage={false} />;
-    return <NoAccess text="Only coordinators and administrators can view internship postings." />;
+    // Advisors (and Instructors) see the postings they supervise, read-only.
+    if (user?.role === "Advisor" || user?.role === "Instructor")
+        return <PostingsFeed canManage={false} supervising />;
+    return <NoAccess text="Only staff can view internship postings." />;
 }
 
 /** "Open for sign-up" until the deadline day ends, then "Sign-up closed". */
@@ -31,7 +34,14 @@ function DeadlineBadge({ deadline }: { deadline: string }) {
     );
 }
 
-function PostingsFeed({ canManage }: { canManage: boolean }) {
+function PostingsFeed({
+    canManage,
+    supervising = false,
+}: {
+    canManage: boolean;
+    /** The server returns only the postings this user supervises. */
+    supervising?: boolean;
+}) {
     const [postings, setPostings] = useState<InternshipPosting[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
@@ -56,8 +66,12 @@ function PostingsFeed({ canManage }: { canManage: boolean }) {
     return (
         <Stack gap={24}>
             <AppHeader
-                title="Internship postings"
-                subtitle="Internal internships, shown to every eligible student as soon as they are posted"
+                title={supervising ? "Internships you supervise" : "Internship postings"}
+                subtitle={
+                    supervising
+                        ? "Internal internships where a coordinator named you as the supervisor, and the students who signed up"
+                        : "Internal internships, shown to every eligible student as soon as they are posted"
+                }
             />
             <Group justify="space-between" maw={760}>
                 <Text fz="sm" c="dimmed">
@@ -83,11 +97,17 @@ function PostingsFeed({ canManage }: { canManage: boolean }) {
             ) : postings.length === 0 ? (
                 <EmptyState
                     framed
-                    title="No internship postings yet"
+                    title={
+                        supervising
+                            ? "You supervise no internships yet"
+                            : "No internship postings yet"
+                    }
                     text={
                         canManage
                             ? "Create a posting and it will be shown to every eligible student."
-                            : "Postings appear here once a coordinator creates them."
+                            : supervising
+                              ? "When a coordinator names you as the supervisor of an internal internship, it appears here."
+                              : "Postings appear here once a coordinator creates them."
                     }
                 />
             ) : (

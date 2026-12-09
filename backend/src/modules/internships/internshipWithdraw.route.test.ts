@@ -12,6 +12,8 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
 describe("Req 135: a student views their sign-ups and withdraws one", () => {
     let app: Express, db: MongoMemoryReplSet, password: string;
+    // Postings name a supervisor chosen from the instructors.
+    let supervisorId: string;
     let coordinator: ReturnType<typeof request.agent>;
     let seq = 0;
 
@@ -42,8 +44,7 @@ describe("Req 135: a student views their sign-ups and withdraws one", () => {
             .send({
                 title: `Posting ${++seq}`,
                 description: "Internship work.",
-                supervisorName: "Dr. Supervisor",
-                durationWeeks: 4,
+                supervisorId,
                 startDate: inDays(30),
                 endDate: inDays(58),
                 capacity,
@@ -64,6 +65,16 @@ describe("Req 135: a student views their sign-ups and withdraws one", () => {
             password,
             role: "Coordinator",
         });
+        supervisorId = String(
+            (
+                await User.create({
+                    fullName: "Dr. Supervisor",
+                    email: "internshipwithdraw.instructor@guc.edu.eg",
+                    password,
+                    role: "Instructor",
+                })
+            )._id,
+        );
         await Promise.all([InternshipPosting.init(), InternshipStudent.init()]);
         coordinator = await login("withdraw.coord@guc.edu.eg");
     });

@@ -15,8 +15,8 @@ export class InternshipError extends Error {
 export interface PostingInput {
     title: string;
     description: string;
-    supervisorName: string;
-    durationWeeks: number;
+    /** The supervising Instructor or Advisor. */
+    supervisorId: string;
     startDate: Date;
     endDate: Date;
     capacity: number;
@@ -36,7 +36,47 @@ export function signUpCutoff(now = new Date()) {
     return new Date(now.getTime() - DAY);
 }
 
-/** Checks the dates and duration agree; returns a message, or null when they do. */
+/**
+ * Whole weeks from start to end; a part week counts as a week. The span is
+ * rounded to whole days first, so a few stray milliseconds or an hour of
+ * daylight saving never add a week.
+ */
+export function durationWeeksBetween(startDate: Date, endDate: Date) {
+    const days = Math.round((endDate.getTime() - startDate.getTime()) / DAY);
+    return Math.max(1, Math.ceil(days / 7));
+}
+
+/** Teaching staff who may supervise an internship. */
+export const SUPERVISOR_ROLES = ["Instructor", "Advisor"] as const;
+
+/**
+ * The posting fields saved from the input: the supervisor's name is copied
+ * from their account and the duration is worked out from the dates.
+ */
+async function postingFields(input: PostingInput, session: mongoose.ClientSession) {
+    const { supervisorId, ...rest } = input;
+    const supervisor = mongoose.isValidObjectId(supervisorId)
+        ? await User.findOne({
+              _id: supervisorId,
+              role: { $in: [...SUPERVISOR_ROLES] },
+              isActive: true,
+          })
+              .session(session)
+              .select("fullName")
+        : null;
+    if (!supervisor)
+        throw new InternshipError(400, "Choose an active instructor or advisor as the supervisor");
+    return {
+        ...rest,
+        eligibleMajors: [...new Set(input.eligibleMajors)],
+        eligibleSemesters: [...new Set(input.eligibleSemesters)].sort((a, b) => a - b),
+        supervisor: supervisor._id,
+        supervisorName: supervisor.fullName,
+        durationWeeks: durationWeeksBetween(input.startDate, input.endDate),
+    };
+}
+
+/** Checks the dates agree; returns a message, or null when they do. */
 export function postingDateProblem(
     d: PostingInput,
     now = new Date(),
@@ -49,9 +89,6 @@ export function postingDateProblem(
     const kept = unchangedDeadline?.getTime() === d.signUpDeadline.getTime();
     if (!kept && d.signUpDeadline < new Date(now.getTime() - DAY))
         return "The sign-up deadline cannot be in the past";
-    const spanWeeks = Math.ceil((d.endDate.getTime() - d.startDate.getTime()) / (7 * DAY));
-    if (d.durationWeeks > spanWeeks)
-        return `A duration of ${d.durationWeeks} weeks does not fit between the start and end dates (${spanWeeks} weeks)`;
     return null;
 }
 
@@ -73,15 +110,18 @@ export function eligibleStudentFilter(majors: InternshipMajor[], semesters: numb
 export async function createPosting(input: PostingInput, coordinatorId: mongoose.Types.ObjectId) {
     const problem = postingDateProblem(input);
     if (problem) throw new InternshipError(400, problem);
-    const majors = [...new Set(input.eligibleMajors)];
-    const semesters = [...new Set(input.eligibleSemesters)].sort((a, b) => a - b);
 
     const { posting, studentIds } = await mongoose.connection.transaction(async (session) => {
+        const fields = await postingFields(input, session);
         const [created] = await InternshipPosting.create(
-            [{ ...input, eligibleMajors: majors, eligibleSemesters: semesters, createdBy: coordinatorId }],
-            { session },
+            [{ ...fields, createdBy: coordinatorId }],
+            {
+                session,
+            },
         );
-        const ids = await User.find(eligibleStudentFilter(majors, semesters))
+        const ids = await User.find(
+            eligibleStudentFilter(fields.eligibleMajors, fields.eligibleSemesters),
+        )
             .session(session)
             .distinct("_id");
         if (ids.length > 0)
@@ -118,9 +158,6 @@ async function notifyNewlyEligible(
  * match and have not signed up (a signed-up student keeps their place).
  */
 export async function updatePosting(id: string, input: PostingInput) {
-    const majors = [...new Set(input.eligibleMajors)];
-    const semesters = [...new Set(input.eligibleSemesters)].sort((a, b) => a - b);
-
     const { posting, added } = await mongoose.connection.transaction(async (session) => {
         const current = await InternshipPosting.findById(id).session(session);
         if (!current) throw new InternshipError(404, "Internship posting not found");
@@ -137,7 +174,10 @@ export async function updatePosting(id: string, input: PostingInput) {
                 `Capacity cannot be lower than the ${signedUp} student(s) already signed up`,
             );
 
-        current.set({ ...input, eligibleMajors: majors, eligibleSemesters: semesters });
+        const fields = await postingFields(input, session);
+        const majors = fields.eligibleMajors;
+        const semesters = fields.eligibleSemesters;
+        current.set(fields);
         await current.save({ session });
 
         // Re-link students to match the (possibly new) eligibility.

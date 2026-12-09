@@ -14,6 +14,7 @@ import {
     deletePosting,
     eligibilityReasons,
     InternshipError,
+    SUPERVISOR_ROLES,
     signUpCutoff,
     signUpForPosting,
     withdrawFromPosting,
@@ -31,8 +32,9 @@ const date = z.coerce.date({ error: "A valid date is required" });
 const postingInput = z.object({
     title: z.string().trim().min(1, "Title is required").max(160),
     description: z.string().trim().min(1, "Description is required").max(4000),
-    supervisorName: z.string().trim().min(1, "Supervisor name is required").max(120),
-    durationWeeks: z.number().int().min(1, "Duration must be at least 1 week").max(52),
+    // The supervisor is chosen from the instructors and advisors; the duration
+    // is worked out from the dates, so neither is typed in.
+    supervisorId: z.string({ error: "Choose a supervisor" }).trim().min(1, "Choose a supervisor"),
     startDate: date,
     endDate: date,
     capacity: z.number().int().min(1, "Capacity must be at least 1").max(1000),
@@ -48,9 +50,16 @@ const postingInput = z.object({
 function staffViewer(role: string) {
     return role === "Coordinator" || role === "Administrator";
 }
-function staffViewOnly(role: string) {
-    if (!staffViewer(role))
-        throw new InternshipError(403, "Only coordinators and administrators may view all postings");
+// Instructors and Advisors supervise internships: they see the postings they
+// supervise and who signed up, read-only.
+function supervisorRole(role: string) {
+    return SUPERVISOR_ROLES.some((r) => r === role);
+}
+/** The postings this staff member may read: every posting, or the ones they supervise. */
+function staffPostingFilter(viewer: { _id: mongoose.Types.ObjectId; role: string }) {
+    if (staffViewer(viewer.role)) return {};
+    if (supervisorRole(viewer.role)) return { supervisor: viewer._id };
+    throw new InternshipError(403, "Only staff may view internship postings");
 }
 function coordinatorOnly(role: string) {
     if (role !== "Coordinator")
@@ -116,8 +125,10 @@ internshipRouter.post("/", async (req, res, next) => {
 
 internshipRouter.get("/", async (req, res, next) => {
     try {
-        staffViewOnly(req.user!.role);
-        const postings = await InternshipPosting.find().sort({ createdAt: -1 }).lean();
+        // Coordinators and Administrators see every posting; supervisors their own.
+        const postings = await InternshipPosting.find(staffPostingFilter(req.user!))
+            .sort({ createdAt: -1 })
+            .lean();
         const counts = await linkCounts(postings.map((p) => p._id));
         res.json(postings.map((p) => withSeats(p, counts)));
     } catch (error) {
@@ -163,11 +174,15 @@ internshipRouter.get("/:id", async (req, res, next) => {
     try {
         const id = postingId(req.params.id);
         const viewer = req.user!;
-        if (!staffViewer(viewer.role)) {
+        // Students need a link to the posting; supervisors read only their own.
+        if (!staffViewer(viewer.role) && !supervisorRole(viewer.role)) {
             const link = await InternshipStudent.findOne({ posting: id, student: viewer._id });
             if (!link) throw new InternshipError(404, "Internship posting not found");
         }
-        const posting = await InternshipPosting.findById(id).lean();
+        const posting = await InternshipPosting.findOne({
+            _id: id,
+            ...(supervisorRole(viewer.role) ? { supervisor: viewer._id } : {}),
+        }).lean();
         if (!posting) throw new InternshipError(404, "Internship posting not found");
         res.json(withSeats(posting, await linkCounts([posting._id])));
     } catch (error) {
@@ -179,15 +194,19 @@ internshipRouter.get("/:id", async (req, res, next) => {
 // who signed up (Req 130), earliest first.
 internshipRouter.get("/:id/students", async (req, res, next) => {
     try {
-        staffViewOnly(req.user!.role);
         const id = postingId(req.params.id);
+        // A supervisor sees the students of the postings they supervise.
+        const filter = staffPostingFilter(req.user!);
         const raw = req.query.status === undefined ? undefined : String(req.query.status);
         const status = INTERNSHIP_STUDENT_STATUSES.find((s) => s === raw);
         if (raw !== undefined && !status) throw new InternshipError(400, "Unknown status");
-        if (!(await InternshipPosting.exists({ _id: id })))
+        if (!(await InternshipPosting.exists({ _id: id, ...filter })))
             throw new InternshipError(404, "Internship posting not found");
         const links = await InternshipStudent.find({ posting: id, ...(status ? { status } : {}) })
-            .populate("student", "fullName email student.studentId student.major student.currentSemester")
+            .populate(
+                "student",
+                "fullName email student.studentId student.major student.currentSemester",
+            )
             .sort(status === "Signed Up" ? { signedUpAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
         res.json(links);

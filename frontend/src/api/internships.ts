@@ -8,7 +8,10 @@ export interface InternshipPosting {
     _id: string;
     title: string;
     description: string;
+    /** The supervising Instructor or Advisor (missing on older postings). */
+    supervisor?: string;
     supervisorName: string;
+    /** Worked out by the server from the start and end dates. */
     durationWeeks: number;
     startDate: string;
     endDate: string;
@@ -30,8 +33,8 @@ export type InternshipStudentStatus = "Eligible" | "Signed Up";
 export interface InternshipInput {
     title: string;
     description: string;
-    supervisorName: string;
-    durationWeeks: number;
+    /** Chosen from the instructors and advisors; the server copies their name. */
+    supervisorId: string;
     startDate: string;
     endDate: string;
     capacity: number;

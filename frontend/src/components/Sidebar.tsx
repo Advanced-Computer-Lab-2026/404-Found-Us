@@ -64,7 +64,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     // Req 54-56: only Advising Students have an academic record (courses and transcript)
     { label: "Academic history", to: "/academic-history", icon: IconBook },
-        { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
 
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
@@ -122,6 +122,13 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },
+    // The internal internships this advisor supervises, and who signed up
+    { label: "Internships", to: "/internships", icon: IconBriefcase },
+];
+
+// Instructors supervise internal internships too: the postings they supervise.
+const INSTRUCTOR_MENU_ITEMS: NavItem[] = [
+    { label: "Internships", to: "/internships", icon: IconBriefcase },
 ];
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
@@ -215,24 +222,28 @@ export function Sidebar() {
     const menuItems: NavEntry[] =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
-            : user?.role === "Coordinator"
-              ? COORDINATOR_MENU_ITEMS
-              : user?.role === "Administrator"
-                ? ADMIN_MENU_ITEMS
-                : user?.role === "Advising Student"
-                  ? ADVISING_STUDENT_MENU_ITEMS
-                  : user?.role === "Normal Student"
-                    ? NORMAL_STUDENT_MENU_ITEMS
-                    : STUDENT_MENU_ITEMS;
+            : user?.role === "Instructor"
+              ? INSTRUCTOR_MENU_ITEMS
+              : user?.role === "Coordinator"
+                ? COORDINATOR_MENU_ITEMS
+                : user?.role === "Administrator"
+                  ? ADMIN_MENU_ITEMS
+                  : user?.role === "Advising Student"
+                    ? ADVISING_STUDENT_MENU_ITEMS
+                    : user?.role === "Normal Student"
+                      ? NORMAL_STUDENT_MENU_ITEMS
+                      : STUDENT_MENU_ITEMS;
 
     const portalLabel =
         user?.role === "Advisor"
             ? "Advisor portal"
-            : user?.role === "Coordinator"
-              ? "Coordinator portal"
-              : user?.role === "Administrator"
-                ? "Administrator portal"
-                : "Student portal";
+            : user?.role === "Instructor"
+              ? "Instructor portal"
+              : user?.role === "Coordinator"
+                ? "Coordinator portal"
+                : user?.role === "Administrator"
+                  ? "Administrator portal"
+                  : "Student portal";
 
     async function handleLogout() {
         await logout();

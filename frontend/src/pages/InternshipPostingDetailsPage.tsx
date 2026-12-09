@@ -18,13 +18,21 @@ import {
 } from "../api/internships.ts";
 
 // Req 130: a Coordinator opens a posting to see its details, its capacity and
-// remaining seats, and the students who signed up.
+// remaining seats, and the students who signed up. Administrators and the
+// posting's supervisor see the same, read-only.
 export function InternshipPostingDetailsPage() {
     const { user } = useAuth();
-    return user?.role === "Coordinator" || user?.role === "Administrator" ? (
+    // Advisors (and Instructors) open the postings they supervise, read-only;
+    // the server answers 404 for anyone else's.
+    const staff =
+        user?.role === "Coordinator" ||
+        user?.role === "Administrator" ||
+        user?.role === "Advisor" ||
+        user?.role === "Instructor";
+    return staff ? (
         <PostingDetails canManage={user.role === "Coordinator"} />
     ) : (
-        <NoAccess text="Only coordinators and administrators can view internship posting details." />
+        <NoAccess text="Only staff can view internship posting details." />
     );
 }
 

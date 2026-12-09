@@ -13,6 +13,8 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
 describe("Req 136: sign-up and withdrawal notifications", () => {
     let app: Express, db: MongoMemoryReplSet, password: string;
+    // Postings name a supervisor chosen from the instructors.
+    let supervisorId: string;
     let coordinator: ReturnType<typeof request.agent>;
     let coordA: InstanceType<typeof User>, coordB: InstanceType<typeof User>;
     let s: InstanceType<typeof User>;
@@ -55,6 +57,16 @@ describe("Req 136: sign-up and withdrawal notifications", () => {
                 workflow: { status: "Schedule Assigned" },
             },
         });
+        supervisorId = String(
+            (
+                await User.create({
+                    fullName: "Dr. Supervisor",
+                    email: "internshipnotifications.instructor@guc.edu.eg",
+                    password,
+                    role: "Instructor",
+                })
+            )._id,
+        );
         await Promise.all([InternshipPosting.init(), InternshipStudent.init()]);
         coordinator = await login("notes.coord.a@guc.edu.eg");
         postingId = (
@@ -63,8 +75,7 @@ describe("Req 136: sign-up and withdrawal notifications", () => {
                 .send({
                     title: "Notified internship",
                     description: "Internship work.",
-                    supervisorName: "Dr. Supervisor",
-                    durationWeeks: 4,
+                    supervisorId,
                     startDate: inDays(30),
                     endDate: inDays(58),
                     capacity: 2,

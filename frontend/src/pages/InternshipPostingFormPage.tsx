@@ -7,6 +7,7 @@ import {
     MultiSelect,
     NumberInput,
     Paper,
+    Select,
     SimpleGrid,
     Stack,
     Text,
@@ -19,6 +20,7 @@ import { AppHeader } from "../components/AppHeader.tsx";
 import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
+import { getInstructors, type UserRow } from "../api/students.ts";
 import {
     createInternship,
     getInternship,
@@ -32,8 +34,7 @@ const SEMESTERS = Array.from({ length: 10 }, (_, i) => String(i + 1));
 const empty = (): InternshipInput => ({
     title: "",
     description: "",
-    supervisorName: "",
-    durationWeeks: 8,
+    supervisorId: "",
     startDate: "",
     endDate: "",
     capacity: 1,
@@ -45,7 +46,10 @@ const empty = (): InternshipInput => ({
 /** "2027-03-01T00:00:00.000Z" -> "2027-03-01", for a date input. */
 const dateOnly = (iso: string) => iso.slice(0, 10);
 
-/** Weeks between two yyyy-mm-dd dates, rounded up; null until both are set. */
+/**
+ * Weeks between two yyyy-mm-dd dates, a part week counting as a week; null
+ * until both are set. The server works the duration out the same way.
+ */
 function weeksBetween(start: string, end: string) {
     if (!start || !end) return null;
     const days = (new Date(end).getTime() - new Date(start).getTime()) / 86_400_000;
@@ -67,12 +71,45 @@ function PostingForm() {
     const editing = Boolean(id);
     const navigate = useNavigate();
     const [draft, setDraft] = useState<InternshipInput>(empty);
+    // Postings made before the supervisor was chosen from a list have only a name.
+    const [typedSupervisor, setTypedSupervisor] = useState<string | null>(null);
+    const [staff, setStaff] = useState<UserRow[] | null>(null);
+    const [staffError, setStaffError] = useState<string | null>(null);
+    const [staffAttempt, setStaffAttempt] = useState(0);
     const [signedUp, setSignedUp] = useState(0);
     const [loading, setLoading] = useState(editing);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
     const [saving, setSaving] = useState(false);
     const [attempt, setAttempt] = useState(0);
+
+    // Every active instructor and advisor can supervise an internship. A failed
+    // load (e.g. while the server restarts) is retried twice on its own, then
+    // left to the Retry button.
+    useEffect(() => {
+        let active = true;
+        let timer: ReturnType<typeof setTimeout> | undefined;
+        getInstructors()
+            .then((rows) => {
+                if (!active) return;
+                setStaffError(null);
+                setStaff(rows.filter((r) => r.isActive));
+            })
+            .catch((e) => {
+                if (!active) return;
+                if (staffAttempt < 2) timer = setTimeout(() => setStaffAttempt((a) => a + 1), 1500);
+                else
+                    setStaffError(
+                        `Could not load the instructors: ${
+                            e instanceof Error ? e.message : "request failed"
+                        }`,
+                    );
+            });
+        return () => {
+            active = false;
+            clearTimeout(timer);
+        };
+    }, [staffAttempt]);
 
     useEffect(() => {
         if (!id) return;
@@ -82,11 +119,11 @@ function PostingForm() {
                 if (!active) return;
                 setLoadError(null);
                 setSignedUp(p.signedUpCount ?? 0);
+                setTypedSupervisor(p.supervisor ? null : p.supervisorName);
                 setDraft({
                     title: p.title,
                     description: p.description,
-                    supervisorName: p.supervisorName,
-                    durationWeeks: p.durationWeeks,
+                    supervisorId: p.supervisor ?? "",
                     startDate: dateOnly(p.startDate),
                     endDate: dateOnly(p.endDate),
                     capacity: p.capacity,
@@ -110,6 +147,17 @@ function PostingForm() {
     const set = <K extends keyof InternshipInput>(key: K, value: InternshipInput[K]) =>
         setDraft((d) => ({ ...d, [key]: value }));
     const span = weeksBetween(draft.startDate, draft.endDate);
+    const supervisorOptions = (["Instructor", "Advisor"] as const)
+        .map((role) => ({
+            group: `${role}s`,
+            items: (staff ?? [])
+                .filter((u) => u.role === role)
+                .map((u) => ({ value: u.id, label: u.fullName })),
+        }))
+        .filter((g) => g.items.length > 0);
+    const chosenGone = Boolean(
+        staff && draft.supervisorId && !staff.some((u) => u.id === draft.supervisorId),
+    );
     const backTo = id ? `/internships/${id}` : "/internships";
 
     async function submit() {
@@ -201,13 +249,40 @@ function PostingForm() {
                     value={draft.description}
                     onChange={(e) => set("description", e.currentTarget.value)}
                 />
-                <TextInput
+                <Select
                     required
-                    label="Supervisor name"
-                    maxLength={120}
-                    value={draft.supervisorName}
-                    onChange={(e) => set("supervisorName", e.currentTarget.value)}
+                    searchable
+                    label="Supervisor"
+                    placeholder={staff ? "Choose an instructor or advisor" : "Loading instructors…"}
+                    nothingFoundMessage="No instructor or advisor matches"
+                    data={supervisorOptions}
+                    value={chosenGone ? null : draft.supervisorId || null}
+                    onChange={(v) => set("supervisorId", v ?? "")}
+                    disabled={!staff}
+                    error={staffError ?? undefined}
+                    inputWrapperOrder={["label", "description", "input", "error"]}
+                    description={
+                        chosenGone
+                            ? "The previous supervisor is no longer active. Choose another."
+                            : typedSupervisor && !draft.supervisorId
+                              ? `Previously typed as "${typedSupervisor}". Choose them from the list.`
+                              : undefined
+                    }
                 />
+                {staffError && (
+                    <Group>
+                        <Button
+                            size="xs"
+                            variant="light"
+                            onClick={() => {
+                                setStaffError(null);
+                                setStaffAttempt(0);
+                            }}
+                        >
+                            Retry loading instructors
+                        </Button>
+                    </Group>
+                )}
             </Section>
 
             <Section title="Dates and seats">
@@ -227,15 +302,16 @@ function PostingForm() {
                         value={draft.endDate}
                         onChange={(e) => set("endDate", e.currentTarget.value)}
                     />
-                    <NumberInput
-                        required
-                        label="Duration (weeks)"
-                        description={span ? `The dates span ${span} week(s)` : undefined}
-                        min={1}
-                        max={52}
-                        allowDecimal={false}
-                        value={draft.durationWeeks}
-                        onChange={(v) => set("durationWeeks", typeof v === "number" ? v : 0)}
+                    <TextInput
+                        readOnly
+                        variant="filled"
+                        label="Duration"
+                        description="Worked out from the start and end dates"
+                        value={
+                            span
+                                ? `${span} week${span === 1 ? "" : "s"}`
+                                : "Set the start and end dates"
+                        }
                     />
                     <TextInput
                         required

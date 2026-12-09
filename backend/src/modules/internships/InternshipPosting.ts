@@ -8,7 +8,12 @@ const postingSchema = new Schema(
     {
         title: { type: String, required: true, trim: true, maxlength: 160 },
         description: { type: String, required: true, trim: true, maxlength: 4000 },
+        // The supervising Instructor or Advisor. Postings made before the
+        // supervisor was chosen from a list have only `supervisorName`.
+        supervisor: { type: Schema.Types.ObjectId, ref: "User" },
+        // Copied from the supervisor's account when the posting is saved.
         supervisorName: { type: String, required: true, trim: true, maxlength: 120 },
+        // Worked out from the start and end dates (durationWeeksBetween).
         durationWeeks: { type: Number, required: true, min: 1, validate: Number.isInteger },
         startDate: { type: Date, required: true },
         endDate: { type: Date, required: true },

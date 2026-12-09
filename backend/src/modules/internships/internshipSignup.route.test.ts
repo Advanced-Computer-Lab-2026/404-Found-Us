@@ -12,6 +12,8 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
 describe("Req 134: a student signs up for an internship", () => {
     let app: Express, db: MongoMemoryReplSet, password: string;
+    // Postings name a supervisor chosen from the instructors.
+    let supervisorId: string;
     let coordinator: ReturnType<typeof request.agent>;
     let seq = 0;
 
@@ -43,8 +45,7 @@ describe("Req 134: a student signs up for an internship", () => {
             .send({
                 title: `Posting ${++seq}`,
                 description: "Internship work.",
-                supervisorName: "Dr. Supervisor",
-                durationWeeks: 4,
+                supervisorId,
                 startDate: inDays(startIn),
                 endDate: inDays(startIn + 28),
                 capacity: 2,
@@ -66,6 +67,16 @@ describe("Req 134: a student signs up for an internship", () => {
             password,
             role: "Coordinator",
         });
+        supervisorId = String(
+            (
+                await User.create({
+                    fullName: "Dr. Supervisor",
+                    email: "internshipsignup.instructor@guc.edu.eg",
+                    password,
+                    role: "Instructor",
+                })
+            )._id,
+        );
         await Promise.all([InternshipPosting.init(), InternshipStudent.init()]);
         coordinator = await login("signup.coord@guc.edu.eg");
     });
@@ -105,7 +116,9 @@ describe("Req 134: a student signs up for an internship", () => {
         expect(
             (await wrongSemester.post(`/api/internships/${id}/signup`).expect(409)).body.error,
         ).toMatch(/Wrong semester/);
-        expect(await InternshipStudent.countDocuments({ posting: id, status: "Signed Up" })).toBe(0);
+        expect(await InternshipStudent.countDocuments({ posting: id, status: "Signed Up" })).toBe(
+            0,
+        );
     });
 
     it("refuses after the deadline, but allows the deadline day itself", async () => {
@@ -126,10 +139,14 @@ describe("Req 134: a student signs up for an internship", () => {
 
     it("refuses when no seats are left", async () => {
         const id = await posting({ capacity: 1 });
-        await (await login((await student("CS", 5)).email))
+        await (
+            await login((await student("CS", 5)).email)
+        )
             .post(`/api/internships/${id}/signup`)
             .expect(200);
-        const res = await (await login((await student("CS", 5)).email))
+        const res = await (
+            await login((await student("CS", 5)).email)
+        )
             .post(`/api/internships/${id}/signup`)
             .expect(409);
         expect(res.body.error).toMatch(/No seats/);
@@ -144,7 +161,9 @@ describe("Req 134: a student signs up for an internship", () => {
             b.post(`/api/internships/${id}/signup`),
         ]);
         expect(results.map((r) => r.status).sort()).toEqual([200, 409]);
-        expect(await InternshipStudent.countDocuments({ posting: id, status: "Signed Up" })).toBe(1);
+        expect(await InternshipStudent.countDocuments({ posting: id, status: "Signed Up" })).toBe(
+            1,
+        );
     });
 
     it("allows only one internship per period (overlapping dates)", async () => {
