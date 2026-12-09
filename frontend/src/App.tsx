@@ -87,8 +87,10 @@ const ExitExamRequestReviewPage = lazy(() =>
         default: module.ExitExamRequestReviewPage,
     })),
 );
-const ElectivesPage = lazy(() =>
-    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+const ElectiveRankingPage = lazy(() =>
+    import("./pages/ElectiveRankingPage.tsx").then((module) => ({
+        default: module.ElectiveRankingPage,
+    })),
 );
 const MyExitExamRequestsPage = lazy(() =>
     import("./pages/MyExitExamRequestsPage.tsx").then((module) => ({
@@ -135,6 +137,19 @@ const MyAdvisorPage = lazy(() =>
 const StudentDirectoryPage = lazy(() =>
     import("./pages/StudentDirectoryPage.tsx").then((module) => ({
         default: module.StudentDirectoryPage,
+    })),
+);
+const ElectivesPage = lazy(() =>
+    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+);
+const ElectiveSurveyPage = lazy(() =>
+    import("./pages/ElectiveSurveyPage.tsx").then((module) => ({
+        default: module.ElectiveSurveyPage,
+    })),
+);
+const ElectiveDetailsPage = lazy(() =>
+    import("./pages/ElectiveDetailsPage.tsx").then((module) => ({
+        default: module.ElectiveDetailsPage,
     })),
 );
 const StudentDetailsPage = lazy(() =>
@@ -323,8 +338,6 @@ export function App() {
                         <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
                         {/* Req 115: an advising student's own exit-exam requests */}
                         <Route path="/my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
-                        {/* Sprint 3, Req 136: 9th- and 10th-semester students choose electives */}
-                        <Route path="/electives" element={<ElectivesPage />} />
                         <Route
                             path="/exit-exam-requests/:requestId"
                             element={<ExitExamRequestReviewPage />}
@@ -383,6 +396,12 @@ export function App() {
                         <Route path="/advisors" element={<AdvisorsPage />} />
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                        {/* Req 129-135: elective survey and recommendations */}
+                        <Route path="/electives" element={<ElectivesPage />} />
+                        <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
+                        {/* Req 136-137: rank, submit, change or withdraw elective choices */}
+                        <Route path="/electives/rank" element={<ElectiveRankingPage />} />
+                        <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />

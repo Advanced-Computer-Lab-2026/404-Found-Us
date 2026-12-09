@@ -145,11 +145,21 @@ async function creditCheckFor(
     };
 }
 
-/** Takes one seat if one is left: the check and the count are one database operation. */
-async function takeSeat(offeringId: string, session: mongoose.ClientSession): Promise<boolean> {
+/**
+ * Takes one seat if one is left: the check and the count are one database
+ * operation. The first seat ever taken starts the offering's own count from
+ * what offeringSeats read off the tutorials; only an offering without a count
+ * gets one, so two first takers cannot both start it.
+ */
+async function takeSeat(elective: EligibleElective, session: mongoose.ClientSession): Promise<boolean> {
+    await CourseOffering.updateOne(
+        { _id: elective.offeringId, electiveSeats: { $exists: false } },
+        { $set: { electiveSeats: { capacity: elective.capacity, taken: elective.taken } } },
+        { session },
+    );
     const updated = await CourseOffering.findOneAndUpdate(
         {
-            _id: offeringId,
+            _id: elective.offeringId,
             "electiveSeats.capacity": { $exists: true },
             $expr: { $lt: ["$electiveSeats.taken", "$electiveSeats.capacity"] },
         },
@@ -316,7 +326,7 @@ async function confirmInRankOrder(
     for (const [index, elective] of chosen.entries()) {
         if (confirmed >= electiveCount) {
             choices.push(toChoice(elective, index, "alternative"));
-        } else if (held.has(elective.offeringId) || (await takeSeat(elective.offeringId, session))) {
+        } else if (held.has(elective.offeringId) || (await takeSeat(elective, session))) {
             confirmed += 1;
             choices.push(toChoice(elective, index, "confirmed"));
         } else {

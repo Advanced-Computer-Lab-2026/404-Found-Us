@@ -43,10 +43,12 @@ export interface ICourseOffering {
     /** Compatibility virtual. New code should use groups or the helpers below. */
     slots: ICourseOfferingSlot[];
     /**
-     * Sprint 3, elective selection: only on an elective a student can choose.
-     * Seeded, never edited in the app. `taken` counts confirmed Normal Students
-     * and approved Advising Students; it is changed only by one conditional
-     * update, so two students can never both get the last seat (Req 136).
+     * Sprint 3, elective selection (Req 136-137): seats held in an elective.
+     * Written the first time a seat is taken, starting from the tutorials'
+     * capacity (offeringSeats in electives.service). `taken` counts confirmed
+     * Normal Students and approved Advising Students; it is changed only by one
+     * conditional update, so two students can never both get the last seat.
+     * Priority and target enrollment live in ElectivePriority.
      */
     electiveSeats?: IElectiveSeats;
 }
@@ -54,9 +56,6 @@ export interface ICourseOffering {
 export interface IElectiveSeats {
     capacity: number;
     taken: number;
-    /** The faculty wants it filled (Req 133, 142, 143). */
-    priority: boolean;
-    targetEnrollment: number;
 }
 
 export type CourseOfferingDocument = HydratedDocument<ICourseOffering>;
@@ -250,8 +249,6 @@ const courseOfferingSchema = new mongoose.Schema<ICourseOffering>(
                 {
                     capacity: { type: Number, required: true, min: 0 },
                     taken: { type: Number, required: true, min: 0, default: 0 },
-                    priority: { type: Boolean, required: true, default: false },
-                    targetEnrollment: { type: Number, required: true, min: 0, default: 0 },
                 },
                 { _id: false },
             ),

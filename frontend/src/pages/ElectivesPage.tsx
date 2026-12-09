@@ -1,636 +1,267 @@
-import { useCallback, useEffect, useState } from "react";
+import { useNavigate } from "react-router";
 import {
-    ActionIcon,
     Alert,
     Badge,
     Box,
     Button,
     Group,
-    Modal,
-    Paper,
-    SimpleGrid,
+    Select,
     Stack,
+    Switch,
     Text,
-    Tooltip,
+    UnstyledButton,
 } from "@mantine/core";
-import {
-    IconArrowDown,
-    IconArrowUp,
-    IconGripVertical,
-    IconInfoCircle,
-    IconPlus,
-    IconX,
-} from "@tabler/icons-react";
-import { ApiError } from "../api/client.ts";
-import {
-    changeElectiveChoices,
-    getElectives,
-    submitElectiveChoices,
-    withdrawElectiveChoices,
-    type ElectiveChoiceStatus,
-    type ElectiveOverview,
-    type ElectiveSelection,
-    type EligibleElective,
-} from "../api/electives.ts";
+import { IconClipboardList, IconListNumbers, IconSparkles } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
-import { StatusBadge } from "../components/ui/StatusBadge.tsx";
-import { errorMessage } from "../utils/errors.ts";
-import { showSuccess } from "../utils/feedback.ts";
-import { formatDate, formatDateTime } from "../utils/format.ts";
+import { FilterBar } from "../components/ui/FilterBar.tsx";
+import { EmptyState, ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
+import { ElectiveAttributes, MatchScore } from "../components/electives/ElectiveParts.tsx";
+import {
+    ASSESSMENT_OPTIONS,
+    TEACHING_OPTIONS,
+    WORKLOAD_OPTIONS,
+} from "../components/electives/electiveLabels.ts";
+import {
+    getElectiveWindow,
+    listElectives,
+    type Elective,
+    type ElectiveFilters,
+    type ElectiveWindow,
+} from "../api/electives.ts";
+import { useFilterParams } from "../hooks/useFilterParams.ts";
+import { useLoad } from "../hooks/useLoad.ts";
+import { formatDate } from "../utils/format.ts";
 
-/** How each ranked choice reads to the student. */
-const CHOICE_STATUS: Record<ElectiveChoiceStatus, { label: string; color: string }> = {
-    confirmed: { label: "Confirmed", color: "green" },
-    submitted: { label: "Waiting for your advisor", color: "orange" },
-    approved: { label: "Approved", color: "green" },
-    rejected: { label: "Rejected", color: "red" },
-    full: { label: "No seat left", color: "red" },
-    alternative: { label: "Alternative", color: "gray" },
-    withdrawn: { label: "Withdrawn", color: "gray" },
+const DEFAULT_FILTERS: ElectiveFilters = {
+    search: "",
+    topic: "",
+    teaching: "",
+    assessment: "",
+    workload: "",
+    recommended: "",
 };
 
-/** At or below this many seats left, the count is shown in orange. */
-const FEW_SEATS = 3;
-
-/** "Elective I", "Elective II", then "Alternative 1", ... */
-function slotLabel(index: number, electiveCount: number): string {
-    if (index < electiveCount) return `Elective ${"I".repeat(index + 1).replace("IIII", "IV")}`;
-    return `Alternative ${index - electiveCount + 1}`;
+/** When the window is, and what the student is asked to do in it. */
+function windowSummary(window: ElectiveWindow): string {
+    const count = window.electivesRequired ?? 2;
+    const choose = `You choose ${count} elective${count === 1 ? "" : "s"} for ${window.termName ?? "this term"}.`;
+    switch (window.status) {
+        case "open":
+            return `${choose} Selection closes on ${formatDate(window.closesAt)}.`;
+        case "upcoming":
+            return `${choose} Selection opens on ${formatDate(window.opensAt)}.`;
+        case "closed":
+            return `Elective selection closed on ${formatDate(window.closesAt)}.`;
+        default:
+            return "Elective selection is not set up for this term yet.";
+    }
 }
 
-function ElectiveRow({
-    elective,
-    action,
-    held = false,
-}: {
-    elective: EligibleElective;
-    action: React.ReactNode;
-    /** The student already holds a seat in it (Req 137). */
-    held?: boolean;
-}) {
-    const a = elective.attributes;
-    // The details stay one tap away, so the list itself is easy to scan.
-    const details = (
-        <Stack gap={6} maw={280}>
-            {elective.description && <Text fz="xs">{elective.description}</Text>}
-            {a && (
-                // Light grey: the tooltip itself is dark.
-                <Text fz="xs" c="gray.4">
-                    {a.teachingStyle} ·{" "}
-                    {a.assessmentStyle === "mixed" ? "mixed assessment" : `assessed by ${a.assessmentStyle}`}
-                </Text>
-            )}
-        </Stack>
-    );
+function ElectiveCard({ elective, onOpen }: { elective: Elective; onOpen: () => void }) {
     return (
-        <Group justify="space-between" wrap="nowrap" gap={12} py={12}
-            style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
-            <Box style={{ minWidth: 0 }}>
-                <Group gap={6} wrap="wrap" style={{ rowGap: 4 }}>
-                    <Text fz="md" fw={600}>
-                        {elective.courseCode}
-                    </Text>
-                    <Text fz="sm">{elective.courseName}</Text>
-                    <Tooltip
-                        label={details}
-                        multiline
-                        withArrow
-                        events={{ hover: true, focus: true, touch: true }}
-                    >
-                        <ActionIcon
-                            variant="subtle"
-                            color="gray"
-                            size="sm"
-                            aria-label={`About ${elective.courseCode}`}
-                        >
-                            <IconInfoCircle size={16} />
-                        </ActionIcon>
-                    </Tooltip>
-                </Group>
-                <Group gap={6} mt={4} wrap="wrap" style={{ rowGap: 4 }}>
-                    <Text fz="xs" c="dimmed">
-                        {elective.creditHours} h
-                    </Text>
-                    {a && <Badge color="brand">{a.topicArea}</Badge>}
-                    {a && <Badge color="gray">{a.workload}</Badge>}
-                </Group>
-            </Box>
-            <Group gap={12} wrap="nowrap">
-                {/* Scarce seats stand out; plenty of seats stay quiet. */}
-                {held ? (
-                    <Badge color="green">Your seat</Badge>
-                ) : elective.full ? (
-                    <Badge color="red">Full</Badge>
-                ) : (
-                    <Text
-                        fz="xs"
-                        fw={elective.seatsLeft <= FEW_SEATS ? 600 : undefined}
-                        c={elective.seatsLeft <= FEW_SEATS ? "orange.8" : "dimmed"}
-                        style={{ whiteSpace: "nowrap" }}
-                    >
-                        {elective.seatsLeft} seat{elective.seatsLeft === 1 ? "" : "s"} left
-                    </Text>
-                )}
-                {action}
-            </Group>
-        </Group>
-    );
-}
-
-/** The submitted choices and what happened to each (Req 136, statuses of Req 137). */
-function SelectionResult({
-    selection,
-    actions,
-}: {
-    selection: ElectiveSelection;
-    /** Change and Withdraw, while the window is open (Req 137). */
-    actions?: React.ReactNode;
-}) {
-    const advising = selection.studentType === "Advising";
-    const confirmed = selection.choices.filter((c) => c.status === "confirmed").length;
-    const credit = selection.creditCheck;
-    // "Changed" once anything happened after the first submission.
-    const changed = new Date(selection.updatedAt).getTime() - new Date(selection.submittedAt).getTime() > 1000;
-    return (
-        <Paper p={24}>
-            <Stack gap={16}>
-                <Group justify="space-between" wrap="wrap" gap={12}>
-                    <Box>
-                        <Text fz="lg" fw={600}>
-                            Your elective choices
+        <UnstyledButton
+            className="elective-card"
+            data-full={elective.isFull || undefined}
+            onClick={onOpen}
+            aria-label={`Open ${elective.courseCode} ${elective.courseName}`}
+        >
+            <Text className="elective-rank" fz="lg">
+                {elective.rank ? `#${elective.rank}` : "–"}
+            </Text>
+            <Stack gap={10} miw={0}>
+                <Box>
+                    <Group gap={8} wrap="wrap">
+                        <Text fw={650} fz="md">
+                            {elective.courseName}
                         </Text>
-                        <Text fz="xs" c="dimmed">
-                            {changed
-                                ? `Last changed ${formatDateTime(selection.updatedAt)}`
-                                : `Submitted ${formatDateTime(selection.submittedAt)}`}
-                        </Text>
-                    </Box>
-                    <Group gap={10}>
-                        <StatusBadge
-                            status={selection.status}
-                            label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
-                            size="lg"
-                        />
-                        {actions}
+                        {elective.recommended && (
+                            <Badge
+                                color="green"
+                                variant="light"
+                                leftSection={<IconSparkles size={12} />}
+                            >
+                                Recommended
+                            </Badge>
+                        )}
                     </Group>
-                </Group>
-
-                {selection.responseNote && (
-                    <Alert color="brand" title="Your advisor's note">
-                        {selection.responseNote}
-                    </Alert>
-                )}
-                {advising && selection.status === "Submitted" && (
-                    <Text fz="xs" c="dimmed">
-                        A seat is taken once your advisor approves a choice.
+                    <Text fz="sm" c="dimmed">
+                        {elective.courseCode} · {elective.creditHours} credit hours
                     </Text>
-                )}
-                {!advising && confirmed < selection.electiveCount && (
-                    <Alert color="orange" icon={<IconInfoCircle size={18} />}>
-                        {confirmed} of {selection.electiveCount} confirmed; the rest had no seat left.
-                    </Alert>
-                )}
-                {credit?.needsExtraHours && (
-                    <Alert color="orange" icon={<IconInfoCircle size={18} />}>
-                        {credit.draftHours + credit.electiveHours} h is above your {credit.allowance} h allowance:
-                        extra-hours approval needed.
-                    </Alert>
-                )}
-
-                <Stack gap={0}>
-                    {selection.choices.map((choice, index) => {
-                        const look = CHOICE_STATUS[choice.status];
-                        return (
-                            <Group key={choice.offeringId} justify="space-between" wrap="wrap" gap={12} py={10}
-                                style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
-                                <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
-                                    <Text fz="xs" c="dimmed" w={88} style={{ flexShrink: 0 }}>
-                                        {slotLabel(index, selection.electiveCount)}
-                                    </Text>
-                                    <Box style={{ minWidth: 0 }}>
-                                        <Text fz="sm" fw={600}>
-                                            {choice.courseCode} · {choice.courseName}
-                                        </Text>
-                                        <Text fz="xs" c="dimmed">
-                                            {choice.creditHours} h
-                                        </Text>
-                                    </Box>
-                                </Group>
-                                <Badge color={look.color}>{look.label}</Badge>
-                            </Group>
-                        );
-                    })}
-                </Stack>
+                </Box>
+                <ElectiveAttributes elective={elective} />
             </Stack>
-        </Paper>
+            <div className="elective-card-side">
+                <MatchScore score={elective.score} />
+                {/* Seat numbers stay off the card; only a full course says so. */}
+                {elective.isFull && (
+                    <Badge color="red" variant="light">
+                        Full
+                    </Badge>
+                )}
+            </div>
+        </UnstyledButton>
     );
 }
 
-/**
- * Sprint 3, Req 136: a 9th- or 10th-semester student ranks their electives
- * (Elective I and II, then up to three alternatives) and submits them before
- * the window closes. Normal Students get their seats straight away, in rank
- * order; Advising Students' choices go to their Advisor.
- */
+/** Req 132-134: the electives the student may take, best match first. */
 export function ElectivesPage() {
-    const [data, setData] = useState<ElectiveOverview | null>(null);
-    const [error, setError] = useState<{ status: number; message: string } | null>(null);
-    const [ranking, setRanking] = useState<string[]>([]);
-    const [confirming, setConfirming] = useState(false);
-    const [submitting, setSubmitting] = useState(false);
-    const [submitError, setSubmitError] = useState<string | null>(null);
-    // Drag to reorder the ranking (the arrows do the same with the keyboard).
-    const [dragFrom, setDragFrom] = useState<number | null>(null);
-    const [dragOver, setDragOver] = useState<number | null>(null);
-    // Req 137: changing submitted choices reuses the ranking editor.
-    const [editing, setEditing] = useState(false);
-    const [withdrawing, setWithdrawing] = useState(false);
+    const navigate = useNavigate();
+    const { filters, applied, appliedKey, setFilters, clear, active, filterCount } =
+        useFilterParams(DEFAULT_FILTERS);
+    const list = useLoad(() => listElectives(applied), appliedKey);
+    const windowInfo = useLoad(() => getElectiveWindow());
 
-    // State is set only once the request answers, never synchronously in the effect.
-    const fetchElectives = useCallback(
-        () =>
-            getElectives().then(
-                (overview) => {
-                    setError(null);
-                    setData(overview);
-                },
-                (err: unknown) =>
-                    setError({
-                        status: err instanceof ApiError ? err.status : 0,
-                        message: errorMessage(err, "Could not load your electives."),
-                    }),
-            ),
-        [],
-    );
-    const load = useCallback(() => void fetchElectives(), [fetchElectives]);
-    useEffect(() => {
-        void fetchElectives();
-    }, [fetchElectives]);
-
-    const header = (
-        <AppHeader
-            title="Electives"
-            subtitle={data ? `Choose your electives for ${data.term.name}` : "Choose your electives"}
-        />
-    );
-
-    if (error?.status === 403) {
+    const header = <AppHeader title="Electives" />;
+    if (list.error && !list.data) {
         return (
-            <Stack gap={20}>
+            <Stack gap={16}>
                 {header}
-                <NoAccess text={error.message} />
+                <ErrorState message={list.error} onRetry={list.reload} />
             </Stack>
         );
     }
-    if (error) {
+    if (!list.data) {
         return (
-            <Stack gap={20}>
+            <Stack gap={16}>
                 {header}
-                <ErrorState message={error.message} onRetry={() => void load()} />
-            </Stack>
-        );
-    }
-    if (!data) {
-        return (
-            <Stack gap={20}>
-                {header}
-                <LoadingState variant="list" rows={4} />
+                <LoadingState />
             </Stack>
         );
     }
 
-    const selection = data.selection;
-    const active = selection && selection.status !== "Withdrawn" ? selection : null;
-    const windowOpen = data.window.state === "open";
-    // Seats this student holds, and choices the Advisor approved (which cannot change).
-    const heldIds = new Set(
-        active?.choices.filter((c) => c.status === "confirmed" || c.status === "approved").map((c) => c.offeringId) ?? [],
-    );
-    const lockedIds = new Set(active?.choices.filter((c) => c.status === "approved").map((c) => c.offeringId) ?? []);
-    // An elective full only because of this student's own seat is not full for them.
-    const electives = data.electives.map((e) => (heldIds.has(e.offeringId) ? { ...e, full: false } : e));
-    const byId = new Map(electives.map((elective) => [elective.offeringId, elective]));
-    const ranked = ranking.map((id) => byId.get(id)).filter((e): e is EligibleElective => !!e);
-    const maxChoices = data.electiveCount + data.maxAlternatives;
-    const canAddMore = ranked.length < maxChoices;
-    const ready = ranked.length >= data.electiveCount;
-    const advising = data.studentType === "Advising";
-    const releasing = active?.choices.filter((c) => c.status === "confirmed" || c.status === "approved") ?? [];
+    const { electives, topics, total, surveyUsed } = list.data;
+    const survey = windowInfo.data?.survey?.status;
+    const canTakeSurvey = list.data.window.status === "open";
 
-    function startChange() {
-        if (!active) return;
-        setRanking(
-            [...active.choices]
-                .filter((c) => c.status !== "full" && c.status !== "withdrawn")
-                .sort((a, b) => a.rank - b.rank)
-                .map((c) => c.offeringId),
-        );
-        setEditing(true);
-    }
+    return (
+        <Stack gap={16}>
+            {header}
+            <Group justify="space-between" gap={12}>
+                <Text c="dimmed">{windowSummary(list.data.window)}</Text>
+                {/* Req 136-137: ranking and submitting happen on their own page. */}
+                <Button
+                    leftSection={<IconListNumbers size={16} />}
+                    onClick={() => navigate("/electives/rank")}
+                >
+                    {canTakeSurvey ? "Rank my choices" : "My choices"}
+                </Button>
+            </Group>
 
-    async function withdraw() {
-        setSubmitting(true);
-        setSubmitError(null);
-        try {
-            const withdrawn = await withdrawElectiveChoices();
-            setWithdrawing(false);
-            setRanking([]);
-            setData((current) => (current ? { ...current, selection: withdrawn, status: withdrawn.status } : current));
-            showSuccess("Choices withdrawn", releasing.length ? "Your seats were given back." : undefined);
-            void load();
-        } catch (err) {
-            setSubmitError(errorMessage(err, "Your choices could not be withdrawn."));
-        } finally {
-            setSubmitting(false);
-        }
-    }
+            {!surveyUsed && canTakeSurvey && (
+                <Alert
+                    color="brand"
+                    variant="light"
+                    icon={<IconClipboardList size={18} />}
+                    title={
+                        survey === "draft"
+                            ? "Finish your survey for better suggestions"
+                            : "Take the survey for better suggestions"
+                    }
+                >
+                    <Stack gap={10} align="flex-start">
+                        <Text fz="sm">
+                            These suggestions use your academic record so far. Tell us how you like
+                            to learn and what interests you, and they will fit you better.
+                        </Text>
+                        <Button size="xs" onClick={() => navigate("/electives/survey")}>
+                            {survey === "draft" ? "Continue the survey" : "Take the survey"}
+                        </Button>
+                    </Stack>
+                </Alert>
+            )}
 
-    function moveTo(from: number, to: number) {
-        if (from === to) return;
-        setRanking((current) => {
-            const next = [...current];
-            const [item] = next.splice(from, 1);
-            next.splice(to, 0, item!);
-            return next;
-        });
-    }
-    const move = (index: number, delta: number) => moveTo(index, index + delta);
-
-    // Required slots always show; once they are filled, one optional backup slot.
-    const slotCount = Math.min(
-        maxChoices,
-        Math.max(data.electiveCount, ranked.length + (ranked.length >= data.electiveCount ? 1 : 0)),
-    );
-
-    async function submit() {
-        setSubmitting(true);
-        setSubmitError(null);
-        try {
-            const saved = editing ? await changeElectiveChoices(ranking) : await submitElectiveChoices(ranking);
-            setConfirming(false);
-            setEditing(false);
-            setData((current) => (current ? { ...current, selection: saved, status: saved.status } : current));
-            showSuccess(
-                editing ? "Choices updated" : advising ? "Choices sent to your advisor" : "Electives confirmed",
-                advising ? "Your advisor will review them." : undefined,
-            );
-            // Seats changed; load the current numbers in the background.
-            void load();
-        } catch (err) {
-            setSubmitError(errorMessage(err, "Your choices could not be submitted."));
-        } finally {
-            setSubmitting(false);
-        }
-    }
-
-    let body: React.ReactNode;
-    if (active && !editing) {
-        body = (
-            <SelectionResult
-                selection={active}
+            <FilterBar
+                search={filters.search}
+                onSearch={(search) => setFilters({ search })}
+                searchPlaceholder="Search by course code or name"
+                filterCount={filterCount}
+                active={active}
+                onClear={clear}
+                summary={`${electives.length} of ${total} electives`}
                 actions={
-                    windowOpen ? (
-                        <>
-                            <Button variant="light" onClick={startChange}>
-                                Change choices
-                            </Button>
-                            <Button variant="subtle" color="red"
-                                onClick={() => { setSubmitError(null); setWithdrawing(true); }}>
-                                Withdraw
-                            </Button>
-                        </>
+                    surveyUsed && canTakeSurvey ? (
+                        <Button
+                            variant="default"
+                            leftSection={<IconClipboardList size={16} />}
+                            onClick={() => navigate("/electives/survey")}
+                        >
+                            My survey answers
+                        </Button>
                     ) : undefined
                 }
-            />
-        );
-    } else if (!data.seasonMatches) {
-        body = (
-            <EmptyState
-                title="Not this term"
-                text={`Students choose the electives of their semester in its own term: the 9th semester in Winter, the 10th in Spring. ${data.term.name} is not your elective term.`}
-            />
-        );
-    } else if (data.window.state !== "open") {
-        body = (
-            <EmptyState
-                title={
-                    data.window.state === "not-open"
-                        ? "Elective selection has not opened yet"
-                        : data.window.state === "closed"
-                          ? "Elective selection has closed"
-                          : "Elective selection is not set up for this term"
-                }
-                text={
-                    data.window.state === "not-open" && data.window.opensAt
-                        ? `It opens on ${formatDate(data.window.opensAt)}.`
-                        : data.window.state === "closed" && data.window.closesAt
-                          ? `It closed on ${formatDate(data.window.closesAt)}.`
-                          : undefined
-                }
-            />
-        );
-    } else if (data.electives.length === 0) {
-        body = (
-            <EmptyState
-                title="No electives you can take"
-                text="There are no published electives for your major this term whose prerequisites you have completed."
-            />
-        );
-    } else {
-        body = (
-            <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={16}>
-                <Paper p={24}>
-                    <Text fz="lg" fw={600} mb={8}>
-                        Electives you can take
-                    </Text>
-                    {electives.map((elective) => {
-                        const chosen = ranking.includes(elective.offeringId);
-                        return (
-                            <ElectiveRow
-                                key={elective.offeringId}
-                                elective={elective}
-                                held={heldIds.has(elective.offeringId)}
-                                action={
-                                    <Button
-                                        size="compact-md"
-                                        variant="light"
-                                        leftSection={<IconPlus size={16} />}
-                                        disabled={elective.full || chosen || !canAddMore}
-                                        onClick={() => setRanking((current) => [...current, elective.offeringId])}
-                                        aria-label={`Add ${elective.courseCode} to your ranking`}
-                                    >
-                                        {chosen ? "Added" : "Add"}
-                                    </Button>
-                                }
-                            />
-                        );
-                    })}
-                </Paper>
+            >
+                <Select
+                    label="Topic"
+                    placeholder="Any topic"
+                    data={topics}
+                    value={filters.topic || null}
+                    onChange={(topic) => setFilters({ topic })}
+                    clearable
+                />
+                <Select
+                    label="Teaching style"
+                    placeholder="Any style"
+                    data={TEACHING_OPTIONS}
+                    value={filters.teaching || null}
+                    onChange={(teaching) => setFilters({ teaching })}
+                    clearable
+                />
+                <Select
+                    label="Assessment"
+                    placeholder="Any assessment"
+                    data={ASSESSMENT_OPTIONS}
+                    value={filters.assessment || null}
+                    onChange={(assessment) => setFilters({ assessment })}
+                    clearable
+                />
+                <Select
+                    label="Workload"
+                    placeholder="Any workload"
+                    data={WORKLOAD_OPTIONS}
+                    value={filters.workload || null}
+                    onChange={(workload) => setFilters({ workload })}
+                    clearable
+                />
+                <Switch
+                    label="Recommended only"
+                    checked={filters.recommended === "true"}
+                    onChange={(event) =>
+                        setFilters({ recommended: event.currentTarget.checked ? "true" : "" })
+                    }
+                    mt={24}
+                />
+            </FilterBar>
 
-                <Paper p={24}>
-                    <Stack gap={12}>
-                        <Stack gap={8}>
-                            {Array.from({ length: slotCount }, (_, index) => {
-                                const elective = ranked[index];
-                                const required = index < data.electiveCount;
-                                const label = required ? slotLabel(index, data.electiveCount) : "Backup";
-                                if (!elective) {
-                                    // An empty slot says what goes there.
-                                    return (
-                                        <Group key={`empty-${index}`} gap={12} wrap="nowrap" px={12} py={10}
-                                            style={{
-                                                border: "1px dashed var(--mantine-color-gray-4)",
-                                                borderRadius: "var(--mantine-radius-md)",
-                                            }}>
-                                            <Text fz="xs" fw={600} c={required ? "brand.7" : "dimmed"} w={76}
-                                                style={{ flexShrink: 0 }}>
-                                                {label}
-                                            </Text>
-                                            <Text fz="sm" c="dimmed">
-                                                {required ? "Empty" : "Optional"}
-                                            </Text>
-                                        </Group>
-                                    );
-                                }
-                                return (
-                                    <Group key={elective.offeringId} justify="space-between" wrap="nowrap" gap={8}
-                                        px={8} py={6}
-                                        draggable
-                                        onDragStart={(event) => {
-                                            event.dataTransfer.effectAllowed = "move";
-                                            setDragFrom(index);
-                                        }}
-                                        onDragOver={(event) => {
-                                            if (dragFrom === null) return;
-                                            event.preventDefault();
-                                            setDragOver(index);
-                                        }}
-                                        onDrop={(event) => {
-                                            event.preventDefault();
-                                            if (dragFrom !== null) moveTo(dragFrom, index);
-                                            setDragFrom(null);
-                                            setDragOver(null);
-                                        }}
-                                        onDragEnd={() => {
-                                            setDragFrom(null);
-                                            setDragOver(null);
-                                        }}
-                                        style={{
-                                            border: "1px solid var(--mantine-color-gray-3)",
-                                            borderRadius: "var(--mantine-radius-md)",
-                                            background: "var(--mantine-color-body)",
-                                            cursor: "grab",
-                                            opacity: dragFrom === index ? 0.4 : 1,
-                                            boxShadow:
-                                                dragOver === index && dragFrom !== index
-                                                    ? "0 0 0 2px var(--mantine-color-brand-4)"
-                                                    : undefined,
-                                        }}>
-                                        <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
-                                            <IconGripVertical size={16} color="var(--mantine-color-gray-5)"
-                                                style={{ flexShrink: 0 }} aria-hidden />
-                                            <Text fz="xs" c={required ? "brand.7" : "dimmed"} fw={600}
-                                                w={76} style={{ flexShrink: 0 }}>
-                                                {required ? label : slotLabel(index, data.electiveCount)}
-                                            </Text>
-                                            <Text fz="sm" truncate>
-                                                {elective.courseCode} · {elective.courseName}
-                                            </Text>
-                                        </Group>
-                                        <Group gap={2} wrap="nowrap">
-                                            <Tooltip label="Move up">
-                                                <ActionIcon variant="subtle" color="gray" disabled={index === 0}
-                                                    onClick={() => move(index, -1)} aria-label={`Move ${elective.courseCode} up`}>
-                                                    <IconArrowUp size={16} />
-                                                </ActionIcon>
-                                            </Tooltip>
-                                            <Tooltip label="Move down">
-                                                <ActionIcon variant="subtle" color="gray" disabled={index === ranked.length - 1}
-                                                    onClick={() => move(index, 1)} aria-label={`Move ${elective.courseCode} down`}>
-                                                    <IconArrowDown size={16} />
-                                                </ActionIcon>
-                                            </Tooltip>
-                                            <Tooltip label={lockedIds.has(elective.offeringId) ? "Approved by your advisor" : "Remove"}>
-                                                <ActionIcon variant="subtle" color="red"
-                                                    disabled={lockedIds.has(elective.offeringId)}
-                                                    onClick={() => setRanking((current) => current.filter((id) => id !== elective.offeringId))}
-                                                    aria-label={`Remove ${elective.courseCode}`}>
-                                                    <IconX size={16} />
-                                                </ActionIcon>
-                                            </Tooltip>
-                                        </Group>
-                                    </Group>
-                                );
-                            })}
-                        </Stack>
-
-                        <Group justify="flex-end" gap={10} pt={4}>
-                            {editing && (
-                                <Button variant="default" onClick={() => setEditing(false)}>
-                                    Cancel
-                                </Button>
-                            )}
-                            <Button disabled={!ready} onClick={() => { setSubmitError(null); setConfirming(true); }}>
-                                {editing ? "Save changes" : "Submit choices"}
+            {electives.length === 0 ? (
+                <EmptyState
+                    framed
+                    title={total === 0 ? "No electives available to you" : "No electives match"}
+                    text={
+                        total === 0
+                            ? "There are no published electives this term that you have not taken and meet the prerequisites for."
+                            : "Try clearing a filter or searching for something else."
+                    }
+                    action={
+                        total > 0 ? (
+                            <Button variant="default" onClick={clear}>
+                                Clear filters
                             </Button>
-                        </Group>
-                    </Stack>
-                </Paper>
-            </SimpleGrid>
-        );
-    }
-
-    return (
-        <Stack gap={20}>
-            {header}
-            {selection?.status === "Withdrawn" && windowOpen && (
-                <Text fz="sm" c="dimmed">
-                    You withdrew your choices on {formatDateTime(selection.updatedAt)}. You can choose again.
-                </Text>
+                        ) : undefined
+                    }
+                />
+            ) : (
+                <Stack gap={10} aria-busy={list.loading}>
+                    {electives.map((elective) => (
+                        <ElectiveCard
+                            key={elective.courseCode}
+                            elective={elective}
+                            onOpen={() =>
+                                navigate(`/electives/${encodeURIComponent(elective.courseCode)}`)
+                            }
+                        />
+                    ))}
+                </Stack>
             )}
-            {body}
-            <Modal opened={confirming} onClose={() => setConfirming(false)}
-                title={editing ? "Save your changes?" : "Submit your elective choices?"} size="md">
-                <Stack gap={16}>
-                    <Text fz="sm">
-                        {advising
-                            ? "Your advisor reviews your choices. A seat is taken once a choice is approved."
-                            : editing
-                              ? "Electives you keep keep their seat; electives you remove give theirs back."
-                              : `Your first ${data.electiveCount} choices with seats left are confirmed straight away.`}
-                    </Text>
-                    {submitError && <Alert color="red">{submitError}</Alert>}
-                    <Group justify="flex-end" gap={10}>
-                        <Button variant="default" onClick={() => setConfirming(false)}>
-                            Keep editing
-                        </Button>
-                        <Button loading={submitting} onClick={() => void submit()}>
-                            {editing ? "Save changes" : "Submit choices"}
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
-
-            {/* Req 137: withdrawing gives back every seat held. */}
-            <Modal opened={withdrawing} onClose={() => setWithdrawing(false)} title="Withdraw your choices?" size="md">
-                <Stack gap={16}>
-                    <Text fz="sm">
-                        {releasing.length
-                            ? `Your seat${releasing.length === 1 ? "" : "s"} in ${releasing.map((c) => c.courseCode).join(" and ")} will be given back. You can choose again until ${data.window.closesAt ? formatDate(data.window.closesAt) : "selection closes"}.`
-                            : `You can choose again until ${data.window.closesAt ? formatDate(data.window.closesAt) : "selection closes"}.`}
-                    </Text>
-                    {submitError && <Alert color="red">{submitError}</Alert>}
-                    <Group justify="flex-end" gap={10}>
-                        <Button variant="default" onClick={() => setWithdrawing(false)}>
-                            Keep my choices
-                        </Button>
-                        <Button color="red" loading={submitting} onClick={() => void withdraw()}>
-                            Withdraw
-                        </Button>
-                    </Group>
-                </Stack>
-            </Modal>
         </Stack>
     );
 }

@@ -10,6 +10,7 @@ import {
     IconSchool,
     IconUser,
     IconUsers,
+    IconBooks,
 } from "@tabler/icons-react";
 import { useNavigate, useSearchParams } from "react-router";
 import type { StudentDetails } from "../api/students.ts";
@@ -26,6 +27,7 @@ import { NormalBachelorAssignment } from "./NormalBachelorAssignment.tsx";
 import { CopyableEmail } from "./ui/CopyableEmail.tsx";
 import { StatusBadge } from "./ui/StatusBadge.tsx";
 import { TranscriptContent } from "../pages/TranscriptPage.tsx";
+import { StudentElectivesPanel } from "./electives/StudentElectivesPanel.tsx";
 import "./studentDetails.css";
 
 /** One labelled fact in the strip under the title. */
@@ -134,6 +136,9 @@ export function StudentDetailsView({
     const showBachelor =
         student.currentSemester >= BACHELOR_SEMESTER && (coordinator || Boolean(eligibility));
     const showCredit = advising || Boolean(allowance) || Boolean(student.creditAllowanceError);
+    // Req 138: a 9th- or 10th-semester advising student's elective survey and recommendations.
+    const showElectives =
+        advising && (advisor || coordinator) && [9, 10].includes(student.currentSemester);
 
     // The student's other pages, as outlined buttons beside the main action.
     // The open tab is kept in the URL (?tab=transcript), so links can open one.
@@ -144,6 +149,7 @@ export function StudentDetailsView({
         showExtraHours && "extra-hours",
         showAdvisors && "advisors",
         showBachelor && "bachelor",
+        showElectives && "electives",
     ].filter(Boolean);
     const requested = params.get("tab");
     const tab = requested && tabs.includes(requested) ? requested : "overview";
@@ -253,6 +259,11 @@ export function StudentDetailsView({
                     {showBachelor && (
                         <Tabs.Tab value="bachelor" leftSection={<IconSchool size={16} />}>
                             Bachelor project
+                        </Tabs.Tab>
+                    )}
+                    {showElectives && (
+                        <Tabs.Tab value="electives" leftSection={<IconBooks size={16} />}>
+                            Electives
                         </Tabs.Tab>
                     )}
                     {/* Right end of the tab bar: the pages about this student, then the
@@ -466,6 +477,12 @@ export function StudentDetailsView({
                                 advisorNote={advising}
                             />
                         </div>
+                    </Tabs.Panel>
+                )}
+
+                {showElectives && (
+                    <Tabs.Panel value="electives">
+                        <StudentElectivesPanel studentId={student.studentId} />
                     </Tabs.Panel>
                 )}
             </Tabs>

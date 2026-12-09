@@ -21,6 +21,7 @@ import {
 import { IconCalendarOff } from "@tabler/icons-react";
 
 import { AppHeader } from "../components/AppHeader.tsx";
+import { ElectiveSurveyPrompt } from "../components/electives/ElectiveSurveyPrompt.tsx";
 import { DraftMeetingModal, type DraftMeetingDraft } from "../components/DraftMeetingModal.tsx";
 import { ScheduleReviewActions } from "../components/ScheduleReviewActions.tsx";
 import { SlotChangeRequestModal } from "../components/SlotChangeRequestModal.tsx";
@@ -1015,6 +1016,9 @@ export function SchedulePage({ slotSelection = false }: { slotSelection?: boolea
     return (
         <Stack gap={selectedId || !staff ? 16 : 24} style={{ flex: 1 }}>
             <AppHeader title={title} subtitle={subtitle} />
+
+            {/* Req 129: 9th- and 10th-semester students are prompted for the elective survey. */}
+            {!staff && <ElectiveSurveyPrompt />}
 
             {isAdvisingStudent ? (
                 <AdvisingStudentSchedule />

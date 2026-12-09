@@ -1,40 +1,28 @@
-
 import mongoose, { Schema, type HydratedDocument } from "mongoose";
 import type { Course as CourseData } from "@404-found-us/shared/src/schemas/course.js";
 
 export type { CourseData };
 export type { OfferingSeason } from "@404-found-us/shared/src/schemas/course.js";
-
-/**
- * Sprint 3, elective selection (Req 132-135): what an elective is like, seeded
- * with the course and never edited in the app. The values match the answer
- * options of the elective survey.
- */
-export const ELECTIVE_TOPIC_AREAS = [
-    "Artificial Intelligence",
-    "Security",
-    "Computer Graphics & Games",
-    "Networks & Distributed Systems",
-    "Media & Audio-Video Processing",
-    "Data & Databases",
-    "Software Engineering",
-    "Embedded Systems",
-] as const;
-export const ELECTIVE_TEACHING_STYLES = [
+export const TEACHING_STYLES = [
     "project-based",
-    "theory-based",
     "lab-based",
+    "theory-based",
     "research-based",
 ] as const;
-export const ELECTIVE_ASSESSMENT_STYLES = ["exams", "projects", "assignments", "mixed"] as const;
-export const ELECTIVE_WORKLOADS = ["Light", "Medium", "Heavy"] as const;
+export const ASSESSMENT_STYLES = ["exams", "projects", "assignments", "mixed"] as const;
+export const WORKLOADS = ["light", "medium", "heavy"] as const;
 
-export interface IElectiveAttributes {
-    topicArea: (typeof ELECTIVE_TOPIC_AREAS)[number];
-    teachingStyle: (typeof ELECTIVE_TEACHING_STYLES)[number];
-    assessmentStyle: (typeof ELECTIVE_ASSESSMENT_STYLES)[number];
-    workload: (typeof ELECTIVE_WORKLOADS)[number];
-    /** Foundation courses whose grades show how ready a student is (Req 133). */
+/**
+ * Req 132-135: what an elective is like, used to recommend it. Seeded in the
+ * database with the course; there is no screen for editing it.
+ */
+export interface IElectiveProfile {
+    description: string;
+    topicAreas: string[];
+    teachingStyle: (typeof TEACHING_STYLES)[number];
+    assessmentStyle: (typeof ASSESSMENT_STYLES)[number];
+    workload: (typeof WORKLOADS)[number];
+    /** Courses whose grades say how ready a student is, besides the prerequisites. */
     relatedCourses: string[];
 }
 
@@ -42,13 +30,22 @@ export interface ICourse extends CourseData {
     lectureHours: number;
     tutorialHours: number;
     labHours: number;
-    /** A short description, shown for electives (Req 132, 135). */
-    description?: string;
-    /** Only on electives a student can choose; the curriculum placeholders have none. */
-    electiveAttributes?: IElectiveAttributes;
+    electiveProfile?: IElectiveProfile;
     createdAt: Date;
     updatedAt: Date;
 }
+
+const electiveProfileSchema = new Schema<IElectiveProfile>(
+    {
+        description: { type: String, default: "", trim: true },
+        topicAreas: { type: [String], default: [] },
+        teachingStyle: { type: String, enum: TEACHING_STYLES, required: true },
+        assessmentStyle: { type: String, enum: ASSESSMENT_STYLES, required: true },
+        workload: { type: String, enum: WORKLOADS, required: true },
+        relatedCourses: { type: [String], default: [] },
+    },
+    { _id: false },
+);
 
 export type CourseDocument = HydratedDocument<ICourse>;
 
@@ -113,26 +110,9 @@ const courseSchema = new Schema<ICourse>(
             type: [String],
             default: [],
         },
-        description: { type: String, trim: true },
-        electiveAttributes: {
-            type: new Schema<IElectiveAttributes>(
-                {
-                    topicArea: { type: String, enum: ELECTIVE_TOPIC_AREAS, required: true },
-                    teachingStyle: { type: String, enum: ELECTIVE_TEACHING_STYLES, required: true },
-                    assessmentStyle: {
-                        type: String,
-                        enum: ELECTIVE_ASSESSMENT_STYLES,
-                        required: true,
-                    },
-                    workload: { type: String, enum: ELECTIVE_WORKLOADS, required: true },
-                    relatedCourses: { type: [String], default: [] },
-                },
-                { _id: false },
-            ),
-            required: false,
-        },
+        electiveProfile: { type: electiveProfileSchema, required: false },
     },
-    { timestamps: true }
+    { timestamps: true },
 );
 
 export const Course = mongoose.model<ICourse>("Course", courseSchema);

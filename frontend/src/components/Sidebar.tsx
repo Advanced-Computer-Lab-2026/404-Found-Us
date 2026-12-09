@@ -55,8 +55,6 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
-    // Sprint 3: elective selection (the page explains it to students not in semester 9 or 10)
-    { label: "Electives", to: "/electives", icon: IconList },
 ];
 
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -69,9 +67,9 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
-    // Sprint 3: elective selection (the page explains it to students not in semester 9 or 10)
-    { label: "Electives", to: "/electives", icon: IconList },
 ];
+
+const ELECTIVES_ITEM: NavItem = { label: "Electives", to: "/electives", icon: IconBooks };
 
 // Grouped like the Coordinator's menu: Home first, then each area of work. Every item
 // and group has its own icon, so a page can be found by its icon alone.
@@ -207,7 +205,7 @@ export function Sidebar() {
 
     const expanded = pinned || hovered;
 
-    const menuItems: NavEntry[] =
+    const roleItems: NavEntry[] =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
             : user?.role === "Coordinator"
@@ -219,6 +217,11 @@ export function Sidebar() {
                   : user?.role === "Normal Student"
                     ? NORMAL_STUDENT_MENU_ITEMS
                     : STUDENT_MENU_ITEMS;
+    // Req 129-135: electives are chosen in the 9th and 10th semesters only.
+    const choosesElectives =
+        (user?.role === "Normal Student" || user?.role === "Advising Student") &&
+        (user.currentSemester === 9 || user.currentSemester === 10);
+    const menuItems: NavEntry[] = choosesElectives ? [...roleItems, ELECTIVES_ITEM] : roleItems;
 
     const portalLabel =
         user?.role === "Advisor"

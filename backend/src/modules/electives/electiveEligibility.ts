@@ -1,12 +1,12 @@
 import type { ClientSession } from "mongoose";
 import { AcademicTerm, type AcademicTermDocument } from "../terms/AcademicTerm.js";
 import { CourseOffering } from "../offerings/CourseOffering.js";
-import { isOfferingEligible } from "../offerings/offeringEligibility.js";
-import { AcademicRecord } from "../records/AcademicRecord.js";
 // Imported for its model too: offerings are populated with their course here.
-import { Course, type CourseDocument, type IElectiveAttributes } from "../courses/Course.js";
+import { Course, type CourseDocument, type IElectiveProfile } from "../courses/Course.js";
 void Course;
 import type { UserDocument } from "../users/User.js";
+import { ElectiveWindow } from "./ElectiveWindow.js";
+import { isEligibleElective, offeringSeats, studentHistory } from "./electives.service.js";
 
 /** A refused elective action, with the HTTP status to answer with. */
 export class ElectiveRefusal extends Error {
@@ -27,17 +27,6 @@ export const SEASON_OF_SEMESTER: Record<number, "Winter" | "Spring"> = { 9: "Win
 
 export type ElectiveWindowState = "not-configured" | "not-open" | "open" | "closed";
 
-export function electiveWindowState(
-    term: Pick<AcademicTermDocument, "electiveSelection">,
-    now = new Date(),
-): ElectiveWindowState {
-    const window = term.electiveSelection;
-    if (!window) return "not-configured";
-    if (now < window.opensAt) return "not-open";
-    if (now > window.closesAt) return "closed";
-    return "open";
-}
-
 /** One elective the student may choose, as Req 132 shows it. */
 export interface EligibleElective {
     offeringId: string;
@@ -45,10 +34,11 @@ export interface EligibleElective {
     courseCode: string;
     courseName: string;
     creditHours: number;
-    description: string;
-    attributes: IElectiveAttributes | null;
+    profile: IElectiveProfile | null;
     prerequisites: string[];
     capacity: number;
+    /** Seats held now, from electiveSeats or, before any, the tutorials (offeringSeats). */
+    taken: number;
     seatsLeft: number;
     full: boolean;
 }
@@ -73,6 +63,8 @@ export function assertElectiveStudent(user: UserDocument): void {
 export interface ElectiveContext {
     term: AcademicTermDocument;
     windowState: ElectiveWindowState;
+    opensAt: Date | null;
+    closesAt: Date | null;
     electiveCount: number;
     /** False when the active term is not the season of the student's semester. */
     seasonMatches: boolean;
@@ -80,11 +72,10 @@ export interface ElectiveContext {
 }
 
 /**
- * Everything elective selection needs for one student in the active term:
- * the window, how many electives to choose, and the electives they may take
- * (Req 132): published elective offerings of their major and semester in this
- * season, not already completed, with every prerequisite completed. Full
- * electives are listed, marked full, because they cannot be chosen.
+ * Everything elective selection needs for one student in the active term: the
+ * window (ElectiveWindow), how many electives to choose, and the electives they
+ * may take, by the same rules as the recommendations (isEligibleElective, Req
+ * 132). Full electives are listed, marked full, because they cannot be chosen.
  *
  * Pass the transaction's session to read inside it, so a submission checks
  * everything again on the same snapshot it writes to (Req 136).
@@ -99,57 +90,49 @@ export async function loadElectiveContext(
     const term = await AcademicTerm.findOne({ isActive: true }).session(session ?? null);
     if (!term) throw new ElectiveRefusal(409, "There is no active academic term.");
 
-    const electiveCount = term.electiveSelection?.electiveCount ?? 2;
+    const window = await ElectiveWindow.findOne({ term: term._id }).session(session ?? null);
+    const now = new Date();
+    const windowState: ElectiveWindowState = !window
+        ? "not-configured"
+        : now < window.opensAt
+          ? "not-open"
+          : now > window.closesAt
+            ? "closed"
+            : "open";
     const seasonMatches = term.season === SEASON_OF_SEMESTER[profile.currentSemester];
     const base = {
         term,
-        windowState: electiveWindowState(term),
-        electiveCount,
+        windowState,
+        opensAt: window?.opensAt ?? null,
+        closesAt: window?.closesAt ?? null,
+        electiveCount: window?.electivesRequired ?? 2,
         seasonMatches,
     };
     if (!seasonMatches) return { ...base, electives: [] };
 
-    const records = await AcademicRecord.find({ student: user._id, status: "completed" })
-        .populate<{ course: { courseCode: string } | null }>("course", "courseCode")
-        .session(session ?? null);
-    const completed = new Set(
-        records.map((record) => record.course?.courseCode).filter((code): code is string => !!code),
-    );
-
-    const offerings = await CourseOffering.find({
-        term: term._id,
-        isPublished: true,
-        electiveSeats: { $exists: true },
-    })
-        .populate<{ course: CourseDocument | null }>("course")
-        .session(session ?? null);
+    const [offerings, { history }] = await Promise.all([
+        CourseOffering.find({ term: term._id, isPublished: true })
+            .populate<{ course: CourseDocument | null }>("course")
+            .session(session ?? null),
+        studentHistory(user._id, session),
+    ]);
 
     const electives = offerings
-        .filter((offering) => {
-            const course = offering.course;
-            return (
-                !!course &&
-                course.courseType === "elective" &&
-                course.offeringSeason === term.season &&
-                isOfferingEligible(offering.eligibleGroups, profile.major, profile.currentSemester) &&
-                !completed.has(course.courseCode) &&
-                course.prerequisites.every((code) => completed.has(code))
-            );
-        })
+        .filter((offering) => isEligibleElective(offering, profile, history))
         .map((offering): EligibleElective => {
             const course = offering.course!;
-            const seats = offering.electiveSeats!;
-            const seatsLeft = Math.max(0, seats.capacity - seats.taken);
+            const seats = offeringSeats(offering);
+            const seatsLeft = Math.max(0, seats.capacity - seats.enrolled);
             return {
                 offeringId: offering._id.toString(),
                 courseId: course._id.toString(),
                 courseCode: course.courseCode,
                 courseName: course.courseName,
                 creditHours: course.creditHours,
-                description: course.description ?? "",
-                attributes: course.electiveAttributes ?? null,
+                profile: course.electiveProfile ?? null,
                 prerequisites: course.prerequisites,
                 capacity: seats.capacity,
+                taken: seats.enrolled,
                 seatsLeft,
                 full: seatsLeft === 0,
             };

@@ -1,99 +1,134 @@
 import { apiRequest } from "./client.ts";
 
-/** Sprint 3, elective selection. */
+export type WindowStatus = "not_configured" | "upcoming" | "open" | "closed";
+export type SurveyStatus = "not_started" | "draft" | "submitted" | "skipped";
+export type QuestionType = "single" | "multiple" | "rating" | "ranking";
 
-export interface ElectiveAttributes {
-    topicArea: string;
-    teachingStyle: string;
-    assessmentStyle: string;
-    workload: string;
-    relatedCourses: string[];
+export interface ElectiveWindow {
+    status: WindowStatus;
+    termName: string | null;
+    opensAt: string | null;
+    closesAt: string | null;
+    electivesRequired: number | null;
 }
 
-/** An elective the student may take this term (Req 132). */
-export interface EligibleElective {
-    offeringId: string;
-    courseId: string;
+/** Req 129: whether the home page prompts this student to take the survey. */
+export interface ElectiveWindowInfo extends ElectiveWindow {
+    eligible: boolean;
+    survey: { status: SurveyStatus; submittedAt: string | null } | null;
+}
+
+export interface SurveyQuestion {
+    key: string;
+    text: string;
+    type: QuestionType;
+    required: boolean;
+    maxChoices: number | null;
+    options: { value: string; label: string }[];
+    /** Chosen option values; for a ranking, in the student's order. */
+    answer: string[];
+    /** Staff view only: the answers in words. */
+    answerLabels?: string[];
+}
+
+export interface Survey {
+    status: SurveyStatus;
+    submittedAt: string | null;
+    updatedAt: string | null;
+    questions: SurveyQuestion[];
+}
+
+export interface StudentSurvey extends Survey {
+    window: ElectiveWindow;
+    /** False outside the window: the answers are read-only. */
+    editable: boolean;
+}
+
+export interface SurveyAnswer {
+    questionKey: string;
+    values: string[];
+}
+
+export interface Elective {
     courseCode: string;
     courseName: string;
     creditHours: number;
     description: string;
-    attributes: ElectiveAttributes | null;
-    prerequisites: string[];
-    capacity: number;
-    seatsLeft: number;
-    full: boolean;
-}
-
-export type ElectiveChoiceStatus =
-    | "submitted"
-    | "confirmed"
-    | "full"
-    | "alternative"
-    | "approved"
-    | "rejected"
-    | "withdrawn";
-
-export interface ElectiveSelection {
-    id: string;
-    status: "Submitted" | "Confirmed" | "Approved" | "Rejected" | "Auto-assigned" | "Withdrawn";
-    studentType: "Normal" | "Advising";
-    electiveCount: number;
-    submittedAt: string;
-    /** Last change, by the student or the Advisor (Req 137). */
-    updatedAt: string;
-    choices: {
-        rank: number;
-        offeringId: string;
+    topicAreas: string[];
+    teachingStyle: string | null;
+    assessmentStyle: string | null;
+    workload: string | null;
+    prerequisites: {
         courseCode: string;
-        courseName: string;
-        creditHours: number;
-        status: ElectiveChoiceStatus;
+        courseName: string | null;
+        grade: string | null;
+        status: string | null;
     }[];
-    /** Advising Students: the electives' hours against the allowance (Req 83). */
-    creditCheck: {
-        draftHours: number;
-        electiveHours: number;
-        allowance: number;
-        maximum: number;
-        needsExtraHours: boolean;
-    } | null;
-    responseNote: string | null;
+    seats: { capacity: number; remaining: number };
+    isFull: boolean;
+    /** 0-100: how well it suits the student. */
+    score: number;
+    parts: { survey: number | null; academic: number };
+    reasons: string[];
+    cautions: string[];
+    rank: number | null;
+    recommended: boolean;
 }
 
-export interface ElectiveOverview {
-    term: { id: string; name: string; season: string };
-    window: {
-        state: "not-configured" | "not-open" | "open" | "closed";
-        opensAt: string | null;
-        closesAt: string | null;
-    };
-    electiveCount: number;
-    maxAlternatives: number;
-    /** False when this term is not the season of the student's semester. */
-    seasonMatches: boolean;
-    studentType: "Normal" | "Advising";
-    electives: EligibleElective[];
-    /** Req 137: "Not Started" until something is submitted, then the selection's status. */
-    status: string;
-    selection: ElectiveSelection | null;
+export interface ElectiveList {
+    window: ElectiveWindow;
+    surveyUsed: boolean;
+    total: number;
+    topics: string[];
+    electives: Elective[];
 }
 
-export function getElectives(): Promise<ElectiveOverview> {
-    return apiRequest("/electives");
+// A type, not an interface, so it fits useFilterParams' Record<string, string>.
+export type ElectiveFilters = {
+    search: string;
+    topic: string;
+    teaching: string;
+    assessment: string;
+    workload: string;
+    recommended: string;
+};
+
+export interface StudentElectivesForStaff {
+    window: ElectiveWindow;
+    survey: Survey;
+    surveyUsed: boolean;
+    electives: Elective[];
 }
 
-/** Req 136: offering ids in order of preference, the required electives first. */
-export function submitElectiveChoices(choices: string[]): Promise<ElectiveSelection> {
-    return apiRequest("/electives/selection", { method: "POST", body: { choices } });
+export function getElectiveWindow(): Promise<ElectiveWindowInfo> {
+    return apiRequest("/electives/window");
 }
 
-/** Req 137: replaces the ranked choices; seats that are kept stay, others are given back. */
-export function changeElectiveChoices(choices: string[]): Promise<ElectiveSelection> {
-    return apiRequest("/electives/selection", { method: "PUT", body: { choices } });
+export function getSurvey(): Promise<StudentSurvey> {
+    return apiRequest("/electives/survey");
 }
 
-/** Req 137: withdraws all the choices and gives back every seat held. */
-export function withdrawElectiveChoices(): Promise<ElectiveSelection> {
-    return apiRequest("/electives/selection/withdraw", { method: "POST" });
+export function saveSurvey(answers: SurveyAnswer[], submit: boolean): Promise<StudentSurvey> {
+    return apiRequest("/electives/survey", { method: "PUT", body: { answers, submit } });
+}
+
+export function skipSurvey(): Promise<null> {
+    return apiRequest("/electives/survey/skip", { method: "POST" });
+}
+
+export function listElectives(filters: Partial<ElectiveFilters> = {}): Promise<ElectiveList> {
+    const params = new URLSearchParams();
+    for (const [name, value] of Object.entries(filters)) if (value) params.set(name, value);
+    const query = params.toString();
+    return apiRequest(`/electives${query ? `?${query}` : ""}`);
+}
+
+export function getElective(
+    courseCode: string,
+): Promise<{ window: ElectiveWindow; surveyUsed: boolean; elective: Elective }> {
+    return apiRequest(`/electives/${encodeURIComponent(courseCode)}`);
+}
+
+export function getStudentElectives(studentId: string): Promise<StudentElectivesForStaff> {
+    return apiRequest(`/electives/students/${encodeURIComponent(studentId)}`);
 }

@@ -12,10 +12,11 @@ import { AcademicRecord } from "../records/AcademicRecord.js";
 import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { Notification } from "../notifications/Notification.js";
 import { ElectiveSelection } from "./ElectiveSelection.js";
+import { ElectiveWindow } from "./ElectiveWindow.js";
 
 const PASSWORD = "Password123!";
 const DAY = 24 * 60 * 60 * 1000;
-const base = "/api/electives";
+const base = "/api/electives/selection";
 
 describe("Req 136: submitting ranked elective choices", () => {
     let app: Express;
@@ -42,11 +43,12 @@ describe("Req 136: submitting ranked elective choices", () => {
             academicYear: "2026/2027",
             season: "Winter",
             isActive: true,
-            electiveSelection: {
-                opensAt: new Date(Date.now() - DAY),
-                closesAt: new Date(Date.now() + 7 * DAY),
-                electiveCount: 2,
-            },
+        });
+        await ElectiveWindow.create({
+            term: winter._id,
+            opensAt: new Date(Date.now() - DAY),
+            closesAt: new Date(Date.now() + 7 * DAY),
+            electivesRequired: 2,
         });
         const spring = await AcademicTerm.create({
             name: "Spring 2027",
@@ -91,22 +93,22 @@ describe("Req 136: submitting ranked elective choices", () => {
             recommendedSemester: 6,
             offeringSeason: "Spring",
         });
-        const placeholder = await course("ELEC 9-I", { faculty: "CSEN/DMET" });
+        const placeholder = await course("ELV 9-I", { faculty: "CSEN/DMET" });
 
         const electives = {
-            "ELEC 901": await course("ELEC 901", { prerequisites: ["MATH 501"] }),
-            "ELEC 902": await course("ELEC 902"),
-            "ELEC 903": await course("ELEC 903"), // one seat
-            "ELEC 904": await course("ELEC 904"), // full
-            "ELEC 905": await course("ELEC 905", { prerequisites: ["DMET 603"] }), // not passed
-            "ELEC 906": await course("ELEC 906"),
-            "ELEC 907": await course("ELEC 907"),
-            "ELEC 908": await course("ELEC 908"),
-            "ELEC 1001": await course("ELEC 1001", { recommendedSemester: 10, offeringSeason: "Spring" }),
+            "ELV 901": await course("ELV 901", { prerequisites: ["MATH 501"] }),
+            "ELV 902": await course("ELV 902"),
+            "ELV 903": await course("ELV 903"), // one seat
+            "ELV 904": await course("ELV 904"), // full
+            "ELV 905": await course("ELV 905", { prerequisites: ["DMET 603"] }), // not passed
+            "ELV 906": await course("ELV 906"),
+            "ELV 907": await course("ELV 907"),
+            "ELV 908": await course("ELV 908"),
+            "ELV 1001": await course("ELV 1001", { recommendedSemester: 10, offeringSeason: "Spring" }),
         };
         const seats: Record<string, [capacity: number, taken: number]> = {
-            "ELEC 903": [1, 0],
-            "ELEC 904": [5, 5],
+            "ELV 903": [1, 0],
+            "ELV 904": [5, 5],
         };
         for (const [code, doc] of Object.entries(electives)) {
             const spr = doc.offeringSeason === "Spring";
@@ -117,7 +119,7 @@ describe("Req 136: submitting ranked elective choices", () => {
                 eligibleGroups: [["MET", spr ? 10 : 9], ["DMET", spr ? 10 : 9]],
                 isPublished: true,
                 groups: [{ groupNumber: 1, lectureSlots: [], tutorials: [] }],
-                electiveSeats: { capacity, taken, priority: false, targetEnrollment: 10 },
+                electiveSeats: { capacity, taken },
             });
             offering[code] = created._id.toString();
         }
@@ -197,10 +199,10 @@ describe("Req 136: submitting ranked elective choices", () => {
         expect(res.status).toBe(200);
         expect(res.body).toMatchObject({ electiveCount: 2, window: { state: "open" }, seasonMatches: true });
         const codes = res.body.electives.map((e: { courseCode: string }) => e.courseCode);
-        // ELEC 905 needs DMET 603 (not passed); ELEC 1001 is a Spring elective; the
+        // ELV 905 needs DMET 603 (not passed); ELV 1001 is a Spring elective; the
         // placeholder has no seats so it is not a choosable elective.
-        expect(codes).toEqual(["ELEC 901", "ELEC 902", "ELEC 903", "ELEC 904", "ELEC 906", "ELEC 907", "ELEC 908"]);
-        const full = res.body.electives.find((e: { courseCode: string }) => e.courseCode === "ELEC 904");
+        expect(codes).toEqual(["ELV 901", "ELV 902", "ELV 903", "ELV 904", "ELV 906", "ELV 907", "ELV 908"]);
+        const full = res.body.electives.find((e: { courseCode: string }) => e.courseCode === "ELV 904");
         expect(full).toMatchObject({ full: true, seatsLeft: 0 });
     });
 
@@ -210,81 +212,81 @@ describe("Req 136: submitting ranked elective choices", () => {
         // A 10th-semester student chooses in Spring, not in this Winter term.
         const ten = await login("normal.ten@student.guc.edu.eg");
         expect((await ten.get(base)).body).toMatchObject({ seasonMatches: false, electives: [] });
-        const refused = await ten.post(`${base}/selection`).send({ choices: [offering["ELEC 902"], offering["ELEC 906"]] });
+        const refused = await ten.post(base).send({ choices: [offering["ELV 902"], offering["ELV 906"]] });
         expect(refused.status).toBe(409);
     });
 
     it("checks the choices: the required number, no duplicates, only eligible and not full", async () => {
         const agent = await login("normal.a@student.guc.edu.eg");
-        const post = (choices: unknown) => agent.post(`${base}/selection`).send({ choices });
-        expect((await post([offering["ELEC 902"]])).status).toBe(400); // fewer than 2
-        expect((await post([offering["ELEC 902"], offering["ELEC 902"]])).status).toBe(400);
-        expect((await post([offering["ELEC 902"], "not-an-id"])).status).toBe(400);
-        expect((await post([offering["ELEC 902"], offering["ELEC 905"]])).status).toBe(409); // prerequisite
-        expect((await post([offering["ELEC 902"], offering["ELEC 1001"]])).status).toBe(409); // other season
-        expect((await post([offering["ELEC 902"], offering["ELEC 904"]])).status).toBe(409); // full
-        const tooMany = [901, 902, 903, 906, 907, 908].map((n) => offering[`ELEC ${n}`]);
+        const post = (choices: unknown) => agent.post(base).send({ choices });
+        expect((await post([offering["ELV 902"]])).status).toBe(400); // fewer than 2
+        expect((await post([offering["ELV 902"], offering["ELV 902"]])).status).toBe(400);
+        expect((await post([offering["ELV 902"], "not-an-id"])).status).toBe(400);
+        expect((await post([offering["ELV 902"], offering["ELV 905"]])).status).toBe(409); // prerequisite
+        expect((await post([offering["ELV 902"], offering["ELV 1001"]])).status).toBe(409); // other season
+        expect((await post([offering["ELV 902"], offering["ELV 904"]])).status).toBe(409); // full
+        const tooMany = [901, 902, 903, 906, 907, 908].map((n) => offering[`ELV ${n}`]);
         expect((await post(tooMany)).status).toBe(400); // 2 + at most 3 alternatives
         expect(await ElectiveSelection.countDocuments()).toBe(0);
     });
 
     it("confirms a Normal Student's choices in rank order and takes the seats", async () => {
         const agent = await login("normal.a@student.guc.edu.eg");
-        const before = [await seatsTaken("ELEC 901"), await seatsTaken("ELEC 902"), await seatsTaken("ELEC 906")];
+        const before = [await seatsTaken("ELV 901"), await seatsTaken("ELV 902"), await seatsTaken("ELV 906")];
         const res = await agent
-            .post(`${base}/selection`)
-            .send({ choices: [offering["ELEC 901"], offering["ELEC 902"], offering["ELEC 906"]] });
+            .post(base)
+            .send({ choices: [offering["ELV 901"], offering["ELV 902"], offering["ELV 906"]] });
         expect(res.status).toBe(201);
         expect(res.body).toMatchObject({ status: "Confirmed", studentType: "Normal" });
         expect(res.body.choices.map((c: { courseCode: string; status: string; rank: number }) => [c.rank, c.courseCode, c.status])).toEqual([
-            [1, "ELEC 901", "confirmed"],
-            [2, "ELEC 902", "confirmed"],
-            [3, "ELEC 906", "alternative"],
+            [1, "ELV 901", "confirmed"],
+            [2, "ELV 902", "confirmed"],
+            [3, "ELV 906", "alternative"],
         ]);
-        expect([await seatsTaken("ELEC 901"), await seatsTaken("ELEC 902"), await seatsTaken("ELEC 906")]).toEqual([
+        expect([await seatsTaken("ELV 901"), await seatsTaken("ELV 902"), await seatsTaken("ELV 906")]).toEqual([
             before[0]! + 1,
             before[1]! + 1,
             before[2],
         ]);
 
         // Once is enough; changing it is Req 137.
-        const again = await agent.post(`${base}/selection`).send({ choices: [offering["ELEC 907"], offering["ELEC 908"]] });
+        const again = await agent.post(base).send({ choices: [offering["ELV 907"], offering["ELV 908"]] });
         expect(again.status).toBe(409);
         expect((await agent.get(base)).body.selection).toMatchObject({ status: "Confirmed" });
     });
 
     it("gives the last seat to exactly one of two students submitting at the same moment", async () => {
         const [b, c] = [await login("normal.b@student.guc.edu.eg"), await login("normal.c@student.guc.edu.eg")];
-        const choices = [offering["ELEC 903"], offering["ELEC 907"], offering["ELEC 908"]];
+        const choices = [offering["ELV 903"], offering["ELV 907"], offering["ELV 908"]];
         const results = await Promise.all([
-            b.post(`${base}/selection`).send({ choices }),
-            c.post(`${base}/selection`).send({ choices }),
+            b.post(base).send({ choices }),
+            c.post(base).send({ choices }),
         ]);
         expect(results.map((r) => r.status)).toEqual([201, 201]);
         const got903 = results.filter((r) =>
-            r.body.choices.some((x: { courseCode: string; status: string }) => x.courseCode === "ELEC 903" && x.status === "confirmed"),
+            r.body.choices.some((x: { courseCode: string; status: string }) => x.courseCode === "ELV 903" && x.status === "confirmed"),
         );
-        // One holds the seat; the other has ELEC 903 marked full and moved to the next choices.
+        // One holds the seat; the other has ELV 903 marked full and moved to the next choices.
         expect(got903).toHaveLength(1);
         const other = results.find((r) => !got903.includes(r))!;
         expect(other.body.choices.map((x: { status: string }) => x.status)).toEqual(["full", "confirmed", "confirmed"]);
-        expect(await seatsTaken("ELEC 903")).toBe(1); // never above capacity
+        expect(await seatsTaken("ELV 903")).toBe(1); // never above capacity
     });
 
     it("refuses when no choice has a seat left, and saves nothing", async () => {
-        // ELEC 903 is now full; choosing only full electives is refused before any seat is taken.
+        // ELV 903 is now full; choosing only full electives is refused before any seat is taken.
         const res = await (await login("normal.d@student.guc.edu.eg"))
-            .post(`${base}/selection`)
-            .send({ choices: [offering["ELEC 903"], offering["ELEC 904"]] });
+            .post(base)
+            .send({ choices: [offering["ELV 903"], offering["ELV 904"]] });
         expect(res.status).toBe(409);
         expect(await ElectiveSelection.countDocuments({ student: (await User.findOne({ email: "normal.d@student.guc.edu.eg" }))!._id })).toBe(0);
     });
 
     it("sends an Advising Student's choices to the Advisor without taking a seat", async () => {
-        const before = await seatsTaken("ELEC 902");
+        const before = await seatsTaken("ELV 902");
         const res = await (await login("advising.a@student.guc.edu.eg"))
-            .post(`${base}/selection`)
-            .send({ choices: [offering["ELEC 902"], offering["ELEC 906"], offering["ELEC 907"]] });
+            .post(base)
+            .send({ choices: [offering["ELV 902"], offering["ELV 906"], offering["ELV 907"]] });
         expect(res.status).toBe(201);
         expect(res.body).toMatchObject({
             status: "Submitted",
@@ -292,7 +294,7 @@ describe("Req 136: submitting ranked elective choices", () => {
             creditCheck: { draftHours: 0, electiveHours: 8, allowance: 24, maximum: 34, needsExtraHours: false },
         });
         expect(res.body.choices.map((c: { status: string }) => c.status)).toEqual(["submitted", "submitted", "alternative"]);
-        expect(await seatsTaken("ELEC 902")).toBe(before);
+        expect(await seatsTaken("ELV 902")).toBe(before);
 
         const advisor = await User.findOne({ email: "el.advisor@guc.edu.eg" });
         expect(await Notification.countDocuments({ userId: advisor!._id, title: "Elective choices to review" })).toBe(1);
@@ -302,8 +304,8 @@ describe("Req 136: submitting ranked elective choices", () => {
         // 24 h in the draft (the placeholder elective is not counted) + 8 h = 32 h:
         // above the 24 h allowance, so extra hours are needed, but within 34 h.
         const res = await (await login("advising.b@student.guc.edu.eg"))
-            .post(`${base}/selection`)
-            .send({ choices: [offering["ELEC 906"], offering["ELEC 907"]] });
+            .post(base)
+            .send({ choices: [offering["ELV 906"], offering["ELV 907"]] });
         expect(res.status).toBe(201);
         expect(res.body.creditCheck).toMatchObject({ draftHours: 24, electiveHours: 8, needsExtraHours: true });
     });
@@ -316,20 +318,20 @@ describe("Req 136: submitting ranked elective choices", () => {
             { $set: { "additionalCourses.0.creditHours": 28 } },
         );
         const res = await (await login("advising.b@student.guc.edu.eg"))
-            .post(`${base}/selection`)
-            .send({ choices: [offering["ELEC 906"], offering["ELEC 907"]] });
+            .post(base)
+            .send({ choices: [offering["ELV 906"], offering["ELV 907"]] });
         expect(res.status).toBe(409);
         expect(res.body.error).toMatch(/36 credit hours, above the 34-hour maximum/);
     });
 
     it("refuses once the window has closed", async () => {
-        await AcademicTerm.updateOne(
-            { isActive: true },
-            { $set: { "electiveSelection.closesAt": new Date(Date.now() - DAY) } },
+        await ElectiveWindow.updateMany(
+            {},
+            { $set: { opensAt: new Date(Date.now() - DAY), closesAt: new Date(Date.now() - DAY / 2) } },
         );
         const agent = await login("normal.d@student.guc.edu.eg");
         expect((await agent.get(base)).body.window.state).toBe("closed");
-        const res = await agent.post(`${base}/selection`).send({ choices: [offering["ELEC 907"], offering["ELEC 908"]] });
+        const res = await agent.post(base).send({ choices: [offering["ELV 907"], offering["ELV 908"]] });
         expect(res.status).toBe(409);
         expect(res.body.error).toMatch(/closed/);
     });
