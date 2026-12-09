@@ -40,6 +40,8 @@ export interface ElectiveSelection {
     studentType: "Normal" | "Advising";
     electiveCount: number;
     submittedAt: string;
+    /** Last change, by the student or the Advisor (Req 137). */
+    updatedAt: string;
     choices: {
         rank: number;
         offeringId: string;
@@ -72,6 +74,8 @@ export interface ElectiveOverview {
     seasonMatches: boolean;
     studentType: "Normal" | "Advising";
     electives: EligibleElective[];
+    /** Req 137: "Not Started" until something is submitted, then the selection's status. */
+    status: string;
     selection: ElectiveSelection | null;
 }
 
@@ -82,4 +86,14 @@ export function getElectives(): Promise<ElectiveOverview> {
 /** Req 136: offering ids in order of preference, the required electives first. */
 export function submitElectiveChoices(choices: string[]): Promise<ElectiveSelection> {
     return apiRequest("/electives/selection", { method: "POST", body: { choices } });
+}
+
+/** Req 137: replaces the ranked choices; seats that are kept stay, others are given back. */
+export function changeElectiveChoices(choices: string[]): Promise<ElectiveSelection> {
+    return apiRequest("/electives/selection", { method: "PUT", body: { choices } });
+}
+
+/** Req 137: withdraws all the choices and gives back every seat held. */
+export function withdrawElectiveChoices(): Promise<ElectiveSelection> {
+    return apiRequest("/electives/selection/withdraw", { method: "POST" });
 }

@@ -13,11 +13,20 @@ import {
     Text,
     Tooltip,
 } from "@mantine/core";
-import { IconArrowDown, IconArrowUp, IconInfoCircle, IconPlus, IconX } from "@tabler/icons-react";
+import {
+    IconArrowDown,
+    IconArrowUp,
+    IconGripVertical,
+    IconInfoCircle,
+    IconPlus,
+    IconX,
+} from "@tabler/icons-react";
 import { ApiError } from "../api/client.ts";
 import {
+    changeElectiveChoices,
     getElectives,
     submitElectiveChoices,
+    withdrawElectiveChoices,
     type ElectiveChoiceStatus,
     type ElectiveOverview,
     type ElectiveSelection,
@@ -41,6 +50,9 @@ const CHOICE_STATUS: Record<ElectiveChoiceStatus, { label: string; color: string
     withdrawn: { label: "Withdrawn", color: "gray" },
 };
 
+/** At or below this many seats left, the count is shown in orange. */
+const FEW_SEATS = 3;
+
 /** "Elective I", "Elective II", then "Alternative 1", ... */
 function slotLabel(index: number, electiveCount: number): string {
     if (index < electiveCount) return `Elective ${"I".repeat(index + 1).replace("IIII", "IV")}`;
@@ -50,44 +62,76 @@ function slotLabel(index: number, electiveCount: number): string {
 function ElectiveRow({
     elective,
     action,
+    held = false,
 }: {
     elective: EligibleElective;
     action: React.ReactNode;
+    /** The student already holds a seat in it (Req 137). */
+    held?: boolean;
 }) {
     const a = elective.attributes;
+    // The details stay one tap away, so the list itself is easy to scan.
+    const details = (
+        <Stack gap={6} maw={280}>
+            {elective.description && <Text fz="xs">{elective.description}</Text>}
+            {a && (
+                // Light grey: the tooltip itself is dark.
+                <Text fz="xs" c="gray.4">
+                    {a.teachingStyle} ·{" "}
+                    {a.assessmentStyle === "mixed" ? "mixed assessment" : `assessed by ${a.assessmentStyle}`}
+                </Text>
+            )}
+        </Stack>
+    );
     return (
-        <Group justify="space-between" wrap="wrap" gap={12} py={12}
+        <Group justify="space-between" wrap="nowrap" gap={12} py={12}
             style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
-            <Box style={{ minWidth: 0, flex: "1 1 260px" }}>
-                <Group gap={8} wrap="wrap" style={{ rowGap: 4 }}>
+            <Box style={{ minWidth: 0 }}>
+                <Group gap={6} wrap="wrap" style={{ rowGap: 4 }}>
                     <Text fz="md" fw={600}>
                         {elective.courseCode}
                     </Text>
                     <Text fz="sm">{elective.courseName}</Text>
-                    <Text fz="xs" c="dimmed">
-                        {elective.creditHours} credit hours
-                    </Text>
+                    <Tooltip
+                        label={details}
+                        multiline
+                        withArrow
+                        events={{ hover: true, focus: true, touch: true }}
+                    >
+                        <ActionIcon
+                            variant="subtle"
+                            color="gray"
+                            size="sm"
+                            aria-label={`About ${elective.courseCode}`}
+                        >
+                            <IconInfoCircle size={16} />
+                        </ActionIcon>
+                    </Tooltip>
                 </Group>
-                {elective.description && (
-                    <Text fz="xs" c="dimmed" mt={2}>
-                        {elective.description}
+                <Group gap={6} mt={4} wrap="wrap" style={{ rowGap: 4 }}>
+                    <Text fz="xs" c="dimmed">
+                        {elective.creditHours} h
                     </Text>
-                )}
-                {a && (
-                    <Group gap={6} mt={6} wrap="wrap" style={{ rowGap: 4 }}>
-                        <Badge color="brand">{a.topicArea}</Badge>
-                        <Badge color="gray">{a.teachingStyle}</Badge>
-                        <Badge color="gray">
-                            {a.assessmentStyle === "mixed" ? "Mixed assessment" : `Assessed by ${a.assessmentStyle}`}
-                        </Badge>
-                        <Badge color="gray">{a.workload} workload</Badge>
-                    </Group>
-                )}
+                    {a && <Badge color="brand">{a.topicArea}</Badge>}
+                    {a && <Badge color="gray">{a.workload}</Badge>}
+                </Group>
             </Box>
             <Group gap={12} wrap="nowrap">
-                <Text fz="xs" c={elective.full ? "red.8" : "dimmed"} style={{ whiteSpace: "nowrap" }}>
-                    {elective.full ? "Full" : `${elective.seatsLeft} seat${elective.seatsLeft === 1 ? "" : "s"} left`}
-                </Text>
+                {/* Scarce seats stand out; plenty of seats stay quiet. */}
+                {held ? (
+                    <Badge color="green">Your seat</Badge>
+                ) : elective.full ? (
+                    <Badge color="red">Full</Badge>
+                ) : (
+                    <Text
+                        fz="xs"
+                        fw={elective.seatsLeft <= FEW_SEATS ? 600 : undefined}
+                        c={elective.seatsLeft <= FEW_SEATS ? "orange.8" : "dimmed"}
+                        style={{ whiteSpace: "nowrap" }}
+                    >
+                        {elective.seatsLeft} seat{elective.seatsLeft === 1 ? "" : "s"} left
+                    </Text>
+                )}
                 {action}
             </Group>
         </Group>
@@ -95,10 +139,19 @@ function ElectiveRow({
 }
 
 /** The submitted choices and what happened to each (Req 136, statuses of Req 137). */
-function SelectionResult({ selection }: { selection: ElectiveSelection }) {
+function SelectionResult({
+    selection,
+    actions,
+}: {
+    selection: ElectiveSelection;
+    /** Change and Withdraw, while the window is open (Req 137). */
+    actions?: React.ReactNode;
+}) {
     const advising = selection.studentType === "Advising";
     const confirmed = selection.choices.filter((c) => c.status === "confirmed").length;
     const credit = selection.creditCheck;
+    // "Changed" once anything happened after the first submission.
+    const changed = new Date(selection.updatedAt).getTime() - new Date(selection.submittedAt).getTime() > 1000;
     return (
         <Paper p={24}>
             <Stack gap={16}>
@@ -108,31 +161,40 @@ function SelectionResult({ selection }: { selection: ElectiveSelection }) {
                             Your elective choices
                         </Text>
                         <Text fz="xs" c="dimmed">
-                            Submitted {formatDateTime(selection.submittedAt)}
+                            {changed
+                                ? `Last changed ${formatDateTime(selection.updatedAt)}`
+                                : `Submitted ${formatDateTime(selection.submittedAt)}`}
                         </Text>
                     </Box>
-                    <StatusBadge
-                        status={selection.status}
-                        label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
-                        size="lg"
-                    />
+                    <Group gap={10}>
+                        <StatusBadge
+                            status={selection.status}
+                            label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
+                            size="lg"
+                        />
+                        {actions}
+                    </Group>
                 </Group>
 
-                {advising && selection.status === "Submitted" && (
-                    <Alert color="brand" icon={<IconInfoCircle size={18} />}>
-                        Your advisor reviews your choices. A seat is taken only once a choice is approved.
+                {selection.responseNote && (
+                    <Alert color="brand" title="Your advisor's note">
+                        {selection.responseNote}
                     </Alert>
+                )}
+                {advising && selection.status === "Submitted" && (
+                    <Text fz="xs" c="dimmed">
+                        A seat is taken once your advisor approves a choice.
+                    </Text>
                 )}
                 {!advising && confirmed < selection.electiveCount && (
                     <Alert color="orange" icon={<IconInfoCircle size={18} />}>
-                        {confirmed} of your {selection.electiveCount} electives are confirmed; the others had no
-                        seat left. You can change your choices while selection is open.
+                        {confirmed} of {selection.electiveCount} confirmed; the rest had no seat left.
                     </Alert>
                 )}
                 {credit?.needsExtraHours && (
                     <Alert color="orange" icon={<IconInfoCircle size={18} />}>
-                        These electives bring you to {credit.draftHours + credit.electiveHours} credit hours, above
-                        your {credit.allowance}-hour allowance, so they also need an extra-hours approval.
+                        {credit.draftHours + credit.electiveHours} h is above your {credit.allowance} h allowance:
+                        extra-hours approval needed.
                     </Alert>
                 )}
 
@@ -151,7 +213,7 @@ function SelectionResult({ selection }: { selection: ElectiveSelection }) {
                                             {choice.courseCode} · {choice.courseName}
                                         </Text>
                                         <Text fz="xs" c="dimmed">
-                                            {choice.creditHours} credit hours
+                                            {choice.creditHours} h
                                         </Text>
                                     </Box>
                                 </Group>
@@ -178,6 +240,12 @@ export function ElectivesPage() {
     const [confirming, setConfirming] = useState(false);
     const [submitting, setSubmitting] = useState(false);
     const [submitError, setSubmitError] = useState<string | null>(null);
+    // Drag to reorder the ranking (the arrows do the same with the keyboard).
+    const [dragFrom, setDragFrom] = useState<number | null>(null);
+    const [dragOver, setDragOver] = useState<number | null>(null);
+    // Req 137: changing submitted choices reuses the ranking editor.
+    const [editing, setEditing] = useState(false);
+    const [withdrawing, setWithdrawing] = useState(false);
 
     // State is set only once the request answers, never synchronously in the effect.
     const fetchElectives = useCallback(
@@ -232,31 +300,79 @@ export function ElectivesPage() {
         );
     }
 
-    const byId = new Map(data.electives.map((elective) => [elective.offeringId, elective]));
+    const selection = data.selection;
+    const active = selection && selection.status !== "Withdrawn" ? selection : null;
+    const windowOpen = data.window.state === "open";
+    // Seats this student holds, and choices the Advisor approved (which cannot change).
+    const heldIds = new Set(
+        active?.choices.filter((c) => c.status === "confirmed" || c.status === "approved").map((c) => c.offeringId) ?? [],
+    );
+    const lockedIds = new Set(active?.choices.filter((c) => c.status === "approved").map((c) => c.offeringId) ?? []);
+    // An elective full only because of this student's own seat is not full for them.
+    const electives = data.electives.map((e) => (heldIds.has(e.offeringId) ? { ...e, full: false } : e));
+    const byId = new Map(electives.map((elective) => [elective.offeringId, elective]));
     const ranked = ranking.map((id) => byId.get(id)).filter((e): e is EligibleElective => !!e);
     const maxChoices = data.electiveCount + data.maxAlternatives;
     const canAddMore = ranked.length < maxChoices;
     const ready = ranked.length >= data.electiveCount;
     const advising = data.studentType === "Advising";
+    const releasing = active?.choices.filter((c) => c.status === "confirmed" || c.status === "approved") ?? [];
 
-    function move(index: number, delta: number) {
+    function startChange() {
+        if (!active) return;
+        setRanking(
+            [...active.choices]
+                .filter((c) => c.status !== "full" && c.status !== "withdrawn")
+                .sort((a, b) => a.rank - b.rank)
+                .map((c) => c.offeringId),
+        );
+        setEditing(true);
+    }
+
+    async function withdraw() {
+        setSubmitting(true);
+        setSubmitError(null);
+        try {
+            const withdrawn = await withdrawElectiveChoices();
+            setWithdrawing(false);
+            setRanking([]);
+            setData((current) => (current ? { ...current, selection: withdrawn, status: withdrawn.status } : current));
+            showSuccess("Choices withdrawn", releasing.length ? "Your seats were given back." : undefined);
+            void load();
+        } catch (err) {
+            setSubmitError(errorMessage(err, "Your choices could not be withdrawn."));
+        } finally {
+            setSubmitting(false);
+        }
+    }
+
+    function moveTo(from: number, to: number) {
+        if (from === to) return;
         setRanking((current) => {
             const next = [...current];
-            const [item] = next.splice(index, 1);
-            next.splice(index + delta, 0, item!);
+            const [item] = next.splice(from, 1);
+            next.splice(to, 0, item!);
             return next;
         });
     }
+    const move = (index: number, delta: number) => moveTo(index, index + delta);
+
+    // Required slots always show; once they are filled, one optional backup slot.
+    const slotCount = Math.min(
+        maxChoices,
+        Math.max(data.electiveCount, ranked.length + (ranked.length >= data.electiveCount ? 1 : 0)),
+    );
 
     async function submit() {
         setSubmitting(true);
         setSubmitError(null);
         try {
-            const selection = await submitElectiveChoices(ranking);
+            const saved = editing ? await changeElectiveChoices(ranking) : await submitElectiveChoices(ranking);
             setConfirming(false);
-            setData((current) => (current ? { ...current, selection } : current));
+            setEditing(false);
+            setData((current) => (current ? { ...current, selection: saved, status: saved.status } : current));
             showSuccess(
-                advising ? "Choices sent to your advisor" : "Electives confirmed",
+                editing ? "Choices updated" : advising ? "Choices sent to your advisor" : "Electives confirmed",
                 advising ? "Your advisor will review them." : undefined,
             );
             // Seats changed; load the current numbers in the background.
@@ -269,8 +385,25 @@ export function ElectivesPage() {
     }
 
     let body: React.ReactNode;
-    if (data.selection) {
-        body = <SelectionResult selection={data.selection} />;
+    if (active && !editing) {
+        body = (
+            <SelectionResult
+                selection={active}
+                actions={
+                    windowOpen ? (
+                        <>
+                            <Button variant="light" onClick={startChange}>
+                                Change choices
+                            </Button>
+                            <Button variant="subtle" color="red"
+                                onClick={() => { setSubmitError(null); setWithdrawing(true); }}>
+                                Withdraw
+                            </Button>
+                        </>
+                    ) : undefined
+                }
+            />
+        );
     } else if (!data.seasonMatches) {
         body = (
             <EmptyState
@@ -308,18 +441,16 @@ export function ElectivesPage() {
         body = (
             <SimpleGrid cols={{ base: 1, lg: 2 }} spacing={16}>
                 <Paper p={24}>
-                    <Text fz="lg" fw={600}>
+                    <Text fz="lg" fw={600} mb={8}>
                         Electives you can take
                     </Text>
-                    <Text fz="xs" c="dimmed" mb={8}>
-                        Add them in order of preference. Full electives cannot be chosen.
-                    </Text>
-                    {data.electives.map((elective) => {
+                    {electives.map((elective) => {
                         const chosen = ranking.includes(elective.offeringId);
                         return (
                             <ElectiveRow
                                 key={elective.offeringId}
                                 elective={elective}
+                                held={heldIds.has(elective.offeringId)}
                                 action={
                                     <Button
                                         size="compact-md"
@@ -339,30 +470,69 @@ export function ElectivesPage() {
 
                 <Paper p={24}>
                     <Stack gap={12}>
-                        <Box>
-                            <Text fz="lg" fw={600}>
-                                Your ranking
-                            </Text>
-                            <Text fz="xs" c="dimmed">
-                                Choose {data.electiveCount} electives, then up to {data.maxAlternatives} alternatives
-                                in case one fills up. Selection closes{" "}
-                                {data.window.closesAt ? formatDate(data.window.closesAt) : "soon"}.
-                            </Text>
-                        </Box>
-
-                        {ranked.length === 0 ? (
-                            <Text fz="sm" c="dimmed" py={12}>
-                                Nothing added yet.
-                            </Text>
-                        ) : (
-                            <Stack gap={0}>
-                                {ranked.map((elective, index) => (
-                                    <Group key={elective.offeringId} justify="space-between" wrap="nowrap" gap={8} py={8}
-                                        style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
-                                        <Group gap={12} wrap="nowrap" style={{ minWidth: 0 }}>
-                                            <Text fz="xs" c={index < data.electiveCount ? "brand.7" : "dimmed"} fw={600}
-                                                w={88} style={{ flexShrink: 0 }}>
-                                                {slotLabel(index, data.electiveCount)}
+                        <Stack gap={8}>
+                            {Array.from({ length: slotCount }, (_, index) => {
+                                const elective = ranked[index];
+                                const required = index < data.electiveCount;
+                                const label = required ? slotLabel(index, data.electiveCount) : "Backup";
+                                if (!elective) {
+                                    // An empty slot says what goes there.
+                                    return (
+                                        <Group key={`empty-${index}`} gap={12} wrap="nowrap" px={12} py={10}
+                                            style={{
+                                                border: "1px dashed var(--mantine-color-gray-4)",
+                                                borderRadius: "var(--mantine-radius-md)",
+                                            }}>
+                                            <Text fz="xs" fw={600} c={required ? "brand.7" : "dimmed"} w={76}
+                                                style={{ flexShrink: 0 }}>
+                                                {label}
+                                            </Text>
+                                            <Text fz="sm" c="dimmed">
+                                                {required ? "Empty" : "Optional"}
+                                            </Text>
+                                        </Group>
+                                    );
+                                }
+                                return (
+                                    <Group key={elective.offeringId} justify="space-between" wrap="nowrap" gap={8}
+                                        px={8} py={6}
+                                        draggable
+                                        onDragStart={(event) => {
+                                            event.dataTransfer.effectAllowed = "move";
+                                            setDragFrom(index);
+                                        }}
+                                        onDragOver={(event) => {
+                                            if (dragFrom === null) return;
+                                            event.preventDefault();
+                                            setDragOver(index);
+                                        }}
+                                        onDrop={(event) => {
+                                            event.preventDefault();
+                                            if (dragFrom !== null) moveTo(dragFrom, index);
+                                            setDragFrom(null);
+                                            setDragOver(null);
+                                        }}
+                                        onDragEnd={() => {
+                                            setDragFrom(null);
+                                            setDragOver(null);
+                                        }}
+                                        style={{
+                                            border: "1px solid var(--mantine-color-gray-3)",
+                                            borderRadius: "var(--mantine-radius-md)",
+                                            background: "var(--mantine-color-body)",
+                                            cursor: "grab",
+                                            opacity: dragFrom === index ? 0.4 : 1,
+                                            boxShadow:
+                                                dragOver === index && dragFrom !== index
+                                                    ? "0 0 0 2px var(--mantine-color-brand-4)"
+                                                    : undefined,
+                                        }}>
+                                        <Group gap={8} wrap="nowrap" style={{ minWidth: 0 }}>
+                                            <IconGripVertical size={16} color="var(--mantine-color-gray-5)"
+                                                style={{ flexShrink: 0 }} aria-hidden />
+                                            <Text fz="xs" c={required ? "brand.7" : "dimmed"} fw={600}
+                                                w={76} style={{ flexShrink: 0 }}>
+                                                {required ? label : slotLabel(index, data.electiveCount)}
                                             </Text>
                                             <Text fz="sm" truncate>
                                                 {elective.courseCode} · {elective.courseName}
@@ -381,8 +551,9 @@ export function ElectivesPage() {
                                                     <IconArrowDown size={16} />
                                                 </ActionIcon>
                                             </Tooltip>
-                                            <Tooltip label="Remove">
+                                            <Tooltip label={lockedIds.has(elective.offeringId) ? "Approved by your advisor" : "Remove"}>
                                                 <ActionIcon variant="subtle" color="red"
+                                                    disabled={lockedIds.has(elective.offeringId)}
                                                     onClick={() => setRanking((current) => current.filter((id) => id !== elective.offeringId))}
                                                     aria-label={`Remove ${elective.courseCode}`}>
                                                     <IconX size={16} />
@@ -390,20 +561,18 @@ export function ElectivesPage() {
                                             </Tooltip>
                                         </Group>
                                     </Group>
-                                ))}
-                            </Stack>
-                        )}
+                                );
+                            })}
+                        </Stack>
 
-                        <Group justify="space-between" wrap="wrap" gap={12} pt={8}>
-                            <Text fz="xs" c="dimmed">
-                                {ready
-                                    ? advising
-                                        ? "Your advisor will review your choices."
-                                        : "Seats are taken in this order while they last."
-                                    : `Add ${data.electiveCount - ranked.length} more to submit.`}
-                            </Text>
+                        <Group justify="flex-end" gap={10} pt={4}>
+                            {editing && (
+                                <Button variant="default" onClick={() => setEditing(false)}>
+                                    Cancel
+                                </Button>
+                            )}
                             <Button disabled={!ready} onClick={() => { setSubmitError(null); setConfirming(true); }}>
-                                Submit choices
+                                {editing ? "Save changes" : "Submit choices"}
                             </Button>
                         </Group>
                     </Stack>
@@ -415,13 +584,21 @@ export function ElectivesPage() {
     return (
         <Stack gap={20}>
             {header}
+            {selection?.status === "Withdrawn" && windowOpen && (
+                <Text fz="sm" c="dimmed">
+                    You withdrew your choices on {formatDateTime(selection.updatedAt)}. You can choose again.
+                </Text>
+            )}
             {body}
-            <Modal opened={confirming} onClose={() => setConfirming(false)} title="Submit your elective choices?" size="md">
+            <Modal opened={confirming} onClose={() => setConfirming(false)}
+                title={editing ? "Save your changes?" : "Submit your elective choices?"} size="md">
                 <Stack gap={16}>
                     <Text fz="sm">
                         {advising
-                            ? "Your ranked choices go to your advisor for approval. A seat is taken only once a choice is approved."
-                            : `Your first ${data.electiveCount} choices with seats left are confirmed straight away, in this order.`}
+                            ? "Your advisor reviews your choices. A seat is taken once a choice is approved."
+                            : editing
+                              ? "Electives you keep keep their seat; electives you remove give theirs back."
+                              : `Your first ${data.electiveCount} choices with seats left are confirmed straight away.`}
                     </Text>
                     {submitError && <Alert color="red">{submitError}</Alert>}
                     <Group justify="flex-end" gap={10}>
@@ -429,7 +606,27 @@ export function ElectivesPage() {
                             Keep editing
                         </Button>
                         <Button loading={submitting} onClick={() => void submit()}>
-                            Submit choices
+                            {editing ? "Save changes" : "Submit choices"}
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
+
+            {/* Req 137: withdrawing gives back every seat held. */}
+            <Modal opened={withdrawing} onClose={() => setWithdrawing(false)} title="Withdraw your choices?" size="md">
+                <Stack gap={16}>
+                    <Text fz="sm">
+                        {releasing.length
+                            ? `Your seat${releasing.length === 1 ? "" : "s"} in ${releasing.map((c) => c.courseCode).join(" and ")} will be given back. You can choose again until ${data.window.closesAt ? formatDate(data.window.closesAt) : "selection closes"}.`
+                            : `You can choose again until ${data.window.closesAt ? formatDate(data.window.closesAt) : "selection closes"}.`}
+                    </Text>
+                    {submitError && <Alert color="red">{submitError}</Alert>}
+                    <Group justify="flex-end" gap={10}>
+                        <Button variant="default" onClick={() => setWithdrawing(false)}>
+                            Keep my choices
+                        </Button>
+                        <Button color="red" loading={submitting} onClick={() => void withdraw()}>
+                            Withdraw
                         </Button>
                     </Group>
                 </Stack>

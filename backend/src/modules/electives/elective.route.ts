@@ -4,9 +4,11 @@ import { ElectiveSelection } from "./ElectiveSelection.js";
 import { ElectiveRefusal, loadElectiveContext } from "./electiveEligibility.js";
 import {
     MAX_ALTERNATIVES,
+    changeElectiveChoices,
     presentSelection,
     readChoiceIds,
     submitElectiveChoices,
+    withdrawElectiveChoices,
 } from "./electiveSelection.service.js";
 
 export const electiveRouter = Router();
@@ -49,6 +51,8 @@ electiveRouter.get("/", requireAuth, async (req, res, next) => {
             seasonMatches: context.seasonMatches,
             studentType: user.role === "Advising Student" ? "Advising" : "Normal",
             electives: context.electives,
+            // Req 137. "Survey Completed" joins this once the survey (Req 130) exists.
+            status: selection?.status ?? "Not Started",
             selection: selection ? presentSelection(selection) : null,
         });
     } catch (error) {
@@ -68,6 +72,39 @@ electiveRouter.post("/selection", requireAuth, async (req, res, next) => {
         const choiceIds = readChoiceIds(req.body);
         const selection = await submitElectiveChoices(req.user!, choiceIds);
         res.status(201).json(presentSelection(selection));
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
+        next(error);
+    }
+});
+
+/**
+ * PUT /api/electives/selection  { choices: [offeringId, ...] }
+ *
+ * Req 137: changes the ranked choices while the window is open. Seats the
+ * student keeps are kept, seats they no longer need are given back.
+ */
+electiveRouter.put("/selection", requireAuth, async (req, res, next) => {
+    try {
+        const choiceIds = readChoiceIds(req.body);
+        const selection = await changeElectiveChoices(req.user!, choiceIds);
+        res.json(presentSelection(selection));
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
+        next(error);
+    }
+});
+
+/**
+ * POST /api/electives/selection/withdraw
+ *
+ * Req 137: withdraws all the choices while the window is open, giving back
+ * every seat held. The student may submit again afterwards.
+ */
+electiveRouter.post("/selection/withdraw", requireAuth, async (req, res, next) => {
+    try {
+        const selection = await withdrawElectiveChoices(req.user!);
+        res.json(presentSelection(selection));
     } catch (error) {
         if (respondRefusal(error, res)) return;
         next(error);
