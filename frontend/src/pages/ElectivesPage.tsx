@@ -1,6 +1,5 @@
 import { useNavigate } from "react-router";
 import {
-    Alert,
     Badge,
     Box,
     Button,
@@ -9,6 +8,7 @@ import {
     Stack,
     Switch,
     Text,
+    Tooltip,
     UnstyledButton,
 } from "@mantine/core";
 import { IconClipboardList, IconSparkles } from "@tabler/icons-react";
@@ -83,6 +83,12 @@ function ElectiveCard({ elective, onOpen }: { elective: Elective; onOpen: () => 
                                 Recommended
                             </Badge>
                         )}
+                        {/* Seat numbers stay off the card; only a full course says so. */}
+                        {elective.isFull && (
+                            <Badge color="red" variant="light">
+                                Full
+                            </Badge>
+                        )}
                     </Group>
                     <Text fz="sm" c="dimmed">
                         {elective.courseCode} · {elective.creditHours} credit hours
@@ -92,12 +98,6 @@ function ElectiveCard({ elective, onOpen }: { elective: Elective; onOpen: () => 
             </Stack>
             <div className="elective-card-side">
                 <MatchScore score={elective.score} />
-                {/* Seat numbers stay off the card; only a full course says so. */}
-                {elective.isFull && (
-                    <Badge color="red" variant="light">
-                        Full
-                    </Badge>
-                )}
             </div>
         </UnstyledButton>
     );
@@ -111,7 +111,7 @@ export function ElectivesPage() {
     const list = useLoad(() => listElectives(applied), appliedKey);
     const windowInfo = useLoad(() => getElectiveWindow());
 
-    const header = <AppHeader title="Electives" />;
+    const header = <AppHeader title="Electives" titleSize={27} />;
     if (list.error && !list.data) {
         return (
             <Stack gap={16}>
@@ -138,29 +138,6 @@ export function ElectivesPage() {
             {header}
             <Text c="dimmed">{windowSummary(list.data.window)}</Text>
 
-            {!surveyUsed && canTakeSurvey && (
-                <Alert
-                    color="brand"
-                    variant="light"
-                    icon={<IconClipboardList size={18} />}
-                    title={
-                        survey === "draft"
-                            ? "Finish your survey for better suggestions"
-                            : "Take the survey for better suggestions"
-                    }
-                >
-                    <Stack gap={10} align="flex-start">
-                        <Text fz="sm">
-                            These suggestions use your academic record so far. Tell us how you like
-                            to learn and what interests you, and they will fit you better.
-                        </Text>
-                        <Button size="xs" onClick={() => navigate("/electives/survey")}>
-                            {survey === "draft" ? "Continue the survey" : "Take the survey"}
-                        </Button>
-                    </Stack>
-                </Alert>
-            )}
-
             <FilterBar
                 search={filters.search}
                 onSearch={(search) => setFilters({ search })}
@@ -170,14 +147,36 @@ export function ElectivesPage() {
                 onClear={clear}
                 summary={`${electives.length} of ${total} electives`}
                 actions={
-                    surveyUsed && canTakeSurvey ? (
-                        <Button
-                            variant="default"
-                            leftSection={<IconClipboardList size={16} />}
-                            onClick={() => navigate("/electives/survey")}
-                        >
-                            My survey answers
-                        </Button>
+                    canTakeSurvey ? (
+                        surveyUsed ? (
+                            <Button
+                                variant="default"
+                                leftSection={<IconClipboardList size={16} />}
+                                onClick={() => navigate("/electives/survey")}
+                            >
+                                My survey answers
+                            </Button>
+                        ) : (
+                            // Beside the search: the survey, with why it is worth taking under it.
+                            <Stack gap={4} align="center">
+                                <Tooltip
+                                    label="A 2-minute survey about how you like to learn and what interests you. Your answers make these suggestions fit you better."
+                                    multiline
+                                    w={260}
+                                    withArrow
+                                >
+                                    <Button
+                                        leftSection={<IconClipboardList size={16} />}
+                                        onClick={() => navigate("/electives/survey")}
+                                    >
+                                        {survey === "draft" ? "Continue survey" : "Take the survey"}
+                                    </Button>
+                                </Tooltip>
+                                <Text fz="xs" c="dimmed" lh={1.2}>
+                                    For personalized suggestions
+                                </Text>
+                            </Stack>
+                        )
                     ) : undefined
                 }
             >

@@ -7,12 +7,22 @@ import {
     Button,
     Checkbox,
     Group,
+    Paper,
     Radio,
+    SimpleGrid,
     Stack,
     Text,
+    ThemeIcon,
 } from "@mantine/core";
 import { ElectiveSection } from "../components/electives/ElectiveSection.tsx";
-import { IconArrowDown, IconArrowUp, IconLock } from "@tabler/icons-react";
+import {
+    IconArrowDown,
+    IconArrowUp,
+    IconCalendarEvent,
+    IconListCheck,
+    IconLock,
+    IconSparkles,
+} from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { ErrorState, LoadingState } from "../components/ui/PageStates.tsx";
 import { UnsavedChangesGuard } from "../components/ui/UnsavedChangesGuard.tsx";
@@ -151,6 +161,52 @@ function QuestionInput({
     );
 }
 
+/** What the survey is, in three short facts the student can take in at a glance. */
+function SurveyIntro({ survey }: { survey: StudentSurvey }) {
+    const required = survey.questions.filter((question) => question.required).length;
+    const optional = survey.questions.length - required;
+    const facts = [
+        {
+            icon: IconListCheck,
+            title: `${survey.questions.length} short questions`,
+            text: optional > 0 ? `${required} required, ${optional} optional` : "All required",
+        },
+        {
+            icon: IconSparkles,
+            title: "Shapes your suggestions",
+            text: "It never chooses a course for you",
+        },
+        {
+            icon: IconCalendarEvent,
+            title: "You can change it later",
+            text: survey.window.closesAt
+                ? `Until ${formatDate(survey.window.closesAt)}`
+                : "While elective selection is open",
+        },
+    ];
+    return (
+        <Paper p={20}>
+            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing={16}>
+                {facts.map(({ icon: Icon, title, text }) => (
+                    <Group key={title} gap={12} wrap="nowrap" align="flex-start">
+                        <ThemeIcon size={36} radius="md" variant="light" color="brand" aria-hidden>
+                            <Icon size={20} />
+                        </ThemeIcon>
+                        <div>
+                            <Text fw={600} fz="sm">
+                                {title}
+                            </Text>
+                            <Text fz="sm" c="dimmed">
+                                {text}
+                            </Text>
+                        </div>
+                    </Group>
+                ))}
+            </SimpleGrid>
+        </Paper>
+    );
+}
+
 function SurveyForm({
     survey,
     onSaved,
@@ -235,12 +291,7 @@ function SurveyForm({
                     Elective selection is not open, so these answers can no longer change.
                 </Alert>
             ) : (
-                <Text c="dimmed">
-                    Your answers help suggest electives that suit you. They are not binding and
-                    never choose a course for you.{" "}
-                    {survey.window.closesAt &&
-                        `You can change them until ${formatDate(survey.window.closesAt)}.`}
-                </Text>
+                <SurveyIntro survey={survey} />
             )}
 
             {survey.questions.map((question, index) => (
@@ -329,7 +380,7 @@ export function ElectiveSurveyPage() {
     const [latest, setLatest] = useState<StudentSurvey | null>(null);
     const survey = latest ?? result.data;
 
-    const header = <AppHeader title="Elective survey" />;
+    const header = <AppHeader title="Elective survey" titleSize={27} />;
     if (result.error) {
         return (
             <Stack gap={16}>

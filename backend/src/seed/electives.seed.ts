@@ -2,6 +2,7 @@ import mongoose from "mongoose";
 import { Course, type IElectiveProfile } from "../modules/courses/Course.js";
 import {
     CourseOffering,
+    getAllOfferingSessions,
     type Day,
     type IOfferingGroup,
 } from "../modules/offerings/CourseOffering.js";
@@ -47,6 +48,8 @@ interface ElectiveSeed {
     targetEnrollment: number;
     /** Only for an offering this seed creates: students already in it, of 50. */
     enrolled: number;
+    /** Shows a full elective: every seat of its offering in the active term is taken. */
+    full?: boolean;
     lecture: [Day, string, string];
 }
 
@@ -139,9 +142,9 @@ const ELECTIVES: ElectiveSeed[] = [
             "medium",
             ["DMET 502", "DMET 702"],
         ),
-        flaggedPriority: true,
-        targetEnrollment: 40,
-        enrolled: 9,
+        targetEnrollment: 50,
+        enrolled: 50,
+        full: true,
         lecture: ["Thursday", "10:00", "11:30"],
     },
     {
@@ -456,8 +459,55 @@ const QUESTIONS: QuestionSeed[] = [
         ],
     },
     {
-        key: "priorities",
+        key: "skills",
         order: 8,
+        text: "Which skills do you most want to build? Choose up to two.",
+        type: "multiple",
+        required: false,
+        maxChoices: 2,
+        reasonLabel: "Builds a skill you want",
+        options: [
+            option("analysis", "Mathematical and analytical thinking", [
+                "teaching:theory-based",
+                "topic:AI",
+            ]),
+            option("building", "Building complete software systems", [
+                "teaching:project-based",
+                "topic:Software Engineering",
+            ]),
+            option("design", "Design and user experience", [
+                "topic:Media",
+                "topic:Graphics & Games",
+            ]),
+            option("security", "Protecting systems and data", ["topic:Security"]),
+            option("data", "Working with and analysing data", ["topic:Data"]),
+        ],
+    },
+    {
+        key: "class-format",
+        order: 9,
+        text: "Which class format suits you best?",
+        type: "single",
+        required: false,
+        reasonLabel: "Suits the class format you prefer",
+        options: [
+            option("practice", "Short lectures with lots of hands-on practice", [
+                "teaching:lab-based",
+                "teaching:project-based",
+            ]),
+            option("lectures", "In-depth lectures that explain the theory", [
+                "teaching:theory-based",
+            ]),
+            option("discussion", "Reading and discussing papers", ["teaching:research-based"]),
+            option("project", "One big project that runs all term", [
+                "teaching:project-based",
+                "assessment:projects",
+            ]),
+        ],
+    },
+    {
+        key: "priorities",
+        order: 10,
         text: "Rank these by how much they matter to you when choosing an elective.",
         type: "ranking",
         required: false,
@@ -575,6 +625,13 @@ export async function seedElectives(options: { studentPassword: string }): Promi
             });
         }
         if (!offering) continue;
+        if (seed.full) {
+            // Fill every seat, also of an offering another seed created.
+            for (const session of getAllOfferingSessions(offering)) {
+                session.assignedCount = session.maxCapacity;
+            }
+            await offering.save();
+        }
         await ElectivePriority.updateOne(
             { offering: offering._id },
             {
