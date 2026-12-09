@@ -1,8 +1,9 @@
 import { Router } from "express";
+import mongoose from "mongoose";
 import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
-import { validate } from "../../middleware/validate.js";
+import { pathParam, validate } from "../../middleware/validate.js";
 import { AcademicTerm } from "../terms/AcademicTerm.js";
 import AnalyticsQuery from "./AnalyticsQuery.js";
 import { METRICS, type Metric } from "./metrics.js";
@@ -88,7 +89,8 @@ analyticsRouter.post(
                     ? await metric.parseAndRun(choice.values, user)
                     : null;
 
-            await AnalyticsQuery.create({
+            // The saved row's id goes back to the page, so the answer can be reported later.
+            const logged = await AnalyticsQuery.create({
                 askedBy: user._id,
                 // requireRole above lets only these 3 roles reach this line
                 askedByRole: user.role as "Administrator" | "Coordinator" | "Advisor",
@@ -104,15 +106,59 @@ analyticsRouter.post(
                 res.json({
                     title: "Please check your question",
                     summary: `${problems.join(" ")} Please correct it and ask again.`,
+                    queryId: logged.id,
                 });
                 return;
             }
             if (!answer || !metric || !choice) {
-                res.json(cantAnswer(allowed));
+                res.json({ ...cantAnswer(allowed), queryId: logged.id });
                 return;
             }
             // metric + values go back so the page can send them as "previous" next time.
-            res.json({ ...answer, metric: metric.name, values: choice.values });
+            res.json({ ...answer, metric: metric.name, values: choice.values, queryId: logged.id });
+        } catch (error) {
+            next(error);
+        }
+    },
+);
+
+const reportBody = z
+    .object({
+        reason: z.enum(["irrelevant", "no-metric", "other"]),
+        comment: z.string().trim().max(500).optional(),
+    })
+    .refine((body) => body.reason !== "other" || Boolean(body.comment), {
+        message: "Write the reason",
+        path: ["comment"],
+    });
+
+// Report an answer as not helpful; only the person who asked can report it.
+analyticsRouter.post(
+    "/queries/:id/report",
+    requireAuth,
+    requireRole("Administrator", "Coordinator", "Advisor"),
+    validate({ body: reportBody }),
+    async (req, res, next) => {
+        try {
+            const id = pathParam(req.params, "id");
+            if (!mongoose.isValidObjectId(id)) {
+                res.status(400).json({ error: "Invalid question id" });
+                return;
+            }
+            const { reason, comment } = req.body as z.infer<typeof reportBody>;
+            const updated = await AnalyticsQuery.findOneAndUpdate(
+                { _id: id, askedBy: req.user!._id },
+                {
+                    reportedIncorrectAt: new Date(),
+                    feedbackReason: reason,
+                    feedbackComment: reason === "other" ? comment : null,
+                },
+            );
+            if (!updated) {
+                res.status(404).json({ error: "Question not found" });
+                return;
+            }
+            res.json({ reported: true });
         } catch (error) {
             next(error);
         }

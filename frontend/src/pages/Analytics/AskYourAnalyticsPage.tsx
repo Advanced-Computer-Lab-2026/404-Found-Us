@@ -1,10 +1,12 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Anchor, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
+// import { Alert, Anchor, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
+import { Alert, Anchor, Badge, Box, Button, Group, Paper, Radio, Stack, Table, Text, Textarea, TextInput, ThemeIcon } from "@mantine/core";
 import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
-import { askAnalyticsQuestion } from "../../api/analytics.ts";
+// import { askAnalyticsQuestion } from "../../api/analytics.ts";
+import { askAnalyticsQuestion, reportAnalyticsAnswer, type ReportReason } from "../../api/analytics.ts";
 import { ApiError } from "../../api/client.ts";
 
 type AnalyticsAnswer = {
@@ -18,6 +20,7 @@ type AnalyticsAnswer = {
     topics?: string[];
     metric?: string;
     values?: Record<string, unknown>;
+    queryId?: string;
 };
 
 type Turn = { question: string; answer: AnalyticsAnswer };
@@ -194,6 +197,7 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
                                             )}
                                         />
                                     )}
+                                    {answer.queryId && <AnswerFeedback queryId={answer.queryId} />}
                                 </Stack>
                             </Paper>
                         </Stack>
@@ -254,6 +258,105 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
             </Box>
         </Stack>
     </Stack>
+    );
+}
+
+const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+    { value: "irrelevant", label: "The answer was irrelevant to the question" },
+    { value: "no-metric", label: "No metric was found for my question" },
+    { value: "other", label: "Other" },
+];
+
+// "Was this helpful?" under an answer; "No" opens a short report for the admin's question log.
+function AnswerFeedback({ queryId }: { queryId: string }) {
+    const [step, setStep] = useState<"ask" | "form" | "thanked" | "reported">("ask");
+    const [reason, setReason] = useState<ReportReason | "">("");
+    const [comment, setComment] = useState("");
+    const [sending, setSending] = useState(false);
+    const [error, setError] = useState("");
+
+    const needsComment = reason === "other";
+    const canSend = reason !== "" && (!needsComment || comment.trim() !== "");
+
+    async function send(event: FormEvent<HTMLFormElement>) {
+        event.preventDefault();
+        if (!canSend || sending) return;
+        setSending(true);
+        setError("");
+        try {
+            await reportAnalyticsAnswer(queryId, reason, needsComment ? comment.trim() : undefined);
+            setStep("reported");
+        } catch (caught) {
+            setError(caught instanceof ApiError ? caught.message : "Couldn’t send the report. Try again.");
+        } finally {
+            setSending(false);
+        }
+    }
+
+    if (step === "thanked") return <Text size="xs" c="dimmed">Thanks for the feedback.</Text>;
+    if (step === "reported") return <Text size="xs" c="dimmed">Thanks, your report was sent.</Text>;
+
+    if (step === "ask") {
+        return (
+            <Group gap="xs">
+                <Text size="xs" c="dimmed">Was this helpful?</Text>
+                <Button size="compact-xs" variant="subtle" onClick={() => setStep("thanked")}>Yes</Button>
+                <Button size="compact-xs" variant="subtle" color="gray" onClick={() => setStep("form")}>No</Button>
+            </Group>
+        );
+    }
+
+    return (
+        <Box component="form" onSubmit={send} pt="xs" style={{ borderTop: "1px solid var(--mantine-color-default-border)" }}>
+            <Stack gap="xs">
+                <Radio.Group
+                    label="Why wasn’t it helpful?"
+                    size="xs"
+                    value={reason}
+                    onChange={(value) => setReason(value as ReportReason)}
+                >
+                    <Stack gap={6} mt={6}>
+                        {REPORT_REASONS.map((option) => (
+                            <Radio key={option.value} value={option.value} label={option.label} />
+                        ))}
+                    </Stack>
+                </Radio.Group>
+                {needsComment && (
+                    <Textarea
+                        aria-label="Write the reason"
+                        placeholder="Write the reason"
+                        size="xs"
+                        autosize
+                        minRows={2}
+                        maxLength={500}
+                        value={comment}
+                        onChange={(event) => setComment(event.currentTarget.value)}
+                        // error={comment.trim() === "" ? "Write the reason." : undefined}
+                    />
+                )}
+                {error && <Text size="xs" c="red">{error}</Text>}
+                <Group gap="xs">
+                    <Button type="submit" size="compact-sm" disabled={!canSend} loading={sending}>
+                        Send report
+                    </Button>
+                    <Button
+                        type="button"
+                        size="compact-sm"
+                        variant="subtle"
+                        color="gray"
+                        disabled={sending}
+                        onClick={() => {
+                            setStep("ask");
+                            setReason("");
+                            setComment("");
+                            setError("");
+                        }}
+                    >
+                        Cancel
+                    </Button>
+                </Group>
+            </Stack>
+        </Box>
     );
 }
 

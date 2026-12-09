@@ -46,6 +46,21 @@ const analyticsQuerySchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+
+    // Why the asker reported the answer as not helpful
+    feedbackReason: {
+      type: String,
+      enum: ["irrelevant", "no-metric", "other"],
+      default: null,
+    },
+
+    // The asker's own reason, only for "other"
+    feedbackComment: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+      default: null,
+    },
   },
   {
     timestamps: true,

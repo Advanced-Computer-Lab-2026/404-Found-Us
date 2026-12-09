@@ -29,7 +29,8 @@ interface GroqResponse {
     choices?: {
         message?: { tool_calls?: { function?: { name: string; arguments: string } }[] };
     }[];
-    error?: { code?: string };
+    // error?: { code?: string };
+    error?: { code?: string; message?: string };
 }
 
 export async function chooseMetric(
@@ -44,7 +45,10 @@ export async function chooseMetric(
     },
 ): Promise<Choice | null> {
     const key = process.env.GROQ_API_KEY;
-    const model = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
+    // const model = process.env.GROQ_MODEL ?? "openai/gpt-oss-120b";
+    // The main model, then the fallback; Groq gives each model its own daily allowance.
+    const models = [process.env.GROQ_MODEL ?? "openai/gpt-oss-120b", process.env.GROQ_FALLBACK_MODEL]
+        .filter((name): name is string => Boolean(name));
     if (!key) {
         throw new AiUnavailableError("The AI is not set up yet. Please contact the administrator.");
     }
@@ -63,13 +67,13 @@ export async function chooseMetric(
             ? `The active term is ${context.activeTerm}. "Last" or "previous" means the most recent matching term before it.`
             : "",
         context.previous
-            ? `The previous question was "${context.previous.question}", answered with ${context.previous.metric} and the values ${JSON.stringify(context.previous.values)}. If the new question is a follow-up, reuse those values and change only what it mentions.`
+            ? `The previous question was "${context.previous.question}", answered with ${context.previous.metric} and the values ${JSON.stringify(context.previous.values)}. If the new question is a follow-up, keep the same tool and values and change only what it mentions. A short follow-up like "what about X" usually changes one value (whose, major, semester or student type); switch tools only if it clearly asks about a different topic.`
             : "",
     ]
         .filter(Boolean)
         .join("\n");
 
-    const body = {
+    const bodyFor = (model: string) => ({
         model,
         max_tokens: 1024,
         parallel_tool_calls: false, // one metric per question for now
@@ -86,45 +90,50 @@ export async function chooseMetric(
                 parameters: metric.parameters,
             },
         })),
-    };
+    });
 
-    // Two attempts: Groq rejects a reply whose values break a metric's schema
-    // (e.g. a major outside the allowed list), and a second try usually works.
-    for (let attempt = 1; attempt <= 2; attempt++) {
-        let response: Response;
-        try {
-            response = await fetch(GROQ_URL, {
-                method: "POST",
-                headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-                body: JSON.stringify(body),
-                signal: AbortSignal.timeout(TIMEOUT_MS),
-            });
-        } catch (error) {
-            throw new AiUnavailableError(
-                error instanceof Error && error.name === "TimeoutError"
-                    ? "The AI took too long to answer. Please try again."
-                    : "The AI could not be reached. Please try again.",
-            );
-        }
+    models: for (const model of models) {
+        // Two attempts: Groq rejects a reply whose values break a metric's schema
+        // (e.g. a major outside the allowed list), and a second try usually works.
+        for (let attempt = 1; attempt <= 2; attempt++) {
+            let response: Response;
+            try {
+                response = await fetch(GROQ_URL, {
+                    method: "POST",
+                    headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
+                    body: JSON.stringify(bodyFor(model)),
+                    signal: AbortSignal.timeout(TIMEOUT_MS),
+                });
+            } catch (error) {
+                throw new AiUnavailableError(
+                    error instanceof Error && error.name === "TimeoutError"
+                        ? "The AI took too long to answer. Please try again."
+                        : "The AI could not be reached. Please try again.",
+                );
+            }
 
-        const data = (await response.json().catch(() => null)) as GroqResponse | null;
-        if (response.status === 429) {
-            throw new AiUnavailableError("Too many questions at once. Please try again in a minute.");
-        }
-        if (data?.error?.code === "tool_use_failed") {
-            if (attempt === 1) continue;
-            return null;
-        }
-        if (!response.ok) throw new Error(`Groq request failed with status ${response.status}`);
+            const data = (await response.json().catch(() => null)) as GroqResponse | null;
+            if (response.status === 429) {
+                // Daily limit used up: try the next model. Per-minute limit: ask to wait.
+                if (/per day/i.test(data?.error?.message ?? "")) continue models;
+                throw new AiUnavailableError("Too many questions at once. Please try again in a minute.");
+            }
+            if (data?.error?.code === "tool_use_failed") {
+                if (attempt === 1) continue;
+                return null;
+            }
+            if (!response.ok) throw new Error(`Groq request failed with status ${response.status}`);
 
-        // Groq's reply holds the call several layers deep; keep only its name and values.
-        const call = data?.choices?.[0]?.message?.tool_calls?.[0]?.function;
-        if (!call) return null; // no tool fits the question
-        try {
-            return { metric: call.name, values: JSON.parse(call.arguments) };
-        } catch {
-            return null;
+            // Groq's reply holds the call several layers deep; keep only its name and values.
+            const call = data?.choices?.[0]?.message?.tool_calls?.[0]?.function;
+            if (!call) return null; // no tool fits the question
+            try {
+                return { metric: call.name, values: JSON.parse(call.arguments) };
+            } catch {
+                return null;
+            }
         }
     }
-    return null;
+    // Every model has used up its daily allowance.
+    throw new AiUnavailableError("The AI has reached its daily limit. Please try again tomorrow.");
 }

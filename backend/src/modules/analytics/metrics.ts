@@ -149,19 +149,64 @@ const studentGroupParams = z.object({
 });
 const STUDENT_METRIC_ROLES = ["Administrator", "Coordinator", "Advisor"] as const;
 
+// The student group plus the student type, for metrics that count both normal and
+// advising students (the advising metrics count advising students only).
+const STUDENT_GROUP_WITH_TYPE = {
+    ...STUDENT_GROUP,
+    properties: {
+        ...STUDENT_GROUP.properties,
+        studentType: {
+            type: "string",
+            // enum: ["NORMAL", "ADVISING", "ALL"],
+            // description: "NORMAL for normal students, ADVISING for advising students, ALL for both.",
+            enum: ["ALL", "NORMAL", "ADVISING"],
+            description:
+                'ALL unless the question says "normal" or "advising". NORMAL only when it says normal; ADVISING only when it says advising.',
+        },
+    },
+    required: [...STUDENT_GROUP.required, "studentType"],
+};
+const studentGroupWithTypeParams = studentGroupParams.extend({
+    studentType: z.enum(["ALL", "NORMAL", "ADVISING"]),
+});
+const STUDENT_TYPES = {
+    NORMAL: { role: "Normal Student", word: "normal" },
+    ADVISING: { role: "Advising Student", word: "advising" },
+} as const;
+
 // Turns the AI's values into a StudentFilter. "mine" narrows only for advisors.
 // Students are stored with major "CS", which users also call "MET".
-function studentGroup(params: z.infer<typeof studentGroupParams>, user: AskingUser) {
-    const mine = user.role === "Advisor" && params.whose === "mine";
+// function studentGroup(params: z.infer<typeof studentGroupParams>, user: AskingUser) {
+function studentGroup(
+    params: z.infer<typeof studentGroupParams> & { studentType?: "NORMAL" | "ADVISING" | "ALL" },
+    user: AskingUser,
+) {
+    // const mine = user.role === "Advisor" && params.whose === "mine";
+    const advisor = user.role === "Advisor";
+    const mine = advisor && params.whose === "mine";
     const major =
         params.major === "ALL" ? undefined : params.major === "MET" ? "CS" : params.major;
+    // const type =
+    //     params.studentType && params.studentType !== "ALL"
+    //         ? STUDENT_TYPES[params.studentType]
+    //         : undefined;
+    // Advisors only ever see advising students in the app, so they only count those.
+    const type = advisor
+        ? STUDENT_TYPES.ADVISING
+        : params.studentType && params.studentType !== "ALL"
+          ? STUDENT_TYPES[params.studentType]
+          : undefined;
     const filter: StudentFilter = {
         ...(major ? { major } : {}),
         ...(params.semester > 0 ? { semester: params.semester } : {}),
         ...(mine ? { advisorId: user._id } : {}),
+        ...(type ? { type: type.role } : {}),
     };
-    // e.g. "MET students in semester 5" or "students"
+    // e.g. "advising MET students in semester 5" or "students"
     const label = [
+        // type ? type.word : "",
+        // an advisor's own students are all advising, so "your 4 students" is enough
+        type && !mine ? type.word : "",
         major ? majorLabel(major) : "",
         "students",
         params.semester > 0 ? `in semester ${params.semester}` : "",
@@ -182,10 +227,19 @@ function studentGroup(params: z.infer<typeof studentGroupParams>, user: AskingUs
                 ? `${amount} of your ${label}`
                 : `${amount} ${amount === 1 ? label.replace("students", "student") : label}`,
         // Added to the summary when someone without assigned students asks about "mine".
-        note:
-            params.whose === "mine" && user.role !== "Advisor"
+        // note:
+        //     params.whose === "mine" && user.role !== "Advisor"
+        //         ? ` ${user.role}s don't have assigned students, so this counts all students.`
+        //         : "",
+        // Added to the summary when the question asked for students this user can't count.
+        note: [
+            params.whose === "mine" && !advisor
                 ? ` ${user.role}s don't have assigned students, so this counts all students.`
                 : "",
+            advisor && params.studentType === "NORMAL"
+                ? " Advisors can only see advising students, so this counts advising students."
+                : "",
+        ].join(""),
     };
 }
 
@@ -391,8 +445,11 @@ const studentsByStanding = defineMetric({
     name: "students_by_standing",
     description:
         "How many students are in good academic standing and on probation. Use for probation or academic standing questions.",
+    // No student type here: probation applies to advising students only.
     parameters: STUDENT_GROUP,
     params: studentGroupParams,
+    // parameters: STUDENT_GROUP_WITH_TYPE,
+    // params: studentGroupWithTypeParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
         const { filter, group, ofTotal, note } = studentGroup(params, user);
@@ -414,13 +471,18 @@ const averageGpa = defineMetric({
     name: "avg_gpa",
     description:
         "The average GPA of a group of students. Use for average GPA questions. GPA uses the German scale: lower is better.",
-    parameters: STUDENT_GROUP,
-    params: studentGroupParams,
+    // parameters: STUDENT_GROUP,
+    // params: studentGroupParams,
+    parameters: STUDENT_GROUP_WITH_TYPE,
+    params: studentGroupWithTypeParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
         const { filter, group, ofTotal, note } = studentGroup(params, user);
         const result = await getAverageGpa(filter);
-        if (result.average === null) return notFound(`No GPA is recorded for ${group}.`);
+        // if (result.average === null) return notFound(`No GPA is recorded for ${group}.`);
+        if (result.average === null) {
+            return notFound(`${group.startsWith("your") ? "None of" : "No"} ${group} have a GPA.${note}`);
+        }
         return {
             title: "Average GPA",
             summary: `The average GPA of ${ofTotal(result.students)} is ${result.average} (lower is better).${note}`,
@@ -445,7 +507,9 @@ const advisingStatusCounts = defineMetric({
         const processed = rows.find((row) => row.status === "Processed")?.students ?? 0;
         return {
             title: "Advising progress",
-            summary: `${processed} of ${ofTotal(total, `advising ${label}`)} ${processed === 1 ? "has" : "have"} a processed schedule.${note}`,
+            // summary: `${processed} of ${ofTotal(total, `advising ${label}`)} ${processed === 1 ? "has" : "have"} a processed schedule.${note}`,
+            // (for an advisor the label already starts with "advising")
+            summary: `${processed} of ${ofTotal(total, label.startsWith("advising") ? label : `advising ${label}`)} ${processed === 1 ? "has" : "have"} a processed schedule.${note}`,
             columns: ["Advising step", "Students"],
             rows: rows.map((row) => [row.status, row.students]),
         };

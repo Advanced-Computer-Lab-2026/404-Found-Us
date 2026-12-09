@@ -16,12 +16,14 @@ export interface StudentFilter {
     major?: "CS" | "DMET";
     semester?: number;
     advisorId?: Types.ObjectId; // only this advisor's students
+    type?: StudentRole; // only "Normal Student" or only "Advising Student"
 }
 
 // Active students of the given roles who match the filter.
 function studentMatch(filter: StudentFilter, roles: readonly StudentRole[] = STUDENT_ROLES) {
     return {
-        role: { $in: [...roles] },
+        // role: { $in: [...roles] },
+        role: { $in: filter.type ? roles.filter((role) => role === filter.type) : [...roles] },
         isActive: true,
         ...(filter.major ? { "student.major": filter.major } : {}),
         ...(filter.semester ? { "student.currentSemester": filter.semester } : {}),
