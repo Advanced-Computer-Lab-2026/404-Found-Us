@@ -10,6 +10,7 @@ import {
     Stack,
     Tabs,
     Text,
+    Textarea,
     Tooltip,
 } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
@@ -24,9 +25,11 @@ import { showSuccess } from "../utils/feedback.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
 import { deadlineText, signUpOpen } from "../utils/internships.ts";
 import {
+    acceptApplicant,
     deleteInternship,
     getInternship,
     getInternshipStudents,
+    rejectApplicant,
     type InternshipPosting,
     type InternshipStudentRow,
 } from "../api/internships.ts";
@@ -63,6 +66,34 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
     const [confirmDelete, setConfirmDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [deleteError, setDeleteError] = useState<string | null>(null);
+    // Req 141: the supervisor's accept / reject.
+    const { user } = useAuth();
+    const [deciding, setDeciding] = useState<string | null>(null);
+    const [decisionError, setDecisionError] = useState<string | null>(null);
+    const [rejecting, setRejecting] = useState<InternshipStudentRow | null>(null);
+    const [rejectNote, setRejectNote] = useState("");
+    // The student whose profile replaces the posting card on the right.
+    const [selected, setSelected] = useState<InternshipStudentRow | null>(null);
+
+    async function decide(row: InternshipStudentRow, decision: "accept" | "reject", note?: string) {
+        setDeciding(row._id);
+        setDecisionError(null);
+        try {
+            const result =
+                decision === "accept"
+                    ? await acceptApplicant(id, row._id)
+                    : await rejectApplicant(id, row._id, note);
+            showSuccess(decision === "accept" ? "Applicant accepted" : "Applicant rejected", result.message);
+            setRejecting(null);
+            // Back to the posting card; the student moves to Accepted or Rejected.
+            setSelected(null);
+            setAttempt((a) => a + 1);
+        } catch (e) {
+            setDecisionError(e instanceof Error ? e.message : "Unable to save the decision");
+        } finally {
+            setDeciding(null);
+        }
+    }
 
     useEffect(() => {
         let active = true;
@@ -131,6 +162,14 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
 
     // Req 138: the students who applied (loaded above, in priority order).
     const appliedCount = posting.appliedCount ?? applicants.length;
+    // Req 141: the decided applicants, and whether this viewer supervises the posting.
+    const accepted = students.filter((s) => s.status === "Accepted");
+    const rejected = students.filter((s) => s.status === "Rejected");
+    const acceptedCount = posting.acceptedCount ?? accepted.length;
+    const canDecide =
+        (user?.role === "Advisor" || user?.role === "Instructor") &&
+        Boolean(posting.supervisor) &&
+        posting.supervisor === user?.id;
     const eligibleCount = posting.eligibleCount ?? students.length;
     const open = signUpOpen(posting.signUpDeadline);
 
@@ -147,27 +186,39 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 </Stack>
             </Paper>
             <Paper withBorder radius="lg" p="md">
+                {/* Req 140-141: the applicants and the decisions. A student opens
+                    their profile in place of the posting card on the right. */}
                 <Tabs defaultValue="applied" keepMounted={false}>
                     <Tabs.List>
                         <Tabs.Tab value="applied">Applied ({applicants.length})</Tabs.Tab>
-                        <Tabs.Tab value="eligible">All eligible ({students.length})</Tabs.Tab>
+                        <Tabs.Tab value="accepted">Accepted ({accepted.length})</Tabs.Tab>
+                        <Tabs.Tab value="rejected">Rejected ({rejected.length})</Tabs.Tab>
                     </Tabs.List>
                     <Tabs.Panel value="applied" pt="md">
                         {/* Req 140: who to consider first */}
                         <Text fz="sm" c="dimmed" mb="sm">
                             Sorted by priority: advising students first, then the higher
-                            semester, then whoever applied first.
+                            semester. Open a student to see their profile.
                         </Text>
                         <StudentTable
                             rows={applicants}
-                            applied
+                            ranked
+                            onSelect={setSelected}
                             empty="No student has applied for this internship yet."
                         />
                     </Tabs.Panel>
-                    <Tabs.Panel value="eligible" pt="md">
+                    <Tabs.Panel value="accepted" pt="md">
                         <StudentTable
-                            rows={students}
-                            empty="No students matched this posting's majors and semesters."
+                            rows={accepted}
+                            onSelect={setSelected}
+                            empty="No applicant has been accepted yet."
+                        />
+                    </Tabs.Panel>
+                    <Tabs.Panel value="rejected" pt="md">
+                        <StudentTable
+                            rows={rejected}
+                            onSelect={setSelected}
+                            empty="No applicant has been rejected."
                         />
                     </Tabs.Panel>
                 </Tabs>
@@ -176,7 +227,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
     );
 
     // Seats, deadline and reach: what staff check most, always in view.
-    const side = (
+    const postingCard = (
         <Paper
             withBorder
             p="lg"
@@ -197,6 +248,10 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                             {deadlineText(posting.signUpDeadline)}
                         </DetailField>
                         <DetailField label="Applied">{appliedCount}</DetailField>
+                        {/* Req 141: accepted out of the acceptance limit */}
+                        <DetailField label="Accepted">
+                            {acceptedCount} of {posting.capacity}
+                        </DetailField>
                         {/* Req 137: the application limit (older postings: the capacity) */}
                         <DetailField label="Application limit">
                             {posting.applicationLimit ?? posting.capacity}
@@ -218,6 +273,30 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 </Text>
             </Stack>
         </Paper>
+    );
+
+    // Req 141: a chosen student's profile takes the posting card's place, with
+    // Reject and Accept at the end for the posting's supervisor.
+    const side = selected ? (
+        <ApplicantProfile
+            row={selected}
+            sticky={Boolean(wide)}
+            canDecide={canDecide}
+            deciding={deciding === selected._id}
+            error={rejecting ? null : decisionError}
+            onBack={() => {
+                setDecisionError(null);
+                setSelected(null);
+            }}
+            onAccept={() => void decide(selected, "accept")}
+            onReject={() => {
+                setDecisionError(null);
+                setRejectNote("");
+                setRejecting(selected);
+            }}
+        />
+    ) : (
+        postingCard
     );
 
     return (
@@ -302,17 +381,94 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                     </Group>
                 </Stack>
             </Modal>
+
+            {/* Req 141: reject an applicant, with an optional note for them */}
+            <Modal
+                opened={Boolean(rejecting)}
+                onClose={() => {
+                    if (!deciding) setRejecting(null);
+                }}
+                title="Reject this applicant?"
+                centered
+            >
+                {rejecting && (
+                    <Stack>
+                        {decisionError && <Alert color="red">{decisionError}</Alert>}
+                        <Text fz="sm">
+                            {rejecting.student?.fullName ?? "This student"} will be rejected for "
+                            {posting.title}". This decision is final.
+                        </Text>
+                        <Textarea
+                            label="Note to the student (optional)"
+                            autosize
+                            minRows={2}
+                            maxLength={1000}
+                            value={rejectNote}
+                            onChange={(e) => setRejectNote(e.currentTarget.value)}
+                        />
+                        <Group justify="flex-end">
+                            <Button
+                                variant="default"
+                                disabled={Boolean(deciding)}
+                                onClick={() => setRejecting(null)}
+                            >
+                                Cancel
+                            </Button>
+                            <Button
+                                color="red"
+                                loading={deciding === rejecting._id}
+                                onClick={() => void decide(rejecting, "reject", rejectNote)}
+                            >
+                                Reject
+                            </Button>
+                        </Group>
+                    </Stack>
+                )}
+            </Modal>
         </Stack>
     );
 }
 
+/** Req 141: a colour for each link status. */
+const STATUS_COLORS: Record<InternshipStudentRow["status"], string> = {
+    Eligible: "gray",
+    Applied: "blue",
+    Accepted: "green",
+    Rejected: "red",
+};
+
+/** Req 140: Advising or Normal, so advising students stand out. */
+function TypeBadge({ type }: { type?: "Advising" | "Normal" }) {
+    if (type === "Advising")
+        return (
+            <Badge color="orange" variant="filled">
+                Advising
+            </Badge>
+        );
+    if (type === "Normal")
+        return (
+            <Badge color="gray" variant="light">
+                Normal
+            </Badge>
+        );
+    return null;
+}
+
+/**
+ * Req 140-141: a short list of students: the priority rank (for applicants),
+ * the name, the Advising / Normal tag and the semester. A row opens the
+ * student's profile.
+ */
 function StudentTable({
     rows,
-    applied = false,
+    ranked = false,
+    onSelect,
     empty,
 }: {
     rows: InternshipStudentRow[];
-    applied?: boolean;
+    /** Applicants: show each one's priority rank (the rows come in priority order). */
+    ranked?: boolean;
+    onSelect: (row: InternshipStudentRow) => void;
     empty: string;
 }) {
     return (
@@ -321,11 +477,12 @@ function StudentTable({
             rowKey={(r) => r._id}
             noun="student"
             pageSize={10}
-            minWidth={560}
+            minWidth={360}
+            onRowClick={onSelect}
+            rowLabel={(r) => `Open ${r.student?.fullName ?? "the student"}'s profile`}
             empty={{ title: "No students", text: empty }}
             columns={[
-                // Req 140: the applicant's priority rank (the rows come in priority order).
-                ...(applied
+                ...(ranked
                     ? [
                           {
                               key: "rank",
@@ -342,60 +499,139 @@ function StudentTable({
                 {
                     key: "student",
                     header: "Student",
-                    render: (r) => (
-                        <>
-                            <Text fz="sm" fw={600}>
-                                {r.student?.fullName ?? "Unavailable student"}
-                            </Text>
-                            <Text fz="xs" c="dimmed">
-                                {r.student?.email}
-                            </Text>
-                        </>
+                    render: (r: InternshipStudentRow) => (
+                        <Text fz="sm" fw={600}>
+                            {r.student?.fullName ?? "Unavailable student"}
+                        </Text>
                     ),
                 },
-                { key: "id", header: "Student ID", render: (r) => r.student?.student.studentId },
-                // Req 140: Advising or Normal, so advising students stand out.
                 {
                     key: "type",
                     header: "Type",
-                    render: (r) =>
-                        r.student?.student.studentType === "Advising" ? (
-                            <Badge color="orange" variant="filled">
-                                Advising
-                            </Badge>
-                        ) : r.student?.student.studentType === "Normal" ? (
-                            <Badge color="gray" variant="light">
-                                Normal
-                            </Badge>
-                        ) : (
-                            "—"
-                        ),
+                    render: (r: InternshipStudentRow) => (
+                        <TypeBadge type={r.student?.student.studentType} />
+                    ),
                 },
                 {
-                    key: "program",
-                    header: "Major · semester",
-                    render: (r) =>
-                        r.student
-                            ? `${r.student.student.major} · ${r.student.student.currentSemester}`
-                            : "",
+                    key: "semester",
+                    header: "Semester",
+                    render: (r: InternshipStudentRow) => r.student?.student.currentSemester ?? "—",
                 },
-                applied
-                    ? {
-                          key: "when",
-                          header: "Applied",
-                          nowrap: true,
-                          render: (r) => (r.appliedAt ? formatDateTime(r.appliedAt) : "—"),
-                      }
-                    : {
-                          key: "status",
-                          header: "Status",
-                          render: (r) => (
-                              <Badge color={r.status === "Applied" ? "blue" : "green"}>
-                                  {r.status}
-                              </Badge>
-                          ),
-                      },
             ]}
         />
+    );
+}
+
+/**
+ * Req 141: one student's profile, shown in place of the posting card: who they
+ * are, their record, and their application. The posting's supervisor decides
+ * a pending application with Reject or Accept at the end.
+ */
+function ApplicantProfile({
+    row,
+    sticky,
+    canDecide,
+    deciding,
+    error,
+    onBack,
+    onAccept,
+    onReject,
+}: {
+    row: InternshipStudentRow;
+    sticky: boolean;
+    canDecide: boolean;
+    deciding: boolean;
+    error: string | null;
+    onBack: () => void;
+    onAccept: () => void;
+    onReject: () => void;
+}) {
+    const person = row.student;
+    const record = person?.student;
+    return (
+        <Paper
+            withBorder
+            p="lg"
+            radius="lg"
+            style={sticky ? { position: "sticky", top: 16 } : undefined}
+        >
+            <Stack gap="md">
+                <Group>
+                    <Button
+                        variant="subtle"
+                        size="xs"
+                        leftSection={<IconChevronLeft size={16} />}
+                        onClick={onBack}
+                    >
+                        Back to the posting
+                    </Button>
+                </Group>
+                <Group justify="space-between" align="flex-start" wrap="nowrap">
+                    <div style={{ minWidth: 0 }}>
+                        <Text fw={700} fz="lg">
+                            {person?.fullName ?? "Unavailable student"}
+                        </Text>
+                        <Text fz="sm" c="dimmed">
+                            {person?.email}
+                        </Text>
+                    </div>
+                    <TypeBadge type={record?.studentType} />
+                </Group>
+                <DetailSection title="Student">
+                    <DetailGrid>
+                        <DetailField label="Student ID">{record?.studentId ?? "—"}</DetailField>
+                        <DetailField label="Major">{record?.major ?? "—"}</DetailField>
+                        <DetailField label="Semester">{record?.currentSemester ?? "—"}</DetailField>
+                        <DetailField label="GPA">
+                            {typeof record?.gpa === "number" ? record.gpa.toFixed(2) : "—"}
+                        </DetailField>
+                        <DetailField
+                            label="Standing"
+                            color={record?.academicStanding === "Probation" ? "red.7" : undefined}
+                        >
+                            {record?.academicStanding ?? "—"}
+                        </DetailField>
+                        <DetailField label="Completed hours">
+                            {record?.completedHours ?? "—"}
+                        </DetailField>
+                    </DetailGrid>
+                </DetailSection>
+                <DetailSection title="Application">
+                    <DetailGrid>
+                        <DetailField label="Status">
+                            <Badge color={STATUS_COLORS[row.status]}>{row.status}</Badge>
+                        </DetailField>
+                        <DetailField label="Applied">
+                            {row.appliedAt ? formatDateTime(row.appliedAt) : "—"}
+                        </DetailField>
+                        {row.decidedAt && (
+                            <DetailField label="Decided">{formatDateTime(row.decidedAt)}</DetailField>
+                        )}
+                        {row.decisionNote && (
+                            <DetailField label="Note">{row.decisionNote}</DetailField>
+                        )}
+                    </DetailGrid>
+                </DetailSection>
+                {error && (
+                    <Alert color="red" title="The decision was not saved">
+                        {error}
+                    </Alert>
+                )}
+                {canDecide && row.status === "Applied" && (
+                    <Group
+                        grow
+                        pt="md"
+                        style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
+                    >
+                        <Button color="red" variant="light" disabled={deciding} onClick={onReject}>
+                            Reject
+                        </Button>
+                        <Button color="green" loading={deciding} onClick={onAccept}>
+                            Accept
+                        </Button>
+                    </Group>
+                )}
+            </Stack>
+        </Paper>
     );
 }

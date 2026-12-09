@@ -52,8 +52,19 @@ export function StudentInternships({
                     highlighted={highlightId === posting._id}
                     footer={renderFooter?.(posting)}
                     badge={
-                        <Badge variant="light" color={status === "Applied" ? "blue" : "green"}>
-                            {status === "Applied" ? "Applied" : "Open to you"}
+                        <Badge
+                            variant="light"
+                            color={
+                                status === "Applied"
+                                    ? "blue"
+                                    : status === "Accepted"
+                                      ? "green"
+                                      : status === "Rejected"
+                                        ? "red"
+                                        : "gray"
+                            }
+                        >
+                            {status === "Eligible" ? "Open to you" : status}
                         </Badge>
                     }
                 />

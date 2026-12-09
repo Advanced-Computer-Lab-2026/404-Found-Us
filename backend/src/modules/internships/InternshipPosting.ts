@@ -42,8 +42,12 @@ export const InternshipPosting = mongoose.model("InternshipPosting", postingSche
 
 // The posting's link to each student it applies to. Created for every eligible
 // student when the posting is made. Applying moves `status` to "Applied"
-// (Req 138), counted against the posting's application limit (Req 137).
-export const INTERNSHIP_STUDENT_STATUSES = ["Eligible", "Applied"] as const;
+// (Req 138); the supervisor then accepts or rejects it (Req 141). Every
+// application, decided or not, counts against the application limit (Req 137);
+// accepted ones count against the capacity (the acceptance limit).
+export const INTERNSHIP_STUDENT_STATUSES = ["Eligible", "Applied", "Accepted", "Rejected"] as const;
+/** The statuses of a student who applied, whatever the decision (Req 137, 141). */
+export const APPLICATION_STATUSES = ["Applied", "Accepted", "Rejected"] as const;
 export type InternshipStudentStatus = (typeof INTERNSHIP_STUDENT_STATUSES)[number];
 const internshipStudentSchema = new Schema(
     {
@@ -57,6 +61,10 @@ const internshipStudentSchema = new Schema(
         },
         // Req 138: when the student applied.
         appliedAt: { type: Date },
+        // Req 141: the supervisor's decision: when, by whom, and an optional note.
+        decidedAt: { type: Date },
+        decidedBy: { type: Schema.Types.ObjectId, ref: "User" },
+        decisionNote: { type: String, trim: true, maxlength: 1000 },
     },
     { timestamps: true },
 );

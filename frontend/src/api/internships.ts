@@ -23,8 +23,11 @@ export interface InternshipPosting {
     createdAt: string;
     /** Number of students the posting is linked to. */
     eligibleCount?: number;
-    /** Req 138: students who applied. */
+    /** Req 138: students who applied (decided or not). */
     appliedCount?: number;
+    /** Req 141: the supervisor's decisions. */
+    acceptedCount?: number;
+    rejectedCount?: number;
     /** Seats left for accepted students (`capacity` is the acceptance limit). */
     remainingSeats?: number;
     /** Req 137: the most students who can apply (`capacity` is the acceptance limit). */
@@ -33,7 +36,7 @@ export interface InternshipPosting {
     remainingApplications?: number;
 }
 
-export type InternshipStudentStatus = "Eligible" | "Applied";
+export type InternshipStudentStatus = "Eligible" | "Applied" | "Accepted" | "Rejected";
 
 export interface InternshipInput {
     title: string;
@@ -62,6 +65,9 @@ export interface InternshipStudentRow {
     _id: string;
     status: InternshipStudentStatus;
     appliedAt?: string;
+    /** Req 141: the supervisor's decision. */
+    decidedAt?: string;
+    decisionNote?: string;
     student: {
         _id: string;
         fullName: string;
@@ -72,6 +78,10 @@ export interface InternshipStudentRow {
             currentSemester: number;
             /** Req 140: for the Advising / Normal tag. */
             studentType?: "Advising" | "Normal";
+            /** Req 141: shown on the applicant's profile for the decision. */
+            gpa?: number;
+            academicStanding?: "Good Academic Standing" | "Probation";
+            completedHours?: number;
         };
     } | null;
 }
@@ -104,6 +114,8 @@ export interface InternshipView {
     posting: InternshipPosting;
     /** Null when the posting is not linked to the student. */
     status: InternshipStudentStatus | null;
+    /** Req 141: the supervisor's note on an accepted or rejected application. */
+    decisionNote?: string | null;
     eligible: boolean;
     /** Why the student is not eligible (wrong major, wrong semester); empty when eligible. */
     reasons: string[];
@@ -121,6 +133,20 @@ export const applyForInternship = (id: string) =>
 // Req 135 and 138: my applications, and withdrawing one before the deadline.
 export const getMyInternshipApplications = () =>
     apiRequest<StudentInternship[]>("/internships/mine/applications");
+// Req 141: the posting's supervisor accepts or rejects an applicant (by the
+// applicant row's `_id`); rejecting takes an optional note.
+type DecisionResult = { message: string; status: InternshipStudentStatus };
+export const acceptApplicant = (postingId: string, applicantId: string) =>
+    apiRequest<DecisionResult>(
+        `/internships/${encodeURIComponent(postingId)}/applicants/${encodeURIComponent(applicantId)}/accept`,
+        { method: "POST" },
+    );
+export const rejectApplicant = (postingId: string, applicantId: string, note?: string) =>
+    apiRequest<DecisionResult>(
+        `/internships/${encodeURIComponent(postingId)}/applicants/${encodeURIComponent(applicantId)}/reject`,
+        { method: "POST", body: note ? { note } : {} },
+    );
+
 export const withdrawFromInternship = (id: string) =>
     apiRequest<{ message: string; status: InternshipStudentStatus }>(
         `/internships/${encodeURIComponent(id)}/withdraw`,

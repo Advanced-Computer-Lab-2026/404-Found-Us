@@ -1,7 +1,15 @@
 import mongoose from "mongoose";
 import { User, STUDENT_ROLES } from "../users/User.js";
 import { notify } from "../notifications/notify.js";
-import { InternshipPosting, InternshipStudent, type InternshipMajor } from "./InternshipPosting.js";
+import {
+    APPLICATION_STATUSES,
+    InternshipPosting,
+    InternshipStudent,
+    type InternshipMajor,
+} from "./InternshipPosting.js";
+
+/** Matches every application, decided or not (Req 137, 141). */
+const ANY_APPLICATION = { $in: [...APPLICATION_STATUSES] };
 
 export class InternshipError extends Error {
     constructor(
@@ -164,7 +172,8 @@ async function notifyNewlyEligible(
 
 /**
  * Req 131: updates a posting. The application limit cannot go below the number
- * of students who applied (Req 137-138). If the eligible majors or semesters
+ * of students who applied, and the capacity cannot go below the number accepted
+ * (Req 137, 141). If the eligible majors or semesters
  * change, the posting is linked to students who now match, and unlinked from
  * students who no longer match and have not applied (an applicant keeps their
  * place).
@@ -177,16 +186,25 @@ export async function updatePosting(id: string, input: PostingInput) {
         if (problem) throw new InternshipError(400, problem);
 
         // Req 137-138: the application limit cannot go below the students who
-        // already applied. Capacity is now the acceptance limit; it is checked
-        // against the accepted students once accepting exists (Req 141).
+        // already applied (decided or not). Req 141: the capacity, the
+        // acceptance limit, cannot go below the students already accepted.
         const applied = await InternshipStudent.countDocuments({
             posting: current._id,
-            status: "Applied",
+            status: ANY_APPLICATION,
         }).session(session);
         if ((input.applicationLimit ?? input.capacity) < applied)
             throw new InternshipError(
                 409,
                 `The application limit cannot be lower than the ${applied} student(s) who already applied`,
+            );
+        const accepted = await InternshipStudent.countDocuments({
+            posting: current._id,
+            status: "Accepted",
+        }).session(session);
+        if (input.capacity < accepted)
+            throw new InternshipError(
+                409,
+                `The acceptance limit cannot be lower than the ${accepted} student(s) already accepted`,
             );
 
         const fields = await postingFields(input, session);
@@ -230,7 +248,7 @@ export async function deletePosting(id: string) {
         if (!posting) throw new InternshipError(404, "Internship posting not found");
         const applied = await InternshipStudent.countDocuments({
             posting: posting._id,
-            status: "Applied",
+            status: ANY_APPLICATION,
         }).session(session);
         if (applied > 0)
             throw new InternshipError(
@@ -313,10 +331,17 @@ export async function applyForPosting(
         }).session(session);
         if (existing?.status === "Applied")
             throw new InternshipError(409, "You have already applied for this internship");
+        // Req 141: a decision is final, so a decided student cannot apply again.
+        if (existing?.status === "Accepted" || existing?.status === "Rejected")
+            throw new InternshipError(
+                409,
+                `Your application was already ${existing.status.toLowerCase()}`,
+            );
 
+        // Every application counts, decided or not (Req 137, 141).
         const applied = await InternshipStudent.countDocuments({
             posting: posting._id,
-            status: "Applied",
+            status: ANY_APPLICATION,
         }).session(session);
         if (applied >= (posting.applicationLimit ?? posting.capacity))
             throw new InternshipError(409, "No application slots are left for this internship");
@@ -354,4 +379,90 @@ export async function withdrawFromPosting(id: string, studentId: mongoose.Types.
     if (result.modifiedCount === 0)
         throw new InternshipError(409, "You have not applied for this internship");
     return posting;
+}
+
+/**
+ * Req 141: the posting's supervisor accepts or rejects an applicant. Only a
+ * pending ("Applied") application can be decided, and the decision is final.
+ * Accepting needs a free seat (accepted < capacity) and fails if the student is
+ * already accepted into another internship whose dates overlap (one internship
+ * per period). Like applying, the transaction first writes to the posting, so
+ * two acceptances for the same posting cannot both commit and the last seat is
+ * given once.
+ */
+export async function decideApplication(
+    postingId: string,
+    linkId: string,
+    supervisorId: mongoose.Types.ObjectId,
+    decision: "accept" | "reject",
+    note?: string,
+) {
+    return mongoose.connection.transaction(async (session) => {
+        // Only the posting's own supervisor; anyone else gets "not found".
+        const touched = await InternshipPosting.updateOne(
+            { _id: postingId, supervisor: supervisorId },
+            { $set: { updatedAt: new Date() } },
+            { session },
+        );
+        if (touched.matchedCount === 0)
+            throw new InternshipError(404, "Internship posting not found");
+        const posting = await InternshipPosting.findById(postingId).session(session);
+        if (!posting) throw new InternshipError(404, "Internship posting not found");
+
+        const link = await InternshipStudent.findOne({ _id: linkId, posting: posting._id }).session(
+            session,
+        );
+        if (!link) throw new InternshipError(404, "Applicant not found");
+        if (link.status === "Accepted" || link.status === "Rejected")
+            throw new InternshipError(
+                409,
+                `This application was already ${link.status.toLowerCase()}`,
+            );
+        if (link.status !== "Applied")
+            throw new InternshipError(409, "This student has not applied for this internship");
+
+        if (decision === "accept") {
+            const accepted = await InternshipStudent.countDocuments({
+                posting: posting._id,
+                status: "Accepted",
+            }).session(session);
+            if (accepted >= posting.capacity)
+                throw new InternshipError(
+                    409,
+                    "No seats are left: the acceptance limit has been reached",
+                );
+
+            // One active internship per period: overlapping dates count as the same period.
+            const others = await InternshipStudent.find({
+                student: link.student,
+                status: "Accepted",
+                posting: { $ne: posting._id },
+            })
+                .session(session)
+                .select("posting")
+                .lean();
+            const clash = await InternshipPosting.findOne({
+                _id: { $in: others.map((l) => l.posting) },
+                isActive: true,
+                startDate: { $lte: posting.endDate },
+                endDate: { $gte: posting.startDate },
+            })
+                .session(session)
+                .select("title");
+            if (clash)
+                throw new InternshipError(
+                    409,
+                    `This student is already accepted into "${clash.title}", which overlaps these dates`,
+                );
+        }
+
+        link.set({
+            status: decision === "accept" ? "Accepted" : "Rejected",
+            decidedAt: new Date(),
+            decidedBy: supervisorId,
+            decisionNote: note?.trim() || undefined,
+        });
+        await link.save({ session });
+        return { posting, link };
+    });
 }

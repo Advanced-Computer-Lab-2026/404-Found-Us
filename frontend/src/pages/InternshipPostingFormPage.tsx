@@ -79,6 +79,8 @@ function PostingForm() {
     const [staffAttempt, setStaffAttempt] = useState(0);
     // Req 138: the students who already applied (the application limit can't go below them).
     const [applied, setApplied] = useState(0);
+    // Req 141: the students already accepted (the capacity can't go below them).
+    const [accepted, setAccepted] = useState(0);
     const [loading, setLoading] = useState(editing);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -121,6 +123,7 @@ function PostingForm() {
                 if (!active) return;
                 setLoadError(null);
                 setApplied(p.appliedCount ?? 0);
+                setAccepted(p.acceptedCount ?? 0);
                 setTypedSupervisor(p.supervisor ? null : p.supervisorName);
                 setDraft({
                     title: p.title,
@@ -329,8 +332,12 @@ function PostingForm() {
                     <NumberInput
                         required
                         label="Acceptance limit (capacity)"
-                        description="The most students the supervisor can accept"
-                        min={1}
+                        description={
+                            accepted > 0
+                                ? `At least ${accepted}: students have already been accepted`
+                                : "The most students the supervisor can accept"
+                        }
+                        min={Math.max(1, accepted)}
                         max={1000}
                         allowDecimal={false}
                         value={draft.capacity}

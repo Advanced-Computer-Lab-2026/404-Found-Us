@@ -256,6 +256,12 @@ function ListItem({
                         Applied
                     </Badge>
                 )}
+                {/* Req 141 */}
+                {status === "Accepted" && (
+                    <Badge size="sm" color="green">
+                        Accepted
+                    </Badge>
+                )}
             </Group>
             <Text fz="xs" c="dimmed" lineClamp={1}>
                 {posting.supervisorName} · {posting.durationWeeks} week
@@ -350,8 +356,10 @@ function InternshipPane({
             </Paper>
         );
 
-    const { posting, eligible, reasons, status } = view;
+    const { posting, eligible, reasons, status, decisionNote } = view;
     const hasApplied = status === "Applied";
+    // Req 141: the supervisor's decision is final.
+    const decided = status === "Accepted" || status === "Rejected";
     const open = signUpOpen(posting.signUpDeadline);
     const full =
         (posting.remainingApplications ?? posting.applicationLimit ?? posting.capacity) === 0;
@@ -376,7 +384,9 @@ function InternshipPane({
                             {formatRelative(posting.createdAt)}
                         </Text>
                     </div>
-                    {hasApplied ? (
+                    {decided ? (
+                        <Badge color={status === "Accepted" ? "green" : "red"}>{status}</Badge>
+                    ) : hasApplied ? (
                         <Badge color="blue">Applied</Badge>
                     ) : (
                         <Badge color={eligible ? "green" : "red"}>
@@ -423,14 +433,27 @@ function InternshipPane({
                     </Group>
                 </DetailSection>
 
-                {/* Req 135 and 138: apply, or withdraw the application */}
+                {/* Req 135, 138 and 141: apply, withdraw the application, or the decision */}
                 <Group
                     justify="space-between"
                     gap="xs"
                     pt="md"
                     style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
                 >
-                    {hasApplied ? (
+                    {decided ? (
+                        <Stack gap={4}>
+                            <Text fz="sm" fw={500} c={status === "Accepted" ? "green.8" : "red.7"}>
+                                {status === "Accepted"
+                                    ? "The supervisor accepted your application."
+                                    : "The supervisor rejected your application."}
+                            </Text>
+                            {decisionNote && (
+                                <Text fz="sm" c="dimmed" style={{ whiteSpace: "pre-line" }}>
+                                    Note: {decisionNote}
+                                </Text>
+                            )}
+                        </Stack>
+                    ) : hasApplied ? (
                         <>
                             <Text fz="sm" c="dimmed">
                                 {open

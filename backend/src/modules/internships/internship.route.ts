@@ -4,6 +4,7 @@ import { z } from "zod";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { User, isStudentRole } from "../users/User.js";
 import {
+    APPLICATION_STATUSES,
     INTERNSHIP_MAJORS,
     INTERNSHIP_STUDENT_STATUSES,
     InternshipPosting,
@@ -11,6 +12,7 @@ import {
 } from "./InternshipPosting.js";
 import {
     createPosting,
+    decideApplication,
     deletePosting,
     eligibilityReasons,
     InternshipError,
@@ -80,10 +82,14 @@ function postingId(value: unknown) {
 
 interface LinkCount {
     eligible: number;
+    /** Every application, decided or not (Req 137-138). */
     applied: number;
+    /** Req 141. */
+    accepted: number;
+    rejected: number;
 }
 
-/** Per posting: students linked to it (any status) and those who applied. */
+/** Per posting: students linked to it (any status), who applied, and the decisions. */
 async function linkCounts(ids: mongoose.Types.ObjectId[]) {
     const rows = await InternshipStudent.aggregate<{ _id: mongoose.Types.ObjectId } & LinkCount>([
         { $match: { posting: { $in: ids } } },
@@ -91,7 +97,11 @@ async function linkCounts(ids: mongoose.Types.ObjectId[]) {
             $group: {
                 _id: "$posting",
                 eligible: { $sum: 1 },
-                applied: { $sum: { $cond: [{ $eq: ["$status", "Applied"] }, 1, 0] } },
+                applied: {
+                    $sum: { $cond: [{ $in: ["$status", [...APPLICATION_STATUSES]] }, 1, 0] },
+                },
+                accepted: { $sum: { $cond: [{ $eq: ["$status", "Accepted"] }, 1, 0] } },
+                rejected: { $sum: { $cond: [{ $eq: ["$status", "Rejected"] }, 1, 0] } },
             },
         },
     ]);
@@ -104,7 +114,12 @@ function withSeats<T extends { _id: mongoose.Types.ObjectId; capacity: number }>
     posting: T,
     counts: Map<string, LinkCount>,
 ) {
-    const c = counts.get(String(posting._id)) ?? { eligible: 0, applied: 0 };
+    const c = counts.get(String(posting._id)) ?? {
+        eligible: 0,
+        applied: 0,
+        accepted: 0,
+        rejected: 0,
+    };
     // Req 137: the application limit (older postings: the capacity).
     const applicationLimit =
         (posting as { applicationLimit?: number | null }).applicationLimit ?? posting.capacity;
@@ -112,8 +127,10 @@ function withSeats<T extends { _id: mongoose.Types.ObjectId; capacity: number }>
         ...posting,
         eligibleCount: c.eligible,
         appliedCount: c.applied,
-        // Seats are for accepted students; nobody is accepted until Req 141.
-        remainingSeats: posting.capacity,
+        // Req 141: seats are taken by accepted students.
+        acceptedCount: c.accepted,
+        rejectedCount: c.rejected,
+        remainingSeats: Math.max(0, posting.capacity - c.accepted),
         applicationLimit,
         remainingApplications: Math.max(0, applicationLimit - c.applied),
     };
@@ -130,6 +147,8 @@ internshipRouter.post("/", async (req, res, next) => {
             ...posting.toObject(),
             eligibleCount,
             appliedCount: 0,
+            acceptedCount: 0,
+            rejectedCount: 0,
             remainingSeats: posting.capacity,
             // Req 137: nobody has applied yet.
             remainingApplications: posting.applicationLimit ?? posting.capacity,
@@ -244,7 +263,8 @@ internshipRouter.get("/:id/students", async (req, res, next) => {
             .populate(
                 "student",
                 // Req 140: the student type, for the Advising / Normal tag and the priority.
-                "fullName email student.studentId student.major student.currentSemester student.studentType",
+                // Req 141: GPA, standing and completed hours, for the supervisor's decision.
+                "fullName email student.studentId student.major student.currentSemester student.studentType student.gpa student.academicStanding student.completedHours",
             )
             .sort(status === "Applied" ? { appliedAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
@@ -316,13 +336,16 @@ internshipRouter.get("/:id/view", async (req, res, next) => {
         const posting = await InternshipPosting.findOne({ _id: id, isActive: true }).lean();
         if (!posting) throw new InternshipError(404, "Internship posting not found");
         const link = await InternshipStudent.findOne({ posting: id, student: viewer._id })
-            .select("status")
+            .select("status decisionNote")
             .lean();
         const reasons = eligibilityReasons(posting, viewer.student);
         res.json({
             posting: withSeats(posting, await linkCounts([posting._id])),
-            // "Eligible", "Applied", or null when the posting is not linked to them.
+            // "Eligible", "Applied", "Accepted", "Rejected", or null when the
+            // posting is not linked to them.
             status: link?.status ?? null,
+            // Req 141: the supervisor's note on the decision, if any.
+            decisionNote: link?.decisionNote ?? null,
             eligible: reasons.length === 0,
             reasons,
         });
@@ -377,7 +400,9 @@ internshipRouter.get("/mine/applications", async (req, res, next) => {
         if (!isStudentRole(req.user!.role))
             throw new InternshipError(403, "Only students have internship applications");
         const items = await linkedPostings(req.user!._id);
-        res.json(items.filter((item) => item.status === "Applied"));
+        // Pending and accepted applications (Req 141); the full list with
+        // every status comes with Req 143.
+        res.json(items.filter((item) => item.status === "Applied" || item.status === "Accepted"));
     } catch (error) {
         next(error);
     }
@@ -416,6 +441,66 @@ internshipRouter.post("/:id/withdraw", async (req, res, next) => {
         next(error);
     }
 });
+
+// Req 141: the posting's supervisor (an Advisor) accepts or rejects an
+// applicant, by the applicant's link id (the `_id` of a row from
+// `/:id/students`). Rejecting takes an optional note. The rules (a free seat,
+// one internship per period, a final decision) are checked in decideApplication.
+const decisionInput = z.object({
+    note: z.string().trim().max(1000, "The note can be at most 1000 characters").optional(),
+});
+for (const decision of ["accept", "reject"] as const) {
+    internshipRouter.post(`/:id/applicants/:linkId/${decision}`, async (req, res, next) => {
+        try {
+            const viewer = req.user!;
+            if (!supervisorRole(viewer.role))
+                throw new InternshipError(
+                    403,
+                    "Only the internship's supervisor may accept or reject applicants",
+                );
+            const linkId = String(req.params.linkId);
+            if (!mongoose.isValidObjectId(linkId))
+                throw new InternshipError(400, "Invalid applicant ID");
+            const parsed = decisionInput.safeParse(req.body ?? {});
+            if (!parsed.success)
+                throw new InternshipError(400, parsed.error.issues.map((i) => i.message).join(". "));
+            const { posting, link } = await decideApplication(
+                postingId(req.params.id),
+                linkId,
+                viewer._id,
+                decision,
+                parsed.data.note,
+            );
+            // Req 142: tell the student the decision, with the supervisor's note.
+            // A decision is final, so one notification per application.
+            const accepted = link.status === "Accepted";
+            await notify(link.student, {
+                type: "SYSTEM",
+                title: accepted
+                    ? "Internship application accepted"
+                    : "Internship application rejected",
+                body:
+                    (accepted
+                        ? `Your application for "${posting.title}" was accepted. It runs from ${posting.startDate.toDateString()} to ${posting.endDate.toDateString()}.`
+                        : `Your application for "${posting.title}" was rejected.`) +
+                    (link.decisionNote ? ` Note from ${posting.supervisorName}: ${link.decisionNote}` : ""),
+                link: { kind: "internship", id: posting._id.toString() },
+                event: `internship-decision:${link._id.toString()}`,
+            });
+            res.json({
+                message:
+                    decision === "accept"
+                        ? `Accepted for "${posting.title}"`
+                        : `Rejected for "${posting.title}"`,
+                status: link.status,
+                decidedAt: link.decidedAt,
+                decisionNote: link.decisionNote ?? null,
+            });
+        } catch (error) {
+            next(error);
+        }
+    });
+}
 
 internshipRouter.use((error: unknown, _req: Request, res: Response, next: NextFunction) => {
     if (error instanceof InternshipError)
