@@ -1,6 +1,7 @@
 /* Req 132-135: elective cards and the survey. */
 
 .elective-card {
+    position: relative;
     display: grid;
     grid-template-columns: auto minmax(0, 1fr) auto;
     gap: 16px;
@@ -17,9 +18,27 @@
 }
 
 .elective-card:hover,
-.elective-card:focus-visible {
+.elective-card:has(.elective-card-open:focus-visible) {
     border-color: var(--mantine-primary-color-filled);
     box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
+}
+
+/* The title opens the elective; its ::after covers the card so the whole card is clickable. */
+.elective-card-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+}
+
+.elective-card-open:focus-visible {
+    outline: none;
+}
+
+/* Req 136: the Add button sits above the stretched link. */
+.elective-card-action {
+    position: relative;
+    z-index: 1;
 }
 
 .elective-card[data-full] {
@@ -57,6 +76,14 @@
     padding: 8px 10px;
     border: 1px solid var(--mantine-color-default-border);
     border-radius: 10px;
+}
+
+/* Req 136: the choices stay in view beside a long list (Mantine's lg breakpoint). */
+@media (min-width: 75em) {
+    .elective-choices-column {
+        position: sticky;
+        top: 16px;
+    }
 }
 
 @media (max-width: 640px) {

@@ -87,11 +87,6 @@ const ExitExamRequestReviewPage = lazy(() =>
         default: module.ExitExamRequestReviewPage,
     })),
 );
-const ElectiveRankingPage = lazy(() =>
-    import("./pages/ElectiveRankingPage.tsx").then((module) => ({
-        default: module.ElectiveRankingPage,
-    })),
-);
 const MyExitExamRequestsPage = lazy(() =>
     import("./pages/MyExitExamRequestsPage.tsx").then((module) => ({
         default: module.MyExitExamRequestsPage,
@@ -396,11 +391,9 @@ export function App() {
                         <Route path="/advisors" element={<AdvisorsPage />} />
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
-                        {/* Req 129-135: elective survey and recommendations */}
+                        {/* Req 129-137: survey, recommendations, ranking and submitting choices */}
                         <Route path="/electives" element={<ElectivesPage />} />
                         <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
-                        {/* Req 136-137: rank, submit, change or withdraw elective choices */}
-                        <Route path="/electives/rank" element={<ElectiveRankingPage />} />
                         <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
