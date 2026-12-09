@@ -25,14 +25,14 @@ import { EVAL_PASSWORD } from "./users.eval.js";
  * priority electives below 40% full.
  */
 
-interface ElectiveDetails {
+export interface ElectiveDetails {
     description: string;
     attributes: IElectiveAttributes;
     prerequisites: string[];
     seats: { capacity: number; taken: number; priority: boolean; targetEnrollment: number };
 }
 
-const DETAILS: Record<string, ElectiveDetails> = {
+export const ELECTIVE_DETAILS: Record<string, ElectiveDetails> = {
     // Semester 9, Winter
     "CSEN 911": {
         description:
@@ -184,7 +184,7 @@ export async function seedEvalElectives(): Promise<UserDocument[]> {
     // Earlier submissions refer to seats that are reset below.
     await ElectiveSelection.deleteMany({});
 
-    for (const [courseCode, details] of Object.entries(DETAILS)) {
+    for (const [courseCode, details] of Object.entries(ELECTIVE_DETAILS)) {
         const course = await Course.findOneAndUpdate(
             { courseCode, courseType: "elective" },
             {
@@ -256,7 +256,7 @@ export async function seedEvalElectives(): Promise<UserDocument[]> {
     await seedAcademicRecords(winter, courses, added.map((student) => ({ student })));
 
     console.log(
-        `Electives: ${Object.keys(DETAILS).length} electives with seats, window open until ${closesAt.toDateString()}, ${added.length} students added`,
+        `Electives: ${Object.keys(ELECTIVE_DETAILS).length} electives with seats, window open until ${closesAt.toDateString()}, ${added.length} students added`,
     );
     return added;
 }

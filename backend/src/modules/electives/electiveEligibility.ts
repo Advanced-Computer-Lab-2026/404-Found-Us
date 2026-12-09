@@ -3,7 +3,9 @@ import { AcademicTerm, type AcademicTermDocument } from "../terms/AcademicTerm.j
 import { CourseOffering } from "../offerings/CourseOffering.js";
 import { isOfferingEligible } from "../offerings/offeringEligibility.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
-import type { CourseDocument, IElectiveAttributes } from "../courses/Course.js";
+// Imported for its model too: offerings are populated with their course here.
+import { Course, type CourseDocument, type IElectiveAttributes } from "../courses/Course.js";
+void Course;
 import type { UserDocument } from "../users/User.js";
 
 /** A refused elective action, with the HTTP status to answer with. */
