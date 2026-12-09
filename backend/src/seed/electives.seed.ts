@@ -8,6 +8,10 @@ import {
 import { AcademicTerm } from "../modules/terms/AcademicTerm.js";
 import { AcademicRecord } from "../modules/records/AcademicRecord.js";
 import { User } from "../modules/users/User.js";
+import ExtraHoursRequest from "../modules/advising_requests/ExtraHoursRequest.js";
+import { AdvisingSchedule } from "../modules/advising_schedule/AdvisingSchedule.js";
+import { StudentSchedule } from "../modules/schedules/StudentSchedule.js";
+import { StandardSchedule } from "../modules/scheduleTemplates/ScheduleTemplate.js";
 import { ElectiveWindow } from "../modules/electives/ElectiveWindow.js";
 import { ElectivePriority } from "../modules/electives/ElectivePriority.js";
 import {
@@ -18,26 +22,31 @@ import { hashSecret } from "../utils/hash.js";
 
 /**
  * Req 129-143: the elective data that is hardcoded in the database instead of
- * managed in the app (see the "Seeded Elective Data" sheet): ten tagged
- * electives with published offerings in the active term, which of them the
- * faculty wants filled, the selection window and the survey questions. Plus a
- * 9th-semester Normal Student to try the feature with.
+ * managed in the app (see the "Seeded Elective Data" sheet): a profile and a
+ * priority for each of the ten curriculum electives, the selection window and
+ * the survey questions. Plus a 9th-semester Normal Student to try the feature with.
  *
- * Every write is an upsert, so running it again changes nothing.
+ * Running it again changes nothing.
  */
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 export const ELECTIVE_STUDENT_EMAIL = "normal9@student.guc.edu.eg";
 
+/**
+ * The team's ten curriculum electives (eval/curriculum.eval.ts seeds the same
+ * codes and names). This seed only adds what recommendations need: a profile
+ * per course and the faculty's priority. It creates a course or an offering only
+ * when it is missing, so it also works on a database without the curriculum seed.
+ */
 interface ElectiveSeed {
     code: string;
     name: string;
-    prerequisites: string[];
+    semester: 9 | 10;
     profile: IElectiveProfile;
-    /** Students already in it, of the 50 seats: sets how full it looks. */
-    enrolled: number;
     flaggedPriority?: boolean;
     targetEnrollment: number;
+    /** Only for an offering this seed creates: students already in it, of 50. */
+    enrolled: number;
     lecture: [Day, string, string];
 }
 
@@ -54,9 +63,42 @@ function profile(
 
 const ELECTIVES: ElectiveSeed[] = [
     {
-        code: "CSEN 1076",
+        code: "CSEN 911",
+        name: "Machine Learning",
+        semester: 9,
+        profile: profile(
+            "Supervised and unsupervised learning, neural networks and model evaluation, built hands-on in Python notebooks.",
+            ["AI", "Data"],
+            "project-based",
+            "mixed",
+            "heavy",
+            ["MATH 401", "MATH 301", "CSEN 301"],
+        ),
+        targetEnrollment: 50,
+        enrolled: 46,
+        lecture: ["Sunday", "08:15", "09:45"],
+    },
+    {
+        code: "CSEN 912",
+        name: "Cloud Computing",
+        semester: 9,
+        profile: profile(
+            "Virtualisation, containers and deploying scalable services on a public cloud, practised in weekly labs.",
+            ["Networks"],
+            "lab-based",
+            "projects",
+            "medium",
+            ["CSEN 503", "CSEN 602"],
+        ),
+        flaggedPriority: true,
+        targetEnrollment: 45,
+        enrolled: 22,
+        lecture: ["Monday", "10:00", "11:30"],
+    },
+    {
+        code: "CSEN 913",
         name: "Natural Language Processing",
-        prerequisites: ["CSEN 301"],
+        semester: 9,
         profile: profile(
             "How computers read and produce human language: language models, parsing, translation and chatbots, with a research paper as the term project.",
             ["AI"],
@@ -65,62 +107,63 @@ const ELECTIVES: ElectiveSeed[] = [
             "heavy",
             ["MATH 401", "CSEN 502"],
         ),
-        enrolled: 41,
         targetEnrollment: 45,
-        lecture: ["Sunday", "08:30", "10:00"],
+        enrolled: 38,
+        lecture: ["Tuesday", "11:45", "13:15"],
     },
     {
-        code: "CSEN 1085",
-        name: "Machine Learning",
-        prerequisites: ["MATH 401"],
+        code: "DMET 911",
+        name: "Game Development",
+        semester: 9,
         profile: profile(
-            "Supervised and unsupervised learning, neural networks and model evaluation, built hands-on in Python notebooks.",
-            ["AI", "Data"],
+            "Game engines, gameplay programming and level design, from a prototype to a playable game.",
+            ["Graphics & Games"],
             "project-based",
-            "mixed",
+            "projects",
             "heavy",
-            ["MATH 301", "CSEN 301"],
+            ["DMET 502", "CSEN 401"],
         ),
-        enrolled: 50,
         targetEnrollment: 50,
-        lecture: ["Monday", "10:15", "11:45"],
+        enrolled: 50,
+        lecture: ["Wednesday", "08:15", "09:45"],
     },
     {
-        code: "CSEN 1042",
-        name: "Cloud Computing",
-        prerequisites: ["CSEN 503"],
+        code: "DMET 912",
+        name: "Augmented and Virtual Reality",
+        semester: 9,
         profile: profile(
-            "Virtualisation, containers and deploying scalable services on a public cloud, practised in weekly labs.",
-            ["Networks"],
+            "3D interaction, tracking and rendering for AR and VR headsets, practised in a lab with the devices.",
+            ["Graphics & Games", "Media"],
             "lab-based",
             "projects",
             "medium",
-            ["CSEN 602"],
+            ["DMET 502", "DMET 702"],
         ),
-        enrolled: 30,
-        targetEnrollment: 45,
-        lecture: ["Tuesday", "12:00", "13:30"],
+        flaggedPriority: true,
+        targetEnrollment: 40,
+        enrolled: 9,
+        lecture: ["Thursday", "10:00", "11:30"],
     },
     {
-        code: "CSEN 1095",
-        name: "Ethical Hacking",
-        prerequisites: ["CSEN 503"],
+        code: "CSEN 1011",
+        name: "Distributed Systems",
+        semester: 10,
         profile: profile(
-            "Finding and fixing vulnerabilities in web apps, networks and systems, in a legal lab environment.",
-            ["Security"],
-            "lab-based",
-            "assignments",
+            "Consistency, replication and fault tolerance in systems that run on many machines, with a written final exam.",
+            ["Networks"],
+            "theory-based",
+            "exams",
             "medium",
-            ["CSEN 602"],
+            ["CSEN 503", "CSEN 602"],
         ),
-        enrolled: 38,
         targetEnrollment: 45,
-        lecture: ["Wednesday", "08:30", "10:00"],
+        enrolled: 30,
+        lecture: ["Sunday", "10:00", "11:30"],
     },
     {
-        code: "CSEN 1068",
+        code: "CSEN 1012",
         name: "Blockchain Technologies",
-        prerequisites: [],
+        semester: 10,
         profile: profile(
             "Cryptographic foundations of blockchains, consensus protocols and smart contracts, with a written final exam.",
             ["Security", "Networks"],
@@ -129,97 +172,83 @@ const ELECTIVES: ElectiveSeed[] = [
             "medium",
             ["MATH 501", "CSEN 503"],
         ),
-        enrolled: 8,
         flaggedPriority: true,
         targetEnrollment: 30,
-        lecture: ["Thursday", "10:15", "11:45"],
-    },
-    {
-        code: "CSEN 1031",
-        name: "Big Data Analytics",
-        prerequisites: ["CSEN 501"],
-        profile: profile(
-            "Storing and analysing data at scale with distributed processing frameworks, ending in a team analytics project.",
-            ["Data"],
-            "project-based",
-            "projects",
-            "medium",
-            ["CSEN 604", "MATH 401"],
-        ),
-        enrolled: 33,
-        targetEnrollment: 45,
-        lecture: ["Sunday", "12:00", "13:30"],
-    },
-    {
-        code: "CSEN 1063",
-        name: "Advanced Software Engineering",
-        prerequisites: [],
-        profile: profile(
-            "Software architecture, testing and DevOps practice, applied by a team building one product through the term.",
-            ["Software Engineering"],
-            "project-based",
-            "projects",
-            "heavy",
-            ["CSEN 603", "CSEN 401"],
-        ),
-        enrolled: 20,
-        flaggedPriority: true,
-        targetEnrollment: 40,
+        enrolled: 8,
         lecture: ["Monday", "13:45", "15:15"],
     },
     {
-        code: "DMET 1061",
-        name: "Game Development",
-        prerequisites: ["DMET 502"],
-        profile: profile(
-            "Game engines, gameplay programming and level design, from a prototype to a playable game.",
-            ["Graphics & Games"],
-            "project-based",
-            "projects",
-            "heavy",
-            ["CSEN 401"],
-        ),
-        enrolled: 44,
-        targetEnrollment: 50,
-        lecture: ["Tuesday", "08:30", "10:00"],
-    },
-    {
-        code: "DMET 1071",
+        code: "DMET 1011",
         name: "Human-Computer Interaction",
-        prerequisites: [],
+        semester: 10,
         profile: profile(
             "Designing and evaluating interfaces with real users: interviews, prototyping and usability studies.",
             ["Software Engineering", "Media"],
             "research-based",
             "mixed",
             "light",
-            ["DMET 601"],
+            ["DMET 601", "CSEN 603"],
         ),
-        enrolled: 12,
+        flaggedPriority: true,
         targetEnrollment: 35,
-        lecture: ["Wednesday", "12:00", "13:30"],
+        enrolled: 12,
+        lecture: ["Tuesday", "08:15", "09:45"],
     },
     {
-        code: "DMET 1052",
-        name: "Augmented and Virtual Reality",
-        prerequisites: ["DMET 502"],
+        code: "DMET 1012",
+        name: "Speech Processing",
+        semester: 10,
         profile: profile(
-            "3D interaction, tracking and rendering for AR and VR headsets, practised in a lab with the devices.",
-            ["Graphics & Games", "Media"],
-            "lab-based",
-            "projects",
+            "Recognising and synthesising speech: signal features, acoustic models and voice assistants.",
+            ["Media", "AI"],
+            "theory-based",
+            "mixed",
             "medium",
-            ["DMET 702"],
+            ["DMET 603", "COMM 401"],
         ),
-        enrolled: 26,
         targetEnrollment: 40,
+        enrolled: 26,
+        lecture: ["Wednesday", "11:45", "13:15"],
+    },
+    {
+        code: "DMET 1013",
+        name: "Data Visualization",
+        semester: 10,
+        profile: profile(
+            "Turning data into clear, honest charts and interactive dashboards, built as a portfolio of projects.",
+            ["Data", "Media"],
+            "project-based",
+            "projects",
+            "light",
+            ["DMET 702", "MATH 401"],
+        ),
+        targetEnrollment: 40,
+        enrolled: 33,
         lecture: ["Thursday", "13:45", "15:15"],
     },
 ];
 
+/**
+ * Codes an earlier version of this seed created as its own electives. They
+ * duplicated the curriculum electives above, so they are removed when nothing
+ * refers to them.
+ */
+const LEGACY_CODES = [
+    "CSEN 1076",
+    "CSEN 1085",
+    "CSEN 1042",
+    "CSEN 1095",
+    "CSEN 1068",
+    "CSEN 1031",
+    "CSEN 1063",
+    "DMET 1061",
+    "DMET 1071",
+    "DMET 1052",
+];
+
 const TUTORIAL_TIMES: [Day, string, string][] = [
-    ["Saturday", "10:15", "11:45"],
-    ["Saturday", "12:00", "13:30"],
+    ["Saturday", "10:00", "11:30"],
+    ["Saturday", "11:45", "13:15"],
 ];
 const TUTORIAL_CAPACITY = 25;
 
@@ -269,6 +298,40 @@ function offeringGroups(seed: ElectiveSeed): IOfferingGroup[] {
             })),
         },
     ];
+}
+
+/** Removes the old duplicate electives, keeping any that real records already use. */
+async function removeLegacyElectives(): Promise<void> {
+    for (const code of LEGACY_CODES) {
+        const course = await Course.findOne({
+            courseCode: code,
+            electiveProfile: { $exists: true },
+        });
+        if (!course) continue;
+        const offerings = await CourseOffering.find({ course: course._id }).select("_id");
+        const offeringIds = offerings.map((offering) => offering._id);
+        const inUse =
+            (await AcademicRecord.exists({ course: course._id })) ||
+            (await ExtraHoursRequest.exists({ "courses.course": course._id })) ||
+            (await AdvisingSchedule.exists({
+                $or: [
+                    { "mandatoryCourses.course": course._id },
+                    { "additionalCourses.course": course._id },
+                    { "selectedSlots.course": course._id },
+                ],
+            })) ||
+            (await StudentSchedule.exists({ "registeredCourses.courseCode": code })) ||
+            (await StandardSchedule.exists({ "allocatedSlots.offeringId": { $in: offeringIds } }));
+        if (inUse) {
+            console.warn(
+                `Seed electives: kept old elective ${code}, it is used by student records.`,
+            );
+            continue;
+        }
+        await ElectivePriority.deleteMany({ offering: { $in: offeringIds } });
+        await CourseOffering.deleteMany({ course: course._id });
+        await Course.deleteOne({ _id: course._id });
+    }
 }
 
 type QuestionSeed = Omit<IElectiveSurveyQuestion, "isActive">;
@@ -472,41 +535,46 @@ export async function seedElectives(options: { studentPassword: string }): Promi
     const term = await AcademicTerm.findOne({ isActive: true });
     if (!term) throw new Error("Seed electives: no active academic term. Seed a term first.");
 
+    await removeLegacyElectives();
+
     for (const seed of ELECTIVES) {
+        // A missing course is created as curriculum.eval.ts creates it. Its faculty
+        // is "General" on purpose: major faculties count as required courses for the
+        // graduation planner and the extra-hours checks.
         const course = await Course.findOneAndUpdate(
             { courseCode: seed.code },
             {
-                $set: {
+                $set: { electiveProfile: seed.profile },
+                $setOnInsert: {
                     courseName: seed.name,
                     creditHours: 4,
                     lectureHours: 2,
                     tutorialHours: 2,
                     labHours: 0,
                     courseType: "elective",
-                    faculty: "CSEN/DMET",
-                    recommendedSemester: 9,
-                    offeringSeason: term.season ?? "Winter",
-                    prerequisites: seed.prerequisites,
-                    electiveProfile: seed.profile,
+                    faculty: "General",
+                    recommendedSemester: seed.semester,
+                    offeringSeason: seed.semester === 9 ? "Winter" : "Spring",
+                    prerequisites: [],
                 },
             },
             { upsert: true, returnDocument: "after", setDefaultsOnInsert: true },
         );
         let offering = await CourseOffering.findOne({ course: course!._id, term: term._id });
-        if (!offering) {
+        // Electives are offered in their own season only, like every curriculum course.
+        if (!offering && course!.offeringSeason === term.season) {
             offering = await CourseOffering.create({
                 course: course!._id,
                 term: term._id,
                 isPublished: true,
                 eligibleGroups: [
-                    ["CS", 9],
-                    ["CS", 10],
-                    ["DMET", 9],
-                    ["DMET", 10],
+                    ["MET", seed.semester],
+                    ["DMET", seed.semester],
                 ],
                 groups: offeringGroups(seed),
             });
         }
+        if (!offering) continue;
         await ElectivePriority.updateOne(
             { offering: offering._id },
             {

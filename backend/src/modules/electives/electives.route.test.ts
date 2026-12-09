@@ -148,6 +148,7 @@ describe("Electives: survey, eligibility and recommendations (Req 129-135, 138)"
         const dmetOnly = await elective("ELC 5", { electiveProfile: aiProject });
         const full = await elective("ELC 6", { electiveProfile: securityTheory });
         const security = await elective("ELC 7", { electiveProfile: securityTheory });
+        const placeholder = await elective("ELEC 9-I", {});
 
         const seniors: [string, number][] = [
             ["CS", 9],
@@ -173,6 +174,7 @@ describe("Electives: survey, eligibility and recommendations (Req 129-135, 138)"
         await offer(full, { groups: groups(40, 40) });
         const securityOffering = await offer(security, { groups: groups(40, 30) });
         await offer(ds);
+        await offer(placeholder);
         await ElectivePriority.create({
             offering: securityOffering._id,
             isPriority: true,
@@ -327,7 +329,8 @@ describe("Electives: survey, eligibility and recommendations (Req 129-135, 138)"
         const res = await senior.get("/api/electives");
         expect(res.status).toBe(200);
         expect(res.body.surveyUsed).toBe(false);
-        // ELC 2: unmet prerequisite; ELC 3: completed; ELC 4: unpublished; ELC 5: other major.
+        // ELC 2: unmet prerequisite; ELC 3: completed; ELC 4: unpublished; ELC 5: other
+        // major; ELEC 9-I: a curriculum placeholder, not a course.
         const codes = res.body.electives.map((e: { courseCode: string }) => e.courseCode);
         expect(codes.sort()).toEqual(["ELC 1", "ELC 6", "ELC 7"]);
 

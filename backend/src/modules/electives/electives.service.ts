@@ -24,6 +24,9 @@ import {
     type StudentContext,
 } from "./electiveScoring.js";
 
+/** Curriculum placeholders for an elective slot, such as "ELEC 9-I". */
+const ELECTIVE_PLACEHOLDER = /^ELEC\b/i;
+
 /** Req 129-143: only students in these semesters choose electives. */
 export const ELECTIVE_SEMESTERS = [9, 10] as const;
 
@@ -183,6 +186,8 @@ export async function studentElectives(
     const candidates = offerings.filter((offering) => {
         const course = offering.course;
         if (!course || course.courseType !== "elective") return false;
+        // "ELEC 9-I" and the like stand for an elective slot in the curriculum, not a course.
+        if (ELECTIVE_PLACEHOLDER.test(course.courseCode)) return false;
         if (!isOfferingEligible(offering.eligibleGroups, profile.major, profile.currentSemester)) {
             return false;
         }
