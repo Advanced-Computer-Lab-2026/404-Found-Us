@@ -5,6 +5,7 @@ import { AppHeader } from "./AppHeader.tsx";
 import { PageBoundary } from "./ui/PageBoundary.tsx";
 import "./appShell.css";
 import { BackLink } from "./BackLink.tsx";
+import { InternshipReminder } from "./InternshipReminder.tsx";
 
 function layoutHeader(path: string): { title: string; subtitle: string } | undefined {
     if (path === "/profile") {
@@ -44,6 +45,7 @@ export function AppLayout() {
     return (
         <Flex className="app-shell" bg="var(--app-canvas)" mih="100vh" gap={24} p={24}>
             <Sidebar />
+            <InternshipReminder />
             <Box
                 component="main"
                 id="main-content"
