@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { createPortal } from "react-dom";
 import {
     Alert,
     Badge,
@@ -22,6 +23,7 @@ import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 
 type Section = "incorrect" | "no-metric";
+type Period = "all" | "today" | "3d" | "7d" | "30d" | "custom";
 
 type Summary = {
     incorrectQuestions: number;
@@ -47,16 +49,44 @@ type Submissions = {
     pageSize: number;
 };
 
+type ReportSubmission = Pick<Submission, "question" | "answerText" | "metric" | "createdAt">;
+
+type IssueReport = {
+    generatedAt: Date;
+    scope: { role: string; from: string; to: string; search: string };
+    sections: Record<Section, ReportSubmission[]>;
+};
+
 const emptyFilters = { role: "", from: "", to: "" };
 const sectionTitles: Record<Section, string> = {
     incorrect: "Reported incorrect",
     "no-metric": "No metric matched",
+};
+const periodOptions: { value: Period; label: string }[] = [
+    { value: "all", label: "All time" },
+    { value: "today", label: "Today" },
+    { value: "3d", label: "Last 3 days" },
+    { value: "7d", label: "Last 7 days" },
+    { value: "30d", label: "Last 30 days" },
+    { value: "custom", label: "Custom range" },
+];
+// How many days back the preset starts, counting today as day 1
+const periodDays: Record<Exclude<Period, "all" | "custom">, number> = {
+    today: 1,
+    "3d": 3,
+    "7d": 7,
+    "30d": 30,
 };
 const utcTime = new Intl.DateTimeFormat("en", {
     dateStyle: "medium",
     timeStyle: "short",
     timeZone: "UTC",
 });
+
+// YYYY-MM-DD in UTC, `days - 1` days before today (the backend filters in UTC)
+function utcStartDate(days: number) {
+    return new Date(Date.now() - (days - 1) * 86_400_000).toISOString().slice(0, 10);
+}
 
 function useQuestionLogData<T>(path: string | null, revision: number) {
     const [result, setResult] = useState<{ key: string; data?: T; error?: string } | null>(null);
@@ -88,6 +118,116 @@ function useQuestionLogData<T>(path: string | null, revision: number) {
     return path && result?.key === key ? result : null;
 }
 
+async function fetchIssueSubmissions(section: Section, query: string): Promise<ReportSubmission[]> {
+    const params = new URLSearchParams(query);
+    params.set("section", section);
+
+    async function loadPage(page: number) {
+        params.set("page", String(page));
+        return apiRequest<Submissions>(`/analytics/query-log/submissions?${params.toString()}`);
+    }
+
+    const first = await loadPage(1);
+    const rows = [...first.rows];
+    const totalPages = Math.ceil(first.total / first.pageSize);
+
+    for (let page = 2; page <= totalPages; page += 1) {
+        const result = await loadPage(page);
+        if (result.total !== first.total || result.pageSize !== first.pageSize) {
+            throw new Error("The question log changed during export. Please try again.");
+        }
+        rows.push(...result.rows);
+    }
+
+    if (rows.length !== first.total || new Set(rows.map((row) => row.id)).size !== rows.length) {
+        throw new Error("The question log changed during export. Please try again.");
+    }
+
+    return rows.map(({ question, answerText, metric, createdAt }) => ({
+        question, answerText, metric, createdAt,
+    }));
+}
+
+const reportPrintStyles = `
+    .analytics-issues-print { display: none; }
+    .analytics-issues-report { overflow-wrap: anywhere; }
+    .analytics-issues-report h2 { font-size: 1.5rem; margin: 0 0 0.75rem; }
+    .analytics-issues-report h3 { font-size: 1.125rem; margin: 1.5rem 0 0.75rem; }
+    .analytics-issues-report h4 { margin: 0 0 0.4rem; font-size: 1rem; }
+    .analytics-issues-report p { margin: 0.3rem 0; }
+    .analytics-issues-report article { margin: 0.85rem 0; }
+    .analytics-issues-report ul { margin: 0.35rem 0; padding-inline-start: 1.5rem; }
+    .analytics-issues-report li { margin: 0.4rem 0; }
+    .analytics-issues-report .answer-text { white-space: pre-wrap; }
+
+    @media print {
+        @page { margin: 15mm; }
+        html, body { height: auto !important; overflow: visible !important; margin: 0 !important; }
+        body > :not(.analytics-issues-print) { display: none !important; }
+        .analytics-issues-print { display: block !important; color: #111; background: #fff; }
+        .analytics-issues-print h2, .analytics-issues-print h3, .analytics-issues-print h4 {
+            break-after: avoid;
+        }
+        .analytics-issues-print li { break-inside: avoid; }
+    }
+`;
+
+function IssuesReport({ report }: { report: IssueReport }) {
+    const { scope } = report;
+    const filters = [
+        scope.role ? `Asked by role: ${scope.role}` : "",
+        scope.from ? `From ${scope.from} (UTC)` : "",
+        scope.to ? `Through ${scope.to} (UTC)` : "",
+        scope.search ? `Search: ${scope.search}` : "",
+    ].filter(Boolean);
+
+    return (
+        <div className="analytics-issues-report">
+            <h2>Ask Your Analytics issue report</h2>
+            <p>Exported {utcTime.format(report.generatedAt)} UTC</p>
+            <p>{filters.length > 0 ? filters.join(" · ") : "All roles and dates"}</p>
+            <p>Includes issues for questions asked at least twice within these filters.</p>
+            {(["incorrect", "no-metric"] as const).map((section) => {
+                const submissions = report.sections[section];
+                const byQuestion = new Map<string, ReportSubmission[]>();
+
+                for (const row of submissions) {
+                    const entries = byQuestion.get(row.question);
+                    if (entries) entries.push(row);
+                    else byQuestion.set(row.question, [row]);
+                }
+
+                return (
+                    <section key={section}>
+                        <h3>{sectionTitles[section]} ({byQuestion.size})</h3>
+                        {byQuestion.size === 0 && <p>No matching issues.</p>}
+                        {Array.from(byQuestion, ([question, attempts]) => (
+                            <article key={question}>
+                                <h4>{question}</h4>
+                                {section === "incorrect" ? (
+                                    <ul>
+                                        {attempts.map((attempt, index) => (
+                                            <li key={index}>
+                                                <time dateTime={attempt.createdAt}>
+                                                    {utcTime.format(new Date(attempt.createdAt))} UTC
+                                                </time>
+                                                <p><strong>Metric used:</strong> {attempt.metric ? <code>{attempt.metric}</code> : "None recorded"}</p>
+                                                <p className="answer-text"><strong>Answer:</strong> {attempt.answerText || "Answer text wasn’t saved."}</p>
+                                            </li>
+                                        ))}
+                                    </ul>
+                                ) : (
+                                    <p>{attempts.length} {attempts.length === 1 ? "submission" : "submissions"} with no metric matched.</p>
+                                )}
+                            </article>
+                        ))}
+                    </section>
+                );
+            })}
+        </div>
+    );
+}
+
 export function AnalyticsQuestionLogPage() {
     const { user } = useAuth();
 
@@ -105,12 +245,16 @@ export function AnalyticsQuestionLogPage() {
 
 export function AnalyticsQuestionLog() {
     const [filters, setFilters] = useState(emptyFilters);
+    const [period, setPeriod] = useState<Period>("all");
     const [filtersOpen, setFiltersOpen] = useState(false);
     const [section, setSection] = useState<Section | null>(null);
     const [page, setPage] = useState(1);
     const [revision, setRevision] = useState(0);
     const [search, setSearch] = useState("");
     const [debouncedSearch, setDebouncedSearch] = useState("");
+    const [report, setReport] = useState<IssueReport | null>(null);
+    const [exporting, setExporting] = useState(false);
+    const [exportError, setExportError] = useState("");
 
     useEffect(() => {
         const timer = window.setTimeout(() => {
@@ -122,12 +266,26 @@ export function AnalyticsQuestionLog() {
     const detailsId = useId();
     const filterPanelId = useId();
 
-    const activeFilters = Object.entries(filters).filter(([, value]) => value !== "");
+    // The from/to actually sent to the API: a preset's dates, or the custom inputs
+    const effectiveFilters = {
+        role: filters.role,
+        from:
+            period === "custom"
+                ? filters.from
+                : period === "all"
+                  ? ""
+                  : utcStartDate(periodDays[period]),
+        to: period === "custom" ? filters.to : "",
+    };
+    const activeFilters = Object.entries(effectiveFilters).filter(([, value]) => value !== "");
+    const filterCount = (filters.role ? 1 : 0) + (period !== "all" ? 1 : 0);
     const params = new URLSearchParams(activeFilters);
     if (debouncedSearch) params.set("search", debouncedSearch);
     const query = params.toString();
     const repeatCountQuery = new URLSearchParams(activeFilters).toString();
-    const invalidDates = Boolean(filters.from && filters.to && filters.from > filters.to);
+    const invalidDates = Boolean(
+        effectiveFilters.from && effectiveFilters.to && effectiveFilters.from > effectiveFilters.to,
+    );
     const summary = useQuestionLogData<Summary>(
         invalidDates ? null : `/analytics/query-log/summary${query ? `?${query}` : ""}`,
         revision,
@@ -160,34 +318,103 @@ export function AnalyticsQuestionLog() {
         setPage(1);
     }
 
+    function changePeriod(next: Period) {
+        setPeriod(next);
+        // Leaving custom mode drops the typed dates so they can't linger invisibly
+        if (next !== "custom") setFilters((current) => ({ ...current, from: "", to: "" }));
+        setPage(1);
+    }
+
+    function clearFilters() {
+        setFilters(emptyFilters);
+        setPeriod("all");
+        setPage(1);
+    }
+
     function toggleDetails(nextSection: Section) {
         setSection((current) => (current === nextSection ? null : nextSection));
         setPage(1);
     }
 
+    async function prepareExport() {
+        const scope = { ...effectiveFilters, search: search.trim() };
+        const exportQuery = new URLSearchParams(
+            Object.entries(scope).filter(([, value]) => value !== ""),
+        ).toString();
+
+        setExporting(true);
+        setExportError("");
+        try {
+            const [incorrect, noMetric] = await Promise.all([
+                fetchIssueSubmissions("incorrect", exportQuery),
+                fetchIssueSubmissions("no-metric", exportQuery),
+            ]);
+            setReport({
+                generatedAt: new Date(),
+                scope,
+                sections: { incorrect, "no-metric": noMetric },
+            });
+        } catch (error) {
+            setExportError(error instanceof Error ? error.message : "Could not prepare the report.");
+        } finally {
+            setExporting(false);
+        }
+    }
+
+    if (report) {
+        return (
+            <Stack gap="md" pb="xl">
+                <Group justify="space-between" gap="sm">
+                    <Button variant="default" onClick={() => setReport(null)}>Back to question log</Button>
+                    <Button onClick={() => window.print()}>Print / Save as PDF</Button>
+                </Group>
+                <Paper withBorder p={{ base: "md", sm: "xl" }}>
+                    <IssuesReport report={report} />
+                </Paper>
+                {createPortal(
+                    <div className="analytics-issues-print">
+                        <style>{reportPrintStyles}</style>
+                        <IssuesReport report={report} />
+                    </div>,
+                    document.body,
+                )}
+            </Stack>
+        );
+    }
+
     const data = summary?.data;
+    const noRepeats = data && data.incorrectQuestions === 0 && data.noMetricQuestions === 0;
 
     return (
-       <Stack w="100%" gap="md" pb="xl">
-            <Group gap="sm" align="center" wrap="nowrap">
+        <Stack w="100%" gap="md" pb="xl">
+            <Group gap="sm" align="center">
                 <TextInput
                     aria-label="Search questions"
                     placeholder="Search questions"
                     leftSection={<IconSearch size={16} aria-hidden="true" />}
                     value={search}
                     onChange={(event) => setSearch(event.currentTarget.value)}
-                    style={{ flex: 1 }}
+                    style={{ flex: "1 1 220px" }}
                 />
                 <Button
-                    variant={filtersOpen || activeFilters.length > 0 ? "light" : "default"}
+                    variant={filtersOpen || filterCount > 0 ? "light" : "default"}
                     leftSection={<IconAdjustmentsHorizontal size={16} aria-hidden="true" />}
                     aria-expanded={filtersOpen}
                     aria-controls={filterPanelId}
                     onClick={() => setFiltersOpen((open) => !open)}
                 >
-                    {activeFilters.length > 0 ? `Filters (${activeFilters.length})` : "Filters"}
+                    {filterCount > 0 ? `Filters (${filterCount})` : "Filters"}
+                </Button>
+                <Button
+                    variant="light"
+                    loading={exporting}
+                    disabled={invalidDates}
+                    onClick={() => void prepareExport()}
+                >
+                    Export issues as PDF
                 </Button>
             </Group>
+            {exportError && <Alert color="red" title="Could not export issues">{exportError}</Alert>}
 
             <div id={filterPanelId} hidden={!filtersOpen}>
                 <Paper withBorder p="sm">
@@ -202,31 +429,36 @@ export function AnalyticsQuestionLog() {
                                 onChange={(role) => changeFilter("role", role ?? "")}
                                 clearable
                             />
-                            <TextInput
+                            <Select
                                 size="sm"
-                                type="date"
-                                label="From (UTC)"
-                                value={filters.from}
-                                onChange={(event) => changeFilter("from", event.currentTarget.value)}
+                                label="Period"
+                                data={periodOptions}
+                                value={period}
+                                onChange={(value) => changePeriod((value as Period | null) ?? "all")}
+                                allowDeselect={false}
                             />
-                            <TextInput
-                                size="sm"
-                                type="date"
-                                label="To (UTC)"
-                                value={filters.to}
-                                onChange={(event) => changeFilter("to", event.currentTarget.value)}
-                            />
+                            {period === "custom" && (
+                                <>
+                                    <TextInput
+                                        size="sm"
+                                        type="date"
+                                        label="From (UTC)"
+                                        value={filters.from}
+                                        onChange={(event) => changeFilter("from", event.currentTarget.value)}
+                                    />
+                                    <TextInput
+                                        size="sm"
+                                        type="date"
+                                        label="To (UTC)"
+                                        value={filters.to}
+                                        onChange={(event) => changeFilter("to", event.currentTarget.value)}
+                                    />
+                                </>
+                            )}
                         </SimpleGrid>
-                        {activeFilters.length > 0 && (
+                        {filterCount > 0 && (
                             <Group justify="flex-end">
-                                <Button
-                                    variant="subtle"
-                                    size="xs"
-                                    onClick={() => {
-                                        setFilters(emptyFilters);
-                                        setPage(1);
-                                    }}
-                                >
+                                <Button variant="subtle" size="xs" onClick={clearFilters}>
                                     Clear filters
                                 </Button>
                             </Group>
@@ -326,26 +558,28 @@ export function AnalyticsQuestionLog() {
                             );
                         })}
                     </SimpleGrid>
+                    {noRepeats && filterCount > 0 && (
+                        <Group gap="xs" align="center">
+                            <Text size="xs" c="dimmed">
+                                Nothing counts as repeated with these filters. A question needs at least two asks
+                                inside them, so filtering to one role or a short period can hide it.
+                            </Text>
+                            <Button variant="subtle" size="compact-xs" onClick={clearFilters}>
+                                Clear filters
+                            </Button>
+                        </Group>
+                    )}
                 </Stack>
             )}
 
             <Stack id={detailsId} gap="sm" aria-label="Submission details">
                 {section && !invalidDates && (
                     <>
-                        <Group justify="space-between" align="center">
-                            <Text component="h2" size="sm" fw={600}>
-                                {sectionTitles[section]}
-                                {submissions?.data && (
-                                    <Text component="span" size="sm" c="dimmed" fw={400}>
-                                        {" "}
-                                        – {submissions.data.total} submission{submissions.data.total === 1 ? "" : "s"}
-                                    </Text>
-                                )}
+                        {submissions?.data && (
+                            <Text size="sm" c="dimmed">
+                                {submissions.data.total} submission{submissions.data.total === 1 ? "" : "s"}
                             </Text>
-                            <Button variant="subtle" size="compact-xs" onClick={() => setSection(null)}>
-                                Close
-                            </Button>
-                        </Group>
+                        )}
                         {submissions?.error ? (
                             <Alert color="red" title="Could not load submissions">
                                 <Stack align="flex-start" gap="xs">
@@ -407,17 +641,14 @@ export function AnalyticsQuestionLog() {
                     alignItems: "baseline",
                 }}
             >
-                <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>Answer given</Text>
-                {answer ? (
-                    <Text size="sm" fw={600} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
-                        {answer}
-                    </Text>
-                ) : (
-                    <Text size="sm" fw={500} c="orange.8">
-                        None, couldn’t match a metric
-                    </Text>
-                )}
-
+                {answer && (
+    <>
+        <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>Answer given</Text>
+        <Text size="sm" fw={600} style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+            {answer}
+        </Text>
+    </>
+)}
                 {row.metric && (
                     <>
                         <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>Metric used</Text>
