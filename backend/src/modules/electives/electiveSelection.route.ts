@@ -6,6 +6,9 @@ import { User } from "../users/User.js";
 import { ElectiveSelection } from "./ElectiveSelection.js";
 import { ElectiveRefusal, loadElectiveContext } from "./electiveEligibility.js";
 import { findResponse } from "./electives.service.js";
+import { listElectiveStudents } from "./electiveStudents.js";
+import { autoAssignElectives } from "./electiveAutoAssign.js";
+import { electiveDashboard } from "./electiveDashboard.js";
 import {
     MAX_ALTERNATIVES,
     assertMayReview,
@@ -102,6 +105,63 @@ electiveSelectionRouter.put("/", requireAuth, async (req, res, next) => {
         const choiceIds = readChoiceIds(req.body);
         const selection = await changeElectiveChoices(req.user!, choiceIds);
         res.json(presentSelection(selection));
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
+        next(error);
+    }
+});
+
+/**
+ * GET /api/electives/selection/students?search=&studentType=&major=&semester=&advisor=&survey=&status=&elective=
+ *
+ * Req 140-141 (Coordinator): every 9th- and 10th-semester student and where
+ * they are in elective selection, searched and filtered.
+ */
+electiveSelectionRouter.get("/students", requireAuth, requireRole("Coordinator"), async (req, res, next) => {
+    try {
+        const text = (key: string) => (typeof req.query[key] === "string" ? (req.query[key] as string).slice(0, 100) : undefined);
+        res.json(
+            await listElectiveStudents({
+                search: text("search"),
+                studentType: text("studentType"),
+                major: text("major"),
+                semester: text("semester"),
+                advisor: text("advisor"),
+                survey: text("survey"),
+                status: text("status"),
+                elective: text("elective"),
+            }),
+        );
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
+        next(error);
+    }
+});
+
+/**
+ * GET /api/electives/selection/dashboard?major=&priority=
+ *
+ * Req 142 (Coordinator): enrollment per elective offering this term.
+ */
+electiveSelectionRouter.get("/dashboard", requireAuth, requireRole("Coordinator"), async (req, res, next) => {
+    try {
+        const text = (key: string) => (typeof req.query[key] === "string" ? (req.query[key] as string).slice(0, 50) : undefined);
+        res.json(await electiveDashboard({ major: text("major"), priority: text("priority") }));
+    } catch (error) {
+        if (respondRefusal(error, res)) return;
+        next(error);
+    }
+});
+
+/**
+ * POST /api/electives/selection/auto-assign
+ *
+ * Req 143 (Coordinator): after the window closes, assigns electives to Normal
+ * Students who did not submit, and lists who needs manual handling.
+ */
+electiveSelectionRouter.post("/auto-assign", requireAuth, requireRole("Coordinator"), async (req, res, next) => {
+    try {
+        res.json(await autoAssignElectives(req.user!));
     } catch (error) {
         if (respondRefusal(error, res)) return;
         next(error);

@@ -32,6 +32,7 @@ const STATUS_COLORS: Record<string, string> = {
     // Elective selection (Sprint 3)
     confirmed: "green",
     "auto-assigned": "green",
+    "survey completed": "brand",
     accepted: "green",
     completed: "green",
     rejected: "red",

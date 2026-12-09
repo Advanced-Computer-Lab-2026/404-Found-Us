@@ -28,13 +28,7 @@ export interface EligibleElective {
 }
 
 export type ElectiveChoiceStatus =
-    | "submitted"
-    | "confirmed"
-    | "full"
-    | "alternative"
-    | "approved"
-    | "rejected"
-    | "withdrawn";
+    "submitted" | "confirmed" | "full" | "alternative" | "approved" | "rejected" | "withdrawn";
 
 export interface ElectiveSelection {
     id: string;
@@ -139,7 +133,114 @@ export function reviewElectiveChoices(
     });
 }
 
+/** Req 140: one student in the Coordinator's elective-selection list. */
+export interface ElectiveStudentRow {
+    id: string;
+    studentId: string;
+    fullName: string;
+    email: string;
+    studentType: "Normal" | "Advising";
+    major: string;
+    semester: number;
+    advisor: { id: string; fullName: string } | null;
+    surveyStatus: "not_started" | "draft" | "submitted" | "skipped";
+    status: string;
+    electives: { courseCode: string; courseName: string; status: ElectiveChoiceStatus }[];
+    updatedAt: string | null;
+}
+
+/** Req 141: search and filters, all optional and combined. */
+export type ElectiveStudentFilters = {
+    search: string;
+    studentType: string;
+    major: string;
+    semester: string;
+    advisor: string;
+    survey: string;
+    status: string;
+    elective: string;
+};
+
+export interface ElectiveStudentList {
+    term: { id: string; name: string };
+    /** Req 143: whether auto-assign can run, and for how many Normal Students. */
+    autoAssign: { ready: boolean; students: number };
+    window: {
+        state: ElectiveOverview["window"]["state"];
+        opensAt: string | null;
+        closesAt: string | null;
+    };
+    total: number;
+    rows: ElectiveStudentRow[];
+    options: {
+        majors: string[];
+        advisors: { id: string; fullName: string }[];
+        electives: { courseCode: string; courseName: string }[];
+    };
+}
+
+/** Req 143: what auto-assign did. */
+export interface AutoAssignResult {
+    assigned: { studentId: string; fullName: string; electives: string[] }[];
+    manual: { studentId: string; fullName: string; electives: string[]; reason: string }[];
+    advising: { studentId: string; fullName: string; status: string }[];
+}
+
+export function autoAssignElectives(): Promise<AutoAssignResult> {
+    return apiRequest("/electives/selection/auto-assign", { method: "POST" });
+}
+
+export function getElectiveStudents(
+    filters: Partial<ElectiveStudentFilters> = {},
+): Promise<ElectiveStudentList> {
+    const query = new URLSearchParams(
+        Object.entries(filters).filter((entry): entry is [string, string] => !!entry[1]),
+    ).toString();
+    return apiRequest(`/electives/selection/students${query ? `?${query}` : ""}`);
+}
+
 /** Req 137: withdraws all the choices and gives back every seat held. */
 export function withdrawElectiveChoices(): Promise<ElectiveSelection> {
     return apiRequest("/electives/selection/withdraw", { method: "POST" });
+}
+
+/** Req 142: one elective offering on the enrollment dashboard. */
+export interface ElectiveDashboardRow {
+    offeringId: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    majors: string[];
+    capacity: number;
+    enrolled: number;
+    fillRate: number | null;
+    targetEnrollment: number | null;
+    isPriority: boolean;
+    recommended: number;
+    chosen: number;
+}
+
+export type ElectiveDashboardFilters = { major: string; priority: string };
+
+export interface ElectiveDashboard {
+    term: { id: string; name: string };
+    totals: {
+        electives: number;
+        capacity: number;
+        enrolled: number;
+        fillRate: number | null;
+        priority: number;
+        belowTarget: number;
+    };
+    rows: ElectiveDashboardRow[];
+    options: { majors: string[] };
+}
+
+export function getElectiveDashboard(
+    filters: Partial<ElectiveDashboardFilters> = {},
+): Promise<ElectiveDashboard> {
+    const query = new URLSearchParams(
+        Object.entries(filters).filter((entry): entry is [string, string] => !!entry[1]),
+    ).toString();
+    return apiRequest(`/electives/selection/dashboard${query ? `?${query}` : ""}`);
 }

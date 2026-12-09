@@ -232,6 +232,16 @@ const AdvisingSlotSelectionPage = lazy(() =>
         default: module.AdvisingSlotSelectionPage,
     })),
 );
+const ElectiveEnrollmentPage = lazy(() =>
+    import("./pages/ElectiveEnrollmentPage.tsx").then((module) => ({
+        default: module.ElectiveEnrollmentPage,
+    })),
+);
+const ElectiveSelectionsPage = lazy(() =>
+    import("./pages/ElectiveSelectionsPage.tsx").then((module) => ({
+        default: module.ElectiveSelectionsPage,
+    })),
+);
 const PendingWorkDashboardPage = lazy(() =>
     import("./pages/PendingWorkDashboardPage.tsx").then((module) => ({
         default: module.PendingWorkDashboardPage,
@@ -396,6 +406,10 @@ export function App() {
                         <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
                         <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        {/* Req 140-141: Coordinator's elective-selection list */}
+                        <Route path="/elective-selection" element={<ElectiveSelectionsPage />} />
+                        {/* Req 142: elective enrollment dashboard */}
+                        <Route path="/elective-enrollment" element={<ElectiveEnrollmentPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
                         <Route

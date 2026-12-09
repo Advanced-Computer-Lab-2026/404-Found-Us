@@ -151,7 +151,7 @@ async function creditCheckFor(
  * what offeringSeats read off the tutorials; only an offering without a count
  * gets one, so two first takers cannot both start it.
  */
-async function takeSeat(elective: EligibleElective, session: mongoose.ClientSession): Promise<boolean> {
+export async function takeSeat(elective: EligibleElective, session: mongoose.ClientSession): Promise<boolean> {
     await CourseOffering.updateOne(
         { _id: elective.offeringId, electiveSeats: { $exists: false } },
         { $set: { electiveSeats: { capacity: elective.capacity, taken: elective.taken } } },
@@ -184,7 +184,7 @@ function holdsSeat(choice: IElectiveChoice): boolean {
 }
 
 /** Runs the work in one transaction and returns what it saved. */
-async function inTransaction(
+export async function inTransaction(
     work: (session: mongoose.ClientSession) => Promise<ElectiveSelectionDocument>,
 ): Promise<ElectiveSelectionDocument> {
     const session = await mongoose.startSession();
@@ -610,7 +610,7 @@ export async function reviewElectiveChoices(
     return selection;
 }
 
-function toChoice(
+export function toChoice(
     elective: { offeringId: string; courseId: string; courseCode: string; courseName: string; creditHours: number },
     index: number,
     status: IElectiveChoice["status"],
