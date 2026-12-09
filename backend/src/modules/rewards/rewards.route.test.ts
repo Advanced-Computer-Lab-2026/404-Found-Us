@@ -376,7 +376,6 @@ describe("Sponsor Rewards", () => {
 
         it("accepts a link on its own, without a file", async () => {
             const task = await admin.post("/api/rewards/admin/tasks").send({
-                sponsor: sponsorId,
                 type: "ai_log",
                 title: "Link-only log",
                 points: 10,
@@ -396,6 +395,54 @@ describe("Sponsor Rewards", () => {
             expect(entry).toMatchObject({
                 logText: null,
                 logUrl: "https://claude.ai/share/link-only",
+            });
+        });
+
+        it("keeps a submitted task visible after it closes, but does not reopen it", async () => {
+            const created = await admin.post("/api/rewards/admin/tasks").send({
+                type: "ai_log",
+                title: "Closing log",
+                points: 15,
+            });
+            const taskId = created.body.task.id as string;
+            const sent = await normal
+                .post(`/api/rewards/tasks/${taskId}/submissions`)
+                .send({ logText: "My log" });
+            expect(sent.status).toBe(201);
+
+            // The task closes while the log is still waiting, then it is rejected.
+            const closed = await admin
+                .patch(`/api/rewards/admin/tasks/${taskId}`)
+                .send({ endsAt: new Date(Date.now() - 60_000).toISOString() });
+            expect(closed.status).toBe(200);
+            const review = await admin
+                .post(`/api/rewards/admin/submissions/${sent.body.submission.id}/review`)
+                .send({ decision: "reject", note: "Too short" });
+            expect(review.status).toBe(200);
+
+            const find = async (agent: typeof normal) =>
+                (await agent.get("/api/rewards/tasks")).body.tasks.find(
+                    (task: { id: string }) => task.id === taskId,
+                );
+            expect(await find(normal)).toMatchObject({
+                isOpen: false,
+                mySubmission: { status: "rejected", reviewNote: "Too short" },
+            });
+            // A student who never sent it does not see the closed task.
+            expect(await find(advising)).toBeUndefined();
+
+            const again = await normal
+                .post(`/api/rewards/tasks/${taskId}/submissions`)
+                .send({ logText: "A better log" });
+            expect(again.status).toBe(404);
+        });
+
+        it("shows the student the note on an approved log", async () => {
+            const res = await advising.get("/api/rewards/tasks");
+            const task = res.body.tasks.find((entry: { id: string }) => entry.id === aiLogId);
+            expect(task).toMatchObject({
+                isOpen: true,
+                mySubmission: { status: "approved", reviewNote: "Great log" },
             });
         });
 

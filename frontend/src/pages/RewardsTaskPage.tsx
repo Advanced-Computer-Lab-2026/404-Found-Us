@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { Button, Stack } from "@mantine/core";
-import { useNavigate, useParams } from "react-router";
+import { Stack } from "@mantine/core";
+import { Navigate, useNavigate, useParams } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { TaskSubmitForm } from "../components/rewards/TaskSubmitForm.tsx";
 import { Panel } from "../components/ui/index.tsx";
@@ -42,11 +42,6 @@ export function RewardsTaskPage() {
     if (!allowed) return <NoAccess text="Sponsor rewards are for students." />;
 
     const backToTasks = () => navigate("/rewards");
-    const back = (
-        <Button variant="default" onClick={backToTasks}>
-            Back to tasks
-        </Button>
-    );
 
     let body;
     if (error) {
@@ -62,27 +57,10 @@ export function RewardsTaskPage() {
     } else if (task === undefined) {
         body = <LoadingState />;
     } else if (task === null) {
-        body = (
-            <EmptyState
-                framed
-                title="This task isn't open"
-                text="It may have closed or been taken down by the sponsor."
-                action={back}
-            />
-        );
-    } else if (!canSubmit(task.mySubmission)) {
-        body = (
-            <EmptyState
-                framed
-                title="You've already done this task"
-                text={
-                    task.mySubmission?.status === "pending"
-                        ? "Your AI log is waiting for review."
-                        : `You earned ${task.mySubmission?.pointsAwarded ?? task.points} points for it.`
-                }
-                action={back}
-            />
-        );
+        body = <EmptyState framed title="This task isn't open" text="It may have closed." />;
+    } else if (!canSubmit(task)) {
+        // Already sent: the task list shows where it stands.
+        return <Navigate to="/rewards" replace />;
     } else {
         body = (
             <Panel>

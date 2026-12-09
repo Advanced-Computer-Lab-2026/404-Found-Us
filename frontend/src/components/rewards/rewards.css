@@ -146,7 +146,20 @@
     margin-left: 4px;
 }
 
-/* Fixed facts about a task (sponsor, type, points): plain label and value rows. */
+/*
+ * Earn points, Status column: the action buttons and the status badges share one
+ * size and shape, wide enough for the longest label, "Waiting for review".
+ */
+.reward-table .reward-status {
+    width: 136px;
+    height: 26px;
+    padding: 0 8px;
+    border-radius: 999px;
+    font-size: var(--mantine-font-size-xs);
+    font-weight: 600;
+}
+
+/* Fixed facts about a task (type, points): plain label and value rows. */
 .reward-facts {
     display: grid;
     grid-template-columns: max-content 1fr;
@@ -250,6 +263,29 @@ textarea.reward-fill-input {
     resize: none;
 }
 
+/* A voucher's codes: how they are made, then the list with Copy in its corner. */
+.reward-codes,
+.reward-codes-list {
+    display: flex;
+    flex-direction: column;
+}
+.reward-codes {
+    gap: 12px;
+}
+.reward-codes-list {
+    position: relative;
+}
+.reward-codes-fill,
+.reward-codes-fill .reward-codes-list {
+    flex: 1;
+    min-height: 0;
+}
+.reward-codes-copy {
+    position: absolute;
+    right: 16px;
+    bottom: 10px;
+}
+
 /* Taking a survey: numbered questions split by thin lines, no boxes. */
 .reward-answer-row {
     display: flex;
@@ -267,7 +303,7 @@ textarea.reward-fill-input {
 }
 
 /*
- * Taking a task: the sponsor, points and dates in a white band with a thin
+ * Taking a task: the points and dates in a white band with a thin
  * border, so it reads apart from the questions on the page's background.
  */
 .reward-task-head {

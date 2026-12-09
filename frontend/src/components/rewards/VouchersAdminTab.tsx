@@ -16,6 +16,7 @@ import {
 } from "@mantine/core";
 import { IconAlertCircle, IconPlus } from "@tabler/icons-react";
 import { useNavigate } from "react-router";
+import { CodesField } from "./CodesField.tsx";
 import { DateTimeField } from "./DateTimeField.tsx";
 import "./rewards.css";
 import {
@@ -35,32 +36,7 @@ import { errorMessage } from "../../utils/errors.ts";
 import { showError, showInfo, showSuccess } from "../../utils/feedback.ts";
 import { formatDate } from "../../utils/format.ts";
 import { fromLocalInput, toLocalInput } from "./dates.ts";
-
-// Limits from the backend's zod schema.
-const MAX_CODES = 1000;
-const MAX_CODE_CHARS = 200;
-
-/** One code per line; blank lines ignored. */
-function parseCodes(text: string): string[] {
-    return text
-        .split(/\r?\n/)
-        .map((line) => line.trim())
-        .filter(Boolean);
-}
-
-/** The first thing wrong with a list of codes, matching the server's rules. */
-function codesProblem(codes: string[]): string | null {
-    if (codes.length === 0) return "Add at least one code";
-    if (codes.length > MAX_CODES) return `At most ${MAX_CODES} codes at a time`;
-    const long = codes.find((code) => code.length > MAX_CODE_CHARS);
-    if (long) return `"${long.slice(0, 20)}…" is longer than ${MAX_CODE_CHARS} characters`;
-    const seen = new Set<string>();
-    for (const code of codes) {
-        if (seen.has(code)) return `"${code}" is listed twice`;
-        seen.add(code);
-    }
-    return null;
-}
+import { codesProblem } from "./voucherCodes.ts";
 
 const VOUCHER_STATES = [
     { value: "active", label: "Available" },
@@ -77,44 +53,6 @@ function voucherState(voucher: Voucher, now = Date.now()) {
     }
     if (voucher.stock === 0) return { status: "rejected", label: "Sold out" };
     return { status: "active", label: "Available" };
-}
-
-/** The codes box. `fill` makes it take the whole right column of the New voucher page. */
-function CodesField({
-    value,
-    onChange,
-    fill = false,
-}: {
-    value: string;
-    onChange: (value: string) => void;
-    fill?: boolean;
-}) {
-    const codes = parseCodes(value);
-    const problem = value.trim() ? codesProblem(codes) : null;
-    return (
-        <Textarea
-            label={`Codes (${codes.length})`}
-            required
-            description="One code per line"
-            placeholder={"ACME-7K2Q\nACME-9PL4\n…"}
-            autosize={!fill}
-            minRows={4}
-            maxRows={fill ? undefined : 10}
-            value={value}
-            onChange={(event) => onChange(event.currentTarget.value)}
-            error={problem}
-            classNames={
-                fill
-                    ? {
-                          root: "reward-fill-root",
-                          wrapper: "reward-fill-wrapper",
-                          input: "reward-fill-input",
-                      }
-                    : undefined
-            }
-            styles={{ input: { fontFamily: "var(--mantine-font-family-monospace)" } }}
-        />
-    );
 }
 
 /**
@@ -143,7 +81,7 @@ export function VoucherForm({
     const [description, setDescription] = useState(voucher?.description ?? "");
     const [costPoints, setCostPoints] = useState<number | string>(voucher?.costPoints ?? 100);
     const [expiresAt, setExpiresAt] = useState(toLocalInput(voucher?.expiresAt ?? null));
-    const [codesText, setCodesText] = useState("");
+    const [codes, setCodes] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
@@ -154,7 +92,7 @@ export function VoucherForm({
         if (typeof costPoints !== "number" || !Number.isInteger(costPoints) || costPoints < 1) {
             return "The cost must be a whole number of at least 1 point";
         }
-        if (!editing) return codesProblem(parseCodes(codesText));
+        if (!editing) return codesProblem(codes);
         return null;
     })();
 
@@ -174,7 +112,7 @@ export function VoucherForm({
                       title: title.trim(),
                       ...(description.trim() ? { description: description.trim() } : {}),
                       costPoints: costPoints as number,
-                      codes: parseCodes(codesText),
+                      codes,
                       ...(expiresAt ? { expiresAt: fromLocalInput(expiresAt)! } : {}),
                   });
             showSuccess(editing ? "Voucher updated" : "Voucher created", saved.title);
@@ -310,7 +248,7 @@ export function VoucherForm({
                     {expiresField}
                 </Stack>
                 <div className="reward-form-side">
-                    <CodesField value={codesText} onChange={setCodesText} fill />
+                    <CodesField onChange={setCodes} fill />
                 </div>
             </div>
             <div className="reward-form-footer">{footer}</div>
@@ -327,10 +265,9 @@ function AddCodesModal({
     onClose: () => void;
     onSaved: (voucher: Voucher) => void;
 }) {
-    const [codesText, setCodesText] = useState("");
+    const [codes, setCodes] = useState<string[]>([]);
     const [saving, setSaving] = useState(false);
     const [error, setError] = useState<string | null>(null);
-    const codes = parseCodes(codesText);
     const problem = codesProblem(codes);
 
     async function save() {
@@ -360,7 +297,7 @@ function AddCodesModal({
                         <dd>{voucher.stock}</dd>
                     </div>
                 </dl>
-                <CodesField value={codesText} onChange={setCodesText} />
+                <CodesField onChange={setCodes} />
                 {error && (
                     <Alert color="red" icon={<IconAlertCircle size={18} />}>
                         {error}
@@ -538,7 +475,7 @@ export function VouchersAdminTab() {
                                       text:
                                           sponsors.length === 0
                                               ? "Add a sponsor in the Sponsors tab, then create its vouchers here."
-                                              : "Create a voucher with the codes a sponsor gave you.",
+                                              : "Create a voucher for students to spend their points on.",
                                   }
                         }
                         columns={[

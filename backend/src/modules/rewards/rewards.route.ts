@@ -25,6 +25,7 @@ import {
     addVoucherCodes,
     availableVoucherFilter,
     getPointsBalance,
+    isTaskOpen,
     isDuplicateKeyError,
     openTaskFilter,
     redeemVoucher,
@@ -245,16 +246,20 @@ function pagination(page: number, pageSize: number, total: number) {
 
 // ================================================================ student
 
-/** Open tasks, each with the student's own submission (if any). */
+/**
+ * Open tasks, plus any the student has already submitted: those stay listed after
+ * they close, so the student can still see the decision and the reviewer's note.
+ * Only a task with `isOpen` can be submitted.
+ */
 rewardsRouter.get(
     "/tasks",
     ...studentOnly,
     route(async (req, res) => {
-        const tasks = await EarnTask.find(openTaskFilter()).sort({ endsAt: 1, _id: -1 });
-        const submissions = await TaskSubmission.find({
-            student: req.user!._id,
-            task: { $in: tasks.map((task) => task._id) },
-        });
+        const now = new Date();
+        const submissions = await TaskSubmission.find({ student: req.user!._id });
+        const tasks = await EarnTask.find({
+            $or: [openTaskFilter(now), { _id: { $in: submissions.map((entry) => entry.task) } }],
+        }).sort({ endsAt: 1, _id: -1 });
         const mine = new Map(submissions.map((entry) => [String(entry.task), entry]));
 
         res.json({
@@ -262,6 +267,7 @@ rewardsRouter.get(
                 const submission = mine.get(String(task._id));
                 return {
                     ...presentTask(task),
+                    isOpen: isTaskOpen(task, now),
                     mySubmission: submission ? presentSubmission(submission) : null,
                 };
             }),

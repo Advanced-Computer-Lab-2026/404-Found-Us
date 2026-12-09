@@ -12,8 +12,8 @@ import { canSubmit, getPoints, getRewardTasks, type StudentRewardTask } from "..
 import { errorMessage } from "../utils/errors.ts";
 import "../components/rewards/rewards.css";
 
-// Sponsor Rewards (extra feature), student side. GUC's partner sponsors offer
-// tasks; students earn points and spend them on vouchers. One URL per tab like
+// Sponsor Rewards (extra feature), student side. Students earn points from GUC's
+// tasks and spend them on its partner sponsors' vouchers. One URL per tab like
 // ScheduleSwapHubPage.
 const TABS = [
     { value: "earn", path: "/rewards", label: "Earn points" },
@@ -64,7 +64,7 @@ export function RewardsPage() {
         setReload((count) => count + 1);
     }
 
-    const todo = tasks?.filter((task) => canSubmit(task.mySubmission)).length;
+    const todo = tasks?.filter(canSubmit).length;
     const pending = tasks?.filter((task) => task.mySubmission?.status === "pending").length;
 
     return (

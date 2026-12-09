@@ -113,8 +113,8 @@ export async function seedEvalRewards(students: {
                 startsAt: new Date(now + 30 * day),
                 questions: [{ prompt: "Which course would you take in Spring?", kind: "text" }],
             },
-            // Three tasks that have already closed. Students no longer see them, but
-            // normal1 did them, so their history has more than one line to show.
+            // Three tasks that have already closed. Only normal1 did them, so only
+            // normal1 still sees them, and their history has more than one line.
             {
                 type: "survey",
                 title: "Fall term course feedback",

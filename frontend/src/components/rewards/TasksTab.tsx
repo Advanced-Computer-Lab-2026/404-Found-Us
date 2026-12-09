@@ -33,12 +33,10 @@ import {
     RATING_MAX,
     createRewardTask,
     listRewardTasks,
-    listSponsors,
     updateRewardTask,
     type EarnTaskType,
     type QuestionInput,
     type RewardTask,
-    type Sponsor,
     type SurveyQuestionKind,
 } from "../../api/rewards.ts";
 import { DataTable } from "../ui/DataTable.tsx";
@@ -304,19 +302,16 @@ function QuestionBuilder({
  */
 export function TaskForm({
     task,
-    sponsors,
     onCancel,
     onSaved,
 }: {
     task: RewardTask | null;
-    sponsors: Sponsor[];
     onCancel: () => void;
     onSaved: (task: RewardTask) => void;
 }) {
     const editing = task !== null;
     // The parent gives this a new key each time it opens, so the fields start
     // from `task` without an effect copying props into state.
-    const [sponsor, setSponsor] = useState<string | null>(task?.sponsor ?? null);
     const [type, setType] = useState<EarnTaskType>(task?.type ?? "survey");
     const [title, setTitle] = useState(task?.title ?? "");
     const [description, setDescription] = useState(task?.description ?? "");
@@ -332,11 +327,6 @@ export function TaskForm({
     const [error, setError] = useState<string | null>(null);
     const [showQuestions, setShowQuestions] = useState(false);
 
-    const sponsorOptions = sponsors.map((entry) => ({
-        value: entry.id,
-        label: entry.isActive ? entry.name : `${entry.name} (inactive)`,
-    }));
-
     // Shown in red under Closes, where the problem is.
     const dateError =
         startsAt && endsAt && new Date(endsAt) <= new Date(startsAt)
@@ -345,7 +335,6 @@ export function TaskForm({
 
     // Save stays disabled while anything is missing; the asterisks show what.
     const blocker = (() => {
-        if (!editing && !sponsor) return "Choose a sponsor";
         if (!title.trim()) return "Give the task a title";
         if (!editing && (typeof points !== "number" || !Number.isInteger(points) || points < 1)) {
             return "Points must be a whole number of at least 1";
@@ -373,7 +362,6 @@ export function TaskForm({
                 });
             } else {
                 saved = await createRewardTask({
-                    sponsor: sponsor!,
                     type,
                     title: title.trim(),
                     ...(description.trim() ? { description: description.trim() } : {}),
@@ -452,17 +440,11 @@ export function TaskForm({
     );
 
     if (editing) {
-        // In the narrow edit modal, one field per line. Sponsor, type, points
-        // and questions are fixed once a task exists, so they are shown as facts.
+        // In the narrow edit modal, one field per line. Type, points and
+        // questions are fixed once a task exists, so they are shown as facts.
         return (
             <Stack gap="md">
                 <dl className="reward-facts">
-                    <div>
-                        <dt>Sponsor</dt>
-                        <dd>
-                            {sponsors.find((entry) => entry.id === task.sponsor)?.name ?? "Unknown"}
-                        </dd>
-                    </div>
                     <div>
                         <dt>Type</dt>
                         <dd>{TASK_TYPE_LABEL[task.type]}</dd>
@@ -529,16 +511,6 @@ export function TaskForm({
         <Stack gap="md">
             <div className="reward-form-columns">
                 <Stack gap="sm">
-                    <Select
-                        label="Sponsor"
-                        required
-                        data={sponsorOptions}
-                        value={sponsor}
-                        onChange={setSponsor}
-                        searchable
-                        nothingFoundMessage="No sponsor with that name"
-                        placeholder={sponsors.length ? "Choose a sponsor" : "Add a sponsor first"}
-                    />
                     <Group grow align="flex-start">
                         <Input.Wrapper label="Type" required>
                             <SegmentedControl
@@ -572,7 +544,7 @@ export function TaskForm({
                     ) : (
                         <Text fz="sm" c="dimmed">
                             An AI-log task has no questions. Students send a .txt file or a link,
-                            and you review it in the Review queue.
+                            and you review it in Submissions.
                         </Text>
                     )}
                 </div>
@@ -585,13 +557,11 @@ export function TaskForm({
 function TaskFormModal({
     opened,
     task,
-    sponsors,
     onClose,
     onSaved,
 }: {
     opened: boolean;
     task: RewardTask;
-    sponsors: Sponsor[];
     onClose: () => void;
     onSaved: (task: RewardTask) => void;
 }) {
@@ -599,7 +569,6 @@ function TaskFormModal({
         <Modal opened={opened} onClose={onClose} title="Edit task" size="md">
             <TaskForm
                 task={task}
-                sponsors={sponsors}
                 onCancel={onClose}
                 onSaved={(saved) => {
                     onSaved(saved);
@@ -620,7 +589,6 @@ export function TasksTab() {
     const [typeFilter, setTypeFilter] = useState<string | null>(null);
     const [statusFilter, setStatusFilter] = useState<string | null>(null);
     const [tasks, setTasks] = useState<RewardTask[] | null>(null);
-    const [sponsors, setSponsors] = useState<Sponsor[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [editing, setEditing] = useState<RewardTask | null>(null);
     const [formOpen, setFormOpen] = useState(false);
@@ -631,11 +599,10 @@ export function TasksTab() {
 
     useEffect(() => {
         let cancelled = false;
-        Promise.all([listRewardTasks(), listSponsors()])
-            .then(([taskList, sponsorList]) => {
+        listRewardTasks()
+            .then((taskList) => {
                 if (cancelled) return;
                 setTasks(taskList);
-                setSponsors(sponsorList);
                 setError(null);
             })
             .catch((err: unknown) => {
@@ -652,11 +619,6 @@ export function TasksTab() {
         setReload((count) => count + 1);
     }
 
-    const sponsorName = useMemo(
-        () => new Map(sponsors.map((sponsor) => [sponsor.id, sponsor])),
-        [sponsors],
-    );
-
     // Every task is loaded at once, so search and filters run here.
     const visible = useMemo(() => {
         if (!tasks) return null;
@@ -664,11 +626,9 @@ export function TasksTab() {
         return tasks.filter((task) => {
             if (typeFilter && task.type !== typeFilter) return false;
             if (statusFilter && taskState(task).label !== statusFilter) return false;
-            if (!needle) return true;
-            const sponsor = sponsorName.get(task.sponsor)?.name ?? "";
-            return `${task.title} ${sponsor}`.toLowerCase().includes(needle);
+            return !needle || task.title.toLowerCase().includes(needle);
         });
-    }, [tasks, search, typeFilter, statusFilter, sponsorName]);
+    }, [tasks, search, typeFilter, statusFilter]);
     const filtered = search.trim() !== "" || typeFilter !== null || statusFilter !== null;
 
     function openForm(task: RewardTask) {
@@ -703,7 +663,7 @@ export function TasksTab() {
                 <FilterBar
                     search={search}
                     onSearch={setSearch}
-                    searchPlaceholder="Search by task or sponsor"
+                    searchPlaceholder="Search by task"
                     active={filtered}
                     onClear={() => {
                         setSearch("");
@@ -716,7 +676,6 @@ export function TasksTab() {
                                 variant="filled"
                                 size="input-sm"
                                 aria-label="New task"
-                                disabled={tasks !== null && sponsors.length === 0}
                                 onClick={() => navigate("/rewards-admin/tasks/new")}
                             >
                                 <IconPlus size={18} />
@@ -767,10 +726,7 @@ export function TasksTab() {
                                 ? { title: "No tasks match", text: "Try other filters." }
                                 : {
                                       title: "No tasks yet",
-                                      text:
-                                          sponsors.length === 0
-                                              ? "Add a sponsor in the Sponsors tab, then create its first task here."
-                                              : "Create a survey or AI-log task for students to earn points.",
+                                      text: "Create a survey or AI-log task for students to earn points.",
                                   }
                         }
                         columns={[
@@ -778,7 +734,7 @@ export function TasksTab() {
                                 key: "title",
                                 header: "Task",
                                 align: "left",
-                                width: "24%",
+                                width: "30%",
                                 sort: (task) => task.title,
                                 render: (task) => (
                                     <Text fz="sm" fw={600}>
@@ -787,20 +743,9 @@ export function TasksTab() {
                                 ),
                             },
                             {
-                                key: "sponsor",
-                                header: "Sponsor",
-                                width: "16%",
-                                sort: (task) => sponsorName.get(task.sponsor)?.name ?? "",
-                                render: (task) => (
-                                    <Text fz="sm">
-                                        {sponsorName.get(task.sponsor)?.name ?? "Unknown sponsor"}
-                                    </Text>
-                                ),
-                            },
-                            {
                                 key: "type",
                                 header: "Type",
-                                width: "11%",
+                                width: "12%",
                                 sort: (task) => task.type,
                                 render: (task) => (
                                     <Badge
@@ -814,7 +759,7 @@ export function TasksTab() {
                             {
                                 key: "points",
                                 header: "Points",
-                                width: "9%",
+                                width: "11%",
                                 nowrap: true,
                                 sort: (task) => task.points,
                                 render: (task) => (
@@ -826,7 +771,7 @@ export function TasksTab() {
                             {
                                 key: "window",
                                 header: "Available",
-                                width: "18%",
+                                width: "21%",
                                 render: (task) => (
                                     <Text fz="xs" c="dimmed">
                                         {windowText(task)}
@@ -836,7 +781,7 @@ export function TasksTab() {
                             {
                                 key: "status",
                                 header: "Status",
-                                width: "12%",
+                                width: "14%",
                                 sort: (task) => taskState(task).label,
                                 render: (task) => {
                                     const state = taskState(task);
@@ -848,7 +793,7 @@ export function TasksTab() {
                             {
                                 key: "active",
                                 header: "Active",
-                                width: "10%",
+                                width: "12%",
                                 render: (task) => (
                                     // A Switch is a block, so a Group centres it like the other cells.
                                     <Group justify="center">
@@ -872,7 +817,6 @@ export function TasksTab() {
                     key={formKey}
                     opened={formOpen}
                     task={editing}
-                    sponsors={sponsors}
                     onClose={() => setFormOpen(false)}
                     onSaved={replace}
                 />

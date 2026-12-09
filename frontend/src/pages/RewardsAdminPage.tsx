@@ -13,9 +13,9 @@ import "../components/rewards/rewards.css";
 
 // Sponsor Rewards (extra feature), administrator side. One sidebar entry, one
 // URL per tab like ScheduleSwapHubPage, so each tab can be linked and Back works.
-// The review queue comes first: it is the work that waits on the administrator.
+// Submissions come first: reviewing them is the work that waits on the administrator.
 const TABS = [
-    { value: "review", path: "/rewards-admin", label: "Review queue" },
+    { value: "review", path: "/rewards-admin", label: "Submissions" },
     { value: "tasks", path: "/rewards-admin/tasks", label: "Tasks" },
     { value: "vouchers", path: "/rewards-admin/vouchers", label: "Vouchers" },
     { value: "sponsors", path: "/rewards-admin/sponsors", label: "Sponsors" },
@@ -27,7 +27,7 @@ export function RewardsAdminPage() {
     const navigate = useNavigate();
     const active = TABS.find((tab) => tab.path === location.pathname)?.value ?? "review";
     const isAdmin = user?.role === "Administrator";
-    // Shown on the Review queue tab even while another tab is open.
+    // Shown on the Submissions tab even while another tab is open.
     const [pendingCount, setPendingCount] = useState<number | null>(null);
 
     useEffect(() => {

@@ -312,14 +312,14 @@ export function pageHeaderMeta(path: string, role?: string): PageHeaderMeta {
         return page(
             "My workspace",
             "Rewards",
-            "Earn points from GUC partner tasks and spend them on vouchers",
+            "Earn points from surveys and AI logs and spend them on vouchers",
             IconGift,
         );
     if (path === "/rewards-admin" || path.startsWith("/rewards-admin/"))
         return page(
             "Administration",
             "Sponsor rewards",
-            "Sponsors, tasks and vouchers students earn points with",
+            "Tasks students earn points from, and sponsor vouchers they spend them on",
             IconGift,
         );
     if (path === "/pending-work")

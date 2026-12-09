@@ -441,6 +441,7 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
                 key: "student",
                 header: "Student",
                 align: "left" as const,
+                width: "22%",
                 render: (row: ReviewSubmission) => (
                     <div>
                         <Text fz="sm" fw={600}>
@@ -456,33 +457,38 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
                 key: "task",
                 header: "Task",
                 align: "left" as const,
+                width: "32%",
                 render: (row: ReviewSubmission) => (
-                    // Inline start: index.css centres flex rows in table cells by default.
-                    <Group gap={8} wrap="nowrap" style={{ justifyContent: "flex-start" }}>
-                        <Text fz="sm" lineClamp={1}>
-                            {row.task?.title ?? "Deleted task"}
-                        </Text>
-                        {row.task && (
-                            <Badge
-                                variant="light"
-                                color={row.task.type === "survey" ? "brand" : "grape"}
-                                style={{ flexShrink: 0 }}
-                            >
-                                {row.task.type === "survey" ? "Survey" : "AI log"}
-                            </Badge>
-                        )}
+                    <div>
+                        <Text fz="sm">{row.task?.title ?? "Deleted task"}</Text>
                         {row.attempt > 1 && (
-                            <Badge variant="outline" color="orange" style={{ flexShrink: 0 }}>
+                            <Text fz="xs" c="dimmed">
                                 Attempt {row.attempt}
-                            </Badge>
+                            </Text>
                         )}
-                    </Group>
+                    </div>
                 ),
+            },
+            {
+                key: "type",
+                header: "Type",
+                width: "12%",
+                render: (row: ReviewSubmission) =>
+                    row.task ? (
+                        <Badge
+                            variant="light"
+                            color={row.task.type === "survey" ? "brand" : "grape"}
+                        >
+                            {row.task.type === "survey" ? "Survey" : "AI log"}
+                        </Badge>
+                    ) : (
+                        "—"
+                    ),
             },
             {
                 key: "points",
                 header: "Points",
-                width: 90,
+                width: "10%",
                 nowrap: true,
                 render: (row: ReviewSubmission) =>
                     row.status === "approved" ? `+${row.pointsAwarded}` : (row.task?.points ?? "—"),
@@ -490,7 +496,7 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
             {
                 key: "submitted",
                 header: "Submitted",
-                width: 140,
+                width: "12%",
                 nowrap: true,
                 render: (row: ReviewSubmission) => (
                     <Tooltip label={formatDateTime(row.submittedAt)}>
@@ -501,7 +507,7 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
             {
                 key: "status",
                 header: "Status",
-                width: 130,
+                width: "12%",
                 render: (row: ReviewSubmission) => <StatusBadge status={row.status} />,
             },
         ],

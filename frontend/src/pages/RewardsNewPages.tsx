@@ -13,24 +13,51 @@ import { errorMessage } from "../utils/errors.ts";
 /**
  * Sponsor Rewards: creating a task or a voucher has its own page, since a survey
  * can grow to many questions and a voucher to many codes. Editing stays a small
- * modal in the tab. Both forms need the sponsors, so this loads them first.
+ * modal in the tab.
  */
-function NewRewardPage({
-    title,
-    children,
-}: {
-    title: string;
-    children: (sponsors: Sponsor[]) => ReactNode;
-}) {
+function NewRewardPage({ title, children }: { title: string; children: ReactNode }) {
     const { user } = useAuth();
-    const isAdmin = user?.role === "Administrator";
+    if (user?.role !== "Administrator") {
+        return <NoAccess text="Only administrators can manage sponsor rewards." />;
+    }
+    return (
+        <Stack gap={16} style={{ flex: 1 }}>
+            <AppHeader title={title} />
+            {children}
+        </Stack>
+    );
+}
+
+export function RewardsNewTaskPage() {
+    const navigate = useNavigate();
+    const back = () => navigate("/rewards-admin/tasks");
+    return (
+        <NewRewardPage title="New task">
+            <Panel>
+                <TaskForm task={null} onCancel={back} onSaved={back} />
+            </Panel>
+        </NewRewardPage>
+    );
+}
+
+export function RewardsNewVoucherPage() {
+    return (
+        <NewRewardPage title="New voucher">
+            <NewVoucher />
+        </NewRewardPage>
+    );
+}
+
+/** A voucher belongs to a sponsor, so its form needs the sponsors loaded first. */
+function NewVoucher() {
+    const navigate = useNavigate();
+    const back = () => navigate("/rewards-admin/vouchers");
     const [sponsors, setSponsors] = useState<Sponsor[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     // Bumped by Retry to load again.
     const [reload, setReload] = useState(0);
 
     useEffect(() => {
-        if (!isAdmin) return;
         let cancelled = false;
         listSponsors()
             .then((list) => {
@@ -42,52 +69,23 @@ function NewRewardPage({
         return () => {
             cancelled = true;
         };
-    }, [isAdmin, reload]);
+    }, [reload]);
 
-    if (!isAdmin) {
-        return <NoAccess text="Only administrators can manage sponsor rewards." />;
+    if (error) {
+        return (
+            <ErrorState
+                message={error}
+                onRetry={() => {
+                    setError(null);
+                    setReload((count) => count + 1);
+                }}
+            />
+        );
     }
-
+    if (sponsors === null) return <LoadingState />;
     return (
-        <Stack gap={16} style={{ flex: 1 }}>
-            <AppHeader title={title} />
-            {error ? (
-                <ErrorState
-                    message={error}
-                    onRetry={() => {
-                        setError(null);
-                        setReload((count) => count + 1);
-                    }}
-                />
-            ) : sponsors === null ? (
-                <LoadingState />
-            ) : (
-                <Panel>{children(sponsors)}</Panel>
-            )}
-        </Stack>
-    );
-}
-
-export function RewardsNewTaskPage() {
-    const navigate = useNavigate();
-    const back = () => navigate("/rewards-admin/tasks");
-    return (
-        <NewRewardPage title="New task">
-            {(sponsors) => (
-                <TaskForm task={null} sponsors={sponsors} onCancel={back} onSaved={back} />
-            )}
-        </NewRewardPage>
-    );
-}
-
-export function RewardsNewVoucherPage() {
-    const navigate = useNavigate();
-    const back = () => navigate("/rewards-admin/vouchers");
-    return (
-        <NewRewardPage title="New voucher">
-            {(sponsors) => (
-                <VoucherForm voucher={null} sponsors={sponsors} onCancel={back} onSaved={back} />
-            )}
-        </NewRewardPage>
+        <Panel>
+            <VoucherForm voucher={null} sponsors={sponsors} onCancel={back} onSaved={back} />
+        </Panel>
     );
 }

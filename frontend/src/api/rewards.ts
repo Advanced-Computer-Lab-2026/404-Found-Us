@@ -1,8 +1,8 @@
 import { apiRequest } from "./client.ts";
 
-// Sponsor Rewards (extra feature). Students earn points from sponsor surveys
-// (approved on submit) and AI logs (reviewed by an Administrator), then spend
-// them on sponsor vouchers. Mirrors backend/src/modules/rewards/rewards.route.ts.
+// Sponsor Rewards (extra feature). Students earn points from the university's
+// surveys (approved on submit) and AI logs (reviewed by an Administrator), then
+// spend them on sponsor vouchers. Mirrors backend/src/modules/rewards/rewards.route.ts.
 
 export type EarnTaskType = "survey" | "ai_log";
 export type SurveyQuestionKind = "rating" | "text" | "choice";
@@ -38,10 +38,9 @@ export interface SurveyQuestion {
     options: string[];
 }
 
-/** A task as the admin routes return it: `sponsor` is the sponsor's id. */
+/** A task as the admin routes return it. Tasks come from the university, not a sponsor. */
 export interface RewardTask {
     id: string;
-    sponsor: string;
     type: EarnTaskType;
     title: string;
     description: string | null;
@@ -63,15 +62,15 @@ export interface MySubmission {
     submittedAt: string;
 }
 
-/** A rejected AI log can be sent again; anything else is final. */
-export function canSubmit(submission: MySubmission | null): boolean {
-    return submission === null || submission.status === "rejected";
+/** A task as a student sees it: open, or closed but already submitted by them. */
+export interface StudentRewardTask extends RewardTask {
+    isOpen: boolean;
+    mySubmission: MySubmission | null;
 }
 
-/** An open task as a student sees it, with the sponsor and their own submission. */
-export interface StudentRewardTask extends Omit<RewardTask, "sponsor"> {
-    sponsor: SponsorSummary | null;
-    mySubmission: MySubmission | null;
+/** While a task is open it can be sent once; a rejected AI log can be sent again. */
+export function canSubmit(task: StudentRewardTask): boolean {
+    return task.isOpen && (task.mySubmission === null || task.mySubmission.status === "rejected");
 }
 
 /** A voucher as the admin routes return it. Codes are never sent. */
@@ -207,7 +206,6 @@ export interface QuestionInput {
 }
 
 export interface TaskInput {
-    sponsor: string;
     type: EarnTaskType;
     title: string;
     description?: string;

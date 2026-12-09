@@ -1,37 +1,40 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { Badge, Button, Group, Select, Stack, Text } from "@mantine/core";
-import { canSubmit, type MySubmission, type StudentRewardTask } from "../../api/rewards.ts";
+import { Badge, Button, Select, Stack, Text } from "@mantine/core";
+import { canSubmit, type StudentRewardTask } from "../../api/rewards.ts";
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
 import { Panel } from "../ui/index.tsx";
-import { daysUntil, formatDate } from "../../utils/format.ts";
+import { closesSoon, closesText, TASK_STATES, taskState } from "./taskState.ts";
 import "./rewards.css";
 
-function closesText(endsAt: string | null): string {
-    if (!endsAt) return "No end date";
-    const days = daysUntil(endsAt);
-    if (days === null) return formatDate(endsAt);
-    if (days <= 0) return "Today";
-    if (days === 1) return "Tomorrow";
-    if (days <= 7) return `In ${days} days`;
-    return formatDate(endsAt);
+/** Under the title: the administrator's note, or that a log has to be sent again. */
+function TaskNote({ task }: { task: StudentRewardTask }) {
+    const note = task.mySubmission?.reviewNote;
+    // "Send again" takes the place of the "Not approved" badge, so it is said here.
+    if (canSubmit(task) && task.mySubmission) {
+        return (
+            <Text fz="xs" c="dimmed">
+                <Text span inherit c="red.7">
+                    Not approved
+                </Text>
+                {note && `: ${note}`}
+            </Text>
+        );
+    }
+    if (!note) return null;
+    return (
+        <Text fz="xs" c="dimmed">
+            Admin's note: {note}
+        </Text>
+    );
 }
 
-/** Where the student stands on a task, in the order the list puts them. */
-const STATES = [
-    { value: "todo", label: "To do", status: "current" },
-    { value: "rejected", label: "Not approved", status: "rejected" },
-    { value: "pending", label: "Waiting for review", status: "pending" },
-    { value: "approved", label: "Earned", status: "approved" },
-] as const;
-
-function taskState(submission: MySubmission | null) {
-    return STATES.find((state) => state.value === (submission?.status ?? "todo"))!;
-}
-
-/** Open sponsor tasks: what is still to do comes first. A task opens on its own page. */
+/**
+ * The open tasks, and closed ones the student has sent: what is still to do comes
+ * first. A task that can be sent opens on its own page.
+ */
 export function EarnTasksTab({
     tasks,
     error,
@@ -50,17 +53,15 @@ export function EarnTasksTab({
         if (!tasks) return null;
         const needle = search.trim().toLowerCase();
         return tasks.filter((task) => {
-            if (stateFilter && taskState(task.mySubmission).value !== stateFilter) return false;
+            if (stateFilter && taskState(task).value !== stateFilter) return false;
             if (typeFilter && task.type !== typeFilter) return false;
-            if (!needle) return true;
-            return `${task.title} ${task.sponsor?.name ?? ""}`.toLowerCase().includes(needle);
+            return !needle || task.title.toLowerCase().includes(needle);
         });
     }, [tasks, search, stateFilter, typeFilter]);
     const filtered = search.trim() !== "" || stateFilter !== null || typeFilter !== null;
 
     function openTask(task: StudentRewardTask) {
-        // The survey or AI log opens on its own page.
-        if (canSubmit(task.mySubmission)) navigate(`/rewards/tasks/${task.id}`);
+        navigate(`/rewards/tasks/${task.id}`);
     }
 
     return (
@@ -69,7 +70,7 @@ export function EarnTasksTab({
                 <FilterBar
                     search={search}
                     onSearch={setSearch}
-                    searchPlaceholder="Search by task or sponsor"
+                    searchPlaceholder="Search by task"
                     active={filtered}
                     onClear={() => {
                         setSearch("");
@@ -82,7 +83,7 @@ export function EarnTasksTab({
                         placeholder="All statuses"
                         clearable
                         value={stateFilter}
-                        data={STATES.map(({ value, label }) => ({ value, label }))}
+                        data={TASK_STATES.map(({ value, label }) => ({ value, label }))}
                         onChange={setStateFilter}
                     />
                     <Select
@@ -109,17 +110,14 @@ export function EarnTasksTab({
                         resetKey={`${search}|${stateFilter}|${typeFilter}`}
                         defaultSort={{ key: "status", direction: "asc" }}
                         onRowClick={openTask}
-                        rowLabel={(task) =>
-                            canSubmit(task.mySubmission)
-                                ? `Open ${task.title}`
-                                : `${task.title}: ${taskState(task.mySubmission).label}`
-                        }
+                        rowClickable={canSubmit}
+                        rowLabel={(task) => `Open ${task.title}`}
                         empty={
                             filtered
                                 ? { title: "No tasks match", text: "Try other filters." }
                                 : {
                                       title: "No tasks right now",
-                                      text: "New sponsor surveys and tasks will appear here.",
+                                      text: "New surveys and AI logs will appear here.",
                                   }
                         }
                         columns={[
@@ -127,27 +125,21 @@ export function EarnTasksTab({
                                 key: "title",
                                 header: "Task",
                                 align: "left",
-                                width: "27%",
+                                width: "40%",
                                 sort: (task) => task.title,
                                 render: (task) => (
-                                    <Text fz="sm" fw={600}>
-                                        {task.title}
-                                    </Text>
-                                ),
-                            },
-                            {
-                                key: "sponsor",
-                                header: "Sponsor",
-                                width: "16%",
-                                sort: (task) => task.sponsor?.name ?? "",
-                                render: (task) => (
-                                    <Text fz="sm">{task.sponsor?.name ?? "Sponsor"}</Text>
+                                    <>
+                                        <Text fz="sm" fw={600}>
+                                            {task.title}
+                                        </Text>
+                                        <TaskNote task={task} />
+                                    </>
                                 ),
                             },
                             {
                                 key: "type",
                                 header: "Type",
-                                width: "11%",
+                                width: "14%",
                                 sort: (task) => task.type,
                                 render: (task) => (
                                     <Badge
@@ -161,7 +153,7 @@ export function EarnTasksTab({
                             {
                                 key: "points",
                                 header: "Points",
-                                width: "9%",
+                                width: "12%",
                                 nowrap: true,
                                 sort: (task) => task.points,
                                 render: (task) => (
@@ -173,51 +165,28 @@ export function EarnTasksTab({
                             {
                                 key: "closes",
                                 header: "Closes",
-                                width: "11%",
+                                width: "16%",
                                 nowrap: true,
                                 sort: (task) => task.endsAt ?? "",
-                                render: (task) => {
-                                    const soon =
-                                        task.endsAt !== null &&
-                                        (daysUntil(task.endsAt) ?? 99) <= 3 &&
-                                        canSubmit(task.mySubmission);
-                                    return (
-                                        <Text fz="sm" c={soon ? "orange.8" : "dimmed"}>
-                                            {closesText(task.endsAt)}
-                                        </Text>
-                                    );
-                                },
+                                render: (task) => (
+                                    <Text fz="sm" c={closesSoon(task) ? "orange.8" : "dimmed"}>
+                                        {closesText(task)}
+                                    </Text>
+                                ),
                             },
                             {
                                 key: "status",
                                 header: "Status",
-                                width: "14%",
-                                sort: (task) => STATES.indexOf(taskState(task.mySubmission)),
+                                width: "18%",
+                                sort: (task) => TASK_STATES.indexOf(taskState(task)),
+                                // One thing per row: what to do, or where it stands once sent.
                                 render: (task) => {
-                                    const state = taskState(task.mySubmission);
-                                    return (
-                                        <StatusBadge
-                                            status={state.status}
-                                            label={
-                                                state.value === "approved"
-                                                    ? `Earned +${task.mySubmission!.pointsAwarded}`
-                                                    : state.label
-                                            }
-                                        />
-                                    );
-                                },
-                            },
-                            {
-                                key: "action",
-                                header: "",
-                                width: "12%",
-                                render: (task) =>
-                                    canSubmit(task.mySubmission) ? (
-                                        <Group>
+                                    if (canSubmit(task)) {
+                                        return (
                                             <Button
-                                                size="xs"
-                                                // One width for all three labels, so the column lines up.
-                                                w={112}
+                                                variant="light"
+                                                size="compact-xs"
+                                                className="reward-status"
                                                 onClick={(event) => {
                                                     event.stopPropagation();
                                                     openTask(task);
@@ -229,8 +198,21 @@ export function EarnTasksTab({
                                                       ? "Take survey"
                                                       : "Send log"}
                                             </Button>
-                                        </Group>
-                                    ) : null,
+                                        );
+                                    }
+                                    const state = taskState(task);
+                                    return (
+                                        <StatusBadge
+                                            className="reward-status"
+                                            status={state.status}
+                                            label={
+                                                state.value === "approved"
+                                                    ? `Earned +${task.mySubmission!.pointsAwarded}`
+                                                    : state.label
+                                            }
+                                        />
+                                    );
+                                },
                             },
                         ]}
                     />

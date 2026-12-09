@@ -267,7 +267,7 @@ export function SponsorsTab() {
                                 ? { title: "No sponsors match", text: "Try other filters." }
                                 : {
                                       title: "No sponsors yet",
-                                      text: "Add a sponsor before creating its tasks and vouchers.",
+                                      text: "Add a sponsor before creating its vouchers.",
                                   }
                         }
                         columns={[

@@ -158,13 +158,9 @@ export function TaskSubmitForm({
 
     return (
         <Stack gap="md">
-            {/* The task's facts in a tinted band across the top, apart from the questions. */}
+            {/* The task's facts in a band across the top, apart from the questions. */}
             <div className="reward-task-head">
                 <dl className="reward-facts reward-facts-row">
-                    <div>
-                        <dt>Sponsor</dt>
-                        <dd>{task.sponsor?.name ?? "Sponsor"}</dd>
-                    </div>
                     <div>
                         <dt>Points</dt>
                         <dd>

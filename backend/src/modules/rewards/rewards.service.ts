@@ -81,6 +81,15 @@ export function openTaskFilter(now = new Date()) {
     };
 }
 
+/** The same rule as openTaskFilter, for a task that is already loaded. */
+export function isTaskOpen(task: EarnTaskDocument, now = new Date()): boolean {
+    return (
+        task.isActive &&
+        (!task.startsAt || task.startsAt <= now) &&
+        (!task.endsAt || task.endsAt > now)
+    );
+}
+
 async function findOpenTask(taskId: string): Promise<EarnTaskDocument> {
     const task = await EarnTask.findOne({ _id: taskId, ...openTaskFilter() });
     if (!task) throw new RewardsError(404, "This task is not open");
