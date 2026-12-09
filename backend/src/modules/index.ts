@@ -27,6 +27,7 @@ import { financialRecordRouter } from "./payments/financialRecord.route.js";
 import { graduationPlanRouter } from "./graduationPlans/graduationPlan.route.js";
 import { exitExamRouter } from "./graduationPlans/exitExam.route.js";
 import { topicRouter } from "./bachelorTopics/topic.route.js";
+import { electiveRouter } from "./electives/elective.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -58,3 +59,5 @@ apiRouter.use("/graduation-plans", graduationPlanRouter);
 // Req 108-109: exit-exam requests for a graduation plan's one unplaceable course.
 apiRouter.use("/exit-exam-requests", exitExamRouter);
 apiRouter.use("/bachelor-topics", topicRouter);
+// Sprint 3: elective selection (Req 129-143)
+apiRouter.use("/electives", electiveRouter);

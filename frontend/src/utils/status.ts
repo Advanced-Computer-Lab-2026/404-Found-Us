@@ -29,6 +29,9 @@ const STATUS_COLORS: Record<string, string> = {
     pending: "orange",
     open: "brand",
     approved: "green",
+    // Elective selection (Sprint 3)
+    confirmed: "green",
+    "auto-assigned": "green",
     accepted: "green",
     completed: "green",
     rejected: "red",

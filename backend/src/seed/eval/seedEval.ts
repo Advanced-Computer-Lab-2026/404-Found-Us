@@ -9,6 +9,7 @@ import { seedEvalCurriculum } from "./curriculum.eval.js";
 import { applyProbationStandings } from "./probationStandings.eval.js";
 import { seedEvalOfferings } from "./offerings.eval.js";
 import { seedEvalScenarios } from "./scenarios.eval.js";
+import { seedEvalElectives } from "./electives.eval.js";
 
 /**
  * Builds the evaluation database: wipes the LOCAL database and fills it with the
@@ -54,10 +55,14 @@ async function main(): Promise<void> {
         // Templates, swaps, advising cases, removals, slot changes, extra hours,
         // graduation plans and exit exams, all through the real API.
         await seedEvalScenarios();
+        // Sprint 3 elective selection: attributes, seats, the window and two
+        // 9th-semester Normal Students. After the scenarios, whose advising drafts
+        // add electives before these prerequisites exist.
+        const electiveStudents = await seedEvalElectives();
         // Last: "Season Year" names (Winter 2026, Spring 2027, ...).
         await renameTermsSeasonYear();
 
-        const users = [admin, coordinator, ...advisors, ...advisingStudents, ...curriculumStudents, normal1, inactive1];
+        const users = [admin, coordinator, ...advisors, ...advisingStudents, ...curriculumStudents, ...electiveStudents, normal1, inactive1];
         console.log(`\nEvaluation database ready. Password for every account: ${EVAL_PASSWORD}\n`);
         for (const user of users) {
             console.log(

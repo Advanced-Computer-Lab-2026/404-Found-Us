@@ -87,6 +87,9 @@ const ExitExamRequestReviewPage = lazy(() =>
         default: module.ExitExamRequestReviewPage,
     })),
 );
+const ElectivesPage = lazy(() =>
+    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+);
 const MyExitExamRequestsPage = lazy(() =>
     import("./pages/MyExitExamRequestsPage.tsx").then((module) => ({
         default: module.MyExitExamRequestsPage,
@@ -320,6 +323,8 @@ export function App() {
                         <Route path="/exit-exam-requests" element={<ExitExamRequestsPage />} />
                         {/* Req 115: an advising student's own exit-exam requests */}
                         <Route path="/my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
+                        {/* Sprint 3, Req 136: 9th- and 10th-semester students choose electives */}
+                        <Route path="/electives" element={<ElectivesPage />} />
                         <Route
                             path="/exit-exam-requests/:requestId"
                             element={<ExitExamRequestReviewPage />}

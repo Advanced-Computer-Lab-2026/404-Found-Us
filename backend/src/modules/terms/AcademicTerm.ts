@@ -3,7 +3,20 @@ import { Term as TermData, TERM_SEASONS, type TermSeason } from "@404-found-us/s
 
 export { TERM_SEASONS, type TermSeason };
 
+/**
+ * Sprint 3 (Req 129, 132, 136): when 9th- and 10th-semester students may choose
+ * electives this term, and how many. Seeded per term, never edited in the app.
+ * It closes before the advising deadline.
+ */
+export interface IElectiveSelectionWindow {
+    opensAt: Date;
+    closesAt: Date;
+    /** Two by default: Elective I and Elective II. */
+    electiveCount: number;
+}
+
 export interface ITerm extends TermData {
+    electiveSelection?: IElectiveSelectionWindow;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -23,6 +36,17 @@ const TermSchema = new Schema<ITerm>({
     advisingDeadline: { type: Date },
     swapDeadline: { type: Date },
     isActive: { type: Boolean, default: false },
+    electiveSelection: {
+        type: new Schema<IElectiveSelectionWindow>(
+            {
+                opensAt: { type: Date, required: true },
+                closesAt: { type: Date, required: true },
+                electiveCount: { type: Number, required: true, min: 1, default: 2 },
+            },
+            { _id: false },
+        ),
+        required: false,
+    },
 }, { timestamps: true });
 
 TermSchema.index(
