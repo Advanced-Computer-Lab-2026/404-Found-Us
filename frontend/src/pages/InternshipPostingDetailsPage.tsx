@@ -185,6 +185,17 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                             {deadlineText(posting.signUpDeadline)}
                         </DetailField>
                         <DetailField label="Signed up">{signedUpCount}</DetailField>
+                        {/* Req 137: the application limit (older postings: the capacity) */}
+                        <DetailField label="Application limit">
+                            {posting.applicationLimit ?? posting.capacity}
+                        </DetailField>
+                        <DetailField label="Application slots left">
+                            {posting.remainingApplications ??
+                                Math.max(
+                                    0,
+                                    (posting.applicationLimit ?? posting.capacity) - signedUpCount,
+                                )}
+                        </DetailField>
                         <DetailField label="Shown to">
                             {eligibleCount} student{eligibleCount === 1 ? "" : "s"}
                         </DetailField>

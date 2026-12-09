@@ -20,6 +20,8 @@ export interface PostingInput {
     startDate: Date;
     endDate: Date;
     capacity: number;
+    /** Req 137: the most students who can apply; defaults to the capacity. */
+    applicationLimit?: number;
     signUpDeadline: Date;
     eligibleMajors: InternshipMajor[];
     eligibleSemesters: number[];
@@ -66,6 +68,14 @@ async function postingFields(input: PostingInput, session: mongoose.ClientSessio
         : null;
     if (!supervisor)
         throw new InternshipError(400, "Choose an active instructor or advisor as the supervisor");
+    // Req 137: the application limit defaults to the capacity (the acceptance
+    // limit), and cannot be lower than it.
+    const applicationLimit = input.applicationLimit ?? input.capacity;
+    if (applicationLimit < input.capacity)
+        throw new InternshipError(
+            400,
+            "The application limit cannot be lower than the acceptance limit (capacity)",
+        );
     return {
         ...rest,
         eligibleMajors: [...new Set(input.eligibleMajors)],
@@ -73,6 +83,7 @@ async function postingFields(input: PostingInput, session: mongoose.ClientSessio
         supervisor: supervisor._id,
         supervisorName: supervisor.fullName,
         durationWeeks: durationWeeksBetween(input.startDate, input.endDate),
+        applicationLimit,
     };
 }
 
@@ -172,6 +183,13 @@ export async function updatePosting(id: string, input: PostingInput) {
             throw new InternshipError(
                 409,
                 `Capacity cannot be lower than the ${signedUp} student(s) already signed up`,
+            );
+        // Req 137: the application limit cannot go below the students who already
+        // applied (until Req 138, a sign-up counts as an application).
+        if ((input.applicationLimit ?? input.capacity) < signedUp)
+            throw new InternshipError(
+                409,
+                `The application limit cannot be lower than the ${signedUp} student(s) who already applied`,
             );
 
         const fields = await postingFields(input, session);

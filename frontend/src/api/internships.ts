@@ -26,6 +26,10 @@ export interface InternshipPosting {
     /** Req 130: students who signed up, and the seats left. */
     signedUpCount?: number;
     remainingSeats?: number;
+    /** Req 137: the most students who can apply (`capacity` is the acceptance limit). */
+    applicationLimit?: number;
+    /** Req 137: application slots left. */
+    remainingApplications?: number;
 }
 
 export type InternshipStudentStatus = "Eligible" | "Signed Up";
@@ -38,6 +42,8 @@ export interface InternshipInput {
     startDate: string;
     endDate: string;
     capacity: number;
+    /** Req 137: the most students who can apply; at least the capacity. */
+    applicationLimit: number;
     signUpDeadline: string;
     eligibleMajors: InternshipMajor[];
     eligibleSemesters: number[];

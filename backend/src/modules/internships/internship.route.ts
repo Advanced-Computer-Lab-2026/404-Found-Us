@@ -38,6 +38,13 @@ const postingInput = z.object({
     startDate: date,
     endDate: date,
     capacity: z.number().int().min(1, "Capacity must be at least 1").max(1000),
+    // Req 137: optional; defaults to the capacity (checked >= capacity in the service).
+    applicationLimit: z
+        .number()
+        .int()
+        .min(1, "The application limit must be at least 1")
+        .max(1000)
+        .optional(),
     signUpDeadline: date,
     eligibleMajors: z.array(z.enum(INTERNSHIP_MAJORS)).min(1, "Choose at least one major"),
     eligibleSemesters: z
@@ -97,11 +104,17 @@ function withSeats<T extends { _id: mongoose.Types.ObjectId; capacity: number }>
     counts: Map<string, LinkCount>,
 ) {
     const c = counts.get(String(posting._id)) ?? { eligible: 0, signedUp: 0 };
+    // Req 137: the application limit (older postings: the capacity). Until
+    // applying replaces signing up (Req 138), a sign-up counts as an application.
+    const applicationLimit =
+        (posting as { applicationLimit?: number | null }).applicationLimit ?? posting.capacity;
     return {
         ...posting,
         eligibleCount: c.eligible,
         signedUpCount: c.signedUp,
         remainingSeats: Math.max(0, posting.capacity - c.signedUp),
+        applicationLimit,
+        remainingApplications: Math.max(0, applicationLimit - c.signedUp),
     };
 }
 
@@ -117,6 +130,8 @@ internshipRouter.post("/", async (req, res, next) => {
             eligibleCount,
             signedUpCount: 0,
             remainingSeats: posting.capacity,
+            // Req 137: nobody has applied yet.
+            remainingApplications: posting.applicationLimit ?? posting.capacity,
         });
     } catch (error) {
         next(error);

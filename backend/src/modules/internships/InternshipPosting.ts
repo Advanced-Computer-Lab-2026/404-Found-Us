@@ -18,6 +18,9 @@ const postingSchema = new Schema(
         startDate: { type: Date, required: true },
         endDate: { type: Date, required: true },
         capacity: { type: Number, required: true, min: 1, validate: Number.isInteger },
+        // Req 137: the most students who can apply; `capacity` is the most who can
+        // be accepted. Postings made before this have none and use the capacity.
+        applicationLimit: { type: Number, min: 1, validate: Number.isInteger },
         signUpDeadline: { type: Date, required: true },
         eligibleMajors: {
             type: [{ type: String, enum: INTERNSHIP_MAJORS }],

@@ -38,6 +38,7 @@ const empty = (): InternshipInput => ({
     startDate: "",
     endDate: "",
     capacity: 1,
+    applicationLimit: 1,
     signUpDeadline: "",
     eligibleMajors: [],
     eligibleSemesters: [],
@@ -127,6 +128,8 @@ function PostingForm() {
                     startDate: dateOnly(p.startDate),
                     endDate: dateOnly(p.endDate),
                     capacity: p.capacity,
+                    // Req 137: older postings have no limit; it is their capacity.
+                    applicationLimit: p.applicationLimit ?? p.capacity,
                     signUpDeadline: dateOnly(p.signUpDeadline),
                     eligibleMajors: p.eligibleMajors,
                     eligibleSemesters: p.eligibleSemesters,
@@ -324,7 +327,7 @@ function PostingForm() {
                     />
                     <NumberInput
                         required
-                        label="Capacity"
+                        label="Acceptance limit (capacity)"
                         description={
                             signedUp > 0
                                 ? `At least ${signedUp}: students have already signed up`
@@ -335,6 +338,21 @@ function PostingForm() {
                         allowDecimal={false}
                         value={draft.capacity}
                         onChange={(v) => set("capacity", typeof v === "number" ? v : 0)}
+                    />
+                    {/* Req 137: the most students who can apply; at least the acceptance limit */}
+                    <NumberInput
+                        required
+                        label="Application limit"
+                        description={
+                            signedUp > 0
+                                ? `At least ${Math.max(draft.capacity, signedUp)}: not below the acceptance limit or the ${signedUp} who applied`
+                                : "Not below the acceptance limit"
+                        }
+                        min={Math.max(1, draft.capacity, signedUp)}
+                        max={1000}
+                        allowDecimal={false}
+                        value={draft.applicationLimit}
+                        onChange={(v) => set("applicationLimit", typeof v === "number" ? v : 0)}
                     />
                 </SimpleGrid>
             </Section>
