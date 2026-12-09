@@ -236,18 +236,6 @@ const MyInternshipsPage = lazy(() =>
         default: module.MyInternshipsPage,
     })),
 );
-// Req 133: a student's view of one internship, with their eligibility.
-const MyInternshipDetailsPage = lazy(() =>
-    import("./pages/MyInternshipDetailsPage.tsx").then((module) => ({
-        default: module.MyInternshipDetailsPage,
-    })),
-);
-// Req 135: a student's internship sign-ups, with withdrawing.
-const MyInternshipSignUpsPage = lazy(() =>
-    import("./pages/MyInternshipSignUpsPage.tsx").then((module) => ({
-        default: module.MyInternshipSignUpsPage,
-    })),
-);
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -438,16 +426,13 @@ export function App() {
                         />
                         {/* Req 130: one posting's details and signed-up students */}
                         <Route path="/internships/:id" element={<InternshipPostingDetailsPage />} />
+                        {/* Req 132-135: a student's internships beside the chosen one,
+                            with eligibility, signing up and withdrawing */}
                         <Route path="/my-internships" element={<MyInternshipsPage />} />
-                        {/* Req 133: one internship's full details and my eligibility */}
-                        <Route
-                            path="/my-internships/:id"
-                            element={<MyInternshipDetailsPage />}
-                        />
-                        {/* Req 135: my internship sign-ups, and withdrawing one */}
+                        <Route path="/my-internships/:id" element={<MyInternshipsPage />} />
                         <Route
                             path="/my-internship-signups"
-                            element={<MyInternshipSignUpsPage />}
+                            element={<Navigate to="/my-internships?show=signed" replace />}
                         />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
