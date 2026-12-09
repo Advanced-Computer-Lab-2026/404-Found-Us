@@ -18,7 +18,8 @@ export async function getUsersByRole(role?: string, isActive?: boolean) {
 
   return rows.map(({ _id, users }) => ({ role: _id, users }));
 }
-export async function getStudentsPerAdvisor() {
+// export async function getStudentsPerAdvisor() {
+export async function getStudentsPerAdvisor(major?: "CS" | "DMET") {
   return User.aggregate<{
     advisorId: Types.ObjectId;
     advisorName: string;
@@ -28,6 +29,7 @@ export async function getStudentsPerAdvisor() {
       $match: {
         role: { $in: STUDENT_ROLES },
         "student.assignedAdvisorId": { $type: "objectId" },
+        ...(major ? { "student.major": major } : {}),
       },
     },
     {

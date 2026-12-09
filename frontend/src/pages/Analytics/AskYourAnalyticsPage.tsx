@@ -3,6 +3,8 @@ import { Alert, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput,
 import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
+import { askAnalyticsQuestion } from "../../api/analytics.ts";
+import { ApiError } from "../../api/client.ts";
 
 type AnalyticsAnswer = {
     title: string;
@@ -12,6 +14,9 @@ type AnalyticsAnswer = {
     rows?: (string | number)[][];
     suggestions?: string[];
     collapseBreakdown?: boolean;
+    topics?: string[];
+    metric?: string;
+    values?: Record<string, unknown>;
 };
 
 type Turn = { question: string; answer: AnalyticsAnswer };
@@ -22,96 +27,112 @@ const questions = {
     gradeSpread: "Show the grade spread",
 };
 
-const sampleAnswers: Record<keyof typeof questions, AnalyticsAnswer> = {
-    failures: {
-        title: "Courses with the most failures",
-        term: "Winter 2026",
-        summary: "CSEN 601 had the most failures, with 20 students.",
-        columns: ["Course", "Students who failed"],
-        rows: [["CSEN 601", 20], ["DMET 501", 12], ["CSEN 503", 9]],
-        suggestions: [questions.failRate, questions.gradeSpread],
-    },
-    failRate: {
-        title: "Fail rate for CSEN 601",
-        term: "Winter 2026",
-        summary: "20% fail rate · 20 failed · 80 completed",
-        collapseBreakdown: true,
-        columns: ["Failed", "Completed", "Fail rate"],
-        rows: [[20, 80, "20%"]],
-        suggestions: [questions.gradeSpread],
-    },
-    gradeSpread: {
-        title: "Grade spread for CSEN 601",
-        term: "Winter 2026",
-        summary: "B was the most common grade, with 30 students.",
-        columns: ["Grade", "Students"],
-        rows: [["A", 15], ["B", 30], ["C", 25], ["D", 10], ["F", 20]],
-        suggestions: [questions.failRate],
-    },
-};
+// The sample answers are replaced by the real API (askAnalyticsQuestion).
+// const sampleAnswers: Record<keyof typeof questions, AnalyticsAnswer> = {
+//     failures: {
+//         title: "Courses with the most failures",
+//         term: "Winter 2026",
+//         summary: "CSEN 601 had the most failures, with 20 students.",
+//         columns: ["Course", "Students who failed"],
+//         rows: [["CSEN 601", 20], ["DMET 501", 12], ["CSEN 503", 9]],
+//         suggestions: [questions.failRate, questions.gradeSpread],
+//     },
+//     failRate: {
+//         title: "Fail rate for CSEN 601",
+//         term: "Winter 2026",
+//         summary: "20% fail rate · 20 failed · 80 completed",
+//         collapseBreakdown: true,
+//         columns: ["Failed", "Completed", "Fail rate"],
+//         rows: [[20, 80, "20%"]],
+//         suggestions: [questions.gradeSpread],
+//     },
+//     gradeSpread: {
+//         title: "Grade spread for CSEN 601",
+//         term: "Winter 2026",
+//         summary: "B was the most common grade, with 30 students.",
+//         columns: ["Grade", "Students"],
+//         rows: [["A", 15], ["B", 30], ["C", 25], ["D", 10], ["F", 20]],
+//         suggestions: [questions.failRate],
+//     },
+// };
 
 const advisorQuestions = {
     mine: "How many of my students are on probation?",
     all: "How many students are on probation across all advisors?",
 };
 
-const advisorAnswers: Record<keyof typeof advisorQuestions, AnalyticsAnswer> = {
-    mine: {
-        title: "Academic probation · My students",
-        summary: "3 of your assigned students are on probation.",
-        columns: ["Scope", "Students on probation"],
-        rows: [["My students", 3]],
-        suggestions: [advisorQuestions.all],
-    },
-    all: {
-        title: "Academic probation · All students",
-        summary: "18 students are on probation across all advisors.",
-        columns: ["Scope", "Students on probation"],
-        rows: [["All students", 18]],
-        suggestions: [advisorQuestions.mine],
-    },
-};
+// const advisorAnswers: Record<keyof typeof advisorQuestions, AnalyticsAnswer> = {
+//     mine: {
+//         title: "Academic probation · My students",
+//         summary: "3 of your assigned students are on probation.",
+//         columns: ["Scope", "Students on probation"],
+//         rows: [["My students", 3]],
+//         suggestions: [advisorQuestions.all],
+//     },
+//     all: {
+//         title: "Academic probation · All students",
+//         summary: "18 students are on probation across all advisors.",
+//         columns: ["Scope", "Students on probation"],
+//         rows: [["All students", 18]],
+//         suggestions: [advisorQuestions.mine],
+//     },
+// };
+//
+// function normalize(value: string) {
+//     return value.trim().toLowerCase().replace(/[?.!]+$/u, "").trim().replace(/\s+/gu, " ");
+// }
+//
+// // Replace this function with your analytics API call when the route is ready.
+// async function askAnalytics(
+//     question: string,
+//     previousTurns: Turn[],
+//     isAdvisor: boolean,
+// ): Promise<AnalyticsAnswer> {
+//     const text = normalize(question);
+//
+//     if (isAdvisor) {
+//         if (text === normalize(advisorQuestions.mine)) return advisorAnswers.mine;
+//         if (text === normalize(advisorQuestions.all) ||
+//             (text === "what about all students" && previousTurns.at(-1)?.answer === advisorAnswers.mine)) {
+//             return advisorAnswers.all;
+//         }
+//
+//         return {
+//             title: "I can’t answer that yet",
+//             summary: "Try one of the example questions below.",
+//             suggestions: [advisorQuestions.mine, advisorQuestions.all],
+//         };
+//     }
+//
+//     if (text === normalize(questions.failures)) return sampleAnswers.failures;
+//     if (text === normalize(questions.failRate)) return sampleAnswers.failRate;
+//
+//     const hasCourseContext = previousTurns.at(-1)?.answer.term === "Winter 2026";
+//     if (text === "show the grade spread for csen 601" ||
+//         (text === normalize(questions.gradeSpread) && hasCourseContext)) {
+//         return sampleAnswers.gradeSpread;
+//     }
+//
+//     return {
+//         title: "I can’t answer that yet",
+//         summary: "Try one of the sample questions below.",
+//         suggestions: [questions.failures, questions.failRate],
+//     };
+// }
 
-function normalize(value: string) {
-    return value.trim().toLowerCase().replace(/[?.!]+$/u, "").trim().replace(/\s+/gu, " ");
-}
-
-// Replace this function with your analytics API call when the route is ready.
+// Asks the server; sends the last answered question so follow-ups like "now only DMET" work.
 async function askAnalytics(
     question: string,
     previousTurns: Turn[],
-    isAdvisor: boolean,
+    _isAdvisor: boolean,
 ): Promise<AnalyticsAnswer> {
-    const text = normalize(question);
-
-    if (isAdvisor) {
-        if (text === normalize(advisorQuestions.mine)) return advisorAnswers.mine;
-        if (text === normalize(advisorQuestions.all) ||
-            (text === "what about all students" && previousTurns.at(-1)?.answer === advisorAnswers.mine)) {
-            return advisorAnswers.all;
-        }
-
-        return {
-            title: "I can’t answer that yet",
-            summary: "Try one of the example questions below.",
-            suggestions: [advisorQuestions.mine, advisorQuestions.all],
-        };
-    }
-
-    if (text === normalize(questions.failures)) return sampleAnswers.failures;
-    if (text === normalize(questions.failRate)) return sampleAnswers.failRate;
-
-    const hasCourseContext = previousTurns.at(-1)?.answer.term === "Winter 2026";
-    if (text === "show the grade spread for csen 601" ||
-        (text === normalize(questions.gradeSpread) && hasCourseContext)) {
-        return sampleAnswers.gradeSpread;
-    }
-
-    return {
-        title: "I can’t answer that yet",
-        summary: "Try one of the sample questions below.",
-        suggestions: [questions.failures, questions.failRate],
-    };
+    const last = previousTurns.findLast((turn) => turn.answer.metric && turn.answer.values);
+    return askAnalyticsQuestion(
+        question,
+        last?.answer.metric && last.answer.values
+            ? { question: last.question, metric: last.answer.metric, values: last.answer.values }
+            : undefined,
+    );
 }
 
 export function AskYourAnalyticsPage() {
@@ -176,9 +197,11 @@ function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
         try {
             const answer = await askAnalytics(submitted, turns, isAdvisor);
             setTurns((previous) => [...previous, { question: submitted, answer }]);
-        } catch {
+        // } catch {
+        } catch (caught) {
             setQuestion((draft) => draft || submitted);
-            setError("Couldn’t get an answer. Try sending your question again.");
+            // setError("Couldn’t get an answer. Try sending your question again.");
+            setError(caught instanceof ApiError ? caught.message : "Couldn’t get an answer. Try sending your question again.");
         } finally {
             submitting.current = false;
             setPendingQuestion("");
@@ -193,9 +216,11 @@ function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
 
     return (
     <Stack w="100%" maw={880} mx="auto" gap="sm" mih={0} style={{ flex: 1 }}>
+        {/* The answers are real now, so the "Sample data" badge is hidden.
         <Group justify="flex-end" style={{ flexShrink: 0 }}>
             <Badge variant="light" color="brand">Sample data</Badge>
         </Group>
+        */}
 
         <Box
             ref={conversationRef}
@@ -236,6 +261,9 @@ function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
                                         {answer.term && <Badge color="brand">{answer.term}</Badge>}
                                     </Group>
                                     <Text size="sm">{answer.summary}</Text>
+                                    {answer.topics && (
+                                        <Text size="sm" c="dimmed">{answer.topics.join(" · ")}</Text>
+                                    )}
                                     {answer.columns && answer.rows && (
                                         <AnswerBreakdown
                                             columns={answer.columns}

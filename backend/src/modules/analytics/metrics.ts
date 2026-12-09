@@ -53,6 +53,8 @@ export interface Metric {
     roles: readonly UserRole[];
     // null when the AI's values do not match the metric's params
     parseAndRun(input: unknown, user: AskingUser): Promise<AnalyticsAnswer> | null;
+    // what is wrong with the AI's values, in words for the user; empty when they are fine
+    problems(input: unknown): string[];
 }
 
 function defineMetric<S extends z.ZodType>(metric: MetricDefinition<S>): Metric {
@@ -64,6 +66,10 @@ function defineMetric<S extends z.ZodType>(metric: MetricDefinition<S>): Metric 
         parseAndRun(input, user) {
             const parsed = metric.params.safeParse(input);
             return parsed.success ? metric.run(parsed.data, user) : null;
+        },
+        problems(input) {
+            const parsed = metric.params.safeParse(input);
+            return parsed.success ? [] : parsed.error.issues.map((issue) => issue.message);
         },
     };
 }
@@ -117,7 +123,7 @@ const STUDENT_GROUP = {
             type: "string",
             enum: ["mine", "all"],
             description:
-                'Advisors only: "mine" for the advisor\'s own students, "all" for every student. Use "mine" unless the question asks about all students.',
+                'Advisors only. "mine" only when the question says my or mine. Otherwise "all".',
         },
         major: {
             type: "string",
@@ -134,7 +140,12 @@ const STUDENT_GROUP = {
 const studentGroupParams = z.object({
     whose: z.enum(["mine", "all"]),
     major: z.enum(["CS", "MET", "DMET", "ALL"]),
-    semester: z.number().int().min(0).max(10),
+    // semester: z.number().int().min(0).max(10),
+    semester: z
+        .number()
+        .int()
+        .min(0, "The semester must be between 1 and 10.")
+        .max(10, "The semester must be between 1 and 10."),
 });
 const STUDENT_METRIC_ROLES = ["Administrator", "Coordinator", "Advisor"] as const;
 
@@ -170,6 +181,11 @@ function studentGroup(params: z.infer<typeof studentGroupParams>, user: AskingUs
             mine
                 ? `${amount} of your ${label}`
                 : `${amount} ${amount === 1 ? label.replace("students", "student") : label}`,
+        // Added to the summary when someone without assigned students asks about "mine".
+        note:
+            params.whose === "mine" && user.role !== "Advisor"
+                ? ` ${user.role}s don't have assigned students, so this counts all students.`
+                : "",
     };
 }
 
@@ -301,16 +317,29 @@ const studentsPerAdvisor = defineMetric({
     name: "students_per_advisor",
     description:
         "How many students each advisor is assigned. Use for advisor workload or which advisors have the most students.",
-    parameters: { type: "object", properties: {}, required: [] },
-    params: z.object({}),
+    parameters: {
+        type: "object",
+        properties: {
+            major: {
+                type: "string",
+                enum: ["CS", "MET", "DMET", "ALL"],
+                description: '"MET" and "CS" are the same major. ALL for every major.',
+            },
+        },
+        required: ["major"],
+    },
+    params: z.object({ major: z.enum(["CS", "MET", "DMET", "ALL"]) }),
     roles: ["Administrator", "Coordinator"],
-    async run() {
-        const rows = await getStudentsPerAdvisor();
+    async run(params) {
+        const major =
+            params.major === "ALL" ? undefined : params.major === "MET" ? "CS" : params.major;
+        const students = major ? `${majorLabel(major)} students` : "students";
+        const rows = await getStudentsPerAdvisor(major);
         const first = rows[0];
-        if (!first) return notFound("No students are assigned to an advisor.");
+        if (!first) return notFound(`No ${students} are assigned to an advisor.`);
         return {
             title: "Students per advisor",
-            summary: `${first.advisorName} has the most students, with ${first.students}.`,
+            summary: `${first.advisorName} has the most ${students}, with ${first.students}.`,
             columns: ["Advisor", "Students"],
             rows: rows.map((row) => [row.advisorName, row.students]),
         };
@@ -366,12 +395,12 @@ const studentsByStanding = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, group, ofTotal } = studentGroup(params, user);
+        const { filter, group, ofTotal, note } = studentGroup(params, user);
         const result = await getStudentsByStanding(filter);
         if (result.total === 0) return notFound(`No ${group} match this question.`);
         return {
             title: "Academic standing",
-            summary: `${result.probation} of ${ofTotal(result.total)} ${result.probation === 1 ? "is" : "are"} on probation.`,
+            summary: `${result.probation} of ${ofTotal(result.total)} ${result.probation === 1 ? "is" : "are"} on probation.${note}`,
             columns: ["Standing", "Students"],
             rows: [
                 ["Good academic standing", result.good],
@@ -389,12 +418,12 @@ const averageGpa = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, group, ofTotal } = studentGroup(params, user);
+        const { filter, group, ofTotal, note } = studentGroup(params, user);
         const result = await getAverageGpa(filter);
         if (result.average === null) return notFound(`No GPA is recorded for ${group}.`);
         return {
             title: "Average GPA",
-            summary: `The average GPA of ${ofTotal(result.students)} is ${result.average} (lower is better).`,
+            summary: `The average GPA of ${ofTotal(result.students)} is ${result.average} (lower is better).${note}`,
             columns: ["Average GPA", "Students counted"],
             rows: [[result.average, result.students]],
         };
@@ -409,14 +438,14 @@ const advisingStatusCounts = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, group, ofTotal, label } = studentGroup(params, user);
+        const { filter, group, ofTotal, label, note } = studentGroup(params, user);
         const rows = await getAdvisingStatusCounts(filter);
         const total = rows.reduce((sum, row) => sum + row.students, 0);
         if (total === 0) return notFound(`No advising students among ${group}.`);
         const processed = rows.find((row) => row.status === "Processed")?.students ?? 0;
         return {
             title: "Advising progress",
-            summary: `${processed} of ${ofTotal(total, `advising ${label}`)} ${processed === 1 ? "has" : "have"} a processed schedule.`,
+            summary: `${processed} of ${ofTotal(total, `advising ${label}`)} ${processed === 1 ? "has" : "have"} a processed schedule.${note}`,
             columns: ["Advising step", "Students"],
             rows: rows.map((row) => [row.status, row.students]),
         };
@@ -431,7 +460,7 @@ const notStartedBeforeDeadline = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, mine, some } = studentGroup(params, user);
+        const { filter, mine, some, note } = studentGroup(params, user);
         const term = await getActiveTerm();
         const students = await getStudentsNotStarted(filter);
         const deadline = term?.advisingDeadline
@@ -440,7 +469,7 @@ const notStartedBeforeDeadline = defineMetric({
         return {
             title: "Not started advising",
             ...(term ? { term: term.name } : {}),
-            summary: `${some(students.length)} ${students.length === 1 ? "has" : "have"} not started advising.${deadline}`,
+            summary: `${some(students.length)} ${students.length === 1 ? "has" : "have"} not started advising.${deadline}${note}`,
             // Names only for the advisor's own students
             columns: mine ? ["Student", "Student ID"] : ["Not started"],
             rows: mine
@@ -458,11 +487,11 @@ const studentsWithFailedCourses = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, mine, some } = studentGroup(params, user);
+        const { filter, mine, some, note } = studentGroup(params, user);
         const students = await getStudentsWithFailedCourses(filter);
         return {
             title: "Courses to retake",
-            summary: `${some(students.length)} ${students.length === 1 ? "has" : "have"} a failed or unattended course to retake.`,
+            summary: `${some(students.length)} ${students.length === 1 ? "has" : "have"} a failed or unattended course to retake.${note}`,
             // Names only for the advisor's own students
             columns: mine ? ["Student", "Student ID", "Courses"] : ["Students with a course to retake"],
             rows: mine
@@ -480,13 +509,13 @@ const advisingReasons = defineMetric({
     params: studentGroupParams,
     roles: STUDENT_METRIC_ROLES,
     async run(params, user) {
-        const { filter, group } = studentGroup(params, user);
+        const { filter, group, note } = studentGroup(params, user);
         const rows = await getAdvisingReasons(filter);
         const first = rows[0];
         if (!first) return notFound(`No advising reasons are recorded for ${group}.`);
         return {
             title: "Reasons for advising",
-            summary: `The most common reason among ${group} is "${first.reason}" (${count(first.students, "student")}).`,
+            summary: `The most common reason among ${group} is "${first.reason}" (${count(first.students, "student")}).${note}`,
             columns: ["Reason", "Students"],
             rows: rows.map((row) => [row.reason, row.students]),
         };
