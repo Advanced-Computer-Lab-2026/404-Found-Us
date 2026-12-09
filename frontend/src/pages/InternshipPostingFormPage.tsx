@@ -77,7 +77,8 @@ function PostingForm() {
     const [staff, setStaff] = useState<UserRow[] | null>(null);
     const [staffError, setStaffError] = useState<string | null>(null);
     const [staffAttempt, setStaffAttempt] = useState(0);
-    const [signedUp, setSignedUp] = useState(0);
+    // Req 138: the students who already applied (the application limit can't go below them).
+    const [applied, setApplied] = useState(0);
     const [loading, setLoading] = useState(editing);
     const [loadError, setLoadError] = useState<string | null>(null);
     const [formError, setFormError] = useState<string | null>(null);
@@ -119,7 +120,7 @@ function PostingForm() {
             .then((p) => {
                 if (!active) return;
                 setLoadError(null);
-                setSignedUp(p.signedUpCount ?? 0);
+                setApplied(p.appliedCount ?? 0);
                 setTypedSupervisor(p.supervisor ? null : p.supervisorName);
                 setDraft({
                     title: p.title,
@@ -328,12 +329,8 @@ function PostingForm() {
                     <NumberInput
                         required
                         label="Acceptance limit (capacity)"
-                        description={
-                            signedUp > 0
-                                ? `At least ${signedUp}: students have already signed up`
-                                : undefined
-                        }
-                        min={Math.max(1, signedUp)}
+                        description="The most students the supervisor can accept"
+                        min={1}
                         max={1000}
                         allowDecimal={false}
                         value={draft.capacity}
@@ -344,11 +341,11 @@ function PostingForm() {
                         required
                         label="Application limit"
                         description={
-                            signedUp > 0
-                                ? `At least ${Math.max(draft.capacity, signedUp)}: not below the acceptance limit or the ${signedUp} who applied`
+                            applied > 0
+                                ? `At least ${Math.max(draft.capacity, applied)}: not below the acceptance limit or the ${applied} who applied`
                                 : "Not below the acceptance limit"
                         }
-                        min={Math.max(1, draft.capacity, signedUp)}
+                        min={Math.max(1, draft.capacity, applied)}
                         max={1000}
                         allowDecimal={false}
                         value={draft.applicationLimit}

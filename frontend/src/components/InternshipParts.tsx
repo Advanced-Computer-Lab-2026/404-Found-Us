@@ -13,19 +13,20 @@ import type { InternshipPosting } from "../api/internships.ts";
 // The pieces every internship page shares, built on the app's record parts,
 // so students and staff see the same facts the same way.
 
-/** Open, closing soon (3 days or less), closed, or full. */
+/** Open, closing soon (3 days or less), closed, or no application slots left (Req 138). */
 export function PostingStatusBadge({ posting }: { posting: InternshipPosting }) {
-    const left = posting.remainingSeats ?? posting.capacity;
-    if (!signUpOpen(posting.signUpDeadline)) return <Badge color="gray">Sign-up closed</Badge>;
-    if (left === 0) return <Badge color="red">Full</Badge>;
+    const left = posting.remainingApplications ?? posting.applicationLimit ?? posting.capacity;
+    if (!signUpOpen(posting.signUpDeadline)) return <Badge color="gray">Applications closed</Badge>;
+    if (left === 0) return <Badge color="red">Applications full</Badge>;
     if (closingSoon(posting.signUpDeadline))
         return <Badge color="orange">{deadlineText(posting.signUpDeadline)}</Badge>;
-    return <Badge color="green">Open for sign-up</Badge>;
+    return <Badge color="green">Open for applications</Badge>;
 }
 
 /**
- * Seats left, as a number and, for staff, a bar. Students see only the seats
- * left: the capacity would tell them how many others signed up.
+ * Staff: seats left for accepted students, out of the capacity (the acceptance
+ * limit), with a bar. Students (Req 138): only the application slots left, as
+ * the limit would tell them how many others applied.
  */
 export function SeatsMeter({
     posting,
@@ -35,7 +36,9 @@ export function SeatsMeter({
     forStudent?: boolean;
 }) {
     const capacity = posting.capacity;
-    const left = posting.remainingSeats ?? capacity;
+    const seatsLeft = posting.remainingSeats ?? capacity;
+    const slotsLeft = posting.remainingApplications ?? posting.applicationLimit ?? capacity;
+    const left = forStudent ? slotsLeft : seatsLeft;
     return (
         <Stack gap={6}>
             <Group gap={6} align="baseline">
@@ -44,7 +47,7 @@ export function SeatsMeter({
                 </Text>
                 <Text fz="sm" c="dimmed">
                     {forStudent
-                        ? `seat${left === 1 ? "" : "s"} left`
+                        ? `application slot${left === 1 ? "" : "s"} left`
                         : `of ${capacity} seat${capacity === 1 ? "" : "s"} left`}
                 </Text>
             </Group>

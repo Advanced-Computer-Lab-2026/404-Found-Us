@@ -3,8 +3,8 @@ import { env } from "../config/env.js";
 import { User } from "../modules/users/User.js";
 import { InternshipPosting, InternshipStudent } from "../modules/internships/InternshipPosting.js";
 
-// Gives advising2 a 2-week internal internship that already ended, signed up,
-// so the internship reminder shows 2 of the required weeks as completed.
+// Gives advising2 a 2-week internal internship that already ended, applied for
+// (Req 138), so the internship reminder shows 2 of the required weeks as completed.
 // Re-running it changes nothing: both records are matched, not duplicated.
 // Run: npx tsx --env-file-if-exists=.env src/seed/seedFinishedInternship.ts
 if (env.NODE_ENV === "production") throw new Error("This scenario is development-only");
@@ -50,12 +50,12 @@ try {
 
     await InternshipStudent.findOneAndUpdate(
         { posting: posting._id, student: student._id },
-        { $set: { status: "Signed Up" }, $setOnInsert: { signedUpAt: signUpDeadline } },
+        { $set: { status: "Applied" }, $setOnInsert: { appliedAt: signUpDeadline } },
         { upsert: true, returnDocument: "after", runValidators: true },
     );
 
     console.log(
-        `${student.fullName} is signed up for "${posting.title}" (${posting.durationWeeks} weeks, ended ${posting.endDate.toDateString()}).`,
+        `${student.fullName} applied for "${posting.title}" (${posting.durationWeeks} weeks, ended ${posting.endDate.toDateString()}).`,
     );
 } finally {
     await mongoose.disconnect();

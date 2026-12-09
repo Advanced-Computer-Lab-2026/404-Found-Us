@@ -7,11 +7,11 @@ export const REQUIRED_INTERNSHIP_WEEKS = 8;
 /** Set at login; the internship reminder uses it up, so it shows once per login. */
 export const INTERNSHIP_REMINDER_KEY = "internship-reminder-pending";
 
-/** "Closes today", "3 days left", "Sign-up closed". The deadline day itself is still open. */
+/** "Closes today", "3 days left", "Applications closed". The deadline day itself is still open. */
 export function deadlineText(deadline: string) {
     const days = daysUntil(deadline);
     if (days === null) return "";
-    if (days < 0) return "Sign-up closed";
+    if (days < 0) return "Applications closed";
     if (days === 0) return "Closes today";
     if (days === 1) return "Closes tomorrow";
     return `${days} days left`;
@@ -23,7 +23,7 @@ export function internshipEnded(endDate: string) {
     return days !== null && days < 0;
 }
 
-/** Whether sign-up is still open (the deadline day counts as open). */
+/** Whether applications are still open (the deadline day counts as open). */
 export function signUpOpen(deadline: string) {
     const days = daysUntil(deadline);
     return days === null || days >= 0;

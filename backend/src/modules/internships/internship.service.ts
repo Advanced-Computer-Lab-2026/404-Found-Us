@@ -96,10 +96,10 @@ export function postingDateProblem(
 ): string | null {
     if (d.endDate <= d.startDate) return "The end date must be after the start date";
     if (d.signUpDeadline > d.startDate)
-        return "The sign-up deadline must be on or before the start date";
+        return "The application deadline must be on or before the start date";
     const kept = unchangedDeadline?.getTime() === d.signUpDeadline.getTime();
     if (!kept && d.signUpDeadline < new Date(now.getTime() - DAY))
-        return "The sign-up deadline cannot be in the past";
+        return "The application deadline cannot be in the past";
     return null;
 }
 
@@ -156,17 +156,18 @@ async function notifyNewlyEligible(
     await notify(studentIds, {
         type: "SYSTEM",
         title: "New internship posting",
-        body: `"${posting.title}" is open to you. Sign up before ${posting.signUpDeadline.toDateString()}.`,
+        body: `"${posting.title}" is open to you. Apply before ${posting.signUpDeadline.toDateString()}.`,
         link: { kind: "internship", id: posting._id.toString() },
         event: `internship-posted:${posting._id.toString()}`,
     });
 }
 
 /**
- * Req 131: updates a posting. Capacity cannot go below the number of students
- * who signed up. If the eligible majors or semesters change, the posting is
- * linked to students who now match, and unlinked from students who no longer
- * match and have not signed up (a signed-up student keeps their place).
+ * Req 131: updates a posting. The application limit cannot go below the number
+ * of students who applied (Req 137-138). If the eligible majors or semesters
+ * change, the posting is linked to students who now match, and unlinked from
+ * students who no longer match and have not applied (an applicant keeps their
+ * place).
  */
 export async function updatePosting(id: string, input: PostingInput) {
     const { posting, added } = await mongoose.connection.transaction(async (session) => {
@@ -175,21 +176,17 @@ export async function updatePosting(id: string, input: PostingInput) {
         const problem = postingDateProblem(input, new Date(), current.signUpDeadline);
         if (problem) throw new InternshipError(400, problem);
 
-        const signedUp = await InternshipStudent.countDocuments({
+        // Req 137-138: the application limit cannot go below the students who
+        // already applied. Capacity is now the acceptance limit; it is checked
+        // against the accepted students once accepting exists (Req 141).
+        const applied = await InternshipStudent.countDocuments({
             posting: current._id,
-            status: "Signed Up",
+            status: "Applied",
         }).session(session);
-        if (input.capacity < signedUp)
+        if ((input.applicationLimit ?? input.capacity) < applied)
             throw new InternshipError(
                 409,
-                `Capacity cannot be lower than the ${signedUp} student(s) already signed up`,
-            );
-        // Req 137: the application limit cannot go below the students who already
-        // applied (until Req 138, a sign-up counts as an application).
-        if ((input.applicationLimit ?? input.capacity) < signedUp)
-            throw new InternshipError(
-                409,
-                `The application limit cannot be lower than the ${signedUp} student(s) who already applied`,
+                `The application limit cannot be lower than the ${applied} student(s) who already applied`,
             );
 
         const fields = await postingFields(input, session);
@@ -226,19 +223,19 @@ export async function updatePosting(id: string, input: PostingInput) {
     return posting;
 }
 
-/** Req 131: deletes a posting and its student links, unless someone signed up. */
+/** Req 131: deletes a posting and its student links, unless someone applied. */
 export async function deletePosting(id: string) {
     await mongoose.connection.transaction(async (session) => {
         const posting = await InternshipPosting.findById(id).session(session);
         if (!posting) throw new InternshipError(404, "Internship posting not found");
-        const signedUp = await InternshipStudent.countDocuments({
+        const applied = await InternshipStudent.countDocuments({
             posting: posting._id,
-            status: "Signed Up",
+            status: "Applied",
         }).session(session);
-        if (signedUp > 0)
+        if (applied > 0)
             throw new InternshipError(
                 409,
-                `This posting cannot be deleted: ${signedUp} student(s) have signed up`,
+                `This posting cannot be deleted: ${applied} student(s) have applied`,
             );
         await InternshipStudent.deleteMany({ posting: posting._id }, { session });
         await posting.deleteOne({ session });
@@ -269,17 +266,20 @@ export function eligibilityReasons(
 }
 
 /**
- * Req 134: signs a student up for a posting. Allowed only when their major and
- * current semester match, the sign-up deadline has not passed (the deadline day
- * still counts, as in Req 132), a seat remains, and they have no other sign-up
- * whose dates overlap this posting's dates.
+ * Req 138: a student applies for a posting; their status becomes "Applied"
+ * until the supervisor decides (Req 141). Allowed only when their major and
+ * current semester match, the deadline has not passed (the deadline day still
+ * counts, as in Req 132), and an application slot remains (the posting's
+ * application limit, Req 137). The "one internship per period" rule is checked
+ * when a student is accepted (Req 141), so applying to overlapping
+ * internships is allowed.
  *
- * The seat check is atomic: the transaction first writes to the posting itself,
- * so two sign-ups for the same posting cannot both commit. The second one hits
- * a write conflict, is retried by the transaction, and then counts the first
- * one's seat, so the last seat cannot be taken twice.
+ * The slot check is atomic: the transaction first writes to the posting itself,
+ * so two applications for the same posting cannot both commit. The second one
+ * hits a write conflict, is retried by the transaction, and then counts the
+ * first one, so the last slot cannot be taken twice.
  */
-export async function signUpForPosting(
+export async function applyForPosting(
     id: string,
     student: {
         _id: mongoose.Types.ObjectId;
@@ -287,7 +287,7 @@ export async function signUpForPosting(
     },
 ) {
     return mongoose.connection.transaction(async (session) => {
-        // Claim the posting first; this write is what serialises sign-ups.
+        // Claim the posting first; this write is what serialises applications.
         const touched = await InternshipPosting.updateOne(
             { _id: id, isActive: true },
             { $set: { updatedAt: new Date() } },
@@ -302,62 +302,42 @@ export async function signUpForPosting(
         if (reasons.length > 0) throw new InternshipError(409, reasons.join(" "));
 
         if (posting.signUpDeadline < signUpCutoff())
-            throw new InternshipError(409, "The sign-up deadline for this internship has passed");
+            throw new InternshipError(
+                409,
+                "The application deadline for this internship has passed",
+            );
 
         const existing = await InternshipStudent.findOne({
             posting: posting._id,
             student: student._id,
         }).session(session);
-        if (existing?.status === "Signed Up")
-            throw new InternshipError(409, "You have already signed up for this internship");
+        if (existing?.status === "Applied")
+            throw new InternshipError(409, "You have already applied for this internship");
 
-        const signedUp = await InternshipStudent.countDocuments({
+        const applied = await InternshipStudent.countDocuments({
             posting: posting._id,
-            status: "Signed Up",
+            status: "Applied",
         }).session(session);
-        if (signedUp >= posting.capacity)
-            throw new InternshipError(409, "No seats are left in this internship");
-
-        // One active internship per period: overlapping dates count as the same period.
-        const mine = await InternshipStudent.find({
-            student: student._id,
-            status: "Signed Up",
-            posting: { $ne: posting._id },
-        })
-            .session(session)
-            .select("posting")
-            .lean();
-        const clash = await InternshipPosting.findOne({
-            _id: { $in: mine.map((l) => l.posting) },
-            isActive: true,
-            startDate: { $lte: posting.endDate },
-            endDate: { $gte: posting.startDate },
-        })
-            .session(session)
-            .select("title");
-        if (clash)
-            throw new InternshipError(
-                409,
-                `You are already signed up for "${clash.title}", which overlaps these dates`,
-            );
+        if (applied >= (posting.applicationLimit ?? posting.capacity))
+            throw new InternshipError(409, "No application slots are left for this internship");
 
         // The link may be missing if the student became eligible after the
         // posting was made (for example, they moved up a semester).
-        const signedUpAt = new Date();
+        const appliedAt = new Date();
         await InternshipStudent.updateOne(
             { posting: posting._id, student: student._id },
-            { $set: { status: "Signed Up", signedUpAt } },
+            { $set: { status: "Applied", appliedAt } },
             { upsert: true, session },
         );
-        return { posting, signedUpAt };
+        return { posting, appliedAt };
     });
 }
 
 /**
- * Req 135: withdraws a student's sign-up before the sign-up deadline (the
+ * Req 135 and 138: withdraws a student's application before the deadline (the
  * deadline day still counts, as in Req 132). The link goes back to "Eligible",
- * which frees the seat, since seats are counted from "Signed Up" links. The
- * update only matches a "Signed Up" link, so withdrawing twice cannot happen.
+ * which frees the application slot. The update only matches an "Applied"
+ * link, so withdrawing twice cannot happen.
  */
 export async function withdrawFromPosting(id: string, studentId: mongoose.Types.ObjectId) {
     const posting = await InternshipPosting.findOne({ _id: id, isActive: true });
@@ -365,13 +345,13 @@ export async function withdrawFromPosting(id: string, studentId: mongoose.Types.
     if (posting.signUpDeadline < signUpCutoff())
         throw new InternshipError(
             409,
-            "The sign-up deadline has passed, so you can no longer withdraw",
+            "The application deadline has passed, so you can no longer withdraw",
         );
     const result = await InternshipStudent.updateOne(
-        { posting: posting._id, student: studentId, status: "Signed Up" },
-        { $set: { status: "Eligible" }, $unset: { signedUpAt: 1 } },
+        { posting: posting._id, student: studentId, status: "Applied" },
+        { $set: { status: "Eligible" }, $unset: { appliedAt: 1 } },
     );
     if (result.modifiedCount === 0)
-        throw new InternshipError(409, "You are not signed up for this internship");
+        throw new InternshipError(409, "You have not applied for this internship");
     return posting;
 }

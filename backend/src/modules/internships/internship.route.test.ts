@@ -222,7 +222,7 @@ describe("Req 129: internal internship postings", () => {
             .expect(400);
     });
 
-    it("Req 130: opens a posting with capacity, remaining seats and signed-up students", async () => {
+    it("Req 130: opens a posting with its limits, slots left and applicants", async () => {
         const posting = (
             await coordinator
                 .post("/api/internships")
@@ -234,17 +234,17 @@ describe("Req 129: internal internship postings", () => {
                 })
                 .expect(201)
         ).body;
-        expect(posting.signedUpCount).toBe(0);
+        expect(posting.appliedCount).toBe(0);
         expect(posting.remainingSeats).toBe(2);
 
-        // Sign-up itself is a later requirement; mark two students as signed up.
+        // Mark two students as applied (Req 138).
         await InternshipStudent.updateOne(
             { posting: posting._id, student: dmetSix._id },
-            { $set: { status: "Signed Up", signedUpAt: new Date(Date.now() - 1000) } },
+            { $set: { status: "Applied", appliedAt: new Date(Date.now() - 1000) } },
         );
         await InternshipStudent.updateOne(
             { posting: posting._id, student: csSix._id },
-            { $set: { status: "Signed Up", signedUpAt: new Date() } },
+            { $set: { status: "Applied", appliedAt: new Date() } },
         );
 
         const details = (await coordinator.get(`/api/internships/${posting._id}`).expect(200)).body;
@@ -252,28 +252,31 @@ describe("Req 129: internal internship postings", () => {
             title: "Backend intern",
             capacity: 2,
             eligibleCount: 3,
-            signedUpCount: 2,
-            remainingSeats: 0,
+            appliedCount: 2,
+            // Applications fill the application limit (= capacity, 2); seats
+            // are for accepted students, so they stay free until Req 141.
+            remainingApplications: 0,
+            remainingSeats: 2,
         });
 
-        const signedUp = (
+        const applicants = (
             await coordinator
                 .get(`/api/internships/${posting._id}/students`)
-                .query({ status: "Signed Up" })
+                .query({ status: "Applied" })
                 .expect(200)
         ).body as { status: string; student: { _id: string } }[];
-        // Earliest sign-up first.
-        expect(signedUp.map((s) => s.student._id)).toEqual([
+        // Earliest application first.
+        expect(applicants.map((s) => s.student._id)).toEqual([
             String(dmetSix._id),
             String(csSix._id),
         ]);
-        expect(signedUp.every((s) => s.status === "Signed Up")).toBe(true);
+        expect(applicants.every((s) => s.status === "Applied")).toBe(true);
 
         const list = (await coordinator.get("/api/internships").expect(200)).body as {
             _id: string;
-            remainingSeats: number;
+            remainingApplications: number;
         }[];
-        expect(list.find((p) => p._id === posting._id)?.remainingSeats).toBe(0);
+        expect(list.find((p) => p._id === posting._id)?.remainingApplications).toBe(0);
 
         await coordinator
             .get(`/api/internships/${posting._id}/students`)
@@ -284,10 +287,10 @@ describe("Req 129: internal internship postings", () => {
     });
 
     describe("Req 131: updating and deleting postings", () => {
-        async function signUp(postingId: string, student: InstanceType<typeof User>) {
+        async function apply(postingId: string, student: InstanceType<typeof User>) {
             await InternshipStudent.updateOne(
                 { posting: postingId, student: student._id },
-                { $set: { status: "Signed Up", signedUpAt: new Date() } },
+                { $set: { status: "Applied", appliedAt: new Date() } },
             );
         }
 
@@ -307,7 +310,9 @@ describe("Req 129: internal internship postings", () => {
             expect((await InternshipPosting.findById(posting._id))!.title).toBe("Renamed");
         });
 
-        it("keeps capacity at or above the signed-up count", async () => {
+        // Req 137-138: the application limit cannot go below the applicants;
+        // capacity (the acceptance limit) can, since nobody is accepted yet.
+        it("keeps the application limit at or above the number who applied", async () => {
             const posting = (
                 await coordinator
                     .post("/api/internships")
@@ -319,32 +324,33 @@ describe("Req 129: internal internship postings", () => {
                     })
                     .expect(201)
             ).body;
-            await signUp(posting._id, csSix);
-            await signUp(posting._id, dmetSix);
-            const send = (capacity: number) =>
+            await apply(posting._id, csSix);
+            await apply(posting._id, dmetSix);
+            const send = (capacity: number, applicationLimit: number) =>
                 coordinator.put(`/api/internships/${posting._id}`).send({
                     ...valid(),
                     capacity,
+                    applicationLimit,
                     eligibleMajors: ["CS", "DMET"],
                     eligibleSemesters: [6, 8],
                 });
-            const tooLow = await send(1).expect(409);
-            expect(tooLow.body.error).toMatch(/2 student\(s\) already signed up/);
+            const tooLow = await send(1, 1).expect(409);
+            expect(tooLow.body.error).toMatch(/2 student\(s\) who already applied/);
             expect((await InternshipPosting.findById(posting._id))!.capacity).toBe(3);
-            const exact = await send(2).expect(200);
-            expect(exact.body.remainingSeats).toBe(0);
+            const exact = await send(1, 2).expect(200);
+            expect(exact.body).toMatchObject({ capacity: 1, remainingApplications: 0 });
         });
 
-        it("re-links students when eligibility changes, keeping signed-up students", async () => {
+        it("re-links students when eligibility changes, keeping applicants", async () => {
             const posting = (
                 await coordinator
                     .post("/api/internships")
                     .send({ ...valid(), eligibleMajors: ["CS"], eligibleSemesters: [6, 8] })
                     .expect(201)
             ).body;
-            await signUp(posting._id, csEight);
+            await apply(posting._id, csEight);
             // Now DMET semester 6 only: csSix is dropped, dmetSix is added,
-            // csEight stays because they signed up.
+            // csEight stays because they applied.
             const res = await coordinator
                 .put(`/api/internships/${posting._id}`)
                 .send({ ...valid(), eligibleMajors: ["DMET"], eligibleSemesters: [6] })
@@ -352,7 +358,7 @@ describe("Req 129: internal internship postings", () => {
             const links = await InternshipStudent.find({ posting: posting._id });
             const byStudent = new Map(links.map((l) => [String(l.student), l.status]));
             expect(byStudent.get(String(dmetSix._id))).toBe("Eligible");
-            expect(byStudent.get(String(csEight._id))).toBe("Signed Up");
+            expect(byStudent.get(String(csEight._id))).toBe("Applied");
             expect(byStudent.has(String(csSix._id))).toBe(false);
             expect(res.body.eligibleCount).toBe(2);
             const note = await Notification.findOne({
@@ -380,7 +386,7 @@ describe("Req 129: internal internship postings", () => {
                 .expect(400);
         });
 
-        it("deletes a posting nobody signed up for, with its student links", async () => {
+        it("deletes a posting nobody applied for, with its student links", async () => {
             const posting = (await coordinator.post("/api/internships").send(valid()).expect(201))
                 .body;
             await coordinator.delete(`/api/internships/${posting._id}`).expect(200);
@@ -389,10 +395,10 @@ describe("Req 129: internal internship postings", () => {
             await coordinator.get(`/api/internships/${posting._id}`).expect(404);
         });
 
-        it("refuses to delete a posting with signed-up students", async () => {
+        it("refuses to delete a posting with applicants", async () => {
             const posting = (await coordinator.post("/api/internships").send(valid()).expect(201))
                 .body;
-            await signUp(posting._id, csSix);
+            await apply(posting._id, csSix);
             const res = await coordinator.delete(`/api/internships/${posting._id}`).expect(409);
             expect(res.body.error).toMatch(/cannot be deleted/);
             expect(await InternshipPosting.exists({ _id: posting._id })).not.toBeNull();
@@ -420,7 +426,7 @@ describe("Req 129: internal internship postings", () => {
                 supervisorName: string;
                 durationWeeks: number;
                 signUpDeadline: string;
-                remainingSeats: number;
+                remainingApplications: number;
             };
         };
         async function mine(student: InstanceType<typeof User>) {
@@ -428,7 +434,7 @@ describe("Req 129: internal internship postings", () => {
             return (await agent.get("/api/internships/mine").expect(200)).body as Item[];
         }
 
-        it("shows title, supervisor, duration, deadline and remaining seats", async () => {
+        it("shows title, supervisor, duration, deadline and application slots left", async () => {
             const posting = (
                 await coordinator
                     .post("/api/internships")
@@ -437,17 +443,17 @@ describe("Req 129: internal internship postings", () => {
             ).body;
             await InternshipStudent.updateOne(
                 { posting: posting._id, student: csSix._id },
-                { $set: { status: "Signed Up", signedUpAt: new Date() } },
+                { $set: { status: "Applied", appliedAt: new Date() } },
             );
             const item = (await mine(csSix)).find((i) => i.posting._id === posting._id);
             expect(item?.posting).toMatchObject({
                 title: "Seats check",
                 supervisorName: "Dr. Supervisor",
                 durationWeeks: 8,
-                remainingSeats: 3,
+                remainingApplications: 3,
             });
             expect(item?.posting.signUpDeadline).toBeTruthy();
-            expect(item?.status).toBe("Signed Up");
+            expect(item?.status).toBe("Applied");
         });
 
         it("hides postings whose sign-up deadline has passed, but not on the deadline day", async () => {
@@ -525,14 +531,14 @@ describe("Req 129: internal internship postings", () => {
         ).body._id as string;
         await InternshipStudent.updateOne(
             { posting: mine, student: csSix._id },
-            { $set: { status: "Signed Up", signedUpAt: new Date() } },
+            { $set: { status: "Applied", appliedAt: new Date() } },
         );
 
         const advisor = await login("intern.advisor@guc.edu.eg");
         const list = (await advisor.get("/api/internships").expect(200)).body as {
             _id: string;
             supervisor: string;
-            signedUpCount: number;
+            appliedCount: number;
         }[];
         expect(list.map((p) => p._id)).toContain(mine);
         expect(list.map((p) => p._id)).not.toContain(theirs);
@@ -541,7 +547,7 @@ describe("Req 129: internal internship postings", () => {
         // Their own posting and its students; nothing of anyone else's.
         await advisor.get(`/api/internships/${mine}`).expect(200);
         const students = (
-            await advisor.get(`/api/internships/${mine}/students?status=Signed Up`).expect(200)
+            await advisor.get(`/api/internships/${mine}/students?status=Applied`).expect(200)
         ).body as { student: { _id: string } }[];
         expect(students.map((s) => s.student._id)).toEqual([String(csSix._id)]);
         await advisor.get(`/api/internships/${theirs}`).expect(404);

@@ -119,12 +119,12 @@ describe("Req 137: application limit and acceptance limit", () => {
                 .send(body({ capacity: 2, applicationLimit: 6 }))
                 .expect(201)
         ).body._id as string;
-        // Until Req 138, a sign-up counts as an application.
         for (const s of [await student(), await student()])
-            await (await login(s.email)).post(`/api/internships/${id}/signup`).expect(200);
+            await (await login(s.email)).post(`/api/internships/${id}/apply`).expect(200);
 
         const details = (await coordinator.get(`/api/internships/${id}`).expect(200)).body;
-        expect(details).toMatchObject({ remainingApplications: 4, remainingSeats: 0 });
+        // Seats are for accepted students (Req 141), so they stay free.
+        expect(details).toMatchObject({ remainingApplications: 4, remainingSeats: 2 });
 
         const send = (applicationLimit: number) =>
             coordinator.put(`/api/internships/${id}`).send(body({ capacity: 2, applicationLimit }));

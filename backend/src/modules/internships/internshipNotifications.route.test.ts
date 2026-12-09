@@ -11,7 +11,7 @@ import { InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
-describe("Req 136: sign-up and withdrawal notifications", () => {
+describe("Req 136: application and withdrawal notifications", () => {
     let app: Express, db: MongoMemoryReplSet, password: string;
     // Postings name a supervisor chosen from the instructors.
     let supervisorId: string;
@@ -90,15 +90,15 @@ describe("Req 136: sign-up and withdrawal notifications", () => {
         await stopTestServer(db);
     });
 
-    it("confirms a sign-up to the student and notifies every coordinator", async () => {
+    it("confirms an application to the student and notifies every coordinator", async () => {
         const agent = await login(s.email);
-        await agent.post(`/api/internships/${postingId}/signup`).expect(200);
+        await agent.post(`/api/internships/${postingId}/apply`).expect(200);
 
-        const confirmations = await notes("Internship sign-up confirmed");
+        const confirmations = await notes("Internship application submitted");
         expect(confirmations.map((n) => String(n.userId))).toEqual([String(s._id)]);
         expect(confirmations[0]?.link?.kind).toBe("internship");
 
-        const staff = await notes("New internship sign-up");
+        const staff = await notes("New internship application");
         expect(staff.map((n) => String(n.userId)).sort()).toEqual(
             [String(coordA._id), String(coordB._id)].sort(),
         );
@@ -115,17 +115,17 @@ describe("Req 136: sign-up and withdrawal notifications", () => {
         expect(staff).toHaveLength(2);
     });
 
-    it("notifies again when the student signs up a second time", async () => {
+    it("notifies again when the student applies a second time", async () => {
         const agent = await login(s.email);
-        await agent.post(`/api/internships/${postingId}/signup`).expect(200);
-        expect(await notes("Internship sign-up confirmed")).toHaveLength(2);
-        expect(await notes("New internship sign-up")).toHaveLength(4);
+        await agent.post(`/api/internships/${postingId}/apply`).expect(200);
+        expect(await notes("Internship application submitted")).toHaveLength(2);
+        expect(await notes("New internship application")).toHaveLength(4);
     });
 
-    it("sends nothing when the sign-up is refused", async () => {
+    it("sends nothing when the application is refused", async () => {
         const before = await Notification.countDocuments({ "link.id": postingId });
         const agent = await login(s.email);
-        await agent.post(`/api/internships/${postingId}/signup`).expect(409); // already signed up
+        await agent.post(`/api/internships/${postingId}/apply`).expect(409); // already applied
         expect(await Notification.countDocuments({ "link.id": postingId })).toBe(before);
     });
 });

@@ -8,7 +8,7 @@ import {
     REQUIRED_INTERNSHIP_WEEKS,
     internshipEnded,
 } from "../utils/internships.ts";
-import { getMyInternshipSignUps } from "../api/internships.ts";
+import { getMyInternshipApplications } from "../api/internships.ts";
 
 // After logging in, an advising student who isn't signed up for a current or
 // upcoming internship is reminded of the internship weeks they still have to
@@ -23,7 +23,9 @@ export function InternshipReminder() {
     useEffect(() => {
         if (user?.role !== "Advising Student") return;
         if (!sessionStorage.getItem(INTERNSHIP_REMINDER_KEY)) return;
-        getMyInternshipSignUps()
+        // Req 138: applications for now; only accepted ones should count once
+        // accepting exists (Req 141).
+        getMyInternshipApplications()
             .then((signUps) => {
                 // Used up only now, once the answer is in, so a refresh or
                 // another page doesn't show it again. (Taking it before the

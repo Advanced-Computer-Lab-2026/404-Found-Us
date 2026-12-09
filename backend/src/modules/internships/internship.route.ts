@@ -16,11 +16,11 @@ import {
     InternshipError,
     SUPERVISOR_ROLES,
     signUpCutoff,
-    signUpForPosting,
+    applyForPosting,
     withdrawFromPosting,
     updatePosting,
 } from "./internship.service.js";
-// Req 136: sign-up and withdrawal notifications.
+// Req 136: application and withdrawal notifications.
 import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
 
 // Req 129: Coordinators create internal internship postings; each posting is
@@ -58,7 +58,7 @@ function staffViewer(role: string) {
     return role === "Coordinator" || role === "Administrator";
 }
 // Instructors and Advisors supervise internships: they see the postings they
-// supervise and who signed up, read-only.
+// supervise and who applied, read-only.
 function supervisorRole(role: string) {
     return SUPERVISOR_ROLES.some((r) => r === role);
 }
@@ -80,10 +80,10 @@ function postingId(value: unknown) {
 
 interface LinkCount {
     eligible: number;
-    signedUp: number;
+    applied: number;
 }
 
-/** Per posting: students linked to it (any status) and those signed up. */
+/** Per posting: students linked to it (any status) and those who applied. */
 async function linkCounts(ids: mongoose.Types.ObjectId[]) {
     const rows = await InternshipStudent.aggregate<{ _id: mongoose.Types.ObjectId } & LinkCount>([
         { $match: { posting: { $in: ids } } },
@@ -91,30 +91,31 @@ async function linkCounts(ids: mongoose.Types.ObjectId[]) {
             $group: {
                 _id: "$posting",
                 eligible: { $sum: 1 },
-                signedUp: { $sum: { $cond: [{ $eq: ["$status", "Signed Up"] }, 1, 0] } },
+                applied: { $sum: { $cond: [{ $eq: ["$status", "Applied"] }, 1, 0] } },
             },
         },
     ]);
     return new Map(rows.map((r) => [String(r._id), r]));
 }
 
-// Req 130: capacity, signed-up students and remaining seats.
+// Req 130 and 137-138: capacity (the acceptance limit) and the seats left, the
+// application limit and the application slots left, and who applied.
 function withSeats<T extends { _id: mongoose.Types.ObjectId; capacity: number }>(
     posting: T,
     counts: Map<string, LinkCount>,
 ) {
-    const c = counts.get(String(posting._id)) ?? { eligible: 0, signedUp: 0 };
-    // Req 137: the application limit (older postings: the capacity). Until
-    // applying replaces signing up (Req 138), a sign-up counts as an application.
+    const c = counts.get(String(posting._id)) ?? { eligible: 0, applied: 0 };
+    // Req 137: the application limit (older postings: the capacity).
     const applicationLimit =
         (posting as { applicationLimit?: number | null }).applicationLimit ?? posting.capacity;
     return {
         ...posting,
         eligibleCount: c.eligible,
-        signedUpCount: c.signedUp,
-        remainingSeats: Math.max(0, posting.capacity - c.signedUp),
+        appliedCount: c.applied,
+        // Seats are for accepted students; nobody is accepted until Req 141.
+        remainingSeats: posting.capacity,
         applicationLimit,
-        remainingApplications: Math.max(0, applicationLimit - c.signedUp),
+        remainingApplications: Math.max(0, applicationLimit - c.applied),
     };
 }
 
@@ -128,7 +129,7 @@ internshipRouter.post("/", async (req, res, next) => {
         res.status(201).json({
             ...posting.toObject(),
             eligibleCount,
-            signedUpCount: 0,
+            appliedCount: 0,
             remainingSeats: posting.capacity,
             // Req 137: nobody has applied yet.
             remainingApplications: posting.applicationLimit ?? posting.capacity,
@@ -205,8 +206,30 @@ internshipRouter.get("/:id", async (req, res, next) => {
     }
 });
 
-// The students a posting is linked to; `?status=Signed Up` gives only those
-// who signed up (Req 130), earliest first.
+/**
+ * Req 140: applicants in priority order, so a supervisor sees who to consider
+ * first: advising students before normal students, then the higher semester
+ * first. Ties keep the order they come in (earliest application first), since
+ * Array.prototype.sort is stable.
+ */
+type PopulatedStudent = { student?: { studentType?: string; currentSemester?: number } } | null;
+function byPriority<T extends { student: unknown }>(links: T[]) {
+    const rank = (link: T) => {
+        const profile = (link.student as PopulatedStudent)?.student;
+        return {
+            advising: profile?.studentType === "Advising" ? 0 : 1,
+            semester: profile?.currentSemester ?? 0,
+        };
+    };
+    return [...links].sort((a, b) => {
+        const x = rank(a);
+        const y = rank(b);
+        return x.advising - y.advising || y.semester - x.semester;
+    });
+}
+
+// The students a posting is linked to; `?status=Applied` gives only those
+// who applied (Req 130, 138), in priority order (Req 140).
 internshipRouter.get("/:id/students", async (req, res, next) => {
     try {
         const id = postingId(req.params.id);
@@ -220,17 +243,18 @@ internshipRouter.get("/:id/students", async (req, res, next) => {
         const links = await InternshipStudent.find({ posting: id, ...(status ? { status } : {}) })
             .populate(
                 "student",
-                "fullName email student.studentId student.major student.currentSemester",
+                // Req 140: the student type, for the Advising / Normal tag and the priority.
+                "fullName email student.studentId student.major student.currentSemester student.studentType",
             )
-            .sort(status === "Signed Up" ? { signedUpAt: 1, createdAt: 1 } : { createdAt: 1 })
+            .sort(status === "Applied" ? { appliedAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
-        res.json(links);
+        res.json(status === "Applied" ? byPriority(links) : links);
     } catch (error) {
         next(error);
     }
 });
 
-// Req 131: update a posting; capacity cannot go below the signed-up count.
+// Req 131: update a posting; the application limit cannot go below the applicants.
 internshipRouter.put("/:id", async (req, res, next) => {
     try {
         coordinatorOnly(req.user!.role);
@@ -245,7 +269,7 @@ internshipRouter.put("/:id", async (req, res, next) => {
     }
 });
 
-// Req 131: delete a posting that nobody has signed up for.
+// Req 131: delete a posting that nobody has applied for.
 internshipRouter.delete("/:id", async (req, res, next) => {
     try {
         coordinatorOnly(req.user!.role);
@@ -273,7 +297,7 @@ async function linkedPostings(studentId: mongoose.Types.ObjectId, openOnly = fal
     return shown.map((l) => ({
         status: l.status,
         linkedAt: l.createdAt,
-        signedUpAt: l.signedUpAt,
+        appliedAt: l.appliedAt,
         posting: withSeats(l.posting, counts),
     }));
 }
@@ -297,7 +321,7 @@ internshipRouter.get("/:id/view", async (req, res, next) => {
         const reasons = eligibilityReasons(posting, viewer.student);
         res.json({
             posting: withSeats(posting, await linkCounts([posting._id])),
-            // "Eligible", "Signed Up", or null when the posting is not linked to them.
+            // "Eligible", "Applied", or null when the posting is not linked to them.
             status: link?.status ?? null,
             eligible: reasons.length === 0,
             reasons,
@@ -307,57 +331,60 @@ internshipRouter.get("/:id/view", async (req, res, next) => {
     }
 });
 
-// Req 134: a student signs up for an internship. The rules (eligibility,
-// deadline, seats, one internship per period) are checked in signUpForPosting.
-internshipRouter.post("/:id/signup", async (req, res, next) => {
+// Req 138: a student applies for an internship. The rules (eligibility,
+// deadline, application slots) are checked in applyForPosting.
+internshipRouter.post("/:id/apply", async (req, res, next) => {
     try {
         const viewer = req.user!;
         if (!isStudentRole(viewer.role))
-            throw new InternshipError(403, "Only students can sign up for internships");
-        const { posting, signedUpAt } = await signUpForPosting(postingId(req.params.id), viewer);
-        // Req 136: a confirmation to the student, and a notice to Coordinators.
-        // The event key includes the time, so signing up again after a
-        // withdrawal is notified again (notify() skips repeated event keys).
+            throw new InternshipError(403, "Only students can apply for internships");
+        const { posting, appliedAt } = await applyForPosting(postingId(req.params.id), viewer);
+        // Req 136: a confirmation to the student, and a notice to Coordinators
+        // (Req 144 moves that notice to the supervisor). The event key includes
+        // the time, so applying again after a withdrawal is notified again
+        // (notify() skips repeated event keys).
         const link = { kind: "internship", id: posting._id.toString() };
-        const signUpEvent = `internship-signup:${posting._id.toString()}:${signedUpAt.getTime()}`;
+        const applyEvent = `internship-apply:${posting._id.toString()}:${appliedAt.getTime()}`;
         await notify(viewer._id, {
             type: "SYSTEM",
-            title: "Internship sign-up confirmed",
-            body: `You signed up for "${posting.title}" (${posting.startDate.toDateString()} to ${posting.endDate.toDateString()}). You can withdraw until ${posting.signUpDeadline.toDateString()}.`,
+            title: "Internship application submitted",
+            body: `You applied for "${posting.title}" (${posting.startDate.toDateString()} to ${posting.endDate.toDateString()}). The supervisor will accept or reject your application. You can withdraw until ${posting.signUpDeadline.toDateString()}.`,
             link,
-            event: signUpEvent,
+            event: applyEvent,
         });
         await notifyCoordinators({
             type: "SYSTEM",
-            title: "New internship sign-up",
-            body: `${await studentLabel(viewer._id)} signed up for "${posting.title}".`,
+            title: "New internship application",
+            body: `${await studentLabel(viewer._id)} applied for "${posting.title}".`,
             link,
-            event: signUpEvent,
+            event: applyEvent,
         });
         res.json({
-            message: `You signed up for "${posting.title}"`,
-            status: "Signed Up",
-            signedUpAt,
+            message: `You applied for "${posting.title}"`,
+            status: "Applied",
+            appliedAt,
         });
     } catch (error) {
         next(error);
     }
 });
 
-// Req 135: the signed-in student's internship sign-ups, including those whose
-// deadline has passed (they can still see them, but no longer withdraw).
-internshipRouter.get("/mine/signups", async (req, res, next) => {
+// Req 135 and 138: the signed-in student's internship applications, including
+// those whose deadline has passed (they can still see them, but no longer
+// withdraw).
+internshipRouter.get("/mine/applications", async (req, res, next) => {
     try {
         if (!isStudentRole(req.user!.role))
-            throw new InternshipError(403, "Only students have internship sign-ups");
+            throw new InternshipError(403, "Only students have internship applications");
         const items = await linkedPostings(req.user!._id);
-        res.json(items.filter((item) => item.status === "Signed Up"));
+        res.json(items.filter((item) => item.status === "Applied"));
     } catch (error) {
         next(error);
     }
 });
 
-// Req 135: withdraw a sign-up before the deadline; this frees the seat.
+// Req 135 and 138: withdraw an application before the deadline; this frees the
+// application slot.
 internshipRouter.post("/:id/withdraw", async (req, res, next) => {
     try {
         const viewer = req.user!;
@@ -370,18 +397,21 @@ internshipRouter.post("/:id/withdraw", async (req, res, next) => {
         await notify(viewer._id, {
             type: "SYSTEM",
             title: "Internship withdrawal confirmed",
-            body: `You withdrew from "${posting.title}". Your seat has been freed.`,
+            body: `You withdrew your application for "${posting.title}".`,
             link,
             event: withdrawEvent,
         });
         await notifyCoordinators({
             type: "SYSTEM",
             title: "Internship withdrawal",
-            body: `${await studentLabel(viewer._id)} withdrew from "${posting.title}". One seat is free again.`,
+            body: `${await studentLabel(viewer._id)} withdrew their application for "${posting.title}". One application slot is free again.`,
             link,
             event: withdrawEvent,
         });
-        res.json({ message: `You withdrew from "${posting.title}"`, status: "Eligible" });
+        res.json({
+            message: `You withdrew your application for "${posting.title}"`,
+            status: "Eligible",
+        });
     } catch (error) {
         next(error);
     }

@@ -56,6 +56,8 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
     const wide = useMediaQuery("(min-width: 62em)");
     const [posting, setPosting] = useState<InternshipPosting | null>(null);
     const [students, setStudents] = useState<InternshipStudentRow[]>([]);
+    // Req 140: the applicants, in the server's priority order.
+    const [applicants, setApplicants] = useState<InternshipStudentRow[]>([]);
     const [error, setError] = useState<string | null>(null);
     const [attempt, setAttempt] = useState(0);
     const [confirmDelete, setConfirmDelete] = useState(false);
@@ -64,12 +66,17 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
 
     useEffect(() => {
         let active = true;
-        Promise.all([getInternship(id), getInternshipStudents(id)])
-            .then(([p, rows]) => {
+        Promise.all([
+            getInternship(id),
+            getInternshipStudents(id),
+            getInternshipStudents(id, "Applied"),
+        ])
+            .then(([p, rows, applied]) => {
                 if (!active) return;
                 setError(null);
                 setPosting(p);
                 setStudents(rows);
+                setApplicants(applied);
             })
             .catch((e) => {
                 if (active) setError(e instanceof Error ? e.message : "Unable to load the posting");
@@ -79,7 +86,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
         };
     }, [id, attempt]);
 
-    // Req 131: a posting with signed-up students cannot be deleted.
+    // Req 131: a posting with applicants cannot be deleted.
     async function remove() {
         setDeleting(true);
         setDeleteError(null);
@@ -122,8 +129,8 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
             </Stack>
         );
 
-    const signedUp = students.filter((s) => s.status === "Signed Up");
-    const signedUpCount = posting.signedUpCount ?? signedUp.length;
+    // Req 138: the students who applied (loaded above, in priority order).
+    const appliedCount = posting.appliedCount ?? applicants.length;
     const eligibleCount = posting.eligibleCount ?? students.length;
     const open = signUpOpen(posting.signUpDeadline);
 
@@ -140,16 +147,21 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 </Stack>
             </Paper>
             <Paper withBorder radius="lg" p="md">
-                <Tabs defaultValue="signed-up" keepMounted={false}>
+                <Tabs defaultValue="applied" keepMounted={false}>
                     <Tabs.List>
-                        <Tabs.Tab value="signed-up">Signed up ({signedUp.length})</Tabs.Tab>
+                        <Tabs.Tab value="applied">Applied ({applicants.length})</Tabs.Tab>
                         <Tabs.Tab value="eligible">All eligible ({students.length})</Tabs.Tab>
                     </Tabs.List>
-                    <Tabs.Panel value="signed-up" pt="md">
+                    <Tabs.Panel value="applied" pt="md">
+                        {/* Req 140: who to consider first */}
+                        <Text fz="sm" c="dimmed" mb="sm">
+                            Sorted by priority: advising students first, then the higher
+                            semester, then whoever applied first.
+                        </Text>
                         <StudentTable
-                            rows={signedUp}
-                            signedUp
-                            empty="No student has signed up for this internship yet."
+                            rows={applicants}
+                            applied
+                            empty="No student has applied for this internship yet."
                         />
                     </Tabs.Panel>
                     <Tabs.Panel value="eligible" pt="md">
@@ -176,7 +188,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                     <PostingStatusBadge posting={posting} />
                 </Group>
                 <SeatsMeter posting={posting} />
-                <DetailSection title="Sign-up">
+                <DetailSection title="Applications">
                     <DetailGrid>
                         <DetailField label="Deadline">
                             {formatDate(posting.signUpDeadline)}
@@ -184,7 +196,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                         <DetailField label="Time left" color={open ? undefined : "red.7"}>
                             {deadlineText(posting.signUpDeadline)}
                         </DetailField>
-                        <DetailField label="Signed up">{signedUpCount}</DetailField>
+                        <DetailField label="Applied">{appliedCount}</DetailField>
                         {/* Req 137: the application limit (older postings: the capacity) */}
                         <DetailField label="Application limit">
                             {posting.applicationLimit ?? posting.capacity}
@@ -193,7 +205,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                             {posting.remainingApplications ??
                                 Math.max(
                                     0,
-                                    (posting.applicationLimit ?? posting.capacity) - signedUpCount,
+                                    (posting.applicationLimit ?? posting.capacity) - appliedCount,
                                 )}
                         </DetailField>
                         <DetailField label="Shown to">
@@ -224,8 +236,8 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                             Edit
                         </Button>
                         <Tooltip
-                            label="Students have signed up, so this posting cannot be deleted"
-                            disabled={signedUpCount === 0}
+                            label="Students have applied, so this posting cannot be deleted"
+                            disabled={appliedCount === 0}
                         >
                             {/* A disabled button gets no hover events; the span shows the tooltip. */}
                             <span>
@@ -233,7 +245,7 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                                     color="red"
                                     variant="light"
                                     leftSection={<IconTrash size={16} />}
-                                    disabled={signedUpCount > 0}
+                                    disabled={appliedCount > 0}
                                     onClick={() => {
                                         setDeleteError(null);
                                         setConfirmDelete(true);
@@ -296,11 +308,11 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
 
 function StudentTable({
     rows,
-    signedUp = false,
+    applied = false,
     empty,
 }: {
     rows: InternshipStudentRow[];
-    signedUp?: boolean;
+    applied?: boolean;
     empty: string;
 }) {
     return (
@@ -312,6 +324,21 @@ function StudentTable({
             minWidth={560}
             empty={{ title: "No students", text: empty }}
             columns={[
+                // Req 140: the applicant's priority rank (the rows come in priority order).
+                ...(applied
+                    ? [
+                          {
+                              key: "rank",
+                              header: "#",
+                              width: 48,
+                              render: (r: InternshipStudentRow) => (
+                                  <Text fz="sm" fw={600} c="dimmed">
+                                      {rows.indexOf(r) + 1}
+                                  </Text>
+                              ),
+                          },
+                      ]
+                    : []),
                 {
                     key: "student",
                     header: "Student",
@@ -327,6 +354,23 @@ function StudentTable({
                     ),
                 },
                 { key: "id", header: "Student ID", render: (r) => r.student?.student.studentId },
+                // Req 140: Advising or Normal, so advising students stand out.
+                {
+                    key: "type",
+                    header: "Type",
+                    render: (r) =>
+                        r.student?.student.studentType === "Advising" ? (
+                            <Badge color="orange" variant="filled">
+                                Advising
+                            </Badge>
+                        ) : r.student?.student.studentType === "Normal" ? (
+                            <Badge color="gray" variant="light">
+                                Normal
+                            </Badge>
+                        ) : (
+                            "—"
+                        ),
+                },
                 {
                     key: "program",
                     header: "Major · semester",
@@ -335,18 +379,18 @@ function StudentTable({
                             ? `${r.student.student.major} · ${r.student.student.currentSemester}`
                             : "",
                 },
-                signedUp
+                applied
                     ? {
                           key: "when",
-                          header: "Signed up",
+                          header: "Applied",
                           nowrap: true,
-                          render: (r) => (r.signedUpAt ? formatDateTime(r.signedUpAt) : "—"),
+                          render: (r) => (r.appliedAt ? formatDateTime(r.appliedAt) : "—"),
                       }
                     : {
                           key: "status",
                           header: "Status",
                           render: (r) => (
-                              <Badge color={r.status === "Signed Up" ? "blue" : "green"}>
+                              <Badge color={r.status === "Applied" ? "blue" : "green"}>
                                   {r.status}
                               </Badge>
                           ),

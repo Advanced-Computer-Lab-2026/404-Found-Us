@@ -52,8 +52,8 @@ export function StudentInternships({
                     highlighted={highlightId === posting._id}
                     footer={renderFooter?.(posting)}
                     badge={
-                        <Badge variant="light" color={status === "Signed Up" ? "blue" : "green"}>
-                            {status === "Signed Up" ? "Signed up" : "Open to you"}
+                        <Badge variant="light" color={status === "Applied" ? "blue" : "green"}>
+                            {status === "Applied" ? "Applied" : "Open to you"}
                         </Badge>
                     }
                 />
@@ -69,7 +69,7 @@ function deadlineLabel(deadline: string) {
     if (days < 0) return "Sign-up closed";
     if (days === 0) return "Closes today";
     if (days === 1) return "Closes tomorrow";
-    return `${days} days left to sign up`;
+    return `${days} days left to apply`;
 }
 
 /**

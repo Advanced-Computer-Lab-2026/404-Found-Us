@@ -28,18 +28,18 @@ import { formatDate, formatDateTime, formatRelative } from "../utils/format.ts";
 import {
     getInternshipView,
     getMyInternships,
-    getMyInternshipSignUps,
-    signUpForInternship,
+    getMyInternshipApplications,
+    applyForInternship,
     withdrawFromInternship,
     type InternshipView,
     type StudentInternship,
 } from "../api/internships.ts";
 
-// Req 132-135: a student's internal internships as a list beside the chosen
-// posting. The list has the postings still open to them (Req 132) and the
-// ones they signed up for (Req 135); the posting on the right shows its
-// details, their eligibility (Req 133), and signing up or withdrawing
-// (Req 134-135). On a phone the list and the posting take turns.
+// Req 132-135 and 138: a student's internal internships as a list beside the
+// chosen posting. The list has the postings still open to them (Req 132) and
+// the ones they applied for (Req 135, 138); the posting on the right shows its
+// details, their eligibility (Req 133), and applying or withdrawing
+// (Req 135, 138). On a phone the list and the posting take turns.
 export function MyInternshipsPage() {
     const { user } = useAuth();
     return user?.role === "Normal Student" || user?.role === "Advising Student" ? (
@@ -49,28 +49,28 @@ export function MyInternshipsPage() {
     );
 }
 
-type Tab = "open" | "signed";
+type Tab = "open" | "applied";
 
 function StudentInternshipsView() {
     const { id } = useParams<{ id: string }>();
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const narrow = useMediaQuery("(max-width: 62em)");
-    const tab: Tab = params.get("show") === "signed" ? "signed" : "open";
+    const tab: Tab = params.get("show") === "applied" ? "applied" : "open";
     const [open, setOpen] = useState<StudentInternship[] | null>(null);
-    const [signed, setSigned] = useState<StudentInternship[] | null>(null);
+    const [applied, setApplied] = useState<StudentInternship[] | null>(null);
     const [error, setError] = useState<string | null>(null);
     const [reload, setReload] = useState(0);
     const [search, setSearch] = useState("");
 
     useEffect(() => {
         let active = true;
-        Promise.all([getMyInternships(), getMyInternshipSignUps()])
-            .then(([o, s]) => {
+        Promise.all([getMyInternships(), getMyInternshipApplications()])
+            .then(([o, a]) => {
                 if (!active) return;
                 setError(null);
                 setOpen(o);
-                setSigned(s);
+                setApplied(a);
             })
             .catch((e) => {
                 if (active) setError(e instanceof Error ? e.message : "Unable to load internships");
@@ -80,7 +80,7 @@ function StudentInternshipsView() {
         };
     }, [reload]);
 
-    const items = tab === "open" ? open : signed;
+    const items = tab === "open" ? open : applied;
     const shown = useMemo(() => {
         const q = search.trim().toLowerCase();
         return (items ?? []).filter(
@@ -95,7 +95,7 @@ function StudentInternshipsView() {
     const linked = params.get("posting");
     if (linked) return <Navigate to={`/my-internships/${linked}`} replace />;
 
-    const suffix = tab === "signed" ? "?show=signed" : "";
+    const suffix = tab === "applied" ? "?show=applied" : "";
     // On a wide screen the first posting is open until another is chosen.
     const selectedId = id ?? (narrow ? undefined : shown[0]?.posting._id);
     const refresh = () => setReload((r) => r + 1);
@@ -114,13 +114,13 @@ function StudentInternshipsView() {
                     fullWidth
                     value={tab}
                     onChange={(v) =>
-                        navigate(v === "signed" ? "/my-internships?show=signed" : "/my-internships")
+                        navigate(v === "applied" ? "/my-internships?show=applied" : "/my-internships")
                     }
                     data={[
                         { value: "open", label: `Open${open ? ` (${open.length})` : ""}` },
                         {
-                            value: "signed",
-                            label: `Signed up${signed ? ` (${signed.length})` : ""}`,
+                            value: "applied",
+                            label: `Applied${applied ? ` (${applied.length})` : ""}`,
                         },
                     ]}
                 />
@@ -135,14 +135,14 @@ function StudentInternshipsView() {
                                 ? "No internship matches"
                                 : tab === "open"
                                   ? "No internships open to you"
-                                  : "No sign-ups yet"
+                                  : "No applications yet"
                         }
                         text={
                             search
                                 ? "Try another title or supervisor."
                                 : tab === "open"
-                                  ? "When a coordinator posts an internal internship for your major and semester, it appears here until its sign-up deadline."
-                                  : "Internships you sign up for appear here."
+                                  ? "When a coordinator posts an internal internship for your major and semester, it appears here until its application deadline."
+                                  : "Internships you apply for appear here."
                         }
                     />
                 ) : (
@@ -165,14 +165,14 @@ function StudentInternshipsView() {
         <InternshipPane
             id={selectedId}
             onChanged={refresh}
-            signedUpAt={signed?.find((s) => s.posting._id === selectedId)?.signedUpAt}
+            appliedAt={applied?.find((a) => a.posting._id === selectedId)?.appliedAt}
         />
     ) : (
         <Paper withBorder p="xl" radius="lg">
             <EmptyState
                 icon={<IconBriefcase size={28} />}
                 title="Choose an internship"
-                text="Its details, your eligibility and the sign-up button appear here."
+                text="Its details, your eligibility and the Apply button appear here."
             />
         </Paper>
     );
@@ -181,7 +181,7 @@ function StudentInternshipsView() {
         <Stack gap={24}>
             <AppHeader
                 title="Internal internships"
-                subtitle="Internships for your major and semester, and the ones you signed up for"
+                subtitle="Internships for your major and semester, and the ones you applied for"
             />
             {narrow ? (
                 id ? (
@@ -229,7 +229,8 @@ function ListItem({
     to: string;
 }) {
     const { posting, status } = item;
-    const left = posting.remainingSeats ?? posting.capacity;
+    // Req 138: application slots left, not seats (those are for accepted students).
+    const left = posting.remainingApplications ?? posting.applicationLimit ?? posting.capacity;
     const days = deadlineText(posting.signUpDeadline);
     const soon = closingSoon(posting.signUpDeadline);
     return (
@@ -250,9 +251,9 @@ function ListItem({
                 <Text fw={600} fz="sm" lineClamp={1}>
                     {posting.title}
                 </Text>
-                {status === "Signed Up" && (
+                {status === "Applied" && (
                     <Badge size="sm" color="blue">
-                        Signed up
+                        Applied
                     </Badge>
                 )}
             </Group>
@@ -262,7 +263,9 @@ function ListItem({
             </Text>
             <Group justify="space-between" mt={4} gap="xs">
                 <Text fz="xs" fw={500} c={left === 0 ? "red.7" : "green.8"}>
-                    {left === 0 ? "Full" : `${left} seat${left === 1 ? "" : "s"} left`}
+                    {left === 0
+                        ? "Applications full"
+                        : `${left} application slot${left === 1 ? "" : "s"} left`}
                 </Text>
                 <Text fz="xs" c={soon ? "orange.8" : "dimmed"}>
                     {signUpOpen(posting.signUpDeadline)
@@ -274,16 +277,16 @@ function ListItem({
     );
 }
 
-/** The chosen posting: details, eligibility, and signing up or withdrawing. */
+/** The chosen posting: details, eligibility, and applying or withdrawing. */
 function InternshipPane({
     id,
     onChanged,
-    signedUpAt,
+    appliedAt,
 }: {
     id: string;
     onChanged: () => void;
-    /** When the student signed up, if they did. */
-    signedUpAt?: string;
+    /** When the student applied, if they did. */
+    appliedAt?: string;
 }) {
     const [view, setView] = useState<InternshipView | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -309,25 +312,23 @@ function InternshipPane({
         };
     }, [id, attempt]);
 
-    // The server checks every rule again (the last seat, the deadline), and
-    // its message is shown here.
-    async function act(kind: "signup" | "withdraw") {
+    // The server checks every rule again (the last application slot, the
+    // deadline), and its message is shown here.
+    async function act(kind: "apply" | "withdraw") {
         setSaving(true);
         setActionError(null);
         try {
             const result =
-                kind === "signup"
-                    ? await signUpForInternship(id)
-                    : await withdrawFromInternship(id);
-            showSuccess(kind === "signup" ? "Signed up" : "Withdrawn", result.message);
+                kind === "apply" ? await applyForInternship(id) : await withdrawFromInternship(id);
+            showSuccess(kind === "apply" ? "Application submitted" : "Withdrawn", result.message);
             setConfirmWithdraw(false);
             onChanged();
         } catch (e) {
             setActionError(
                 e instanceof Error
                     ? e.message
-                    : kind === "signup"
-                      ? "Unable to sign up"
+                    : kind === "apply"
+                      ? "Unable to apply"
                       : "Unable to withdraw",
             );
         } finally {
@@ -350,15 +351,16 @@ function InternshipPane({
         );
 
     const { posting, eligible, reasons, status } = view;
-    const signedUp = status === "Signed Up";
+    const hasApplied = status === "Applied";
     const open = signUpOpen(posting.signUpDeadline);
-    const full = (posting.remainingSeats ?? posting.capacity) === 0;
+    const full =
+        (posting.remainingApplications ?? posting.applicationLimit ?? posting.capacity) === 0;
     const blocked = !eligible
         ? "You aren't eligible for this internship."
         : !open
-          ? "The sign-up deadline has passed."
+          ? "The application deadline has passed."
           : full
-            ? "No seats are left."
+            ? "No application slots are left."
             : null;
 
     return (
@@ -374,8 +376,8 @@ function InternshipPane({
                             {formatRelative(posting.createdAt)}
                         </Text>
                     </div>
-                    {signedUp ? (
-                        <Badge color="blue">Signed up</Badge>
+                    {hasApplied ? (
+                        <Badge color="blue">Applied</Badge>
                     ) : (
                         <Badge color={eligible ? "green" : "red"}>
                             {eligible ? "Eligible" : "Not eligible"}
@@ -396,7 +398,7 @@ function InternshipPane({
                 {actionError && !confirmWithdraw && (
                     <Alert
                         color="red"
-                        title={signedUp ? "You weren't withdrawn" : "You weren't signed up"}
+                        title={hasApplied ? "You weren't withdrawn" : "Your application wasn't sent"}
                     >
                         {actionError}
                     </Alert>
@@ -410,30 +412,30 @@ function InternshipPane({
                     <PostingFacts posting={posting} />
                 </DetailSection>
 
-                <DetailSection title="Seats and deadline">
+                <DetailSection title="Application slots and deadline">
                     <Group justify="space-between" align="flex-end" gap="md">
                         <SeatsMeter posting={posting} forStudent />
                         <Text fz="sm" c={open ? "dimmed" : "red.7"}>
                             {open
-                                ? `${deadlineText(posting.signUpDeadline)} to sign up`
-                                : "Sign-up closed"}
+                                ? `${deadlineText(posting.signUpDeadline)} to apply`
+                                : "Applications closed"}
                         </Text>
                     </Group>
                 </DetailSection>
 
-                {/* Req 134 and 135: sign up, or withdraw when signed up */}
+                {/* Req 135 and 138: apply, or withdraw the application */}
                 <Group
                     justify="space-between"
                     gap="xs"
                     pt="md"
                     style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
                 >
-                    {signedUp ? (
+                    {hasApplied ? (
                         <>
                             <Text fz="sm" c="dimmed">
                                 {open
-                                    ? "You can withdraw until the sign-up deadline."
-                                    : "The deadline has passed, so you can no longer withdraw."}
+                                    ? "Waiting for the supervisor's decision. You can withdraw until the application deadline."
+                                    : "Waiting for the supervisor's decision. The deadline has passed, so you can no longer withdraw."}
                             </Text>
                             <Button
                                 color="red"
@@ -450,21 +452,21 @@ function InternshipPane({
                     ) : (
                         <>
                             <Text fz="sm" c="dimmed">
-                                {blocked ?? "Your seat is held as soon as you sign up."}
+                                {blocked ?? "The supervisor accepts or rejects each application."}
                             </Text>
                             <Button
                                 loading={saving}
                                 disabled={blocked !== null}
-                                onClick={() => void act("signup")}
+                                onClick={() => void act("apply")}
                             >
-                                Sign up
+                                Apply
                             </Button>
                         </>
                     )}
                 </Group>
-                {signedUp && signedUpAt && (
+                {hasApplied && appliedAt && (
                     <Text fz="xs" c="dimmed">
-                        Signed up {formatDateTime(signedUpAt)}
+                        Applied {formatDateTime(appliedAt)}
                     </Text>
                 )}
             </Stack>
@@ -474,14 +476,15 @@ function InternshipPane({
                 onClose={() => {
                     if (!saving) setConfirmWithdraw(false);
                 }}
-                title="Withdraw from this internship?"
+                title="Withdraw your application?"
                 centered
             >
                 <Stack>
                     {actionError && <Alert color="red">{actionError}</Alert>}
                     <Text fz="sm">
-                        Your seat in "{posting.title}" will be freed for other students. You can
-                        sign up again only while seats remain and before the deadline.
+                        Your application for "{posting.title}" will be withdrawn and its slot freed
+                        for other students. You can apply again only while application slots remain
+                        and before the deadline.
                     </Text>
                     <Group justify="flex-end">
                         <Button

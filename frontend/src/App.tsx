@@ -432,7 +432,7 @@ export function App() {
                         <Route path="/my-internships/:id" element={<MyInternshipsPage />} />
                         <Route
                             path="/my-internship-signups"
-                            element={<Navigate to="/my-internships?show=signed" replace />}
+                            element={<Navigate to="/my-internships?show=applied" replace />}
                         />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"

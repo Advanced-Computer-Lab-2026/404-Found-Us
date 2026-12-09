@@ -41,9 +41,9 @@ postingSchema.index({ createdAt: -1 });
 export const InternshipPosting = mongoose.model("InternshipPosting", postingSchema);
 
 // The posting's link to each student it applies to. Created for every eligible
-// student when the posting is made. Signing up moves `status` to "Signed Up"
-// (Req 130 counts those against the posting's capacity).
-export const INTERNSHIP_STUDENT_STATUSES = ["Eligible", "Signed Up"] as const;
+// student when the posting is made. Applying moves `status` to "Applied"
+// (Req 138), counted against the posting's application limit (Req 137).
+export const INTERNSHIP_STUDENT_STATUSES = ["Eligible", "Applied"] as const;
 export type InternshipStudentStatus = (typeof INTERNSHIP_STUDENT_STATUSES)[number];
 const internshipStudentSchema = new Schema(
     {
@@ -55,7 +55,8 @@ const internshipStudentSchema = new Schema(
             default: "Eligible",
             required: true,
         },
-        signedUpAt: { type: Date },
+        // Req 138: when the student applied.
+        appliedAt: { type: Date },
     },
     { timestamps: true },
 );

@@ -23,8 +23,9 @@ export interface InternshipPosting {
     createdAt: string;
     /** Number of students the posting is linked to. */
     eligibleCount?: number;
-    /** Req 130: students who signed up, and the seats left. */
-    signedUpCount?: number;
+    /** Req 138: students who applied. */
+    appliedCount?: number;
+    /** Seats left for accepted students (`capacity` is the acceptance limit). */
     remainingSeats?: number;
     /** Req 137: the most students who can apply (`capacity` is the acceptance limit). */
     applicationLimit?: number;
@@ -32,7 +33,7 @@ export interface InternshipPosting {
     remainingApplications?: number;
 }
 
-export type InternshipStudentStatus = "Eligible" | "Signed Up";
+export type InternshipStudentStatus = "Eligible" | "Applied";
 
 export interface InternshipInput {
     title: string;
@@ -53,19 +54,25 @@ export interface InternshipInput {
 export interface StudentInternship {
     status: InternshipStudentStatus;
     linkedAt: string;
-    signedUpAt?: string;
+    appliedAt?: string;
     posting: InternshipPosting;
 }
 
 export interface InternshipStudentRow {
     _id: string;
     status: InternshipStudentStatus;
-    signedUpAt?: string;
+    appliedAt?: string;
     student: {
         _id: string;
         fullName: string;
         email: string;
-        student: { studentId: string; major: string; currentSemester: number };
+        student: {
+            studentId: string;
+            major: string;
+            currentSemester: number;
+            /** Req 140: for the Advising / Normal tag. */
+            studentType?: "Advising" | "Normal";
+        };
     } | null;
 }
 
@@ -104,16 +111,16 @@ export interface InternshipView {
 export const getInternshipView = (id: string) =>
     apiRequest<InternshipView>(`/internships/${encodeURIComponent(id)}/view`);
 
-// Req 134: sign up for an internship.
-export const signUpForInternship = (id: string) =>
-    apiRequest<{ message: string; status: InternshipStudentStatus; signedUpAt: string }>(
-        `/internships/${encodeURIComponent(id)}/signup`,
+// Req 138: apply for an internship.
+export const applyForInternship = (id: string) =>
+    apiRequest<{ message: string; status: InternshipStudentStatus; appliedAt: string }>(
+        `/internships/${encodeURIComponent(id)}/apply`,
         { method: "POST" },
     );
 
-// Req 135: my sign-ups, and withdrawing one before the deadline.
-export const getMyInternshipSignUps = () =>
-    apiRequest<StudentInternship[]>("/internships/mine/signups");
+// Req 135 and 138: my applications, and withdrawing one before the deadline.
+export const getMyInternshipApplications = () =>
+    apiRequest<StudentInternship[]>("/internships/mine/applications");
 export const withdrawFromInternship = (id: string) =>
     apiRequest<{ message: string; status: InternshipStudentStatus }>(
         `/internships/${encodeURIComponent(id)}/withdraw`,
