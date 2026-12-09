@@ -30,6 +30,22 @@ const analyticsQuerySchema = new mongoose.Schema(
       type: Boolean,
       required: true,
     },
+
+    answerText: {
+      type: String,
+      trim: true,
+      default: null,
+    },
+
+    noMetricMatched: {
+      type: Boolean,
+      default: false,
+    },
+
+    reportedIncorrectAt: {
+      type: Date,
+      default: null,
+    },
   },
   {
     timestamps: true,
@@ -37,4 +53,3 @@ const analyticsQuerySchema = new mongoose.Schema(
 );
 
 export default mongoose.model("AnalyticsQuery", analyticsQuerySchema);
-

@@ -74,9 +74,12 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
 // and group has its own icon, so a page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavEntry[] = [
     {
-    label: "Ask Your Analytics",
-    to: "/analytics",
+    label: "Analytics",
     icon: IconChartBar,
+    items: [
+        { label: "Ask Your Analytics", to: "/analytics", icon: IconChartBar },
+        { label: "Question log", to: "/analytics/question-log", icon: IconHistory },
+    ],
 },
     {
         label: "Users & students",
@@ -275,6 +278,7 @@ export function Sidebar() {
 
     const isItemActive = (item: NavItem) => {
         const destination = item.to;
+        if (destination === "/analytics") return location.pathname === destination;
         const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
         return destination === "/graduation-plans"
             ? location.pathname === destination || onGraduationPlan

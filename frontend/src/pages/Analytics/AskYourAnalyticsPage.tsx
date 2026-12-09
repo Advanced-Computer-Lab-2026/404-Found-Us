@@ -1,8 +1,8 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { Alert, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
 import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
-import { AppHeader } from "../components/AppHeader.tsx";
-import { useAuth } from "../context/AuthContext.tsx";
+import { AppHeader } from "../../components/AppHeader.tsx";
+import { useAuth } from "../../context/AuthContext.tsx";
 
 type AnalyticsAnswer = {
     title: string;

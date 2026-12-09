@@ -27,6 +27,7 @@ import { financialRecordRouter } from "./payments/financialRecord.route.js";
 import { graduationPlanRouter } from "./graduationPlans/graduationPlan.route.js";
 import { exitExamRouter } from "./graduationPlans/exitExam.route.js";
 import { topicRouter } from "./bachelorTopics/topic.route.js";
+import analyticsQueryLogRouter from "./analytics/analytics-query-log.routes.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -40,6 +41,7 @@ apiRouter.use("/advisors", advisorStudentViewRouter);
 apiRouter.use("/users", studentDirectoryRouter);
 apiRouter.use("/course-offerings", courseOfferingRouter);
 apiRouter.use("/course-offerings", offeringDuplicateRouter);
+apiRouter.use("/analytics", analyticsQueryLogRouter);
 apiRouter.use("/schedule-templates", scheduleTemplateRouter);
 apiRouter.use("/academicterm", termRouter);
 apiRouter.use("/courses", courseRouter);
