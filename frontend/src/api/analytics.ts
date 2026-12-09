@@ -1,16 +1,17 @@
 import { apiRequest } from "./client.ts";
 
-// One answer from POST /api/analytics/ask.
 export type AnalyticsReply = {
     title: string;
     term?: string;
     summary: string;
     columns?: string[];
     rows?: (string | number)[][];
-    topics?: string[]; // only when the question can't be answered (AD-2)
-    metric?: string; // sent back as "previous" for a follow-up (AD-4)
+    topics?: string[];
+    metric?: string;
     values?: Record<string, unknown>;
     queryId?: string; // the saved question, used to report the answer
+    submissionId?: string;
+    canShare?: boolean;
 };
 
 export type PreviousQuestion = { question: string; metric: string; values: Record<string, unknown> };
@@ -19,7 +20,7 @@ export function askAnalyticsQuestion(question: string, previous?: PreviousQuesti
     return apiRequest<AnalyticsReply>("/analytics/ask", {
         method: "POST",
         body: { question, ...(previous ? { previous } : {}) },
-        timeoutMs: 45_000, // the server waits up to 20 s per Groq attempt, 2 attempts
+        timeoutMs: 45_000,
     });
 }
 
@@ -31,4 +32,34 @@ export function reportAnalyticsAnswer(queryId: string, reason: ReportReason, com
         method: "POST",
         body: { reason, ...(comment ? { comment } : {}) },
     });
+}
+
+export type AnalyticsShareRecipient = {
+    id: string;
+    name: string;
+    email: string;
+    role: string;
+};
+
+export function findAnalyticsShareRecipients(submissionId: string, search: string) {
+    const params = new URLSearchParams({ submissionId, ...(search ? { search } : {}) });
+    return apiRequest<{ recipients: AnalyticsShareRecipient[] }>(`/analytics/shares/recipients?${params}`);
+}
+
+export function createAnalyticsShare(submissionId: string, recipientId: string) {
+    return apiRequest<{ id: string }>("/analytics/shares", {
+        method: "POST",
+        body: { submissionId, recipientId },
+    });
+}
+
+export type SharedAnalyticsAnswer = Pick<AnalyticsReply, "title" | "term" | "summary"> & {
+    question: string;
+    createdAt: string;
+    columns: string[];
+    rows: (string | number)[][];
+};
+
+export function getAnalyticsShare(id: string) {
+    return apiRequest<SharedAnalyticsAnswer>(`/analytics/shares/${encodeURIComponent(id)}`);
 }

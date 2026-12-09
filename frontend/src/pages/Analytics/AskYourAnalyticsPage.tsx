@@ -5,22 +5,16 @@ import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
-// import { askAnalyticsQuestion } from "../../api/analytics.ts";
-import { askAnalyticsQuestion, reportAnalyticsAnswer, type ReportReason } from "../../api/analytics.ts";
+import { askAnalyticsQuestion, reportAnalyticsAnswer, type AnalyticsReply, type ReportReason } from "../../api/analytics.ts";
+import { ShareAnalyticsAnswerButton } from "./SharedAnalyticsAnswerPage.tsx";
 import { ApiError } from "../../api/client.ts";
 
-type AnalyticsAnswer = {
-    title: string;
-    term?: string;
-    summary: string;
-    columns?: string[];
-    rows?: (string | number)[][];
+type AnalyticsAnswer = AnalyticsReply & {
     suggestions?: string[];
     collapseBreakdown?: boolean;
     topics?: string[];
     metric?: string;
     values?: Record<string, unknown>;
-    queryId?: string;
 };
 
 type Turn = { question: string; answer: AnalyticsAnswer };
@@ -198,6 +192,11 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
                                         />
                                     )}
                                     {answer.queryId && <AnswerFeedback queryId={answer.queryId} />}
+                                    {answer.canShare && answer.submissionId && (
+                                        <Group>
+                                            <ShareAnalyticsAnswerButton submissionId={answer.submissionId} />
+                                        </Group>
+                                    )}
                                 </Stack>
                             </Paper>
                         </Stack>

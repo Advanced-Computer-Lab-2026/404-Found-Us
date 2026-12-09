@@ -1,5 +1,16 @@
 import mongoose from "mongoose";
 
+const shareableAnswerSchema = new mongoose.Schema(
+  {
+    title: { type: String, required: true },
+    summary: { type: String, required: true },
+    term: String,
+    columns: { type: [String], required: true },
+    rows: { type: mongoose.Schema.Types.Mixed, required: true },
+  },
+  { _id: false },
+);
+
 const analyticsQuerySchema = new mongoose.Schema(
   {
     askedBy: {
@@ -40,6 +51,11 @@ const analyticsQuerySchema = new mongoose.Schema(
     noMetricMatched: {
       type: Boolean,
       default: false,
+    },
+
+    shareableAnswer: {
+      type: shareableAnswerSchema,
+      default: undefined,
     },
 
     reportedIncorrectAt: {
