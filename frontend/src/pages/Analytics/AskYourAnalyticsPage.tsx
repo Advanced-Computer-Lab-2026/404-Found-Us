@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
-import { Alert, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
+import { Alert, Anchor, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
 import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
+import { Link } from "react-router";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 import { askAnalyticsQuestion } from "../../api/analytics.ts";
@@ -21,104 +22,22 @@ type AnalyticsAnswer = {
 
 type Turn = { question: string; answer: AnalyticsAnswer };
 
-const questions = {
-    failures: "Which courses had the most failures this term?",
-    failRate: "What was the fail rate for CSEN 601?",
-    gradeSpread: "Show the grade spread",
-};
+const exampleQuestions = {
+    Advisor: [
+        "Which of my students haven't started advising?",
+        "Which of my students need to retake a course?",
+    ],
+    Coordinator: [
+        "How far along is advising?",
+        "Which courses had the most failures this term?",
+    ],
+    Administrator: [
+        "How many active advisor accounts are there?",
+        "Which advisors have the most students assigned to them?",
+    ],
+} as const;
 
-// The sample answers are replaced by the real API (askAnalyticsQuestion).
-// const sampleAnswers: Record<keyof typeof questions, AnalyticsAnswer> = {
-//     failures: {
-//         title: "Courses with the most failures",
-//         term: "Winter 2026",
-//         summary: "CSEN 601 had the most failures, with 20 students.",
-//         columns: ["Course", "Students who failed"],
-//         rows: [["CSEN 601", 20], ["DMET 501", 12], ["CSEN 503", 9]],
-//         suggestions: [questions.failRate, questions.gradeSpread],
-//     },
-//     failRate: {
-//         title: "Fail rate for CSEN 601",
-//         term: "Winter 2026",
-//         summary: "20% fail rate · 20 failed · 80 completed",
-//         collapseBreakdown: true,
-//         columns: ["Failed", "Completed", "Fail rate"],
-//         rows: [[20, 80, "20%"]],
-//         suggestions: [questions.gradeSpread],
-//     },
-//     gradeSpread: {
-//         title: "Grade spread for CSEN 601",
-//         term: "Winter 2026",
-//         summary: "B was the most common grade, with 30 students.",
-//         columns: ["Grade", "Students"],
-//         rows: [["A", 15], ["B", 30], ["C", 25], ["D", 10], ["F", 20]],
-//         suggestions: [questions.failRate],
-//     },
-// };
-
-const advisorQuestions = {
-    mine: "How many of my students are on probation?",
-    all: "How many students are on probation across all advisors?",
-};
-
-// const advisorAnswers: Record<keyof typeof advisorQuestions, AnalyticsAnswer> = {
-//     mine: {
-//         title: "Academic probation · My students",
-//         summary: "3 of your assigned students are on probation.",
-//         columns: ["Scope", "Students on probation"],
-//         rows: [["My students", 3]],
-//         suggestions: [advisorQuestions.all],
-//     },
-//     all: {
-//         title: "Academic probation · All students",
-//         summary: "18 students are on probation across all advisors.",
-//         columns: ["Scope", "Students on probation"],
-//         rows: [["All students", 18]],
-//         suggestions: [advisorQuestions.mine],
-//     },
-// };
-//
-// function normalize(value: string) {
-//     return value.trim().toLowerCase().replace(/[?.!]+$/u, "").trim().replace(/\s+/gu, " ");
-// }
-//
-// // Replace this function with your analytics API call when the route is ready.
-// async function askAnalytics(
-//     question: string,
-//     previousTurns: Turn[],
-//     isAdvisor: boolean,
-// ): Promise<AnalyticsAnswer> {
-//     const text = normalize(question);
-//
-//     if (isAdvisor) {
-//         if (text === normalize(advisorQuestions.mine)) return advisorAnswers.mine;
-//         if (text === normalize(advisorQuestions.all) ||
-//             (text === "what about all students" && previousTurns.at(-1)?.answer === advisorAnswers.mine)) {
-//             return advisorAnswers.all;
-//         }
-//
-//         return {
-//             title: "I can’t answer that yet",
-//             summary: "Try one of the example questions below.",
-//             suggestions: [advisorQuestions.mine, advisorQuestions.all],
-//         };
-//     }
-//
-//     if (text === normalize(questions.failures)) return sampleAnswers.failures;
-//     if (text === normalize(questions.failRate)) return sampleAnswers.failRate;
-//
-//     const hasCourseContext = previousTurns.at(-1)?.answer.term === "Winter 2026";
-//     if (text === "show the grade spread for csen 601" ||
-//         (text === normalize(questions.gradeSpread) && hasCourseContext)) {
-//         return sampleAnswers.gradeSpread;
-//     }
-//
-//     return {
-//         title: "I can’t answer that yet",
-//         summary: "Try one of the sample questions below.",
-//         suggestions: [questions.failures, questions.failRate],
-//     };
-// }
+type AnalyticsRole = keyof typeof exampleQuestions;
 
 // Asks the server; sends the last answered question so follow-ups like "now only DMET" work.
 async function askAnalytics(
@@ -147,7 +66,7 @@ export function AskYourAnalyticsPage() {
             </Box>
 
             {canUseDemo ? (
-                <AnalyticsConversation key={role} isAdvisor={role === "Advisor"} />
+                <AnalyticsConversation key={role} role={role} />
             ) : (
                 <Alert>This analytics demo is available to coordinators, administrators, and advisors.</Alert>
             )}
@@ -155,7 +74,8 @@ export function AskYourAnalyticsPage() {
     );
 }
 
-function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
+function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
+    const isAdvisor = role === "Advisor";
     const [question, setQuestion] = useState("");
     const [turns, setTurns] = useState<Turn[]>([]);
     const [pendingQuestion, setPendingQuestion] = useState("");
@@ -166,8 +86,7 @@ function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
     const followLatest = useRef(true);
 
     const loading = pendingQuestion !== "";
-    const suggestions = turns.at(-1)?.answer.suggestions ??
-        (isAdvisor ? [advisorQuestions.mine, advisorQuestions.all] : [questions.failures, questions.failRate]);
+    const suggestions = turns.at(-1)?.answer.suggestions ?? exampleQuestions[role];
 
     useLayoutEffect(() => {
         const conversation = conversationRef.current;
@@ -269,6 +188,10 @@ function AnalyticsConversation({ isAdvisor }: { isAdvisor: boolean }) {
                                             columns={answer.columns}
                                             rows={answer.rows}
                                             collapsed={answer.collapseBreakdown}
+                                            linkStudents={isAdvisor && (
+                                                answer.metric === "not_started_before_deadline" ||
+                                                answer.metric === "students_with_failed_courses"
+                                            )}
                                         />
                                     )}
                                 </Stack>
@@ -338,11 +261,15 @@ function AnswerBreakdown({
     columns,
     rows,
     collapsed,
+    linkStudents,
 }: {
     columns: string[];
     rows: (string | number)[][];
     collapsed?: boolean;
+    linkStudents: boolean;
 }) {
+    const studentColumn = linkStudents ? columns.indexOf("Student") : -1;
+    const studentIdColumn = linkStudents ? columns.indexOf("Student ID") : -1;
     const table = (
         <Table.ScrollContainer minWidth={280}>
             <Table
@@ -359,15 +286,26 @@ function AnswerBreakdown({
                     </Table.Tr>
                 </Table.Thead>
                 <Table.Tbody>
-                    {rows.map((row, rowIndex) => (
-                        <Table.Tr key={rowIndex}>
-                            {row.map((cell, index) => (
-                                <Table.Td key={index} ta={index === 0 ? "left" : "right"}>
-                                    {cell}
-                                </Table.Td>
-                            ))}
-                        </Table.Tr>
-                    ))}
+                    {rows.map((row, rowIndex) => {
+                        const studentId = studentIdColumn >= 0 ? row[studentIdColumn] : undefined;
+                        const studentPath = typeof studentId === "string" && studentId.trim()
+                            ? `/advising-students/${encodeURIComponent(studentId.trim())}`
+                            : null;
+
+                        return (
+                            <Table.Tr key={rowIndex}>
+                                {row.map((cell, index) => (
+                                    <Table.Td key={index} ta={index === 0 ? "left" : "right"}>
+                                        {index === studentColumn && studentPath && typeof cell === "string" ? (
+                                            <Anchor component={Link} to={studentPath} underline="always">
+                                                {cell}
+                                            </Anchor>
+                                        ) : cell}
+                                    </Table.Td>
+                                ))}
+                            </Table.Tr>
+                        );
+                    })}
                 </Table.Tbody>
             </Table>
         </Table.ScrollContainer>
