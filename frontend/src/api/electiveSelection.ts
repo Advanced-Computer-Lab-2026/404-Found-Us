@@ -95,6 +95,50 @@ export function changeElectiveChoices(choices: string[]): Promise<ElectiveSelect
     return apiRequest("/electives/selection", { method: "PUT", body: { choices } });
 }
 
+/** Req 138-139: a choice as the Advisor sees it, with what approving it would meet. */
+export interface ReviewedChoice {
+    rank: number;
+    offeringId: string;
+    courseCode: string;
+    courseName: string;
+    creditHours: number;
+    status: ElectiveChoiceStatus;
+    /** The student may still take it (eligibility, prerequisites). */
+    eligible: boolean;
+    seatsLeft: number | null;
+}
+
+export interface StudentElectiveChoices {
+    window: { state: ElectiveOverview["window"]["state"]; closesAt: string | null };
+    electiveCount: number;
+    /** This Advisor is the student's own, or a Coordinator. */
+    mayReview: boolean;
+    selection:
+        | (Omit<ElectiveSelection, "choices"> & {
+              choices: ReviewedChoice[];
+              history: { status: string; at: string; note: string | null; by: string | null }[];
+          })
+        | null;
+}
+
+export function getStudentElectiveChoices(studentId: string): Promise<StudentElectiveChoices> {
+    return apiRequest(`/electives/selection/students/${encodeURIComponent(studentId)}`);
+}
+
+export type ElectiveDecision = { offeringId: string; decision: "approve" | "reject" };
+
+/** Req 139: approves or rejects choices, with an optional note for the student. */
+export function reviewElectiveChoices(
+    studentId: string,
+    decisions: ElectiveDecision[],
+    note?: string,
+): Promise<ElectiveSelection> {
+    return apiRequest(`/electives/selection/students/${encodeURIComponent(studentId)}/review`, {
+        method: "POST",
+        body: { decisions, note },
+    });
+}
+
 /** Req 137: withdraws all the choices and gives back every seat held. */
 export function withdrawElectiveChoices(): Promise<ElectiveSelection> {
     return apiRequest("/electives/selection/withdraw", { method: "POST" });

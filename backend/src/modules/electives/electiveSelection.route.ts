@@ -1,13 +1,19 @@
 import { Router, type Response } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
+import { requireRole } from "../../middleware/requireRole.js";
+import { pathParam } from "../../middleware/validate.js";
+import { User } from "../users/User.js";
 import { ElectiveSelection } from "./ElectiveSelection.js";
 import { ElectiveRefusal, loadElectiveContext } from "./electiveEligibility.js";
 import { findResponse } from "./electives.service.js";
 import {
     MAX_ALTERNATIVES,
+    assertMayReview,
     changeElectiveChoices,
     presentSelection,
     readChoiceIds,
+    readDecisions,
+    reviewElectiveChoices,
     submitElectiveChoices,
     withdrawElectiveChoices,
 } from "./electiveSelection.service.js";
@@ -101,6 +107,93 @@ electiveSelectionRouter.put("/", requireAuth, async (req, res, next) => {
         next(error);
     }
 });
+
+/** The Advising Student by GUC student id, or a 404. */
+async function findAdvisingStudent(studentId: string) {
+    const student = await User.findOne({ role: "Advising Student", "student.studentId": studentId });
+    if (!student) throw new ElectiveRefusal(404, "Advising student not found.");
+    return student;
+}
+
+/**
+ * GET /api/electives/selection/students/:studentId
+ *
+ * Req 138-139 (Advisor / Coordinator): an Advising Student's ranked choices,
+ * each with the seats left and whether the student may still take it, the
+ * credit-hour check, the history and whether this reviewer may decide.
+ */
+electiveSelectionRouter.get(
+    "/students/:studentId",
+    requireAuth,
+    requireRole("Advisor", "Coordinator"),
+    async (req, res, next) => {
+        try {
+            const student = await findAdvisingStudent(pathParam(req.params, "studentId"));
+            const context = await loadElectiveContext(student);
+            const selection = await ElectiveSelection.findOne({ student: student._id, term: context.term._id });
+            // Who did each step, by name.
+            const names = new Map(
+                (await User.find({ _id: { $in: selection?.history.map((entry) => entry.by) ?? [] } }).select("fullName")).map(
+                    (user) => [user._id.toString(), user.fullName],
+                ),
+            );
+            const eligible = new Map(context.electives.map((e) => [e.offeringId, e]));
+            let mayReview = true;
+            try {
+                assertMayReview(req.user!, student);
+            } catch {
+                mayReview = false;
+            }
+            res.json({
+                window: { state: context.windowState, closesAt: context.closesAt },
+                electiveCount: context.electiveCount,
+                mayReview,
+                selection: selection
+                    ? {
+                          ...presentSelection(selection),
+                          choices: presentSelection(selection).choices.map((choice) => ({
+                              ...choice,
+                              eligible: eligible.has(choice.offeringId),
+                              seatsLeft: eligible.get(choice.offeringId)?.seatsLeft ?? null,
+                          })),
+                          history: selection.history.map((entry) => ({
+                              status: entry.status,
+                              at: entry.at,
+                              note: entry.note ?? null,
+                              by: names.get(entry.by.toString()) ?? null,
+                          })),
+                      }
+                    : null,
+            });
+        } catch (error) {
+            if (respondRefusal(error, res)) return;
+            next(error);
+        }
+    },
+);
+
+/**
+ * POST /api/electives/selection/students/:studentId/review
+ *   { decisions: [{ offeringId, decision: "approve" | "reject" }], note? }
+ *
+ * Req 139: the student's Advisor or a Coordinator approves or rejects choices.
+ */
+electiveSelectionRouter.post(
+    "/students/:studentId/review",
+    requireAuth,
+    requireRole("Advisor", "Coordinator"),
+    async (req, res, next) => {
+        try {
+            const { decisions, note } = readDecisions(req.body);
+            const student = await findAdvisingStudent(pathParam(req.params, "studentId"));
+            const selection = await reviewElectiveChoices(req.user!, student, decisions, note);
+            res.json(presentSelection(selection));
+        } catch (error) {
+            if (respondRefusal(error, res)) return;
+            next(error);
+        }
+    },
+);
 
 /**
  * POST /api/electives/selection/withdraw

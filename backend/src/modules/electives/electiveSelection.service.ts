@@ -465,6 +465,151 @@ export async function withdrawElectiveChoices(user: UserDocument): Promise<Elect
     return selection;
 }
 
+// --- Req 139: the Advisor approves or rejects ------------------------------
+
+export interface ElectiveDecision {
+    offeringId: string;
+    decision: "approve" | "reject";
+}
+
+/** The decisions as sent: { decisions: [{ offeringId, decision }], note? }, checked for shape. */
+export function readDecisions(body: unknown): { decisions: ElectiveDecision[]; note: string | undefined } {
+    const input = (body ?? {}) as { decisions?: unknown; note?: unknown };
+    if (!Array.isArray(input.decisions) || input.decisions.length === 0) {
+        throw new ElectiveRefusal(400, "Approve or reject at least one choice.");
+    }
+    const decisions = input.decisions.map((raw) => {
+        const item = (raw ?? {}) as { offeringId?: unknown; decision?: unknown };
+        if (typeof item.offeringId !== "string" || !mongoose.isValidObjectId(item.offeringId)) {
+            throw new ElectiveRefusal(400, "Each decision needs the elective offering id.");
+        }
+        if (item.decision !== "approve" && item.decision !== "reject") {
+            throw new ElectiveRefusal(400, 'Each decision is "approve" or "reject".');
+        }
+        return { offeringId: item.offeringId, decision: item.decision } as ElectiveDecision;
+    });
+    if (new Set(decisions.map((d) => d.offeringId)).size !== decisions.length) {
+        throw new ElectiveRefusal(400, "Decide on each choice once.");
+    }
+    if (input.note !== undefined && typeof input.note !== "string") {
+        throw new ElectiveRefusal(400, "The note must be text.");
+    }
+    const note = (input.note as string | undefined)?.trim().slice(0, 1000) || undefined;
+    return { decisions, note };
+}
+
+/** Only the student's own Advisor, or a Coordinator, decides on their electives (Req 53, 139). */
+export function assertMayReview(reviewer: UserDocument, student: UserDocument): void {
+    if (reviewer.role === "Coordinator") return;
+    if (reviewer.role === "Advisor" && student.student?.assignedAdvisorId?.equals(reviewer._id)) return;
+    throw new ElectiveRefusal(403, "Only this student's advisor or a coordinator can decide on their electives.");
+}
+
+/** Choices still waiting for a decision. */
+function pending(choice: IElectiveChoice): boolean {
+    return choice.status === "submitted" || choice.status === "alternative";
+}
+
+/**
+ * Req 139: the Advisor (or a Coordinator) approves or rejects an Advising
+ * Student's ranked choices, with an optional note for the student.
+ *
+ * Approving a choice checks it again, in one transaction with taking its seat:
+ * the student may still take the elective (eligibility, prerequisites), a seat
+ * is left (taken atomically, so two approvals cannot both get the last one),
+ * and the approved hours stay within the credit-hour maximum (Req 83; above the
+ * allowance they are flagged for extra-hours approval). When a choice cannot be
+ * approved, the Advisor may approve a ranked alternative instead, or reject.
+ * Rejecting an approved choice gives its seat back. Approval does not place the
+ * elective in the schedule: the Advisor adds it to the draft (Req 71).
+ */
+export async function reviewElectiveChoices(
+    reviewer: UserDocument,
+    student: UserDocument,
+    decisions: ElectiveDecision[],
+    note: string | undefined,
+): Promise<ElectiveSelectionDocument> {
+    assertMayReview(reviewer, student);
+
+    const selection = await inTransaction(async (session) => {
+        const context = await loadElectiveContext(student, session);
+        const existing = await ElectiveSelection.findOne({ student: student._id, term: context.term._id }).session(session);
+        if (!existing || existing.status === "Withdrawn") {
+            throw new ElectiveRefusal(409, "This student has no elective choices to review.");
+        }
+        if (existing.studentType !== "Advising") {
+            throw new ElectiveRefusal(409, "Only an advising student's elective choices are reviewed.");
+        }
+        const eligible = new Map(context.electives.map((e) => [e.offeringId, e]));
+
+        for (const { offeringId, decision } of decisions) {
+            const choice = existing.choices.find((c) => c.offering.toString() === offeringId);
+            if (!choice) throw new ElectiveRefusal(400, "That elective is not one of the student's choices.");
+            if (decision === "reject") {
+                if (choice.status === "rejected") continue;
+                if (choice.status === "approved") await releaseSeat(offeringId, session);
+                choice.status = "rejected";
+                continue;
+            }
+            if (choice.status === "approved") continue;
+            const elective = eligible.get(offeringId);
+            if (!elective) {
+                throw new ElectiveRefusal(
+                    409,
+                    `${choice.courseCode} is no longer an elective this student can take. Approve another choice or reject it.`,
+                );
+            }
+            if (!(await takeSeat(elective, session))) {
+                throw new ElectiveRefusal(
+                    409,
+                    `${choice.courseCode} has no seats left. Approve the student's next alternative or reject it with a note.`,
+                );
+            }
+            choice.status = "approved";
+        }
+
+        const approved = existing.choices.filter((c) => c.status === "approved");
+        if (approved.length > existing.electiveCount) {
+            throw new ElectiveRefusal(
+                409,
+                `Approve at most ${existing.electiveCount} electives. Reject one before approving another.`,
+            );
+        }
+        // Throws above the maximum; above the allowance it flags extra hours.
+        const creditCheck = await creditCheckFor(student, context.term._id, approved, session);
+
+        let status: ElectiveSelectionStatus;
+        if (approved.length >= existing.electiveCount) {
+            status = "Approved";
+            // Nothing is left to decide: the rest stay as ranked alternatives.
+            for (const choice of existing.choices) if (choice.status === "submitted") choice.status = "alternative";
+        } else {
+            status = existing.choices.some(pending) ? "Submitted" : "Rejected";
+        }
+
+        existing.status = status;
+        existing.creditCheck = creditCheck;
+        if (note !== undefined) existing.responseNote = note;
+        existing.history.push({ status, at: new Date(), by: reviewer._id, note });
+        return existing.save({ session });
+    });
+
+    const title =
+        selection.status === "Approved"
+            ? "Elective choices approved"
+            : selection.status === "Rejected"
+              ? "Elective choices rejected"
+              : "Elective choices reviewed";
+    await notify(student._id, {
+        type: "REQUEST",
+        title,
+        body: note ? `Your advisor's note: ${note}` : "Your advisor reviewed your elective choices.",
+        link: { kind: "elective-selection", id: selection._id.toString() },
+        event: `elective-reviewed:${selection._id.toString()}:${Date.now()}`,
+    });
+    return selection;
+}
+
 function toChoice(
     elective: { offeringId: string; courseId: string; courseCode: string; courseName: string; creditHours: number },
     index: number,
