@@ -435,6 +435,7 @@ const STATUS_COLORS: Record<InternshipStudentRow["status"], string> = {
     Applied: "blue",
     Accepted: "green",
     Rejected: "red",
+    Withdrawn: "gray",
 };
 
 /** Req 140: Advising or Normal, so advising students stand out. */

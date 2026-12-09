@@ -26,6 +26,9 @@ export function InternshipReminder() {
         // Req 138: applications for now; only accepted ones should count once
         // accepting exists (Req 141).
         getMyInternshipApplications()
+            // Req 143: the list now holds every status; rejected and withdrawn
+            // applications are not internships the student is doing.
+            .then((all) => all.filter((a) => a.status === "Applied" || a.status === "Accepted"))
             .then((signUps) => {
                 // Used up only now, once the answer is in, so a refresh or
                 // another page doesn't show it again. (Taking it before the

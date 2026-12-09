@@ -120,7 +120,7 @@ function StudentInternshipsView() {
                         { value: "open", label: `Open${open ? ` (${open.length})` : ""}` },
                         {
                             value: "applied",
-                            label: `Applied${applied ? ` (${applied.length})` : ""}`,
+                            label: `My applications${applied ? ` (${applied.length})` : ""}`,
                         },
                     ]}
                 />
@@ -251,15 +251,10 @@ function ListItem({
                 <Text fw={600} fz="sm" lineClamp={1}>
                     {posting.title}
                 </Text>
-                {status === "Applied" && (
-                    <Badge size="sm" color="blue">
-                        Applied
-                    </Badge>
-                )}
-                {/* Req 141 */}
-                {status === "Accepted" && (
-                    <Badge size="sm" color="green">
-                        Accepted
+                {/* Req 143: the application's status (a withdrawn one is just open again) */}
+                {status !== "Eligible" && status !== "Withdrawn" && (
+                    <Badge size="sm" color={STATUS_COLORS[status]}>
+                        {status}
                     </Badge>
                 )}
             </Group>
@@ -282,6 +277,15 @@ function ListItem({
         </UnstyledButton>
     );
 }
+
+/** Req 143: a colour for each application status. */
+const STATUS_COLORS: Record<StudentInternship["status"], string> = {
+    Eligible: "gray",
+    Applied: "blue",
+    Accepted: "green",
+    Rejected: "red",
+    Withdrawn: "gray",
+};
 
 /** The chosen posting: details, eligibility, and applying or withdrawing. */
 function InternshipPane({
@@ -358,8 +362,11 @@ function InternshipPane({
 
     const { posting, eligible, reasons, status, decisionNote } = view;
     const hasApplied = status === "Applied";
-    // Req 141: the supervisor's decision is final.
-    const decided = status === "Accepted" || status === "Rejected";
+    const accepted = status === "Accepted";
+    const rejected = status === "Rejected";
+    // Req 143: only a pending application can be withdrawn; accepted and
+    // rejected are final. A withdrawn one shows as open again, with Apply.
+    const canWithdraw = hasApplied;
     const open = signUpOpen(posting.signUpDeadline);
     const full =
         (posting.remainingApplications ?? posting.applicationLimit ?? posting.capacity) === 0;
@@ -384,10 +391,8 @@ function InternshipPane({
                             {formatRelative(posting.createdAt)}
                         </Text>
                     </div>
-                    {decided ? (
-                        <Badge color={status === "Accepted" ? "green" : "red"}>{status}</Badge>
-                    ) : hasApplied ? (
-                        <Badge color="blue">Applied</Badge>
+                    {status && status !== "Eligible" && status !== "Withdrawn" ? (
+                        <Badge color={STATUS_COLORS[status]}>{status}</Badge>
                     ) : (
                         <Badge color={eligible ? "green" : "red"}>
                             {eligible ? "Eligible" : "Not eligible"}
@@ -408,7 +413,7 @@ function InternshipPane({
                 {actionError && !confirmWithdraw && (
                     <Alert
                         color="red"
-                        title={hasApplied ? "You weren't withdrawn" : "Your application wasn't sent"}
+                        title={canWithdraw ? "You weren't withdrawn" : "Your application wasn't sent"}
                     >
                         {actionError}
                     </Alert>
@@ -433,19 +438,28 @@ function InternshipPane({
                     </Group>
                 </DetailSection>
 
-                {/* Req 135, 138 and 141: apply, withdraw the application, or the decision */}
+                {/* Req 135, 138, 141 and 143: apply, withdraw, or the decision */}
                 <Group
                     justify="space-between"
                     gap="xs"
                     pt="md"
                     style={{ borderTop: "1px solid var(--mantine-color-gray-3)" }}
                 >
-                    {decided ? (
+                    {rejected ? (
                         <Stack gap={4}>
-                            <Text fz="sm" fw={500} c={status === "Accepted" ? "green.8" : "red.7"}>
-                                {status === "Accepted"
-                                    ? "The supervisor accepted your application."
-                                    : "The supervisor rejected your application."}
+                            <Text fz="sm" fw={500} c="red.7">
+                                The supervisor rejected your application.
+                            </Text>
+                            {decisionNote && (
+                                <Text fz="sm" c="dimmed" style={{ whiteSpace: "pre-line" }}>
+                                    Note: {decisionNote}
+                                </Text>
+                            )}
+                        </Stack>
+                    ) : accepted ? (
+                        <Stack gap={4}>
+                            <Text fz="sm" fw={500} c="green.8">
+                                The supervisor accepted your application.
                             </Text>
                             {decisionNote && (
                                 <Text fz="sm" c="dimmed" style={{ whiteSpace: "pre-line" }}>

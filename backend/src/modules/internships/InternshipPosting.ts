@@ -45,7 +45,15 @@ export const InternshipPosting = mongoose.model("InternshipPosting", postingSche
 // (Req 138); the supervisor then accepts or rejects it (Req 141). Every
 // application, decided or not, counts against the application limit (Req 137);
 // accepted ones count against the capacity (the acceptance limit).
-export const INTERNSHIP_STUDENT_STATUSES = ["Eligible", "Applied", "Accepted", "Rejected"] as const;
+// Req 143: withdrawing (an applied or accepted application) leaves "Withdrawn",
+// which frees the slot or seat, as it is not one of APPLICATION_STATUSES.
+export const INTERNSHIP_STUDENT_STATUSES = [
+    "Eligible",
+    "Applied",
+    "Accepted",
+    "Rejected",
+    "Withdrawn",
+] as const;
 /** The statuses of a student who applied, whatever the decision (Req 137, 141). */
 export const APPLICATION_STATUSES = ["Applied", "Accepted", "Rejected"] as const;
 export type InternshipStudentStatus = (typeof INTERNSHIP_STUDENT_STATUSES)[number];
@@ -65,6 +73,8 @@ const internshipStudentSchema = new Schema(
         decidedAt: { type: Date },
         decidedBy: { type: Schema.Types.ObjectId, ref: "User" },
         decisionNote: { type: String, trim: true, maxlength: 1000 },
+        // Req 143: when the student withdrew.
+        withdrawnAt: { type: Date },
     },
     { timestamps: true },
 );

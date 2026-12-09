@@ -10,9 +10,9 @@ import { InternshipPosting, InternshipStudent } from "./InternshipPosting.js";
 const DAY = 24 * 60 * 60 * 1000;
 const inDays = (n: number) => new Date(Date.now() + n * DAY).toISOString();
 
-describe("Req 135 and 138: a student views their applications and withdraws one", () => {
+describe("Req 135, 138 and 143: a student views their applications and withdraws one", () => {
     let app: Express, db: MongoMemoryReplSet, password: string;
-    // Postings name a supervisor chosen from the instructors.
+    // Postings name a supervisor (an Advisor here).
     let supervisorId: string;
     let coordinator: ReturnType<typeof request.agent>;
     let seq = 0;
@@ -65,13 +65,14 @@ describe("Req 135 and 138: a student views their applications and withdraws one"
             password,
             role: "Coordinator",
         });
+        // An Advisor, who can sign in to accept or reject (Req 141, 143).
         supervisorId = String(
             (
                 await User.create({
                     fullName: "Dr. Supervisor",
-                    email: "internshipwithdraw.instructor@guc.edu.eg",
+                    email: "withdraw.advisor@guc.edu.eg",
                     password,
-                    role: "Instructor",
+                    role: "Advisor",
                 })
             )._id,
         );
@@ -114,10 +115,17 @@ describe("Req 135 and 138: a student views their applications and withdraws one"
         await second.post(`/api/internships/${id}/apply`).expect(409);
 
         const res = await first.post(`/api/internships/${id}/withdraw`).expect(200);
-        expect(res.body.status).toBe("Eligible");
+        expect(res.body.status).toBe("Withdrawn");
+        // Req 143: a withdrawn application leaves "My applications"; the posting
+        // is simply open to the student again.
         expect((await first.get("/api/internships/mine/applications").expect(200)).body).toEqual(
             [],
         );
+        const open = (await first.get("/api/internships/mine").expect(200)).body as {
+            status: string;
+            posting: { _id: string };
+        }[];
+        expect(open.find((i) => i.posting._id === id)?.status).toBe("Withdrawn");
         const details = (await coordinator.get(`/api/internships/${id}`).expect(200)).body;
         expect(details).toMatchObject({ appliedCount: 0, remainingApplications: 1 });
 
@@ -142,11 +150,87 @@ describe("Req 135 and 138: a student views their applications and withdraws one"
     it("refuses to withdraw when not applied, or twice", async () => {
         const id = await posting();
         const agent = await login((await student()).email);
-        await agent.post(`/api/internships/${id}/withdraw`).expect(409);
+        const none = await agent.post(`/api/internships/${id}/withdraw`).expect(409);
+        expect(none.body.error).toMatch(/not applied/);
         await agent.post(`/api/internships/${id}/apply`).expect(200);
         await agent.post(`/api/internships/${id}/withdraw`).expect(200);
         const again = await agent.post(`/api/internships/${id}/withdraw`).expect(409);
-        expect(again.body.error).toMatch(/not applied/);
+        expect(again.body.error).toMatch(/already withdrawn/);
+    });
+
+    describe("Req 143: every status, and withdrawing an accepted internship", () => {
+        let supervisor: ReturnType<typeof request.agent>;
+        beforeAll(async () => {
+            supervisor = await login("withdraw.advisor@guc.edu.eg");
+        });
+        async function linkOf(postingId: string, s: InstanceType<typeof User>) {
+            return String(
+                (await InternshipStudent.findOne({ posting: postingId, student: s._id }))!._id,
+            );
+        }
+
+        it("refuses to withdraw an accepted application (the decision is final)", async () => {
+            const id = await posting(1);
+            const s = await student();
+            const agent = await login(s.email);
+            await agent.post(`/api/internships/${id}/apply`).expect(200);
+            await supervisor
+                .post(`/api/internships/${id}/applicants/${await linkOf(id, s)}/accept`)
+                .expect(200);
+
+            const res = await agent.post(`/api/internships/${id}/withdraw`).expect(409);
+            expect(res.body.error).toMatch(/accepted application cannot be withdrawn/);
+            const details = (await coordinator.get(`/api/internships/${id}`).expect(200)).body;
+            expect(details).toMatchObject({ acceptedCount: 1, remainingSeats: 0 });
+        });
+
+        it("refuses to withdraw a rejected application", async () => {
+            const id = await posting();
+            const s = await student();
+            const agent = await login(s.email);
+            await agent.post(`/api/internships/${id}/apply`).expect(200);
+            await supervisor
+                .post(`/api/internships/${id}/applicants/${await linkOf(id, s)}/reject`)
+                .expect(200);
+            const res = await agent.post(`/api/internships/${id}/withdraw`).expect(409);
+            expect(res.body.error).toMatch(/rejected application cannot be withdrawn/);
+        });
+
+        it("lists applied, accepted and rejected (not withdrawn), and lets a withdrawn student apply again", async () => {
+            const applied = await posting();
+            const accepted = await posting();
+            const rejected = await posting();
+            const withdrawn = await posting();
+            const s = await student();
+            const agent = await login(s.email);
+            for (const id of [applied, accepted, rejected, withdrawn])
+                await agent.post(`/api/internships/${id}/apply`).expect(200);
+            await supervisor
+                .post(`/api/internships/${accepted}/applicants/${await linkOf(accepted, s)}/accept`)
+                .expect(200);
+            await supervisor
+                .post(`/api/internships/${rejected}/applicants/${await linkOf(rejected, s)}/reject`)
+                .send({ note: "Seats are full" })
+                .expect(200);
+            await agent.post(`/api/internships/${withdrawn}/withdraw`).expect(200);
+
+            const list = (await agent.get("/api/internships/mine/applications").expect(200))
+                .body as { status: string; decisionNote?: string; posting: { _id: string } }[];
+            const byPosting = new Map(list.map((i) => [i.posting._id, i]));
+            expect(byPosting.get(applied)?.status).toBe("Applied");
+            expect(byPosting.get(accepted)?.status).toBe("Accepted");
+            expect(byPosting.get(rejected)).toMatchObject({
+                status: "Rejected",
+                decisionNote: "Seats are full",
+            });
+            expect(byPosting.has(withdrawn)).toBe(false);
+
+            // Applying again after withdrawing starts a fresh, pending application.
+            await agent.post(`/api/internships/${withdrawn}/apply`).expect(200);
+            const link = await InternshipStudent.findOne({ posting: withdrawn, student: s._id });
+            expect(link?.status).toBe("Applied");
+            expect(link?.withdrawnAt).toBeUndefined();
+        });
     });
 
     it("is for students only", async () => {

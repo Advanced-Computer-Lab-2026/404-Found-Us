@@ -36,7 +36,7 @@ export interface InternshipPosting {
     remainingApplications?: number;
 }
 
-export type InternshipStudentStatus = "Eligible" | "Applied" | "Accepted" | "Rejected";
+export type InternshipStudentStatus = "Eligible" | "Applied" | "Accepted" | "Rejected" | "Withdrawn";
 
 export interface InternshipInput {
     title: string;
@@ -58,6 +58,10 @@ export interface StudentInternship {
     status: InternshipStudentStatus;
     linkedAt: string;
     appliedAt?: string;
+    /** Req 141 and 143: the decision and the withdrawal. */
+    decidedAt?: string;
+    decisionNote?: string;
+    withdrawnAt?: string;
     posting: InternshipPosting;
 }
 

@@ -22,8 +22,20 @@ import {
     withdrawFromPosting,
     updatePosting,
 } from "./internship.service.js";
-// Req 136: application and withdrawal notifications.
-import { notify, notifyCoordinators, studentLabel } from "../notifications/notify.js";
+// Req 136 and 144: application and withdrawal notifications.
+import { notify, studentLabel } from "../notifications/notify.js";
+
+/**
+ * Req 144: notifies the posting's supervisor (not the Coordinators) of an
+ * application or a withdrawal. Postings saved before the supervisor was chosen
+ * from a list have no supervisor account, so nobody is notified for those.
+ */
+async function notifySupervisor(
+    posting: { supervisor?: mongoose.Types.ObjectId | null },
+    message: Parameters<typeof notify>[1],
+) {
+    if (posting.supervisor) await notify(posting.supervisor, message);
+}
 
 // Req 129: Coordinators create internal internship postings; each posting is
 // linked to every eligible student, who sees it straight away.
@@ -318,6 +330,10 @@ async function linkedPostings(studentId: mongoose.Types.ObjectId, openOnly = fal
         status: l.status,
         linkedAt: l.createdAt,
         appliedAt: l.appliedAt,
+        // Req 141 and 143: the decision and the withdrawal, for "My applications".
+        decidedAt: l.decidedAt,
+        decisionNote: l.decisionNote,
+        withdrawnAt: l.withdrawnAt,
         posting: withSeats(l.posting, counts),
     }));
 }
@@ -341,8 +357,8 @@ internshipRouter.get("/:id/view", async (req, res, next) => {
         const reasons = eligibilityReasons(posting, viewer.student);
         res.json({
             posting: withSeats(posting, await linkCounts([posting._id])),
-            // "Eligible", "Applied", "Accepted", "Rejected", or null when the
-            // posting is not linked to them.
+            // "Eligible", "Applied", "Accepted", "Rejected", "Withdrawn", or null
+            // when the posting is not linked to them.
             status: link?.status ?? null,
             // Req 141: the supervisor's note on the decision, if any.
             decisionNote: link?.decisionNote ?? null,
@@ -362,10 +378,10 @@ internshipRouter.post("/:id/apply", async (req, res, next) => {
         if (!isStudentRole(viewer.role))
             throw new InternshipError(403, "Only students can apply for internships");
         const { posting, appliedAt } = await applyForPosting(postingId(req.params.id), viewer);
-        // Req 136: a confirmation to the student, and a notice to Coordinators
-        // (Req 144 moves that notice to the supervisor). The event key includes
-        // the time, so applying again after a withdrawal is notified again
-        // (notify() skips repeated event keys).
+        // Req 136: a confirmation to the student, and (Req 144) a notice to the
+        // posting's supervisor. The event key includes the time, so applying
+        // again after a withdrawal is notified again (notify() skips repeated
+        // event keys).
         const link = { kind: "internship", id: posting._id.toString() };
         const applyEvent = `internship-apply:${posting._id.toString()}:${appliedAt.getTime()}`;
         await notify(viewer._id, {
@@ -375,7 +391,7 @@ internshipRouter.post("/:id/apply", async (req, res, next) => {
             link,
             event: applyEvent,
         });
-        await notifyCoordinators({
+        await notifySupervisor(posting, {
             type: "SYSTEM",
             title: "New internship application",
             body: `${await studentLabel(viewer._id)} applied for "${posting.title}".`,
@@ -400,23 +416,30 @@ internshipRouter.get("/mine/applications", async (req, res, next) => {
         if (!isStudentRole(req.user!.role))
             throw new InternshipError(403, "Only students have internship applications");
         const items = await linkedPostings(req.user!._id);
-        // Pending and accepted applications (Req 141); the full list with
-        // every status comes with Req 143.
-        res.json(items.filter((item) => item.status === "Applied" || item.status === "Accepted"));
+        // Req 143: Applied, Accepted and Rejected. A withdrawn application is
+        // left out: the posting is simply open to the student again.
+        res.json(
+            items.filter(
+                (item) =>
+                    item.status === "Applied" ||
+                    item.status === "Accepted" ||
+                    item.status === "Rejected",
+            ),
+        );
     } catch (error) {
         next(error);
     }
 });
 
-// Req 135 and 138: withdraw an application before the deadline; this frees the
-// application slot.
+// Req 135, 138 and 143: withdraw a pending application before the deadline;
+// this frees its application slot. Accepted and rejected ones are final.
 internshipRouter.post("/:id/withdraw", async (req, res, next) => {
     try {
         const viewer = req.user!;
         if (!isStudentRole(viewer.role))
             throw new InternshipError(403, "Only students can withdraw from internships");
         const posting = await withdrawFromPosting(postingId(req.params.id), viewer._id);
-        // Req 136: a confirmation to the student, and a notice to Coordinators.
+        // Req 136: a confirmation to the student, and (Req 144) a notice to the supervisor.
         const link = { kind: "internship", id: posting._id.toString() };
         const withdrawEvent = `internship-withdraw:${posting._id.toString()}:${Date.now()}`;
         await notify(viewer._id, {
@@ -426,7 +449,7 @@ internshipRouter.post("/:id/withdraw", async (req, res, next) => {
             link,
             event: withdrawEvent,
         });
-        await notifyCoordinators({
+        await notifySupervisor(posting, {
             type: "SYSTEM",
             title: "Internship withdrawal",
             body: `${await studentLabel(viewer._id)} withdrew their application for "${posting.title}". One application slot is free again.`,
@@ -435,7 +458,7 @@ internshipRouter.post("/:id/withdraw", async (req, res, next) => {
         });
         res.json({
             message: `You withdrew your application for "${posting.title}"`,
-            status: "Eligible",
+            status: "Withdrawn",
         });
     } catch (error) {
         next(error);

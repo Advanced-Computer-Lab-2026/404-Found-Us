@@ -351,7 +351,11 @@ export async function applyForPosting(
         const appliedAt = new Date();
         await InternshipStudent.updateOne(
             { posting: posting._id, student: student._id },
-            { $set: { status: "Applied", appliedAt } },
+            {
+                $set: { status: "Applied", appliedAt },
+                // Req 143: applying again after withdrawing starts a fresh application.
+                $unset: { decidedAt: 1, decidedBy: 1, decisionNote: 1, withdrawnAt: 1 },
+            },
             { upsert: true, session },
         );
         return { posting, appliedAt };
@@ -359,10 +363,11 @@ export async function applyForPosting(
 }
 
 /**
- * Req 135 and 138: withdraws a student's application before the deadline (the
- * deadline day still counts, as in Req 132). The link goes back to "Eligible",
- * which frees the application slot. The update only matches an "Applied"
- * link, so withdrawing twice cannot happen.
+ * Req 135, 138 and 143: withdraws a student's pending application before the
+ * deadline (the deadline day still counts, as in Req 132). The link becomes
+ * "Withdrawn", which frees its application slot. An accepted or rejected
+ * application cannot be withdrawn: the decision is final. The update only
+ * matches a pending link, so withdrawing twice cannot happen.
  */
 export async function withdrawFromPosting(id: string, studentId: mongoose.Types.ObjectId) {
     const posting = await InternshipPosting.findOne({ _id: id, isActive: true });
@@ -374,10 +379,23 @@ export async function withdrawFromPosting(id: string, studentId: mongoose.Types.
         );
     const result = await InternshipStudent.updateOne(
         { posting: posting._id, student: studentId, status: "Applied" },
-        { $set: { status: "Eligible" }, $unset: { appliedAt: 1 } },
+        { $set: { status: "Withdrawn", withdrawnAt: new Date() } },
     );
-    if (result.modifiedCount === 0)
-        throw new InternshipError(409, "You have not applied for this internship");
+    if (result.modifiedCount === 0) {
+        const link = await InternshipStudent.findOne({ posting: posting._id, student: studentId })
+            .select("status")
+            .lean();
+        throw new InternshipError(
+            409,
+            link?.status === "Accepted"
+                ? "An accepted application cannot be withdrawn"
+                : link?.status === "Rejected"
+                  ? "A rejected application cannot be withdrawn"
+                  : link?.status === "Withdrawn"
+                  ? "You have already withdrawn this application"
+                  : "You have not applied for this internship",
+        );
+    }
     return posting;
 }
 
