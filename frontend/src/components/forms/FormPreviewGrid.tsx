@@ -1,5 +1,11 @@
 import { Link } from "react-router";
-import { IconChevronDown, IconStar, IconUpload, IconUsers } from "@tabler/icons-react";
+import {
+    IconArrowRight,
+    IconChevronDown,
+    IconStar,
+    IconUpload,
+    IconUsers,
+} from "@tabler/icons-react";
 import type { FormQuestion } from "@404-found-us/shared";
 import type { Form } from "../../api/forms.ts";
 import gucLogo from "../../assets/guc-logo.png";
@@ -60,7 +66,10 @@ export function FormPreviewGrid({ forms }: { forms: Form[] }) {
     return (
         <Paged items={forms} noun="form">
             {(shown) => (
-                <ul className="forms-preview-grid" aria-label="Forms">
+                <ul
+                    className={`forms-preview-grid${shown.length === 1 ? " forms-preview-grid--single" : ""}`}
+                    aria-label="Forms"
+                >
                     {shown.map((form) => (
                         <li key={form.id}>
                             <Link
@@ -119,6 +128,14 @@ export function FormPreviewGrid({ forms }: { forms: Form[] }) {
                                     <div className="form-card-saved">
                                         Saved {formatDateTime(form.updatedAt)}
                                     </div>
+                                    {shown.length === 1 && (
+                                        <span className="form-card-open" aria-hidden="true">
+                                            {form.status === "Draft"
+                                                ? "Continue editing"
+                                                : "View results"}
+                                            <IconArrowRight size={16} />
+                                        </span>
+                                    )}
                                 </div>
                             </Link>
                         </li>
