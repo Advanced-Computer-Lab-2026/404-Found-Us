@@ -78,12 +78,16 @@ export async function requireWindow(): Promise<CurrentWindow & { window: Electiv
 /**
  * Seats in an offering. Every student sits in one tutorial, so the tutorials'
  * capacities add up to the offering's; a lecture group without tutorials counts
- * its first lecture instead.
+ * its first lecture instead. Once a student has taken a seat (Req 136-137) the
+ * offering keeps its own count in electiveSeats, which wins from then on.
  */
-export function offeringSeats(offering: Pick<ICourseOffering, "groups">): {
+export function offeringSeats(offering: Pick<ICourseOffering, "groups" | "electiveSeats">): {
     capacity: number;
     enrolled: number;
 } {
+    if (offering.electiveSeats) {
+        return { capacity: offering.electiveSeats.capacity, enrolled: offering.electiveSeats.taken };
+    }
     let capacity = 0;
     let enrolled = 0;
     for (const group of offering.groups ?? []) {
@@ -103,10 +107,15 @@ export function offeringSeats(offering: Pick<ICourseOffering, "groups">): {
 }
 
 /** A student's academic history: the best record per course code (a pass outranks a fail). */
-async function studentHistory(studentId: mongoose.Types.ObjectId) {
-    const records = await AcademicRecord.find({ student: studentId }).populate<{
-        course: Pick<ICourse, "courseCode" | "courseName"> | null;
-    }>("course", "courseCode courseName");
+export async function studentHistory(
+    studentId: mongoose.Types.ObjectId,
+    session?: mongoose.ClientSession,
+) {
+    const records = await AcademicRecord.find({ student: studentId })
+        .populate<{
+            course: Pick<ICourse, "courseCode" | "courseName"> | null;
+        }>("course", "courseCode courseName")
+        .session(session ?? null);
     const precedence: Record<HistoryEntry["status"], number> = {
         completed: 3,
         current: 2,
@@ -164,6 +173,30 @@ export interface ElectiveView {
 }
 
 /**
+ * Req 132: whether a student may take this published offering as an elective.
+ * Shared by the recommendations (Req 132-135) and the selection (Req 136-137),
+ * so both always offer the same electives.
+ */
+export function isEligibleElective(
+    offering: Pick<ICourseOffering, "eligibleGroups"> & {
+        course: Pick<ICourse, "courseType" | "courseCode" | "prerequisites"> | null;
+    },
+    profile: { major: string; currentSemester: number },
+    history: Map<string, HistoryEntry>,
+): boolean {
+    const course = offering.course;
+    if (!course || course.courseType !== "elective") return false;
+    // "ELEC 9-I" and the like stand for an elective slot in the curriculum, not a course.
+    if (ELECTIVE_PLACEHOLDER.test(course.courseCode)) return false;
+    if (!isOfferingEligible(offering.eligibleGroups, profile.major, profile.currentSemester)) {
+        return false;
+    }
+    const taken = history.get(course.courseCode)?.status;
+    if (taken === "completed" || taken === "current") return false;
+    return course.prerequisites.every((code) => history.get(code)?.status === "completed");
+}
+
+/**
  * Req 132-133: the electives a student may take in the window's term, scored
  * and ranked. Excludes electives already completed or in progress, electives
  * with an unmet prerequisite and offerings not published for the student's
@@ -183,18 +216,9 @@ export async function studentElectives(
         findResponse(student._id, current.term._id),
     ]);
 
-    const candidates = offerings.filter((offering) => {
-        const course = offering.course;
-        if (!course || course.courseType !== "elective") return false;
-        // "ELEC 9-I" and the like stand for an elective slot in the curriculum, not a course.
-        if (ELECTIVE_PLACEHOLDER.test(course.courseCode)) return false;
-        if (!isOfferingEligible(offering.eligibleGroups, profile.major, profile.currentSemester)) {
-            return false;
-        }
-        const taken = history.get(course.courseCode)?.status;
-        if (taken === "completed" || taken === "current") return false;
-        return course.prerequisites.every((code) => history.get(code)?.status === "completed");
-    });
+    const candidates = offerings.filter((offering) =>
+        isEligibleElective(offering, profile, history),
+    );
 
     const priorities = new Map(
         (await ElectivePriority.find({ offering: { $in: candidates.map((o) => o._id) } })).map(

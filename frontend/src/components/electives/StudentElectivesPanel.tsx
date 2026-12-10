@@ -1,5 +1,6 @@
 import { Badge, Box, SimpleGrid, Stack, Text } from "@mantine/core";
 import { ElectiveSection } from "./ElectiveSection.tsx";
+import { ElectiveChoicesReview } from "./ElectiveChoicesReview.tsx";
 import { IconSparkles } from "@tabler/icons-react";
 import { DataTable } from "../ui/DataTable.tsx";
 import { ErrorState, LoadingState } from "../ui/PageStates.tsx";
@@ -84,6 +85,8 @@ export function StudentElectivesPanel({ studentId }: { studentId: string }) {
 
     return (
         <Stack gap={16}>
+            {/* Req 139: the choices to approve or reject come first. */}
+            <ElectiveChoicesReview studentId={studentId} />
             <ElectiveSection
                 title="Survey answers"
                 description={
