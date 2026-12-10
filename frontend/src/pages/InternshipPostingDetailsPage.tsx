@@ -23,7 +23,7 @@ import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
-import { deadlineText, signUpOpen } from "../utils/internships.ts";
+import { REQUIRED_INTERNSHIP_WEEKS, deadlineText, signUpOpen } from "../utils/internships.ts";
 import {
     acceptApplicant,
     deleteInternship,
@@ -83,7 +83,10 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 decision === "accept"
                     ? await acceptApplicant(id, row._id)
                     : await rejectApplicant(id, row._id, note);
-            showSuccess(decision === "accept" ? "Applicant accepted" : "Applicant rejected", result.message);
+            showSuccess(
+                decision === "accept" ? "Applicant accepted" : "Applicant rejected",
+                result.message,
+            );
             setRejecting(null);
             // Back to the posting card; the student moves to Accepted or Rejected.
             setSelected(null);
@@ -197,8 +200,8 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                     <Tabs.Panel value="applied" pt="md">
                         {/* Req 140: who to consider first */}
                         <Text fz="sm" c="dimmed" mb="sm">
-                            Sorted by priority: advising students first, then the higher
-                            semester. Open a student to see their profile.
+                            Sorted by priority: advising students first, then the higher semester.
+                            Open a student to see their profile.
                         </Text>
                         <StudentTable
                             rows={applicants}
@@ -595,6 +598,12 @@ function ApplicantProfile({
                         <DetailField label="Completed hours">
                             {record?.completedHours ?? "—"}
                         </DetailField>
+                        <DetailField label="Internship weeks done">
+                            <InternshipWeeksText
+                                weeks={row.internshipWeeks}
+                                advising={record?.studentType === "Advising"}
+                            />
+                        </DetailField>
                     </DetailGrid>
                 </DetailSection>
                 <DetailSection title="Application">
@@ -606,7 +615,9 @@ function ApplicantProfile({
                             {row.appliedAt ? formatDateTime(row.appliedAt) : "—"}
                         </DetailField>
                         {row.decidedAt && (
-                            <DetailField label="Decided">{formatDateTime(row.decidedAt)}</DetailField>
+                            <DetailField label="Decided">
+                                {formatDateTime(row.decidedAt)}
+                            </DetailField>
                         )}
                         {row.decisionNote && (
                             <DetailField label="Note">{row.decisionNote}</DetailField>
@@ -634,5 +645,34 @@ function ApplicantProfile({
                 )}
             </Stack>
         </Paper>
+    );
+}
+
+/**
+ * Weeks of internships the student completed so far. Advising students must
+ * complete REQUIRED_INTERNSHIP_WEEKS, so theirs are shown out of that.
+ */
+function InternshipWeeksText({
+    weeks,
+    advising,
+}: {
+    weeks?: { completed: number; inProgress: number };
+    advising: boolean;
+}) {
+    if (!weeks) return <>—</>;
+    const { completed, inProgress } = weeks;
+    const unit = (n: number) => `week${n === 1 ? "" : "s"}`;
+    return (
+        <>
+            {advising
+                ? `${completed} of ${REQUIRED_INTERNSHIP_WEEKS} ${unit(REQUIRED_INTERNSHIP_WEEKS)}`
+                : `${completed} ${unit(completed)}`}
+            {inProgress > 0 && (
+                <Text span fz="xs" c="dimmed">
+                    {" "}
+                    · {inProgress} in progress
+                </Text>
+            )}
+        </>
     );
 }

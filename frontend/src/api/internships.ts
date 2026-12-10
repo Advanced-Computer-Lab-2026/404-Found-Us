@@ -36,7 +36,8 @@ export interface InternshipPosting {
     remainingApplications?: number;
 }
 
-export type InternshipStudentStatus = "Eligible" | "Applied" | "Accepted" | "Rejected" | "Withdrawn";
+export type InternshipStudentStatus =
+    "Eligible" | "Applied" | "Accepted" | "Rejected" | "Withdrawn";
 
 export interface InternshipInput {
     title: string;
@@ -68,6 +69,8 @@ export interface StudentInternship {
 export interface InternshipStudentRow {
     _id: string;
     status: InternshipStudentStatus;
+    /** Internship weeks so far, from accepted internships: ended, and still running. */
+    internshipWeeks?: { completed: number; inProgress: number };
     appliedAt?: string;
     /** Req 141: the supervisor's decision. */
     decidedAt?: string;

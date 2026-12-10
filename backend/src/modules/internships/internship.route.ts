@@ -280,11 +280,54 @@ internshipRouter.get("/:id/students", async (req, res, next) => {
             )
             .sort(status === "Applied" ? { appliedAt: 1, createdAt: 1 } : { createdAt: 1 })
             .lean();
-        res.json(status === "Applied" ? byPriority(links) : links);
+        const weeks = await internshipWeeksOf(
+            links.flatMap((l) =>
+                l.student ? [(l.student as { _id: mongoose.Types.ObjectId })._id] : [],
+            ),
+        );
+        // Each applicant's internship weeks so far, for the supervisor's decision.
+        const rows = links.map((l) => ({
+            ...l,
+            internshipWeeks: weeks.get(String((l.student as { _id?: unknown } | null)?._id)) ?? {
+                completed: 0,
+                inProgress: 0,
+            },
+        }));
+        res.json(status === "Applied" ? byPriority(rows) : rows);
     } catch (error) {
         next(error);
     }
 });
+
+/**
+ * Internship weeks per student, from the internships they were accepted to:
+ * completed once the end date has passed, in progress until then. Applied,
+ * rejected and withdrawn ones add nothing.
+ */
+async function internshipWeeksOf(studentIds: mongoose.Types.ObjectId[]) {
+    const weeks = new Map<string, { completed: number; inProgress: number }>();
+    if (studentIds.length === 0) return weeks;
+    const startOfToday = new Date();
+    startOfToday.setHours(0, 0, 0, 0);
+    const accepted = await InternshipStudent.find({
+        student: { $in: studentIds },
+        status: "Accepted",
+    })
+        .populate<{ posting: { durationWeeks: number; endDate: Date; isActive: boolean } | null }>(
+            "posting",
+            "durationWeeks endDate isActive",
+        )
+        .lean();
+    for (const a of accepted) {
+        if (!a.posting?.isActive) continue;
+        const key = String(a.student);
+        const w = weeks.get(key) ?? { completed: 0, inProgress: 0 };
+        if (a.posting.endDate < startOfToday) w.completed += a.posting.durationWeeks;
+        else w.inProgress += a.posting.durationWeeks;
+        weeks.set(key, w);
+    }
+    return weeks;
+}
 
 // Req 131: update a posting; the application limit cannot go below the applicants.
 internshipRouter.put("/:id", async (req, res, next) => {
@@ -486,7 +529,10 @@ for (const decision of ["accept", "reject"] as const) {
                 throw new InternshipError(400, "Invalid applicant ID");
             const parsed = decisionInput.safeParse(req.body ?? {});
             if (!parsed.success)
-                throw new InternshipError(400, parsed.error.issues.map((i) => i.message).join(". "));
+                throw new InternshipError(
+                    400,
+                    parsed.error.issues.map((i) => i.message).join(". "),
+                );
             const { posting, link } = await decideApplication(
                 postingId(req.params.id),
                 linkId,
@@ -506,7 +552,9 @@ for (const decision of ["accept", "reject"] as const) {
                     (accepted
                         ? `Your application for "${posting.title}" was accepted. It runs from ${posting.startDate.toDateString()} to ${posting.endDate.toDateString()}.`
                         : `Your application for "${posting.title}" was rejected.`) +
-                    (link.decisionNote ? ` Note from ${posting.supervisorName}: ${link.decisionNote}` : ""),
+                    (link.decisionNote
+                        ? ` Note from ${posting.supervisorName}: ${link.decisionNote}`
+                        : ""),
                 link: { kind: "internship", id: posting._id.toString() },
                 event: `internship-decision:${link._id.toString()}`,
             });

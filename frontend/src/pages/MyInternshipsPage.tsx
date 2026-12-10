@@ -19,6 +19,7 @@ import { useMediaQuery } from "@mantine/hooks";
 import { IconBriefcase, IconChevronLeft, IconSearch } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { PostingFacts, SeatsMeter } from "../components/InternshipParts.tsx";
+import { InternshipWeeksCard } from "../components/InternshipWeeksCard.tsx";
 import { closingSoon, deadlineText, signUpOpen } from "../utils/internships.ts";
 import { DetailSection } from "../components/ui/RecordDetails.tsx";
 import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
@@ -52,6 +53,7 @@ export function MyInternshipsPage() {
 type Tab = "open" | "applied";
 
 function StudentInternshipsView() {
+    const { user } = useAuth();
     const { id } = useParams<{ id: string }>();
     const [params] = useSearchParams();
     const navigate = useNavigate();
@@ -114,7 +116,9 @@ function StudentInternshipsView() {
                     fullWidth
                     value={tab}
                     onChange={(v) =>
-                        navigate(v === "applied" ? "/my-internships?show=applied" : "/my-internships")
+                        navigate(
+                            v === "applied" ? "/my-internships?show=applied" : "/my-internships",
+                        )
                     }
                     data={[
                         { value: "open", label: `Open${open ? ` (${open.length})` : ""}` },
@@ -183,6 +187,10 @@ function StudentInternshipsView() {
                 title="Internal internships"
                 subtitle="Internships for your major and semester, and the ones you applied for"
             />
+            {/* Advising students have internship weeks to complete; they track them here. */}
+            {user?.role === "Advising Student" && applied && (
+                <InternshipWeeksCard applications={applied} />
+            )}
             {narrow ? (
                 id ? (
                     <Stack gap="sm">
@@ -413,7 +421,9 @@ function InternshipPane({
                 {actionError && !confirmWithdraw && (
                     <Alert
                         color="red"
-                        title={canWithdraw ? "You weren't withdrawn" : "Your application wasn't sent"}
+                        title={
+                            canWithdraw ? "You weren't withdrawn" : "Your application wasn't sent"
+                        }
                     >
                         {actionError}
                     </Alert>

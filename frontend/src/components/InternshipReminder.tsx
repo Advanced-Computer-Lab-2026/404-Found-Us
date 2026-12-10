@@ -6,14 +6,16 @@ import { useAuth } from "../context/AuthContext.tsx";
 import {
     INTERNSHIP_REMINDER_KEY,
     REQUIRED_INTERNSHIP_WEEKS,
-    internshipEnded,
+    internshipWeeks,
+    weeksState,
 } from "../utils/internships.ts";
 import { getMyInternshipApplications } from "../api/internships.ts";
 
-// After logging in, an advising student who isn't signed up for a current or
+// After logging in, every advising student who isn't accepted to a current or
 // upcoming internship is reminded of the internship weeks they still have to
-// complete. Internships that already ended count as completed weeks. Once per
-// login, a recommendation only: closing it changes nothing.
+// complete, even with an application pending. Accepted internships that
+// already ended count as completed weeks. Once per login, a recommendation
+// only: closing it changes nothing.
 export function InternshipReminder() {
     const { user } = useAuth();
     const navigate = useNavigate();
@@ -23,24 +25,24 @@ export function InternshipReminder() {
     useEffect(() => {
         if (user?.role !== "Advising Student") return;
         if (!sessionStorage.getItem(INTERNSHIP_REMINDER_KEY)) return;
-        // Req 138: applications for now; only accepted ones should count once
-        // accepting exists (Req 141).
         getMyInternshipApplications()
-            // Req 143: the list now holds every status; rejected and withdrawn
-            // applications are not internships the student is doing.
-            .then((all) => all.filter((a) => a.status === "Applied" || a.status === "Accepted"))
-            .then((signUps) => {
+            .then((applications) => {
                 // Used up only now, once the answer is in, so a refresh or
                 // another page doesn't show it again. (Taking it before the
                 // request would lose it when React re-runs this effect.)
                 if (!sessionStorage.getItem(INTERNSHIP_REMINDER_KEY)) return;
                 sessionStorage.removeItem(INTERNSHIP_REMINDER_KEY);
-                const ended = signUps.filter((s) => internshipEnded(s.posting.endDate));
-                // Signed up for one that hasn't ended: they're already on it.
-                if (ended.length < signUps.length) return;
-                const done = ended.reduce((sum, s) => sum + s.posting.durationWeeks, 0);
-                if (done >= REQUIRED_INTERNSHIP_WEEKS) return;
-                setCompleted(done);
+                // Accepted to one that hasn't ended: they're already doing it. A pending
+                // application doesn't count: they may still be rejected.
+                const current = applications.some((a) => {
+                    const state = weeksState(a);
+                    return state === "in-progress";
+                });
+                if (current) return;
+                // Same count as the tracker on the internships page.
+                const weeks = internshipWeeks(applications);
+                if (weeks.remaining === 0) return;
+                setCompleted(weeks.completed);
                 setOpened(true);
             })
             // A reminder that fails to load is simply not shown.

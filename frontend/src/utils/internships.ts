@@ -52,3 +52,34 @@ export function semesterText(semesters: number[]) {
     }
     return parts.join(", ");
 }
+
+/** An application, as far as counting internship weeks needs it. */
+interface WeeksApplication {
+    status: string;
+    posting: { endDate: string; durationWeeks: number };
+}
+
+/**
+ * A student's internship weeks, from their applications. Only accepted
+ * internships count: completed once their end date has passed, in progress
+ * until then. Applied, rejected and withdrawn ones add nothing.
+ */
+export function internshipWeeks(applications: WeeksApplication[]) {
+    let completed = 0;
+    let inProgress = 0;
+    for (const a of applications) {
+        if (a.status !== "Accepted") continue;
+        if (internshipEnded(a.posting.endDate)) completed += a.posting.durationWeeks;
+        else inProgress += a.posting.durationWeeks;
+    }
+    const required = REQUIRED_INTERNSHIP_WEEKS;
+    return { required, completed, inProgress, remaining: Math.max(0, required - completed) };
+}
+
+/** How one application counts toward the weeks. */
+export function weeksState(a: WeeksApplication) {
+    if (a.status === "Accepted")
+        return internshipEnded(a.posting.endDate) ? "completed" : "in-progress";
+    if (a.status === "Applied") return "waiting";
+    return "not-counted";
+}
