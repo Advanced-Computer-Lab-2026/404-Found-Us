@@ -33,129 +33,120 @@ export function FormsPage() {
     return (
         <Stack gap={16}>
             <AppHeader title="Forms" />
-            <Stack
-                gap={16}
-                className={`forms-library${view === "grid" && data?.forms.length === 1 ? " forms-library--single" : ""}`}
-            >
-                <Group justify="space-between">
-                    <FormsBrand />
-                    <Button
-                        size="xs"
-                        leftSection={<IconPlus size={16} />}
-                        onClick={() => setChoosing(true)}
-                    >
-                        New form
-                    </Button>
-                </Group>
-                <Group justify="space-between">
-                    <Text size="sm" c="dimmed">
-                        {data
-                            ? `${data.forms.length} ${data.forms.length === 1 ? "form" : "forms"}`
-                            : "Your forms"}
-                    </Text>
-                    <Group gap={4} role="group" aria-label="Form view">
-                        <Tooltip label="Grid view">
-                            <ActionIcon
-                                variant={view === "grid" ? "light" : "subtle"}
-                                size={36}
-                                aria-label="Grid view"
-                                aria-pressed={view === "grid"}
-                                onClick={() => setView("grid")}
-                            >
-                                <IconLayoutGrid size={18} />
-                            </ActionIcon>
-                        </Tooltip>
-                        <Tooltip label="List view">
-                            <ActionIcon
-                                variant={view === "list" ? "light" : "subtle"}
-                                size={36}
-                                aria-label="List view"
-                                aria-pressed={view === "list"}
-                                onClick={() => setView("list")}
-                            >
-                                <IconList size={18} />
-                            </ActionIcon>
-                        </Tooltip>
-                    </Group>
-                </Group>
-                {view === "grid" ? (
-                    error ? (
-                        <ErrorState message={error} onRetry={reload} />
-                    ) : loading || !data ? (
-                        <div
-                            className="forms-preview-grid"
-                            role="status"
-                            aria-label="Loading forms"
+            <Group justify="space-between">
+                <FormsBrand />
+                <Button
+                    size="xs"
+                    leftSection={<IconPlus size={16} />}
+                    onClick={() => setChoosing(true)}
+                >
+                    New form
+                </Button>
+            </Group>
+            <Group justify="space-between">
+                <Text size="sm" c="dimmed">
+                    {data
+                        ? `${data.forms.length} ${data.forms.length === 1 ? "form" : "forms"}`
+                        : "Your forms"}
+                </Text>
+                <Group gap={4} role="group" aria-label="Form view">
+                    <Tooltip label="Grid view">
+                        <ActionIcon
+                            variant={view === "grid" ? "light" : "subtle"}
+                            size={36}
+                            aria-label="Grid view"
+                            aria-pressed={view === "grid"}
+                            onClick={() => setView("grid")}
                         >
-                            {Array.from({ length: 4 }, (_, index) => (
-                                <Skeleton key={index} height={420} radius={8} />
-                            ))}
-                        </div>
-                    ) : data.forms.length ? (
-                        <FormPreviewGrid forms={data.forms} />
-                    ) : (
-                        <EmptyState
-                            icon={<IconForms size={24} />}
-                            title="No forms yet"
-                            text="Create a form to start collecting responses."
-                            action={
-                                <Button
-                                    onClick={() => setChoosing(true)}
-                                    leftSection={<IconPlus size={16} />}
-                                >
-                                    New form
-                                </Button>
-                            }
-                        />
-                    )
+                            <IconLayoutGrid size={18} />
+                        </ActionIcon>
+                    </Tooltip>
+                    <Tooltip label="List view">
+                        <ActionIcon
+                            variant={view === "list" ? "light" : "subtle"}
+                            size={36}
+                            aria-label="List view"
+                            aria-pressed={view === "list"}
+                            onClick={() => setView("list")}
+                        >
+                            <IconList size={18} />
+                        </ActionIcon>
+                    </Tooltip>
+                </Group>
+            </Group>
+            {view === "grid" ? (
+                error ? (
+                    <ErrorState message={error} onRetry={reload} />
+                ) : loading || !data ? (
+                    <div className="forms-preview-grid" role="status" aria-label="Loading forms">
+                        {Array.from({ length: 4 }, (_, index) => (
+                            <Skeleton key={index} height={340} radius={8} />
+                        ))}
+                    </div>
+                ) : data.forms.length ? (
+                    <FormPreviewGrid forms={data.forms} />
                 ) : (
-                    <DataTable<Form>
-                        rows={data?.forms}
-                        rowKey={(form) => form.id}
-                        loading={loading}
-                        error={error}
-                        onRetry={reload}
-                        noun="form"
-                        pageSize={10}
-                        minWidth={640}
-                        // A draft opens in the editor; anything published opens on its results.
-                        onRowClick={(form) =>
-                            navigate(
-                                `/forms/${form.id}/${form.status === "Draft" ? "edit" : "results"}`,
-                            )
+                    <EmptyState
+                        icon={<IconForms size={24} />}
+                        title="No forms yet"
+                        text="Create a form to start collecting responses."
+                        action={
+                            <Button
+                                onClick={() => setChoosing(true)}
+                                leftSection={<IconPlus size={16} />}
+                            >
+                                New form
+                            </Button>
                         }
-                        rowLabel={(form) => `Open ${form.title}`}
-                        empty={{
-                            icon: <IconForms size={24} />,
-                            title: "No forms yet",
-                            text: "Create a form to start collecting responses.",
-                        }}
-                        columns={[
-                            {
-                                key: "title",
-                                header: "Title",
-                                width: "40%",
-                                render: (form) => <Text fz={15}>{form.title}</Text>,
-                            },
-                            {
-                                key: "status",
-                                header: "Status",
-                                render: (form) => <StatusBadge status={form.status} />,
-                            },
-                            {
-                                key: "questions",
-                                header: "Questions",
-                                render: (form) => form.questions.length,
-                            },
-                            {
-                                key: "updated",
-                                header: "Last saved",
-                                render: (form) => formatDateTime(form.updatedAt),
-                            },
-                        ]}
                     />
-                )}
-            </Stack>
+                )
+            ) : (
+                <DataTable<Form>
+                    rows={data?.forms}
+                    rowKey={(form) => form.id}
+                    loading={loading}
+                    error={error}
+                    onRetry={reload}
+                    noun="form"
+                    pageSize={10}
+                    minWidth={640}
+                    // A draft opens in the editor; anything published opens on its results.
+                    onRowClick={(form) =>
+                        navigate(
+                            `/forms/${form.id}/${form.status === "Draft" ? "edit" : "results"}`,
+                        )
+                    }
+                    rowLabel={(form) => `Open ${form.title}`}
+                    empty={{
+                        icon: <IconForms size={24} />,
+                        title: "No forms yet",
+                        text: "Create a form to start collecting responses.",
+                    }}
+                    columns={[
+                        {
+                            key: "title",
+                            header: "Title",
+                            width: "40%",
+                            render: (form) => <Text fz={15}>{form.title}</Text>,
+                        },
+                        {
+                            key: "status",
+                            header: "Status",
+                            render: (form) => <StatusBadge status={form.status} />,
+                        },
+                        {
+                            key: "questions",
+                            header: "Questions",
+                            render: (form) => form.questions.length,
+                        },
+                        {
+                            key: "updated",
+                            header: "Last saved",
+                            render: (form) => formatDateTime(form.updatedAt),
+                        },
+                    ]}
+                />
+            )}
             <NewFormModal opened={choosing} onClose={() => setChoosing(false)} />
         </Stack>
     );

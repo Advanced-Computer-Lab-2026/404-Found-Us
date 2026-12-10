@@ -62,30 +62,13 @@
     font-weight: 600;
 }
 
-.forms-library {
-    container: forms-library / inline-size;
-    width: 100%;
-    max-width: 1200px;
-    margin-inline: auto;
-}
-
-.forms-library--single {
-    max-width: 760px;
-}
-
 .forms-preview-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+    grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
     gap: 20px;
     margin: 0;
     padding: 0;
     list-style: none;
-}
-
-.forms-preview-grid--single {
-    width: 100%;
-    max-width: 760px;
-    margin-inline: auto;
 }
 
 .forms-preview-grid > li {
@@ -118,7 +101,7 @@
 
 .form-card-thumbnail {
     position: relative;
-    height: 300px;
+    height: 240px;
     padding: 16px 20px 0;
     overflow: hidden;
     background: #f0ebe5;
@@ -133,7 +116,7 @@
 }
 
 .form-card-paper {
-    min-height: 340px;
+    min-height: 280px;
     padding: 16px;
     border: 1px solid #e0dcd5;
     border-radius: 4px;
@@ -146,13 +129,13 @@
     align-items: center;
     gap: 8px;
     margin-bottom: 12px;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: 600;
 }
 
 .form-preview-brand img {
     display: block;
-    width: 64px;
+    width: 52px;
     height: auto;
 }
 
@@ -161,7 +144,7 @@
     overflow: hidden;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
-    font-size: 26px;
+    font-size: 22px;
     font-weight: 700;
     line-height: 1.15;
     overflow-wrap: anywhere;
@@ -174,7 +157,7 @@
     -webkit-line-clamp: 2;
     margin-top: 6px;
     color: #5f646d;
-    font-size: 12px;
+    font-size: 11px;
     line-height: 1.4;
 }
 
@@ -185,7 +168,7 @@
 .form-preview-label {
     overflow: hidden;
     margin-bottom: 6px;
-    font-size: 12px;
+    font-size: 11px;
     font-weight: 600;
     text-overflow: ellipsis;
     white-space: nowrap;
@@ -199,16 +182,16 @@
     display: flex;
     align-items: center;
     gap: 4px;
-    min-height: 28px;
+    min-height: 22px;
     padding: 0 6px;
     border: 1px solid #d8d3cc;
     border-radius: 3px;
     color: #5f646d;
-    font-size: 11px;
+    font-size: 10px;
 }
 
 .form-preview-answer.is-long {
-    min-height: 46px;
+    min-height: 38px;
 }
 
 .form-preview-answer > .tabler-icon-chevron-down {
@@ -218,7 +201,7 @@
 .form-preview-options {
     display: grid;
     gap: 4px;
-    font-size: 11px;
+    font-size: 10px;
 }
 
 .form-preview-options > div {
@@ -288,88 +271,6 @@
     margin-top: 10px;
     color: var(--mantine-color-dimmed);
     font-size: var(--mantine-font-size-xs);
-}
-
-.form-card-open {
-    display: none;
-}
-
-@container forms-library (min-width: 700px) {
-    .forms-preview-grid--single .form-card-thumbnail {
-        height: 420px;
-        padding: 24px 28px 0;
-    }
-
-    .forms-preview-grid--single .form-card-paper {
-        max-width: 560px;
-        min-height: 460px;
-        margin-inline: auto;
-        padding: 24px;
-    }
-
-    .forms-preview-grid--single .form-preview-brand {
-        font-size: 13px;
-        margin-bottom: 16px;
-    }
-
-    .forms-preview-grid--single .form-preview-brand img {
-        width: 76px;
-    }
-
-    .forms-preview-grid--single .form-preview-title {
-        font-size: 34px;
-    }
-
-    .forms-preview-grid--single .form-preview-description,
-    .forms-preview-grid--single .form-preview-label {
-        font-size: 14px;
-    }
-
-    .forms-preview-grid--single .form-preview-question {
-        margin-top: 20px;
-    }
-
-    .forms-preview-grid--single .form-preview-answer {
-        min-height: 34px;
-        font-size: 12px;
-    }
-
-    .forms-preview-grid--single .form-preview-answer.is-long {
-        min-height: 60px;
-    }
-
-    .forms-preview-grid--single .form-preview-options {
-        font-size: 12px;
-    }
-
-    .forms-preview-grid--single .form-card-details {
-        display: grid;
-        grid-template-columns: minmax(0, 1fr) auto;
-        align-items: center;
-        gap: 8px 24px;
-        padding: 20px 24px;
-        min-width: 0;
-    }
-
-    .forms-preview-grid--single .form-card-title {
-        margin: 0;
-        font-size: 24px;
-        line-height: 1.2;
-    }
-
-    .forms-preview-grid--single .form-card-saved {
-        margin: 0;
-    }
-
-    .forms-preview-grid--single .form-card-open {
-        display: inline-flex;
-        align-items: center;
-        gap: 8px;
-        justify-self: end;
-        color: var(--accent-700);
-        font-size: var(--mantine-font-size-sm);
-        font-weight: 600;
-    }
 }
 
 .form-editor-grid {
