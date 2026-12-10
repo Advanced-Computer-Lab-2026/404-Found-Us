@@ -1,5 +1,4 @@
 import { Navigate } from "react-router";
-import { AdminHome } from "../components/home/AdminHome.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { homePath } from "../utils/homePath.ts";
 

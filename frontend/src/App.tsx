@@ -134,6 +134,19 @@ const StudentDirectoryPage = lazy(() =>
         default: module.StudentDirectoryPage,
     })),
 );
+const ElectivesPage = lazy(() =>
+    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+);
+const ElectiveSurveyPage = lazy(() =>
+    import("./pages/ElectiveSurveyPage.tsx").then((module) => ({
+        default: module.ElectiveSurveyPage,
+    })),
+);
+const ElectiveDetailsPage = lazy(() =>
+    import("./pages/ElectiveDetailsPage.tsx").then((module) => ({
+        default: module.ElectiveDetailsPage,
+    })),
+);
 const StudentDetailsPage = lazy(() =>
     import("./pages/StudentDetailsPage.tsx").then((module) => ({
         default: module.StudentDetailsPage,
@@ -378,6 +391,10 @@ export function App() {
                         <Route path="/advisors" element={<AdvisorsPage />} />
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                        {/* Req 129-135: elective survey and recommendations */}
+                        <Route path="/electives" element={<ElectivesPage />} />
+                        <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
+                        <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
