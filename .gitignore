@@ -20,6 +20,17 @@ coverage/
 # Local configuration and logs
 .env
 *.log
+.DS_Store
+
+# Temporary backups and merge previews
+/tmp/
+/artifacts/merge-preview/
+/repo_info.txt
+
+# Locally installed coding-agent tooling
+/.agents/skills/impeccable/
+/.codex/agents/impeccable-*.toml
+/.codex/hooks.json
 
 # JetBrains IDE settings
 .idea/
