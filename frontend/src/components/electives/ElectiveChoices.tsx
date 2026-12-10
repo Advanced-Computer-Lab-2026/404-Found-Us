@@ -73,10 +73,13 @@ function SelectionResult({
                                 : `Submitted ${formatDateTime(selection.submittedAt)}`}
                         </Text>
                     </Box>
-                    <StatusBadge
-                        status={selection.status}
-                        label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
-                    />
+                    <Group gap={8} justify="flex-end">
+                        <StatusBadge
+                            status={selection.status}
+                            label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
+                        />
+                        {actions}
+                    </Group>
                 </Group>
 
                 {selection.responseNote && (
@@ -101,11 +104,11 @@ function SelectionResult({
                     </Alert>
                 )}
 
-                <Stack gap={0}>
+                <Stack gap={0} className="elective-submitted-choices">
                     {selection.choices.map((choice, index) => {
                         const look = CHOICE_STATUS[choice.status];
                         return (
-                            <Group key={choice.offeringId} justify="space-between" wrap="nowrap" gap={8} py={10}
+                            <Group key={choice.offeringId} className="elective-submitted-choice" justify="space-between" wrap="nowrap" gap={8} py={10}
                                 style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}>
                                 <Box style={{ minWidth: 0 }}>
                                     <Text fz="xs" c="dimmed">
@@ -122,11 +125,6 @@ function SelectionResult({
                         );
                     })}
                 </Stack>
-                {actions && (
-                    <Group justify="flex-end" gap={8}>
-                        {actions}
-                    </Group>
-                )}
             </Stack>
         </Paper>
     );
@@ -135,7 +133,7 @@ function SelectionResult({
 /**
  * Req 136-137 on the Electives page: the student adds electives from the
  * recommendation list (actionFor gives each card its Add button) and ranks
- * them in the panel beside it, Elective I and II then up to three alternatives.
+ * them in the panel above it, Elective I and II then up to three alternatives.
  * Normal Students get their seats on submitting, in rank order; Advising
  * Students' choices go to their Advisor. Submitted choices can be changed or
  * withdrawn while the window is open.

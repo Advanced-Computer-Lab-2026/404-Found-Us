@@ -1,10 +1,10 @@
+import { useRef } from "react";
 import { useNavigate } from "react-router";
 import {
     Alert,
     Badge,
     Box,
     Button,
-    Grid,
     Group,
     Select,
     Stack,
@@ -72,7 +72,7 @@ function ElectiveCard({
     // The title is the link and stretches over the whole card (electives.css),
     // so the Add button can sit on the card without nesting buttons.
     return (
-        <div className="elective-card" data-full={elective.isFull || undefined}>
+        <div className="elective-card" data-full={elective.isFull || undefined} role="listitem">
             <Text className="elective-rank" fz="lg">
                 {elective.rank ? `#${elective.rank}` : "–"}
             </Text>
@@ -125,8 +125,9 @@ export function ElectivesPage() {
         useFilterParams(DEFAULT_FILTERS);
     const list = useLoad(() => listElectives(applied), appliedKey);
     const windowInfo = useLoad(() => getElectiveWindow());
-    // Req 136-137: ranking and submitting choices, beside the list.
+    // Req 136-137: ranking and submitting choices, above the catalog.
     const choices = useElectiveChoices();
+    const choicesRef = useRef<HTMLElement>(null);
 
     const header = <AppHeader title="Electives" />;
     if (list.error && !list.data) {
@@ -151,7 +152,7 @@ export function ElectivesPage() {
     const canTakeSurvey = list.data.window.status === "open";
 
     return (
-        <Stack gap={16}>
+        <Stack gap={16} className="electives-workspace">
             {header}
             <Text c="dimmed">{windowSummary(list.data.window)}</Text>
 
@@ -178,126 +179,134 @@ export function ElectivesPage() {
                 </Alert>
             )}
 
-            <Grid gap={16} align="flex-start">
-                {/* The choices come first on small screens, beside the list on wide ones. */}
-                {choices.panel && (
-                    <Grid.Col
-                        span={{ base: 12, lg: 4 }}
-                        order={{ base: 1, lg: 2 }}
-                        className="elective-choices-column"
-                    >
-                        {choices.panel}
-                    </Grid.Col>
-                )}
-                <Grid.Col
-                    span={{ base: 12, lg: choices.panel ? 8 : 12 }}
-                    order={{ base: 2, lg: 1 }}
+            {choices.panel && (
+                <section
+                    ref={choicesRef}
+                    className="elective-choices-panel"
+                    aria-label="My elective choices"
+                    tabIndex={-1}
                 >
-                    <Stack gap={16}>
-                        <FilterBar
-                            search={filters.search}
-                            onSearch={(search) => setFilters({ search })}
-                            searchPlaceholder="Search by course code or name"
-                            filterCount={filterCount}
-                            active={active}
-                            onClear={clear}
-                            summary={`${electives.length} of ${total} electives`}
-                            actions={
-                                surveyUsed && canTakeSurvey ? (
-                                    <Button
-                                        variant="default"
-                                        leftSection={<IconClipboardList size={16} />}
-                                        onClick={() => navigate("/electives/survey")}
-                                    >
-                                        My survey answers
-                                    </Button>
-                                ) : undefined
-                            }
-                        >
-                            <Select
-                                label="Topic"
-                                placeholder="Any topic"
-                                data={topics}
-                                value={filters.topic || null}
-                                onChange={(topic) => setFilters({ topic })}
-                                clearable
-                            />
-                            <Select
-                                label="Teaching style"
-                                placeholder="Any style"
-                                data={TEACHING_OPTIONS}
-                                value={filters.teaching || null}
-                                onChange={(teaching) => setFilters({ teaching })}
-                                clearable
-                            />
-                            <Select
-                                label="Assessment"
-                                placeholder="Any assessment"
-                                data={ASSESSMENT_OPTIONS}
-                                value={filters.assessment || null}
-                                onChange={(assessment) => setFilters({ assessment })}
-                                clearable
-                            />
-                            <Select
-                                label="Workload"
-                                placeholder="Any workload"
-                                data={WORKLOAD_OPTIONS}
-                                value={filters.workload || null}
-                                onChange={(workload) => setFilters({ workload })}
-                                clearable
-                            />
-                            <Switch
-                                label="Recommended only"
-                                checked={filters.recommended === "true"}
-                                onChange={(event) =>
-                                    setFilters({
-                                        recommended: event.currentTarget.checked ? "true" : "",
-                                    })
-                                }
-                                mt={24}
-                            />
-                        </FilterBar>
+                    {choices.panel}
+                </section>
+            )}
+            <Stack gap={16}>
+                <FilterBar
+                    search={filters.search}
+                    onSearch={(search) => setFilters({ search })}
+                    searchPlaceholder="Search by course code or name"
+                    filterCount={filterCount}
+                    active={active}
+                    onClear={clear}
+                    summary={`${electives.length} of ${total} electives`}
+                    actions={
+                        <Group gap={8}>
+                            {choices.panel && (
+                                <Button
+                                    variant="default"
+                                    leftSection={<IconClipboardList size={16} />}
+                                    onClick={() => {
+                                        choicesRef.current?.focus({ preventScroll: true });
+                                        choicesRef.current?.scrollIntoView({ block: "start" });
+                                    }}
+                                >
+                                    My choices
+                                </Button>
+                            )}
+                            {surveyUsed && canTakeSurvey ? (
+                                <Button
+                                    variant="default"
+                                    leftSection={<IconClipboardList size={16} />}
+                                    onClick={() => navigate("/electives/survey")}
+                                >
+                                    My survey answers
+                                </Button>
+                            ) : null}
+                        </Group>
+                    }
+                >
+                    <Select
+                        label="Topic"
+                        placeholder="Any topic"
+                        data={topics}
+                        value={filters.topic || null}
+                        onChange={(topic) => setFilters({ topic })}
+                        clearable
+                    />
+                    <Select
+                        label="Teaching style"
+                        placeholder="Any style"
+                        data={TEACHING_OPTIONS}
+                        value={filters.teaching || null}
+                        onChange={(teaching) => setFilters({ teaching })}
+                        clearable
+                    />
+                    <Select
+                        label="Assessment"
+                        placeholder="Any assessment"
+                        data={ASSESSMENT_OPTIONS}
+                        value={filters.assessment || null}
+                        onChange={(assessment) => setFilters({ assessment })}
+                        clearable
+                    />
+                    <Select
+                        label="Workload"
+                        placeholder="Any workload"
+                        data={WORKLOAD_OPTIONS}
+                        value={filters.workload || null}
+                        onChange={(workload) => setFilters({ workload })}
+                        clearable
+                    />
+                    <Switch
+                        label="Recommended only"
+                        checked={filters.recommended === "true"}
+                        onChange={(event) =>
+                            setFilters({
+                                recommended: event.currentTarget.checked ? "true" : "",
+                            })
+                        }
+                        mt={24}
+                    />
+                </FilterBar>
 
-                        {electives.length === 0 ? (
-                            <EmptyState
-                                framed
-                                title={
-                                    total === 0
-                                        ? "No electives available to you"
-                                        : "No electives match"
-                                }
-                                text={
-                                    total === 0
-                                        ? "There are no published electives this term that you have not taken and meet the prerequisites for."
-                                        : "Try clearing a filter or searching for something else."
-                                }
-                                action={
-                                    total > 0 ? (
-                                        <Button variant="default" onClick={clear}>
-                                            Clear filters
-                                        </Button>
-                                    ) : undefined
+                {electives.length === 0 ? (
+                    <EmptyState
+                        framed
+                        title={total === 0 ? "No electives available to you" : "No electives match"}
+                        text={
+                            total === 0
+                                ? "There are no published electives this term that you have not taken and meet the prerequisites for."
+                                : "Try clearing a filter or searching for something else."
+                        }
+                        action={
+                            total > 0 ? (
+                                <Button variant="default" onClick={clear}>
+                                    Clear filters
+                                </Button>
+                            ) : undefined
+                        }
+                    />
+                ) : (
+                    <div
+                        className="elective-catalog"
+                        aria-busy={list.loading}
+                        role="list"
+                        aria-label="Available electives"
+                    >
+                        {electives.map((elective) => (
+                            <ElectiveCard
+                                key={elective.courseCode}
+                                elective={elective}
+                                action={choices.actionFor(elective.courseCode)}
+                                onOpen={() =>
+                                    navigate(
+                                        `/electives/${encodeURIComponent(elective.courseCode)}`,
+                                    )
                                 }
                             />
-                        ) : (
-                            <Stack gap={10} aria-busy={list.loading}>
-                                {electives.map((elective) => (
-                                    <ElectiveCard
-                                        key={elective.courseCode}
-                                        elective={elective}
-                                        action={choices.actionFor(elective.courseCode)}
-                                        onOpen={() =>
-                                            navigate(
-                                                `/electives/${encodeURIComponent(elective.courseCode)}`,
-                                            )
-                                        }
-                                    />
-                                ))}
-                            </Stack>
-                        )}
-                    </Stack>
-                </Grid.Col>
-            </Grid>
+                        ))}
+                    </div>
+                )}
+            </Stack>
             {choices.modals}
         </Stack>
     );

@@ -78,11 +78,57 @@
     border-radius: 10px;
 }
 
-/* Req 136: the choices stay in view beside a long list (Mantine's lg breakpoint). */
-@media (min-width: 75em) {
-    .elective-choices-column {
-        position: sticky;
-        top: 16px;
+.electives-workspace {
+    container: electives / inline-size;
+    min-width: 0;
+}
+
+.elective-choices-panel {
+    min-width: 0;
+    scroll-margin-top: 88px;
+}
+
+.elective-catalog {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+}
+
+@container electives (min-width: 1000px) {
+    .elective-catalog {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container electives (min-width: 700px) {
+    .electives-workspace .elective-submitted-choices {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 24px;
+    }
+}
+
+@container electives (max-width: 480px) {
+    .electives-workspace .elective-submitted-choice {
+        flex-wrap: wrap;
+    }
+
+    .elective-submitted-choice > :first-child {
+        flex: 1 0 100%;
+    }
+
+    .elective-submitted-choice [data-truncate] {
+        overflow: visible;
+        white-space: normal;
+    }
+}
+
+@media (max-width: 600px) {
+    .app-shell:has(.electives-workspace) {
+        /* The shell's inline desktop spacing otherwise crowds this page. */
+        padding: 12px !important;
+        gap: 12px !important;
     }
 }
 
