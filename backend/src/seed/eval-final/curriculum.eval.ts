@@ -27,6 +27,29 @@ const ELECTIVES: [code: string, name: string, semester: 9 | 10][] = [
     ["DMET 1013", "Data Visualization", 10],
 ];
 
+/**
+ * Req 60 (F14.02/03): Winter courses a bachelor student can take next to the project.
+ * Humanities are recognised by name (bachelorRules.ts). A course is only offered to
+ * semesters with the same parity, so semester 8 (Shady, Hana) and semester 9 (Rana) each
+ * get their own. "General" keeps them out of the required curriculum (graduation planner),
+ * like the electives.
+ *   semester 8: Hana's CSEN 801 next to DMET 703 and DMET 706 is a third core, refused.
+ *   semester 9: Rana takes two of CSEN 901/903, DMET 901 + German 6 + Project Management.
+ */
+export const BACHELOR_COURSES: {
+    courseCode: string;
+    courseName: string;
+    courseType: "core" | "huma";
+    creditHours: number;
+    hours: [lecture: number, tutorial: number, lab: number];
+    semester: 8 | 9;
+}[] = [
+    { courseCode: "DE 505", courseName: "German 5", courseType: "huma", creditHours: 4, hours: [4, 0, 0], semester: 8 },
+    { courseCode: "CSEN 801", courseName: "Parallel Computing", courseType: "core", creditHours: 4, hours: [2, 2, 0], semester: 8 },
+    { courseCode: "DE 606", courseName: "German 6", courseType: "huma", creditHours: 4, hours: [4, 0, 0], semester: 9 },
+    { courseCode: "HUMA 901", courseName: "Project Management", courseType: "huma", creditHours: 4, hours: [2, 2, 0], semester: 9 },
+];
+
 // Seven normal students, CS semester 3 like normal1 (the standard templates are CS
 // semester 3, groups 1-6). scenarios.eval.ts assigns their groups through Req 30.
 const NORMAL_STUDENTS = [
@@ -83,6 +106,28 @@ export async function seedEvalCurriculum(): Promise<UserDocument[]> {
         );
     }
 
+    for (const { courseCode, courseName, courseType, creditHours, hours, semester } of BACHELOR_COURSES) {
+        const [lectureHours, tutorialHours, labHours] = hours;
+        await Course.findOneAndUpdate(
+            { courseCode },
+            {
+                $set: {
+                    courseName,
+                    creditHours,
+                    lectureHours,
+                    tutorialHours,
+                    labHours,
+                    courseType,
+                    faculty: "General",
+                    recommendedSemester: semester,
+                    offeringSeason: "Winter",
+                    prerequisites: [],
+                },
+            },
+            { upsert: true, runValidators: true },
+        );
+    }
+
     // Lecture/tutorial/lab hours from the catalogue table, so slot rules can be checked.
     for (const entry of COURSE_CATALOGUE) {
         const [lectureHours, tutorialHours, labHours] = entry.hours;
@@ -125,9 +170,10 @@ export async function seedEvalCurriculum(): Promise<UserDocument[]> {
     }
 
     // A semester-7 normal student in good standing: every course of semesters 1-6 passed.
-    const salma = await upsertStudent(
-        "salma.mahran@student.guc.edu.eg",
-        "Salma Mahran",
+    // No group yet, so "Not Started" until a template is assigned.
+    const nada = await upsertStudent(
+        "nada.aboelezz@student.guc.edu.eg",
+        "Nada Ahmed Aboelezz",
         "Normal Student",
         {
             studentId: "61-11050",
@@ -140,11 +186,13 @@ export async function seedEvalCurriculum(): Promise<UserDocument[]> {
         },
         password,
     );
-    normalPlans.push({ student: salma });
-    added.push(salma);
+    normalPlans.push({ student: nada });
+    added.push(nada);
 
     await seedAcademicRecords(term, courses, normalPlans);
 
-    console.log(`Curriculum: ${ELECTIVES.length} electives, ${added.length} students added`);
+    console.log(
+        `Curriculum: ${ELECTIVES.length} electives, ${BACHELOR_COURSES.length} bachelor courses, ${added.length} students added`,
+    );
     return added;
 }

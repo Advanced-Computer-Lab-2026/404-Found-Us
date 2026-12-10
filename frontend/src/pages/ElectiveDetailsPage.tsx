@@ -1,5 +1,6 @@
-import { useParams } from "react-router";
-import { Badge, Box, Group, Progress, SimpleGrid, Stack, Table, Text } from "@mantine/core";
+import type { ReactNode } from "react";
+import { Link, useParams } from "react-router";
+import { Anchor, Badge, Box, Group, Progress, SimpleGrid, Stack, Table, Text } from "@mantine/core";
 import { ElectiveSection, ElectiveFact } from "../components/electives/ElectiveSection.tsx";
 import { IconSparkles } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
@@ -15,7 +16,7 @@ import { attributeLabel } from "../components/electives/electiveLabels.ts";
 import { getElective } from "../api/electives.ts";
 import { useLoad } from "../hooks/useLoad.ts";
 
-function Aspect({ label, value, hint }: { label: string; value: number | null; hint: string }) {
+function Aspect({ label, value, hint }: { label: string; value: number | null; hint: ReactNode }) {
     return (
         <Box>
             <Group justify="space-between" mb={4}>
@@ -39,8 +40,10 @@ export function ElectiveDetailsPage() {
     const { courseCode = "" } = useParams<{ courseCode: string }>();
     const result = useLoad(() => getElective(courseCode), courseCode);
     const elective = result.data?.elective;
+    // The survey link only helps while elective selection is open.
+    const surveyOpen = result.data?.window.status === "open";
 
-    const header = <AppHeader title={elective?.courseName ?? "Elective"} />;
+    const header = <AppHeader title={elective?.courseName ?? "Elective"} titleSize={27} />;
     if (result.error) {
         return (
             <Stack gap={16}>
@@ -122,9 +125,40 @@ export function ElectiveDetailsPage() {
                             label="Your survey answers"
                             value={elective.parts.survey}
                             hint={
-                                elective.parts.survey === null
-                                    ? "Take the survey to include how you like to learn and what interests you."
-                                    : "How many of your answers this elective fits."
+                                elective.parts.survey === null ? (
+                                    surveyOpen ? (
+                                        <>
+                                            <Anchor
+                                                component={Link}
+                                                to="/electives/survey"
+                                                fz="xs"
+                                                fw={600}
+                                            >
+                                                Take the survey
+                                            </Anchor>{" "}
+                                            to include how you like to learn and what interests you.
+                                        </>
+                                    ) : (
+                                        "The survey is closed, so this match uses your academic record only."
+                                    )
+                                ) : (
+                                    <>
+                                        How many of your answers this elective fits.
+                                        {surveyOpen && (
+                                            <>
+                                                {" "}
+                                                <Anchor
+                                                    component={Link}
+                                                    to="/electives/survey"
+                                                    fz="xs"
+                                                    fw={600}
+                                                >
+                                                    Edit your answers
+                                                </Anchor>
+                                            </>
+                                        )}
+                                    </>
+                                )
                             }
                         />
                         <Aspect

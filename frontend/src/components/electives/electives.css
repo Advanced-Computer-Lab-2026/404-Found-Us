@@ -132,7 +132,27 @@
     }
 }
 
+.elective-prompt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px 16px;
+    align-items: center;
+}
+
 @media (max-width: 640px) {
+    .elective-prompt {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    /* On a phone the buttons take their own row, under the text and side by side. */
+    .elective-prompt-actions {
+        grid-column: 1 / -1;
+    }
+
+    .elective-prompt-actions > * {
+        flex: 1;
+    }
+
     .elective-card {
         grid-template-columns: minmax(0, 1fr);
     }
