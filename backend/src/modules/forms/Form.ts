@@ -17,6 +17,8 @@ export interface IForm {
     closesAt?: Date;
     allowEdit: boolean;
     allowMultiple: boolean;
+    /** Changes only when questions, audience or response rules change. */
+    structureVersion: number;
     createdAt: Date;
     updatedAt: Date;
 }
@@ -49,6 +51,7 @@ const formSchema = new mongoose.Schema<IForm>(
         closesAt: { type: Date },
         allowEdit: { type: Boolean, default: false },
         allowMultiple: { type: Boolean, default: false },
+        structureVersion: { type: Number, default: 0 },
     },
     { timestamps: true },
 );

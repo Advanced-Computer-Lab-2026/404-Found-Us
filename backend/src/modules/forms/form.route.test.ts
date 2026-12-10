@@ -8,6 +8,7 @@ import { startTestServer, stopTestServer } from "../../test/testServer.js";
 import { AcademicRecord } from "../records/AcademicRecord.js";
 import { User } from "../users/User.js";
 import { hashSecret } from "../../utils/hash.js";
+import { Form } from "./Form.js";
 
 const PASSWORD = "Password123!";
 
@@ -120,6 +121,246 @@ describe("Forms", () => {
     }
 
     const question = draft.questions[0]!.id;
+
+    it("allows all fields to change on a published form before its first response", async () => {
+        const { id, publicId } = await publish({});
+        const admin = await signIn("admin@guc.edu.eg");
+        expect((await admin.get(`/api/forms/${id}`)).body.form.responseCount).toBe(0);
+        const replacement = {
+            ...draft,
+            title: "Updated live survey",
+            description: "A new description",
+            questions: [
+                {
+                    ...draft.questions[0],
+                    id: randomUUID(),
+                    label: "New question",
+                    options: ["A", "B"],
+                },
+            ],
+            audience: { kind: "roles", roles: ["Normal Student"] },
+            closesAt: null,
+            allowEdit: false,
+            allowMultiple: true,
+        };
+        const saved = await admin.put(`/api/forms/${id}`).send(replacement).expect(200);
+        expect(saved.body.form).toMatchObject({
+            ...replacement,
+            publicId,
+            status: "Published",
+            responseCount: 0,
+        });
+        const student = await signIn("student@student.guc.edu.eg");
+        const opened = await student.get(`/api/respond/${publicId}`).expect(200);
+        expect(opened.body.form.questions).toEqual(replacement.questions);
+        await student
+            .post(`/api/respond/${publicId}`)
+            .send({ answers: { [replacement.questions[0]!.id]: "A" } })
+            .expect(201);
+    });
+
+    it("keeps submitted answers intact while allowing title, description and deadline edits", async () => {
+        const { id, publicId } = await publish({});
+        const student = await signIn("student@student.guc.edu.eg");
+        await student
+            .post(`/api/respond/${publicId}`)
+            .send({ answers: { [question]: "Web" } })
+            .expect(201);
+        const admin = await signIn("admin@guc.edu.eg");
+        expect((await admin.get(`/api/forms/${id}`)).body.form.responseCount).toBe(1);
+        const metadata = {
+            ...draft,
+            audience: { kind: "everyone" },
+            title: "New title",
+            description: "New description",
+            closesAt: "2100-01-01T12:00:00.000Z",
+        };
+        const saved = await admin.put(`/api/forms/${id}`).send(metadata).expect(200);
+        expect(saved.body.form).toMatchObject({
+            title: metadata.title,
+            description: metadata.description,
+            closesAt: metadata.closesAt,
+            status: "Published",
+            publicId,
+            responseCount: 1,
+        });
+        await admin
+            .put(`/api/forms/${id}`)
+            .send({ ...metadata, closesAt: null })
+            .expect(200);
+        const results = await admin.get(`/api/forms/${id}/results`).expect(200);
+        expect(results.body.responses).toHaveLength(1);
+        expect(results.body.responses[0].answers).toEqual({ [question]: "Web" });
+        expect((await student.get(`/api/respond/${publicId}`)).body.form.closesAt).toBeNull();
+    });
+
+    it("rejects question, audience and response-rule changes after a response, including from a stale editor", async () => {
+        const { id, publicId } = await publish({});
+        const admin = await signIn("admin@guc.edu.eg");
+        const original = (await admin.get(`/api/forms/${id}`)).body.form;
+        const student = await signIn("student@student.guc.edu.eg");
+        await student
+            .post(`/api/respond/${publicId}`)
+            .send({ answers: { [question]: "Web" } })
+            .expect(201);
+        const first = draft.questions[0]!;
+        const changes = [
+            { questions: [] },
+            { questions: [{ ...first, id: randomUUID() }] },
+            { questions: [{ ...first, label: "Renamed question" }] },
+            { questions: [{ ...first, type: "short_text", options: [] }] },
+            { questions: [{ ...first, required: false }] },
+            { questions: [{ ...first, options: ["Web", "Desktop"] }] },
+            { questions: [{ ...first, options: ["Mobile", "Web"] }] },
+            { questions: [first, { ...first, id: randomUUID() }] },
+            { audience: { kind: "roles", roles: ["Advisor"] } },
+            { allowEdit: false },
+            { allowMultiple: true },
+        ];
+        for (const change of changes) {
+            const denied = await admin
+                .put(`/api/forms/${id}`)
+                .send({ ...original, ...change })
+                .expect(409);
+            expect(denied.body.code).toBe("FORM_STRUCTURE_LOCKED");
+        }
+        const unchanged = (await admin.get(`/api/forms/${id}`)).body.form;
+        expect(unchanged.questions).toEqual(original.questions);
+        expect(unchanged.audience).toEqual(original.audience);
+        expect(unchanged.allowEdit).toBe(true);
+        expect(unchanged.allowMultiple).toBe(false);
+    });
+
+    it("counts a submission with no optional answers as a response that locks the structure", async () => {
+        const optional = [{ ...draft.questions[0], required: false }];
+        const { id, publicId } = await publish({ questions: optional });
+        const student = await signIn("student@student.guc.edu.eg");
+        await student.post(`/api/respond/${publicId}`).send({ answers: {} }).expect(201);
+        const admin = await signIn("admin@guc.edu.eg");
+        await admin
+            .put(`/api/forms/${id}`)
+            .send({ ...draft, audience: { kind: "everyone" } })
+            .expect(409);
+    });
+
+    it("keeps published forms ready to answer and closed forms read-only", async () => {
+        const { id } = await publish({});
+        const admin = await signIn("admin@guc.edu.eg");
+        const input = { ...draft, audience: { kind: "everyone" } };
+        for (const change of [
+            { questions: [] },
+            { audience: null },
+            { audience: { kind: "ids", studentIds: ["missing-student"] } },
+        ]) {
+            await admin
+                .put(`/api/forms/${id}`)
+                .send({ ...input, ...change })
+                .expect(409);
+        }
+        expect((await admin.get(`/api/forms/${id}`)).body.form.questions).toEqual(draft.questions);
+        await admin.post(`/api/forms/${id}/close`).expect(200);
+        await admin
+            .put(`/api/forms/${id}`)
+            .send({ ...input, title: "No change" })
+            .expect(409);
+    });
+
+    it("preserves permissions for editing a published form", async () => {
+        const { id } = await publish({});
+        const coordinator = await signIn("coordinator@guc.edu.eg");
+        await coordinator.put(`/api/forms/${id}`).send(draft).expect(404);
+        const student = await signIn("student@student.guc.edu.eg");
+        await student.put(`/api/forms/${id}`).send(draft).expect(403);
+        await request(app).put(`/api/forms/${id}`).send(draft).expect(401);
+    });
+
+    it("accepts responses to forms created before structure versioning existed", async () => {
+        const { id, publicId } = await publish({});
+        await Form.collection.updateOne(
+            { _id: new mongoose.Types.ObjectId(id) },
+            { $unset: { structureVersion: "" } },
+        );
+        const student = await signIn("student@student.guc.edu.eg");
+        await student
+            .post(`/api/respond/${publicId}`)
+            .send({ answers: { [question]: "Web" } })
+            .expect(201);
+    });
+
+    it("serializes a first response and an incompatible schema edit", async () => {
+        const admin = await signIn("admin@guc.edu.eg");
+        const student = await signIn("student@student.guc.edu.eg");
+        for (let attempt = 0; attempt < 3; attempt++) {
+            const { id, publicId } = await publish({});
+            const changed = {
+                ...draft,
+                audience: { kind: "everyone" },
+                questions: [{ ...draft.questions[0], id: randomUUID() }],
+            };
+            const [edit, submit] = await Promise.all([
+                admin.put(`/api/forms/${id}`).send(changed),
+                student.post(`/api/respond/${publicId}`).send({ answers: { [question]: "Web" } }),
+            ]);
+            expect([200, 409]).toContain(edit.status);
+            expect([201, 400, 409]).toContain(submit.status);
+            expect(edit.status === 200 && submit.status === 201).toBe(false);
+            expect(edit.status === 200 || submit.status === 201).toBe(true);
+            const final = (await admin.get(`/api/forms/${id}`)).body.form;
+            if (submit.status === 201) expect(final.questions).toEqual(draft.questions);
+            else expect(final.questions).toEqual(changed.questions);
+        }
+    });
+
+    it("still accepts independent simultaneous submissions", async () => {
+        const { id, publicId } = await publish({});
+        const admin = await signIn("admin@guc.edu.eg");
+        const student = await signIn("student@student.guc.edu.eg");
+        const results = await Promise.all(
+            [admin, student].map((agent) =>
+                agent.post(`/api/respond/${publicId}`).send({ answers: { [question]: "Web" } }),
+            ),
+        );
+        expect(results.map((result) => result.status)).toEqual([201, 201]);
+        expect((await admin.get(`/api/forms/${id}`)).body.form.responseCount).toBe(2);
+    });
+
+    it("asks a respondent to reload if the form changed after they opened it", async () => {
+        const { id, publicId } = await publish({});
+        const student = await signIn("student@student.guc.edu.eg");
+        const opened = await student.get(`/api/respond/${publicId}`).expect(200);
+        const admin = await signIn("admin@guc.edu.eg");
+        await admin
+            .put(`/api/forms/${id}`)
+            .send({
+                ...draft,
+                audience: { kind: "everyone" },
+                questions: [{ ...draft.questions[0], label: "A different question" }],
+            })
+            .expect(200);
+        const payload = {
+            answers: { [question]: "Web" },
+            structureVersion: opened.body.form.structureVersion,
+        };
+        await student.post(`/api/respond/${publicId}`).send(payload).expect(409);
+        expect((await admin.get(`/api/forms/${id}`)).body.form.responseCount).toBe(0);
+        const latest = await student.get(`/api/respond/${publicId}`).expect(200);
+        await student
+            .post(`/api/respond/${publicId}`)
+            .send({ ...payload, structureVersion: latest.body.form.structureVersion })
+            .expect(201);
+        // Metadata edits do not invalidate an open response.
+        await admin
+            .put(`/api/forms/${id}`)
+            .send({
+                ...draft,
+                audience: { kind: "everyone" },
+                title: "Renamed survey",
+                questions: latest.body.form.questions,
+            })
+            .expect(200);
+        const afterRename = await student.get(`/api/respond/${publicId}`).expect(200);
+        expect(afterRename.body.form.structureVersion).toBe(latest.body.form.structureVersion);
+    });
 
     it("accepts one response per person and lets it be edited", async () => {
         const { publicId } = await publish({});

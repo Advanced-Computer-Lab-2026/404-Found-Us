@@ -38,6 +38,7 @@ import {
     type RespondForm,
 } from "../api/forms.ts";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
+import { FormsBrand } from "../components/forms/FormsBrand.tsx";
 import { ApiError } from "../api/client.ts";
 import { useAuth } from "../context/AuthContext.tsx";
 import { useLoad } from "../hooks/useLoad.ts";
@@ -55,26 +56,30 @@ export function FormFillPage() {
     });
 
     return (
-        <Box component="main" bg="var(--app-canvas)" mih="100vh" p={24}>
-            <Stack gap={16} w="100%" maw={720} mx="auto">
-                <Group justify="flex-end" gap={8}>
-                    <Text size="xs" c="dimmed">
-                        Signed in as {user?.fullName}
-                    </Text>
-                    <Button
-                        size="compact-xs"
-                        variant="subtle"
-                        onClick={() => void logout().then(() => navigate("/login"))}
-                    >
-                        Log out
-                    </Button>
-                </Group>
+        <Box component="main" className="form-response-page">
+            <div className="form-response-container">
+                <header className="form-response-header">
+                    <FormsBrand />
+                    <Group gap={12} className="form-account">
+                        <Text size="xs" c="dimmed">
+                            {user?.fullName}
+                        </Text>
+                        <Button
+                            size="compact-xs"
+                            variant="subtle"
+                            onClick={() => void logout().then(() => navigate("/login"))}
+                        >
+                            Log out
+                        </Button>
+                    </Group>
+                </header>
                 {error && <ErrorState message={error} onRetry={reload} />}
                 {loading && <LoadingState />}
                 {!loading && data && (
                     <Answering key={publicId} publicId={publicId} data={data} onSent={reload} />
                 )}
-            </Stack>
+                <footer className="form-response-copyright">© German University in Cairo</footer>
+            </div>
         </Box>
     );
 }
@@ -142,7 +147,12 @@ function Answering({
         }
         setSending(true);
         try {
-            await submitResponse(publicId, answers, mode === "edit" ? response?.id : undefined);
+            await submitResponse(
+                publicId,
+                answers,
+                mode === "edit" ? response?.id : undefined,
+                form.structureVersion,
+            );
             onSent();
         } catch (err) {
             if (err instanceof ApiError && err.issues) {
@@ -162,14 +172,14 @@ function Answering({
     ].filter(([, value]) => value !== undefined);
 
     return (
-        <Stack gap={16}>
-            <Paper p={24}>
-                <Stack gap={8}>
-                    <Title order={1} fz="xxl">
+        <Paper className="form-response-document">
+            <header className="form-response-intro">
+                <Stack gap={6}>
+                    <Title order={1} className="form-response-title">
                         {form.title}
                     </Title>
                     {form.description && (
-                        <Text size="sm" style={{ whiteSpace: "pre-wrap" }}>
+                        <Text size="sm" c="dimmed" className="form-response-description">
                             {form.description}
                         </Text>
                     )}
@@ -179,11 +189,19 @@ function Answering({
                         </Text>
                     )}
                 </Stack>
-            </Paper>
+                <dl className="form-respondent-details">
+                    {details.map(([label, value]) => (
+                        <div key={label}>
+                            <dt>{label}</dt>
+                            <dd>{value}</dd>
+                        </div>
+                    ))}
+                </dl>
+            </header>
 
             {preview && (
-                <Alert color="blue">
-                    Preview: you are not in this form's audience, so you can't answer it.
+                <Alert color="brand" className="form-preview-notice">
+                    Preview only. You aren't in this form's audience, so responses are disabled.
                 </Alert>
             )}
 
@@ -212,7 +230,7 @@ function Answering({
                 ))}
 
             {team.members.length > 0 && (
-                <Paper p={20}>
+                <section className="form-response-section">
                     <Stack gap={8}>
                         <Text fw={600}>Your team</Text>
                         {team.members.map((member) => (
@@ -224,11 +242,11 @@ function Answering({
                             </Group>
                         ))}
                     </Stack>
-                </Paper>
+                </section>
             )}
 
             {team.joined ? (
-                <Paper p={24}>
+                <section className="form-response-section">
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>You are in {team.joined.leaderName}'s team.</Text>
                         <Text size="sm" c="dimmed">
@@ -244,9 +262,9 @@ function Answering({
                             </Button>
                         )}
                     </Stack>
-                </Paper>
+                </section>
             ) : mode === "done" ? (
-                <Paper p={24}>
+                <section className="form-response-section" aria-live="polite">
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>Your response has been recorded.</Text>
                         {form.closed ? (
@@ -279,42 +297,38 @@ function Answering({
                             </Group>
                         )}
                     </Stack>
-                </Paper>
+                </section>
             ) : form.closed ? (
                 <Alert color="gray">This form is closed and no longer takes responses.</Alert>
             ) : (
                 <>
-                    <Paper p={20}>
-                        <Group gap={24}>
-                            {details.map(([label, value]) => (
-                                <div key={label}>
-                                    <Text size="xs" c="dimmed">
-                                        {label}
-                                    </Text>
-                                    <Text size="sm" fw={500}>
-                                        {value}
-                                    </Text>
-                                </div>
-                            ))}
-                        </Group>
-                    </Paper>
-                    {form.questions.map((question) => (
-                        <Paper key={question.id} p={20}>
-                            <QuestionField
-                                question={question}
-                                value={answers[question.id]}
-                                error={errors[question.id] || undefined}
-                                onChange={(value) => answer(question.id, value)}
-                                publicId={publicId}
-                                fileNames={fileNames}
-                                uploading={uploading === question.id}
-                                onUpload={(file) => void upload(question.id, file)}
-                            />
-                        </Paper>
-                    ))}
-                    <Group justify="flex-end">
+                    <fieldset
+                        className="form-response-fields"
+                        aria-label="Your answers"
+                        disabled={preview || sending}
+                    >
+                        {form.questions.map((question) => (
+                            <div key={question.id} className="form-response-question">
+                                <QuestionField
+                                    question={question}
+                                    value={answers[question.id]}
+                                    error={errors[question.id] || undefined}
+                                    onChange={(value) => answer(question.id, value)}
+                                    publicId={publicId}
+                                    fileNames={fileNames}
+                                    uploading={uploading === question.id}
+                                    onUpload={(file) => void upload(question.id, file)}
+                                />
+                            </div>
+                        ))}
+                    </fieldset>
+                    <Group justify="flex-end" className="form-response-actions">
                         {mode === "edit" && (
-                            <Button variant="default" onClick={() => setMode("done")}>
+                            <Button
+                                variant="default"
+                                disabled={sending}
+                                onClick={() => setMode("done")}
+                            >
                                 Cancel
                             </Button>
                         )}
@@ -328,7 +342,7 @@ function Answering({
                     </Group>
                 </>
             )}
-        </Stack>
+        </Paper>
     );
 }
 

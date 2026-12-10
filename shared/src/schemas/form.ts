@@ -187,6 +187,8 @@ export type PublishOptions = z.infer<typeof publishOptionsSchema>;
 export type AnswerValue = string | number | string[];
 
 export const formSubmissionSchema = z.object({
+    // Optional for older clients; new clients reject answers to an obsolete form.
+    structureVersion: z.number().int().nonnegative().optional(),
     answers: z.record(
         z.string(),
         z.union([z.string().max(5000), z.number(), z.array(z.string().max(150)).max(30)]),

@@ -136,6 +136,17 @@ async function checkAnswers(req: Request, res: Response, { form }: OpenForm) {
  */
 async function saveResponse(req: Request, res: Response, opened: OpenForm, responseId?: string) {
     const { form } = opened;
+    if (
+        req.body.structureVersion !== undefined &&
+        req.body.structureVersion !== form.structureVersion
+    ) {
+        reject(
+            res,
+            409,
+            "This form changed while you were answering. Reload it before submitting.",
+        );
+        return;
+    }
     const user = req.user!;
     const hasTeam = form.questions.some((question) => question.type === "team");
     if (hasTeam && (await teamState(form, user._id)).joined) {
@@ -148,6 +159,28 @@ async function saveResponse(req: Request, res: Response, opened: OpenForm, respo
     const session = await mongoose.startSession();
     try {
         const saved = await session.withTransaction(async () => {
+            // Validate against the same structure that is committed with the
+            // response. This also serializes first submissions with form edits.
+            const unchanged = await Form.updateOne(
+                {
+                    _id: form._id,
+                    status: "Published",
+                    $and: [
+                        {
+                            $or: [
+                                { structureVersion: form.structureVersion },
+                                ...(form.structureVersion === 0
+                                    ? [{ structureVersion: { $exists: false } }]
+                                    : []),
+                            ],
+                        },
+                        { $or: [{ closesAt: null }, { closesAt: { $gt: new Date() } }] },
+                    ],
+                },
+                { $inc: { __v: 1 } },
+                { session, timestamps: false },
+            );
+            if (unchanged.matchedCount === 0) return { changed: true } as const;
             let id: mongoose.Types.ObjectId;
             if (responseId) {
                 const updated = await FormResponse.findOneAndUpdate(
@@ -179,6 +212,14 @@ async function saveResponse(req: Request, res: Response, opened: OpenForm, respo
         });
         if (!saved) {
             reject(res, 404, "Response not found");
+            return;
+        }
+        if ("changed" in saved) {
+            reject(
+                res,
+                409,
+                "This form changed or closed while you were answering. Reload it before submitting.",
+            );
             return;
         }
         // Notifications go out only after the transaction has committed.
@@ -214,6 +255,7 @@ respondRouter.get("/:publicId", validate({ params }), async (req, res) => {
             closed: isClosed(form),
             allowEdit: form.allowEdit,
             allowMultiple: form.allowMultiple,
+            structureVersion: form.structureVersion,
         },
         respondent: identity(req.user!),
         response: latest ? { id: String(latest._id), answers: latest.answers } : null,

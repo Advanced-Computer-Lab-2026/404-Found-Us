@@ -62,7 +62,7 @@ export function FormResultsPage() {
                                     variant="default"
                                     onClick={() => navigate(`/forms/${id}/edit`)}
                                 >
-                                    View form
+                                    {data.form.status === "Closed" ? "View form" : "Edit form"}
                                 </Button>
                                 <Button
                                     component="a"

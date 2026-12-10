@@ -6,6 +6,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { onFormsHost } from "./utils/formLinks.ts";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { FormsLayout } from "./components/forms/FormsLayout.tsx";
 
 // Each page is its own download. Inside the layout PageBoundary shows its
 // loading state; the Suspense here covers the pages outside it.
@@ -258,14 +259,16 @@ function FormsSiteRoutes() {
         <Routes>
             <Route path="/login" element={<LoginPage />} />
             <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-            <Route
-                path="/:publicId"
-                element={
-                    <ProtectedRoute>
-                        <FormFillPage />
-                    </ProtectedRoute>
-                }
-            />
+            <Route element={<FormsLayout />}>
+                <Route
+                    path="/:publicId"
+                    element={
+                        <ProtectedRoute>
+                            <FormFillPage />
+                        </ProtectedRoute>
+                    }
+                />
+            </Route>
             <Route
                 path="*"
                 element={
@@ -311,14 +314,16 @@ function mainSite() {
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
-                    <Route
-                        path="/f/:publicId"
-                        element={
-                            <ProtectedRoute>
-                                <FormFillPage />
-                            </ProtectedRoute>
-                        }
-                    />
+                    <Route element={<FormsLayout />}>
+                        <Route
+                            path="/f/:publicId"
+                            element={
+                                <ProtectedRoute>
+                                    <FormFillPage />
+                                </ProtectedRoute>
+                            }
+                        />
+                    </Route>
 
                     <Route
                         element={
@@ -468,10 +473,12 @@ function mainSite() {
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}
                         />
-                        <Route path="/forms" element={<FormsPage />} />
-                        <Route path="/forms/new" element={<FormEditorPage />} />
-                        <Route path="/forms/:id/edit" element={<FormEditorPage />} />
-                        <Route path="/forms/:id/results" element={<FormResultsPage />} />
+                        <Route element={<FormsLayout />}>
+                            <Route path="/forms" element={<FormsPage />} />
+                            <Route path="/forms/new" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/edit" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/results" element={<FormResultsPage />} />
+                        </Route>
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>

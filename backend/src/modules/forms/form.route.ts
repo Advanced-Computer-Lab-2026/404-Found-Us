@@ -1,4 +1,6 @@
 import { Router, type Request, type Response } from "express";
+import { isDeepStrictEqual } from "node:util";
+import mongoose from "mongoose";
 import { z } from "zod";
 import {
     FORM_CREATOR_ROLES,
@@ -13,6 +15,7 @@ import { requireRole } from "../../middleware/requireRole.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { User } from "../users/User.js";
 import { Form, toQuestion, type IForm } from "./Form.js";
+import { FormResponse } from "./FormResponse.js";
 import { announceForm } from "./announce.js";
 import { audienceUsers, summarizeAudience } from "./audience.js";
 import { formResults, resultsCsv } from "./results.js";
@@ -69,23 +72,70 @@ formRouter.get("/:id", validate({ params: idParams }), async (req, res) => {
         res.status(404).json({ error: "Form not found" });
         return;
     }
-    const owner = await User.findById(form.ownerId);
-    res.json({ form: { ...serialize(form), ownerRole: owner?.role } });
+    const [owner, responseCount] = await Promise.all([
+        User.findById(form.ownerId),
+        FormResponse.countDocuments({ formId: form._id }),
+    ]);
+    res.json({ form: { ...serialize(form), ownerRole: owner?.role, responseCount } });
 });
 
 formRouter.put("/:id", validate({ params: idParams, body: formInputSchema }), async (req, res) => {
-    const form = await findVisible(req);
-    if (!form) {
-        res.status(404).json({ error: "Form not found" });
-        return;
+    const input = req.body as FormInput;
+    const session = await mongoose.startSession();
+    try {
+        const result = await session.withTransaction(async () => {
+            const form = await findVisible(req).session(session);
+            if (!form) return { status: 404, error: "Form not found" };
+            if (form.status === "Closed") {
+                return { status: 409, error: "Closed forms cannot be edited" };
+            }
+            const responseCount = await FormResponse.countDocuments({ formId: form._id }).session(
+                session,
+            );
+            const structureChanged = !isDeepStrictEqual(
+                {
+                    questions: form.questions.map(toQuestion),
+                    audience: audienceSchema.safeParse(form.audience).data ?? null,
+                    allowEdit: form.allowEdit,
+                    allowMultiple: form.allowMultiple,
+                },
+                {
+                    questions: input.questions.map(toQuestion),
+                    audience: input.audience,
+                    allowEdit: input.allowEdit,
+                    allowMultiple: input.allowMultiple,
+                },
+            );
+            if (responseCount > 0 && structureChanged) {
+                return {
+                    status: 409,
+                    code: "FORM_STRUCTURE_LOCKED",
+                    error: "Responses have arrived. Only the title, description and closing date can now be edited.",
+                };
+            }
+            form.set(toFields(input));
+            if (form.status === "Published" && structureChanged) {
+                if (form.questions.length === 0) {
+                    return { status: 409, error: "A published form needs at least one question" };
+                }
+                const { problem } = await summarizeAudience(form);
+                if (problem) return { status: 409, error: problem };
+            }
+            if (structureChanged) form.structureVersion += 1;
+            // Submissions write this document too, so a first response and an
+            // edit cannot both commit based on an obsolete response count.
+            form.increment();
+            await form.save({ session });
+            return { form: serialize(form), responseCount };
+        });
+        if (result.status !== undefined) {
+            res.status(result.status).json({ error: result.error, code: result.code });
+        } else {
+            res.json({ form: { ...result.form, responseCount: result.responseCount } });
+        }
+    } finally {
+        await session.endSession();
     }
-    if (form.status !== "Draft") {
-        res.status(409).json({ error: "Only drafts can be edited" });
-        return;
-    }
-    form.set(toFields(req.body));
-    await form.save();
-    res.json({ form: serialize(form) });
 });
 
 formRouter.delete("/:id", validate({ params: idParams }), async (req, res) => {

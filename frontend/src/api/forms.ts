@@ -10,6 +10,8 @@ export interface Form extends FormInput {
     updatedAt: string;
     /** Sent when one form is opened. */
     ownerRole?: string;
+    /** Included in the editor and after saving. */
+    responseCount?: number;
 }
 
 export function listForms(): Promise<{ forms: Form[] }> {
@@ -57,6 +59,7 @@ export interface RespondForm {
         closed: boolean;
         allowEdit: boolean;
         allowMultiple: boolean;
+        structureVersion: number;
     };
     respondent: {
         fullName: string;
@@ -89,11 +92,12 @@ export function submitResponse(
     publicId: string,
     answers: Record<string, AnswerValue>,
     responseId?: string,
+    structureVersion?: number,
 ): Promise<{ response: { id: string } }> {
     const base = `/respond/${encodeURIComponent(publicId)}`;
     return apiRequest(responseId ? `${base}/responses/${encodeURIComponent(responseId)}` : base, {
         method: responseId ? "PUT" : "POST",
-        body: { answers },
+        body: { answers, structureVersion },
     });
 }
 

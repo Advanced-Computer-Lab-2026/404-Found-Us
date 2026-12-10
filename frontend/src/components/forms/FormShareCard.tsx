@@ -57,7 +57,11 @@ export function FormShareCard({ form, onClose }: { form: Form; onClose: () => vo
                     </CopyButton>
                 </Group>
                 <Text size="xs" c="dimmed">
-                    Published forms can no longer be edited.
+                    {form.status === "Closed"
+                        ? "This form is closed and cannot be edited."
+                        : (form.responseCount ?? 0) > 0
+                          ? `${form.responseCount} ${form.responseCount === 1 ? "response received" : "responses received"}. Questions, audience and response rules are locked. You can still edit the title, description and closing date.`
+                          : "No responses yet. You can edit all fields. Saved changes go live immediately."}
                 </Text>
             </Stack>
         </Paper>

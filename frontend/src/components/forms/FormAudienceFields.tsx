@@ -54,7 +54,7 @@ export function FormAudienceFields({
                     onChange(emptyAudience(kind as AudienceKind));
                     setIdText("");
                 }}
-                error={errors["audience.roles"] ?? errors["audience.studentIds"]}
+                error={errors.audience ?? errors["audience.roles"] ?? errors["audience.studentIds"]}
             >
                 <Stack gap={8} mt={8}>
                     {audienceKindsFor(ownerRole).map((kind) => (
