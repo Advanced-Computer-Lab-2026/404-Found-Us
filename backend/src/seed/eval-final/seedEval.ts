@@ -9,6 +9,7 @@ import { seedEvalCurriculum } from "./curriculum.eval.js";
 import { applyProbationStandings } from "./probationStandings.eval.js";
 import { seedEvalOfferings } from "./offerings.eval.js";
 import { seedEvalScenarios } from "./scenarios.eval.js";
+import { seedEvalRewards } from "./rewards.eval.js";
 
 /**
  * Builds the evaluation database: wipes the LOCAL database and fills it with the
@@ -54,6 +55,18 @@ async function main(): Promise<void> {
         // Templates, swaps, advising cases, removals, slot changes, extra hours,
         // graduation plans and exit exams, all through the real API.
         await seedEvalScenarios();
+        // Sprint 3 extra feature: sponsors, tasks, vouchers and some student history.
+        // By email, so reordering the advising students cannot pick the wrong ones.
+        const advising = (name: string) => {
+            const user = advisingStudents.find((s) => s.email === `${name}@student.guc.edu.eg`);
+            if (!user) throw new Error(`Rewards seed: ${name} was not created`);
+            return user;
+        };
+        await seedEvalRewards({
+            advising1: advising("advising1"),
+            advising2: advising("advising2"),
+            normal1,
+        });
         // Last: "Season Year" names (Winter 2026, Spring 2027, ...).
         await renameTermsSeasonYear();
 

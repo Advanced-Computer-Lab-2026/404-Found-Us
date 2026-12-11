@@ -254,6 +254,31 @@ const ScheduleHistoryPage = lazy(() =>
         default: module.ScheduleHistoryPage,
     })),
 );
+const RewardsPage = lazy(() =>
+    import("./pages/RewardsPage.tsx").then((module) => ({
+        default: module.RewardsPage,
+    })),
+);
+const RewardsAdminPage = lazy(() =>
+    import("./pages/RewardsAdminPage.tsx").then((module) => ({
+        default: module.RewardsAdminPage,
+    })),
+);
+const RewardsTaskPage = lazy(() =>
+    import("./pages/RewardsTaskPage.tsx").then((module) => ({
+        default: module.RewardsTaskPage,
+    })),
+);
+const RewardsNewTaskPage = lazy(() =>
+    import("./pages/RewardsNewPages.tsx").then((module) => ({
+        default: module.RewardsNewTaskPage,
+    })),
+);
+const RewardsNewVoucherPage = lazy(() =>
+    import("./pages/RewardsNewPages.tsx").then((module) => ({
+        default: module.RewardsNewVoucherPage,
+    })),
+);
 const StudentScheduleHistoryPage = lazy(() =>
     import("./pages/ScheduleHistoryPage.tsx").then((module) => ({
         default: module.StudentScheduleHistoryPage,
@@ -500,6 +525,21 @@ function mainSite() {
                             element={<AdvisingCourseSelectionPage />}
                         />
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                        {/* Extra feature: Sponsor Rewards, administrator side */}
+                        <Route path="/rewards-admin" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/tasks" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/vouchers" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/sponsors" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/tasks/new" element={<RewardsNewTaskPage />} />
+                        <Route
+                            path="/rewards-admin/vouchers/new"
+                            element={<RewardsNewVoucherPage />}
+                        />
+                        {/* Extra feature: Sponsor Rewards, student side (both student roles) */}
+                        <Route path="/rewards" element={<RewardsPage />} />
+                        <Route path="/rewards/vouchers" element={<RewardsPage />} />
+                        <Route path="/rewards/history" element={<RewardsPage />} />
+                        <Route path="/rewards/tasks/:id" element={<RewardsTaskPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}

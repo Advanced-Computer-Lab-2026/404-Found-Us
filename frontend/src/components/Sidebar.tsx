@@ -30,6 +30,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconGift,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
 
@@ -59,6 +60,8 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
+    // Extra feature: Sponsor Rewards
+    { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
 
 const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
@@ -71,6 +74,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
+    // Extra feature: Sponsor Rewards
+    { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
 
 const ELECTIVES_ITEM: NavItem = { label: "Electives", to: "/electives", icon: IconBooks };
@@ -105,6 +110,8 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
         ],
     },
+    // Extra feature: Sponsor Rewards (submissions, tasks, vouchers, sponsors)
+    { label: "Sponsor rewards", to: "/rewards-admin", icon: IconGift },
     FORMS_MENU_ITEM,
 ];
 
