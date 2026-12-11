@@ -315,9 +315,10 @@ export function TaskForm({
     onSaved: (task: RewardTask) => void;
 }) {
     const editing = task !== null;
+    const navigate = useNavigate();
     // The parent gives this a new key each time it opens, so the fields start
     // from `task` without an effect copying props into state.
-    const [type, setType] = useState<EarnTaskType>(task?.type ?? "survey");
+    const [type] = useState<EarnTaskType>(task?.type ?? "ai_log");
     const [title, setTitle] = useState(task?.title ?? "");
     const [description, setDescription] = useState(task?.description ?? "");
     const [points, setPoints] = useState<number | string>(task?.points ?? 10);
@@ -521,7 +522,10 @@ export function TaskForm({
                             <SegmentedControl
                                 fullWidth
                                 value={type}
-                                onChange={(value) => setType(value as EarnTaskType)}
+                                onChange={(value) => {
+                                    if (value === "survey")
+                                        navigate("/forms/new", { state: { rewardSurvey: true } });
+                                }}
                                 data={[
                                     { value: "survey", label: "Survey" },
                                     { value: "ai_log", label: "AI log" },
@@ -719,12 +723,16 @@ export function TasksTab() {
                         minWidth={820}
                         // Only an active task can be edited; turn it on with its switch first.
                         onRowClick={(task) =>
-                            task.isActive
-                                ? openForm(task)
-                                : showInfo("This task is off", "Turn it on to edit it.")
+                            task.form
+                                ? navigate(`/forms/${task.form.id}/edit`)
+                                : task.isActive
+                                  ? openForm(task)
+                                  : showInfo("This task is off", "Turn it on to edit it.")
                         }
                         rowLabel={(task) =>
-                            task.isActive ? `Edit ${task.title}` : `${task.title} is off`
+                            task.form || task.isActive
+                                ? `Edit ${task.title}`
+                                : `${task.title} is off`
                         }
                         empty={
                             filtered
@@ -799,18 +807,30 @@ export function TasksTab() {
                                 key: "active",
                                 header: "Active",
                                 width: "12%",
-                                render: (task) => (
-                                    // A Switch is a block, so a Group centres it like the other cells.
-                                    <Group justify="center">
-                                        <Switch
-                                            aria-label={`${task.isActive ? "Deactivate" : "Activate"} ${task.title}`}
-                                            checked={task.isActive}
-                                            disabled={toggling === task.id}
-                                            onClick={(event) => event.stopPropagation()}
-                                            onChange={() => void toggleActive(task)}
-                                        />
-                                    </Group>
-                                ),
+                                render: (task) =>
+                                    task.form ? (
+                                        <Button
+                                            size="compact-xs"
+                                            variant="subtle"
+                                            onClick={(event) => {
+                                                event.stopPropagation();
+                                                navigate(`/forms/${task.form!.id}/edit`);
+                                            }}
+                                        >
+                                            Manage form
+                                        </Button>
+                                    ) : (
+                                        // A Switch is a block, so a Group centres it like the other cells.
+                                        <Group justify="center">
+                                            <Switch
+                                                aria-label={`${task.isActive ? "Deactivate" : "Activate"} ${task.title}`}
+                                                checked={task.isActive}
+                                                disabled={!!task.form || toggling === task.id}
+                                                onClick={(event) => event.stopPropagation()}
+                                                onChange={() => void toggleActive(task)}
+                                            />
+                                        </Group>
+                                    ),
                             },
                         ]}
                     />

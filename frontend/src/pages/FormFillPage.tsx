@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
 import {
     Alert,
     Anchor,
@@ -45,6 +45,7 @@ import { useLoad } from "../hooks/useLoad.ts";
 import { errorMessage } from "../utils/errors.ts";
 import { formatDateTime } from "../utils/format.ts";
 import { showError } from "../utils/feedback.ts";
+import { onFormsHost } from "../utils/formLinks.ts";
 
 /** The page behind a shared link. It stands alone, without the portal's navigation. */
 export function FormFillPage() {
@@ -188,6 +189,19 @@ function Answering({
                             Closes {formatDateTime(form.closesAt)}
                         </Text>
                     )}
+                    {(form.rewardPoints ?? 0) > 0 && (
+                        <Text size="sm" fw={600} c="brand.8">
+                            {data.rewards?.awardedPoints
+                                ? `You earned ${data.rewards.awardedPoints} reward points from this form.`
+                                : `Students earn ${form.rewardPoints} reward points for their first valid submission.`}
+                        </Text>
+                    )}
+                    {(form.rewardPoints ?? 0) > 0 &&
+                        form.questions.some((question) => question.type === "team") && (
+                            <Text size="xs" c="dimmed">
+                                Only the student submitting the team response earns points.
+                            </Text>
+                        )}
                 </Stack>
                 <dl className="form-respondent-details">
                     {details.map(([label, value]) => (
@@ -267,6 +281,19 @@ function Answering({
                 <section className="form-response-section" aria-live="polite">
                     <Stack gap={12} align="flex-start">
                         <Text fw={600}>Your response has been recorded.</Text>
+                        {(data.rewards?.awardedPoints ?? 0) > 0 && (
+                            <>
+                                <Text size="sm">
+                                    Your points are available to spend on sponsor vouchers in
+                                    Rewards.
+                                </Text>
+                                {!onFormsHost && (
+                                    <Button component={Link} to="/rewards/vouchers" variant="light">
+                                        Browse vouchers
+                                    </Button>
+                                )}
+                            </>
+                        )}
                         {form.closed ? (
                             <Text size="sm" c="dimmed">
                                 This form is now closed.

@@ -17,6 +17,7 @@ export interface IForm {
     closesAt?: Date;
     allowEdit: boolean;
     allowMultiple: boolean;
+    rewardPoints: number;
     /** Changes only when questions, audience or response rules change. */
     structureVersion: number;
     createdAt: Date;
@@ -51,6 +52,11 @@ const formSchema = new mongoose.Schema<IForm>(
         closesAt: { type: Date },
         allowEdit: { type: Boolean, default: false },
         allowMultiple: { type: Boolean, default: false },
+        rewardPoints: {
+            type: Number,
+            default: 0,
+            validate: (value: number) => Number.isSafeInteger(value) && value >= 0,
+        },
         structureVersion: { type: Number, default: 0 },
     },
     { timestamps: true },

@@ -7,6 +7,7 @@ import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui
 import { useAuth } from "../context/AuthContext.tsx";
 import { canSubmit, getRewardTasks, type StudentRewardTask } from "../api/rewards.ts";
 import { errorMessage } from "../utils/errors.ts";
+import { formLink } from "../utils/formLinks.ts";
 
 const STUDENT_ROLES = ["Advising Student", "Normal Student"];
 
@@ -38,6 +39,10 @@ export function RewardsTaskPage() {
         };
     }, [allowed, id, reload]);
 
+    useEffect(() => {
+        if (task?.form && canSubmit(task)) window.location.replace(formLink(task.form.publicId));
+    }, [task]);
+
     if (!allowed) return <NoAccess text="Sponsor rewards are for students." />;
 
     const backToTasks = () => navigate("/rewards");
@@ -60,6 +65,8 @@ export function RewardsTaskPage() {
     } else if (!canSubmit(task)) {
         // Already sent: the task list shows where it stands.
         return <Navigate to="/rewards" replace />;
+    } else if (task.form) {
+        body = <LoadingState label="Opening survey" />;
     } else {
         body = (
             <Paper p={20}>

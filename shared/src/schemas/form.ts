@@ -165,6 +165,7 @@ export const formInputSchema = z
         closesAt: z.iso.datetime().nullable(),
         allowEdit: z.boolean(),
         allowMultiple: z.boolean(),
+        rewardPoints: z.number().int().nonnegative().optional(),
     })
     .superRefine((form, ctx) => {
         const teams = form.questions.filter((question) => question.type === "team").length;

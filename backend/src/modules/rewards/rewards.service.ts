@@ -161,6 +161,9 @@ export async function submitTask(
     input: { answers?: SubmittedAnswer[]; logText?: string; logUrl?: string },
 ) {
     const task = await findOpenTask(taskId);
+    if (task.formId) {
+        throw new RewardsError(409, "Complete this survey using its form.");
+    }
 
     try {
         if (task.type === "ai_log") {

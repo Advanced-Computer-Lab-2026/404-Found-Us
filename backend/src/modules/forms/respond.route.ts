@@ -11,7 +11,9 @@ import {
 } from "@404-found-us/shared";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { pathParam, validate } from "../../middleware/validate.js";
-import type { UserDocument } from "../users/User.js";
+import { STUDENT_ROLES, type UserDocument } from "../users/User.js";
+import { EarnTask, TaskSubmission } from "../rewards/rewards.models.js";
+import { awardFormReward } from "./formRewards.js";
 import { Form, isClosed, toQuestion } from "./Form.js";
 import { FormResponse } from "./FormResponse.js";
 import { TeamMembership } from "./TeamMembership.js";
@@ -208,7 +210,8 @@ async function saveResponse(req: Request, res: Response, opened: OpenForm, respo
             const team = hasTeam
                 ? await syncTeam(session, form, id, user, checked.teammates)
                 : { invited: [], removed: [] };
-            return { id, ...team };
+            const pointsAwarded = responseId ? 0 : await awardFormReward(form, user, session);
+            return { id, pointsAwarded, ...team };
         });
         if (!saved) {
             reject(res, 404, "Response not found");
@@ -228,7 +231,10 @@ async function saveResponse(req: Request, res: Response, opened: OpenForm, respo
             await notifyInvited(form, saved.invited);
             await notifyRemoved(form, saved.removed);
         }
-        res.status(responseId ? 200 : 201).json({ response: { id: String(saved.id) } });
+        res.status(responseId ? 200 : 201).json({
+            response: { id: String(saved.id) },
+            pointsAwarded: saved.pointsAwarded,
+        });
     } catch (error) {
         if ((error as { code?: number }).code !== 11000) throw error;
         reject(res, 409, "You have already answered this form or joined a team");
@@ -246,6 +252,10 @@ respondRouter.get("/:publicId", validate({ params }), async (req, res) => {
         createdAt: -1,
     });
     const files = await findFiles({ "metadata.formId": form._id, "metadata.userId": userId });
+    const task = form.rewardPoints ? await EarnTask.findOne({ formId: form._id }) : null;
+    const rewarded = task
+        ? await TaskSubmission.findOne({ task: task._id, student: userId })
+        : null;
     res.json({
         form: {
             title: form.title,
@@ -256,12 +266,17 @@ respondRouter.get("/:publicId", validate({ params }), async (req, res) => {
             allowEdit: form.allowEdit,
             allowMultiple: form.allowMultiple,
             structureVersion: form.structureVersion,
+            rewardPoints: form.rewardPoints ?? 0,
         },
         respondent: identity(req.user!),
         response: latest ? { id: String(latest._id), answers: latest.answers } : null,
         files: Object.fromEntries(files.map((file) => [String(file._id), file.filename])),
         team: await teamState(form, userId),
         preview,
+        rewards: {
+            eligible: !preview && STUDENT_ROLES.some((role) => role === req.user!.role),
+            awardedPoints: rewarded?.pointsAwarded ?? 0,
+        },
     });
 });
 

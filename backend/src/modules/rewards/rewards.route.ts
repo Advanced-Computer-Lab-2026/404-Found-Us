@@ -5,6 +5,8 @@ import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
 import { pathParam, validate } from "../../middleware/validate.js";
 import { STUDENT_ROLES, User } from "../users/User.js";
+import { Form, isClosed } from "../forms/Form.js";
+import { isInAudience } from "../forms/audience.js";
 import {
     EARN_TASK_TYPES,
     EarnTask,
@@ -200,6 +202,7 @@ function presentTask(task: EarnTaskDocument) {
         startsAt: task.startsAt ?? null,
         endsAt: task.endsAt ?? null,
         isActive: task.isActive,
+        form: task.formId ? { id: task.formId, publicId: task.formPublicId } : null,
     };
 }
 
@@ -261,16 +264,29 @@ rewardsRouter.get(
             $or: [openTaskFilter(now), { _id: { $in: submissions.map((entry) => entry.task) } }],
         }).sort({ endsAt: 1, _id: -1 });
         const mine = new Map(submissions.map((entry) => [String(entry.task), entry]));
+        const available = [];
+        for (const task of tasks) {
+            const submission = mine.get(String(task._id));
+            let open = isTaskOpen(task, now);
+            if (task.formId) {
+                const form = await Form.findById(task.formId);
+                open =
+                    open &&
+                    !!form &&
+                    form.status === "Published" &&
+                    !isClosed(form, now) &&
+                    (await isInAudience(form, req.user!));
+            }
+            if (!open && !submission) continue;
+            available.push({
+                ...presentTask(task),
+                isOpen: open,
+                mySubmission: submission ? presentSubmission(submission) : null,
+            });
+        }
 
         res.json({
-            tasks: tasks.map((task) => {
-                const submission = mine.get(String(task._id));
-                return {
-                    ...presentTask(task),
-                    isOpen: isTaskOpen(task, now),
-                    mySubmission: submission ? presentSubmission(submission) : null,
-                };
-            }),
+            tasks: available,
         });
     }),
 );
@@ -463,6 +479,7 @@ rewardsRouter.patch(
     route(async (req, res) => {
         const task = await EarnTask.findById(pathParam(req.params, "id"));
         if (!task) throw new RewardsError(404, "Task not found");
+        if (task.formId) throw new RewardsError(409, "Manage this survey in Forms.");
         // save() reruns the model hooks (e.g. endsAt after startsAt); null clears a date.
         task.set(req.body);
         await task.save();
@@ -555,10 +572,14 @@ rewardsRouter.get(
                 "student",
                 "fullName student.studentId",
             )
-            .populate<{ task: { title: string; type: string; points: number } | null }>(
-                "task",
-                "title type points",
-            );
+            .populate<{
+                task: {
+                    title: string;
+                    type: string;
+                    points: number;
+                    formId?: mongoose.Types.ObjectId;
+                } | null;
+            }>("task", "title type points formId");
 
         res.json({
             submissions: submissions.map((entry) => ({

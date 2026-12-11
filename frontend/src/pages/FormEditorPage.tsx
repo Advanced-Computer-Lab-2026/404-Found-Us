@@ -130,8 +130,14 @@ function Editor({
     onChanged: () => void;
 }) {
     const navigate = useNavigate();
+    const { user } = useAuth();
+    const maySetRewards = user?.role === "Administrator";
     // A new form may start from a template, passed along by the "New form" dialog.
     const location = useLocation();
+    const rewardSurvey =
+        !form &&
+        maySetRewards &&
+        (location.state as { rewardSurvey?: boolean } | null)?.rewardSurvey;
     const template = form
         ? undefined
         : (location.state as { template?: Omit<FormTemplate, "id"> } | null)?.template;
@@ -151,6 +157,10 @@ function Editor({
     const [closesAt, setClosesAt] = useState(toLocalInput(form?.closesAt ?? null));
     const [allowEdit, setAllowEdit] = useState(start?.allowEdit ?? false);
     const [allowMultiple, setAllowMultiple] = useState(start?.allowMultiple ?? false);
+    const [rewardsEnabled, setRewardsEnabled] = useState(
+        Boolean(form?.rewardPoints || rewardSurvey),
+    );
+    const [rewardPoints, setRewardPoints] = useState<number | string>(form?.rewardPoints || "");
     // Keyed by the schema's issue path, for example "questions.0.label".
     const [errors, setErrors] = useState<Record<string, string>>({});
     const [saving, setSaving] = useState(false);
@@ -183,6 +193,16 @@ function Editor({
 
     /** The form as on screen, or null after showing what needs fixing. */
     function readInput() {
+        if (
+            rewardsEnabled &&
+            (typeof rewardPoints !== "number" ||
+                !Number.isSafeInteger(rewardPoints) ||
+                rewardPoints <= 0)
+        ) {
+            setErrors({ rewardPoints: "Enter a positive whole number of points." });
+            showError("Set the reward points");
+            return null;
+        }
         const parsed = formInputSchema.safeParse({
             title,
             description,
@@ -196,6 +216,7 @@ function Editor({
             closesAt: closesAt ? new Date(closesAt).toISOString() : null,
             allowEdit: hasTeam || allowEdit,
             allowMultiple: !hasTeam && allowMultiple,
+            rewardPoints: rewardsEnabled ? rewardPoints : 0,
         });
         if (!parsed.success) {
             setErrors(
@@ -251,6 +272,8 @@ function Editor({
                     setAudience(latest.audience);
                     setAllowEdit(latest.allowEdit);
                     setAllowMultiple(latest.allowMultiple);
+                    setRewardsEnabled((latest.rewardPoints ?? 0) > 0);
+                    setRewardPoints(latest.rewardPoints || "");
                     showError(
                         "A response arrived while you were editing",
                         "Questions, audience and response rules were restored to their saved version. Your title, description and closing date edits are still here; save them again.",
@@ -702,6 +725,45 @@ function Editor({
                         />
                     </section>
 
+                    {(maySetRewards || rewardsEnabled) && (
+                        <section className="form-settings-panel">
+                            <Stack gap={12} py={16}>
+                                <Switch
+                                    label="Award reward points"
+                                    description="Students earn points once for their first valid submission. They can spend them on sponsor vouchers."
+                                    checked={rewardsEnabled}
+                                    onChange={(event) =>
+                                        setRewardsEnabled(event.currentTarget.checked)
+                                    }
+                                    disabled={structureLocked || !maySetRewards}
+                                />
+                                {rewardsEnabled && (
+                                    <NumberInput
+                                        label="Points per student"
+                                        required
+                                        min={1}
+                                        allowDecimal={false}
+                                        allowNegative={false}
+                                        value={rewardPoints}
+                                        onChange={setRewardPoints}
+                                        error={errors.rewardPoints}
+                                        disabled={structureLocked || !maySetRewards}
+                                    />
+                                )}
+                                {rewardsEnabled && hasTeam && (
+                                    <Text size="xs" c="dimmed">
+                                        For a team form, only the student submitting the response
+                                        earns points.
+                                    </Text>
+                                )}
+                                {structureLocked && rewardsEnabled && (
+                                    <Text size="xs" c="dimmed">
+                                        Reward points are locked after responses arrive.
+                                    </Text>
+                                )}
+                            </Stack>
+                        </section>
+                    )}
                     <section className="form-settings-panel">
                         <Accordion multiple defaultValue={[]}>
                             <Accordion.Item value="settings">

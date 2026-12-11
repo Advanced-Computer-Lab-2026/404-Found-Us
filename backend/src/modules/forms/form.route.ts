@@ -19,6 +19,8 @@ import { FormResponse } from "./FormResponse.js";
 import { announceForm } from "./announce.js";
 import { audienceUsers, summarizeAudience } from "./audience.js";
 import { formResults, resultsCsv } from "./results.js";
+import { syncFormRewardTask } from "./formRewards.js";
+import { EarnTask } from "../rewards/rewards.models.js";
 
 export const formRouter = Router();
 
@@ -35,8 +37,8 @@ function findVisible(req: Request) {
     return Form.findOne({ _id: pathParam(req.params, "id"), ...visibleTo(req) });
 }
 
-function toFields({ closesAt, ...input }: FormInput) {
-    return { ...input, closesAt: closesAt ? new Date(closesAt) : undefined };
+function toFields({ closesAt, rewardPoints = 0, ...input }: FormInput) {
+    return { ...input, rewardPoints, closesAt: closesAt ? new Date(closesAt) : undefined };
 }
 
 function serialize(form: IForm & { _id: unknown }) {
@@ -52,6 +54,7 @@ function serialize(form: IForm & { _id: unknown }) {
         closesAt: form.closesAt?.toISOString() ?? null,
         allowEdit: form.allowEdit,
         allowMultiple: form.allowMultiple,
+        rewardPoints: form.rewardPoints ?? 0,
         updatedAt: form.updatedAt.toISOString(),
     };
 }
@@ -62,7 +65,17 @@ formRouter.get("/", async (req, res) => {
 });
 
 formRouter.post("/", validate({ body: formInputSchema }), async (req, res) => {
-    const form = await Form.create({ ...toFields(req.body), ownerId: req.user!._id });
+    if (req.body.rewardPoints > 0 && req.user!.role !== "Administrator") {
+        res.status(403).json({ error: "Only administrators can award reward points." });
+        return;
+    }
+    const form = await mongoose.connection.transaction(async (session) => {
+        const [created] = await Form.create([{ ...toFields(req.body), ownerId: req.user!._id }], {
+            session,
+        });
+        await syncFormRewardTask(created!, session);
+        return created!;
+    });
     res.status(201).json({ form: serialize(form) });
 });
 
@@ -80,7 +93,6 @@ formRouter.get("/:id", validate({ params: idParams }), async (req, res) => {
 });
 
 formRouter.put("/:id", validate({ params: idParams, body: formInputSchema }), async (req, res) => {
-    const input = req.body as FormInput;
     const session = await mongoose.startSession();
     try {
         const result = await session.withTransaction(async () => {
@@ -88,6 +100,16 @@ formRouter.put("/:id", validate({ params: idParams, body: formInputSchema }), as
             if (!form) return { status: 404, error: "Form not found" };
             if (form.status === "Closed") {
                 return { status: 409, error: "Closed forms cannot be edited" };
+            }
+            const input: FormInput = {
+                ...req.body,
+                rewardPoints: req.body.rewardPoints ?? form.rewardPoints ?? 0,
+            };
+            if (
+                input.rewardPoints !== (form.rewardPoints ?? 0) &&
+                req.user!.role !== "Administrator"
+            ) {
+                return { status: 403, error: "Only administrators can change reward points." };
             }
             const responseCount = await FormResponse.countDocuments({ formId: form._id }).session(
                 session,
@@ -98,12 +120,14 @@ formRouter.put("/:id", validate({ params: idParams, body: formInputSchema }), as
                     audience: audienceSchema.safeParse(form.audience).data ?? null,
                     allowEdit: form.allowEdit,
                     allowMultiple: form.allowMultiple,
+                    rewardPoints: form.rewardPoints ?? 0,
                 },
                 {
                     questions: input.questions.map(toQuestion),
                     audience: input.audience,
                     allowEdit: input.allowEdit,
                     allowMultiple: input.allowMultiple,
+                    rewardPoints: input.rewardPoints,
                 },
             );
             if (responseCount > 0 && structureChanged) {
@@ -126,6 +150,7 @@ formRouter.put("/:id", validate({ params: idParams, body: formInputSchema }), as
             // edit cannot both commit based on an obsolete response count.
             form.increment();
             await form.save({ session });
+            await syncFormRewardTask(form, session);
             return { form: serialize(form), responseCount };
         });
         if (result.status !== undefined) {
@@ -149,6 +174,7 @@ formRouter.delete("/:id", validate({ params: idParams }), async (req, res) => {
         return;
     }
     await form.deleteOne();
+    await EarnTask.deleteMany({ formId: form._id });
     res.status(204).end();
 });
 
@@ -192,7 +218,10 @@ formRouter.post(
             return;
         }
         form.status = "Published";
-        await form.save();
+        await mongoose.connection.transaction(async (session) => {
+            await form.save({ session });
+            await syncFormRewardTask(form, session);
+        });
         const options = req.body as PublishOptions;
         if (options.notify || options.email) {
             await announceForm(form, await audienceUsers(form), options);
@@ -212,7 +241,10 @@ formRouter.post("/:id/close", validate({ params: idParams }), async (req, res) =
         return;
     }
     form.status = "Closed";
-    await form.save();
+    await mongoose.connection.transaction(async (session) => {
+        await form.save({ session });
+        await syncFormRewardTask(form, session);
+    });
     res.json({ form: serialize(form) });
 });
 
