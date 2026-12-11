@@ -1,10 +1,12 @@
 import { Suspense, lazy } from "react";
-import { Center, Loader } from "@mantine/core";
+import { Center, Loader, Text } from "@mantine/core";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
+import { onFormsHost } from "./utils/formLinks.ts";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { FormsLayout } from "./components/forms/FormsLayout.tsx";
 
 // Each page is its own download. Inside the layout PageBoundary shows its
 // loading state; the Suspense here covers the pages outside it.
@@ -134,6 +136,19 @@ const StudentDirectoryPage = lazy(() =>
         default: module.StudentDirectoryPage,
     })),
 );
+const ElectivesPage = lazy(() =>
+    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+);
+const ElectiveSurveyPage = lazy(() =>
+    import("./pages/ElectiveSurveyPage.tsx").then((module) => ({
+        default: module.ElectiveSurveyPage,
+    })),
+);
+const ElectiveDetailsPage = lazy(() =>
+    import("./pages/ElectiveDetailsPage.tsx").then((module) => ({
+        default: module.ElectiveDetailsPage,
+    })),
+);
 const StudentDetailsPage = lazy(() =>
     import("./pages/StudentDetailsPage.tsx").then((module) => ({
         default: module.StudentDetailsPage,
@@ -219,6 +234,16 @@ const AdvisingSlotSelectionPage = lazy(() =>
         default: module.AdvisingSlotSelectionPage,
     })),
 );
+const ElectiveEnrollmentPage = lazy(() =>
+    import("./pages/ElectiveEnrollmentPage.tsx").then((module) => ({
+        default: module.ElectiveEnrollmentPage,
+    })),
+);
+const ElectiveSelectionsPage = lazy(() =>
+    import("./pages/ElectiveSelectionsPage.tsx").then((module) => ({
+        default: module.ElectiveSelectionsPage,
+    })),
+);
 const PendingWorkDashboardPage = lazy(() =>
     import("./pages/PendingWorkDashboardPage.tsx").then((module) => ({
         default: module.PendingWorkDashboardPage,
@@ -260,7 +285,71 @@ const StudentScheduleHistoryPage = lazy(() =>
     })),
 );
 
+const FormsPage = lazy(() =>
+    import("./pages/FormsPage.tsx").then((module) => ({ default: module.FormsPage })),
+);
+
+const FormEditorPage = lazy(() =>
+    import("./pages/FormEditorPage.tsx").then((module) => ({ default: module.FormEditorPage })),
+);
+
+const FormResultsPage = lazy(() =>
+    import("./pages/FormResultsPage.tsx").then((module) => ({ default: module.FormResultsPage })),
+);
+
+const FormFillPage = lazy(() =>
+    import("./pages/FormFillPage.tsx").then((module) => ({ default: module.FormFillPage })),
+);
+
+/** The forms hostname serves shared forms and the way to sign in to them, nothing else. */
+function FormsSiteRoutes() {
+    return (
+        <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route element={<FormsLayout />}>
+                <Route
+                    path="/:publicId"
+                    element={
+                        <ProtectedRoute>
+                            <FormFillPage />
+                        </ProtectedRoute>
+                    }
+                />
+            </Route>
+            <Route
+                path="*"
+                element={
+                    <Center h="100vh" p={24}>
+                        <Text ta="center">Open the form link you were given.</Text>
+                    </Center>
+                }
+            />
+        </Routes>
+    );
+}
+
 export function App() {
+    if (onFormsHost) {
+        return (
+            <AuthProvider>
+                <Suspense
+                    fallback={
+                        <Center h="100vh">
+                            <Loader />
+                        </Center>
+                    }
+                >
+                    <FormsSiteRoutes />
+                </Suspense>
+            </AuthProvider>
+        );
+    }
+
+    return mainSite();
+}
+
+function mainSite() {
     return (
         <AuthProvider>
             <Suspense
@@ -273,6 +362,16 @@ export function App() {
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route element={<FormsLayout />}>
+                        <Route
+                            path="/f/:publicId"
+                            element={
+                                <ProtectedRoute>
+                                    <FormFillPage />
+                                </ProtectedRoute>
+                            }
+                        />
+                    </Route>
 
                     <Route
                         element={
@@ -403,7 +502,15 @@ export function App() {
                         <Route path="/advisors" element={<AdvisorsPage />} />
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                        {/* Req 129-137: survey, recommendations, ranking and submitting choices */}
+                        <Route path="/electives" element={<ElectivesPage />} />
+                        <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
+                        <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        {/* Req 140-141: Coordinator's elective-selection list */}
+                        <Route path="/elective-selection" element={<ElectiveSelectionsPage />} />
+                        {/* Req 142: elective enrollment dashboard */}
+                        <Route path="/elective-enrollment" element={<ElectiveEnrollmentPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
                         <Route
@@ -437,6 +544,12 @@ export function App() {
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}
                         />
+                        <Route element={<FormsLayout />}>
+                            <Route path="/forms" element={<FormsPage />} />
+                            <Route path="/forms/new" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/edit" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/results" element={<FormResultsPage />} />
+                        </Route>
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>

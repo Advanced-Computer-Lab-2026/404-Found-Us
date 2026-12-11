@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
+    Paper,
     ActionIcon,
     Alert,
     Avatar,
@@ -19,7 +20,6 @@ import { createSponsor, listSponsors, updateSponsor, type Sponsor } from "../../
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { showError, showInfo, showSuccess } from "../../utils/feedback.ts";
 import "./rewards.css";
@@ -210,7 +210,7 @@ export function SponsorsTab() {
     }
 
     return (
-        <Panel>
+        <Paper p={20}>
             <Stack gap="md">
                 <FilterBar
                     search={search}
@@ -330,6 +330,6 @@ export function SponsorsTab() {
                 onClose={() => setFormOpen(false)}
                 onSaved={replace}
             />
-        </Panel>
+        </Paper>
     );
 }

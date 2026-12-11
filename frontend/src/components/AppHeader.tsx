@@ -35,12 +35,15 @@ import { recordVisit } from "../utils/pageHistory.ts";
 export function AppHeader({
     title,
     pageName = title,
+    titleSize = "xxl",
 }: {
     title: string;
     /** No longer shown: the page title alone names each page. Kept so existing pages still compile. */
     subtitle?: string;
     /** What Back calls this page on the next one, when the title is not enough. */
     pageName?: string;
+    /** The title's font size; every page but the elective pages keeps the default. */
+    titleSize?: string | number;
 }) {
     const { key, pathname, search } = useLocation();
     useEffect(() => {
@@ -56,7 +59,7 @@ export function AppHeader({
     const [passwordOpen, setPasswordOpen] = useState(false);
     const { palette, setPalette, reset } = useThemePreferences();
 
-        useEffect(() => {
+    useEffect(() => {
         function loadUnread() {
             listNotifications()
                 .then((res) => setHasUnread(res.notifications.some((n) => !n.isRead)))
@@ -84,7 +87,7 @@ export function AppHeader({
             <Box style={{ flex: 1, minWidth: 0 }}>
                 <Text
                     component="h1"
-                    fz="xxl"
+                    fz={titleSize}
                     fw={700}
                     lh={1.25}
                     style={{
@@ -169,7 +172,9 @@ export function AppHeader({
                                             aria-label={`${label} theme`}
                                             className={`palette-swatch ${palette === id ? "is-selected" : ""}`}
                                             style={
-                                                { "--swatch": `var(--palette-${id})` } as CSSProperties
+                                                {
+                                                    "--swatch": `var(--palette-${id})`,
+                                                } as CSSProperties
                                             }
                                             onClick={() => setPalette(id as PaletteId)}
                                         >

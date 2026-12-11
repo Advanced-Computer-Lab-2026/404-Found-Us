@@ -6,6 +6,7 @@ import {
     IconCalendar,
     IconChevronDown,
     IconFolder,
+    IconForms,
     IconInbox,
     IconLayoutDashboard,
     IconBook,
@@ -25,6 +26,7 @@ import {
     IconCalendarTime,
     IconAddressBook,
     IconBooks,
+    IconChartBar,
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
@@ -47,6 +49,8 @@ interface NavGroup {
 
 type NavEntry = NavItem | NavGroup;
 
+const FORMS_MENU_ITEM: NavItem = { label: "Forms", to: "/forms", icon: IconForms };
+
 const STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     //{ label: "Requests", icon: IconArrowsLeftRight },
@@ -64,7 +68,7 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     ...STUDENT_MENU_ITEMS,
     // Req 54-56: only Advising Students have an academic record (courses and transcript)
     { label: "Academic history", to: "/academic-history", icon: IconBook },
-        { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
+    { label: "Wallet & payments", to: "/wallet", icon: IconWallet },
 
     // Req 114: the graduation plan the Coordinator accepted
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
@@ -73,6 +77,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     // Extra feature: Sponsor Rewards
     { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
+
+const ELECTIVES_ITEM: NavItem = { label: "Electives", to: "/electives", icon: IconBooks };
 
 // Grouped like the Coordinator's menu: Home first, then each area of work. Every item
 // and group has its own icon, so a page can be found by its icon alone.
@@ -106,6 +112,7 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
     },
     // Extra feature: Sponsor Rewards (submissions, tasks, vouchers, sponsors)
     { label: "Sponsor rewards", to: "/rewards-admin", icon: IconGift },
+    FORMS_MENU_ITEM,
 ];
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
@@ -122,6 +129,7 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },
+    FORMS_MENU_ITEM,
 ];
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
@@ -149,6 +157,10 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
             { label: "Advisors", to: "/advisors", icon: IconUsers },
             { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
             { label: "Student directory", to: "/students", icon: IconList },
+            // Req 140-141: 9th- and 10th-semester students' elective selection
+            { label: "Elective selection", to: "/elective-selection", icon: IconBooks },
+            // Req 142: seats, targets and demand per elective
+            { label: "Elective enrollment", to: "/elective-enrollment", icon: IconChartBar },
         ],
     },
     {
@@ -168,6 +180,7 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
             { label: "Financial records", to: "/financial-records", icon: IconWallet },
         ],
     },
+    FORMS_MENU_ITEM,
 ];
 
 /*
@@ -210,7 +223,7 @@ export function Sidebar() {
 
     const expanded = pinned || hovered;
 
-    const menuItems: NavEntry[] =
+    const roleItems: NavEntry[] =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
             : user?.role === "Coordinator"
@@ -222,6 +235,11 @@ export function Sidebar() {
                   : user?.role === "Normal Student"
                     ? NORMAL_STUDENT_MENU_ITEMS
                     : STUDENT_MENU_ITEMS;
+    // Req 129-135: electives are chosen in the 9th and 10th semesters only.
+    const choosesElectives =
+        (user?.role === "Normal Student" || user?.role === "Advising Student") &&
+        (user.currentSemester === 9 || user.currentSemester === 10);
+    const menuItems: NavEntry[] = choosesElectives ? [...roleItems, ELECTIVES_ITEM] : roleItems;
 
     const portalLabel =
         user?.role === "Advisor"

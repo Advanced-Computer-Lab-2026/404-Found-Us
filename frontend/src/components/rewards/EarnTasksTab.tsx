@@ -1,11 +1,10 @@
 import { useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { Badge, Button, Select, Stack, Text } from "@mantine/core";
+import { Paper, Badge, Button, Select, Stack, Text } from "@mantine/core";
 import { canSubmit, type StudentRewardTask } from "../../api/rewards.ts";
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Panel } from "../ui/index.tsx";
 import { closesSoon, closesText, TASK_STATES, taskState } from "./taskState.ts";
 import "./rewards.css";
 
@@ -65,7 +64,7 @@ export function EarnTasksTab({
     }
 
     return (
-        <Panel>
+        <Paper p={20}>
             <Stack gap="md">
                 <FilterBar
                     search={search}
@@ -218,6 +217,6 @@ export function EarnTasksTab({
                     />
                 </div>
             </Stack>
-        </Panel>
+        </Paper>
     );
 }

@@ -79,6 +79,7 @@ export function parentPage(
         { path: "/slot-change-review", name: "Slot changes" },
         { path: "/swap-schedule", name: "Schedule swaps" },
         { path: "/available-swaps", name: "Available peer swaps" },
+        { path: "/electives", name: "Electives" },
     ];
     return sections.find(({ path }) => pathname.startsWith(`${path}/`)) ?? null;
 }

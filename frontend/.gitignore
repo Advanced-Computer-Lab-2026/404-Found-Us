@@ -9,6 +9,7 @@ lerna-debug.log*
 
 node_modules
 .cache/
+.cert/
 dist
 dist-ssr
 *.local

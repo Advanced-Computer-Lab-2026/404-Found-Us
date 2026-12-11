@@ -42,6 +42,20 @@ export interface ICourseOffering {
     groups: IOfferingGroup[];
     /** Compatibility virtual. New code should use groups or the helpers below. */
     slots: ICourseOfferingSlot[];
+    /**
+     * Sprint 3, elective selection (Req 136-137): seats held in an elective.
+     * Written the first time a seat is taken, starting from the tutorials'
+     * capacity (offeringSeats in electives.service). `taken` counts confirmed
+     * Normal Students and approved Advising Students; it is changed only by one
+     * conditional update, so two students can never both get the last seat.
+     * Priority and target enrollment live in ElectivePriority.
+     */
+    electiveSeats?: IElectiveSeats;
+}
+
+export interface IElectiveSeats {
+    capacity: number;
+    taken: number;
 }
 
 export type CourseOfferingDocument = HydratedDocument<ICourseOffering>;
@@ -229,6 +243,16 @@ const courseOfferingSchema = new mongoose.Schema<ICourseOffering>(
                 },
                 message: "Offering groups and tutorial numbers must be unique.",
             },
+        },
+        electiveSeats: {
+            type: new mongoose.Schema<IElectiveSeats>(
+                {
+                    capacity: { type: Number, required: true, min: 0 },
+                    taken: { type: Number, required: true, min: 0, default: 0 },
+                },
+                { _id: false },
+            ),
+            required: false,
         },
     },
     { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } },

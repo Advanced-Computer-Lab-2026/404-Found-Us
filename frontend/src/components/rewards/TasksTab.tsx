@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
 import {
+    Paper,
     ActionIcon,
     Alert,
     Badge,
@@ -42,7 +43,6 @@ import {
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { showError, showInfo, showSuccess } from "../../utils/feedback.ts";
 import { formatDateTime } from "../../utils/format.ts";
@@ -197,7 +197,12 @@ function QuestionBuilder({
                                 setArmed(null);
                             }}
                         >
-                            <Group gap="xs" wrap="nowrap" align="center">
+                            <Group
+                                gap="xs"
+                                wrap="nowrap"
+                                align="center"
+                                className="reward-question-fields"
+                            >
                                 <Tooltip label="Drag to reorder" openDelay={400}>
                                     <ActionIcon
                                         variant="subtle"
@@ -658,7 +663,7 @@ export function TasksTab() {
     }
 
     return (
-        <Panel>
+        <Paper p={20}>
             <Stack gap="md">
                 <FilterBar
                     search={search}
@@ -821,6 +826,6 @@ export function TasksTab() {
                     onSaved={replace}
                 />
             )}
-        </Panel>
+        </Paper>
     );
 }

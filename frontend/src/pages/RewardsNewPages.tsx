@@ -1,10 +1,9 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Stack } from "@mantine/core";
+import { Paper, Stack } from "@mantine/core";
 import { useNavigate } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { TaskForm } from "../components/rewards/TasksTab.tsx";
 import { VoucherForm } from "../components/rewards/VouchersAdminTab.tsx";
-import { Panel } from "../components/ui/index.tsx";
 import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { listSponsors, type Sponsor } from "../api/rewards.ts";
@@ -33,9 +32,9 @@ export function RewardsNewTaskPage() {
     const back = () => navigate("/rewards-admin/tasks");
     return (
         <NewRewardPage title="New task">
-            <Panel>
+            <Paper p={20}>
                 <TaskForm task={null} onCancel={back} onSaved={back} />
-            </Panel>
+            </Paper>
         </NewRewardPage>
     );
 }
@@ -84,8 +83,8 @@ function NewVoucher() {
     }
     if (sponsors === null) return <LoadingState />;
     return (
-        <Panel>
+        <Paper p={20}>
             <VoucherForm voucher={null} sponsors={sponsors} onCancel={back} onSaved={back} />
-        </Panel>
+        </Paper>
     );
 }

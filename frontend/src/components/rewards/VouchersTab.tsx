@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Group, Modal, Select, Stack, Switch, Text } from "@mantine/core";
+import { Paper, Alert, Button, Group, Modal, Select, Stack, Switch, Text } from "@mantine/core";
 import { IconAlertCircle } from "@tabler/icons-react";
 import {
     redeemVoucher,
@@ -11,7 +11,6 @@ import { ApiError } from "../../api/client.ts";
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Panel } from "../ui/index.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { daysUntil, formatDate } from "../../utils/format.ts";
 import { VoucherCode } from "./VoucherCode.tsx";
@@ -175,7 +174,7 @@ export function VouchersTab({
     );
 
     return (
-        <Panel>
+        <Paper p={20}>
             <Stack gap="md">
                 <FilterBar
                     search={search}
@@ -348,6 +347,6 @@ export function VouchersTab({
                     onStale={() => setReload((count) => count + 1)}
                 />
             )}
-        </Panel>
+        </Paper>
     );
 }

@@ -1,9 +1,8 @@
 import { useEffect, useState } from "react";
-import { Stack } from "@mantine/core";
+import { Paper, Stack } from "@mantine/core";
 import { Navigate, useNavigate, useParams } from "react-router";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { TaskSubmitForm } from "../components/rewards/TaskSubmitForm.tsx";
-import { Panel } from "../components/ui/index.tsx";
 import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { canSubmit, getRewardTasks, type StudentRewardTask } from "../api/rewards.ts";
@@ -63,9 +62,9 @@ export function RewardsTaskPage() {
         return <Navigate to="/rewards" replace />;
     } else {
         body = (
-            <Panel>
+            <Paper p={20}>
                 <TaskSubmitForm task={task} onCancel={backToTasks} onDone={backToTasks} />
-            </Panel>
+            </Paper>
         );
     }
 

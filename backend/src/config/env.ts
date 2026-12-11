@@ -13,6 +13,8 @@ const schema = z.object({
     MAIL_TEST_DOMAIN: z.string().min(1).optional(),
     MAIL_TEST_TO: z.email().optional(),
     CLIENT_URL: z.url().optional(),
+    SESSION_COOKIE_DOMAIN: z.string().min(1).optional(),
+    FORMS_URL: z.url().optional(),
     GOOGLE_CLIENT_ID: z.string().min(1).optional(),
     GOOGLE_CLIENT_SECRET: z.string().min(1).optional(),
     GOOGLE_REDIRECT_URI: z.url().optional(),

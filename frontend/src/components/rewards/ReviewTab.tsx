@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import {
+    Paper,
     ActionIcon,
     Alert,
     Badge,
@@ -36,7 +37,6 @@ import { useDebouncedValue } from "@mantine/hooks";
 import { DataTable } from "../ui/DataTable.tsx";
 import { FilterBar } from "../ui/FilterBar.tsx";
 import { StatusBadge } from "../ui/StatusBadge.tsx";
-import { Panel } from "../ui/index.tsx";
 import { PersonCell } from "../ui/PersonCell.tsx";
 import { errorMessage } from "../../utils/errors.ts";
 import { showError, showSuccess } from "../../utils/feedback.ts";
@@ -521,7 +521,7 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
     }
 
     return (
-        <Panel>
+        <Paper p={20}>
             {/* Same gap between the filters and the table as the other list pages. */}
             <Stack gap="md">
                 <FilterBar
@@ -604,6 +604,6 @@ export function ReviewTab({ onPendingCount }: { onPendingCount?: (count: number)
                     onReviewed={() => setReload((count) => count + 1)}
                 />
             )}
-        </Panel>
+        </Paper>
     );
 }
