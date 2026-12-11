@@ -45,9 +45,11 @@ authRouter.post("/login", validate({ body: loginSchema }), async (req, res, next
 });
 
 authRouter.post("/logout", requireAuth, (req, res, next) => {
+    // Clearing a cookie needs the same domain it was set with.
+    const { domain } = req.session.cookie;
     req.session.destroy((err) => {
         if (err) return next(err);
-        res.clearCookie("sid");
+        res.clearCookie("sid", { domain });
         res.json({ message: "Logged out" });
     });
 });

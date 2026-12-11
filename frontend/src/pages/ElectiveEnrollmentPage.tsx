@@ -2,7 +2,7 @@ import { Badge, Group, Progress, Select, Stack, Text, Tooltip } from "@mantine/c
 import { AppHeader } from "../components/AppHeader.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { FilterBar } from "../components/ui/FilterBar.tsx";
-import { StatStrip } from "../components/ui/index.tsx";
+import { StatStrip } from "../components/ui/StatStrip.tsx";
 import {
     getElectiveDashboard,
     type ElectiveDashboardFilters,
