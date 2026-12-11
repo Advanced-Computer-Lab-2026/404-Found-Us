@@ -40,6 +40,7 @@ export interface SurveyQuestion {
 
 /** A task as the admin routes return it. Tasks come from the university, not a sponsor. */
 export interface RewardTask {
+    form?: { id: string; publicId: string } | null;
     id: string;
     type: EarnTaskType;
     title: string;
@@ -117,7 +118,13 @@ export interface SurveyAnswer {
 export interface ReviewSubmission {
     id: string;
     student: { fullName: string; studentId: string | null } | null;
-    task: { _id: string; title: string; type: EarnTaskType; points: number } | null;
+    task: {
+        _id: string;
+        title: string;
+        type: EarnTaskType;
+        points: number;
+        formId?: string;
+    } | null;
     status: SubmissionStatus;
     answers: SurveyAnswer[];
     logText: string | null;

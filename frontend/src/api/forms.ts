@@ -60,6 +60,7 @@ export interface RespondForm {
         allowEdit: boolean;
         allowMultiple: boolean;
         structureVersion: number;
+        rewardPoints?: number;
     };
     respondent: {
         fullName: string;
@@ -81,6 +82,7 @@ export interface RespondForm {
     };
     /** A creator looking at a form they are not part of the audience of. */
     preview: boolean;
+    rewards?: { eligible: boolean; awardedPoints: number };
 }
 
 export function getRespondForm(publicId: string): Promise<RespondForm> {

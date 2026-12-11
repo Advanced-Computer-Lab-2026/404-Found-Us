@@ -294,6 +294,14 @@ function SubmissionModal({
                             )}
                         </Stack>
                     </div>
+                ) : submission.task?.formId ? (
+                    <Button
+                        component="a"
+                        href={`/forms/${submission.task.formId}/results`}
+                        variant="default"
+                    >
+                        View form responses
+                    </Button>
                 ) : (
                     <div>
                         <PartLabel>Answers</PartLabel>

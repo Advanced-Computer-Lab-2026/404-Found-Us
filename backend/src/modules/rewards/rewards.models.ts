@@ -63,6 +63,8 @@ export interface ISurveyQuestion {
 }
 
 export interface IEarnTask {
+    formId?: Types.ObjectId;
+    formPublicId?: string;
     type: EarnTaskType;
     title: string;
     description?: string;
@@ -89,6 +91,8 @@ const surveyQuestionSchema = new Schema<ISurveyQuestion>({
 
 const earnTaskSchema = new Schema<IEarnTask>(
     {
+        formId: { type: Schema.Types.ObjectId, ref: "Form" },
+        formPublicId: { type: String },
         type: { type: String, required: true, enum: EARN_TASK_TYPES },
         title: { type: String, required: true, trim: true, maxlength: 200 },
         description: { type: String, trim: true, maxlength: 2000 },
@@ -102,13 +106,17 @@ const earnTaskSchema = new Schema<IEarnTask>(
 );
 
 earnTaskSchema.index({ isActive: 1, endsAt: 1 });
+earnTaskSchema.index(
+    { formId: 1 },
+    { unique: true, partialFilterExpression: { formId: { $exists: true } } },
+);
 
 earnTaskSchema.pre("validate", function () {
     if (this.startsAt && this.endsAt && this.endsAt <= this.startsAt) {
         this.invalidate("endsAt", "A task must end after it starts");
     }
 
-    if (this.type === "survey" && this.questions.length === 0) {
+    if (this.type === "survey" && !this.formId && this.questions.length === 0) {
         this.invalidate("questions", "A survey task needs at least one question");
     }
 
