@@ -1,3 +1,5 @@
+import { formLink } from "./formLinks.ts";
+
 export interface NotificationLink {
     kind: string;
     id: string;
@@ -53,6 +55,9 @@ export function notificationPath(
             // Req 144: the supervising Advisor is told of applications and withdrawals.
             if (role === "Advisor") return `/internships/${id}`;
             return role === "Coordinator" ? `/internships/${id}` : null;
+        // A full URL: forms may be on their own hostname.
+        case "form":
+            return formLink(link.id);
         default:
             return null;
     }
