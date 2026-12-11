@@ -11,6 +11,7 @@ import { PaymentRecord, StudentInstallment } from "../../modules/payments/Paymen
 import ExtraHoursRequest from "../../modules/advising_requests/ExtraHoursRequest.js";
 import { historyEntry } from "../../modules/advising_requests/extraHoursHistory.js";
 import { AdvisingSchedule } from "../../modules/advising_schedule/AdvisingSchedule.js";
+import { AdvisingScheduleHistory } from "../../modules/advising_schedule/AdvisingScheduleHistory.js";
 import { ADVISOR_OF, EVAL_PASSWORD } from "./users.eval.js";
 
 /**
@@ -423,6 +424,28 @@ export async function seedEvalScenarios(): Promise<void> {
                 .send({ termId, reason: "The student asked to check a tutorial time before the deadline." }));
             if (reopened && (await release(adv, sid))) await processIt(adv, sid);
         }
+
+        // Req 124: the three entries are recorded seconds apart, so they are moved back into
+        // the term (relative to today, so they stay inside it after any reseed) and the date
+        // filter has something to separate. Cairo is UTC+2 in Winter.
+        const daysAgo = (days: number, hour: number, minute: number) => {
+            const d = new Date(Date.now() - days * DAY);
+            d.setUTCHours(hour - 2, minute, 0, 0);
+            return d;
+        };
+        const entries = await AdvisingScheduleHistory.find({ studentId: sid }).sort({ dateTime: 1, _id: 1 });
+        const dates = [daysAgo(20, 10, 30), daysAgo(12, 11, 15), daysAgo(11, 13, 40)];
+        if (entries.length === dates.length) {
+            for (const [i, entry] of entries.entries())
+                await AdvisingScheduleHistory.updateOne({ _id: entry._id }, { $set: { dateTime: dates[i] } }, { timestamps: false });
+            // Created before the first processing, last changed at the second one. Through the
+            // raw collection: Mongoose never lets an update change createdAt.
+            await AdvisingSchedule.collection.updateOne(
+                { _id: entries[0]!.scheduleId },
+                { $set: { createdAt: daysAgo(24, 9, 0), updatedAt: dates[2] } },
+            );
+            console.log(`  ok   history dated ${dates.map((d) => d.toISOString().slice(0, 10)).join(", ")}`);
+        } else console.log(`  SKIPPED history dates: expected 3 entries, found ${entries.length}`);
     }
 
     // advising9 (CS 9, graduating within a year, max 34): extra hours in every state. Wallet
@@ -463,8 +486,11 @@ export async function seedEvalScenarios(): Promise<void> {
                 .send({ reason: "Student dropped the course", confirm: true }));
         }
         // Only one Pending or Approved request per student and term (extraHours.submit.ts), and
-        // a paid or deferred request stays Approved. So the last request is approved and left
-        // unpaid after two card attempts; deferring and paying are tested live on advising3.
+        // a paid or deferred request stays Approved. So the last request gets two card attempts
+        // (cancelled, failed), is then paid from the wallet and refunded: the Cancelled and Failed
+        // records stay in the history, and the slot is free for the live bachelor test (F14.03:
+        // CSEN 901, CSEN 903 and DMET 901 are offered, a third core is refused). Retrying a card
+        // payment (F12.01/02) needs the Paymob sandbox and runs live on advising3.
         const e4 = await submit("request 4");
         const req = e4 && (await decide(e4, "Approved", "Approved within the 34-hour maximum."))
             ? await ExtraHoursRequest.findById(e4)
@@ -490,7 +516,12 @@ export async function seedEvalScenarios(): Promise<void> {
             req.settlementStatus = status;
             req.history.push(historyEntry(status, user._id, issue));
             await req.save();
-            console.log(`  ok   request 4: card payment ${status.toLowerCase()}, still unpaid (Retry payment)`);
+            console.log(`  ok   request 4: card payment ${status.toLowerCase()}`);
+        }
+        if (req) {
+            await step("request 4 paid from the wallet after the card attempts", student9.post(`/api/payments/${req._id}/settle`).send({ method: "Wallet" }));
+            await step("request 4 refunded by the coordinator", coordinator.post(`/api/extra-hours/${req._id}/reversal`)
+                .send({ reason: "The student is taking the bachelor project instead", confirm: true }));
         }
         const wallet = await User.findById(user._id).select("student.walletBalance").lean();
         console.log(`  ok   advising9 wallet now ${String(wallet?.student?.walletBalance)} EGP, draft ${await hoursOf(user._id)} h`);

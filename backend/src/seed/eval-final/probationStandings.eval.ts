@@ -10,11 +10,11 @@ import { User } from "../../modules/users/User.js";
  * A student currently on probation was on probation in their last finished
  * semester; everyone else was in good standing throughout. Listed here are the
  * students whose probation goes further back.
- *   advising4 (S6) - probation for the last TWO semesters: gets the warning email.
+ *   salma.mahran (S4/S6, Salma Mahran) - probation for the last TWO semesters: gets the warning email.
  *   advising10 - probation for one semester only: no email yet.
  */
 export const PROBATION_SEMESTERS: Record<string, number> = {
-    "advising4@student.guc.edu.eg": 2,
+    "salma.mahran@student.guc.edu.eg": 2,
 };
 
 /**

@@ -34,7 +34,7 @@ async function upsertUser(data: SeedUserInput): Promise<UserDocument> {
  * route (Req 14), which notifies the advisor (Req 119). advising6 has none (F02).
  */
 export const ADVISOR_OF: Record<string, string> = {
-    advising1: "advisor1", advising2: "advisor1", advising3: "advisor3", advising4: "advisor1",
+    advising1: "advisor1", advising2: "advisor1", advising3: "advisor3", "salma.mahran": "advisor1",
     advising5: "advisor1", advising7: "advisor5", advising8: "advisor2", advising9: "advisor4",
     advising10: "advisor3",
 };
@@ -140,14 +140,16 @@ export async function seedEvalUsers() {
             academicStanding: "Good Academic Standing", gpa: 2.7,
             advisingReasons: ["Transfer"],
         }),
-        // S3 (F11, F12): allowance 28, not graduating within a year, wallet 1,000.
+        // S3 (F11, F12): allowance 28, not graduating within a year. Wallet 3,000 (F11.09):
+        // the app has no top-up, so the balance is seeded; paying 2,400 leaves 600 (F11.10).
         student("advising3", "Hazem Mohamed Fathy", {
             studentId: "58-11041", major: "CS", currentSemester: 7,
-            academicStanding: "Good Academic Standing", gpa: 2.3, walletBalance: 1000,
+            academicStanding: "Good Academic Standing", gpa: 2.3, walletBalance: 3000,
             advisingReasons: ["Failed courses"],
         }),
         // S4 + S6 (F08.25, F11.01, F15.07): allowance 23, probation two semesters in a row.
-        student("advising4", "Omar Khaled Farouk", {
+        // Email salma.mahran@ (the fourth advising student, kept in this position).
+        student("salma.mahran", "Salma Mahran", {
             studentId: "64-00005", major: "CS", currentSemester: 5,
             academicStanding: "Probation", gpa: 3.85,
             advisingReasons: ["Probation"],
@@ -176,7 +178,8 @@ export async function seedEvalUsers() {
             academicStanding: "Good Academic Standing", gpa: 3.0,
             advisingReasons: ["Failed courses"],
         }),
-        // Extra-hours payments in every state (wallet, refund, deferred, failed and cancelled card).
+        // Extra-hours payments in every state (wallet, refund, failed and cancelled card), then
+        // free for the live bachelor test (F14.03).
         student("advising9", "Rana Ehab Mostafa", {
             studentId: "58-11040", major: "CS", currentSemester: 9,
             academicStanding: "Good Academic Standing", gpa: 2.0, walletBalance: 10000,

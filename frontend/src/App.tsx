@@ -136,6 +136,19 @@ const StudentDirectoryPage = lazy(() =>
         default: module.StudentDirectoryPage,
     })),
 );
+const ElectivesPage = lazy(() =>
+    import("./pages/ElectivesPage.tsx").then((module) => ({ default: module.ElectivesPage })),
+);
+const ElectiveSurveyPage = lazy(() =>
+    import("./pages/ElectiveSurveyPage.tsx").then((module) => ({
+        default: module.ElectiveSurveyPage,
+    })),
+);
+const ElectiveDetailsPage = lazy(() =>
+    import("./pages/ElectiveDetailsPage.tsx").then((module) => ({
+        default: module.ElectiveDetailsPage,
+    })),
+);
 const StudentDetailsPage = lazy(() =>
     import("./pages/StudentDetailsPage.tsx").then((module) => ({
         default: module.StudentDetailsPage,
@@ -219,6 +232,16 @@ const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx")
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
         default: module.AdvisingSlotSelectionPage,
+    })),
+);
+const ElectiveEnrollmentPage = lazy(() =>
+    import("./pages/ElectiveEnrollmentPage.tsx").then((module) => ({
+        default: module.ElectiveEnrollmentPage,
+    })),
+);
+const ElectiveSelectionsPage = lazy(() =>
+    import("./pages/ElectiveSelectionsPage.tsx").then((module) => ({
+        default: module.ElectiveSelectionsPage,
     })),
 );
 const PendingWorkDashboardPage = lazy(() =>
@@ -454,7 +477,15 @@ function mainSite() {
                         <Route path="/advisors" element={<AdvisorsPage />} />
                         <Route path="/advisor-assignments" element={<AdvisorAssignmentPage />} />
                         <Route path="/my-advisor" element={<MyAdvisorPage />} />
+                        {/* Req 129-137: survey, recommendations, ranking and submitting choices */}
+                        <Route path="/electives" element={<ElectivesPage />} />
+                        <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
+                        <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        {/* Req 140-141: Coordinator's elective-selection list */}
+                        <Route path="/elective-selection" element={<ElectiveSelectionsPage />} />
+                        {/* Req 142: elective enrollment dashboard */}
+                        <Route path="/elective-enrollment" element={<ElectiveEnrollmentPage />} />
                         {/* Req 123: history of schedule processing and reopening actions */}
                         <Route path="/schedule-history" element={<ScheduleHistoryPage />} />
                         <Route
