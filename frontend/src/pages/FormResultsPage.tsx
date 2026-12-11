@@ -1,12 +1,23 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Anchor, Button, Group, Modal, Stack, Tabs, Text } from "@mantine/core";
-import { IconDownload } from "@tabler/icons-react";
+import {
+    Anchor,
+    Button,
+    CopyButton,
+    Group,
+    Modal,
+    Paper,
+    Stack,
+    Tabs,
+    Text,
+    ThemeIcon,
+} from "@mantine/core";
+import { IconCheck, IconCopy, IconDownload, IconInbox } from "@tabler/icons-react";
 import { FORM_CREATOR_ROLES } from "@404-found-us/shared";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { QuestionSummary } from "../components/forms/QuestionSummary.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
-import { EmptyState, ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
+import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import {
     exportUrl,
@@ -18,6 +29,7 @@ import {
 import { useAuth } from "../context/AuthContext.tsx";
 import { useLoad } from "../hooks/useLoad.ts";
 import { formatDateTime } from "../utils/format.ts";
+import { formLink } from "../utils/formLinks.ts";
 
 export function FormResultsPage() {
     const { id = "" } = useParams();
@@ -34,17 +46,17 @@ export function FormResultsPage() {
     }
 
     return (
-        <Stack gap={16}>
+        <Stack gap={16} className="form-results-page">
             <AppHeader title="Results" />
-            <Stack gap={16} w="100%" maw={960} mx="auto">
+            <Stack gap={16} className="form-results-content">
                 {error && <ErrorState message={error} onRetry={reload} />}
                 {loading && !data && <LoadingState />}
                 {data && (
                     <>
-                        <Group justify="space-between">
-                            <div>
+                        <Group justify="space-between" className="form-results-toolbar">
+                            <div className="form-results-heading">
                                 <Group gap={8}>
-                                    <Text fw={700} fz="lg">
+                                    <Text fw={700} fz="xl" className="form-results-title">
                                         {data.form.title}
                                     </Text>
                                     <StatusBadge status={data.form.status} />
@@ -54,7 +66,7 @@ export function FormResultsPage() {
                                     {data.audienceCount}
                                 </Text>
                             </div>
-                            <Group gap={8}>
+                            <Group gap={8} className="form-results-actions">
                                 <Button variant="subtle" onClick={reload} loading={loading}>
                                     Refresh
                                 </Button>
@@ -96,7 +108,47 @@ function Results({ results }: { results: FormResults }) {
 
                 <Tabs.Panel value="summary">
                     {responses.length === 0 ? (
-                        <EmptyState framed title="No responses yet" />
+                        <Paper className="form-results-empty">
+                            <ThemeIcon
+                                size={40}
+                                radius="xl"
+                                variant="light"
+                                color="gray"
+                                aria-hidden
+                            >
+                                <IconInbox size={22} />
+                            </ThemeIcon>
+                            <Stack gap={4} className="form-results-empty-copy">
+                                <Text fw={600}>No responses yet</Text>
+                                <Text size="sm" c="dimmed">
+                                    {form.status === "Published"
+                                        ? "Share this form with its audience to start collecting responses."
+                                        : form.status === "Draft"
+                                          ? "Publish this form before sharing it with its audience."
+                                          : "This form closed without receiving any responses."}
+                                </Text>
+                            </Stack>
+                            {form.status === "Published" && (
+                                <CopyButton value={formLink(form.publicId)}>
+                                    {({ copied, copy }) => (
+                                        <Button
+                                            variant="default"
+                                            onClick={copy}
+                                            leftSection={
+                                                copied ? (
+                                                    <IconCheck size={16} />
+                                                ) : (
+                                                    <IconCopy size={16} />
+                                                )
+                                            }
+                                            aria-live="polite"
+                                        >
+                                            {copied ? "Link copied" : "Copy form link"}
+                                        </Button>
+                                    )}
+                                </CopyButton>
+                            )}
+                        </Paper>
                     ) : (
                         <Stack gap={16}>
                             {form.questions.map((question) => (
