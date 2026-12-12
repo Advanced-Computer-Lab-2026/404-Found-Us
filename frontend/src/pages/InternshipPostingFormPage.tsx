@@ -87,9 +87,9 @@ function PostingForm() {
     const [saving, setSaving] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
-    // Every active instructor and advisor can supervise an internship. A failed
-    // load (e.g. while the server restarts) is retried twice on its own, then
-    // left to the Retry button.
+    // Every active advisor can supervise an internship (instructors cannot sign
+    // in to accept or reject applicants). A failed load (e.g. while the server
+    // restarts) is retried twice on its own, then left to the Retry button.
     useEffect(() => {
         let active = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,14 +97,14 @@ function PostingForm() {
             .then((rows) => {
                 if (!active) return;
                 setStaffError(null);
-                setStaff(rows.filter((r) => r.isActive));
+                setStaff(rows.filter((r) => r.isActive && r.role === "Advisor"));
             })
             .catch((e) => {
                 if (!active) return;
                 if (staffAttempt < 2) timer = setTimeout(() => setStaffAttempt((a) => a + 1), 1500);
                 else
                     setStaffError(
-                        `Could not load the instructors: ${
+                        `Could not load the advisors: ${
                             e instanceof Error ? e.message : "request failed"
                         }`,
                     );
@@ -154,7 +154,8 @@ function PostingForm() {
     const set = <K extends keyof InternshipInput>(key: K, value: InternshipInput[K]) =>
         setDraft((d) => ({ ...d, [key]: value }));
     const span = weeksBetween(draft.startDate, draft.endDate);
-    const supervisorOptions = (["Instructor", "Advisor"] as const)
+    // Advisors only: only they can sign in to accept or reject applicants.
+    const supervisorOptions = (["Advisor"] as const)
         .map((role) => ({
             group: `${role}s`,
             items: (staff ?? [])
@@ -313,7 +314,6 @@ function PostingForm() {
                         readOnly
                         variant="filled"
                         label="Duration"
-                        description="Worked out from the start and end dates"
                         value={
                             span
                                 ? `${span} week${span === 1 ? "" : "s"}`

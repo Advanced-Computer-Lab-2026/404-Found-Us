@@ -1,19 +1,6 @@
-import { useState } from "react";
 import { Link } from "react-router";
-import {
-    Anchor,
-    Box,
-    Collapse,
-    Group,
-    Paper,
-    RingProgress,
-    SimpleGrid,
-    Stack,
-    Text,
-    ThemeIcon,
-    UnstyledButton,
-} from "@mantine/core";
-import { IconCheck, IconChevronDown, IconClock, IconPlayerPlay, IconX } from "@tabler/icons-react";
+import { Anchor, Box, Group, Paper, RingProgress, SimpleGrid, Stack, Text, ThemeIcon } from "@mantine/core";
+import { IconCheck, IconClock, IconPlayerPlay, IconX } from "@tabler/icons-react";
 import { formatDate } from "../utils/format.ts";
 import { internshipWeeks, weeksState } from "../utils/internships.ts";
 import type { StudentInternship } from "../api/internships.ts";
@@ -34,16 +21,30 @@ const STATES = {
 
 export function InternshipWeeksCard({ applications }: { applications: StudentInternship[] }) {
     const weeks = internshipWeeks(applications);
-    const [showHistory, setShowHistory] = useState(false);
     const done = weeks.remaining === 0;
+    // "My history": the internships the student was accepted into. Current or
+    // upcoming ones first (earliest start first), then finished ones (most
+    // recently ended first). Applied and rejected ones stay in My applications.
+    const history = applications
+        .filter((a) => a.status === "Accepted")
+        .sort((a, b) => {
+            const aDone = weeksState(a) === "completed";
+            const bDone = weeksState(b) === "completed";
+            if (aDone !== bDone) return aDone ? 1 : -1;
+            return aDone
+                ? b.posting.endDate.localeCompare(a.posting.endDate)
+                : a.posting.startDate.localeCompare(b.posting.startDate);
+        });
 
     return (
-        <Paper withBorder p="lg" radius="lg">
-            <Stack gap="md">
-                <Group gap="xl" wrap="wrap" align="center">
+        // Fills its column, so it ends level with the list card beside it.
+        <Paper withBorder p="xl" radius="lg" h="100%">
+            <Stack gap="xl">
+                {/* The weeks: the ring, then the three figures with room to breathe. */}
+                <Group gap={40} wrap="wrap" align="center">
                     <RingProgress
-                        size={110}
-                        thickness={10}
+                        size={140}
+                        thickness={12}
                         roundCaps
                         sections={
                             // No section at 0, or the round cap draws a dot.
@@ -60,8 +61,8 @@ export function InternshipWeeksCard({ applications }: { applications: StudentInt
                                 : []
                         }
                         label={
-                            <Stack gap={0} align="center">
-                                <Text fz={24} fw={700} lh={1}>
+                            <Stack gap={2} align="center">
+                                <Text fz={30} fw={700} lh={1}>
                                     {weeks.completed}
                                 </Text>
                                 <Text fz="xs" c="dimmed">
@@ -70,16 +71,18 @@ export function InternshipWeeksCard({ applications }: { applications: StudentInt
                             </Stack>
                         }
                     />
-                    <Stack gap="sm" style={{ flex: 1, minWidth: 240 }}>
+                    <Stack gap="lg" style={{ flex: 1, minWidth: 260 }}>
                         <div>
-                            <Text fw={600}>Your internship weeks</Text>
-                            <Text fz="sm" c="dimmed">
+                            <Text fw={600} fz="lg">
+                                Your internship weeks
+                            </Text>
+                            <Text fz="sm" c="dimmed" mt={4}>
                                 {done
                                     ? "You've completed all your internship weeks."
                                     : `${weeks.remaining} week${weeks.remaining === 1 ? "" : "s"} left to complete. Internships you were accepted to count once they end.`}
                             </Text>
                         </div>
-                        <SimpleGrid cols={3} spacing="xs">
+                        <SimpleGrid cols={3} spacing="md">
                             <Stat label="Completed" weeks={weeks.completed} bg="brand.0" />
                             <Stat label="In progress" weeks={weeks.inProgress} bg="gray.0" />
                             <Stat
@@ -92,36 +95,23 @@ export function InternshipWeeksCard({ applications }: { applications: StudentInt
                     </Stack>
                 </Group>
 
-                {applications.length > 0 && (
-                    <Box>
-                        <UnstyledButton
-                            onClick={() => setShowHistory((s) => !s)}
-                            aria-expanded={showHistory}
-                        >
-                            <Group gap={6}>
-                                <Text fz="sm" fw={600} c="brand.8">
-                                    {showHistory ? "Hide" : "Show"} week history (
-                                    {applications.length})
-                                </Text>
-                                <IconChevronDown
-                                    size={16}
-                                    color="var(--mantine-color-brand-8)"
-                                    style={{
-                                        transform: showHistory ? "rotate(180deg)" : undefined,
-                                        transition: "transform 150ms",
-                                    }}
-                                />
-                            </Group>
-                        </UnstyledButton>
-                        <Collapse expanded={showHistory}>
-                            <Stack gap={0} mt="xs">
-                                {applications.map((a) => (
-                                    <HistoryRow key={a.posting._id} item={a} />
-                                ))}
-                            </Stack>
-                        </Collapse>
-                    </Box>
-                )}
+                {/* My history, always shown; an entry opens that internship. */}
+                <Box>
+                    <Text fz="sm" fw={600} c="brand.8">
+                        My history ({history.length})
+                    </Text>
+                    {history.length > 0 ? (
+                        <Stack gap={0} mt="xs">
+                            {history.map((a) => (
+                                <HistoryRow key={a.posting._id} item={a} />
+                            ))}
+                        </Stack>
+                    ) : (
+                        <Text fz="sm" c="dimmed" mt="xs">
+                            Internships you are accepted into appear here, current ones first.
+                        </Text>
+                    )}
+                </Box>
             </Stack>
         </Paper>
     );
@@ -139,11 +129,11 @@ function Stat({
     color?: string;
 }) {
     return (
-        <Box bg={bg} p="xs" style={{ borderRadius: 10 }}>
-            <Text fz="xs" c={color ?? "dimmed"}>
+        <Box bg={bg} px="md" py="sm" style={{ borderRadius: 12 }}>
+            <Text fz="sm" c={color ?? "dimmed"}>
                 {label}
             </Text>
-            <Text fz="lg" fw={700} c={color}>
+            <Text fz={22} fw={700} c={color} mt={2}>
                 {weeks} wk{weeks === 1 ? "" : "s"}
             </Text>
         </Box>
@@ -158,10 +148,10 @@ function HistoryRow({ item }: { item: StudentInternship }) {
         <Group
             wrap="nowrap"
             gap="sm"
-            py="xs"
+            py="sm"
             style={{ borderTop: "1px solid var(--mantine-color-gray-2)" }}
         >
-            <ThemeIcon variant="light" color={color} radius="xl" size={30}>
+            <ThemeIcon variant="light" color={color} radius="xl" size={32}>
                 <Icon size={16} />
             </ThemeIcon>
             <Box style={{ flex: 1, minWidth: 0 }}>
