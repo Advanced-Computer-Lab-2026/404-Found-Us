@@ -216,6 +216,25 @@ export async function seedEvalUsers() {
         },
     });
 
+    // Elective guide (Req 129-142): the 9th-semester Normal Student that electives.seed.ts
+    // uses (normal9@). Created here first so she has a real name; seedElectives then adds
+    // her grades. Her electives list shows DMET 912 (Augmented and Virtual Reality) as Full.
+    await upsertUser({
+        email: "normal9@student.guc.edu.eg",
+        fullName: "Nour Hesham Abdelaziz",
+        role: "Normal Student",
+        student: {
+            studentId: "58-20009",
+            studentType: "Normal",
+            major: "CS",
+            currentSemester: 9,
+            academicStanding: "Good Academic Standing",
+            gpa: 1.9,
+            completedHours: 150,
+            workflow: { status: "Schedule Assigned" },
+        },
+    });
+
     const inactive1 = await upsertUser({
         email: "inactive1@student.guc.edu.eg",
         fullName: "Seif Ayman Lotfy",

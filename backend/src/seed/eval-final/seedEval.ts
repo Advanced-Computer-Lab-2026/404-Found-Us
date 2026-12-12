@@ -13,6 +13,7 @@ import { seedEvalRewards } from "./rewards.eval.js";
 import { seedElectives } from "../electives.seed.js";
 import { seedEvalInternships } from "./internships.eval.js";
 import { seedEvalAnalyticsQueries } from "./analyticsQueries.eval.js";
+import { seedEvalForms } from "./forms.eval.js";
 
 /**
  * Builds the evaluation database: wipes the LOCAL database and fills it with the
@@ -76,6 +77,8 @@ async function main(): Promise<void> {
         await seedEvalInternships();
         // Ask Your Data: questions reported as not helpful, for the admin questions log.
         await seedEvalAnalyticsQueries();
+        // Forms: one per status and audience kind, with answers for the results pages.
+        await seedEvalForms();
         // Last: "Season Year" names (Winter 2026, Spring 2027, ...).
         await renameTermsSeasonYear();
 
