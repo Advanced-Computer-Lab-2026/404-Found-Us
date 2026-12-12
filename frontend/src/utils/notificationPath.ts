@@ -48,6 +48,11 @@ export function notificationPath(
             return isStaff(role) ? `/exit-exam-requests/${id}` : null;
         case "removal-request":
             return role === "Coordinator" ? "/removal-requests" : null;
+        // Req 136-139: elective choices; the id is the selection's, not the student's.
+        case "elective-selection":
+            if (isStudent(role)) return "/electives";
+            if (role === "Advisor") return "/advising-students";
+            return role === "Coordinator" ? "/elective-selection?status=Submitted" : null;
         default:
             return null;
     }

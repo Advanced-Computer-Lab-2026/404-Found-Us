@@ -137,8 +137,10 @@ export function StudentDetailsView({
         student.currentSemester >= BACHELOR_SEMESTER && (coordinator || Boolean(eligibility));
     const showCredit = advising || Boolean(allowance) || Boolean(student.creditAllowanceError);
     // Req 138: a 9th- or 10th-semester advising student's elective survey and recommendations.
+    // Req 139: the Coordinator also opens a Normal Student's, to approve or reject their choices.
     const showElectives =
-        advising && (advisor || coordinator) && [9, 10].includes(student.currentSemester);
+        (advising ? advisor || coordinator : coordinator) &&
+        [9, 10].includes(student.currentSemester);
 
     // The student's other pages, as outlined buttons beside the main action.
     // The open tab is kept in the URL (?tab=transcript), so links can open one.
@@ -313,7 +315,7 @@ export function StudentDetailsView({
                             <Fact label="Last updated">{formatDateTime(student.lastUpdated)}</Fact>
                         </FactSection>
                         {/* Line between Schedule and Credit hours (only when Credit hours shows) */}
-                                                {showCredit && <Divider mt={-12} />}
+                        {showCredit && <Divider mt={-12} />}
                         {showCredit && (
                             <FactSection
                                 title="Credit hours"
@@ -357,10 +359,9 @@ export function StudentDetailsView({
                                 )}
                             </FactSection>
                         )}
-                        
 
                         {/* Line between the sections above and Advising */}
-                                                <Divider mt={-12} />
+                        <Divider mt={-12} />
 
                         <FactSection
                             title={advising ? "Advising" : "Standing & requests"}
@@ -376,7 +377,7 @@ export function StudentDetailsView({
                             action={
                                 advising &&
                                 coordinator && (
-                                                                        <Button
+                                    <Button
                                         size="xs"
                                         // Light fill so it reads as a button, not plain text
                                         variant="light"

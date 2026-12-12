@@ -41,6 +41,8 @@ import { settledExtraHours, hasUnsettledApproval } from "../payments/settledAllo
 import { bachelorRouter } from "./bachelor.route.js";
 import { scheduleHistoryRouter } from "./advisingScheduleHistory.route.js";
 import { isOfferingEligible } from "../offerings/offeringEligibility.js";
+import { ElectiveWindow } from "../electives/ElectiveWindow.js";
+import { ElectiveSelection } from "../electives/ElectiveSelection.js";
 export const advisingScheduleRouter = Router();
 
 // Req 123: mounted before the "/:studentId" handlers so "schedule-history" is
@@ -230,12 +232,35 @@ export async function getAdditionalCourseOptions(
         excludedCourseIds,
     };
 
-    const eligibleCourses = courses.filter((course) =>
-        offerings.some(
-            (offering) =>
-                offering.course.toString() === course._id.toString() &&
-                isEligibleAdditionalCourse(course, offering, context),
-        ),
+    // Sprint 3, Req 139: in a term with elective selection, an elective course is
+    // offered here only once the Advisor has approved it among the student's
+    // ranked choices. Elective placeholders ("ELEC 9-I") and other courses are
+    // unaffected, and so are terms without an elective window.
+    const electiveWindow = await ElectiveWindow.exists({ term: termId }).session(session ?? null);
+    const approvedElectiveIds = new Set<string>();
+    if (electiveWindow) {
+        const selection = await ElectiveSelection.findOne({ student: studentId, term: termId })
+            .select("choices")
+            .session(session ?? null)
+            .lean();
+        for (const choice of selection?.choices ?? []) {
+            if (choice.status === "approved") approvedElectiveIds.add(choice.course.toString());
+        }
+    }
+    const electiveAllowed = (course: { _id: mongoose.Types.ObjectId; courseType?: string; courseCode: string }) =>
+        !electiveWindow ||
+        course.courseType !== "elective" ||
+        /^ELEC\b/i.test(course.courseCode) ||
+        approvedElectiveIds.has(course._id.toString());
+
+    const eligibleCourses = courses.filter(
+        (course) =>
+            electiveAllowed(course) &&
+            offerings.some(
+                (offering) =>
+                    offering.course.toString() === course._id.toString() &&
+                    isEligibleAdditionalCourse(course, offering, context),
+            ),
     );
 
     const unselectedMandatoryCourseIds = [...mandatoryCandidateIds].filter(

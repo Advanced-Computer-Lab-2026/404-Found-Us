@@ -180,14 +180,19 @@ electiveRouter.post("/survey/skip", requireAuth, requireElectiveStudent, async (
 });
 
 // Req 138 (Advisor / Coordinator): an advising student's survey answers and recommendations.
+// Req 139: a Coordinator also opens a Normal Student's, as they decide on their choices.
 electiveRouter.get(
     "/students/:studentId",
     requireAuth,
     requireRole("Advisor", "Coordinator"),
     async (req, res, next) => {
         try {
+            const roles: ("Advising Student" | "Normal Student")[] =
+                req.user!.role === "Coordinator"
+                    ? ["Advising Student", "Normal Student"]
+                    : ["Advising Student"];
             const student = await User.findOne({
-                role: "Advising Student",
+                role: { $in: roles },
                 "student.studentId": pathParam(req.params, "studentId"),
             });
             if (!student) throw new ElectiveError(404, "Advising student not found");

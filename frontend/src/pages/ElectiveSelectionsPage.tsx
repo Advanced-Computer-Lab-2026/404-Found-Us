@@ -162,9 +162,7 @@ export function ElectiveSelectionsPage() {
                 minWidth={1000}
                 defaultSort={{ key: "student", direction: "asc" }}
                 onRowClick={(row) =>
-                    navigate(
-                        `/students/${encodeURIComponent(row.studentId)}${row.studentType === "Advising" ? "?tab=electives" : ""}`,
-                    )
+                    navigate(`/students/${encodeURIComponent(row.studentId)}?tab=electives`)
                 }
                 rowLabel={(row) => `Open ${row.fullName}`}
                 empty={

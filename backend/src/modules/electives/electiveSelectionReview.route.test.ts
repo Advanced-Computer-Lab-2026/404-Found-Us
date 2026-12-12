@@ -155,6 +155,23 @@ describe("Req 139: the Advisor approves or rejects elective choices", () => {
         expect([await seats("RV 1"), await seats("RV 2"), await seats("RV 3")]).toEqual([1, 0, 1]);
     });
 
+    it("offers only the approved electives as additional courses in the advising schedule", async () => {
+        const termId = (await AcademicTerm.findOne({ isActive: true }))!._id.toString();
+        const advisor = await login("rv.advisor@guc.edu.eg");
+        const electiveCodes = async (studentId: string) => {
+            const res = await advisor.get(`/api/advising-schedules/${studentId}/eligible-courses`).query({ termId });
+            expect(res.status).toBe(200);
+            return res.body.courses
+                .map((c: { courseCode: string }) => c.courseCode)
+                .filter((code: string) => code.startsWith("RV "))
+                .sort();
+        };
+        // rv.a: RV 1 and RV 3 approved, RV 2 rejected.
+        expect(await electiveCodes("72-00001")).toEqual(["RV 1", "RV 3"]);
+        // rv.f has submitted nothing: no elective until the advisor approves one.
+        expect(await electiveCodes("72-00006")).toEqual([]);
+    });
+
     it("rejects with a note when nothing is left to approve", async () => {
         await submit("rv.c@student.guc.edu.eg", ["RV 2", "RV 5"]);
         const res = await (await login("rv.advisor@guc.edu.eg"))
@@ -183,11 +200,33 @@ describe("Req 139: the Advisor approves or rejects elective choices", () => {
         expect(await seats("RV 4")).toBe(1);
     });
 
-    it("refuses a normal student's selection and a student with nothing submitted", async () => {
+    it("lets only a Coordinator decide on a Normal Student's choices", async () => {
         await submit("rv.normal@student.guc.edu.eg", ["RV 1", "RV 5"]);
+        // Advisors do not handle Normal Students.
+        const advisor = await login("rv.advisor@guc.edu.eg");
+        expect((await advisor.get(`${base}/students/72-00009`)).status).toBe(404);
+        expect((await advisor.post(`${base}/students/72-00009/review`).send({ decisions: approve("RV 1") })).status).toBe(404);
+
         const coordinator = await login("rv.coord@guc.edu.eg");
-        // A Normal Student is not an advising student here.
-        expect((await coordinator.post(`${base}/students/72-00009/review`).send({ decisions: approve("RV 1") })).status).toBe(404);
+        const view = await coordinator.get(`${base}/students/72-00009`);
+        expect(view.status).toBe(200);
+        expect(view.body).toMatchObject({ studentType: "Normal", mayReview: true, selection: { status: "Submitted" } });
+
+        const before = [await seats("RV 1"), await seats("RV 5")];
+        const res = await coordinator
+            .post(`${base}/students/72-00009/review`)
+            .send({ decisions: approve("RV 1", "RV 5"), note: "Approved." });
+        expect(res.status).toBe(200);
+        expect(res.body).toMatchObject({ status: "Approved", studentType: "Normal" });
+        expect(res.body.creditCheck ?? null).toBeNull();
+        expect([await seats("RV 1"), await seats("RV 5")]).toEqual([before[0]! + 1, before[1]! + 1]);
+        const student = await User.findOne({ email: "rv.normal@student.guc.edu.eg" });
+        const note = await Notification.findOne({ userId: student!._id, title: "Elective choices approved" });
+        expect(note?.body).toBe("The coordinator's note: Approved.");
+    });
+
+    it("refuses a student with nothing submitted, or no decisions", async () => {
+        const coordinator = await login("rv.coord@guc.edu.eg");
         expect((await coordinator.post(`${base}/students/72-00006/review`).send({ decisions: approve("RV 1") })).status).toBe(409);
         expect((await coordinator.post(`${base}/students/72-00006/review`).send({ decisions: [] })).status).toBe(400);
     });

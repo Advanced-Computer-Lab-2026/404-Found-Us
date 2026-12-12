@@ -124,6 +124,12 @@ describe("Req 136: submitting ranked elective choices", () => {
             offering[code] = created._id.toString();
         }
 
+        await User.create({
+            email: "el.coord@guc.edu.eg",
+            password,
+            fullName: "Elective Coordinator",
+            role: "Coordinator",
+        });
         const advisor = await User.create({
             email: "el.advisor@guc.edu.eg",
             password,
@@ -230,51 +236,44 @@ describe("Req 136: submitting ranked elective choices", () => {
         expect(await ElectiveSelection.countDocuments()).toBe(0);
     });
 
-    it("confirms a Normal Student's choices in rank order and takes the seats", async () => {
+    it("sends a Normal Student's choices to the Coordinator without taking a seat", async () => {
         const agent = await login("normal.a@student.guc.edu.eg");
         const before = [await seatsTaken("ELV 901"), await seatsTaken("ELV 902"), await seatsTaken("ELV 906")];
         const res = await agent
             .post(base)
             .send({ choices: [offering["ELV 901"], offering["ELV 902"], offering["ELV 906"]] });
         expect(res.status).toBe(201);
-        expect(res.body).toMatchObject({ status: "Confirmed", studentType: "Normal" });
+        expect(res.body).toMatchObject({ status: "Submitted", studentType: "Normal" });
+        expect(res.body.creditCheck ?? null).toBeNull();
         expect(res.body.choices.map((c: { courseCode: string; status: string; rank: number }) => [c.rank, c.courseCode, c.status])).toEqual([
-            [1, "ELV 901", "confirmed"],
-            [2, "ELV 902", "confirmed"],
+            [1, "ELV 901", "submitted"],
+            [2, "ELV 902", "submitted"],
             [3, "ELV 906", "alternative"],
         ]);
-        expect([await seatsTaken("ELV 901"), await seatsTaken("ELV 902"), await seatsTaken("ELV 906")]).toEqual([
-            before[0]! + 1,
-            before[1]! + 1,
-            before[2],
-        ]);
+        // Seats are taken only when the Coordinator approves (Req 139).
+        expect([await seatsTaken("ELV 901"), await seatsTaken("ELV 902"), await seatsTaken("ELV 906")]).toEqual(before);
+        const coordinator = await User.findOne({ email: "el.coord@guc.edu.eg" });
+        expect(await Notification.countDocuments({ userId: coordinator!._id, title: "Elective choices to review" })).toBe(1);
 
         // Once is enough; changing it is Req 137.
         const again = await agent.post(base).send({ choices: [offering["ELV 907"], offering["ELV 908"]] });
         expect(again.status).toBe(409);
-        expect((await agent.get(base)).body.selection).toMatchObject({ status: "Confirmed" });
+        expect((await agent.get(base)).body.selection).toMatchObject({ status: "Submitted" });
     });
 
-    it("gives the last seat to exactly one of two students submitting at the same moment", async () => {
+    it("lets two students both choose an elective with one seat left: the seat goes on approval", async () => {
         const [b, c] = [await login("normal.b@student.guc.edu.eg"), await login("normal.c@student.guc.edu.eg")];
         const choices = [offering["ELV 903"], offering["ELV 907"], offering["ELV 908"]];
-        const results = await Promise.all([
-            b.post(base).send({ choices }),
-            c.post(base).send({ choices }),
-        ]);
+        const results = await Promise.all([b.post(base).send({ choices }), c.post(base).send({ choices })]);
         expect(results.map((r) => r.status)).toEqual([201, 201]);
-        const got903 = results.filter((r) =>
-            r.body.choices.some((x: { courseCode: string; status: string }) => x.courseCode === "ELV 903" && x.status === "confirmed"),
-        );
-        // One holds the seat; the other has ELV 903 marked full and moved to the next choices.
-        expect(got903).toHaveLength(1);
-        const other = results.find((r) => !got903.includes(r))!;
-        expect(other.body.choices.map((x: { status: string }) => x.status)).toEqual(["full", "confirmed", "confirmed"]);
-        expect(await seatsTaken("ELV 903")).toBe(1); // never above capacity
+        for (const r of results) {
+            expect(r.body.choices.map((x: { status: string }) => x.status)).toEqual(["submitted", "submitted", "alternative"]);
+        }
+        expect(await seatsTaken("ELV 903")).toBe(0);
     });
 
     it("refuses when no choice has a seat left, and saves nothing", async () => {
-        // ELV 903 is now full; choosing only full electives is refused before any seat is taken.
+        // ELV 904 is full; a full elective is refused before anything is saved.
         const res = await (await login("normal.d@student.guc.edu.eg"))
             .post(base)
             .send({ choices: [offering["ELV 903"], offering["ELV 904"]] });

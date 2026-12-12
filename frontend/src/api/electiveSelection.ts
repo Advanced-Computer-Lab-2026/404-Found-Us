@@ -103,9 +103,10 @@ export interface ReviewedChoice {
 }
 
 export interface StudentElectiveChoices {
+    studentType: "Normal" | "Advising";
     window: { state: ElectiveOverview["window"]["state"]; closesAt: string | null };
     electiveCount: number;
-    /** This Advisor is the student's own, or a Coordinator. */
+    /** This Advisor is the student's own, or a Coordinator (the only reviewer of a Normal Student). */
     mayReview: boolean;
     selection:
         | (Omit<ElectiveSelection, "choices"> & {
