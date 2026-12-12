@@ -1,0 +1,169 @@
+/* Req 132-135: elective cards and the survey. */
+
+.elective-card {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 16px;
+    align-items: start;
+    width: 100%;
+    padding: 18px 20px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 12px;
+    background: var(--mantine-color-body);
+    text-align: left;
+    transition:
+        border-color 120ms ease,
+        box-shadow 120ms ease;
+}
+
+.elective-card:hover,
+.elective-card:has(.elective-card-open:focus-visible) {
+    border-color: var(--mantine-primary-color-filled);
+    box-shadow: 0 2px 10px rgb(0 0 0 / 6%);
+}
+
+/* The title opens the elective; its ::after covers the card so the whole card is clickable. */
+.elective-card-open::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: 12px;
+}
+
+.elective-card-open:focus-visible {
+    outline: none;
+}
+
+/* Req 136: the Add button sits above the stretched link. */
+.elective-card-action {
+    position: relative;
+    z-index: 1;
+}
+
+.elective-card[data-full] {
+    opacity: 0.75;
+}
+
+.elective-card-side {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 12px;
+    min-width: 76px;
+}
+
+.elective-rank {
+    min-width: 32px;
+    text-align: center;
+    color: var(--mantine-color-dimmed);
+    font-weight: 700;
+}
+
+.elective-reasons .mantine-List-itemWrapper {
+    align-items: flex-start;
+}
+
+.elective-question-number {
+    color: var(--mantine-color-dimmed);
+    font-variant-numeric: tabular-nums;
+}
+
+.elective-ranking-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 10px;
+    border: 1px solid var(--mantine-color-default-border);
+    border-radius: 10px;
+}
+
+.electives-workspace {
+    container: electives / inline-size;
+    min-width: 0;
+}
+
+.elective-choices-panel {
+    min-width: 0;
+    scroll-margin-top: 88px;
+}
+
+.elective-catalog {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: stretch;
+    gap: 12px;
+}
+
+@container electives (min-width: 1000px) {
+    .elective-catalog {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+@container electives (min-width: 700px) {
+    .electives-workspace .elective-submitted-choices {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 0 24px;
+    }
+}
+
+@container electives (max-width: 480px) {
+    .electives-workspace .elective-submitted-choice {
+        flex-wrap: wrap;
+    }
+
+    .elective-submitted-choice > :first-child {
+        flex: 1 0 100%;
+    }
+
+    .elective-submitted-choice [data-truncate] {
+        overflow: visible;
+        white-space: normal;
+    }
+}
+
+@media (max-width: 600px) {
+    .app-shell:has(.electives-workspace) {
+        /* The shell's inline desktop spacing otherwise crowds this page. */
+        padding: 12px !important;
+        gap: 12px !important;
+    }
+}
+
+.elective-prompt {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    gap: 12px 16px;
+    align-items: center;
+}
+
+@media (max-width: 640px) {
+    .elective-prompt {
+        grid-template-columns: auto minmax(0, 1fr);
+    }
+
+    /* On a phone the buttons take their own row, under the text and side by side. */
+    .elective-prompt-actions {
+        grid-column: 1 / -1;
+    }
+
+    .elective-prompt-actions > * {
+        flex: 1;
+    }
+
+    .elective-card {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .elective-card-side {
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+    }
+
+    .elective-rank {
+        display: none;
+    }
+}

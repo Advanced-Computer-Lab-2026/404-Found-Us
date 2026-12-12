@@ -465,7 +465,11 @@ export function NotificationsPage() {
                                             rightSection={<IconArrowRight size={16} />}
                                             onClick={() => {
                                                 setOpened(null);
-                                                navigate(path);
+                                                if (path.startsWith("http")) {
+                                                    window.location.assign(path);
+                                                } else {
+                                                    navigate(path);
+                                                }
                                             }}
                                         >
                                             Go to {destinationName(path)}

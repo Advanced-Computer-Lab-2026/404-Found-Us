@@ -29,6 +29,13 @@ import { exitExamRouter } from "./graduationPlans/exitExam.route.js";
 import { topicRouter } from "./bachelorTopics/topic.route.js";
 import analyticsQueryLogRouter from "./analytics/analytics-query-log.routes.js";
 import { analyticsRouter } from "./analytics/analytics.route.js";
+import { internshipRouter } from "./internships/internship.route.js";
+import { rewardsRouter } from "./rewards/rewards.route.js";
+import { formRouter } from "./forms/form.route.js";
+import { respondRouter } from "./forms/respond.route.js";
+import { templateRouter } from "./forms/template.route.js";
+import { electiveRouter } from "./electives/electives.route.js";
+import { electiveSelectionRouter } from "./electives/electiveSelection.route.js";
 export const apiRouter = Router();
 
 apiRouter.use(healthRouter);
@@ -62,3 +69,15 @@ apiRouter.use("/graduation-plans", graduationPlanRouter);
 apiRouter.use("/exit-exam-requests", exitExamRouter);
 apiRouter.use("/bachelor-topics", topicRouter);
 apiRouter.use("/analytics", analyticsRouter);
+// Req 129: internal internship postings, linked to each eligible student.
+apiRouter.use("/internships", internshipRouter);
+// Extra feature: Sponsor Rewards (earn points from surveys and AI logs, redeem vouchers).
+apiRouter.use("/rewards", rewardsRouter);
+apiRouter.use("/forms", formRouter);
+apiRouter.use("/respond", respondRouter);
+apiRouter.use("/form-templates", templateRouter);
+// Req 136-137: ranking and submitting choices. Before electiveRouter, whose
+// GET /:courseCode would otherwise catch /selection.
+apiRouter.use("/electives/selection", electiveSelectionRouter);
+// Req 129-135, 138: elective survey, eligible electives and recommendations.
+apiRouter.use("/electives", electiveRouter);

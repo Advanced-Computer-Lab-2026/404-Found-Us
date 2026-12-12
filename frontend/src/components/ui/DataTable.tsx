@@ -57,6 +57,7 @@ export function DataTable<Row>({
     onRetry,
     empty,
     onRowClick,
+    rowClickable,
     rowLabel,
     minWidth = 720,
     noun,
@@ -75,6 +76,8 @@ export function DataTable<Row>({
     onRetry?: () => void;
     empty: { title: string; text?: ReactNode; icon?: ReactNode; action?: ReactNode };
     onRowClick?: (row: Row) => void;
+    /** With onRowClick: which rows open something. Leave it out when all of them do. */
+    rowClickable?: (row: Row) => boolean;
     /** What opening a row does, for screen readers: "Open Sample Student's details". */
     rowLabel?: (row: Row) => string;
     minWidth?: number;
@@ -200,7 +203,7 @@ export function DataTable<Row>({
                         {shown.map((row) => (
                             <Table.Tr
                                 key={rowKey(row)}
-                                {...(onRowClick
+                                {...(onRowClick && (rowClickable?.(row) ?? true)
                                     ? {
                                           className: "data-table-row",
                                           tabIndex: 0,
