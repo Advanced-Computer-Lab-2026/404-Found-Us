@@ -65,25 +65,44 @@ function parseLogFilters({ role, from, to, search }: { role?: unknown; from?: un
     };
 }
 
-const repeatedQuestionGroups: PipelineStage.Group = {
+const questionIssueGroups: PipelineStage.Group = {
     $group: {
         _id: "$question",
-        submissions: { $sum: 1 },
         incorrect: {
             $sum: { $cond: [{ $and: [
                 { $eq: ["$answered", true] },
                 { $eq: [{ $type: "$reportedIncorrectAt" }, "date"] },
+                { $ne: [{ $ifNull: ["$feedbackReason", null] }, "other"] },
             ] }, 1, 0] },
         },
-        noMetric: {
+        other: {
             $sum: { $cond: [{ $and: [
-                { $eq: ["$noMetricMatched", true] },
-                { $eq: ["$answered", false] },
-                { $eq: [{ $ifNull: ["$metric", ""] }, ""] },
+                { $eq: [{ $type: "$reportedIncorrectAt" }, "date"] },
+                { $eq: ["$feedbackReason", "other"] },
             ] }, 1, 0] },
         },
     },
 };
+
+const noMetricFilters = {
+    noMetricMatched: true,
+    answered: false,
+    $or: [{ metric: null }, { metric: "" }],
+};
+
+const repeatedNoMetricQuestions: (PipelineStage.Match | PipelineStage.Group | PipelineStage.Lookup)[] = [
+    { $match: noMetricFilters },
+    { $group: { _id: "$question" } },
+    // The lookup checks the whole collection, including asks outside the current filters.
+    { $lookup: {
+        from: AnalyticsQuery.collection.name,
+        localField: "_id",
+        foreignField: "question",
+        pipeline: [{ $limit: 2 }, { $project: { _id: 1 } }],
+        as: "history",
+    } },
+    { $match: { "history.1": { $exists: true } } },
+];
 
 router.get("/query-log", requireAuth, requireRole("Administrator"), async (req, res, next) => {
     try {
@@ -157,23 +176,24 @@ router.get("/query-log/summary", requireAuth, requireRole("Administrator"), asyn
         }
 
         type Summary = {
-            repeated: { incorrectQuestions: number; noMetricQuestions: number }[];
+            issues: { incorrectQuestions: number; otherQuestions: number }[];
+            noMetric: { count: number }[];
             byRole: { role: AskerRole; submissions: number; distinctAskers: number }[];
         };
 
         const [summary] = await AnalyticsQuery.aggregate<Summary>([
             { $match: parsed.filters },
             { $facet: {
-                repeated: [
-                    repeatedQuestionGroups,
-                    { $match: { submissions: { $gte: 2 } } },
+                issues: [
+                    questionIssueGroups,
                     { $group: {
                         _id: null,
                         incorrectQuestions: { $sum: { $cond: [{ $gt: ["$incorrect", 0] }, 1, 0] } },
-                        noMetricQuestions: { $sum: { $cond: [{ $gt: ["$noMetric", 0] }, 1, 0] } },
+                        otherQuestions: { $sum: { $cond: [{ $gt: ["$other", 0] }, 1, 0] } },
                     } },
                     { $project: { _id: 0 } },
                 ],
+                noMetric: [...repeatedNoMetricQuestions, { $count: "count" }],
                 byRole: [
                     { $group: { _id: { role: "$askedByRole", asker: "$askedBy" }, submissions: { $sum: 1 } } },
                     { $group: { _id: "$_id.role", submissions: { $sum: "$submissions" }, distinctAskers: { $sum: 1 } } },
@@ -184,8 +204,9 @@ router.get("/query-log/summary", requireAuth, requireRole("Administrator"), asyn
         ]);
 
         res.json({
-            incorrectQuestions: summary?.repeated[0]?.incorrectQuestions ?? 0,
-            noMetricQuestions: summary?.repeated[0]?.noMetricQuestions ?? 0,
+            incorrectQuestions: summary?.issues[0]?.incorrectQuestions ?? 0,
+            noMetricQuestions: summary?.noMetric[0]?.count ?? 0,
+            otherQuestions: summary?.issues[0]?.otherQuestions ?? 0,
             byRole: summary?.byRole ?? [],
         });
     } catch (error) {
@@ -203,7 +224,7 @@ router.get("/query-log/submissions", requireAuth, requireRole("Administrator"), 
 
         const section = req.query.section ?? "activity";
         const requestedPage = req.query.page ?? "1";
-        if (section !== "activity" && section !== "incorrect" && section !== "no-metric") {
+        if (section !== "activity" && section !== "incorrect" && section !== "no-metric" && section !== "other") {
             res.status(400).json({ error: "Invalid question log section" });
             return;
         }
@@ -213,20 +234,25 @@ router.get("/query-log/submissions", requireAuth, requireRole("Administrator"), 
         }
 
         let filters: PipelineStage.Match["$match"] = parsed.filters;
-        if (section !== "activity") {
-            const issue = section === "incorrect" ? "incorrect" : "noMetric";
+        if (section === "incorrect") {
+            filters = {
+                ...filters,
+                answered: true,
+                reportedIncorrectAt: { $type: "date" },
+                feedbackReason: { $ne: "other" },
+            };
+        } else if (section === "other") {
+            filters = { ...filters, reportedIncorrectAt: { $type: "date" }, feedbackReason: "other" };
+        } else if (section === "no-metric") {
             const repeated = await AnalyticsQuery.aggregate<{ _id: string }>([
                 { $match: filters },
-                repeatedQuestionGroups,
-                { $match: { submissions: { $gte: 2 }, [issue]: { $gte: 1 } } },
+                ...repeatedNoMetricQuestions,
                 { $project: { _id: 1 } },
             ]);
             filters = {
                 ...filters,
                 question: { $in: repeated.map(({ _id }) => _id) },
-                ...(section === "incorrect"
-                    ? { answered: true, reportedIncorrectAt: { $type: "date" } }
-                    : { noMetricMatched: true, answered: false, $or: [{ metric: null }, { metric: "" }] }),
+                ...noMetricFilters,
             };
         }
 
@@ -255,6 +281,8 @@ router.get("/query-log/submissions", requireAuth, requireRole("Administrator"), 
                         metric: { $ifNull: ["$metric", null] },
                         noMetricMatched: { $ifNull: ["$noMetricMatched", false] },
                         reportedIncorrectAt: { $ifNull: ["$reportedIncorrectAt", null] },
+                        feedbackReason: { $ifNull: ["$feedbackReason", null] },
+                        feedbackComment: { $ifNull: ["$feedbackComment", null] },
                         askedByName: { $ifNull: [{ $arrayElemAt: ["$asker.fullName", 0] }, null] },
                         askedByRole: 1,
                         createdAt: 1,

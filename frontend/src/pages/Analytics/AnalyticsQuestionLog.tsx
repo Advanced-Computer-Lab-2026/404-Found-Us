@@ -22,12 +22,14 @@ import { apiRequest } from "../../api/client.ts";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
 
-type Section = "incorrect" | "no-metric";
+const issueSections = ["incorrect", "no-metric", "other"] as const;
+type Section = (typeof issueSections)[number];
 type Period = "all" | "today" | "3d" | "7d" | "30d" | "custom";
 
 type Summary = {
     incorrectQuestions: number;
     noMetricQuestions: number;
+    otherQuestions: number;
 };
 
 type Submission = {
@@ -38,6 +40,8 @@ type Submission = {
     metric: string | null;
     noMetricMatched: boolean;
     reportedIncorrectAt: string | null;
+    feedbackReason: string | null;
+    feedbackComment: string | null;
     askedByName: string | null;
     askedByRole: string;
     createdAt: string;
@@ -49,7 +53,7 @@ type Submissions = {
     pageSize: number;
 };
 
-type ReportSubmission = Pick<Submission, "question" | "answerText" | "metric" | "createdAt">;
+type ReportSubmission = Pick<Submission, "question" | "answerText" | "metric" | "createdAt" | "feedbackComment">;
 
 type IssueReport = {
     generatedAt: Date;
@@ -61,6 +65,7 @@ const emptyFilters = { role: "", from: "", to: "" };
 const sectionTitles: Record<Section, string> = {
     incorrect: "Reported incorrect",
     "no-metric": "No metric matched",
+    other: "Other",
 };
 const periodOptions: { value: Period; label: string }[] = [
     { value: "all", label: "All time" },
@@ -143,8 +148,8 @@ async function fetchIssueSubmissions(section: Section, query: string): Promise<R
         throw new Error("The question log changed during export. Please try again.");
     }
 
-    return rows.map(({ question, answerText, metric, createdAt }) => ({
-        question, answerText, metric, createdAt,
+    return rows.map(({ question, answerText, metric, createdAt, feedbackComment }) => ({
+        question, answerText, metric, createdAt, feedbackComment,
     }));
 }
 
@@ -186,8 +191,8 @@ function IssuesReport({ report }: { report: IssueReport }) {
             <h2>Ask Your Analytics issue report</h2>
             <p>Exported {utcTime.format(report.generatedAt)} UTC</p>
             <p>{filters.length > 0 ? filters.join(" · ") : "All roles and dates"}</p>
-            <p>Includes issues for questions asked at least twice within these filters.</p>
-            {(["incorrect", "no-metric"] as const).map((section) => {
+            <p>Includes reported answers plus no-match submissions for questions asked at least twice overall.</p>
+            {issueSections.map((section) => {
                 const submissions = report.sections[section];
                 const byQuestion = new Map<string, ReportSubmission[]>();
 
@@ -204,7 +209,7 @@ function IssuesReport({ report }: { report: IssueReport }) {
                         {Array.from(byQuestion, ([question, attempts]) => (
                             <article key={question}>
                                 <h4>{question}</h4>
-                                {section === "incorrect" ? (
+                                {section !== "no-metric" ? (
                                     <ul>
                                         {attempts.map((attempt, index) => (
                                             <li key={index}>
@@ -213,6 +218,9 @@ function IssuesReport({ report }: { report: IssueReport }) {
                                                 </time>
                                                 <p><strong>Metric used:</strong> {attempt.metric ? <code>{attempt.metric}</code> : "None recorded"}</p>
                                                 <p className="answer-text"><strong>Answer:</strong> {attempt.answerText || "Answer text wasn’t saved."}</p>
+                                                {section === "other" && attempt.feedbackComment && (
+                                                    <p className="answer-text"><strong>Report comment:</strong> {attempt.feedbackComment}</p>
+                                                )}
                                             </li>
                                         ))}
                                     </ul>
@@ -247,7 +255,7 @@ export function AnalyticsQuestionLog() {
     const [filters, setFilters] = useState(emptyFilters);
     const [period, setPeriod] = useState<Period>("all");
     const [filtersOpen, setFiltersOpen] = useState(false);
-    const [section, setSection] = useState<Section | null>(null);
+    const [sectionPreference, setSectionPreference] = useState<Section | null>();
     const [page, setPage] = useState(1);
     const [revision, setRevision] = useState(0);
     const [search, setSearch] = useState("");
@@ -282,7 +290,7 @@ export function AnalyticsQuestionLog() {
     const params = new URLSearchParams(activeFilters);
     if (debouncedSearch) params.set("search", debouncedSearch);
     const query = params.toString();
-    const repeatCountQuery = new URLSearchParams(activeFilters).toString();
+    const askCountQuery = new URLSearchParams(activeFilters).toString();
     const invalidDates = Boolean(
         effectiveFilters.from && effectiveFilters.to && effectiveFilters.from > effectiveFilters.to,
     );
@@ -290,6 +298,15 @@ export function AnalyticsQuestionLog() {
         invalidDates ? null : `/analytics/query-log/summary${query ? `?${query}` : ""}`,
         revision,
     );
+
+    const data = summary?.data;
+    const questionCounts = {
+        incorrect: data?.incorrectQuestions,
+        "no-metric": data?.noMetricQuestions,
+        other: data?.otherQuestions,
+    };
+    const defaultSection = issueSections.find((key) => (questionCounts[key] ?? 0) > 0);
+    const section = sectionPreference === undefined ? defaultSection : sectionPreference;
 
     if (section) {
         params.set("section", section);
@@ -301,7 +318,7 @@ export function AnalyticsQuestionLog() {
     );
     const groups = useQuestionLogData<{ rows: { question: string; timesAsked: number }[] }>(
         section && !invalidDates
-            ? `/analytics/query-log${repeatCountQuery ? `?${repeatCountQuery}` : ""}`
+            ? `/analytics/query-log${askCountQuery ? `?${askCountQuery}` : ""}`
             : null,
         revision,
     );
@@ -332,7 +349,7 @@ export function AnalyticsQuestionLog() {
     }
 
     function toggleDetails(nextSection: Section) {
-        setSection((current) => (current === nextSection ? null : nextSection));
+        setSectionPreference(section === nextSection ? null : nextSection);
         setPage(1);
     }
 
@@ -345,14 +362,15 @@ export function AnalyticsQuestionLog() {
         setExporting(true);
         setExportError("");
         try {
-            const [incorrect, noMetric] = await Promise.all([
+            const [incorrect, noMetric, other] = await Promise.all([
                 fetchIssueSubmissions("incorrect", exportQuery),
                 fetchIssueSubmissions("no-metric", exportQuery),
+                fetchIssueSubmissions("other", exportQuery),
             ]);
             setReport({
                 generatedAt: new Date(),
                 scope,
-                sections: { incorrect, "no-metric": noMetric },
+                sections: { incorrect, "no-metric": noMetric, other },
             });
         } catch (error) {
             setExportError(error instanceof Error ? error.message : "Could not prepare the report.");
@@ -382,8 +400,7 @@ export function AnalyticsQuestionLog() {
         );
     }
 
-    const data = summary?.data;
-    const noRepeats = data && data.incorrectQuestions === 0 && data.noMetricQuestions === 0;
+    const noIssues = data && data.incorrectQuestions === 0 && data.noMetricQuestions === 0 && data.otherQuestions === 0;
 
     return (
         <Stack w="100%" gap="md" pb="xl">
@@ -486,13 +503,9 @@ export function AnalyticsQuestionLog() {
             ) : (
                 <Stack gap={6}>
                     <Text component="h2" size="sm" fw={600}>
-                        Repeated questions
-                        <Text component="span" size="sm" c="dimmed" fw={400}>
-                            {" "}
-                            – asked at least twice within the current filters
-                        </Text>
+                        Question issues
                     </Text>
-                    <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="sm">
+                    <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="sm">
                         {([
                             {
                                 key: "incorrect",
@@ -503,8 +516,14 @@ export function AnalyticsQuestionLog() {
                             {
                                 key: "no-metric",
                                 count: data.noMetricQuestions,
-                                description: "Couldn’t match a supported metric",
+                                description: "Asked at least twice overall",
                                 empty: "None missed",
+                            },
+                            {
+                                key: "other",
+                                count: data.otherQuestions,
+                                description: "Reported with an Other reason",
+                                empty: "None reported",
                             },
                         ] as const).map(({ key, count, description, empty }) => {
                             const active = section === key;
@@ -548,7 +567,7 @@ export function AnalyticsQuestionLog() {
                                                 {count > 0 ? description : empty}
                                             </Text>
                                         </Stack>
-                                        {count > 0 && (
+                                        {(active || count > 0) && (
                                             <Text size="xs" fw={500} c="brand.9">
                                                 {active ? "Hide" : "Show"}
                                             </Text>
@@ -558,11 +577,10 @@ export function AnalyticsQuestionLog() {
                             );
                         })}
                     </SimpleGrid>
-                    {noRepeats && filterCount > 0 && (
+                    {noIssues && filterCount > 0 && (
                         <Group gap="xs" align="center">
                             <Text size="xs" c="dimmed">
-                                Nothing counts as repeated with these filters. A question needs at least two asks
-                                inside them, so filtering to one role or a short period can hide it.
+                                No question issues found with these filters.
                             </Text>
                             <Button variant="subtle" size="compact-xs" onClick={clearFilters}>
                                 Clear filters
@@ -622,7 +640,8 @@ export function AnalyticsQuestionLog() {
                                                     <Stack gap="xs">
                                                       <Stack gap="sm">
     {questionRows.map((row) => {
-        const alsoIncorrect = row.reportedIncorrectAt && section !== "incorrect";
+        const alsoIncorrect = row.answered && row.reportedIncorrectAt && row.feedbackReason !== "other" && section !== "incorrect";
+        const alsoOther = row.reportedIncorrectAt && row.feedbackReason === "other" && section !== "other";
         const alsoNoMetric = row.noMetricMatched && section !== "no-metric";
         const answer = row.answerText || (row.answered ? "Answer text wasn’t saved." : null);
 
@@ -658,6 +677,14 @@ export function AnalyticsQuestionLog() {
                     </>
                 )}
 
+                {row.feedbackReason === "other" && row.feedbackComment && (
+                    <>
+                        <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>Report comment</Text>
+                        <Text size="sm" style={{ whiteSpace: "pre-wrap", overflowWrap: "anywhere" }}>
+                            {row.feedbackComment}
+                        </Text>
+                    </>
+                )}
                 <Text size="xs" c="dimmed" style={{ whiteSpace: "nowrap" }}>Asked by</Text>
                 <Text size="sm">
                     <Text component="span" size="sm" fw={500}>
@@ -671,9 +698,10 @@ export function AnalyticsQuestionLog() {
                     </Text>
                 </Text>
 
-                {(alsoIncorrect || alsoNoMetric) && (
+                {(alsoIncorrect || alsoOther || alsoNoMetric) && (
                     <Group gap={6} style={{ gridColumn: "2" }}>
                         {alsoIncorrect && <Badge color="orange" size="xs">Also reported incorrect</Badge>}
+                        {alsoOther && <Badge color="orange" size="xs">Also reported as Other</Badge>}
                         {alsoNoMetric && <Badge color="orange" size="xs">Also no metric matched</Badge>}
                     </Group>
                 )}
