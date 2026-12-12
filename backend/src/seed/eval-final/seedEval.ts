@@ -10,6 +10,9 @@ import { applyProbationStandings } from "./probationStandings.eval.js";
 import { seedEvalOfferings } from "./offerings.eval.js";
 import { seedEvalScenarios } from "./scenarios.eval.js";
 import { seedEvalRewards } from "./rewards.eval.js";
+import { seedElectives } from "../electives.seed.js";
+import { seedEvalInternships } from "./internships.eval.js";
+import { seedEvalAnalyticsQueries } from "./analyticsQueries.eval.js";
 
 /**
  * Builds the evaluation database: wipes the LOCAL database and fills it with the
@@ -67,6 +70,12 @@ async function main(): Promise<void> {
             advising2: advising("advising2"),
             normal1,
         });
+        // Req 129-143: elective window, priorities, survey questions and normal9.
+        await seedElectives({ studentPassword: EVAL_PASSWORD });
+        // Req 129-135: finished internships, the open "AI System" posting and its applicants.
+        await seedEvalInternships();
+        // Ask Your Data: questions reported as not helpful, for the admin questions log.
+        await seedEvalAnalyticsQueries();
         // Last: "Season Year" names (Winter 2026, Spring 2027, ...).
         await renameTermsSeasonYear();
 
