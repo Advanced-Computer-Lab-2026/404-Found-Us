@@ -121,6 +121,10 @@ body {
     background: var(--app-surface);
     clip-path: inset(0 round 10px);
 }
+/* Square corners for a table that sits right under its tabs (internship applicants). */
+.square-table .mantine-Table-table {
+    clip-path: none;
+}
 .mantine-Table-thead .mantine-Table-th {
     background: var(--mantine-color-brand-1);
     color: var(--mantine-color-brand-9);

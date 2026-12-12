@@ -8,6 +8,12 @@
       "port": 5173
     },
     {
+      "name": "backend",
+      "runtimeExecutable": "cmd",
+      "runtimeArgs": ["/c", "npm run dev -w backend"],
+      "port": 5000 
+    },
+    {
       "name": "merge-backend",
       "runtimeExecutable": "cmd",
       "runtimeArgs": ["/c", "set PORT=5002&& set MONGODB_URI=mongodb://127.0.0.1:27017/electives-merge?replicaSet=rs0&& npm run dev -w backend"],

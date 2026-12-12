@@ -1,10 +1,14 @@
 import { Suspense, lazy } from "react";
-import { Center, Loader } from "@mantine/core";
+import { Center, Loader, Text } from "@mantine/core";
 import { Navigate, Route, Routes, useParams } from "react-router";
 import { AuthProvider } from "./context/AuthContext.tsx";
 import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
+import { onFormsHost } from "./utils/formLinks.ts";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { AskYourAnalyticsPage } from "./pages/Analytics/AskYourAnalyticsPage.tsx";
+import { AnalyticsQuestionLogPage } from "./pages/Analytics/AnalyticsQuestionLog.tsx";
+import { FormsLayout } from "./components/forms/FormsLayout.tsx";
 
 // Each page is its own download. Inside the layout PageBoundary shows its
 // loading state; the Suspense here covers the pages outside it.
@@ -226,6 +230,29 @@ const FinancialRecordsPage = lazy(() =>
 // stays in pages/BachelorTopicsPage.tsx. To bring it back, restore this lazy import and
 // <Route path="/bachelor-topics" element={<BachelorTopicsPage />} /> below, and the
 // "Bachelor topics" item in components/Sidebar.tsx.
+// Req 129: internal internship postings (Coordinator) and a student's linked postings.
+const InternshipPostingsPage = lazy(() =>
+    import("./pages/InternshipPostingsPage.tsx").then((module) => ({
+        default: module.InternshipPostingsPage,
+    })),
+);
+// Req 130: a posting's details, seats and signed-up students.
+const InternshipPostingDetailsPage = lazy(() =>
+    import("./pages/InternshipPostingDetailsPage.tsx").then((module) => ({
+        default: module.InternshipPostingDetailsPage,
+    })),
+);
+// Req 129 and 131: the create / edit posting page.
+const InternshipPostingFormPage = lazy(() =>
+    import("./pages/InternshipPostingFormPage.tsx").then((module) => ({
+        default: module.InternshipPostingFormPage,
+    })),
+);
+const MyInternshipsPage = lazy(() =>
+    import("./pages/MyInternshipsPage.tsx").then((module) => ({
+        default: module.MyInternshipsPage,
+    })),
+);
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -252,13 +279,102 @@ const ScheduleHistoryPage = lazy(() =>
         default: module.ScheduleHistoryPage,
     })),
 );
+const RewardsPage = lazy(() =>
+    import("./pages/RewardsPage.tsx").then((module) => ({
+        default: module.RewardsPage,
+    })),
+);
+const RewardsAdminPage = lazy(() =>
+    import("./pages/RewardsAdminPage.tsx").then((module) => ({
+        default: module.RewardsAdminPage,
+    })),
+);
+const RewardsTaskPage = lazy(() =>
+    import("./pages/RewardsTaskPage.tsx").then((module) => ({
+        default: module.RewardsTaskPage,
+    })),
+);
+const RewardsNewTaskPage = lazy(() =>
+    import("./pages/RewardsNewPages.tsx").then((module) => ({
+        default: module.RewardsNewTaskPage,
+    })),
+);
+const RewardsNewVoucherPage = lazy(() =>
+    import("./pages/RewardsNewPages.tsx").then((module) => ({
+        default: module.RewardsNewVoucherPage,
+    })),
+);
 const StudentScheduleHistoryPage = lazy(() =>
     import("./pages/ScheduleHistoryPage.tsx").then((module) => ({
         default: module.StudentScheduleHistoryPage,
     })),
 );
 
+const FormsPage = lazy(() =>
+    import("./pages/FormsPage.tsx").then((module) => ({ default: module.FormsPage })),
+);
+
+const FormEditorPage = lazy(() =>
+    import("./pages/FormEditorPage.tsx").then((module) => ({ default: module.FormEditorPage })),
+);
+
+const FormResultsPage = lazy(() =>
+    import("./pages/FormResultsPage.tsx").then((module) => ({ default: module.FormResultsPage })),
+);
+
+const FormFillPage = lazy(() =>
+    import("./pages/FormFillPage.tsx").then((module) => ({ default: module.FormFillPage })),
+);
+
+/** The forms hostname serves shared forms and the way to sign in to them, nothing else. */
+function FormsSiteRoutes() {
+    return (
+        <Routes>
+            <Route path="/login" element={<LoginPage />} />
+            <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+            <Route element={<FormsLayout />}>
+                <Route
+                    path="/:publicId"
+                    element={
+                        <ProtectedRoute>
+                            <FormFillPage />
+                        </ProtectedRoute>
+                    }
+                />
+            </Route>
+            <Route
+                path="*"
+                element={
+                    <Center h="100vh" p={24}>
+                        <Text ta="center">Open the form link you were given.</Text>
+                    </Center>
+                }
+            />
+        </Routes>
+    );
+}
+
 export function App() {
+    if (onFormsHost) {
+        return (
+            <AuthProvider>
+                <Suspense
+                    fallback={
+                        <Center h="100vh">
+                            <Loader />
+                        </Center>
+                    }
+                >
+                    <FormsSiteRoutes />
+                </Suspense>
+            </AuthProvider>
+        );
+    }
+
+    return mainSite();
+}
+
+function mainSite() {
     return (
         <AuthProvider>
             <Suspense
@@ -271,6 +387,16 @@ export function App() {
                 <Routes>
                     <Route path="/login" element={<LoginPage />} />
                     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+                    <Route element={<FormsLayout />}>
+                        <Route
+                            path="/f/:publicId"
+                            element={
+                                <ProtectedRoute>
+                                    <FormFillPage />
+                                </ProtectedRoute>
+                            }
+                        />
+                    </Route>
 
                     <Route
                         element={
@@ -406,6 +532,8 @@ export function App() {
                         <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
                         <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        <Route path="/analytics" element={<AskYourAnalyticsPage />} />
+                        <Route path="/analytics/question-log" element={<AnalyticsQuestionLogPage />} />
                         {/* Req 140-141: Coordinator's elective-selection list */}
                         <Route path="/elective-selection" element={<ElectiveSelectionsPage />} />
                         {/* Req 142: elective enrollment dashboard */}
@@ -424,10 +552,49 @@ export function App() {
                             element={<AdvisingCourseSelectionPage />}
                         />
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                        {/* Req 129: internal internship postings */}
+                        <Route path="/internships" element={<InternshipPostingsPage />} />
+                        {/* Req 129 and 131: create and edit a posting, as pages */}
+                        <Route path="/internships/new" element={<InternshipPostingFormPage />} />
+                        <Route
+                            path="/internships/:id/edit"
+                            element={<InternshipPostingFormPage />}
+                        />
+                        {/* Req 130: one posting's details and signed-up students */}
+                        <Route path="/internships/:id" element={<InternshipPostingDetailsPage />} />
+                        {/* Req 132-135: a student's internships beside the chosen one,
+                            with eligibility, signing up and withdrawing */}
+                        <Route path="/my-internships" element={<MyInternshipsPage />} />
+                        <Route path="/my-internships/:id" element={<MyInternshipsPage />} />
+                        <Route
+                            path="/my-internship-signups"
+                            element={<Navigate to="/my-internships?show=applied" replace />}
+                        />
+                        {/* Extra feature: Sponsor Rewards, administrator side */}
+                        <Route path="/rewards-admin" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/tasks" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/vouchers" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/sponsors" element={<RewardsAdminPage />} />
+                        <Route path="/rewards-admin/tasks/new" element={<RewardsNewTaskPage />} />
+                        <Route
+                            path="/rewards-admin/vouchers/new"
+                            element={<RewardsNewVoucherPage />}
+                        />
+                        {/* Extra feature: Sponsor Rewards, student side (both student roles) */}
+                        <Route path="/rewards" element={<RewardsPage />} />
+                        <Route path="/rewards/vouchers" element={<RewardsPage />} />
+                        <Route path="/rewards/history" element={<RewardsPage />} />
+                        <Route path="/rewards/tasks/:id" element={<RewardsTaskPage />} />
                         <Route
                             path="/advising-students/:studentId/advising-schedule/slots"
                             element={<AdvisingSlotSelectionPage />}
                         />
+                        <Route element={<FormsLayout />}>
+                            <Route path="/forms" element={<FormsPage />} />
+                            <Route path="/forms/new" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/edit" element={<FormEditorPage />} />
+                            <Route path="/forms/:id/results" element={<FormResultsPage />} />
+                        </Route>
                         <Route path="*" element={<NotFoundPage />} />
                     </Route>
                 </Routes>

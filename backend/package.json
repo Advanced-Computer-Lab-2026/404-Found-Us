@@ -13,6 +13,7 @@
     "seed:eval": "tsx --env-file-if-exists=.env src/seed/eval/seedEval.ts",
     "seed:electives": "tsx --env-file-if-exists=.env src/seed/seedElectives.ts",
     "seed:eval-final": "tsx --env-file-if-exists=.env src/seed/eval-final/seedEval.ts",
+    "seed:rewards": "tsx --env-file-if-exists=.env src/seed/eval-final/seedRewards.ts",
     "reset:payments": "tsx --env-file-if-exists=.env src/seed/resetExtraHoursPayments.ts",
     "revert": "tsx --env-file-if-exists=.env src/seed/revert/index.ts",
     "seed:standings": "tsx --env-file-if-exists=.env src/seed/seedProbationStandings.ts",

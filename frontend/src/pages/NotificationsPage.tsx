@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router";
-import { Alert, Box, Button, Chip, Flex, Group, Modal, Pagination, Stack, Text } from "@mantine/core";
+import { Link, useNavigate } from "react-router";
+import { Alert, Badge, Box, Button, Chip, Flex, Group, Loader, Modal, Pagination, Stack, Table, Text } from "@mantine/core";
 import {
     IconCalendar,
     IconArrowsLeftRight,
@@ -9,6 +9,7 @@ import {
     IconCheck,
     IconArrowRight,
 } from "@tabler/icons-react";
+import { getAnalyticsShare, type SharedAnalyticsAnswer } from "../api/analytics.ts";
 import { AppHeader } from "../components/AppHeader.tsx";
 import {
     listNotifications,
@@ -62,6 +63,79 @@ function groupLabel(iso: string): "Today" | "Earlier" {
     return new Date(iso).toDateString() === new Date().toDateString() ? "Today" : "Earlier";
 }
 
+function SharedAnswerPreview({ shareId }: { shareId: string }) {
+    const [answer, setAnswer] = useState<SharedAnalyticsAnswer | null>(null);
+    const [error, setError] = useState<string | null>(null);
+    const [attempt, setAttempt] = useState(0);
+
+    useEffect(() => {
+        let ignore = false;
+        void getAnalyticsShare(shareId).then(
+            (result) => {
+                if (!ignore) setAnswer(result);
+            },
+            (reason: unknown) => {
+                if (!ignore) setError(errorMessage(reason));
+            },
+        );
+        return () => { ignore = true; };
+    }, [shareId, attempt]);
+
+    if (error) {
+        return (
+            <Alert color="red" title="Could not open the shared answer">
+                <Stack gap="xs" align="flex-start">
+                    <Text size="sm">{error}</Text>
+                    <Button size="xs" variant="light" onClick={() => {
+                        setError(null);
+                        setAttempt((current) => current + 1);
+                    }}>
+                        Try again
+                    </Button>
+                </Stack>
+            </Alert>
+        );
+    }
+
+    if (!answer) {
+        return (
+            <Group gap="xs" role="status">
+                <Loader size="sm" />
+                <Text size="sm">Loading shared answer…</Text>
+            </Group>
+        );
+    }
+
+    return (
+        <Stack gap="sm">
+            <Text size="sm" c="dimmed">{answer.question}</Text>
+            <Group gap="xs">
+                <Text component="h2" fw={700}>{answer.title}</Text>
+                {answer.term && <Badge>{answer.term}</Badge>}
+            </Group>
+            <Text size="sm">{answer.summary}</Text>
+            <Table.ScrollContainer minWidth={280}>
+                <Table withTableBorder aria-label={answer.title}>
+                    <Table.Thead>
+                        <Table.Tr>
+                            {answer.columns.map((column, index) => (
+                                <Table.Th key={index} scope="col">{column}</Table.Th>
+                            ))}
+                        </Table.Tr>
+                    </Table.Thead>
+                    <Table.Tbody>
+                        {answer.rows.map((row, index) => (
+                            <Table.Tr key={index}>
+                                {row.map((cell, position) => <Table.Td key={position}>{cell}</Table.Td>)}
+                            </Table.Tr>
+                        ))}
+                    </Table.Tbody>
+                </Table>
+            </Table.ScrollContainer>
+        </Stack>
+    );
+}
+
 export function NotificationsPage() {
     const navigate = useNavigate();
     const { user } = useAuth();
@@ -73,6 +147,7 @@ export function NotificationsPage() {
     const [actionError, setActionError] = useState<string | null>(null);
     // The notification whose card is open.
     const [opened, setOpened] = useState<Notification | null>(null);
+    const sharedAnswerId = opened?.link?.kind === "analytics-share" ? opened.link.id : undefined;
 
     function changeFilter(next: typeof filter) {
         setFilter(next);
@@ -258,12 +333,13 @@ export function NotificationsPage() {
                                 <Stack gap={8}>
                                     {groups[section].map((n) => {
                                         const Icon = TYPE_ICON[n.type];
+                                        const isSharedAnswer = n.link?.kind === "analytics-share";
                                         return (
                                             // Only the title; the whole message opens in a card.
                                             <Flex
                                                 role="button"
                                                 tabIndex={0}
-                                                aria-label={`Open ${n.title}`}
+                                                aria-label={isSharedAnswer ? `View answer. ${n.body}` : `Open ${n.title}`}
                                                 onKeyDown={(event) => {
                                                     if (event.key === "Enter" || event.key === " ") {
                                                         event.preventDefault();
@@ -351,13 +427,13 @@ export function NotificationsPage() {
                 </Stack>
             </Box>
 
-            {/* The whole message, and a way to the page it is about */}
+            {/* Opening a share loads its answer alongside the notification message. */}
             <Modal
                 opened={opened !== null}
                 onClose={() => setOpened(null)}
                 title={opened?.title}
                 centered
-                size={520}
+                size={sharedAnswerId ? 680 : 520}
             >
                 {opened &&
                     (() => {
@@ -374,16 +450,26 @@ export function NotificationsPage() {
                                 <Text fz="sm" lh={1.6} style={{ whiteSpace: "pre-wrap" }}>
                                     {opened.body}
                                 </Text>
+                                {sharedAnswerId && <SharedAnswerPreview key={sharedAnswerId} shareId={sharedAnswerId} />}
                                 <Group justify="flex-end" gap={8}>
                                     <Button variant="default" onClick={() => setOpened(null)}>
                                         Close
                                     </Button>
+                                    {sharedAnswerId && (
+                                        <Button component={Link} to="/analytics" rightSection={<IconArrowRight size={16} />}>
+                                            Ask Your Analytics
+                                        </Button>
+                                    )}
                                     {path && (
                                         <Button
                                             rightSection={<IconArrowRight size={16} />}
                                             onClick={() => {
                                                 setOpened(null);
-                                                navigate(path);
+                                                if (path.startsWith("http")) {
+                                                    window.location.assign(path);
+                                                } else {
+                                                    navigate(path);
+                                                }
                                             }}
                                         >
                                             Go to {destinationName(path)}

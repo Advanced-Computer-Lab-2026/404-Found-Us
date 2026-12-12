@@ -4,6 +4,10 @@
     gap: 14px 24px;
     margin: 0;
 }
+/* Three fields to a row, for a wide card (DetailGrid cols={3}). */
+.record-detail-grid[data-cols="3"] {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+}
 .record-detail-field {
     min-width: 0;
 }
@@ -44,6 +48,10 @@
     .record-detail-grid {
         grid-template-columns: minmax(0, 1fr);
         gap: 12px;
+    }
+    /* A three-column grid also falls back to one column on a phone. */
+    .record-detail-grid[data-cols="3"] {
+        grid-template-columns: minmax(0, 1fr);
     }
 }
 
