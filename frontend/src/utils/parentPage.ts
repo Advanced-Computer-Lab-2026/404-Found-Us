@@ -65,6 +65,9 @@ export function parentPage(
     if (pathname === "/calendar-integration") return { path: "/schedule", name: "My schedule" };
     if (pathname === "/notifications") return { path: homePath(role), name: "Home" };
 
+    if (/^\/forms\/[^/]+(\/(edit|results))?$/.test(pathname))
+        return { path: "/forms", name: "Forms" };
+
     const edit = /^(\/course-offerings\/[^/]+)\/edit$/.exec(pathname);
     if (edit) return { path: edit[1], name: "Course offering" };
 
