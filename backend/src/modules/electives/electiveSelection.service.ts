@@ -4,7 +4,7 @@ import { AdvisingSchedule } from "../advising_schedule/AdvisingSchedule.js";
 import { Course } from "../courses/Course.js";
 import { getStandardAllowance, MAX_TOTAL_HOURS } from "../advising_requests/extraHours.helpers.js";
 import { notify, studentLabel } from "../notifications/notify.js";
-import type { UserDocument } from "../users/User.js";
+import { User, type UserDocument } from "../users/User.js";
 import {
     ElectiveSelection,
     type ElectiveSelectionDocument,
@@ -206,16 +206,28 @@ export async function inTransaction(
     return saved;
 }
 
-/** Tells an Advising Student's Advisor; after the transaction, never inside it. */
+/**
+ * Tells whoever reviews the choices: an Advising Student's Advisor, or every
+ * Coordinator for a Normal Student (Req 139). After the transaction, never inside it.
+ */
 async function tellAdvisor(user: UserDocument, selection: ElectiveSelectionDocument, title: string, body: string, event: string) {
-    if (selection.studentType !== "Advising" || !user.student?.assignedAdvisorId) return;
-    await notify(user.student.assignedAdvisorId, {
-        type: "REQUEST",
-        title,
-        body: `${await studentLabel(user._id)} ${body}`,
-        link: { kind: "elective-selection", id: selection._id.toString() },
-        event: `${event}:${selection._id.toString()}:${Date.now()}`,
-    });
+    const reviewers =
+        selection.studentType === "Advising"
+            ? user.student?.assignedAdvisorId
+                ? [user.student.assignedAdvisorId]
+                : []
+            : (await User.find({ role: "Coordinator", isActive: true }).select("_id")).map((c) => c._id);
+    if (reviewers.length === 0) return;
+    const label = await studentLabel(user._id);
+    for (const reviewer of reviewers) {
+        await notify(reviewer, {
+            type: "REQUEST",
+            title,
+            body: `${label} ${body}`,
+            link: { kind: "elective-selection", id: selection._id.toString() },
+            event: `${event}:${selection._id.toString()}:${Date.now()}`,
+        });
+    }
 }
 
 /**
@@ -239,12 +251,11 @@ async function refuseFullChoices(user: UserDocument, choiceIds: string[], held: 
  * Req 136: submits a student's ranked elective choices.
  *
  * Inside one transaction it checks everything again (the window, eligibility,
- * prerequisites and remaining seats) on the data it is about to change. A Normal
- * Student's choices are confirmed in rank order while seats remain: each seat
- * is taken atomically, a choice that filled up in the meantime is marked full
- * and the next ranked one is tried. An Advising Student's choices take no seat;
- * they wait for the Advisor (Req 139), and their hours are checked against the
- * credit-hour allowance and maximum (Req 83).
+ * prerequisites and remaining seats) on the data it is about to change. The
+ * choices take no seat yet: they wait for a decision (Req 139), from the
+ * Advisor for an Advising Student or a Coordinator for a Normal Student, and a
+ * seat is taken atomically on approval. An Advising Student's hours are also
+ * checked against the credit-hour allowance and maximum (Req 83).
  */
 export async function submitElectiveChoices(
     user: UserDocument,
@@ -265,24 +276,21 @@ export async function submitElectiveChoices(
 
         const chosen = resolveChoices(context, choiceIds);
         const advising = user.role === "Advising Student";
-        // An Advising Student's choice takes its seat only on approval, so a
-        // full one is of no use: refuse it rather than send it to the Advisor.
-        const fullChoice = advising ? chosen.find((elective) => elective.full) : undefined;
+        // A choice takes its seat only on approval, so a full one is of no use:
+        // refuse it rather than send it for review.
+        const fullChoice = chosen.find((elective) => elective.full);
         if (fullChoice) throw fullRefusal(fullChoice);
 
-        const choices: IElectiveChoice[] = [];
-        let creditCheck: IElectiveCreditCheck | undefined;
-        if (advising) {
-            creditCheck = await creditCheckFor(user, term._id, chosen.slice(0, electiveCount), session);
-            chosen.forEach((elective, index) =>
-                choices.push(toChoice(elective, index, index < electiveCount ? "submitted" : "alternative")),
-            );
-        } else {
-            choices.push(...(await confirmInRankOrder(chosen, electiveCount, new Set(), session)));
-        }
+        const choices = chosen.map((elective, index) =>
+            toChoice(elective, index, index < electiveCount ? "submitted" : "alternative"),
+        );
+        // Req 83: only an Advising Student's hours are planned in an advising draft.
+        const creditCheck: IElectiveCreditCheck | undefined = advising
+            ? await creditCheckFor(user, term._id, chosen.slice(0, electiveCount), session)
+            : undefined;
 
         const now = new Date();
-        const status: ElectiveSelectionStatus = advising ? "Submitted" : "Confirmed";
+        const status: ElectiveSelectionStatus = "Submitted";
         const entry = { status, at: now, by: user._id, note: existing ? "Submitted again" : undefined };
         const fields = {
             studentType: advising ? ("Advising" as const) : ("Normal" as const),
@@ -310,35 +318,6 @@ export async function submitElectiveChoices(
     return selection;
 }
 
-/**
- * A Normal Student's choices, confirmed in rank order while seats remain. An
- * elective in `held` already has this student's seat: it is kept, not taken
- * again, so nobody can take it in between.
- */
-async function confirmInRankOrder(
-    chosen: EligibleElective[],
-    electiveCount: number,
-    held: Set<string>,
-    session: mongoose.ClientSession,
-): Promise<IElectiveChoice[]> {
-    const choices: IElectiveChoice[] = [];
-    let confirmed = 0;
-    for (const [index, elective] of chosen.entries()) {
-        if (confirmed >= electiveCount) {
-            choices.push(toChoice(elective, index, "alternative"));
-        } else if (held.has(elective.offeringId) || (await takeSeat(elective, session))) {
-            confirmed += 1;
-            choices.push(toChoice(elective, index, "confirmed"));
-        } else {
-            choices.push(toChoice(elective, index, "full"));
-        }
-    }
-    if (confirmed === 0) {
-        throw new ElectiveRefusal(409, "None of your choices has a seat left. Choose other electives.");
-    }
-    return choices;
-}
-
 // --- Req 137: change and withdraw ------------------------------------------
 
 /** The student's current selection this term, which must not be withdrawn. */
@@ -353,12 +332,10 @@ async function currentSelection(user: UserDocument, termId: mongoose.Types.Objec
 /**
  * Req 137: replaces a student's ranked choices while the window is open.
  *
- * Normal Student: an elective they keep among their confirmed choices keeps its
- * seat; new ones take a seat in rank order (atomically, as on submission); a
- * seat they no longer need is given back. All in one transaction.
- *
- * Advising Student: a choice the Advisor has approved cannot be changed, so it
- * must stay in the ranking. The other choices go to the Advisor again.
+ * A choice already approved (by the Advisor, or a Coordinator for a Normal
+ * Student) cannot be changed, so it must stay in the ranking. The other choices
+ * go for review again. A seat held from before this change (an older confirmed
+ * choice) is kept when the elective stays, and given back when it goes.
  */
 export async function changeElectiveChoices(
     user: UserDocument,
@@ -393,42 +370,35 @@ export async function changeElectiveChoices(
         };
         const chosen = resolveChoices(eligible, choiceIds);
 
-        let choices: IElectiveChoice[];
-        let creditCheck: IElectiveCreditCheck | undefined;
-        let status: ElectiveSelectionStatus;
-        if (advising) {
-            const approved = existing.choices.filter((choice) => choice.status === "approved");
-            const missing = approved.find((choice) => !choiceIds.includes(choice.offering.toString()));
-            if (missing) {
-                throw new ElectiveRefusal(
-                    409,
-                    `${missing.courseCode} is approved by your advisor and cannot be changed. Withdraw your choices to give it up.`,
-                );
-            }
-            const fullChoice = chosen.find((e) => e.full);
-            if (fullChoice) throw fullRefusal(fullChoice);
-            const approvedIds = new Set(approved.map((choice) => choice.offering.toString()));
-            // Approved electives keep their place; the rest fill the remaining slots.
-            let open = electiveCount - approvedIds.size;
-            choices = chosen.map((elective, index) => {
-                if (approvedIds.has(elective.offeringId)) return toChoice(elective, index, "approved");
-                if (open > 0) {
-                    open -= 1;
-                    return toChoice(elective, index, "submitted");
-                }
-                return toChoice(elective, index, "alternative");
-            });
-            const taking = choices.filter((c) => c.status === "approved" || c.status === "submitted");
-            creditCheck = await creditCheckFor(user, term._id, taking, session);
-            status = approvedIds.size >= electiveCount ? "Approved" : "Submitted";
-        } else {
-            choices = await confirmInRankOrder(chosen, electiveCount, holding, session);
-            const kept = new Set(choices.filter(holdsSeat).map((c) => c.offering.toString()));
-            for (const offeringId of holding) {
-                if (!kept.has(offeringId)) await releaseSeat(offeringId, session);
-            }
-            status = "Confirmed";
+        const approved = existing.choices.filter((choice) => choice.status === "approved");
+        const missing = approved.find((choice) => !choiceIds.includes(choice.offering.toString()));
+        if (missing) {
+            const by = advising ? "your advisor" : "the coordinator";
+            throw new ElectiveRefusal(
+                409,
+                `${missing.courseCode} is approved by ${by} and cannot be changed. Withdraw your choices to give it up.`,
+            );
         }
+        const fullChoice = chosen.find((e) => e.full);
+        if (fullChoice) throw fullRefusal(fullChoice);
+        const approvedIds = new Set(approved.map((choice) => choice.offering.toString()));
+        // Approved electives keep their place; the rest fill the remaining slots.
+        let open = electiveCount - approvedIds.size;
+        const choices = chosen.map((elective, index) => {
+            if (approvedIds.has(elective.offeringId)) return toChoice(elective, index, "approved");
+            if (open > 0) {
+                open -= 1;
+                return toChoice(elective, index, "submitted");
+            }
+            return toChoice(elective, index, "alternative");
+        });
+        // Seats held from before (confirmed choices) and no longer approved are given back.
+        for (const offeringId of holding) {
+            if (!approvedIds.has(offeringId)) await releaseSeat(offeringId, session);
+        }
+        const taking = choices.filter((c) => c.status === "approved" || c.status === "submitted");
+        const creditCheck = advising ? await creditCheckFor(user, term._id, taking, session) : undefined;
+        const status: ElectiveSelectionStatus = approvedIds.size >= electiveCount ? "Approved" : "Submitted";
 
         existing.set({ choices, status, creditCheck });
         if (!advising) existing.set("creditCheck", undefined);
@@ -498,11 +468,25 @@ export function readDecisions(body: unknown): { decisions: ElectiveDecision[]; n
     return { decisions, note };
 }
 
-/** Only the student's own Advisor, or a Coordinator, decides on their electives (Req 53, 139). */
+/**
+ * Who decides on a student's electives (Req 53, 139): for an Advising Student,
+ * their own Advisor or a Coordinator; for a Normal Student, a Coordinator.
+ */
 export function assertMayReview(reviewer: UserDocument, student: UserDocument): void {
     if (reviewer.role === "Coordinator") return;
-    if (reviewer.role === "Advisor" && student.student?.assignedAdvisorId?.equals(reviewer._id)) return;
-    throw new ElectiveRefusal(403, "Only this student's advisor or a coordinator can decide on their electives.");
+    if (
+        student.role === "Advising Student" &&
+        reviewer.role === "Advisor" &&
+        student.student?.assignedAdvisorId?.equals(reviewer._id)
+    ) {
+        return;
+    }
+    throw new ElectiveRefusal(
+        403,
+        student.role === "Advising Student"
+            ? "Only this student's advisor or a coordinator can decide on their electives."
+            : "Only a coordinator can decide on a normal student's electives.",
+    );
 }
 
 /** Choices still waiting for a decision. */
@@ -512,7 +496,8 @@ function pending(choice: IElectiveChoice): boolean {
 
 /**
  * Req 139: the Advisor (or a Coordinator) approves or rejects an Advising
- * Student's ranked choices, with an optional note for the student.
+ * Student's ranked choices, and a Coordinator a Normal Student's, with an
+ * optional note for the student.
  *
  * Approving a choice checks it again, in one transaction with taking its seat:
  * the student may still take the elective (eligibility, prerequisites), a seat
@@ -536,9 +521,6 @@ export async function reviewElectiveChoices(
         const existing = await ElectiveSelection.findOne({ student: student._id, term: context.term._id }).session(session);
         if (!existing || existing.status === "Withdrawn") {
             throw new ElectiveRefusal(409, "This student has no elective choices to review.");
-        }
-        if (existing.studentType !== "Advising") {
-            throw new ElectiveRefusal(409, "Only an advising student's elective choices are reviewed.");
         }
         const eligible = new Map(context.electives.map((e) => [e.offeringId, e]));
 
@@ -575,8 +557,11 @@ export async function reviewElectiveChoices(
                 `Approve at most ${existing.electiveCount} electives. Reject one before approving another.`,
             );
         }
-        // Throws above the maximum; above the allowance it flags extra hours.
-        const creditCheck = await creditCheckFor(student, context.term._id, approved, session);
+        // Throws above the maximum; above the allowance it flags extra hours (Advising Students' drafts).
+        const creditCheck =
+            existing.studentType === "Advising"
+                ? await creditCheckFor(student, context.term._id, approved, session)
+                : undefined;
 
         let status: ElectiveSelectionStatus;
         if (approved.length >= existing.electiveCount) {
@@ -603,7 +588,10 @@ export async function reviewElectiveChoices(
     await notify(student._id, {
         type: "REQUEST",
         title,
-        body: note ? `Your advisor's note: ${note}` : "Your advisor reviewed your elective choices.",
+        body: (() => {
+            const who = reviewer.role === "Coordinator" ? "The coordinator" : "Your advisor";
+            return note ? `${who}'s note: ${note}` : `${who} reviewed your elective choices.`;
+        })(),
         link: { kind: "elective-selection", id: selection._id.toString() },
         event: `elective-reviewed:${selection._id.toString()}:${Date.now()}`,
     });

@@ -27,8 +27,9 @@ function windowLine({ window, term }: Pick<ElectiveStudentList, "window" | "term
     }
 }
 
-const studentLink = (studentId: string, advising = false) =>
-    `/students/${encodeURIComponent(studentId)}${advising ? "?tab=electives" : ""}`;
+/** Every listed student opens on their Electives tab, where a Coordinator can decide (Req 139). */
+const studentLink = (studentId: string) =>
+    `/students/${encodeURIComponent(studentId)}?tab=electives`;
 
 /**
  * Req 143 (Coordinator): once the window has closed, gives electives to the
@@ -156,11 +157,7 @@ function AutoAssignOutcome({ result }: { result: AutoAssignResult }) {
                     <List size="sm" spacing={4}>
                         {advising.map((a) => (
                             <List.Item key={a.studentId}>
-                                <Anchor
-                                    component={Link}
-                                    to={studentLink(a.studentId, true)}
-                                    fz="sm"
-                                >
+                                <Anchor component={Link} to={studentLink(a.studentId)} fz="sm">
                                     {a.fullName} ({a.studentId})
                                 </Anchor>
                                 : {a.status}

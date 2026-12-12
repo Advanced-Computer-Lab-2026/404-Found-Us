@@ -74,6 +74,7 @@ describe("Req 137: viewing, changing and withdrawing elective choices", () => {
             });
             offering[code] = created._id.toString();
         }
+        await User.create({ email: "chg.coord@guc.edu.eg", password, fullName: "Change Coordinator", role: "Coordinator" });
         const advisor = await User.create({ email: "chg.advisor@guc.edu.eg", password, fullName: "Change Advisor", role: "Advisor" });
         const student = (email: string, role: "Normal Student" | "Advising Student", id: string) =>
             User.create({
@@ -108,35 +109,48 @@ describe("Req 137: viewing, changing and withdrawing elective choices", () => {
         expect((await agent.post(`${base}/withdraw`)).status).toBe(409);
     });
 
-    it("keeps a Normal Student's seat in an elective they keep, and gives back the one they drop", async () => {
+    it("lets a Normal Student change choices the Coordinator has not approved, keeping the approved one", async () => {
         const agent = await login("chg.normal@student.guc.edu.eg");
         const submitted = await agent.post(base).send({ choices: [offering["EL 1"], offering["EL 2"]] });
         expect(submitted.status).toBe(201);
-        expect([await seats("EL 1"), await seats("EL 2"), await seats("EL 3")]).toEqual([1, 1, 0]);
+        expect(submitted.body.status).toBe("Submitted");
+        expect([await seats("EL 1"), await seats("EL 2")]).toEqual([0, 0]);
 
-        // Keep EL 2 (now first), drop EL 1, add EL 3; EL 5 as a backup.
+        // The Coordinator approves EL 1, which takes its seat (Req 139).
+        const coordinator = await login("chg.coord@guc.edu.eg");
+        const review = await coordinator
+            .post(`${base}/students/71-00001/review`)
+            .send({ decisions: [{ offeringId: offering["EL 1"], decision: "approve" }] });
+        expect(review.status).toBe(200);
+        expect(await seats("EL 1")).toBe(1);
+
+        // EL 1 stays approved; EL 2 is swapped for EL 3; EL 5 as a backup.
         const changed = await agent
             .put(base)
-            .send({ choices: [offering["EL 2"], offering["EL 3"], offering["EL 5"]] });
+            .send({ choices: [offering["EL 1"], offering["EL 3"], offering["EL 5"]] });
         expect(changed.status).toBe(200);
-        expect(changed.body.status).toBe("Confirmed");
-        expect(statuses(changed.body)).toEqual(["EL 2:confirmed", "EL 3:confirmed", "EL 5:alternative"]);
-        // EL 2 was neither released nor taken twice; EL 1 given back; EL 3 taken.
-        expect([await seats("EL 1"), await seats("EL 2"), await seats("EL 3"), await seats("EL 5")]).toEqual([0, 1, 1, 0]);
+        expect(changed.body.status).toBe("Submitted");
+        expect(statuses(changed.body)).toEqual(["EL 1:approved", "EL 3:submitted", "EL 5:alternative"]);
+        expect([await seats("EL 1"), await seats("EL 2"), await seats("EL 3")]).toEqual([1, 0, 0]);
+        const coord = await User.findOne({ email: "chg.coord@guc.edu.eg" });
+        expect(await Notification.countDocuments({ userId: coord!._id, title: "Elective choices changed" })).toBe(1);
+
+        const dropApproved = await agent.put(base).send({ choices: [offering["EL 2"], offering["EL 3"]] });
+        expect(dropApproved.status).toBe(409);
+        expect(dropApproved.body.error).toMatch(/EL 1 is approved by the coordinator/);
 
         const view = (await agent.get(base)).body;
-        expect(view).toMatchObject({ status: "Confirmed" });
-        expect(view.selection.updatedAt).toBeTruthy();
+        expect(view).toMatchObject({ status: "Submitted" });
         const history = (await ElectiveSelection.findById(view.selection.id))!.history.map((h) => h.note ?? h.status);
-        expect(history).toEqual(["Confirmed", "Changed choices"]);
+        expect(history).toEqual(["Submitted", "Submitted", "Changed choices"]);
     });
 
-    it("refuses a full elective the student does not already hold, and changes nothing", async () => {
+    it("refuses a full elective, and changes nothing", async () => {
         const agent = await login("chg.normal@student.guc.edu.eg");
-        const res = await agent.put(base).send({ choices: [offering["EL 4"], offering["EL 2"]] });
+        const res = await agent.put(base).send({ choices: [offering["EL 1"], offering["EL 4"]] });
         expect(res.status).toBe(409);
         expect(res.body.error).toMatch(/no seats left/);
-        expect([await seats("EL 2"), await seats("EL 3"), await seats("EL 4")]).toEqual([1, 1, 1]);
+        expect([await seats("EL 1"), await seats("EL 4")]).toEqual([1, 1]);
     });
 
     it("withdraws everything, giving every seat back, and lets the student submit again", async () => {
@@ -144,17 +158,17 @@ describe("Req 137: viewing, changing and withdrawing elective choices", () => {
         const res = await agent.post(`${base}/withdraw`);
         expect(res.status).toBe(200);
         expect(res.body.status).toBe("Withdrawn");
-        expect(statuses(res.body)).toEqual(["EL 2:withdrawn", "EL 3:withdrawn", "EL 5:withdrawn"]);
-        expect([await seats("EL 2"), await seats("EL 3")]).toEqual([0, 0]);
+        expect(statuses(res.body)).toEqual(["EL 1:withdrawn", "EL 3:withdrawn", "EL 5:withdrawn"]);
+        expect(await seats("EL 1")).toBe(0); // the approved seat is given back
 
         // Withdrawing twice changes nothing, and seats never go below zero.
         expect((await agent.post(`${base}/withdraw`)).status).toBe(409);
-        expect(await seats("EL 2")).toBe(0);
+        expect(await seats("EL 1")).toBe(0);
 
         const again = await agent.post(base).send({ choices: [offering["EL 1"], offering["EL 5"]] });
         expect(again.status).toBe(201);
-        expect(again.body.status).toBe("Confirmed");
-        expect([await seats("EL 1"), await seats("EL 5")]).toEqual([1, 1]);
+        expect(again.body.status).toBe("Submitted");
+        expect([await seats("EL 1"), await seats("EL 5")]).toEqual([0, 0]);
     });
 
     it("lets an Advising Student change submitted choices, and tells the Advisor", async () => {
@@ -202,6 +216,6 @@ describe("Req 137: viewing, changing and withdrawing elective choices", () => {
         const agent = await login("chg.normal@student.guc.edu.eg");
         expect((await agent.put(base).send({ choices: [offering["EL 1"], offering["EL 2"]] })).status).toBe(409);
         expect((await agent.post(`${base}/withdraw`)).status).toBe(409);
-        expect([await seats("EL 1"), await seats("EL 5")]).toEqual([1, 1]);
+        expect((await agent.get(base)).body.selection.status).toBe("Submitted");
     });
 });

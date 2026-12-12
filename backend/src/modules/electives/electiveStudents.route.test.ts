@@ -95,6 +95,14 @@ describe("Req 140-141: the Coordinator's elective-selection list", () => {
 
         const chose = await login("ls.chose@student.guc.edu.eg");
         expect((await chose.post("/api/electives/selection").send({ choices: [offering["LS 1"], offering["LS 2"]] })).status).toBe(201);
+        // Req 139: a Coordinator approves a Normal Student's choices, which takes the seats.
+        expect(
+            (
+                await (await login("ls.coord@guc.edu.eg"))
+                    .post("/api/electives/selection/students/73-00001/review")
+                    .send({ decisions: [{ offeringId: offering["LS 1"], decision: "approve" }, { offeringId: offering["LS 2"], decision: "approve" }] })
+            ).status,
+        ).toBe(200);
         coordinator = await login("ls.coord@guc.edu.eg");
     });
 
@@ -115,10 +123,10 @@ describe("Req 140-141: the Coordinator's elective-selection list", () => {
             semester: 9,
             advisor: null,
             surveyStatus: "not_started",
-            status: "Confirmed",
+            status: "Approved",
             electives: [
-                { courseCode: "LS 1", status: "confirmed" },
-                { courseCode: "LS 2", status: "confirmed" },
+                { courseCode: "LS 1", status: "approved" },
+                { courseCode: "LS 2", status: "approved" },
             ],
         });
         expect(surveyed).toMatchObject({
@@ -153,7 +161,7 @@ describe("Req 140-141: the Coordinator's elective-selection list", () => {
         expect(await by({ survey: "submitted" })).toEqual(["73-00002"]);
         expect(await by({ status: "Not Started" })).toEqual(["73-00003"]);
         expect(await by({ elective: "LS 2" })).toEqual(["73-00001"]);
-        expect(await by({ major: "CS", semester: "9", status: "Confirmed" })).toEqual(["73-00001"]);
+        expect(await by({ major: "CS", semester: "9", status: "Approved" })).toEqual(["73-00001"]);
         expect(await by({ major: "DMET", semester: "10" })).toEqual([]);
         expect(await by({})).toEqual(["73-00001", "73-00002", "73-00003"]);
     });

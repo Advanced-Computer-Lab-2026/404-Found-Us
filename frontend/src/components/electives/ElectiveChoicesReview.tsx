@@ -40,8 +40,9 @@ function cannotApprove(choice: ReviewedChoice): string | null {
 }
 
 /**
- * Req 138-139: an Advising Student's ranked elective choices, for their Advisor
- * or a Coordinator, who approves or rejects them with an optional note.
+ * Req 138-139: a student's ranked elective choices, approved or rejected with
+ * an optional note: an Advising Student's by their Advisor or a Coordinator, a
+ * Normal Student's by a Coordinator.
  * Decisions are marked per choice and sent together, so the server checks them
  * (eligibility, seats, credit hours) in one go.
  */
@@ -67,7 +68,7 @@ export function ElectiveChoicesReview({ studentId }: { studentId: string }) {
             </ElectiveSection>
         );
     }
-    const { selection, electiveCount, mayReview } = result.data;
+    const { selection, electiveCount, mayReview, studentType } = result.data;
     if (!selection || selection.status === "Withdrawn") {
         return (
             <ElectiveSection
@@ -247,8 +248,10 @@ export function ElectiveChoicesReview({ studentId }: { studentId: string }) {
                         {sendError && <Alert color="red">{sendError}</Alert>}
                         <Group justify="space-between" gap={10}>
                             <Text fz="xs" c="dimmed">
-                                {approved.length} of {electiveCount} approved. Add approved
-                                electives to the draft schedule from course selection.
+                                {approved.length} of {electiveCount} approved.
+                                {studentType === "Advising"
+                                    ? " Approved electives can then be added to the draft schedule as additional courses."
+                                    : " Approving takes the seat."}
                             </Text>
                             <Button
                                 loading={sending}
@@ -261,8 +264,9 @@ export function ElectiveChoicesReview({ studentId }: { studentId: string }) {
                     </Stack>
                 ) : (
                     <Text fz="xs" c="dimmed">
-                        Only the student's advisor or a coordinator can approve or reject these
-                        choices.
+                        {studentType === "Advising"
+                            ? "Only the student's advisor or a coordinator can approve or reject these choices."
+                            : "Only a coordinator can approve or reject these choices."}
                     </Text>
                 )}
             </Stack>

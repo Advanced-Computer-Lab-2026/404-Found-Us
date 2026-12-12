@@ -18,7 +18,8 @@ const dashboard = "/api/electives/selection/dashboard";
 /*
  * DB 1 is open to both majors and is a priority elective with a target of 5;
  * DB 2 is for CS only, DB 3 for DMET only. Ten seats each. Two CS students
- * and one DMET student; one CS student and the DMET student have chosen.
+ * and one DMET student; one CS student and the DMET student have chosen, and
+ * the Coordinator approved their choices (Req 139), which took the seats.
  */
 describe("Req 142: the elective enrollment dashboard", () => {
     let app: Express;
@@ -97,6 +98,22 @@ describe("Req 142: the elective enrollment dashboard", () => {
         expect((await cs1.post("/api/electives/selection").send({ choices: [offering["DB 1"], offering["DB 2"]] })).status).toBe(201);
         const dmet = await login("db.dmet@student.guc.edu.eg");
         expect((await dmet.post("/api/electives/selection").send({ choices: [offering["DB 3"], offering["DB 1"]] })).status).toBe(201);
+// Req 139: a Coordinator approves a Normal Student's choices, which takes the seats.
+        expect(
+            (
+                await (await login("db.coord@guc.edu.eg"))
+                    .post("/api/electives/selection/students/75-00001/review")
+                    .send({ decisions: [{ offeringId: offering["DB 1"], decision: "approve" }, { offeringId: offering["DB 2"], decision: "approve" }] })
+            ).status,
+        ).toBe(200);
+        // Req 139: a Coordinator approves a Normal Student's choices, which takes the seats.
+        expect(
+            (
+                await (await login("db.coord@guc.edu.eg"))
+                    .post("/api/electives/selection/students/75-00003/review")
+                    .send({ decisions: [{ offeringId: offering["DB 3"], decision: "approve" }, { offeringId: offering["DB 1"], decision: "approve" }] })
+            ).status,
+        ).toBe(200);
         coordinator = await login("db.coord@guc.edu.eg");
     });
 

@@ -28,7 +28,7 @@ import { formatDate, formatDateTime } from "../../utils/format.ts";
 /** How each ranked choice reads to the student. */
 const CHOICE_STATUS: Record<ElectiveChoiceStatus, { label: string; color: string }> = {
     confirmed: { label: "Confirmed", color: "green" },
-    submitted: { label: "Waiting for your advisor", color: "orange" },
+    submitted: { label: "Waiting for approval", color: "orange" },
     approved: { label: "Approved", color: "green" },
     rejected: { label: "Rejected", color: "red" },
     full: { label: "No seat left", color: "red" },
@@ -55,6 +55,8 @@ function SelectionResult({
     actions?: React.ReactNode;
 }) {
     const advising = selection.studentType === "Advising";
+    // Req 139: an Advising Student's Advisor, or a Coordinator for a Normal Student.
+    const reviewer = advising ? "your advisor" : "the coordinator";
     const confirmed = selection.choices.filter((c) => c.status === "confirmed").length;
     const credit = selection.creditCheck;
     // "Changed" once anything happened after the first submission.
@@ -76,23 +78,24 @@ function SelectionResult({
                     <Group gap={8} justify="flex-end">
                         <StatusBadge
                             status={selection.status}
-                            label={advising && selection.status === "Submitted" ? "Sent to your advisor" : undefined}
+                            label={selection.status === "Submitted" ? `Sent to ${reviewer}` : undefined}
                         />
                         {actions}
                     </Group>
                 </Group>
 
                 {selection.responseNote && (
-                    <Alert color="brand" title="Your advisor's note">
+                    <Alert color="brand" title={advising ? "Your advisor's note" : "The coordinator's note"}>
                         {selection.responseNote}
                     </Alert>
                 )}
-                {advising && selection.status === "Submitted" && (
+                {selection.status === "Submitted" && (
                     <Text fz="xs" c="dimmed">
-                        A seat is taken once your advisor approves a choice.
+                        A seat is taken once {reviewer} approves a choice.
                     </Text>
                 )}
-                {!advising && confirmed < selection.electiveCount && (
+                {/* Req 143: auto-assign may find fewer electives with seats than required. */}
+                {selection.status === "Auto-assigned" && confirmed < selection.electiveCount && (
                     <Alert color="orange" icon={<IconInfoCircle size={18} />}>
                         {confirmed} of {selection.electiveCount} confirmed; the rest had no seat left.
                     </Alert>
@@ -134,9 +137,10 @@ function SelectionResult({
  * Req 136-137 on the Electives page: the student adds electives from the
  * recommendation list (actionFor gives each card its Add button) and ranks
  * them in the panel above it, Elective I and II then up to three alternatives.
- * Normal Students get their seats on submitting, in rank order; Advising
- * Students' choices go to their Advisor. Submitted choices can be changed or
- * withdrawn while the window is open.
+ * Submitted choices go for approval (Req 139): an Advising Student's to their
+ * Advisor, a Normal Student's to a Coordinator; a seat is taken on approval.
+ * Choices not yet approved can be changed, and all withdrawn, while the window
+ * is open.
  */
 export function useElectiveChoices() {
     const [data, setData] = useState<ElectiveOverview | null>(null);
@@ -187,6 +191,8 @@ export function useElectiveChoices() {
         [active],
     );
     const lockedIds = new Set(active?.choices.filter((c) => c.status === "approved").map((c) => c.offeringId) ?? []);
+    // Both required electives approved: nothing left to change, so Change choices is hidden.
+    const allApproved = lockedIds.size >= (data?.electiveCount ?? 2);
     // An elective full only because of this student's own seat is not full for them.
     const electives = useMemo(
         () => (data?.electives ?? []).map((e) => (heldIds.has(e.offeringId) ? { ...e, full: false } : e)),
@@ -252,8 +258,8 @@ export function useElectiveChoices() {
             setEditing(false);
             setData((current) => (current ? { ...current, selection: saved, status: saved.status } : current));
             showSuccess(
-                editing ? "Choices updated" : advising ? "Choices sent to your advisor" : "Electives confirmed",
-                advising ? "Your advisor will review them." : undefined,
+                editing ? "Choices updated" : advising ? "Choices sent to your advisor" : "Choices sent to the coordinator",
+                advising ? "Your advisor will review them." : "The coordinator will review them.",
             );
             // Seats changed; load the current numbers in the background.
             void load();
@@ -315,9 +321,11 @@ export function useElectiveChoices() {
                                 onClick={() => { setSubmitError(null); setWithdrawing(true); }}>
                                 Withdraw
                             </Button>
+                            {!allApproved && (
                             <Button variant="light" onClick={startChange}>
                                 Change choices
                             </Button>
+                            )}
                         </>
                     ) : undefined
                 }
@@ -428,7 +436,7 @@ export function useElectiveChoices() {
                                                 <IconArrowDown size={16} />
                                             </ActionIcon>
                                         </Tooltip>
-                                        <Tooltip label={lockedIds.has(elective.offeringId) ? "Approved by your advisor" : "Remove"}>
+                                        <Tooltip label={lockedIds.has(elective.offeringId) ? `Approved by ${advising ? "your advisor" : "the coordinator"}` : "Remove"}>
                                             <ActionIcon variant="subtle" color="red"
                                                 disabled={lockedIds.has(elective.offeringId)}
                                                 onClick={() => setRanking((current) => current.filter((id) => id !== elective.offeringId))}
@@ -464,11 +472,8 @@ export function useElectiveChoices() {
                 title={editing ? "Save your changes?" : "Submit your elective choices?"} size="md">
                 <Stack gap={16}>
                     <Text fz="sm">
-                        {advising
-                            ? "Your advisor reviews your choices. A seat is taken once a choice is approved."
-                            : editing
-                              ? "Electives you keep keep their seat; electives you remove give theirs back."
-                              : `Your first ${electiveCount} choices with seats left are confirmed straight away.`}
+                        {advising ? "Your advisor" : "The coordinator"} reviews your choices. A seat is
+                        taken once a choice is approved.
                     </Text>
                     {submitError && <Alert color="red">{submitError}</Alert>}
                     <Group justify="flex-end" gap={10}>
