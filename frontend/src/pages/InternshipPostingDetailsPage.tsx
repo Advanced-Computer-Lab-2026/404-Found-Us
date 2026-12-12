@@ -16,14 +16,20 @@ import {
 import { useMediaQuery } from "@mantine/hooks";
 import { IconChevronLeft, IconPencil, IconTrash } from "@tabler/icons-react";
 import { AppHeader } from "../components/AppHeader.tsx";
-import { PostingFacts, PostingStatusBadge, SeatsMeter } from "../components/InternshipParts.tsx";
+import { PostingStatusBadge, SeatsMeter } from "../components/InternshipParts.tsx";
 import { DataTable } from "../components/ui/DataTable.tsx";
 import { DetailField, DetailGrid, DetailSection } from "../components/ui/RecordDetails.tsx";
 import { ErrorState, LoadingState, NoAccess } from "../components/ui/PageStates.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { showSuccess } from "../utils/feedback.ts";
 import { formatDate, formatDateTime } from "../utils/format.ts";
-import { REQUIRED_INTERNSHIP_WEEKS, deadlineText, signUpOpen } from "../utils/internships.ts";
+import {
+    REQUIRED_INTERNSHIP_WEEKS,
+    dateRange,
+    deadlineText,
+    semesterText,
+    signUpOpen,
+} from "../utils/internships.ts";
 import {
     acceptApplicant,
     deleteInternship,
@@ -176,19 +182,11 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
     const eligibleCount = posting.eligibleCount ?? students.length;
     const open = signUpOpen(posting.signUpDeadline);
 
+    // The students: the only card on the left (the posting's description and
+    // details are in the card on the right).
     const main = (
-        <Stack gap="md">
-            <Paper withBorder p="lg" radius="lg">
-                <Stack gap="md">
-                    <Text fz="sm" style={{ whiteSpace: "pre-line", lineHeight: 1.6 }}>
-                        {posting.description}
-                    </Text>
-                    <DetailSection title="Details">
-                        <PostingFacts posting={posting} />
-                    </DetailSection>
-                </Stack>
-            </Paper>
-            <Paper withBorder radius="lg" p="md">
+        <Stack gap="md" h={wide ? "100%" : undefined}>
+            <Paper withBorder radius="lg" p="md" style={wide ? { flex: 1 } : undefined}>
                 {/* Req 140-141: the applicants and the decisions. A student opens
                     their profile in place of the posting card on the right. */}
                 <Tabs defaultValue="applied" keepMounted={false}>
@@ -197,12 +195,10 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                         <Tabs.Tab value="accepted">Accepted ({accepted.length})</Tabs.Tab>
                         <Tabs.Tab value="rejected">Rejected ({rejected.length})</Tabs.Tab>
                     </Tabs.List>
-                    <Tabs.Panel value="applied" pt="md">
-                        {/* Req 140: who to consider first */}
-                        <Text fz="sm" c="dimmed" mb="sm">
-                            Sorted by priority: advising students first, then the higher semester.
-                            Open a student to see their profile.
-                        </Text>
+                    {/* No gap: each table sits right under the tabs. */}
+                    <Tabs.Panel value="applied" pt={0}>
+                        {/* Req 140: applicants come in priority order (advising first,
+                            then the higher semester); a row opens the student's profile. */}
                         <StudentTable
                             rows={applicants}
                             ranked
@@ -210,14 +206,14 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                             empty="No student has applied for this internship yet."
                         />
                     </Tabs.Panel>
-                    <Tabs.Panel value="accepted" pt="md">
+                    <Tabs.Panel value="accepted" pt={0}>
                         <StudentTable
                             rows={accepted}
                             onSelect={setSelected}
                             empty="No applicant has been accepted yet."
                         />
                     </Tabs.Panel>
-                    <Tabs.Panel value="rejected" pt="md">
+                    <Tabs.Panel value="rejected" pt={0}>
                         <StudentTable
                             rows={rejected}
                             onSelect={setSelected}
@@ -229,21 +225,47 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
         </Stack>
     );
 
-    // Seats, deadline and reach: what staff check most, always in view.
-    const postingCard = (
-        <Paper
-            withBorder
-            p="lg"
-            radius="lg"
-            style={wide ? { position: "sticky", top: 16 } : undefined}
-        >
-            <Stack gap="md">
-                <Group>
+    // The whole posting in one card: seats, description, details and
+    // applications. On a wide screen it fills the page's height and, when its
+    // content is longer (a long description), scrolls inside itself; the
+    // content is placed absolutely, so it never makes the page taller.
+    const postingContent = (
+        <Stack gap="lg">
+            <Stack gap="sm">
+                {/* The status on the left, when it was posted in the top right corner. */}
+                <Group justify="space-between" align="center" gap="xs">
                     <PostingStatusBadge posting={posting} />
+                    <Text fz="xs" c="dimmed">
+                        Posted {formatDateTime(posting.createdAt)}
+                    </Text>
                 </Group>
                 <SeatsMeter posting={posting} />
-                <DetailSection title="Applications">
-                    <DetailGrid>
+            </Stack>
+            <DetailSection title="About">
+                <Text fz="sm" style={{ whiteSpace: "pre-line", lineHeight: 1.6 }}>
+                    {posting.description}
+                </Text>
+            </DetailSection>
+            {/* The application deadline is under Applications, so it isn't repeated here. */}
+            <DetailSection title="Details">
+                <DetailGrid cols={3}>
+                    <DetailField label="Supervisor">{posting.supervisorName}</DetailField>
+                    <DetailField label="Duration">
+                        {posting.durationWeeks} week{posting.durationWeeks === 1 ? "" : "s"}
+                    </DetailField>
+                    <DetailField label="Dates">
+                        {dateRange(posting.startDate, posting.endDate)}
+                    </DetailField>
+                    <DetailField label="Eligible majors">
+                        {posting.eligibleMajors.join(", ")}
+                    </DetailField>
+                    <DetailField label="Eligible semesters">
+                        {semesterText(posting.eligibleSemesters)}
+                    </DetailField>
+                </DetailGrid>
+            </DetailSection>
+            <DetailSection title="Applications">
+                    <DetailGrid cols={3}>
                         <DetailField label="Deadline">
                             {formatDate(posting.signUpDeadline)}
                         </DetailField>
@@ -266,15 +288,26 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                                     (posting.applicationLimit ?? posting.capacity) - appliedCount,
                                 )}
                         </DetailField>
-                        <DetailField label="Shown to">
-                            {eligibleCount} student{eligibleCount === 1 ? "" : "s"}
-                        </DetailField>
                     </DetailGrid>
                 </DetailSection>
-                <Text fz="xs" c="dimmed">
-                    Posted {formatDateTime(posting.createdAt)}
-                </Text>
-            </Stack>
+        </Stack>
+    );
+    const postingCard = wide ? (
+        <Paper withBorder p="lg" radius="lg" h="100%" style={{ position: "relative" }}>
+            <div
+                style={{
+                    position: "absolute",
+                    inset: 0,
+                    overflowY: "auto",
+                    padding: "var(--mantine-spacing-lg)",
+                }}
+            >
+                {postingContent}
+            </div>
+        </Paper>
+    ) : (
+        <Paper withBorder p="lg" radius="lg">
+            {postingContent}
         </Paper>
     );
 
@@ -303,7 +336,9 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
     );
 
     return (
-        <Stack gap={24}>
+        // The page fills the screen's height, so the two cards below reach the
+        // bottom (as the Wallet and Internal internships pages do).
+        <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader title={posting.title} subtitle={`Supervised by ${posting.supervisorName}`} />
             <Group justify="space-between">
                 {back}
@@ -347,9 +382,13 @@ function PostingDetails({ canManage }: { canManage: boolean }) {
                 <div
                     style={{
                         display: "grid",
-                        gridTemplateColumns: "minmax(0, 2fr) minmax(260px, 1fr)",
+                        // The height left under the header; both cards fill it.
+                        flex: 1,
+                        // Half and half: the posting card is wide enough for three
+                        // fields to a row, so it is shorter.
+                        gridTemplateColumns: "minmax(0, 1fr) minmax(0, 1fr)",
                         gap: 16,
-                        alignItems: "start",
+                        alignItems: "stretch",
                     }}
                 >
                     {main}
@@ -476,12 +515,14 @@ function StudentTable({
     empty: string;
 }) {
     return (
+        // Square corners: the table sits right under the tabs (see index.css).
+        <div className="square-table">
         <DataTable<InternshipStudentRow>
             rows={rows}
             rowKey={(r) => r._id}
             noun="student"
             pageSize={10}
-            minWidth={360}
+            minWidth={440}
             onRowClick={onSelect}
             rowLabel={(r) => `Open ${r.student?.fullName ?? "the student"}'s profile`}
             empty={{ title: "No students", text: empty }}
@@ -510,6 +551,12 @@ function StudentTable({
                     ),
                 },
                 {
+                    key: "studentId",
+                    header: "Student ID",
+                    nowrap: true,
+                    render: (r: InternshipStudentRow) => r.student?.student.studentId ?? "—",
+                },
+                {
                     key: "type",
                     header: "Type",
                     render: (r: InternshipStudentRow) => (
@@ -523,6 +570,7 @@ function StudentTable({
                 },
             ]}
         />
+        </div>
     );
 }
 
@@ -614,11 +662,6 @@ function ApplicantProfile({
                         <DetailField label="Applied">
                             {row.appliedAt ? formatDateTime(row.appliedAt) : "—"}
                         </DetailField>
-                        {row.decidedAt && (
-                            <DetailField label="Decided">
-                                {formatDateTime(row.decidedAt)}
-                            </DetailField>
-                        )}
                         {row.decisionNote && (
                             <DetailField label="Note">{row.decisionNote}</DetailField>
                         )}
