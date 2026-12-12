@@ -184,7 +184,8 @@ function PostingsList({
                         nowrap: true,
                         sort: (p) => p.signUpDeadline,
                         render: (p) => (
-                            <Stack gap={4} align="flex-start">
+                            // Centred in the column, under its "Deadline" heading.
+                            <Stack gap={4} align="center">
                                 <Text fz="sm">{formatDate(p.signUpDeadline)}</Text>
                                 <PostingStatusBadge posting={p} />
                             </Stack>
