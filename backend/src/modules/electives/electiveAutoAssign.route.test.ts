@@ -17,7 +17,7 @@ const DAY = 24 * 60 * 60 * 1000;
 const base = "/api/electives/selection";
 
 /*
- * Six seats: AA 1, AA 2 and AA 3 have two each. "chose" takes AA 1 and AA 2
+ * Six seats: AA 1, AA 2 and AA 3 have two each. "chose" gets AA 1 and AA 2 approved
  * while the window is open, leaving four. Three Normal Students did not submit
  * (one withdrew): the first two get two electives each, the third none.
  */
@@ -96,10 +96,22 @@ describe("Req 143: auto-assigning electives after the window closes", () => {
         await student("aa.dmet@student.guc.edu.eg", "74-00004", "Normal Student", "DMET");
         await student("aa.advising@student.guc.edu.eg", "74-00005", "Advising Student");
         await student("aa.spring@student.guc.edu.eg", "74-00006", "Normal Student", "CS", 10);
+        await student("aa.pending@student.guc.edu.eg", "74-00007");
         await student("aa.chose@student.guc.edu.eg", "74-00009");
 
         const chose = await login("aa.chose@student.guc.edu.eg");
         expect((await chose.post(base).send({ choices: [offering["AA 1"], offering["AA 2"]] })).status).toBe(201);
+        // Req 139: a Coordinator approves a Normal Student's choices, which takes the seats.
+        expect(
+            (
+                await (await login("aa.coord@guc.edu.eg"))
+                    .post("/api/electives/selection/students/74-00009/review")
+                    .send({ decisions: [{ offeringId: offering["AA 1"], decision: "approve" }, { offeringId: offering["AA 2"], decision: "approve" }] })
+            ).status,
+        ).toBe(200);
+        // Submitted in time, but the Coordinator has not decided yet: not auto-assigned.
+        const pending = await login("aa.pending@student.guc.edu.eg");
+        expect((await pending.post(base).send({ choices: [offering["AA 3"], offering["AA 1"]] })).status).toBe(201);
         const withdrew = await login("aa.withdrew@student.guc.edu.eg");
         expect((await withdrew.post(base).send({ choices: [offering["AA 3"], offering["AA 1"]] })).status).toBe(201);
         expect((await withdrew.post(`${base}/withdraw`)).status).toBe(200);
@@ -130,6 +142,7 @@ describe("Req 143: auto-assigning electives after the window closes", () => {
         expect(manual).toEqual([
             { studentId: "74-00003", fullName: "aa.late", electives: [], reason: "No eligible elective has a seat left" },
             { studentId: "74-00004", fullName: "aa.dmet", electives: [], reason: "No eligible electives this term" },
+            { studentId: "74-00007", fullName: "aa.pending", electives: [], reason: "Choices waiting for a coordinator decision" },
         ]);
         expect(advising).toEqual([{ studentId: "74-00005", fullName: "aa.advising", status: "Not Started" }]);
 
@@ -143,7 +156,7 @@ describe("Req 143: auto-assigning electives after the window closes", () => {
 
         // The student who chose in time keeps their choices; the Spring student is left alone.
         const chose = await User.findOne({ email: "aa.chose@student.guc.edu.eg" });
-        expect((await ElectiveSelection.findOne({ student: chose!._id }))!.status).toBe("Confirmed");
+        expect((await ElectiveSelection.findOne({ student: chose!._id }))!.status).toBe("Approved");
         const spring = await User.findOne({ email: "aa.spring@student.guc.edu.eg" });
         expect(await ElectiveSelection.exists({ student: spring!._id })).toBeNull();
     });
@@ -156,7 +169,7 @@ describe("Req 143: auto-assigning electives after the window closes", () => {
         const again = await coordinator.post(`${base}/auto-assign`);
         expect(again.status).toBe(200);
         expect(again.body.assigned).toEqual([]);
-        expect(again.body.manual).toHaveLength(2);
+        expect(again.body.manual).toHaveLength(3);
         expect([await seats("AA 1"), await seats("AA 2"), await seats("AA 3")]).toEqual([2, 2, 2]);
     });
 

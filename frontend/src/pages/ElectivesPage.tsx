@@ -1,4 +1,3 @@
-import { useRef } from "react";
 import { useNavigate } from "react-router";
 import {
     Badge,
@@ -127,7 +126,6 @@ export function ElectivesPage() {
     const windowInfo = useLoad(() => getElectiveWindow());
     // Req 136-137: ranking and submitting choices, above the catalog.
     const choices = useElectiveChoices();
-    const choicesRef = useRef<HTMLElement>(null);
 
     const header = <AppHeader title="Electives" titleSize={27} />;
     if (list.error && !list.data) {
@@ -157,12 +155,7 @@ export function ElectivesPage() {
             <Text c="dimmed">{windowSummary(list.data.window)}</Text>
 
             {choices.panel && (
-                <section
-                    ref={choicesRef}
-                    className="elective-choices-panel"
-                    aria-label="My elective choices"
-                    tabIndex={-1}
-                >
+                <section className="elective-choices-panel" aria-label="My elective choices">
                     {choices.panel}
                 </section>
             )}
@@ -177,18 +170,6 @@ export function ElectivesPage() {
                     summary={`${electives.length} of ${total} electives`}
                     actions={
                         <Group gap={8}>
-                            {choices.panel && (
-                                <Button
-                                    variant="default"
-                                    leftSection={<IconClipboardList size={16} />}
-                                    onClick={() => {
-                                        choicesRef.current?.focus({ preventScroll: true });
-                                        choicesRef.current?.scrollIntoView({ block: "start" });
-                                    }}
-                                >
-                                    My choices
-                                </Button>
-                            )}
                             {canTakeSurvey ? (
                                 surveyUsed ? (
                                     <Button

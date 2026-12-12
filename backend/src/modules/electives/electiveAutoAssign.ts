@@ -84,6 +84,18 @@ export async function autoAssignElectives(coordinator: UserDocument): Promise<Au
             }
             continue;
         }
+        // Choices submitted but not (all) approved by a Coordinator: theirs to decide, not auto-assigned.
+        if (existing?.status === "Submitted" || existing?.status === "Rejected") {
+            result.manual.push({
+                ...who,
+                electives: existing.choices.filter((c) => c.status === "approved").map((c) => c.courseCode),
+                reason:
+                    existing.status === "Submitted"
+                        ? "Choices waiting for a coordinator decision"
+                        : "All choices were rejected",
+            });
+            continue;
+        }
         if (existing && existing.status !== "Withdrawn") continue;
 
         const { electives: recommendations } = await studentElectives(student, current);

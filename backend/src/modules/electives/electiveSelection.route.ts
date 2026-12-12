@@ -2,7 +2,7 @@ import { Router, type Response } from "express";
 import { requireAuth } from "../../middleware/requireAuth.js";
 import { requireRole } from "../../middleware/requireRole.js";
 import { pathParam } from "../../middleware/validate.js";
-import { User } from "../users/User.js";
+import { User, type UserDocument } from "../users/User.js";
 import { ElectiveSelection } from "./ElectiveSelection.js";
 import { ElectiveRefusal, loadElectiveContext } from "./electiveEligibility.js";
 import { findResponse } from "./electives.service.js";
@@ -168,19 +168,25 @@ electiveSelectionRouter.post("/auto-assign", requireAuth, requireRole("Coordinat
     }
 });
 
-/** The Advising Student by GUC student id, or a 404. */
-async function findAdvisingStudent(studentId: string) {
-    const student = await User.findOne({ role: "Advising Student", "student.studentId": studentId });
-    if (!student) throw new ElectiveRefusal(404, "Advising student not found.");
+/**
+ * The student whose electives this reviewer may open, by GUC student id, or a
+ * 404: an Advisor opens Advising Students; a Coordinator also Normal Students,
+ * whose choices only a Coordinator decides on (Req 139).
+ */
+async function findReviewedStudent(studentId: string, reviewer: UserDocument) {
+    const roles: ("Advising Student" | "Normal Student")[] = reviewer.role === "Coordinator" ? ["Advising Student", "Normal Student"] : ["Advising Student"];
+    const student = await User.findOne({ role: { $in: roles }, "student.studentId": studentId });
+    if (!student) throw new ElectiveRefusal(404, "Student not found.");
     return student;
 }
 
 /**
  * GET /api/electives/selection/students/:studentId
  *
- * Req 138-139 (Advisor / Coordinator): an Advising Student's ranked choices,
- * each with the seats left and whether the student may still take it, the
- * credit-hour check, the history and whether this reviewer may decide.
+ * Req 138-139 (Advisor / Coordinator): a student's ranked choices (an Advising
+ * Student's, or for a Coordinator also a Normal Student's), each with the seats
+ * left and whether the student may still take it, the credit-hour check, the
+ * history and whether this reviewer may decide.
  */
 electiveSelectionRouter.get(
     "/students/:studentId",
@@ -188,7 +194,7 @@ electiveSelectionRouter.get(
     requireRole("Advisor", "Coordinator"),
     async (req, res, next) => {
         try {
-            const student = await findAdvisingStudent(pathParam(req.params, "studentId"));
+            const student = await findReviewedStudent(pathParam(req.params, "studentId"), req.user!);
             const context = await loadElectiveContext(student);
             const selection = await ElectiveSelection.findOne({ student: student._id, term: context.term._id });
             // Who did each step, by name.
@@ -205,6 +211,7 @@ electiveSelectionRouter.get(
                 mayReview = false;
             }
             res.json({
+                studentType: student.role === "Advising Student" ? "Advising" : "Normal",
                 window: { state: context.windowState, closesAt: context.closesAt },
                 electiveCount: context.electiveCount,
                 mayReview,
@@ -236,7 +243,8 @@ electiveSelectionRouter.get(
  * POST /api/electives/selection/students/:studentId/review
  *   { decisions: [{ offeringId, decision: "approve" | "reject" }], note? }
  *
- * Req 139: the student's Advisor or a Coordinator approves or rejects choices.
+ * Req 139: the student's Advisor or a Coordinator approves or rejects an
+ * Advising Student's choices; a Coordinator a Normal Student's.
  */
 electiveSelectionRouter.post(
     "/students/:studentId/review",
@@ -245,7 +253,7 @@ electiveSelectionRouter.post(
     async (req, res, next) => {
         try {
             const { decisions, note } = readDecisions(req.body);
-            const student = await findAdvisingStudent(pathParam(req.params, "studentId"));
+            const student = await findReviewedStudent(pathParam(req.params, "studentId"), req.user!);
             const selection = await reviewElectiveChoices(req.user!, student, decisions, note);
             res.json(presentSelection(selection));
         } catch (error) {
