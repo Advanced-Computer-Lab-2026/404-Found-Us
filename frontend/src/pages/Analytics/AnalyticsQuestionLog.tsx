@@ -1,6 +1,7 @@
 import { useEffect, useId, useState } from "react";
 import { createPortal } from "react-dom";
 import {
+    ActionIcon,
     Alert,
     Badge,
     Button,
@@ -16,8 +17,10 @@ import {
     TextInput,
     UnstyledButton,
     Box,
+    Tooltip,
 } from "@mantine/core";
-import { IconAdjustmentsHorizontal, IconSearch } from "@tabler/icons-react";
+// import { IconAdjustmentsHorizontal, IconSearch } from "@tabler/icons-react";
+import { IconAdjustmentsHorizontal, IconPrinter, IconSearch } from "@tabler/icons-react";
 import { apiRequest } from "../../api/client.ts";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
@@ -384,7 +387,12 @@ export function AnalyticsQuestionLog() {
             <Stack gap="md" pb="xl">
                 <Group justify="space-between" gap="sm">
                     <Button variant="default" onClick={() => setReport(null)}>Back to question log</Button>
-                    <Button onClick={() => window.print()}>Print / Save as PDF</Button>
+                    {/* <Button onClick={() => window.print()}>Print / Save as PDF</Button> */}
+                    <Tooltip label="Print">
+                        <ActionIcon variant="default" size="lg" aria-label="Print report" onClick={() => window.print()}>
+                            <IconPrinter size={18} aria-hidden="true" />
+                        </ActionIcon>
+                    </Tooltip>
                 </Group>
                 <Paper withBorder p={{ base: "md", sm: "xl" }}>
                     <IssuesReport report={report} />
@@ -428,7 +436,7 @@ export function AnalyticsQuestionLog() {
                     disabled={invalidDates}
                     onClick={() => void prepareExport()}
                 >
-                    Export issues as PDF
+                    Print issues 
                 </Button>
             </Group>
             {exportError && <Alert color="red" title="Could not export issues">{exportError}</Alert>}

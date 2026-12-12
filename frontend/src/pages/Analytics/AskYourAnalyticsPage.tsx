@@ -1,7 +1,9 @@
 import { useLayoutEffect, useRef, useState, type FormEvent } from "react";
 // import { Alert, Anchor, Badge, Box, Button, Group, Paper, Stack, Table, Text, TextInput, ThemeIcon } from "@mantine/core";
-import { Alert, Anchor, Badge, Box, Button, Group, Paper, Radio, Stack, Table, Text, Textarea, TextInput, ThemeIcon } from "@mantine/core";
-import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
+// import { Alert, Anchor, Badge, Box, Button, Group, Paper, Radio, Stack, Table, Text, Textarea, TextInput, ThemeIcon } from "@mantine/core";
+// import { IconArrowForward, IconChartBar, IconSend } from "@tabler/icons-react";
+import { ActionIcon, Alert, Anchor, Badge, Box, Button, Group, Paper, Radio, Stack, Table, Text, Textarea, TextInput, ThemeIcon, Tooltip } from "@mantine/core";
+import { IconArrowForward, IconChartBar, IconPin, IconPinnedOff, IconSend } from "@tabler/icons-react";
 import { Link } from "react-router";
 import { AppHeader } from "../../components/AppHeader.tsx";
 import { useAuth } from "../../context/AuthContext.tsx";
@@ -19,13 +21,36 @@ type AnalyticsAnswer = AnalyticsReply & {
 
 type Turn = { question: string; answer: AnalyticsAnswer };
 
+type PinnedTurn = Turn & { pinnedAt: string };
+const MAX_PINS = 20;
+
+// The same answer, whether shown in the chat or in the pinned list.
+function turnKey({ question, answer }: Turn) {
+    return answer.queryId ?? `${question}|${answer.title}`;
+}
+
+// Pins live in this browser, per user, so they survive leaving the page.
+function readPins(storageKey: string): PinnedTurn[] {
+    try {
+        const saved = JSON.parse(localStorage.getItem(storageKey) ?? "[]");
+        return Array.isArray(saved) ? saved : [];
+    } catch {
+        return [];
+    }
+}
+
+function formatPinnedAt(iso: string) {
+    return new Date(iso).toLocaleString("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+}
+
 const exampleQuestions = {
     Advisor: [
         "Which of my students haven't started advising?",
         "Which of my students need to retake a course?",
     ],
     Coordinator: [
-        "How far along is advising?",
+        // "How far along is advising?",
+        "How many advising students are at each advising step?",
         "Which courses had the most failures this term?",
     ],
     Administrator: [
@@ -63,7 +88,8 @@ export function AskYourAnalyticsPage() {
             </Box>
 
             {canUseDemo ? (
-                <AnalyticsConversation key={role} role={role} />
+                // <AnalyticsConversation key={role} role={role} />
+                <AnalyticsConversation key={role} role={role} userId={user!.id} />
             ) : (
                 <Alert>This analytics demo is available to coordinators, administrators, and advisors.</Alert>
             )}
@@ -71,12 +97,29 @@ export function AskYourAnalyticsPage() {
     );
 }
 
-function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
+// function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
+function AnalyticsConversation({ role, userId }: { role: AnalyticsRole; userId: string }) {
     const isAdvisor = role === "Advisor";
     const [question, setQuestion] = useState("");
     const [turns, setTurns] = useState<Turn[]>([]);
     const [pendingQuestion, setPendingQuestion] = useState("");
     const [error, setError] = useState("");
+    const pinStorageKey = `analytics-pins:${userId}`;
+    const [pinned, setPinned] = useState<PinnedTurn[]>(() => readPins(pinStorageKey));
+    const pinnedKeys = new Set(pinned.map(turnKey));
+
+    function togglePin(turn: Turn) {
+        const key = turnKey(turn);
+        const next = pinnedKeys.has(key)
+            ? pinned.filter((saved) => turnKey(saved) !== key)
+            : [{ ...turn, pinnedAt: new Date().toISOString() }, ...pinned].slice(0, MAX_PINS);
+        setPinned(next);
+        try {
+            localStorage.setItem(pinStorageKey, JSON.stringify(next));
+        } catch {
+            setError("Couldn’t save the pin in this browser. It stays until you leave the page.");
+        }
+    }
     const inputRef = useRef<HTMLInputElement>(null);
     const submitting = useRef(false);
     const conversationRef = useRef<HTMLElement>(null);
@@ -147,7 +190,37 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
             style={{ flex: 1, minHeight: 0, overflowY: "auto", overscrollBehaviorY: "contain" }}
         >
             <Stack gap="md" pb="xs" pr="xs">
-                {turns.length === 0 && !loading && (
+                {pinned.length > 0 && (
+                    <Stack component="section" aria-label="Pinned answers" gap="xs">
+                        <Text size="xs" fw={700} c="dimmed" tt="uppercase">Pinned ({pinned.length})</Text>
+                        {pinned.map((turn) => (
+                            <Paper key={turnKey(turn)} withBorder px="md" py="sm">
+                                <Stack gap={6}>
+                                    <Group justify="space-between" gap="sm" wrap="nowrap">
+                                        <Text fw={700} size="sm" style={{ minWidth: 0 }}>{turn.answer.title}</Text>
+                                        <PinButton pinned onToggle={() => togglePin(turn)} />
+                                    </Group>
+                                    <Text size="xs" c="dimmed">“{turn.question}” · pinned {formatPinnedAt(turn.pinnedAt)}</Text>
+                                    <Text size="sm">{turn.answer.summary}</Text>
+                                    {turn.answer.columns && turn.answer.rows && (
+                                        <AnswerBreakdown
+                                            columns={turn.answer.columns}
+                                            rows={turn.answer.rows}
+                                            collapsed
+                                            linkStudents={isAdvisor && (
+                                                turn.answer.metric === "not_started_before_deadline" ||
+                                                turn.answer.metric === "students_with_failed_courses"
+                                            )}
+                                        />
+                                    )}
+                                </Stack>
+                            </Paper>
+                        ))}
+                    </Stack>
+                )}
+
+                {/* {turns.length === 0 && !loading && ( */}
+                {turns.length === 0 && !loading && pinned.length === 0 && (
                     <Paper withBorder p="xl" bg="brand.0">
                         <Group>
                             <ThemeIcon size={42} radius="xl" color="brand" variant="light">
@@ -177,9 +250,18 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
                                             <Text component="h2" fw={700} fz="md">{answer.title}</Text>
                                             {answer.term && <Badge color="brand">{answer.term}</Badge>}
                                         </Group>
-                                        {answer.canShare && answer.submissionId && (
+                                        {/* {answer.canShare && answer.submissionId && (
                                             <ShareAnalyticsAnswerButton submissionId={answer.submissionId} />
-                                        )}
+                                        )} */}
+                                        <Group gap={4} wrap="nowrap">
+                                            <PinButton
+                                                pinned={pinnedKeys.has(turnKey({ question: asked, answer }))}
+                                                onToggle={() => togglePin({ question: asked, answer })}
+                                            />
+                                            {answer.canShare && answer.submissionId && (
+                                                <ShareAnalyticsAnswerButton submissionId={answer.submissionId} />
+                                            )}
+                                        </Group>
                                     </Group>
                                     <Text size="sm">{answer.summary}</Text>
                                     {answer.topics && (
@@ -260,7 +342,18 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
     );
 }
 
-const REPORT_REASONS: { value: ReportReason; label: string }[] = [
+function PinButton({ pinned, onToggle }: { pinned: boolean; onToggle: () => void }) {
+    const label = pinned ? "Unpin answer" : "Pin answer";
+    return (
+        <Tooltip label={label}>
+            <ActionIcon variant={pinned ? "light" : "subtle"} color="brand" aria-label={label} aria-pressed={pinned} onClick={onToggle}>
+                {pinned ? <IconPinnedOff size={16} aria-hidden="true" /> : <IconPin size={16} aria-hidden="true" />}
+            </ActionIcon>
+        </Tooltip>
+    );
+}
+
+const REPORT_REASONS:{ value: ReportReason; label: string }[] = [
     { value: "irrelevant", label: "The answer was irrelevant to the question" },
     { value: "other", label: "Other" },
 ];
