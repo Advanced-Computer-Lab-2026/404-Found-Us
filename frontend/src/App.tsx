@@ -6,6 +6,8 @@ import { ProtectedRoute } from "./components/ProtectedRoute.tsx";
 import { onFormsHost } from "./utils/formLinks.ts";
 import { AppLayout } from "./components/AppLayout.tsx";
 import { LoginPage } from "./pages/LoginPage.tsx";
+import { AskYourAnalyticsPage } from "./pages/Analytics/AskYourAnalyticsPage.tsx";
+import { AnalyticsQuestionLogPage } from "./pages/Analytics/AnalyticsQuestionLog.tsx";
 import { FormsLayout } from "./components/forms/FormsLayout.tsx";
 
 // Each page is its own download. Inside the layout PageBoundary shows its
@@ -530,6 +532,8 @@ function mainSite() {
                         <Route path="/electives/survey" element={<ElectiveSurveyPage />} />
                         <Route path="/electives/:courseCode" element={<ElectiveDetailsPage />} />
                         <Route path="/pending-work" element={<PendingWorkDashboardPage />} />
+                        <Route path="/analytics" element={<AskYourAnalyticsPage />} />
+                        <Route path="/analytics/question-log" element={<AnalyticsQuestionLogPage />} />
                         {/* Req 140-141: Coordinator's elective-selection list */}
                         <Route path="/elective-selection" element={<ElectiveSelectionsPage />} />
                         {/* Req 142: elective enrollment dashboard */}

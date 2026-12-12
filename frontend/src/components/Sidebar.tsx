@@ -30,6 +30,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconChartBar,
     IconBriefcase,
     IconGift,
 } from "@tabler/icons-react";
@@ -89,6 +90,14 @@ const ELECTIVES_ITEM: NavItem = { label: "Electives", to: "/electives", icon: Ic
 // and group has its own icon, so a page can be found by its icon alone.
 const ADMIN_MENU_ITEMS: NavEntry[] = [
     {
+    label: "Analytics",
+    icon: IconChartBar,
+    items: [
+        { label: "Ask Your Analytics", to: "/analytics", icon: IconChartBar },
+        { label: "Question log", to: "/analytics/question-log", icon: IconHistory },
+    ],
+},
+    {
         label: "Users & students",
         icon: IconUsers,
         items: [
@@ -124,6 +133,11 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
 
 const ADVISOR_MENU_ITEMS: NavItem[] = [
     {
+    label: "Ask Your Analytics",
+    to: "/analytics",
+    icon: IconChartBar,
+},
+    {
         label: "Advising students",
         to: "/advising-students",
         icon: IconUsers,
@@ -152,6 +166,11 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
         to: "/pending-work",
         icon: IconLayoutDashboard,
     },
+    {
+    label: "Ask Your Analytics",
+    to: "/analytics",
+    icon: IconChartBar,
+},
     {
         label: "Requests & approvals",
         icon: IconInbox,
@@ -304,6 +323,7 @@ export function Sidebar() {
 
     const isItemActive = (item: NavItem) => {
         const destination = item.to;
+        if (destination === "/analytics") return location.pathname === destination;
         const onGraduationPlan = location.pathname.endsWith("/graduation-plan");
         return destination === "/graduation-plans"
             ? location.pathname === destination || onGraduationPlan
