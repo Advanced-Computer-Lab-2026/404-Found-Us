@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router";
 import {
     Accordion,
     ActionIcon,
+    Alert,
+    Badge,
     Button,
     Checkbox,
     Group,
@@ -15,13 +17,21 @@ import {
     Text,
     TextInput,
     Textarea,
+    Tooltip,
 } from "@mantine/core";
 import {
     IconArrowDown,
     IconArrowUp,
+    IconCalendar,
+    IconClock,
+    IconCopy,
     IconDots,
+    IconEye,
+    IconGift,
+    IconHash,
     IconPlus,
     IconSend,
+    IconStar,
     IconTemplate,
     IconTrash,
     IconX,
@@ -30,6 +40,7 @@ import {
     CHOICE_QUESTION_TYPES,
     FORM_CREATOR_ROLES,
     formInputSchema,
+    type AnswerValue,
     type FormAudience,
     type FormQuestion,
     type QuestionType,
@@ -51,10 +62,12 @@ import {
 import { FormAudienceFields } from "../components/forms/FormAudienceFields.tsx";
 import { FormShareCard } from "../components/forms/FormShareCard.tsx";
 import { FormsBrand } from "../components/forms/FormsBrand.tsx";
+import { QuestionField } from "../components/forms/QuestionField.tsx";
 import { StatusBadge } from "../components/ui/StatusBadge.tsx";
 import { useAuth } from "../context/AuthContext.tsx";
 import { useLoad } from "../hooks/useLoad.ts";
 import { errorMessage } from "../utils/errors.ts";
+import { formatDateTime } from "../utils/format.ts";
 import { showError, showSuccess } from "../utils/feedback.ts";
 import { ApiError } from "../api/client.ts";
 
@@ -120,6 +133,38 @@ export function FormEditorPage() {
     );
 }
 
+function QuestionTypeStub({ type }: { type: QuestionType }) {
+    switch (type) {
+        case "short_text":
+            return <div className="form-editor-stub">Short answer text</div>;
+        case "long_text":
+            return <div className="form-editor-stub is-long">Long answer text</div>;
+        case "number":
+            return (
+                <div className="form-editor-stub">
+                    <IconHash size={13} /> Numeric answer
+                </div>
+            );
+        case "date":
+            return (
+                <div className="form-editor-stub">
+                    <IconCalendar size={13} /> Date picker
+                </div>
+            );
+        case "rating":
+            return (
+                <div className="form-editor-stub-rating" aria-hidden>
+                    {Array.from({ length: 5 }, (_, i) => (
+                        <IconStar key={i} size={18} />
+                    ))}
+                    <span>1 to 5 stars</span>
+                </div>
+            );
+        default:
+            return null;
+    }
+}
+
 function Editor({
     form,
     ownerRole,
@@ -168,6 +213,16 @@ function Editor({
     const [confirmingDelete, setConfirmingDelete] = useState(false);
     const [deleting, setDeleting] = useState(false);
     const [responseCount, setResponseCount] = useState(form?.responseCount ?? 0);
+    const [dirty, setDirty] = useState(Boolean(template || rewardSurvey));
+    const [savedJustNow, setSavedJustNow] = useState(false);
+    const [previewing, setPreviewing] = useState(false);
+    const [previewAnswers, setPreviewAnswers] = useState<Record<string, AnswerValue>>({});
+
+    const questionRefs = useRef<Record<string, HTMLElement | null>>({});
+    const titleRef = useRef<HTMLInputElement | null>(null);
+    const audienceRef = useRef<HTMLElement | null>(null);
+    const optionInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
+
     const isDraft = !form || form.status === "Draft";
     const metadataReadOnly = form?.status === "Closed";
     const structureLocked = metadataReadOnly || (!isDraft && responseCount > 0);
@@ -175,11 +230,39 @@ function Editor({
     // Team forms need editing (to replace a teammate) and one response per team.
     const hasTeam = questions.some((question) => question.type === "team");
 
+    useEffect(() => {
+        if (!dirty || saving || deleting || publishing) return;
+        const onBeforeUnload = (event: BeforeUnloadEvent) => {
+            event.preventDefault();
+            event.returnValue = "";
+        };
+        window.addEventListener("beforeunload", onBeforeUnload);
+        return () => window.removeEventListener("beforeunload", onBeforeUnload);
+    }, [dirty, saving, deleting, publishing]);
+
+    function markDirty() {
+        setDirty(true);
+        setSavedJustNow(false);
+    }
+
+    function clearError(prefix: string) {
+        setErrors((current) => {
+            const keys = Object.keys(current).filter(
+                (key) => key === prefix || key.startsWith(`${prefix}.`),
+            );
+            if (keys.length === 0) return current;
+            const next = { ...current };
+            for (const key of keys) delete next[key];
+            return next;
+        });
+    }
+
     function changeQuestion(index: number, change: Partial<FormQuestion>) {
         setQuestions((current) =>
             current.map((question, i) => (i === index ? { ...question, ...change } : question)),
         );
-        setErrors({});
+        clearError(`questions.${index}`);
+        markDirty();
     }
 
     function moveQuestion(index: number, step: -1 | 1) {
@@ -189,6 +272,69 @@ function Editor({
             return next;
         });
         setErrors({});
+        markDirty();
+    }
+
+    function duplicateQuestion(index: number) {
+        if (questions.length >= 50) return;
+        const source = questions[index];
+        const copy: FormQuestion = {
+            ...source,
+            id: crypto.randomUUID(),
+            options: [...source.options],
+            teamSize: source.teamSize ? { ...source.teamSize } : undefined,
+        };
+        setQuestions((current) => [
+            ...current.slice(0, index + 1),
+            copy,
+            ...current.slice(index + 1),
+        ]);
+        markDirty();
+    }
+
+    function addQuestion() {
+        const created = newQuestion();
+        setQuestions((current) => [...current, created]);
+        clearError("questions");
+        markDirty();
+        requestAnimationFrame(() => {
+            const el = questionRefs.current[created.id];
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+            el?.querySelector<HTMLInputElement>("input")?.focus({ preventScroll: true });
+        });
+    }
+
+    function addOptionAndFocus(questionIndex: number, questionId: string, insertAt: number) {
+        const question = questions[questionIndex];
+        const nextOptions = [
+            ...question.options.slice(0, insertAt + 1),
+            "",
+            ...question.options.slice(insertAt + 1),
+        ];
+        changeQuestion(questionIndex, { options: nextOptions });
+        requestAnimationFrame(() => {
+            optionInputRefs.current[`${questionId}:${insertAt + 1}`]?.focus();
+        });
+    }
+
+    function scrollToFirstError(nextErrors: Record<string, string>) {
+        const firstKey = Object.keys(nextErrors)[0];
+        if (!firstKey) return;
+        if (firstKey === "title") {
+            titleRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            titleRef.current?.focus({ preventScroll: true });
+            return;
+        }
+        if (firstKey.startsWith("audience")) {
+            audienceRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+            return;
+        }
+        const match = /^questions\.(\d+)/.exec(firstKey);
+        if (match) {
+            const q = questions[Number(match[1])];
+            const el = q ? questionRefs.current[q.id] : null;
+            el?.scrollIntoView({ behavior: "smooth", block: "center" });
+        }
     }
 
     /** The form as on screen, or null after showing what needs fixing. */
@@ -199,7 +345,8 @@ function Editor({
                 !Number.isSafeInteger(rewardPoints) ||
                 rewardPoints <= 0)
         ) {
-            setErrors({ rewardPoints: "Enter a positive whole number of points." });
+            const nextErrors = { rewardPoints: "Enter a positive whole number of points." };
+            setErrors(nextErrors);
             showError("Set the reward points");
             return null;
         }
@@ -219,12 +366,12 @@ function Editor({
             rewardPoints: rewardsEnabled ? rewardPoints : 0,
         });
         if (!parsed.success) {
-            setErrors(
-                Object.fromEntries(
-                    parsed.error.issues.map((issue) => [issue.path.join("."), issue.message]),
-                ),
+            const nextErrors = Object.fromEntries(
+                parsed.error.issues.map((issue) => [issue.path.join("."), issue.message]),
             );
+            setErrors(nextErrors);
             showError("Check the highlighted fields", parsed.error.issues[0]?.message);
+            scrollToFirstError(nextErrors);
             return null;
         }
         setErrors({});
@@ -245,22 +392,27 @@ function Editor({
         }
     }
 
-    /** Saves the current form; returns its id, or null when it could not be saved. */
-    async function save(leaveEditor = true): Promise<string | null> {
+    /** Saves the current form in-place; returns its id, or null when it could not be saved. */
+    async function save(notify = true): Promise<string | null> {
         const input = readInput();
         if (!input) return null;
         setSaving(true);
         try {
+            const isNew = !draftId;
             const saved = draftId ? await updateForm(draftId, input) : await createForm(input);
             setDraftId(saved.form.id);
-            if (leaveEditor) {
+            setDirty(false);
+            setSavedJustNow(true);
+            if (notify) {
                 showSuccess(
                     isDraft ? "Draft saved" : "Changes saved",
                     isDraft
-                        ? "You can continue editing it from Forms."
+                        ? "You can continue editing or publish when ready."
                         : "Your published form is up to date.",
                 );
-                navigate("/forms", { replace: true });
+            }
+            if (isNew && notify) {
+                navigate(`/forms/${saved.form.id}/edit`, { replace: true });
             }
             return saved.form.id;
         } catch (err) {
@@ -293,13 +445,16 @@ function Editor({
     // Publishing sends what is on screen, so it saves first.
     async function askToPublish() {
         if (questions.length === 0) {
-            setErrors({ questions: "Add at least one question before publishing." });
+            const nextErrors = { questions: "Add at least one question before publishing." };
+            setErrors(nextErrors);
             showError("Add at least one question first");
             return;
         }
         if (!audience) {
-            setErrors({ audience: "Choose who can answer before publishing." });
+            const nextErrors = { audience: "Choose who can answer before publishing." };
+            setErrors(nextErrors);
             showError("Choose who can answer first");
+            scrollToFirstError(nextErrors);
             return;
         }
         setCheckingAudience(true);
@@ -321,6 +476,7 @@ function Editor({
         setPublishing(true);
         try {
             await publishForm(draftId, { notify: sendNotification, email: sendEmail });
+            setDirty(false);
             showSuccess("Form published", "Copy the link to share it.");
             setRecipients(null);
             if (form) onChanged();
@@ -348,6 +504,7 @@ function Editor({
         setDeleting(true);
         try {
             await deleteForm(draftId);
+            setDirty(false);
             showSuccess("Draft deleted");
             navigate("/forms", { replace: true });
         } catch (err) {
@@ -356,21 +513,51 @@ function Editor({
         }
     }
 
+    const responseSettingsSummary = [
+        closesAt ? `Closes ${formatDateTime(new Date(closesAt).toISOString())}` : "No close date",
+        hasTeam || allowEdit ? "Editable" : null,
+        !hasTeam && allowMultiple ? "Multiple responses" : "Single response",
+    ]
+        .filter(Boolean)
+        .join(" · ");
+
     return (
         <Stack gap={16}>
-            <div className="form-toolbar">
-                <Group gap={16}>
+            <div className="form-toolbar form-toolbar-sticky">
+                <Group gap={12}>
                     <FormsBrand />
                     <StatusBadge status={form?.status ?? "Draft"} />
+                    {!metadataReadOnly && (
+                        <Text size="xs" c={dirty ? "orange.7" : "dimmed"} fw={dirty ? 600 : 400}>
+                            {dirty
+                                ? "Unsaved changes"
+                                : savedJustNow
+                                  ? "Saved"
+                                  : form
+                                    ? `Saved ${formatDateTime(form.updatedAt)}`
+                                    : ""}
+                        </Text>
+                    )}
                 </Group>
                 <Group gap={8} className="form-toolbar-actions">
+                    <Button
+                        variant="subtle"
+                        color="gray"
+                        leftSection={<IconEye size={16} />}
+                        onClick={() => {
+                            setPreviewAnswers({});
+                            setPreviewing(true);
+                        }}
+                    >
+                        Preview
+                    </Button>
                     {!metadataReadOnly && (
                         <>
                             <Button
                                 variant={isDraft ? "default" : "filled"}
                                 loading={saving && !checkingAudience}
                                 disabled={busy}
-                                onClick={() => void save()}
+                                onClick={() => void save(true)}
                             >
                                 {isDraft ? "Save draft" : "Save changes"}
                             </Button>
@@ -433,13 +620,15 @@ function Editor({
                     <section className="form-editor-intro">
                         <Stack gap={12}>
                             <TextInput
+                                ref={titleRef}
                                 label="Title"
                                 placeholder="e.g. Semester feedback"
                                 required
                                 value={title}
                                 onChange={(event) => {
                                     setTitle(event.currentTarget.value);
-                                    setErrors({});
+                                    clearError("title");
+                                    markDirty();
                                 }}
                                 error={errors.title}
                                 disabled={metadataReadOnly}
@@ -450,7 +639,11 @@ function Editor({
                                 autosize
                                 minRows={2}
                                 value={description}
-                                onChange={(event) => setDescription(event.currentTarget.value)}
+                                onChange={(event) => {
+                                    setDescription(event.currentTarget.value);
+                                    clearError("description");
+                                    markDirty();
+                                }}
                                 error={errors.description}
                                 disabled={metadataReadOnly}
                             />
@@ -465,26 +658,35 @@ function Editor({
                             variant="subtle"
                             leftSection={<IconPlus size={16} />}
                             disabled={structureLocked || busy || questions.length >= 50}
-                            onClick={() => {
-                                setQuestions((current) => [...current, newQuestion()]);
-                                setErrors({});
-                            }}
+                            onClick={addQuestion}
                         >
                             Add question
                         </Button>
                     </Group>
                     {questions.length === 0 && (
-                        <Stack gap={4} className="form-questions-empty">
-                            <Text size="sm" fw={600}>
-                                Start with your first question
-                            </Text>
-                            <Text size="sm" c="dimmed">
-                                Choose Add question to start building your form.
-                            </Text>
+                        <Stack gap={8} align="flex-start" className="form-questions-empty">
+                            <div>
+                                <Text size="sm" fw={600}>
+                                    Start with your first question
+                                </Text>
+                                <Text size="sm" c="dimmed">
+                                    Add questions to collect text, choices, ratings, files or team
+                                    sign-ups.
+                                </Text>
+                            </div>
+                            <Button
+                                variant="light"
+                                size="xs"
+                                leftSection={<IconPlus size={15} />}
+                                disabled={structureLocked || busy}
+                                onClick={addQuestion}
+                            >
+                                Add first question
+                            </Button>
                         </Stack>
                     )}
                     {errors.questions && (
-                        <Text size="sm" c="red" role="alert">
+                        <Text size="sm" c="red" role="alert" mb={8}>
                             {errors.questions}
                         </Text>
                     )}
@@ -492,11 +694,27 @@ function Editor({
                     {questions.map((question, index) => {
                         const isChoice = CHOICE_QUESTION_TYPES.includes(question.type);
                         const path = `questions.${index}`;
+                        const hasQuestionError = Object.keys(errors).some(
+                            (key) => key === path || key.startsWith(`${path}.`),
+                        );
                         return (
-                            <section key={question.id} className="form-editor-question">
+                            <section
+                                key={question.id}
+                                ref={(el) => {
+                                    questionRefs.current[question.id] = el;
+                                }}
+                                className={`form-editor-question${hasQuestionError ? " has-error" : ""}`}
+                            >
                                 <Stack gap={12}>
-                                    <Group justify="space-between">
-                                        <Text fw={600}>Question {index + 1}</Text>
+                                    <Group justify="space-between" wrap="wrap" gap={8}>
+                                        <Group gap={8}>
+                                            <Text fw={600}>Question {index + 1}</Text>
+                                            {question.required && (
+                                                <Badge size="xs" variant="light" color="brand">
+                                                    Required
+                                                </Badge>
+                                            )}
+                                        </Group>
                                         <Group gap={4}>
                                             <Switch
                                                 label="Required"
@@ -511,46 +729,67 @@ function Editor({
                                                 }
                                                 disabled={structureLocked}
                                             />
-                                            <ActionIcon
-                                                variant="subtle"
-                                                color="gray"
-                                                aria-label={`Move question ${index + 1} up`}
-                                                disabled={structureLocked || index === 0}
-                                                onClick={() => moveQuestion(index, -1)}
-                                            >
-                                                <IconArrowUp size={16} />
-                                            </ActionIcon>
-                                            <ActionIcon
-                                                variant="subtle"
-                                                color="gray"
-                                                aria-label={`Move question ${index + 1} down`}
-                                                disabled={
-                                                    structureLocked ||
-                                                    index === questions.length - 1
-                                                }
-                                                onClick={() => moveQuestion(index, 1)}
-                                            >
-                                                <IconArrowDown size={16} />
-                                            </ActionIcon>
-                                            <ActionIcon
-                                                variant="subtle"
-                                                color="red"
-                                                aria-label={`Remove question ${index + 1}`}
-                                                disabled={structureLocked}
-                                                onClick={() => {
-                                                    setQuestions((current) =>
-                                                        current.filter((_, i) => i !== index),
-                                                    );
-                                                    setErrors({});
-                                                }}
-                                            >
-                                                <IconTrash size={16} />
-                                            </ActionIcon>
+                                            <Tooltip label="Duplicate question">
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="gray"
+                                                    aria-label={`Duplicate question ${index + 1}`}
+                                                    disabled={
+                                                        structureLocked || questions.length >= 50
+                                                    }
+                                                    onClick={() => duplicateQuestion(index)}
+                                                >
+                                                    <IconCopy size={16} />
+                                                </ActionIcon>
+                                            </Tooltip>
+                                            <Tooltip label="Move up">
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="gray"
+                                                    aria-label={`Move question ${index + 1} up`}
+                                                    disabled={structureLocked || index === 0}
+                                                    onClick={() => moveQuestion(index, -1)}
+                                                >
+                                                    <IconArrowUp size={16} />
+                                                </ActionIcon>
+                                            </Tooltip>
+                                            <Tooltip label="Move down">
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="gray"
+                                                    aria-label={`Move question ${index + 1} down`}
+                                                    disabled={
+                                                        structureLocked ||
+                                                        index === questions.length - 1
+                                                    }
+                                                    onClick={() => moveQuestion(index, 1)}
+                                                >
+                                                    <IconArrowDown size={16} />
+                                                </ActionIcon>
+                                            </Tooltip>
+                                            <Tooltip label="Remove question">
+                                                <ActionIcon
+                                                    variant="subtle"
+                                                    color="red"
+                                                    aria-label={`Remove question ${index + 1}`}
+                                                    disabled={structureLocked}
+                                                    onClick={() => {
+                                                        setQuestions((current) =>
+                                                            current.filter((_, i) => i !== index),
+                                                        );
+                                                        setErrors({});
+                                                        markDirty();
+                                                    }}
+                                                >
+                                                    <IconTrash size={16} />
+                                                </ActionIcon>
+                                            </Tooltip>
                                         </Group>
                                     </Group>
                                     <div className="form-question-fields">
                                         <TextInput
                                             label="Question"
+                                            placeholder="Ask your question…"
                                             value={question.label}
                                             onChange={(event) =>
                                                 changeQuestion(index, {
@@ -592,9 +831,14 @@ function Editor({
                                                     wrap="nowrap"
                                                 >
                                                     <TextInput
+                                                        ref={(el) => {
+                                                            optionInputRefs.current[
+                                                                `${question.id}:${optionIndex}`
+                                                            ] = el;
+                                                        }}
                                                         style={{ flex: 1 }}
                                                         aria-label={`Option ${optionIndex + 1}`}
-                                                        placeholder={`Option ${optionIndex + 1}`}
+                                                        placeholder={`Option ${optionIndex + 1} (Enter to add next)`}
                                                         value={option}
                                                         onChange={(event) => {
                                                             const value = event.currentTarget.value;
@@ -606,6 +850,19 @@ function Editor({
                                                                             : o,
                                                                 ),
                                                             });
+                                                        }}
+                                                        onKeyDown={(event) => {
+                                                            if (
+                                                                event.key === "Enter" &&
+                                                                !structureLocked
+                                                            ) {
+                                                                event.preventDefault();
+                                                                addOptionAndFocus(
+                                                                    index,
+                                                                    question.id,
+                                                                    optionIndex,
+                                                                );
+                                                            }
                                                         }}
                                                         error={
                                                             errors[`${path}.options.${optionIndex}`]
@@ -642,9 +899,11 @@ function Editor({
                                                 leftSection={<IconPlus size={14} />}
                                                 disabled={structureLocked}
                                                 onClick={() =>
-                                                    changeQuestion(index, {
-                                                        options: [...question.options, ""],
-                                                    })
+                                                    addOptionAndFocus(
+                                                        index,
+                                                        question.id,
+                                                        question.options.length - 1,
+                                                    )
                                                 }
                                             >
                                                 Add option
@@ -688,21 +947,23 @@ function Editor({
                                             One file up to 5 MB: documents, images, text or zip.
                                         </Text>
                                     )}
+                                    <QuestionTypeStub type={question.type} />
                                 </Stack>
                             </section>
                         );
                     })}
 
-                    {questions.length > 3 && (
-                        <Button
-                            variant="light"
-                            w="fit-content"
-                            leftSection={<IconPlus size={16} />}
-                            disabled={structureLocked || questions.length >= 50}
-                            onClick={() => setQuestions((current) => [...current, newQuestion()])}
-                        >
-                            Add question
-                        </Button>
+                    {questions.length > 0 && !structureLocked && (
+                        <div className="form-editor-add-footer">
+                            <Button
+                                variant="light"
+                                leftSection={<IconPlus size={16} />}
+                                disabled={questions.length >= 50}
+                                onClick={addQuestion}
+                            >
+                                Add question
+                            </Button>
+                        </div>
                     )}
                 </Stack>
 
@@ -712,124 +973,208 @@ function Editor({
                     className="form-editor-settings"
                     aria-label="Audience and form settings"
                 >
-                    <section>
-                        <FormAudienceFields
-                            value={audience}
-                            ownerRole={ownerRole}
-                            onChange={(next) => {
-                                setAudience(next);
-                                setErrors({});
-                            }}
-                            errors={errors}
-                            disabled={structureLocked}
-                        />
-                    </section>
-
-                    {(maySetRewards || rewardsEnabled) && (
-                        <section className="form-settings-panel">
-                            <Stack gap={12} py={16}>
-                                <Switch
-                                    label="Award reward points"
-                                    description="Students earn points once for their first valid submission. They can spend them on sponsor vouchers."
-                                    checked={rewardsEnabled}
-                                    onChange={(event) =>
-                                        setRewardsEnabled(event.currentTarget.checked)
-                                    }
-                                    disabled={structureLocked || !maySetRewards}
+                    <div className="form-editor-settings-sticky">
+                        <Stack gap={16}>
+                            <section ref={audienceRef}>
+                                <FormAudienceFields
+                                    value={audience}
+                                    ownerRole={ownerRole}
+                                    onChange={(next) => {
+                                        setAudience(next);
+                                        clearError("audience");
+                                        markDirty();
+                                    }}
+                                    errors={errors}
+                                    disabled={structureLocked}
                                 />
-                                {rewardsEnabled && (
-                                    <NumberInput
-                                        label="Points per student"
-                                        required
-                                        min={1}
-                                        allowDecimal={false}
-                                        allowNegative={false}
-                                        value={rewardPoints}
-                                        onChange={setRewardPoints}
-                                        error={errors.rewardPoints}
-                                        disabled={structureLocked || !maySetRewards}
-                                    />
-                                )}
-                                {rewardsEnabled && hasTeam && (
-                                    <Text size="xs" c="dimmed">
-                                        For a team form, only the student submitting the response
-                                        earns points.
-                                    </Text>
-                                )}
-                                {structureLocked && rewardsEnabled && (
-                                    <Text size="xs" c="dimmed">
-                                        Reward points are locked after responses arrive.
-                                    </Text>
-                                )}
-                            </Stack>
-                        </section>
-                    )}
-                    <section className="form-settings-panel">
-                        <Accordion multiple defaultValue={[]}>
-                            <Accordion.Item value="settings">
-                                <Accordion.Control>Response settings</Accordion.Control>
-                                <Accordion.Panel>
-                                    <Stack gap={12}>
-                                        <TextInput
-                                            type="datetime-local"
-                                            label="Closes at"
-                                            description="Leave empty to keep the form open until you close it."
-                                            value={closesAt}
-                                            onChange={(event) =>
-                                                setClosesAt(event.currentTarget.value)
-                                            }
-                                            disabled={metadataReadOnly}
-                                        />
-                                        <Switch
-                                            label="Respondents can edit their response until the form closes"
-                                            checked={hasTeam || allowEdit}
-                                            onChange={(event) =>
-                                                setAllowEdit(event.currentTarget.checked)
-                                            }
-                                            disabled={structureLocked || hasTeam}
-                                        />
-                                        <Switch
-                                            label="Respondents can submit more than once"
-                                            checked={!hasTeam && allowMultiple}
-                                            onChange={(event) =>
-                                                setAllowMultiple(event.currentTarget.checked)
-                                            }
-                                            disabled={structureLocked || hasTeam}
-                                        />
-                                    </Stack>
-                                </Accordion.Panel>
-                            </Accordion.Item>
+                            </section>
 
-                            {isDraft && (
-                                <Accordion.Item value="notifications">
-                                    <Accordion.Control>Publishing notifications</Accordion.Control>
-                                    <Accordion.Panel>
-                                        <Stack gap={12}>
+                            {(maySetRewards || rewardsEnabled) && (
+                                <section className="form-settings-panel">
+                                    <Stack gap={12} py={16}>
+                                        <Switch
+                                            label="Award reward points"
+                                            description="Students earn points once for their first valid submission. They can spend them on sponsor vouchers."
+                                            checked={rewardsEnabled}
+                                            onChange={(event) => {
+                                                setRewardsEnabled(event.currentTarget.checked);
+                                                clearError("rewardPoints");
+                                                markDirty();
+                                            }}
+                                            disabled={structureLocked || !maySetRewards}
+                                        />
+                                        {rewardsEnabled && (
+                                            <NumberInput
+                                                label="Points per student"
+                                                required
+                                                min={1}
+                                                allowDecimal={false}
+                                                allowNegative={false}
+                                                value={rewardPoints}
+                                                onChange={(value) => {
+                                                    setRewardPoints(value);
+                                                    clearError("rewardPoints");
+                                                    markDirty();
+                                                }}
+                                                error={errors.rewardPoints}
+                                                disabled={structureLocked || !maySetRewards}
+                                            />
+                                        )}
+                                        {rewardsEnabled && hasTeam && (
                                             <Text size="xs" c="dimmed">
-                                                Optional. You can also share the link yourself.
+                                                For a team form, only the student submitting the
+                                                response earns points.
                                             </Text>
-                                            <Checkbox
-                                                label="Notify the audience in the app"
-                                                checked={sendNotification}
-                                                onChange={(event) =>
-                                                    setSendNotification(event.currentTarget.checked)
-                                                }
-                                            />
-                                            <Checkbox
-                                                label="Email the link to the audience"
-                                                checked={sendEmail}
-                                                onChange={(event) =>
-                                                    setSendEmail(event.currentTarget.checked)
-                                                }
-                                            />
-                                        </Stack>
-                                    </Accordion.Panel>
-                                </Accordion.Item>
+                                        )}
+                                        {structureLocked && rewardsEnabled && (
+                                            <Text size="xs" c="dimmed">
+                                                Reward points are locked after responses arrive.
+                                            </Text>
+                                        )}
+                                    </Stack>
+                                </section>
                             )}
-                        </Accordion>
-                    </section>
+                            <section className="form-settings-panel">
+                                <Accordion multiple defaultValue={[]}>
+                                    <Accordion.Item value="settings">
+                                        <Accordion.Control>
+                                            <div>
+                                                <Text size="sm" fw={600}>
+                                                    Response settings
+                                                </Text>
+                                                <Text size="xs" c="dimmed" fw={400}>
+                                                    {responseSettingsSummary}
+                                                </Text>
+                                            </div>
+                                        </Accordion.Control>
+                                        <Accordion.Panel>
+                                            <Stack gap={12}>
+                                                <TextInput
+                                                    type="datetime-local"
+                                                    label="Closes at"
+                                                    description="Leave empty to keep the form open until you close it."
+                                                    value={closesAt}
+                                                    onChange={(event) => {
+                                                        setClosesAt(event.currentTarget.value);
+                                                        markDirty();
+                                                    }}
+                                                    disabled={metadataReadOnly}
+                                                />
+                                                <Switch
+                                                    label="Respondents can edit their response until the form closes"
+                                                    checked={hasTeam || allowEdit}
+                                                    onChange={(event) => {
+                                                        setAllowEdit(event.currentTarget.checked);
+                                                        markDirty();
+                                                    }}
+                                                    disabled={structureLocked || hasTeam}
+                                                />
+                                                <Switch
+                                                    label="Respondents can submit more than once"
+                                                    checked={!hasTeam && allowMultiple}
+                                                    onChange={(event) => {
+                                                        setAllowMultiple(
+                                                            event.currentTarget.checked,
+                                                        );
+                                                        markDirty();
+                                                    }}
+                                                    disabled={structureLocked || hasTeam}
+                                                />
+                                            </Stack>
+                                        </Accordion.Panel>
+                                    </Accordion.Item>
+                                </Accordion>
+                            </section>
+                        </Stack>
+                    </div>
                 </Stack>
             </fieldset>
+
+            <Modal
+                opened={previewing}
+                onClose={() => setPreviewing(false)}
+                title="Form preview"
+                size={760}
+                centered
+            >
+                <Stack gap={16}>
+                    <Alert color="brand" variant="light">
+                        Interactive preview of how respondents will see this form. Answers entered
+                        here are not saved.
+                    </Alert>
+                    <div className="form-preview-modal-doc">
+                        <header className="form-response-intro">
+                            <Stack gap={8}>
+                                <Text fw={700} fz={26} lh={1.15}>
+                                    {title.trim() || "Untitled form"}
+                                </Text>
+                                {description.trim() && (
+                                    <Text
+                                        size="sm"
+                                        c="dimmed"
+                                        className="form-response-description"
+                                    >
+                                        {description}
+                                    </Text>
+                                )}
+                                <Group gap={8} wrap="wrap">
+                                    {closesAt && (
+                                        <Badge
+                                            variant="light"
+                                            color="gray"
+                                            leftSection={<IconClock size={13} />}
+                                        >
+                                            Closes{" "}
+                                            {formatDateTime(new Date(closesAt).toISOString())}
+                                        </Badge>
+                                    )}
+                                    {rewardsEnabled && Number(rewardPoints) > 0 && (
+                                        <Badge
+                                            variant="light"
+                                            color="brand"
+                                            leftSection={<IconGift size={13} />}
+                                        >
+                                            {rewardPoints} reward pts
+                                        </Badge>
+                                    )}
+                                </Group>
+                            </Stack>
+                        </header>
+                        {questions.length === 0 ? (
+                            <Text size="sm" c="dimmed" py={16}>
+                                No questions added yet.
+                            </Text>
+                        ) : (
+                            <div className="form-response-fields">
+                                {questions.map((question, index) => (
+                                    <div key={question.id} className="form-response-question">
+                                        <QuestionField
+                                            question={question}
+                                            index={index}
+                                            value={previewAnswers[question.id]}
+                                            onChange={(val) =>
+                                                setPreviewAnswers((curr) => ({
+                                                    ...curr,
+                                                    [question.id]: val,
+                                                }))
+                                            }
+                                            fileNames={{}}
+                                            uploading={false}
+                                            onUpload={() => {}}
+                                            readOnlyPreview
+                                        />
+                                    </div>
+                                ))}
+                            </div>
+                        )}
+                    </div>
+                    <Group justify="flex-end">
+                        <Button variant="default" onClick={() => setPreviewing(false)}>
+                            Close preview
+                        </Button>
+                    </Group>
+                </Stack>
+            </Modal>
 
             <Modal
                 opened={recipients !== null}
@@ -843,19 +1188,28 @@ function Editor({
             >
                 <Stack gap="md">
                     <Text size="sm">
-                        {recipients === 1 ? "1 person" : `${recipients} people`} will be able to
-                        answer it. You can edit all fields until the first response arrives. After
-                        that, only the title, description and closing date can change.
+                        <strong>{recipients === 1 ? "1 person" : `${recipients} people`}</strong>{" "}
+                        will be able to answer it. You can edit all fields until the first response
+                        arrives. After that, only the title, description and closing date can
+                        change.
                     </Text>
-                    <Text size="sm">
-                        {sendNotification && sendEmail
-                            ? `They will get an in-app notification and an email (${recipients} emails).`
-                            : sendNotification
-                              ? "They will get an in-app notification."
-                              : sendEmail
-                                ? `They will get an email (${recipients} emails).`
-                                : "No notification or email will be sent. Share the link yourself."}
-                    </Text>
+                    <Stack gap={8} className="form-publish-notify-box">
+                        <Text size="xs" fw={600} c="dimmed">
+                            Notify audience (optional)
+                        </Text>
+                        <Checkbox
+                            label="Send an in-app notification"
+                            checked={sendNotification}
+                            disabled={publishing}
+                            onChange={(event) => setSendNotification(event.currentTarget.checked)}
+                        />
+                        <Checkbox
+                            label={`Email the link (${recipients ?? 0} ${recipients === 1 ? "email" : "emails"})`}
+                            checked={sendEmail}
+                            disabled={publishing}
+                            onChange={(event) => setSendEmail(event.currentTarget.checked)}
+                        />
+                    </Stack>
                     <Group justify="flex-end">
                         <Button
                             variant="default"
