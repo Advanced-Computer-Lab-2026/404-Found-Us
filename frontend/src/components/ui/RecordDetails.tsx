@@ -3,8 +3,19 @@ import { ActionIcon, CopyButton, Text, Tooltip } from "@mantine/core";
 import { IconCheck, IconCopy, IconReceipt } from "@tabler/icons-react";
 import "./recordDetails.css";
 
-export function DetailGrid({ children }: { children: ReactNode }) {
-    return <dl className="record-detail-grid">{children}</dl>;
+export function DetailGrid({
+    children,
+    cols,
+}: {
+    children: ReactNode;
+    /** Three fields to a row, for a wide card; two when left out. */
+    cols?: 3;
+}) {
+    return (
+        <dl className="record-detail-grid" data-cols={cols}>
+            {children}
+        </dl>
+    );
 }
 
 export function DetailField({

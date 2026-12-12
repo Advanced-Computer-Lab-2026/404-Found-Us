@@ -58,7 +58,11 @@ function StudentInternshipsView() {
     const [params] = useSearchParams();
     const navigate = useNavigate();
     const narrow = useMediaQuery("(max-width: 62em)");
-    const tab: Tab = params.get("show") === "applied" ? "applied" : "open";
+    // My applications is the default tab; Open is chosen with ?show=open.
+    const tab: Tab = params.get("show") === "open" ? "open" : "applied";
+    // Advising students have internship weeks to complete; their progress
+    // fills the right side on My applications until an internship is chosen.
+    const tracksWeeks = user?.role === "Advising Student";
     const [open, setOpen] = useState<StudentInternship[] | null>(null);
     const [applied, setApplied] = useState<StudentInternship[] | null>(null);
     const [error, setError] = useState<string | null>(null);
@@ -97,14 +101,25 @@ function StudentInternshipsView() {
     const linked = params.get("posting");
     if (linked) return <Navigate to={`/my-internships/${linked}`} replace />;
 
-    const suffix = tab === "applied" ? "?show=applied" : "";
-    // On a wide screen the first posting is open until another is chosen.
-    const selectedId = id ?? (narrow ? undefined : shown[0]?.posting._id);
+    const suffix = tab === "open" ? "?show=open" : "";
+    // On a wide screen the first posting is open until another is chosen,
+    // except on My applications for an advising student, who sees their progress.
+    const showProgress = tab === "applied" && tracksWeeks;
+    const selectedId = id ?? (narrow || showProgress ? undefined : shown[0]?.posting._id);
     const refresh = () => setReload((r) => r + 1);
 
+    // On a wide screen the list card keeps its column's height and only the
+    // internships inside it scroll; the search and the switch stay in place.
+    const scrollList = !narrow;
     const list = (
-        <Paper withBorder p="md" radius="lg">
-            <Stack gap="sm">
+        <Paper
+            withBorder
+            p="md"
+            radius="lg"
+            h={scrollList ? "100%" : undefined}
+            style={scrollList ? { display: "flex", flexDirection: "column" } : undefined}
+        >
+            <Stack gap="sm" style={scrollList ? { flex: 1, minHeight: 0 } : undefined}>
                 <TextInput
                     placeholder="Search by title or supervisor"
                     leftSection={<IconSearch size={16} />}
@@ -116,18 +131,26 @@ function StudentInternshipsView() {
                     fullWidth
                     value={tab}
                     onChange={(v) =>
-                        navigate(
-                            v === "applied" ? "/my-internships?show=applied" : "/my-internships",
-                        )
+                        navigate(v === "open" ? "/my-internships?show=open" : "/my-internships")
                     }
                     data={[
-                        { value: "open", label: `Open${open ? ` (${open.length})` : ""}` },
                         {
                             value: "applied",
                             label: `My applications${applied ? ` (${applied.length})` : ""}`,
                         },
+                        { value: "open", label: `Open${open ? ` (${open.length})` : ""}` },
                     ]}
                 />
+                {/* The scrolling area. Its content is placed absolutely, so however many
+                    internships there are, they never make the card taller. */}
+                <div style={scrollList ? { position: "relative", flex: 1, minHeight: 240 } : undefined}>
+                <div
+                    style={
+                        scrollList
+                            ? { position: "absolute", inset: 0, overflowY: "auto", paddingRight: 4 }
+                            : undefined
+                    }
+                >
                 {error ? (
                     <ErrorState message={error} onRetry={refresh} />
                 ) : !items ? (
@@ -161,18 +184,52 @@ function StudentInternshipsView() {
                         ))}
                     </Stack>
                 )}
+                </div>
+                </div>
             </Stack>
         </Paper>
     );
 
-    const pane = selectedId ? (
+    // The progress card: the weeks and their history; an entry opens its internship.
+    const progress = applied ? (
+        <InternshipWeeksCard applications={applied} />
+    ) : (
+        <Paper withBorder p="lg" radius="lg" h="100%">
+            {error ? <ErrorState message={error} onRetry={refresh} /> : <LoadingState />}
+        </Paper>
+    );
+
+    const details = selectedId ? (
         <InternshipPane
             id={selectedId}
             onChanged={refresh}
             appliedAt={applied?.find((a) => a.posting._id === selectedId)?.appliedAt}
         />
+    ) : null;
+
+    const pane = details && showProgress && !narrow ? (
+        // An internship chosen on My applications takes the progress card's place.
+        <Stack gap="sm" h="100%">
+            <Group>
+                <Button
+                    component={Link}
+                    to="/my-internships"
+                    variant="subtle"
+                    size="xs"
+                    leftSection={<IconChevronLeft size={16} />}
+                >
+                    Back to my progress
+                </Button>
+            </Group>
+            {/* The card takes the height left under the Back button. */}
+            <div style={{ flex: 1, minHeight: 0 }}>{details}</div>
+        </Stack>
+    ) : details ? (
+        details
+    ) : showProgress ? (
+        progress
     ) : (
-        <Paper withBorder p="xl" radius="lg">
+        <Paper withBorder p="xl" radius="lg" h="100%">
             <EmptyState
                 icon={<IconBriefcase size={28} />}
                 title="Choose an internship"
@@ -182,15 +239,13 @@ function StudentInternshipsView() {
     );
 
     return (
-        <Stack gap={24}>
+        // The page fills the screen's height, so the two cards below always reach
+        // the bottom (as the Wallet page does).
+        <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader
                 title="Internal internships"
                 subtitle="Internships for your major and semester, and the ones you applied for"
             />
-            {/* Advising students have internship weeks to complete; they track them here. */}
-            {user?.role === "Advising Student" && applied && (
-                <InternshipWeeksCard applications={applied} />
-            )}
             {narrow ? (
                 id ? (
                     <Stack gap="sm">
@@ -202,21 +257,30 @@ function StudentInternshipsView() {
                                 size="xs"
                                 leftSection={<IconChevronLeft size={16} />}
                             >
-                                All internships
+                                {showProgress ? "Back to my progress" : "All internships"}
                             </Button>
                         </Group>
                         {pane}
                     </Stack>
                 ) : (
-                    list
+                    // A narrow screen has no room beside the list: progress goes above it.
+                    <Stack gap="md">
+                        {showProgress && progress}
+                        {list}
+                    </Stack>
                 )
             ) : (
                 <div
                     style={{
                         display: "grid",
+                        // Takes the height left under the header, so both cards
+                        // reach the bottom even when their content is short.
+                        flex: 1,
                         gridTemplateColumns: "minmax(280px, 2fr) minmax(0, 3fr)",
                         gap: 16,
-                        alignItems: "start",
+                        // Both columns end at the same line: the card on the right
+                        // is as tall as the list card on the left, and vice versa.
+                        alignItems: "stretch",
                     }}
                 >
                     {list}
@@ -387,8 +451,17 @@ function InternshipPane({
             : null;
 
     return (
-        <Paper withBorder p="lg" radius="lg" component="article" aria-label={posting.title}>
-            <Stack gap="md">
+        <Paper
+            withBorder
+            p="lg"
+            radius="lg"
+            component="article"
+            aria-label={posting.title}
+            h="100%"
+        >
+            {/* The sections spread evenly down the card, so a card stretched to the
+                list's height has no empty block under the Apply button. */}
+            <Stack gap="md" h="100%" justify="space-between">
                 <Group justify="space-between" align="flex-start" gap="xs">
                     <div style={{ minWidth: 0, flex: "1 1 240px" }}>
                         <Title order={3} fz={20}>
@@ -478,13 +551,15 @@ function InternshipPane({
                             )}
                         </Stack>
                     ) : hasApplied ? (
-                        <>
-                            <Text fz="sm" c="dimmed">
-                                {open
-                                    ? "Waiting for the supervisor's decision. You can withdraw until the application deadline."
-                                    : "Waiting for the supervisor's decision. The deadline has passed, so you can no longer withdraw."}
-                            </Text>
+                        // When they applied (left), then Withdraw under it (right).
+                        <Stack gap="xs" w="100%">
+                            {appliedAt && (
+                                <Text fz="xs" c="dimmed">
+                                    Applied {formatDateTime(appliedAt)}
+                                </Text>
+                            )}
                             <Button
+                                style={{ alignSelf: "flex-end" }}
                                 color="red"
                                 variant="light"
                                 disabled={!open}
@@ -495,13 +570,13 @@ function InternshipPane({
                             >
                                 Withdraw
                             </Button>
-                        </>
+                        </Stack>
                     ) : (
                         <>
-                            <Text fz="sm" c="dimmed">
-                                {blocked ?? "The supervisor accepts or rejects each application."}
-                            </Text>
+                            
                             <Button
+                                // On the right of the card.
+                                ml="auto"
                                 loading={saving}
                                 disabled={blocked !== null}
                                 onClick={() => void act("apply")}
@@ -511,11 +586,6 @@ function InternshipPane({
                         </>
                     )}
                 </Group>
-                {hasApplied && appliedAt && (
-                    <Text fz="xs" c="dimmed">
-                        Applied {formatDateTime(appliedAt)}
-                    </Text>
-                )}
             </Stack>
 
             <Modal

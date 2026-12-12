@@ -47,16 +47,6 @@ const empty = (): InternshipInput => ({
 /** "2027-03-01T00:00:00.000Z" -> "2027-03-01", for a date input. */
 const dateOnly = (iso: string) => iso.slice(0, 10);
 
-/**
- * Weeks between two yyyy-mm-dd dates, a part week counting as a week; null
- * until both are set. The server works the duration out the same way.
- */
-function weeksBetween(start: string, end: string) {
-    if (!start || !end) return null;
-    const days = (new Date(end).getTime() - new Date(start).getTime()) / 86_400_000;
-    return days > 0 ? Math.ceil(days / 7) : null;
-}
-
 // Req 129 and 131: creating and editing an internship posting, as a page.
 export function InternshipPostingFormPage() {
     const { user } = useAuth();
@@ -87,9 +77,9 @@ function PostingForm() {
     const [saving, setSaving] = useState(false);
     const [attempt, setAttempt] = useState(0);
 
-    // Every active instructor and advisor can supervise an internship. A failed
-    // load (e.g. while the server restarts) is retried twice on its own, then
-    // left to the Retry button.
+    // Every active advisor can supervise an internship (instructors cannot sign
+    // in to accept or reject applicants). A failed load (e.g. while the server
+    // restarts) is retried twice on its own, then left to the Retry button.
     useEffect(() => {
         let active = true;
         let timer: ReturnType<typeof setTimeout> | undefined;
@@ -97,14 +87,14 @@ function PostingForm() {
             .then((rows) => {
                 if (!active) return;
                 setStaffError(null);
-                setStaff(rows.filter((r) => r.isActive));
+                setStaff(rows.filter((r) => r.isActive && r.role === "Advisor"));
             })
             .catch((e) => {
                 if (!active) return;
                 if (staffAttempt < 2) timer = setTimeout(() => setStaffAttempt((a) => a + 1), 1500);
                 else
                     setStaffError(
-                        `Could not load the instructors: ${
+                        `Could not load the advisors: ${
                             e instanceof Error ? e.message : "request failed"
                         }`,
                     );
@@ -153,8 +143,8 @@ function PostingForm() {
 
     const set = <K extends keyof InternshipInput>(key: K, value: InternshipInput[K]) =>
         setDraft((d) => ({ ...d, [key]: value }));
-    const span = weeksBetween(draft.startDate, draft.endDate);
-    const supervisorOptions = (["Instructor", "Advisor"] as const)
+    // Advisors only: only they can sign in to accept or reject applicants.
+    const supervisorOptions = (["Advisor"] as const)
         .map((role) => ({
             group: `${role}s`,
             items: (staff ?? [])
@@ -223,7 +213,8 @@ function PostingForm() {
         );
 
     return (
-        <Stack gap={24}>
+        // The page fills the screen's height, so the two cards reach the bottom.
+        <Stack gap={24} style={{ flex: 1 }}>
             <AppHeader
                 title={title}
                 subtitle={
@@ -239,6 +230,10 @@ function PostingForm() {
                 </Alert>
             )}
 
+            {/* Two cards, half and half, filling the page: the posting and its dates
+                on the left; who it is for, its deadline and its limits on the right.
+                Nothing in them grows as you type. */}
+            <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md" style={{ flex: 1 }}>
             <Section title="Posting">
                 <TextInput
                     required
@@ -247,11 +242,12 @@ function PostingForm() {
                     value={draft.title}
                     onChange={(e) => set("title", e.currentTarget.value)}
                 />
+                {/* A fixed height: a long description scrolls inside the box. */}
                 <Textarea
                     required
                     label="Description"
-                    autosize
-                    minRows={4}
+                    rows={5}
+                    resize="none"
                     maxLength={4000}
                     value={draft.description}
                     onChange={(e) => set("description", e.currentTarget.value)}
@@ -290,10 +286,8 @@ function PostingForm() {
                         </Button>
                     </Group>
                 )}
-            </Section>
-
-            <Section title="Dates and seats">
-                <SimpleGrid cols={{ base: 1, sm: 2, md: 3 }}>
+                {/* The internship's dates, under the supervisor. */}
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
                     <TextInput
                         required
                         type="date"
@@ -309,22 +303,40 @@ function PostingForm() {
                         value={draft.endDate}
                         onChange={(e) => set("endDate", e.currentTarget.value)}
                     />
-                    <TextInput
-                        readOnly
-                        variant="filled"
-                        label="Duration"
-                        description="Worked out from the start and end dates"
-                        value={
-                            span
-                                ? `${span} week${span === 1 ? "" : "s"}`
-                                : "Set the start and end dates"
-                        }
-                    />
+                </SimpleGrid>
+            </Section>
+
+            <Section
+                title="Eligibility and seats"
+                text={
+                    editing
+                        ? "Students who newly match are linked and notified. Students who no longer match lose the posting, unless they already applied."
+                        : "Matched against each student's major and current semester."
+                }
+            >
+                {/* Who it is for first. The chosen chips stay on one line (scrolling
+                    sideways if needed), so the boxes never grow taller. */}
+                <MultiSelect
+                    required
+                    label="Eligible majors"
+                    data={INTERNSHIP_MAJORS}
+                    value={draft.eligibleMajors}
+                    onChange={(v) => set("eligibleMajors", v as InternshipMajor[])}
+                    styles={{ pillsList: { flexWrap: "nowrap", overflowX: "auto" } }}
+                />
+                <MultiSelect
+                    required
+                    label="Eligible semesters"
+                    data={SEMESTERS}
+                    value={draft.eligibleSemesters.map(String)}
+                    onChange={(v) => set("eligibleSemesters", v.map(Number))}
+                    styles={{ pillsList: { flexWrap: "nowrap", overflowX: "auto" } }}
+                />
+                <SimpleGrid cols={{ base: 1, sm: 2 }}>
                     <TextInput
                         required
                         type="date"
                         label="Sign-up deadline"
-                        description="On or before the start date"
                         max={draft.startDate || undefined}
                         value={draft.signUpDeadline}
                         onChange={(e) => set("signUpDeadline", e.currentTarget.value)}
@@ -332,11 +344,7 @@ function PostingForm() {
                     <NumberInput
                         required
                         label="Acceptance limit (capacity)"
-                        description={
-                            accepted > 0
-                                ? `At least ${accepted}: students have already been accepted`
-                                : "The most students the supervisor can accept"
-                        }
+                        // Not below the students already accepted.
                         min={Math.max(1, accepted)}
                         max={1000}
                         allowDecimal={false}
@@ -347,11 +355,7 @@ function PostingForm() {
                     <NumberInput
                         required
                         label="Application limit"
-                        description={
-                            applied > 0
-                                ? `At least ${Math.max(draft.capacity, applied)}: not below the acceptance limit or the ${applied} who applied`
-                                : "Not below the acceptance limit"
-                        }
+                        // Not below the acceptance limit or the students who applied.
                         min={Math.max(1, draft.capacity, applied)}
                         max={1000}
                         allowDecimal={false}
@@ -360,32 +364,7 @@ function PostingForm() {
                     />
                 </SimpleGrid>
             </Section>
-
-            <Section
-                title="Eligibility"
-                text={
-                    editing
-                        ? "Students who newly match are linked and notified. Students who no longer match lose the posting, unless they already signed up."
-                        : "Matched against each student's major and current semester."
-                }
-            >
-                <SimpleGrid cols={{ base: 1, sm: 2 }}>
-                    <MultiSelect
-                        required
-                        label="Eligible majors"
-                        data={INTERNSHIP_MAJORS}
-                        value={draft.eligibleMajors}
-                        onChange={(v) => set("eligibleMajors", v as InternshipMajor[])}
-                    />
-                    <MultiSelect
-                        required
-                        label="Eligible semesters"
-                        data={SEMESTERS}
-                        value={draft.eligibleSemesters.map(String)}
-                        onChange={(v) => set("eligibleSemesters", v.map(Number))}
-                    />
-                </SimpleGrid>
-            </Section>
+            </SimpleGrid>
 
             <Group justify="flex-end">
                 <Button variant="default" component={Link} to={backTo}>
@@ -401,7 +380,8 @@ function PostingForm() {
 
 function Section({ title, text, children }: { title: string; text?: string; children: ReactNode }) {
     return (
-        <Paper withBorder p="lg" radius="md">
+        // Fills its grid cell, so the two sections side by side are the same height.
+        <Paper withBorder p="lg" radius="md" h="100%">
             <Stack gap="md">
                 <div>
                     <Title order={4}>{title}</Title>
