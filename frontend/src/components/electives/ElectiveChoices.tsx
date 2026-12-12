@@ -191,6 +191,8 @@ export function useElectiveChoices() {
         [active],
     );
     const lockedIds = new Set(active?.choices.filter((c) => c.status === "approved").map((c) => c.offeringId) ?? []);
+    // Both required electives approved: nothing left to change, so Change choices is hidden.
+    const allApproved = lockedIds.size >= (data?.electiveCount ?? 2);
     // An elective full only because of this student's own seat is not full for them.
     const electives = useMemo(
         () => (data?.electives ?? []).map((e) => (heldIds.has(e.offeringId) ? { ...e, full: false } : e)),
@@ -319,9 +321,11 @@ export function useElectiveChoices() {
                                 onClick={() => { setSubmitError(null); setWithdrawing(true); }}>
                                 Withdraw
                             </Button>
+                            {!allApproved && (
                             <Button variant="light" onClick={startChange}>
                                 Change choices
                             </Button>
+                            )}
                         </>
                     ) : undefined
                 }
