@@ -30,7 +30,6 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
-    IconChartBar,
     IconBriefcase,
     IconGift,
 } from "@tabler/icons-react";
