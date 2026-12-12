@@ -30,6 +30,7 @@ import {
     IconClockPlus,
     IconReceipt,
     IconBuildingBank,
+    IconBriefcase,
     IconGift,
 } from "@tabler/icons-react";
 import { useAuth } from "../context/AuthContext.tsx";
@@ -60,6 +61,8 @@ const STUDENT_MENU_ITEMS: NavItem[] = [
 const NORMAL_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "My schedule", to: "/schedule", icon: IconCalendar },
     { label: "Schedule swaps", to: "/swap-schedule", icon: IconArrowsLeftRight },
+    // Req 129: internship postings open to the student's major and semester
+    { label: "Internal internships", to: "/my-internships", icon: IconBriefcase },
     // Extra feature: Sponsor Rewards
     { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
@@ -74,6 +77,8 @@ const ADVISING_STUDENT_MENU_ITEMS: NavItem[] = [
     { label: "Graduation plan", to: "/my-graduation-plan", icon: IconCertificate },
     // Req 115: exit-exam requests submitted for the student and their status
     { label: "Exit-exam requests", to: "/my-exit-exam-requests", icon: IconList },
+    // Req 129: internship postings open to the student's major and semester
+    { label: "Internal internships", to: "/my-internships", icon: IconBriefcase },
     // Extra feature: Sponsor Rewards
     { label: "Rewards", to: "/rewards", icon: IconGift },
 ];
@@ -108,6 +113,8 @@ const ADMIN_MENU_ITEMS: NavEntry[] = [
             { label: "Extra-hours requests", to: "/extra-hours-requests", icon: IconClockPlus },
             { label: "Financial records", to: "/financial-records", icon: IconReceipt },
             { label: "Schedule history", to: "/schedule-history", icon: IconHistory },
+            // Req 129-130: view-only for Administrators
+            { label: "Internship postings", to: "/internships", icon: IconBriefcase },
         ],
     },
     // Extra feature: Sponsor Rewards (submissions, tasks, vouchers, sponsors)
@@ -129,7 +136,14 @@ const ADVISOR_MENU_ITEMS: NavItem[] = [
     { label: "Slot-change requests", to: "/slot-change-review", icon: IconArrowsLeftRight },
     //{ label: "Academic records", icon: IconCertificate },
     { label: "Advising history", to: "/advising-history", icon: IconBook },
+    // The internal internships this advisor supervises, and who signed up
+    { label: "Internships", to: "/internships", icon: IconBriefcase },
     FORMS_MENU_ITEM,
+];
+
+// Instructors supervise internal internships too: the postings they supervise.
+const INSTRUCTOR_MENU_ITEMS: NavItem[] = [
+    { label: "Internships", to: "/internships", icon: IconBriefcase },
 ];
 
 const COORDINATOR_MENU_ITEMS: NavEntry[] = [
@@ -157,6 +171,8 @@ const COORDINATOR_MENU_ITEMS: NavEntry[] = [
             { label: "Advisors", to: "/advisors", icon: IconUsers },
             { label: "Assign advisors", to: "/advisor-assignments", icon: IconUserPlus },
             { label: "Student directory", to: "/students", icon: IconList },
+            // Req 129: internal internship postings
+            { label: "Internship postings", to: "/internships", icon: IconBriefcase },
             // Req 140-141: 9th- and 10th-semester students' elective selection
             { label: "Elective selection", to: "/elective-selection", icon: IconBooks },
             // Req 142: seats, targets and demand per elective
@@ -226,15 +242,17 @@ export function Sidebar() {
     const roleItems: NavEntry[] =
         user?.role === "Advisor"
             ? ADVISOR_MENU_ITEMS
-            : user?.role === "Coordinator"
-              ? COORDINATOR_MENU_ITEMS
-              : user?.role === "Administrator"
-                ? ADMIN_MENU_ITEMS
-                : user?.role === "Advising Student"
-                  ? ADVISING_STUDENT_MENU_ITEMS
-                  : user?.role === "Normal Student"
-                    ? NORMAL_STUDENT_MENU_ITEMS
-                    : STUDENT_MENU_ITEMS;
+            : user?.role === "Instructor"
+              ? INSTRUCTOR_MENU_ITEMS
+              : user?.role === "Coordinator"
+                ? COORDINATOR_MENU_ITEMS
+                : user?.role === "Administrator"
+                  ? ADMIN_MENU_ITEMS
+                  : user?.role === "Advising Student"
+                    ? ADVISING_STUDENT_MENU_ITEMS
+                    : user?.role === "Normal Student"
+                      ? NORMAL_STUDENT_MENU_ITEMS
+                      : STUDENT_MENU_ITEMS;
     // Req 129-135: electives are chosen in the 9th and 10th semesters only.
     const choosesElectives =
         (user?.role === "Normal Student" || user?.role === "Advising Student") &&
@@ -244,11 +262,13 @@ export function Sidebar() {
     const portalLabel =
         user?.role === "Advisor"
             ? "Advisor portal"
-            : user?.role === "Coordinator"
-              ? "Coordinator portal"
-              : user?.role === "Administrator"
-                ? "Administrator portal"
-                : "Student portal";
+            : user?.role === "Instructor"
+              ? "Instructor portal"
+              : user?.role === "Coordinator"
+                ? "Coordinator portal"
+                : user?.role === "Administrator"
+                  ? "Administrator portal"
+                  : "Student portal";
 
     async function handleLogout() {
         await logout();

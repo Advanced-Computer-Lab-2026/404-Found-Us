@@ -1,12 +1,41 @@
 import { useEffect, useState } from "react";
 import { useParams } from "react-router";
-import { Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { Button, Group, Modal, Paper, Stack, Text, Title } from "@mantine/core";
 import { AppHeader } from "../components/AppHeader.tsx";
 import { StudentDetailsView } from "../components/StudentDetailsView.tsx";
 import { getStudentById, updateAccountStatus, type StudentDetails } from "../api/students.ts";
 import { LoadingState, ErrorState } from "../components/ui/PageStates.tsx";
 import { showSuccess, showError } from "../utils/feedback.ts";
 import { errorMessage } from "../utils/errors.ts";
+import { StudentInternships } from "../components/StudentInternships.tsx";
+import { getStudentInternships, type StudentInternship } from "../api/internships.ts";
+
+// Req 129: the internship postings linked to this student. Hidden when the
+// viewer may not see them (for example an advisor who is not theirs).
+function StudentInternshipsSection({ studentId }: { studentId: string }) {
+    const [items, setItems] = useState<StudentInternship[] | null>(null);
+    useEffect(() => {
+        let active = true;
+        getStudentInternships(studentId)
+            .then((rows) => active && setItems(rows))
+            .catch(() => active && setItems(null));
+        return () => {
+            active = false;
+        };
+    }, [studentId]);
+    if (!items) return null;
+    return (
+        <Paper withBorder p="lg" radius="md" mt="lg">
+            <Stack gap="md">
+                <Title order={4}>Internships</Title>
+                <StudentInternships
+                    items={items}
+                    emptyText="No internship posting has matched this student's major and semester yet."
+                />
+            </Stack>
+        </Paper>
+    );
+}
 
 export function StudentDetailsPage() {
     const { studentId } = useParams<{ studentId: string }>();
@@ -91,6 +120,7 @@ export function StudentDetailsPage() {
                 onToggleStatus={() => void handleToggleStatus()}
                 updatingStatus={updating}
             />
+            <StudentInternshipsSection studentId={studentId!} />
             <Modal
                 opened={confirmOpened}
                 onClose={() => setConfirmOpened(false)}

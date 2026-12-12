@@ -228,6 +228,29 @@ const FinancialRecordsPage = lazy(() =>
 // stays in pages/BachelorTopicsPage.tsx. To bring it back, restore this lazy import and
 // <Route path="/bachelor-topics" element={<BachelorTopicsPage />} /> below, and the
 // "Bachelor topics" item in components/Sidebar.tsx.
+// Req 129: internal internship postings (Coordinator) and a student's linked postings.
+const InternshipPostingsPage = lazy(() =>
+    import("./pages/InternshipPostingsPage.tsx").then((module) => ({
+        default: module.InternshipPostingsPage,
+    })),
+);
+// Req 130: a posting's details, seats and signed-up students.
+const InternshipPostingDetailsPage = lazy(() =>
+    import("./pages/InternshipPostingDetailsPage.tsx").then((module) => ({
+        default: module.InternshipPostingDetailsPage,
+    })),
+);
+// Req 129 and 131: the create / edit posting page.
+const InternshipPostingFormPage = lazy(() =>
+    import("./pages/InternshipPostingFormPage.tsx").then((module) => ({
+        default: module.InternshipPostingFormPage,
+    })),
+);
+const MyInternshipsPage = lazy(() =>
+    import("./pages/MyInternshipsPage.tsx").then((module) => ({
+        default: module.MyInternshipsPage,
+    })),
+);
 const RemovalRequestsPage = lazy(() => import("./pages/RemovalRequestsPage.tsx"));
 const AdvisingSlotSelectionPage = lazy(() =>
     import("./pages/AdvisingSchedules/AdvisingSlotSelectionPage.tsx").then((module) => ({
@@ -525,6 +548,24 @@ function mainSite() {
                             element={<AdvisingCourseSelectionPage />}
                         />
                         <Route path="/removal-requests" element={<RemovalRequestsPage />} />
+                        {/* Req 129: internal internship postings */}
+                        <Route path="/internships" element={<InternshipPostingsPage />} />
+                        {/* Req 129 and 131: create and edit a posting, as pages */}
+                        <Route path="/internships/new" element={<InternshipPostingFormPage />} />
+                        <Route
+                            path="/internships/:id/edit"
+                            element={<InternshipPostingFormPage />}
+                        />
+                        {/* Req 130: one posting's details and signed-up students */}
+                        <Route path="/internships/:id" element={<InternshipPostingDetailsPage />} />
+                        {/* Req 132-135: a student's internships beside the chosen one,
+                            with eligibility, signing up and withdrawing */}
+                        <Route path="/my-internships" element={<MyInternshipsPage />} />
+                        <Route path="/my-internships/:id" element={<MyInternshipsPage />} />
+                        <Route
+                            path="/my-internship-signups"
+                            element={<Navigate to="/my-internships?show=applied" replace />}
+                        />
                         {/* Extra feature: Sponsor Rewards, administrator side */}
                         <Route path="/rewards-admin" element={<RewardsAdminPage />} />
                         <Route path="/rewards-admin/tasks" element={<RewardsAdminPage />} />

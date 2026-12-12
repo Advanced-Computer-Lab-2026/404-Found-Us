@@ -3,6 +3,7 @@ import type { LoginInput } from "@404-found-us/shared";
 import * as authApi from "../api/auth.ts";
 import { getProfile, type Profile } from "../api/profile.ts";
 import { ApiError } from "../api/client.ts";
+import { INTERNSHIP_REMINDER_KEY } from "../utils/internships.ts";
 
 interface AuthContextValue {
     user: Profile | null;
@@ -80,6 +81,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     const login = useCallback(
         async (input: LoginInput) => {
             await authApi.login(input);
+            // The internship reminder shows once per login: it uses this up.
+            sessionStorage.setItem(INTERNSHIP_REMINDER_KEY, "1");
             await refreshProfile();
             notifyOtherTabs();
         },

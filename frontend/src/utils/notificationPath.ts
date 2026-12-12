@@ -50,6 +50,11 @@ export function notificationPath(
             return isStaff(role) ? `/exit-exam-requests/${id}` : null;
         case "removal-request":
             return role === "Coordinator" ? "/removal-requests" : null;
+        case "internship":
+            if (isStudent(role)) return `/my-internships?posting=${id}`;
+            // Req 144: the supervising Advisor is told of applications and withdrawals.
+            if (role === "Advisor") return `/internships/${id}`;
+            return role === "Coordinator" ? `/internships/${id}` : null;
         // A full URL: forms may be on their own hostname.
         case "form":
             return formLink(link.id);
