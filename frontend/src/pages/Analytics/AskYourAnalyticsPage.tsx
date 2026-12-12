@@ -169,12 +169,17 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
 
                             <Paper withBorder px="md" py="sm">
                                 <Stack gap="xs">
-                                    <Group gap="sm">
-                                        <ThemeIcon size={28} radius="xl" color="brand" variant="light">
-                                            <IconChartBar size={16} aria-hidden="true" />
-                                        </ThemeIcon>
-                                        <Text component="h2" fw={700} fz="md">{answer.title}</Text>
-                                        {answer.term && <Badge color="brand">{answer.term}</Badge>}
+                                    <Group justify="space-between" align="center" gap="sm" wrap="nowrap">
+                                        <Group gap="sm" style={{ minWidth: 0 }}>
+                                            <ThemeIcon size={28} radius="xl" color="brand" variant="light">
+                                                <IconChartBar size={16} aria-hidden="true" />
+                                            </ThemeIcon>
+                                            <Text component="h2" fw={700} fz="md">{answer.title}</Text>
+                                            {answer.term && <Badge color="brand">{answer.term}</Badge>}
+                                        </Group>
+                                        {answer.canShare && answer.submissionId && (
+                                            <ShareAnalyticsAnswerButton submissionId={answer.submissionId} />
+                                        )}
                                     </Group>
                                     <Text size="sm">{answer.summary}</Text>
                                     {answer.topics && (
@@ -192,11 +197,6 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
                                         />
                                     )}
                                     {answer.queryId && <AnswerFeedback queryId={answer.queryId} />}
-                                    {answer.canShare && answer.submissionId && (
-                                        <Group>
-                                            <ShareAnalyticsAnswerButton submissionId={answer.submissionId} />
-                                        </Group>
-                                    )}
                                 </Stack>
                             </Paper>
                         </Stack>
@@ -262,7 +262,6 @@ function AnalyticsConversation({ role }: { role: AnalyticsRole }) {
 
 const REPORT_REASONS: { value: ReportReason; label: string }[] = [
     { value: "irrelevant", label: "The answer was irrelevant to the question" },
-    { value: "no-metric", label: "No metric was found for my question" },
     { value: "other", label: "Other" },
 ];
 

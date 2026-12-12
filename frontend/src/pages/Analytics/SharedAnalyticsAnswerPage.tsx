@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
-import { Alert, Button, Combobox, Group, Modal, Stack, Text, TextInput, useCombobox } from "@mantine/core";
+import { ActionIcon, Alert, Button, Combobox, Group, Modal, Stack, Text, TextInput, Tooltip, useCombobox } from "@mantine/core";
+import { IconShare3 } from "@tabler/icons-react";
 import {
     createAnalyticsShare,
     findAnalyticsShareRecipients,
@@ -70,9 +71,20 @@ export function ShareAnalyticsAnswerButton({ submissionId }: { submissionId: str
 
     return (
         <>
-            <Button type="button" size="compact-sm" variant="light" onClick={open}>
-                Share answer
-            </Button>
+            <Tooltip label="Share answer" events={{ hover: true, focus: true, touch: false }}>
+                <ActionIcon
+                    type="button"
+                    aria-label="Share answer"
+                    variant="light"
+                    color="brand"
+                    size={32}
+                    radius="md"
+                    style={{ flexShrink: 0 }}
+                    onClick={open}
+                >
+                    <IconShare3 size={19} aria-hidden="true" />
+                </ActionIcon>
+            </Tooltip>
             <Modal opened={opened} onClose={() => { if (!saving) setOpened(false); }} title="Share answer" centered>
                 {sharedWith ? (
                     <Stack gap="sm">
